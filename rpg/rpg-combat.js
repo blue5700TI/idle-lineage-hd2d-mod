@@ -302,7 +302,7 @@
                 aggroRange: aggroRange,
                 attackRange: role === 'ranged' ? 4.8 : (role === 'elite' ? 1.85 : 1.55),
                 leashRange: 9.5,
-                moveSpeed: role === 'elite' ? 1.6 : 2.3,
+                moveSpeed: role === 'elite' ? 1.25 : 1.65,
                 attackCd: 0,
                 stateTimer: 1.0 + rng() * 2.5,
                 patrolTarget: null,
@@ -1034,10 +1034,13 @@
                 if (lenS > 1e-6) {
                     var nx = mdx / lenS;
                     var ny = mdy / lenS;
-                    // 2:1 斜角投影反轉換：使螢幕上下左右四向視覺速度完全一致
-                    var du = nx * 0.5 + ny;
-                    var dv = ny - nx * 0.5;
-                    var step = player.speedTilesPerSec * 0.78 * dtSec;
+                    // 2:1 斜角投影反轉換並正規化為單位邏輯格向量，使鍵盤／長按與點擊尋路具備完全相同的每秒格數
+                    var rawDu = nx * 0.5 + ny;
+                    var rawDv = ny - nx * 0.5;
+                    var lenG = Math.hypot(rawDu, rawDv) || 1;
+                    var du = rawDu / lenG;
+                    var dv = rawDv / lenG;
+                    var step = player.speedTilesPerSec * dtSec;
                     var nu = player.u + du * step;
                     var nv = player.v + dv * step;
                     if (iso && iso.screenVecToDir8) player.dir8 = iso.screenVecToDir8(nx, ny);
