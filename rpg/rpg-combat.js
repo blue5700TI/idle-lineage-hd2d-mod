@@ -361,13 +361,25 @@
             var dv = tv - ent.v;
             var d = Math.hypot(du, dv);
             if (d < 0.05) return true;
+            var prevU = ent.u;
+            var prevV = ent.v;
             var step = Math.min(d, speed * dtSec);
             var nu = ent.u + (du / d) * step;
             var nv = ent.v + (dv / d) * step;
-            if (iso && iso.gridVecToDir8) ent.dir8 = iso.gridVecToDir8(du, dv);
             var moved = false;
             if (!map || map.isWalkable(Math.floor(nu), Math.floor(ent.v))) { ent.u = nu; moved = true; }
             if (!map || map.isWalkable(Math.floor(ent.u), Math.floor(nv))) { ent.v = nv; moved = true; }
+            if (iso && iso.gridVecToDir8) {
+                if (moved) {
+                    var mu = ent.u - prevU;
+                    var mv = ent.v - prevV;
+                    if (Math.hypot(mu, mv) > 0.0001) {
+                        ent.dir8 = iso.gridVecToDir8(mu, mv);
+                    }
+                } else {
+                    ent.dir8 = iso.gridVecToDir8(du, dv);
+                }
+            }
             return !moved || step >= d;
         }
 

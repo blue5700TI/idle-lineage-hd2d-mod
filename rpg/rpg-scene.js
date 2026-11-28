@@ -191,8 +191,8 @@
         '黑暗騎士': 'dk',
         '黑騎士': 'dk'
     };
-    // 100% 依原版 8 方向對齊之供體騎士資料夾（''=NE背面 / '2'=NW背面 / 'F'=N背面 / 'SW'=SW正面，SE/E由SW鏡像產生）
-    var KNIGHT_DONOR_FOLDER = { '': '男騎士', '2': '男騎士2', 'F': '男騎士F', 'SW': '男騎士d6' };
+    // 100% 依原版 8 方向對齊之供體騎士資料夾（d0..d7 對應 NW, N, NE, E, SE, S, SW, W）
+    var KNIGHT_DONOR_DIRS8 = ['男騎士2', '男騎士F', '男騎士', '男騎士d3', '男騎士d4', '男騎士d5', '男騎士d6', '男騎士d7'];
     // 具備完整正面 (SW d6) 逐幀素材（含 _w 發光武器層）之經典鎧甲變身
     var MORPH_FRONT_SW_DEFS = {
         '死亡騎士': { folder: '死亡騎士', idle: 6, atk: 6, skill: 5, hurt: 2, hasWeapon: true, hasSkillWeapon: true },
@@ -285,7 +285,7 @@
     }
     // 原版與全 HD 怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
     var MOB_SYMMETRIC = { '夏洛伯': true };
-    var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true, '石頭高崙': true };
+    var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true, '石頭高崙': true, '骷髏弓箭手': true };
     var MOB_HD_NATIVE_RIGHT = { '妖魔': true, '妖魔弓箭手': true, '石頭高崙': true };
     var MOB_ATK_FRAME_COUNTS = { '妖魔': 5, '妖魔弓箭手': 5, '石頭高崙': 8, '骷髏': 4, '骷髏弓箭手': 6, '夏洛伯': 4 };
 
@@ -383,7 +383,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.9 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.0.0 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -1038,14 +1038,16 @@
                     }
                 }, this);
 
-                // 2b. 預載男騎士四向無武器原版手繪重甲護脛走路動畫（NE '' / NW '2' / N 'F' / SW 'SW'，供鎧甲變身正背面 8 向協調步伐合成）
-                ['', '2', 'F', 'SW'].forEach(function (sfx) {
-                    var kBase = 'assets/classanim/' + encodeURIComponent(KNIGHT_DONOR_FOLDER[sfx]) + '/';
-                    this.load.image('donor_kn_' + sfx + '_idle', kBase + 'unarmed_idle_0.png');
+                // 2b. 預載男騎士 8 方向原版手繪直立持單手劍（sword1）與空手靴底基準（unarmed）動畫（NW..W 0..7）
+                for (var kd = 0; kd < 8; kd++) {
+                    var kBase = 'assets/classanim/' + encodeURIComponent(KNIGHT_DONOR_DIRS8[kd]) + '/';
+                    this.load.image('donor_kn8_un_idle_' + kd, kBase + 'unarmed_idle_0.png');
+                    this.load.image('donor_kn8_sw_idle_' + kd, kBase + 'sword1_idle_0.png');
                     for (var kf = 0; kf < 4; kf++) {
-                        this.load.image('donor_kn_' + sfx + '_walk_' + kf, kBase + 'unarmed_walk_' + kf + '.png');
+                        this.load.image('donor_kn8_un_walk_' + kd + '_' + kf, kBase + 'unarmed_walk_' + kf + '.png');
+                        this.load.image('donor_kn8_sw_walk_' + kd + '_' + kf, kBase + 'sword1_walk_' + kf + '.png');
                     }
-                }, this);
+                }
 
                 // 3. 原版天堂 1998 逐幀魔法特效與 8 方向實體箭矢（assets/fx/）
                 for (var fl = 0; fl < 4; fl++) this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png');
@@ -1143,6 +1145,17 @@
                     }
                     var hk = 'cls_' + avName + '_' + wkName + '_hurt_' + d;
                     if (!this.textures.exists(hk)) { this.load.image(hk, base + wkName + '_hurt_0.png'); added++; }
+                    if (wkName !== 'unarmed') {
+                        var manEnt = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST['assets/classanim/' + folder] : null;
+                        if (!manEnt || manEnt.unarmed_walk_ > 0) {
+                            var uik = 'cls_' + avName + '_unarmed_idle_' + d;
+                            if (!this.textures.exists(uik)) { this.load.image(uik, base + 'unarmed_idle_0.png'); added++; }
+                            for (var uf = 0; uf < 4; uf++) {
+                                var uwk = 'cls_' + avName + '_unarmed_walk_' + d + '_' + uf;
+                                if (!this.textures.exists(uwk)) { this.load.image(uwk, base + 'unarmed_walk_' + uf + '.png'); added++; }
+                            }
+                        }
+                    }
                 }
                 return added;
             },
@@ -1329,18 +1342,44 @@
                             }
                         }
                         var tCx = cntTx > 0 ? (sumTx / cntTx) : bodyCenterX;
-                        var fStartY = Math.max(minY, maxY - 12);
+                        var fStartY = Math.max(minY, maxY - 10);
                         var sumFx = 0, cntFx = 0;
+                        var footXs = [];
                         for (var fy = fStartY; fy <= maxY; fy++) {
                             for (var fx = minX; fx <= maxX; fx++) {
                                 var fidx = (fy * w + fx) * 4;
                                 if (data[fidx + 3] > 20 && (data[fidx] + data[fidx + 1] + data[fidx + 2]) >= 34) {
                                     sumFx += fx;
                                     cntFx++;
+                                    footXs.push(fx);
                                 }
                             }
                         }
                         var fCx = cntFx > 0 ? (sumFx / cntFx) : bodyCenterX;
+                        // 穩健雙腳中心：剔除距離底部質心超過 13px 的垂地長武器尖端像素
+                        var sumCoreFx = 0, cntCoreFx = 0;
+                        for (var fxi = 0; fxi < footXs.length; fxi++) {
+                            if (Math.abs(footXs[fxi] - fCx) <= 13) {
+                                sumCoreFx += footXs[fxi];
+                                cntCoreFx++;
+                            }
+                        }
+                        var footCoreX = cntCoreFx > 0 ? (sumCoreFx / cntCoreFx) : fCx;
+
+                        // 頭部中心：不受雙手與武器影響的純淨脊椎頂點
+                        var hEndY = Math.min(maxY, minY + Math.min(10, Math.floor(vH * 0.22)));
+                        var sumHx = 0, cntHx = 0;
+                        for (var hy = minY; hy <= hEndY; hy++) {
+                            for (var hx = minX; hx <= maxX; hx++) {
+                                var hidx = (hy * w + hx) * 4;
+                                if (data[hidx + 3] > 20 && (data[hidx] + data[hidx + 1] + data[hidx + 2]) >= 34) {
+                                    sumHx += hx;
+                                    cntHx++;
+                                }
+                            }
+                        }
+                        var headCenterX = cntHx > 0 ? (sumHx / cntHx) : tCx;
+
                         var res = {
                             width: w,
                             height: h,
@@ -1352,7 +1391,9 @@
                             visH: vH,
                             bodyCenterX: bodyCenterX,
                             torsoCenterX: tCx,
-                            footOriginX: Math.max(0.12, Math.min(0.88, fCx / w)),
+                            headCenterX: headCenterX,
+                            footCoreX: footCoreX,
+                            footOriginX: Math.max(0.12, Math.min(0.88, footCoreX / w)),
                             originX: Math.max(0.12, Math.min(0.88, bodyCenterX / w)),
                             originY: Math.max(0.45, Math.min(0.98, (maxY + 1) / h))
                         };
@@ -1388,29 +1429,148 @@
                 sprite.setOrigin(isFlipped ? (1 - ox) : ox, oy);
             },
 
-            // 針對原版內建 1 格線性 Root Motion 的 walk_0..3.png，以該幀身體質心與「視覺中線 + 待機半高」計算穩定軸心（0px 回彈、0px 上下跳）
-            computeWalkOrigin: function (walkMet, idleMet) {
-                if (!walkMet) return { ox: 0.5, oy: 0.85 };
-                var ox = walkMet.originX;
-                var footY = idleMet ? (walkMet.midY + idleMet.footFromMidY) : (walkMet.maxY + 1);
-                var oy = Math.max(0.40, Math.min(0.98, footY / walkMet.height));
-                return { ox: ox, oy: oy };
+            // 多幀走路序列線性 Root Motion 與真實靴底錨點計算：消除武器拉偏與蹲姿浮沉，並抵消跨步水平抖動
+            getWalkSeqOrigin: function (seqId, frameIdx, walkTexKeys, unarmedWalkTexKeys) {
+                if (!this._walkSeqCache) this._walkSeqCache = new Map();
+                var n = walkTexKeys ? walkTexKeys.length : 0;
+                if (n <= 0) return { ox: 0.5, oy: 0.85 };
+                var fClamped = ((frameIdx | 0) % n + n) % n;
+
+                if (this._walkSeqCache.has(seqId)) {
+                    var cachedSeq = this._walkSeqCache.get(seqId);
+                    if (cachedSeq && cachedSeq[fClamped]) return cachedSeq[fClamped];
+                }
+
+                var wMets = [];
+                var uMets = [];
+                var allWalkReady = true;
+                var allUnarmedReady = !!(unarmedWalkTexKeys && unarmedWalkTexKeys.length === n);
+                for (var i = 0; i < n; i++) {
+                    var wm = this.getTextureMetrics(walkTexKeys[i]);
+                    if (!wm) { allWalkReady = false; break; }
+                    wMets.push(wm);
+                    if (allUnarmedReady) {
+                        var um = this.getTextureMetrics(unarmedWalkTexKeys[i]);
+                        if (!um) allUnarmedReady = false;
+                        else uMets.push(um);
+                    }
+                }
+
+                if (!allWalkReady) {
+                    var curFallback = this.getTextureMetrics(walkTexKeys[fClamped]);
+                    return curFallback
+                        ? { ox: curFallback.footOriginX != null ? curFallback.footOriginX : curFallback.originX, oy: curFallback.originY }
+                        : { ox: 0.5, oy: 0.85 };
+                }
+
+                var footXs = [];
+                var bootYs = [];
+                if (allUnarmedReady) {
+                    var sumUH = 0;
+                    for (var iu = 0; iu < n; iu++) sumUH += uMets[iu].visH;
+                    var meanBootVisH = sumUH / n;
+                    for (var ju = 0; ju < n; ju++) {
+                        var dxHead = wMets[ju].headCenterX - uMets[ju].headCenterX;
+                        footXs.push(uMets[ju].footCoreX + dxHead);
+                        var bY = wMets[ju].minY + meanBootVisH;
+                        bootYs.push(Math.min(wMets[ju].maxY + 1, bY));
+                    }
+                } else {
+                    var sumWH = 0;
+                    for (var iw = 0; iw < n; iw++) sumWH += wMets[iw].visH;
+                    var meanWalkVisH = sumWH / n;
+                    for (var jw = 0; jw < n; jw++) {
+                        footXs.push(wMets[jw].footCoreX != null ? wMets[jw].footCoreX : wMets[jw].bodyCenterX);
+                        var rawBootY = wMets[jw].minY + meanWalkVisH;
+                        var clampedBootY = Math.max(wMets[jw].maxY - 2, Math.min(wMets[jw].maxY + 2, rawBootY));
+                        bootYs.push(clampedBootY + 1);
+                    }
+                }
+
+                var slopeX = n > 1 ? (footXs[n - 1] - footXs[0]) / (n - 1) : 0;
+                var sumBase = 0;
+                for (var k = 0; k < n; k++) sumBase += (footXs[k] - k * slopeX);
+                var baseX0 = sumBase / n;
+
+                var origins = [];
+                for (var f = 0; f < n; f++) {
+                    var fitX = baseX0 + f * slopeX;
+                    origins.push({
+                        ox: Math.max(0.12, Math.min(0.88, fitX / wMets[f].width)),
+                        oy: Math.max(0.40, Math.min(0.98, bootYs[f] / wMets[f].height))
+                    });
+                }
+                if (allUnarmedReady || !unarmedWalkTexKeys) {
+                    this._walkSeqCache.set(seqId, origins);
+                }
+                return origins[fClamped];
             },
 
-            // 使用 NCSoft 原廠手繪同向「男騎士」護脛 4 幀＋上半身呼吸節奏／肩手微擺／腰垂布動態／發光武器層同步協調合成（零反折膝蓋、零腰側擺手殘塊、零懸空縮腿）
-            getOrBuildKnightMorphWalk: function (morphName, sfx3) {
+            // 取得職業待機真實靴底錨點（自動扣除 d2/d3 單手垂劍向下超出靴底之高度）
+            getClassIdleAnchor: function (avName, wkName, dir8) {
+                var wKey = 'cls_' + avName + '_' + wkName + '_idle_' + dir8;
+                var wMet = this.getTextureMetrics(wKey);
+                if (!wMet) return null;
+                if (wkName !== 'unarmed') {
+                    var uKey = 'cls_' + avName + '_unarmed_idle_' + dir8;
+                    var uMet = this.getTextureMetrics(uKey);
+                    if (uMet) {
+                        var dxHead = wMet.headCenterX - uMet.headCenterX;
+                        var bootBottom = Math.min(wMet.maxY + 1, wMet.minY + uMet.visH);
+                        return {
+                            ox: Math.max(0.12, Math.min(0.88, (uMet.footCoreX + dxHead) / wMet.width)),
+                            oy: Math.max(0.40, Math.min(0.98, bootBottom / wMet.height)),
+                            visH: uMet.visH
+                        };
+                    }
+                }
+                return {
+                    ox: wMet.footOriginX != null ? wMet.footOriginX : wMet.originX,
+                    oy: wMet.originY,
+                    visH: wMet.visH
+                };
+            },
+
+            // 原版 1998 #240 死亡騎士 8 方向直立單手垂劍動態合成（以男騎士 8 向直立持劍骨架＋亡靈黑鋼金邊重甲＋殘破窄披風＋原版骷髏頭＋發光烈炎垂劍合成）
+            getOrBuildAuthenticKnight8Dir: function (morphName, dir8) {
                 var style = KNIGHT_LEG_MORPHS[morphName];
                 if (!style || !this.textures) return null;
-                if (!this._knightWalkCache) this._knightWalkCache = new Map();
-                var cacheKey = morphName + ':' + sfx3;
-                if (this._knightWalkCache.has(cacheKey)) return this._knightWalkCache.get(cacheKey);
+                var d = ((dir8 | 0) % 8 + 8) % 8;
+                if (!this._knight8DirCache) this._knight8DirCache = new Map();
+                var cacheKey = morphName + ':d' + d;
+                if (this._knight8DirCache.has(cacheKey)) return this._knight8DirCache.get(cacheKey);
 
-                var baseKey = 'mrp_' + morphName + '_' + sfx3 + '_idle_0';
-                var donorIdleKey = 'donor_kn_' + sfx3 + '_idle';
-                if (!this.textures.exists(baseKey) || !this.textures.exists(donorIdleKey)) return null;
+                var swIdleKey = 'donor_kn8_sw_idle_' + d;
+                var unIdleKey = 'donor_kn8_un_idle_' + d;
+                if (!this.textures.exists(swIdleKey) || !this.textures.exists(unIdleKey)) return null;
                 for (var ck = 0; ck < 4; ck++) {
-                    if (!this.textures.exists('donor_kn_' + sfx3 + '_walk_' + ck)) return null;
+                    if (!this.textures.exists('donor_kn8_sw_walk_' + d + '_' + ck) || !this.textures.exists('donor_kn8_un_walk_' + d + '_' + ck)) {
+                        return null;
+                    }
                 }
+
+                var hasSwFront = !!MORPH_FRONT_SW_DEFS[morphName] && this.textures.exists('mrp_' + morphName + '_SW_idle_0');
+                var headSfx = '2';
+                var headFlip = false;
+                if (hasSwFront) {
+                    if (d === 0) { headSfx = '2'; headFlip = false; }
+                    else if (d === 1) { headSfx = 'F'; headFlip = false; }
+                    else if (d === 2) { headSfx = ''; headFlip = false; }
+                    else if (d === 3 || d === 4) { headSfx = 'SW'; headFlip = true; }
+                    else { headSfx = 'SW'; headFlip = false; }
+                } else {
+                    if (d === 0 || d === 6 || d === 7) { headSfx = '2'; headFlip = false; }
+                    else if (d === 1) { headSfx = 'F'; headFlip = false; }
+                    else if (d === 2) { headSfx = ''; headFlip = false; }
+                    else { headSfx = '2'; headFlip = true; }
+                }
+                var dkHeadKey = 'mrp_' + morphName + '_' + headSfx + '_idle_0';
+                if (!this.textures.exists(dkHeadKey)) {
+                    dkHeadKey = this.textures.exists('mrp_' + morphName + '_2_idle_0')
+                        ? ('mrp_' + morphName + '_2_idle_0')
+                        : ('mrp_' + morphName + '__idle_0');
+                }
+                if (!this.textures.exists(dkHeadKey)) return null;
 
                 var readImgData = function (scene, key) {
                     var tex = scene.textures && scene.textures.exists(key) ? scene.textures.get(key) : null;
@@ -1425,22 +1585,17 @@
                     return { w: im.width, h: im.height, data: new Uint8ClampedArray(pctx.getImageData(0, 0, im.width, im.height).data) };
                 };
 
-                try {
-                    var baseBuf = readImgData(this, baseKey);
-                    var donorIdleBuf = readImgData(this, donorIdleKey);
-                    if (!baseBuf || !donorIdleBuf) return null;
+                var okBuf = function (buf, x, y) {
+                    if (x < 0 || x >= buf.w || y < 0 || y >= buf.h) return false;
+                    var i = (y * buf.w + x) * 4;
+                    return buf.data[i + 3] > 22 && (buf.data[i] + buf.data[i + 1] + buf.data[i + 2]) >= 34;
+                };
 
-                    var w = baseBuf.w, h = baseBuf.h, src = baseBuf.data;
-                    var okBuf = function (buf, x, y) {
-                        if (x < 0 || x >= buf.w || y < 0 || y >= buf.h) return false;
-                        var i = (y * buf.w + x) * 4;
-                        return buf.data[i + 3] > 20 && (buf.data[i] + buf.data[i + 1] + buf.data[i + 2]) >= 34;
-                    };
-
-                    var minX = w, maxX = -1, minY = h, maxY = -1;
-                    for (var y = 0; y < h; y++) {
-                        for (var x = 0; x < w; x++) {
-                            if (okBuf(baseBuf, x, y)) {
+                var scanBounds = function (buf) {
+                    var minX = buf.w, maxX = -1, minY = buf.h, maxY = -1;
+                    for (var y = 0; y < buf.h; y++) {
+                        for (var x = 0; x < buf.w; x++) {
+                            if (okBuf(buf, x, y)) {
                                 if (x < minX) minX = x;
                                 if (x > maxX) maxX = x;
                                 if (y < minY) minY = y;
@@ -1448,83 +1603,74 @@
                             }
                         }
                     }
-                    if (maxY <= minY + 10) return null;
+                    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY, visH: maxY - minY + 1 };
+                };
 
-                    var visH = maxY - minY + 1;
-                    var sumTx = 0, cntTx = 0;
-                    for (var ty = minY + 10; ty <= minY + Math.min(26, Math.round(visH * 0.45)); ty++) {
-                        for (var tx = minX; tx <= maxX; tx++) {
-                            if (okBuf(baseBuf, tx, ty)) { sumTx += tx; cntTx++; }
+                try {
+                    var dkBuf = readImgData(this, dkHeadKey);
+                    if (!dkBuf) return null;
+                    var dkB = scanBounds(dkBuf);
+                    if (dkB.maxY <= dkB.minY + 10) return null;
+
+                    var dkHeadSumX = 0, dkHeadCnt = 0;
+                    for (var dyh = dkB.minY; dyh <= Math.min(dkB.maxY, dkB.minY + 11); dyh++) {
+                        for (var dxh = dkB.minX; dxh <= dkB.maxX; dxh++) {
+                            if (okBuf(dkBuf, dxh, dyh)) { dkHeadSumX += dxh; dkHeadCnt++; }
                         }
                     }
-                    var torsoCx = cntTx > 0 ? (sumTx / cntTx) : ((minX + maxX) * 0.5);
+                    var dkHeadCx = dkHeadCnt > 0 ? (dkHeadSumX / dkHeadCnt) : ((dkB.minX + dkB.maxX) * 0.5);
 
-                    // 取得同向男騎士待機圖基準腿長，維持全方向腳底與髖骨跨度一致
-                    var dMinY = donorIdleBuf.h, dMaxY = -1;
-                    for (var dy = 0; dy < donorIdleBuf.h; dy++) {
-                        for (var dx = 0; dx < donorIdleBuf.w; dx++) {
-                            if (okBuf(donorIdleBuf, dx, dy)) {
-                                if (dy < dMinY) dMinY = dy;
-                                if (dy > dMaxY) dMaxY = dy;
-                            }
-                        }
-                    }
-                    var legSpan = Math.max(26, dMaxY - (dMinY + 28));
-                    var hipY = sfx3 === 'SW'
-                        ? (minY + 25)
-                        : sfx3 === '2'
-                            ? (minY + 29)
-                            : sfx3 === 'F'
-                                ? (minY + 30)
-                                : Math.max(minY + 28, maxY - legSpan);
-                    var dstGroundY = Math.min(h - 2, hipY + legSpan);
-
-                    // 解剖級分區分類器：0=保留上半身/手/披風/斜劍；1=移除之靜態雙腿；2=保留並隨步伐微擺之中央腰間垂布
-                    var classifyLower = function (px, py) {
-                        if (sfx3 === 'SW' || sfx3 === '2') {
-                            if (py < hipY) return 0;
-                            if (Math.abs(px - torsoCx) <= 3.2 && py <= hipY + 15) return 2;
-                            if (sfx3 === 'SW' && py <= hipY + 3 && px < torsoCx - 11) return 0;
-                            return 1;
-                        }
-                        if (sfx3 === 'F') {
-                            if (py < hipY + 3) return 0;
-                            if (px < torsoCx - 9 && py <= hipY + 7) return 0;
-                            return 1;
-                        }
-                        if (py < hipY + 3) return 0;
-                        if (px < torsoCx - 9 && py <= hipY + 5) return 0;
-                        if (px > torsoCx + 8 && py <= hipY - 1) return 0;
-                        if (style === 'fdk' && (px - torsoCx) > (py - hipY) * 0.62 + 4 && py <= maxY - 5) return 0;
-                        return 1;
-                    };
-
-                    // 從原版 idle_0 靜態雙腿遮罩擷取真實護脛調色盤並按明度排序（保留金銅滾邊、亮銀鋼與骨白高光）
-                    var selfBootPalette = [];
-                    for (var py = hipY; py <= maxY; py++) {
-                        for (var px = minX; px <= maxX; px++) {
-                            if (!okBuf(baseBuf, px, py) || classifyLower(px, py) !== 1) continue;
-                            var pIdx = (py * w + px) * 4;
-                            var pr = src[pIdx], pg = src[pIdx + 1], pb = src[pIdx + 2];
-                            var pLum = pr * 0.299 + pg * 0.587 + pb * 0.114;
-                            selfBootPalette.push([pLum, pr, pg, pb]);
-                        }
-                    }
-                    selfBootPalette.sort(function (a, b) { return a[0] - b[0]; });
-                    var palLen = selfBootPalette.length;
-                    var kneeAccent = palLen > 0 ? selfBootPalette[Math.min(palLen - 1, Math.floor(palLen * 0.88))] : null;
-
-                    var fallbackColor = function (lum) {
-                        var l = Math.max(0, Math.min(1, lum / 255));
-                        if (style === 'dk' || style === 'fdk') {
-                            return [Math.round(70 + 165 * l), Math.round(68 + 146 * l), Math.round(64 + 148 * l)];
-                        }
+                    // 依明度分位數映射原版死亡騎士重甲／銀騎／金騎／焰死騎配色（含胸腰與護膝古銅金邊）
+                    var mapArmorRgb = function (q, lum, rx, ry, isDkFront, isFlame) {
+                        var isTrimBand = (ry >= 14 && ry <= 16) || (ry >= 25 && ry <= 28 && Math.abs(rx) <= 7);
                         if (style === 'gold') {
-                            return [Math.min(255, Math.round(70 + l * 185)), Math.min(255, Math.round(52 + l * 155)), Math.round(32 + l * 70)];
+                            var rg = Math.min(255, Math.round(78 + q * 174));
+                            var gg = Math.min(242, Math.round(54 + q * 150));
+                            var bg = Math.min(185, Math.round(20 + q * 78));
+                            return [rg, gg, bg];
                         }
-                        var v = Math.round(55 + 190 * l);
-                        return [v, v, v];
+                        if (style === 'silver') {
+                            var vs = Math.round(58 + q * 190);
+                            return [vs, Math.min(255, vs + 4), Math.min(255, vs + 12)];
+                        }
+                        if (isTrimBand && q > 0.42) {
+                            // 古銅金邊胸飾與護膝點綴
+                            return [
+                                Math.min(245, Math.round(135 + q * 95)),
+                                Math.min(210, Math.round(102 + q * 75)),
+                                Math.round(45 + q * 35)
+                            ];
+                        }
+                        if (isFlame) {
+                            // 烈焰死亡騎士：深紅黑曜重甲 + 高光骨金線條
+                            if (q > 0.86) return [228, 198, 132];
+                            return [
+                                Math.round(48 + q * 135),
+                                Math.round(30 + q * 88),
+                                Math.round(30 + q * 76)
+                            ];
+                        }
+                        // 原版 #240 死亡騎士：深黑鋼甲 + 冷灰白骨高光（不扁平）
+                        if (q > 0.88) return [214, 210, 196];
+                        if (q > 0.68) return [134, 138, 146];
+                        if (q > 0.42) return [84, 88, 96];
+                        return [Math.round(36 + q * 75), Math.round(38 + q * 75), Math.round(44 + q * 76)];
                     };
+
+                    var CW = 160;
+                    var CH = 140;
+                    var CX = 80;
+                    var GROUND_Y = 108;
+                    var isFlameSword = (style === 'dk' || style === 'fdk') && !!MORPHS_WITH_WEAPON_LAYER[morphName];
+                    var isBackDir = (d === 0 || d === 1 || d === 2);
+
+                    var poses = [
+                        { swKey: swIdleKey, unKey: unIdleKey, idx: 0, isWalk: false },
+                        { swKey: 'donor_kn8_sw_walk_' + d + '_0', unKey: 'donor_kn8_un_walk_' + d + '_0', idx: 0, isWalk: true },
+                        { swKey: 'donor_kn8_sw_walk_' + d + '_1', unKey: 'donor_kn8_un_walk_' + d + '_1', idx: 1, isWalk: true },
+                        { swKey: 'donor_kn8_sw_walk_' + d + '_2', unKey: 'donor_kn8_un_walk_' + d + '_2', idx: 2, isWalk: true },
+                        { swKey: 'donor_kn8_sw_walk_' + d + '_3', unKey: 'donor_kn8_un_walk_' + d + '_3', idx: 3, isWalk: true }
+                    ];
 
                     var findQuantile = function (sortedArr, val) {
                         var n = sortedArr.length;
@@ -1538,209 +1684,267 @@
                         return lo / (n - 1);
                     };
 
-                    var mfc = getMorphFrameCounts(morphName, sfx3);
-                    var hasWpn = !!(mfc.hasWeapon && this.textures.exists('mrp_' + morphName + '_' + sfx3 + '_idle_w_0'));
-                    var keys = [];
-                    var wpnKeys = [];
+                    var idleFrame = null;
+                    var idleWpnFrame = null;
+                    var walkFrames = [];
+                    var walkWpnFrames = [];
 
-                    for (var fi = 0; fi < 4; fi++) {
-                        var walkKey = 'kmwalk_' + morphName + '_' + sfx3 + '_' + fi;
-                        var wfBuf = readImgData(this, 'donor_kn_' + sfx3 + '_walk_' + fi);
-                        if (!wfBuf) return null;
+                    for (var pIdx = 0; pIdx < poses.length; pIdx++) {
+                        var pose = poses[pIdx];
+                        var swBuf = readImgData(this, pose.swKey);
+                        var unBuf = readImgData(this, pose.unKey);
+                        if (!swBuf || !unBuf) return null;
 
-                        var dw = wfBuf.w, dh = wfBuf.h, dsrc = wfBuf.data;
-                        var wfMinY = dh, wfMaxY = -1;
-                        for (var wy = 0; wy < dh; wy++) {
-                            for (var wx = 0; wx < dw; wx++) {
-                                if (okBuf(wfBuf, wx, wy)) {
-                                    if (wy < wfMinY) wfMinY = wy;
-                                    if (wy > wfMaxY) wfMaxY = wy;
-                                }
-                            }
-                        }
-                        if (wfMaxY <= wfMinY + 20) return null;
-                        var wfWaistY = wfMinY + 28;
+                        var swB = scanBounds(swBuf);
+                        var unB = scanBounds(unBuf);
+                        if (swB.maxY <= swB.minY + 18 || unB.maxY <= unB.minY + 18) return null;
 
-                        // 以完全不受擺手干擾之頭部質心進行對位
-                        var whSum = 0, whCnt = 0;
-                        for (var hy2 = wfMinY; hy2 <= wfMinY + 10; hy2++) {
-                            for (var hx2 = 0; hx2 < dw; hx2++) {
-                                if (okBuf(wfBuf, hx2, hy2)) { whSum += hx2; whCnt++; }
-                            }
-                        }
-                        var wfHeadCx = whCnt > 0 ? (whSum / whCnt) : (dw * 0.5);
-
-                        // 供體騎士純淨雙腿連通分量擷取：自膝以下往上連通擴展並嚴格排除 |lx - wfHeadCx| > 9.5 擺動拳頭
-                        var donorLegMask = new Uint8Array(dw * dh);
-                        for (var lyA = wfWaistY + 9; lyA <= wfMaxY; lyA++) {
-                            for (var lxA = 0; lxA < dw; lxA++) {
-                                if (okBuf(wfBuf, lxA, lyA)) donorLegMask[lyA * dw + lxA] = 1;
-                            }
-                        }
-                        for (var lyB = Math.min(wfMaxY - 1, wfWaistY + 8); lyB >= Math.max(0, wfWaistY - 1); lyB--) {
-                            for (var lxB = 0; lxB < dw; lxB++) {
-                                if (Math.abs(lxB - wfHeadCx) > 9.5 || !okBuf(wfBuf, lxB, lyB)) continue;
-                                if (donorLegMask[(lyB + 1) * dw + lxB]
-                                    || (lxB > 0 && donorLegMask[(lyB + 1) * dw + lxB - 1])
-                                    || (lxB + 1 < dw && donorLegMask[(lyB + 1) * dw + lxB + 1])) {
-                                    donorLegMask[lyB * dw + lxB] = 1;
-                                }
-                            }
-                            for (var lL = 1; lL < dw; lL++) {
-                                if (Math.abs(lL - wfHeadCx) <= 9.5 && !donorLegMask[lyB * dw + lL] && donorLegMask[lyB * dw + lL - 1] && okBuf(wfBuf, lL, lyB)) {
-                                    donorLegMask[lyB * dw + lL] = 1;
-                                }
-                            }
-                            for (var lR = dw - 2; lR >= 0; lR--) {
-                                if (Math.abs(lR - wfHeadCx) <= 9.5 && !donorLegMask[lyB * dw + lR] && donorLegMask[lyB * dw + lR + 1] && okBuf(wfBuf, lR, lyB)) {
-                                    donorLegMask[lyB * dw + lR] = 1;
-                                }
-                            }
-                        }
-
-                        var donorLums = [];
-                        for (var dly = Math.max(0, wfWaistY - 1); dly <= wfMaxY; dly++) {
-                            for (var dlx = 0; dlx < dw; dlx++) {
-                                if (donorLegMask[dly * dw + dlx] !== 1) continue;
-                                var dli = (dly * dw + dlx) * 4;
-                                donorLums.push(dsrc[dli] * 0.299 + dsrc[dli + 1] * 0.587 + dsrc[dli + 2] * 0.114);
-                            }
-                        }
-                        donorLums.sort(function (a, b) { return a - b; });
-
-                        var legLiftComp = Math.max(0, Math.min(2, Math.round((legSpan - (wfMaxY - wfWaistY)) * 0.55)));
-                        var shiftX = Math.round(torsoCx - wfHeadCx);
-                        var shiftY = Math.round(hipY - wfWaistY + legLiftComp);
-
-                        var torsoBobY = (fi % 2 === 1) ? -1 : 0;
-                        var upperSwingDx = (fi === 0) ? -1 : (fi === 2 ? 1 : 0);
-                        var loinSwingDx = -upperSwingDx;
-
-                        var srcFrame = fi % Math.max(1, mfc.idle);
-                        var srcBuf = readImgData(this, 'mrp_' + morphName + '_' + sfx3 + '_idle_' + srcFrame) || baseBuf;
-                        var fsrc = (srcBuf.w === w && srcBuf.h === h) ? srcBuf.data : src;
-
-                        var outImgData = this._probeCanvas.getContext('2d').createImageData(w, h);
-                        var out = outImgData.data;
-
-                        // 1) 最底層保留原圖地面純黑影
-                        for (var gy = hipY; gy < h; gy++) {
-                            for (var gx = 0; gx < w; gx++) {
-                                var gi = (gy * w + gx) * 4;
-                                if (fsrc[gi + 3] > 16 && (fsrc[gi] + fsrc[gi + 1] + fsrc[gi + 2]) < 34) {
-                                    out[gi] = fsrc[gi]; out[gi + 1] = fsrc[gi + 1]; out[gi + 2] = fsrc[gi + 2]; out[gi + 3] = fsrc[gi + 3];
-                                }
-                            }
-                        }
-
-                        // 2) 1:1 整數平移複製純淨騎士雙腿並鎖定踩地補償，以自體靴色盤分位數原色著色
-                        var kneeMinX = w, kneeMaxX = -1, kneeOutY = -1;
-                        for (var ly = Math.max(0, wfWaistY - 1); ly <= wfMaxY; ly++) {
-                            var outY = ly + shiftY;
-                            if (outY < 0 || outY >= h) continue;
-                            var relY = ly - wfWaistY;
-                            for (var lx = 0; lx < dw; lx++) {
-                                if (donorLegMask[ly * dw + lx] !== 1) continue;
-                                var outX = lx + shiftX;
-                                if (outX < 0 || outX >= w) continue;
-                                var li = (ly * dw + lx) * 4;
-                                var lum = dsrc[li] * 0.299 + dsrc[li + 1] * 0.587 + dsrc[li + 2] * 0.114;
-                                var q = findQuantile(donorLums, lum);
-                                if (relY < 6 && q < 0.16) continue;
-                                var rgb;
-                                if (palLen > 0) {
-                                    var pe = selfBootPalette[Math.min(palLen - 1, Math.floor(q * palLen))];
-                                    rgb = [pe[1], pe[2], pe[3]];
-                                } else {
-                                    rgb = fallbackColor(lum);
-                                }
-                                var oi = (outY * w + outX) * 4;
-                                out[oi] = rgb[0]; out[oi + 1] = rgb[1]; out[oi + 2] = rgb[2]; out[oi + 3] = dsrc[li + 3];
-                                if (relY === 7 || relY === 8) {
-                                    kneeOutY = outY;
-                                    if (outX < kneeMinX) kneeMinX = outX;
-                                    if (outX > kneeMaxX) kneeMaxX = outX;
-                                }
-                            }
-                        }
-
-                        // 膝蓋列前跨側金色護膝細點
-                        if (kneeAccent && kneeOutY > 0 && kneeOutY < h && kneeMaxX >= kneeMinX) {
-                            var spX = (sfx3 === '2' || sfx3 === 'SW') ? (kneeMinX - 1) : (kneeMaxX + 1);
-                            if (spX >= 0 && spX < w && out[(kneeOutY * w + spX) * 4 + 3] === 0) {
-                                var kiSp = (kneeOutY * w + spX) * 4;
-                                out[kiSp] = kneeAccent[1]; out[kiSp + 1] = kneeAccent[2]; out[kiSp + 2] = kneeAccent[3]; out[kiSp + 3] = 255;
-                            }
-                        }
-
-                        // 3) 疊加協調起伏與反向微擺之上半身／腰間垂布／披風與斜劍
-                        for (var by = 0; by < h; by++) {
-                            var outBy = by + torsoBobY;
-                            if (outBy < 0 || outBy >= h) continue;
-                            for (var bx = 0; bx < w; bx++) {
-                                var bi = (by * w + bx) * 4;
-                                if (fsrc[bi + 3] <= 20 || (fsrc[bi] + fsrc[bi + 1] + fsrc[bi + 2]) < 34) continue;
-                                var cls = classifyLower(bx, by);
-                                if (cls === 1) continue;
-                                var dxB = cls === 2
-                                    ? loinSwingDx
-                                    : ((by >= hipY - 3 && by <= hipY + 3) ? 0 : upperSwingDx);
-                                var outBx = bx + dxB;
-                                if (outBx < 0 || outBx >= w) continue;
-                                var obi = (outBy * w + outBx) * 4;
-                                out[obi] = fsrc[bi]; out[obi + 1] = fsrc[bi + 1]; out[obi + 2] = fsrc[bi + 2]; out[obi + 3] = fsrc[bi + 3];
-                            }
-                        }
-
-                        var fc = document.createElement('canvas');
-                        fc.width = w; fc.height = h;
-                        fc.getContext('2d').putImageData(outImgData, 0, 0);
-                        if (this.textures.exists(walkKey)) this.textures.remove(walkKey);
-                        this.textures.addCanvas(walkKey, fc);
-                        keys.push(walkKey);
-
-                        // 4) 同步產生發光劍圖層 kmwalk_w_，確保武器與握劍手 100% 同步起伏微擺
-                        if (hasWpn) {
-                            var wWalkKey = 'kmwalk_w_' + morphName + '_' + sfx3 + '_' + fi;
-                            var wBuf = readImgData(this, 'mrp_' + morphName + '_' + sfx3 + '_idle_w_' + srcFrame)
-                                || readImgData(this, 'mrp_' + morphName + '_' + sfx3 + '_idle_w_0');
-                            if (wBuf && wBuf.w === w && wBuf.h === h) {
-                                var wImgData = this._probeCanvas.getContext('2d').createImageData(w, h);
-                                var wOut = wImgData.data, wSrc = wBuf.data;
-                                for (var wyW = 0; wyW < h; wyW++) {
-                                    var outWy = wyW + torsoBobY;
-                                    if (outWy < 0 || outWy >= h) continue;
-                                    for (var wxW = 0; wxW < w; wxW++) {
-                                        var wsi = (wyW * w + wxW) * 4;
-                                        if (wSrc[wsi + 3] <= 4) continue;
-                                        var outWx = wxW + upperSwingDx;
-                                        if (outWx < 0 || outWx >= w) continue;
-                                        var woi = (outWy * w + outWx) * 4;
-                                        wOut[woi] = wSrc[wsi]; wOut[woi + 1] = wSrc[wsi + 1]; wOut[woi + 2] = wSrc[wsi + 2]; wOut[woi + 3] = wSrc[wsi + 3];
+                        // 以頭部 pixels 精確整數對齊 swBuf 與 unBuf，得到 0px 誤差靴底與無武器遮罩
+                        var dy0 = swB.minY - unB.minY;
+                        var bestErr = 1e12, bestDx = 0, bestDy = dy0;
+                        for (var mdy = dy0 - 3; mdy <= dy0 + 3; mdy++) {
+                            for (var mdx = -12; mdx <= 12; mdx++) {
+                                var err = 0, cntM = 0;
+                                for (var hr = 0; hr <= 9; hr++) {
+                                    var uy = unB.minY + hr;
+                                    var sy = uy + mdy;
+                                    if (sy < 0 || sy >= swBuf.h) continue;
+                                    for (var ux = unB.minX; ux <= unB.maxX; ux++) {
+                                        var ui = (uy * unBuf.w + ux) * 4;
+                                        if (unBuf.data[ui + 3] < 40) continue;
+                                        var sx = ux + mdx;
+                                        if (sx < 0 || sx >= swBuf.w) { err += 900; continue; }
+                                        var si = (sy * swBuf.w + sx) * 4;
+                                        err += Math.abs(unBuf.data[ui] - swBuf.data[si])
+                                            + Math.abs(unBuf.data[ui + 1] - swBuf.data[si + 1])
+                                            + Math.abs(unBuf.data[ui + 2] - swBuf.data[si + 2])
+                                            + Math.abs(unBuf.data[ui + 3] - swBuf.data[si + 3]);
+                                        cntM++;
                                     }
                                 }
-                                var wc = document.createElement('canvas');
-                                wc.width = w; wc.height = h;
-                                wc.getContext('2d').putImageData(wImgData, 0, 0);
-                                if (this.textures.exists(wWalkKey)) this.textures.remove(wWalkKey);
-                                this.textures.addCanvas(wWalkKey, wc);
-                                wpnKeys.push(wWalkKey);
-                            } else {
-                                wpnKeys.push('mrp_' + morphName + '_' + sfx3 + '_idle_w_' + srcFrame);
+                                if (cntM > 0 && err < bestErr) {
+                                    bestErr = err;
+                                    bestDx = mdx;
+                                    bestDy = mdy;
+                                }
                             }
+                        }
+
+                        var bootMaxY = Math.min(swB.maxY, unB.maxY + bestDy);
+                        var swHeadSum = 0, swHeadCnt = 0;
+                        for (var shy = swB.minY; shy <= Math.min(swB.maxY, swB.minY + 9); shy++) {
+                            for (var shx = swB.minX; shx <= swB.maxX; shx++) {
+                                if (okBuf(swBuf, shx, shy)) { swHeadSum += shx; swHeadCnt++; }
+                            }
+                        }
+                        var swHeadCx = swHeadCnt > 0 ? (swHeadSum / swHeadCnt) : ((swB.minX + swB.maxX) * 0.5);
+
+                        var coreFootSum = 0, coreFootCnt = 0;
+                        for (var cfy = Math.max(swB.minY, bootMaxY - 12); cfy <= bootMaxY; cfy++) {
+                            for (var cfx = swB.minX; cfx <= swB.maxX; cfx++) {
+                                if (Math.abs(cfx - swHeadCx) <= 11 && okBuf(swBuf, cfx, cfy)) {
+                                    coreFootSum += cfx;
+                                    coreFootCnt++;
+                                }
+                            }
+                        }
+                        var coreFootCx = coreFootCnt > 0 ? (coreFootSum / coreFootCnt) : swHeadCx;
+                        var spineCx = 0.4 * swHeadCx + 0.6 * coreFootCx;
+
+                        var shiftX = Math.round(CX - spineCx);
+                        var shiftY = Math.round(GROUND_Y - bootMaxY);
+
+                        var isSwordPixel = function (sx, sy) {
+                            var ry = sy - swB.minY;
+                            if (sy > bootMaxY) return true;
+                            var ux = sx - bestDx;
+                            var uy = sy - bestDy;
+                            var inUnarmed = (ux >= 0 && ux < unBuf.w && uy >= 0 && uy < unBuf.h && okBuf(unBuf, ux, uy));
+                            if (inUnarmed) return false;
+                            if (ry >= 18 && Math.abs(sx - spineCx) > 6.2) return true;
+                            if (d === 6 && ry >= 34 && sy <= swB.maxY) return true;
+                            if (d === 2 && ry >= 34 && (sx - spineCx) > 4.5) return true;
+                            return false;
+                        };
+
+                        var bodyLums = [];
+                        for (var ly = swB.minY; ly <= swB.maxY; ly++) {
+                            var relYScan = ly - swB.minY;
+                            for (var lx = swB.minX; lx <= swB.maxX; lx++) {
+                                if (!okBuf(swBuf, lx, ly)) continue;
+                                if (relYScan >= 5 && relYScan <= 13 && Math.abs(lx - swHeadCx) > 9.2) continue;
+                                if (isSwordPixel(lx, ly)) continue;
+                                var li = (ly * swBuf.w + lx) * 4;
+                                bodyLums.push(swBuf.data[li] * 0.299 + swBuf.data[li + 1] * 0.587 + swBuf.data[li + 2] * 0.114);
+                            }
+                        }
+                        bodyLums.sort(function (a, b) { return a - b; });
+
+                        var outCtx = this._probeCanvas.getContext('2d');
+                        var bodyImg = outCtx.createImageData(CW, CH);
+                        var bodyOut = bodyImg.data;
+                        var wpnImg = outCtx.createImageData(CW, CH);
+                        var wpnOut = wpnImg.data;
+
+                        // 1) 收攏窄版亡靈殘破披風（嚴格收在雙腿輪廓內側，零裙擺外擴感，僅到膝蓋上方）
+                        var cloakSway = !pose.isWalk ? 0 : (pose.idx === 0 ? -1 : (pose.idx === 2 ? 1 : 0));
+                        var cloakTopY = GROUND_Y - unB.visH + 10;
+                        var cloakBotY = GROUND_Y - 17;
+                        var headOutCx = Math.round(swHeadCx + shiftX);
+                        for (var cy = cloakTopY; cy <= cloakBotY; cy++) {
+                            if (cy < 0 || cy >= CH) continue;
+                            var ct = (cy - cloakTopY) / Math.max(1, cloakBotY - cloakTopY);
+                            var cHalfW = isBackDir ? (5.5 + ct * 2.5) : (4.2 + ct * 1.4);
+                            var cCx = headOutCx + Math.round(cloakSway * ct);
+                            for (var cx = Math.floor(cCx - cHalfW); cx <= Math.ceil(cCx + cHalfW); cx++) {
+                                if (cx < 0 || cx >= CW) continue;
+                                var jag = (Math.abs(cx * 7 + cy * 3 + pose.idx * 5) % 4);
+                                if (ct > 0.80 && ((jag === 0 && cx % 2 === 0) || (ct > 0.90 && jag <= 1))) continue;
+                                var cIdx = (cy * CW + cx) * 4;
+                                var edgeFade = Math.abs(cx - cCx) / Math.max(1, cHalfW);
+                                var fold = Math.sin((cx - cCx) * 1.15) * 8;
+                                var baseShade = isBackDir ? (34 - ct * 10 + fold - edgeFade * 10) : 20;
+                                bodyOut[cIdx] = Math.max(14, Math.round(baseShade));
+                                bodyOut[cIdx + 1] = Math.max(14, Math.round(baseShade + 2));
+                                bodyOut[cIdx + 2] = Math.max(18, Math.round(baseShade + 8));
+                                bodyOut[cIdx + 3] = isBackDir ? 242 : 200;
+                            }
+                        }
+
+                        // 2) 繪製直立修長重甲騎士骨架（修剪過寬肩甲，單手垂劍保留與火焰染色）
+                        var swordPixels = [];
+                        for (var sy2 = swB.minY; sy2 <= swB.maxY; sy2++) {
+                            var outY = sy2 + shiftY;
+                            if (outY < 0 || outY >= CH) continue;
+                            var relY = sy2 - swB.minY;
+                            for (var sx2 = swB.minX; sx2 <= swB.maxX; sx2++) {
+                                if (!okBuf(swBuf, sx2, sy2)) continue;
+                                if (relY >= 5 && relY <= 13 && Math.abs(sx2 - swHeadCx) > 9.2) continue;
+                                var outX = sx2 + shiftX;
+                                if (outX < 0 || outX >= CW) continue;
+                                var si2 = (sy2 * swBuf.w + sx2) * 4;
+                                var r2 = swBuf.data[si2], g2 = swBuf.data[si2 + 1], b2 = swBuf.data[si2 + 2], a2 = swBuf.data[si2 + 3];
+                                var lum2 = r2 * 0.299 + g2 * 0.587 + b2 * 0.114;
+
+                                if (isSwordPixel(sx2, sy2)) {
+                                    swordPixels.push({ outX: outX, outY: outY, relY: relY, lum: lum2, alpha: a2 });
+                                    continue;
+                                }
+
+                                var q = findQuantile(bodyLums, lum2);
+                                var rgb = mapArmorRgb(q, lum2, sx2 - spineCx, relY, !isBackDir, style === 'fdk');
+                                var oi2 = (outY * CW + outX) * 4;
+                                bodyOut[oi2] = rgb[0];
+                                bodyOut[oi2 + 1] = rgb[1];
+                                bodyOut[oi2 + 2] = rgb[2];
+                                bodyOut[oi2 + 3] = a2;
+                            }
+                        }
+
+                        // 3) 清空原始男騎士頭盔重疊耳翼，精準貼上原版死亡騎士骷髏頭與金色頸甲
+                        var headTopOutY = swB.minY + shiftY - 1;
+                        for (var clY = Math.max(0, headTopOutY - 1); clY <= Math.min(CH - 1, headTopOutY + 12); clY++) {
+                            for (var clX = Math.max(0, headOutCx - 7); clX <= Math.min(CW - 1, headOutCx + 7); clX++) {
+                                var cli = (clY * CW + clX) * 4;
+                                bodyOut[cli + 3] = 0;
+                            }
+                        }
+                        var dkHeadMaxRow = Math.min(dkB.maxY, dkB.minY + 14);
+                        for (var dky = dkB.minY; dky <= dkHeadMaxRow; dky++) {
+                            var relDkY = dky - dkB.minY;
+                            var hOutY = headTopOutY + relDkY;
+                            if (hOutY < 0 || hOutY >= CH) continue;
+                            for (var dkx = dkB.minX; dkx <= dkB.maxX; dkx++) {
+                                if (!okBuf(dkBuf, dkx, dky)) continue;
+                                var offHeadX = headFlip ? (dkHeadCx - dkx) : (dkx - dkHeadCx);
+                                if (Math.abs(offHeadX) > 7.5) continue;
+                                var hOutX = headOutCx + Math.round(offHeadX);
+                                if (hOutX < 0 || hOutX >= CW) continue;
+                                var dki = (dky * dkBuf.w + dkx) * 4;
+                                var hoi = (hOutY * CW + hOutX) * 4;
+                                bodyOut[hoi] = dkBuf.data[dki];
+                                bodyOut[hoi + 1] = dkBuf.data[dki + 1];
+                                bodyOut[hoi + 2] = dkBuf.data[dki + 2];
+                                bodyOut[hoi + 3] = dkBuf.data[dki + 3];
+                            }
+                        }
+
+                        // 4) 繪製單手垂下之「烈炎之劍」（本體 + _w 熾焰光暈層，於頭肩貼上後疊加確保不被蓋掉）
+                        for (var sp = 0; sp < swordPixels.length; sp++) {
+                            var sPx = swordPixels[sp];
+                            var swI = (sPx.outY * CW + sPx.outX) * 4;
+                            if (isFlameSword) {
+                                var sl = Math.max(0, Math.min(1, sPx.lum / 220));
+                                var sr = Math.min(255, Math.round(215 + sl * 40));
+                                var sg = Math.min(242, Math.round(115 + sl * 125));
+                                var sb = Math.min(165, Math.round(24 + sl * 95));
+                                bodyOut[swI] = sr; bodyOut[swI + 1] = sg; bodyOut[swI + 2] = sb; bodyOut[swI + 3] = sPx.alpha;
+                                wpnOut[swI] = 255;
+                                wpnOut[swI + 1] = Math.min(250, sg + 25);
+                                wpnOut[swI + 2] = Math.min(195, sb + 35);
+                                wpnOut[swI + 3] = Math.min(245, sPx.alpha);
+                                // 半徑 1px 火焰光暈（寫在發光武器層 wpnOut，不污損角色本體）
+                                var dirsG = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                                for (var dg = 0; dg < 4; dg++) {
+                                    var gx = sPx.outX + dirsG[dg][0];
+                                    var gy = sPx.outY + dirsG[dg][1];
+                                    if (gx >= 0 && gx < CW && gy >= 0 && gy < CH) {
+                                        var gi = (gy * CW + gx) * 4;
+                                        if (wpnOut[gi + 3] < 95) {
+                                            wpnOut[gi] = 255; wpnOut[gi + 1] = 115; wpnOut[gi + 2] = 20; wpnOut[gi + 3] = 88;
+                                        }
+                                    }
+                                }
+                            } else if (style === 'gold') {
+                                var gl = Math.max(0, Math.min(1, sPx.lum / 220));
+                                bodyOut[swI] = Math.min(255, Math.round(165 + gl * 90));
+                                bodyOut[swI + 1] = Math.min(235, Math.round(135 + gl * 90));
+                                bodyOut[swI + 2] = Math.min(120, Math.round(45 + gl * 55));
+                                bodyOut[swI + 3] = sPx.alpha;
+                            } else {
+                                var sv = Math.min(255, Math.round(135 + Math.max(0, Math.min(1, sPx.lum / 220)) * 115));
+                                bodyOut[swI] = sv; bodyOut[swI + 1] = Math.min(255, sv + 4); bodyOut[swI + 2] = Math.min(255, sv + 12); bodyOut[swI + 3] = sPx.alpha;
+                            }
+                        }
+
+                        var texSuffix = pose.isWalk ? ('w_' + pose.idx) : 'idle';
+                        var texKey = 'km8_' + morphName + '_d' + d + '_' + texSuffix;
+                        var bCan = document.createElement('canvas');
+                        bCan.width = CW; bCan.height = CH;
+                        bCan.getContext('2d').putImageData(bodyImg, 0, 0);
+                        if (this.textures.exists(texKey)) this.textures.remove(texKey);
+                        this.textures.addCanvas(texKey, bCan);
+
+                        var wpnTexKey = null;
+                        if (isFlameSword) {
+                            wpnTexKey = 'km8_w_' + morphName + '_d' + d + '_' + texSuffix;
+                            var wCan = document.createElement('canvas');
+                            wCan.width = CW; wCan.height = CH;
+                            wCan.getContext('2d').putImageData(wpnImg, 0, 0);
+                            if (this.textures.exists(wpnTexKey)) this.textures.remove(wpnTexKey);
+                            this.textures.addCanvas(wpnTexKey, wCan);
+                        }
+
+                        if (!pose.isWalk) {
+                            idleFrame = texKey;
+                            idleWpnFrame = wpnTexKey;
+                        } else {
+                            walkFrames.push(texKey);
+                            if (wpnTexKey) walkWpnFrames.push(wpnTexKey);
                         }
                     }
 
-                    var walkOx = Math.max(0.15, Math.min(0.85, torsoCx / w));
-                    var walkOy = Math.max(0.45, Math.min(0.96, (dstGroundY + 1) / h));
-                    var pack = {
-                        frames: keys,
-                        wpnFrames: hasWpn && wpnKeys.length === 4 ? wpnKeys : null,
-                        ox: walkOx,
-                        oy: walkOy
+                    var pack8 = {
+                        idleFrame: idleFrame,
+                        idleWpnFrame: idleWpnFrame,
+                        walkFrames: walkFrames,
+                        walkWpnFrames: (isFlameSword && walkWpnFrames.length === 4) ? walkWpnFrames : null,
+                        ox: 0.5,
+                        oy: (GROUND_Y + 1) / CH,
+                        visH: 60
                     };
-                    this._knightWalkCache.set(cacheKey, pack);
-                    return pack;
+                    this._knight8DirCache.set(cacheKey, pack8);
+                    return pack8;
                 } catch (e) {
                     return null;
                 }
@@ -1750,7 +1954,8 @@
                 sceneRef = this;
                 this._boundsCache = new Map();
                 this._baseAnchorCache = new Map();
-                this._knightWalkCache = new Map();
+                this._walkSeqCache = new Map();
+                this._knight8DirCache = new Map();
                 this._probeCanvas = null;
                 this.cameras.main.setBackgroundColor('#090f1d');
 
@@ -2470,6 +2675,7 @@
                 var activeTexKey = null;
                 var weaponTexKey = null;
                 var wpnOx = 0.5, wpnOy = 0.72, wpnScale = 1, wpnAngle = 0, wpnFlipX = false;
+                var mBreathScale = 1.0;
                 var labelOffset = 68;
                 if (p.dir8 === 2 || p.dir8 === 3 || p.dir8 === 4) ui.playerLastMorphRight = true;
                 else if (p.dir8 === 0 || p.dir8 === 6 || p.dir8 === 7) ui.playerLastMorphRight = false;
@@ -2568,22 +2774,34 @@
                             'cls_' + cmAv + '_' + cmWk + '_idle_0',
                             activeTexKey
                         ]);
-                        var cmDirIdleMet = this.getTextureMetrics('cls_' + cmAv + '_' + cmWk + '_idle_' + p.dir8) || cmBaseMet;
-                        var cmCurMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || cmDirIdleMet) : cmDirIdleMet;
-                        if (cmWalking && cmCurMet && cmDirIdleMet) {
-                            var cmOrig = this.computeWalkOrigin(cmCurMet, cmDirIdleMet);
+                        var cmIdleAnchor = this.getClassIdleAnchor(cmAv, cmWk, p.dir8);
+                        var cmCurMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        if (cmWalking) {
+                            var cmWalkKeys = [];
+                            var cmUnWalkKeys = [];
+                            for (var cmwi = 0; cmwi < 4; cmwi++) {
+                                cmWalkKeys.push('cls_' + cmAv + '_' + cmWk + '_walk_' + p.dir8 + '_' + cmwi);
+                                cmUnWalkKeys.push('cls_' + cmAv + '_unarmed_walk_' + p.dir8 + '_' + cmwi);
+                            }
+                            var cmOrig = this.getWalkSeqOrigin('cls:' + cmAv + ':' + cmWk + ':d' + p.dir8, walkStepIdx, cmWalkKeys, cmUnWalkKeys);
                             this.applySpriteOrigin(this.playerSprite, cmOrig.ox, cmOrig.oy, false);
+                        } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && cmCurMet) {
+                            var cmActOx = cmCurMet.footOriginX != null ? cmCurMet.footOriginX : cmCurMet.originX;
+                            var cmActOy = (cmIdleAnchor && cmCurMet.visH > cmIdleAnchor.visH + 8)
+                                ? Math.max(0.40, Math.min(0.98, Math.min(cmCurMet.maxY + 1, cmCurMet.minY + cmIdleAnchor.visH) / cmCurMet.height))
+                                : cmCurMet.originY;
+                            this.applySpriteOrigin(this.playerSprite, cmActOx, cmActOy, false);
                         } else {
                             this.applySpriteOrigin(
                                 this.playerSprite,
-                                cmDirIdleMet ? cmDirIdleMet.originX : 0.5,
-                                cmDirIdleMet ? cmDirIdleMet.originY : (cmBaseMet ? cmBaseMet.originY : 0.72),
+                                cmIdleAnchor ? cmIdleAnchor.ox : (cmBaseMet ? cmBaseMet.originX : 0.5),
+                                cmIdleAnchor ? cmIdleAnchor.oy : (cmBaseMet ? cmBaseMet.originY : 0.72),
                                 false
                             );
                         }
                         var cmBreath = (isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0 || p.moving || ui.quality === 'powersave') ? cmScale : (cmScale + Math.sin(performance.now() * 0.004) * 0.012);
                         this.playerSprite.setScale(cmScale, cmBreath);
-                        labelOffset = Math.round((cmDirIdleMet ? cmDirIdleMet.visH : (cmBaseMet ? cmBaseMet.visH : 68)) * cmScale) + 10;
+                        labelOffset = Math.round((cmIdleAnchor ? cmIdleAnchor.visH : (cmBaseMet ? cmBaseMet.visH : 68)) * cmScale) + 10;
                     } else if (app.morph && ANIM_8DIR_DEFS[app.morph]) {
                         // 原版 8 方向怪物型態變身（如骷髏／妖魔巡守／食人妖精，100% 播放官方 d0..d7/walk_0..3.png 與 skill_0..N.png）
                         var m8Def = ANIM_8DIR_DEFS[app.morph];
@@ -2624,6 +2842,7 @@
                         this.playerSprite.setFlipX(false).setAngle(m8Angle);
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
                         var m8BaseMet = this.getBaseAnchorMetrics('a8:' + m8Def.folder, [
+                            'a8_' + m8Def.folder + '_d5_walk_0',
                             'a8_' + m8Def.folder + '_d5_idle_0',
                             'a8_' + m8Def.folder + '_d6_idle_0',
                             activeTexKey
@@ -2631,28 +2850,34 @@
                         var m8DirIdleMet = this.getTextureMetrics('a8_' + m8Def.folder + '_d' + m8Dir + '_idle_0') || m8BaseMet;
                         var m8CurMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || m8DirIdleMet) : m8DirIdleMet;
                         var m8Scale = m8BaseMet ? Math.max(0.88, Math.min(1.18, 68 / m8BaseMet.visH)) : 1.02;
-                        if (m8Walking && m8CurMet && m8DirIdleMet) {
-                            var m8Orig = this.computeWalkOrigin(m8CurMet, m8DirIdleMet);
+                        if (m8Walking) {
+                            var m8WalkKeys = [];
+                            var m8CntW = m8Def.walk || 4;
+                            for (var m8wi = 0; m8wi < m8CntW; m8wi++) m8WalkKeys.push('a8_' + m8Def.folder + '_d' + m8Dir + '_walk_' + m8wi);
+                            var m8Orig = this.getWalkSeqOrigin('a8:' + m8Def.folder + ':d' + m8Dir, m8wf, m8WalkKeys, null);
                             this.applySpriteOrigin(this.playerSprite, m8Orig.ox, m8Orig.oy, false);
                         } else {
+                            var m8UseMet = m8CurMet || m8DirIdleMet;
                             this.applySpriteOrigin(
                                 this.playerSprite,
-                                m8DirIdleMet ? m8DirIdleMet.originX : 0.5,
-                                m8DirIdleMet ? m8DirIdleMet.originY : 0.85,
+                                m8UseMet ? (m8UseMet.footOriginX != null ? m8UseMet.footOriginX : m8UseMet.originX) : 0.5,
+                                m8UseMet ? m8UseMet.originY : 0.85,
                                 false
                             );
                         }
                         this.playerSprite.setScale(m8Scale);
-                        labelOffset = Math.round((m8DirIdleMet ? m8DirIdleMet.visH : (m8BaseMet ? m8BaseMet.visH : 62)) * m8Scale) + 10;
+                        labelOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 62) * m8Scale) + 10;
                     } else if (app.morph) {
-                        // 原版經典正背面 8 向／3 向變身（死亡騎士正反八向全協調全身步伐＋舉手施法 skill_＋同步發光武器層）
-                        var mSpec = resolveMorphDirSpec(app.morph, p.dir8 != null ? p.dir8 : 4, ui.playerLastMorphRight);
+                        // 原版 #240 經典重甲變身（8 向直立單手垂劍走路與停步無縫銜接，普攻／施法播放原版霸氣雙手揮斬與舉天施法）
+                        var pDir8 = p.dir8 != null ? p.dir8 : 4;
+                        var mSpec = resolveMorphDirSpec(app.morph, pDir8, ui.playerLastMorphRight);
                         var sfx3 = mSpec.sfx;
                         var morphFlipX = !!mSpec.flipX;
                         var morphAngle = 0;
-                        var useKwAnchor = false;
-                        var kwPack = null;
+                        var useKw8 = false;
+                        var kw8Pack = null;
                         var mfc = getMorphFrameCounts(app.morph, sfx3);
+                        var mBreathScale = 1.0;
 
                         if (ui.playerHurtTtl > 0) {
                             var mhk = 'mrp_' + app.morph + '_' + sfx3 + '_hurt_0';
@@ -2680,17 +2905,21 @@
                             if (this.textures.exists(mak)) activeTexKey = mak;
                             var mwak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_w_' + maf;
                             if (mfc.hasWeapon && this.textures.exists(mwak)) weaponTexKey = mwak;
-                        } else if (p.moving && ui.quality !== 'powersave' && KNIGHT_LEG_MORPHS[app.morph]) {
-                            kwPack = this.getOrBuildKnightMorphWalk(app.morph, sfx3);
-                            if (kwPack && kwPack.frames && kwPack.frames.length === 4) {
-                                var kwIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
-                                activeTexKey = kwPack.frames[kwIdx];
-                                useKwAnchor = true;
-                                if (kwPack.wpnFrames && kwPack.wpnFrames.length === 4) {
-                                    weaponTexKey = kwPack.wpnFrames[kwIdx];
+                        } else if (ui.quality !== 'powersave' && KNIGHT_LEG_MORPHS[app.morph]) {
+                            kw8Pack = this.getOrBuildAuthenticKnight8Dir(app.morph, pDir8);
+                            if (kw8Pack && kw8Pack.walkFrames && kw8Pack.walkFrames.length === 4) {
+                                useKw8 = true;
+                                morphFlipX = false;
+                                if (p.moving) {
+                                    var kwIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
+                                    activeTexKey = kw8Pack.walkFrames[kwIdx];
+                                    if (kw8Pack.walkWpnFrames && kw8Pack.walkWpnFrames[kwIdx]) {
+                                        weaponTexKey = kw8Pack.walkWpnFrames[kwIdx];
+                                    }
                                 } else {
-                                    var mwikW = 'mrp_' + app.morph + '_' + sfx3 + '_idle_w_' + (kwIdx % mfc.idle);
-                                    if (mfc.hasWeapon && this.textures.exists(mwikW)) weaponTexKey = mwikW;
+                                    activeTexKey = kw8Pack.idleFrame;
+                                    if (kw8Pack.idleWpnFrame) weaponTexKey = kw8Pack.idleWpnFrame;
+                                    mBreathScale = 1 + Math.sin(performance.now() * 0.004) * 0.011;
                                 }
                             }
                         }
@@ -2718,22 +2947,25 @@
                             : (this.textures.exists('mrp_' + app.morph + '_F_idle_0')
                                 ? this.getTextureMetrics('mrp_' + app.morph + '_F_idle_0')
                                 : mMet);
-                        var mActMet = (!useKwAnchor && sfx3 === 'SW' && activeTexKey && (isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0))
+                        var mActMet = (!useKw8 && activeTexKey && (isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0))
                             ? (this.getTextureMetrics(activeTexKey) || mMet)
                             : mMet;
-                        var mScale = mBaseH ? Math.max(0.88, Math.min(1.22, 74 / mBaseH.visH)) : 1.08;
-                        wpnOx = useKwAnchor
-                            ? kwPack.ox
-                            : (sfx3 === 'SW' && mActMet && mActMet.footOriginX != null
+                        var mRefVisH = kw8Pack ? kw8Pack.visH : (mBaseH ? mBaseH.visH : 62);
+                        var mScale = KNIGHT_LEG_MORPHS[app.morph]
+                            ? (ui.quality === 'hd2d' ? 1.14 : 1.00)
+                            : (mBaseH ? Math.max(0.88, Math.min(1.22, 74 / mBaseH.visH)) : 1.08);
+                        wpnOx = useKw8
+                            ? kw8Pack.ox
+                            : (mActMet && mActMet.footOriginX != null
                                 ? mActMet.footOriginX
                                 : (mActMet ? mActMet.originX : 0.5));
-                        wpnOy = useKwAnchor ? kwPack.oy : (mActMet ? mActMet.originY : 0.72);
+                        wpnOy = useKw8 ? kw8Pack.oy : (mActMet ? mActMet.originY : 0.72);
                         wpnScale = mScale;
                         wpnAngle = mAppliedAngle;
                         wpnFlipX = morphFlipX;
                         this.applySpriteOrigin(this.playerSprite, wpnOx, wpnOy, morphFlipX);
-                        this.playerSprite.setScale(mScale);
-                        labelOffset = Math.round((mBaseH ? mBaseH.visH : 66) * mScale) + 10;
+                        this.playerSprite.setScale(mScale, mScale * mBreathScale);
+                        labelOffset = Math.round(mRefVisH * mScale) + 10;
                     } else {
                         // 原版 16 職業 × 全武器 8 方向逐幀精靈（受擊 > 舉手施法 skill_0..N > 普攻 > 移動邁步 > 待機）
                         var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
@@ -2770,22 +3002,34 @@
                             'cls_' + av + '_' + wk + '_idle_0',
                             activeTexKey
                         ]);
-                        var dirIdleMet = this.getTextureMetrics('cls_' + av + '_' + wk + '_idle_' + p.dir8) || cMet;
-                        var curClsMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || dirIdleMet) : dirIdleMet;
-                        if (isClsWalking && curClsMet && dirIdleMet) {
-                            var clsOrig = this.computeWalkOrigin(curClsMet, dirIdleMet);
+                        var clsIdleAnchor = this.getClassIdleAnchor(av, wk, p.dir8);
+                        var curClsMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        if (isClsWalking) {
+                            var clsWalkKeys = [];
+                            var clsUnWalkKeys = [];
+                            for (var cwi = 0; cwi < 4; cwi++) {
+                                clsWalkKeys.push('cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + cwi);
+                                clsUnWalkKeys.push('cls_' + av + '_unarmed_walk_' + p.dir8 + '_' + cwi);
+                            }
+                            var clsOrig = this.getWalkSeqOrigin('cls:' + av + ':' + wk + ':d' + p.dir8, walkStepIdx, clsWalkKeys, clsUnWalkKeys);
                             this.applySpriteOrigin(this.playerSprite, clsOrig.ox, clsOrig.oy, false);
+                        } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && curClsMet) {
+                            var actClsOx = curClsMet.footOriginX != null ? curClsMet.footOriginX : curClsMet.originX;
+                            var actClsOy = (clsIdleAnchor && curClsMet.visH > clsIdleAnchor.visH + 8)
+                                ? Math.max(0.40, Math.min(0.98, Math.min(curClsMet.maxY + 1, curClsMet.minY + clsIdleAnchor.visH) / curClsMet.height))
+                                : curClsMet.originY;
+                            this.applySpriteOrigin(this.playerSprite, actClsOx, actClsOy, false);
                         } else {
                             this.applySpriteOrigin(
                                 this.playerSprite,
-                                dirIdleMet ? dirIdleMet.originX : 0.5,
-                                dirIdleMet ? dirIdleMet.originY : (cMet ? cMet.originY : 0.72),
+                                clsIdleAnchor ? clsIdleAnchor.ox : (cMet ? cMet.originX : 0.5),
+                                clsIdleAnchor ? clsIdleAnchor.oy : (cMet ? cMet.originY : 0.72),
                                 false
                             );
                         }
                         var cBreath = (isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
                         this.playerSprite.setScale(pScale, cBreath);
-                        labelOffset = Math.round((dirIdleMet ? dirIdleMet.visH : (cMet ? cMet.visH : 62)) * pScale) + 10;
+                        labelOffset = Math.round((clsIdleAnchor ? clsIdleAnchor.visH : (cMet ? cMet.visH : 62)) * pScale) + 10;
                     }
                     if (this.playerSprite.setTint && this.playerSprite.clearTint) {
                         if (ui.playerHurtTtl > 0) this.playerSprite.setTint(pHurtRatio > 0.55 ? 0xffb4b4 : 0xff5a5a);
@@ -2798,7 +3042,7 @@
                     if (weaponTexKey && this.textures.exists(weaponTexKey)) {
                         this.playerWeaponSprite
                             .setTexture(weaponTexKey)
-                            .setScale(wpnScale)
+                            .setScale(wpnScale, wpnScale * (mBreathScale || 1.0))
                             .setAngle(wpnAngle)
                             .setFlipX(wpnFlipX)
                             .setPosition(pos.x + lungeX + pRecoilX, pos.y + bobY + pRecoilY)
@@ -2815,21 +3059,33 @@
                 // 名牌與血條永遠浮於樹冠與石牆上方（480000 層）
                 this.playerLabel.setPosition(pos.x, pos.y - labelOffset).setDepth(480000 + Math.round(pos.y));
 
-                var tgtMob = null;
-                if (engine.state.targetMobUid) {
-                    for (var tm = 0; tm < engine.state.mobs.length; tm++) {
-                        if (engine.state.mobs[tm].uid === engine.state.targetMobUid && engine.state.mobs[tm].state !== combatApi.MOB_STATES.DEAD) {
-                            tgtMob = engine.state.mobs[tm];
-                            break;
-                        }
+                var activeMobPositions = [];
+                for (var am = 0; am < engine.state.mobs.length; am++) {
+                    var mobEnt = engine.state.mobs[am];
+                    if (mobEnt.state === combatApi.MOB_STATES.DEAD) continue;
+                    var isActiveMob = mobEnt.uid === engine.state.targetMobUid
+                        || mobEnt.state === combatApi.MOB_STATES.CHASE
+                        || mobEnt.state === combatApi.MOB_STATES.ATTACK
+                        || Math.hypot(mobEnt.u - gp.u, mobEnt.v - gp.v) < 8.5;
+                    if (isActiveMob) {
+                        var mGp = this.getRenderGridPos(mobEnt, interpAlpha);
+                        var mPos = iso.gridToWorld(mGp.u, mGp.v, originX, originY);
+                        activeMobPositions.push({ u: mGp.u, v: mGp.v, y: mPos.y });
                     }
                 }
-                var tPos = tgtMob ? iso.gridToWorld(tgtMob.u, tgtMob.v, originX, originY) : null;
                 for (var i = 0; i < this.occluders.length; i++) {
                     var oc = this.occluders[i];
-                    var behindPlayer = (oc.footY > pos.y) && Math.abs(oc.u - gp.u) < 1.8 && Math.abs(oc.v - gp.v) < 1.8;
-                    var behindTarget = !!(tgtMob && tPos && (oc.footY > tPos.y) && Math.abs(oc.u - tgtMob.u) < 1.6 && Math.abs(oc.v - tgtMob.v) < 1.6);
-                    oc.obj.setAlpha((behindPlayer || behindTarget) ? 0.42 : 1.0);
+                    var behindAny = (oc.footY > pos.y) && Math.abs(oc.u - gp.u) < 1.8 && Math.abs(oc.v - gp.v) < 1.8;
+                    if (!behindAny) {
+                        for (var ai = 0; ai < activeMobPositions.length; ai++) {
+                            var mp = activeMobPositions[ai];
+                            if (oc.footY > mp.y && Math.abs(oc.u - mp.u) < 1.5 && Math.abs(oc.v - mp.v) < 1.5) {
+                                behindAny = true;
+                                break;
+                            }
+                        }
+                    }
+                    oc.obj.setAlpha(behindAny ? 0.42 : 1.0);
                 }
             },
 
@@ -2973,24 +3229,33 @@
                             if (m8TexKey) vis.sprite.setTexture(m8TexKey);
                             var m8DirIdleMet = this.getTextureMetrics('a8_' + mDef8.folder + '_d' + useDir8 + '_idle_0');
                             var m8BaseMet = this.getBaseAnchorMetrics('mob8:' + mDef8.folder, [
+                                'a8_' + mDef8.folder + '_d5_walk_0',
                                 'a8_' + mDef8.folder + '_d5_idle_0',
                                 'a8_' + mDef8.folder + '_d6_idle_0',
                                 m8TexKey
                             ]);
                             var m8CurMet = m8TexKey ? (this.getTextureMetrics(m8TexKey) || m8DirIdleMet) : (m8DirIdleMet || m8BaseMet);
-                            if (isMobMoving && m8CurMet && (m8DirIdleMet || m8BaseMet)) {
-                                var m8Orig = this.computeWalkOrigin(m8CurMet, m8DirIdleMet || m8BaseMet);
+                            if (isMobMoving) {
+                                var m8WalkKeys = [];
+                                var m8WCnt = mDef8.walk || 4;
+                                for (var m8wi = 0; m8wi < m8WCnt; m8wi++) m8WalkKeys.push('a8_' + mDef8.folder + '_d' + useDir8 + '_walk_' + m8wi);
+                                var m8Orig = this.getWalkSeqOrigin('mob8:' + mDef8.folder + ':d' + useDir8, w8Idx, m8WalkKeys, null);
                                 this.applySpriteOrigin(vis.sprite, m8Orig.ox, m8Orig.oy, false);
                             } else {
-                                var refMet = m8DirIdleMet || m8BaseMet;
-                                this.applySpriteOrigin(vis.sprite, refMet ? refMet.originX : 0.5, refMet ? refMet.originY : 0.85, false);
+                                var refMet = m8CurMet || m8DirIdleMet || m8BaseMet;
+                                this.applySpriteOrigin(
+                                    vis.sprite,
+                                    refMet ? (refMet.footOriginX != null ? refMet.footOriginX : refMet.originX) : 0.5,
+                                    refMet ? refMet.originY : 0.85,
+                                    false
+                                );
                             }
                             var m8Scale = ui.quality === 'hd2d' ? 1.02 : 0.86;
                             vis.sprite.setScale(m8Scale);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
                             headOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 54) * m8Scale) + 10;
                         } else {
-                            // 單向原版經典怪（石頭高崙／骷髏弓箭手／夏洛伯）：完整幀序列＋flipX 鏡像軸心修復（100% 對齊血條、名字與紅圈）
+                            // 單向原版經典怪（石頭高崙／骷髏弓箭手／夏洛伯）：每幀真實腳底錨點＋正確朝向（0px 跳動、不錯身）
                             var mobTexKey = null;
                             var sFlipX = MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_CLASSIC_NATIVE_RIGHT[m.name]);
                             var sDef = MOB_SINGLE_DIR_DEFS[m.name] || { idle: 3, atk: MOB_ATK_FRAME_COUNTS[m.name] || 4 };
@@ -3015,7 +3280,13 @@
                             }
                             if (mobTexKey) vis.sprite.setTexture(mobTexKey);
                             var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
-                            this.applySpriteOrigin(vis.sprite, mobMet ? mobMet.originX : 0.5, mobMet ? mobMet.originY : 0.85, sFlipX);
+                            var curMobMet = mobTexKey ? (this.getTextureMetrics(mobTexKey) || mobMet) : mobMet;
+                            this.applySpriteOrigin(
+                                vis.sprite,
+                                curMobMet ? (curMobMet.footOriginX != null ? curMobMet.footOriginX : curMobMet.originX) : 0.5,
+                                curMobMet ? curMobMet.originY : 0.85,
+                                sFlipX
+                            );
                             var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84);
                             vis.sprite.setScale(baseScale);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
