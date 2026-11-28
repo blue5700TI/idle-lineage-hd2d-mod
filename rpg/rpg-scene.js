@@ -274,7 +274,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.1 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.2 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -382,6 +382,7 @@
             playerRecoilX: 0,
             playerRecoilY: 0,
             playerWalkBobPhase: 0,
+            lastMorphStepIdx: 0,
             portalCooldownSec: 0
         };
 
@@ -1767,7 +1768,7 @@
                 var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                 var depth = iso.depthKey(pos.y, 2, 1);
 
-                this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave');
+                this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave').setScale(1, 1);
 
                 var app = ui.appearance;
                 var useHdActor = (ui.quality === 'hd') && !app.morph && this.textures.exists('hd_actor_royal');
@@ -1827,9 +1828,13 @@
                         this.playerSprite.setAngle(tiltDeg);
                         labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
                     } else if (app.morph) {
-                        // 原版經典變身逐幀動畫（以共畫布基準錨點對齊陰影，零彈跳不浮空；支援受擊後仰動作）
+                        // 原版經典變身（圖庫無 walk 幀：採共畫布固定錨點 + 程式化邁步起伏/前傾擺動/擠壓伸展與踏地步塵，告別飄浮感）
                         var sfx3 = ANIM_DIR_SFX3[p.dir8] != null ? ANIM_DIR_SFX3[p.dir8] : '';
-                        var morphHurtAngle = 0;
+                        var morphAngle = 0;
+                        var strideLift = 0;
+                        var strideSquash = 0;
+                        var isMorphWalking = false;
+
                         if (ui.playerAttackAnimTtl > 0) {
                             var maf = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var mak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + maf;
@@ -1837,15 +1842,43 @@
                         } else if (ui.playerHurtTtl > 0) {
                             var mhk = 'mrp_' + app.morph + '_' + sfx3 + '_hurt_0';
                             if (this.textures.exists(mhk)) activeTexKey = mhk;
-                            morphHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
+                            morphAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
+                        } else if (p.moving) {
+                            isMorphWalking = true;
+                            var mWalkIdle = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
+                            if (this.textures.exists(mWalkIdle)) activeTexKey = mWalkIdle;
+                            var stepPhase = (p.walkDistAccum || 0) * Math.PI * 2.4;
+                            strideLift = Math.abs(Math.sin(stepPhase));
+                            var strideSwayX = Math.cos(stepPhase) * 1.4;
+                            strideSquash = Math.cos(stepPhase * 2);
+                            var leanDir = (p.dir8 === 0 || p.dir8 === 6 || p.dir8 === 7) ? -1 : 1;
+                            bobY = -strideLift * 5.2;
+                            lungeX += strideSwayX;
+                            morphAngle = leanDir * 3.8 + Math.sin(stepPhase) * 4.8;
+                            this.playerShadow.setScale(1 - strideLift * 0.14, 1 - strideLift * 0.12);
+
+                            var curStepIdx = Math.floor((p.walkDistAccum || 0) * 2.4);
+                            if (curStepIdx !== ui.lastMorphStepIdx) {
+                                ui.lastMorphStepIdx = curStepIdx;
+                                if (ui.quality !== 'powersave') {
+                                    this.activeVfx.push({
+                                        kind: 'foot_dust',
+                                        x: pos.x - leanDir * 4,
+                                        y: pos.y + 1,
+                                        vx: -leanDir * 14,
+                                        vy: -5,
+                                        color: mapData.theme === 'dungeon' ? 0x94a3b8 : 0xd6c7a1,
+                                        ttl: 0.26,
+                                        maxTtl: 0.26
+                                    });
+                                }
+                            }
                         } else {
-                            var mFrame = p.moving
-                                ? (Math.floor((p.walkDistAccum || 0) * 3.2) % 3)
-                                : (Math.floor(performance.now() * 0.0035) % 3);
+                            var mFrame = Math.floor(performance.now() * 0.0035) % 3;
                             var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + mFrame;
                             if (this.textures.exists(mik)) activeTexKey = mik;
                         }
-                        this.playerSprite.setFlipX(false).setAngle(morphHurtAngle);
+                        this.playerSprite.setFlipX(false).setAngle(morphAngle);
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
                         var mMet = this.getBaseAnchorMetrics('mrp:' + app.morph, [
                             'mrp_' + app.morph + '__idle_0',
@@ -1854,7 +1887,9 @@
                             activeTexKey
                         ]);
                         var mScale = mMet ? Math.max(0.88, Math.min(1.22, 74 / mMet.visH)) : 1.08;
-                        this.playerSprite.setOrigin(0.5, mMet ? mMet.originY : 0.72).setScale(mScale);
+                        var morphScaleX = isMorphWalking ? mScale * (1 + strideSquash * 0.032) : mScale;
+                        var morphScaleY = isMorphWalking ? mScale * (1 - strideSquash * 0.042) : mScale;
+                        this.playerSprite.setOrigin(mMet ? mMet.originX : 0.5, mMet ? mMet.originY : 0.72).setScale(morphScaleX, morphScaleY);
                         labelOffset = Math.round((mMet ? mMet.visH : 66) * mScale) + 10;
                     } else {
                         // 原版 16 職業 × 全武器 8 方向逐幀精靈（共畫布固定錨點 + 位移同步步態 + 受擊後仰動作）
@@ -2275,6 +2310,12 @@
                             vg.lineBetween(fx.x - cSize, fx.y, fx.x + cSize, fx.y);
                             vg.lineBetween(fx.x, fx.y - cSize, fx.x, fx.y + cSize);
                         }
+                    } else if (fx.kind === 'foot_dust') {
+                        var dfx = fx.x + (fx.vx || 0) * p * fx.maxTtl;
+                        var dfy = fx.y + (fx.vy || 0) * p * fx.maxTtl;
+                        vg.fillStyle(fx.color, alpha * 0.42);
+                        vg.fillCircle(dfx, dfy, 2.2 + p * 3.2);
+                        vg.fillCircle(dfx - (fx.vx || 0) * 0.14, dfy + 1.5, 1.5 + p * 2.1);
                     } else if (fx.kind === 'aoe') {
                         vg.fillStyle(fx.color, alpha * 0.22);
                         vg.fillEllipse(fx.x, fx.y, fx.radiusPx * 2 * (0.4 + p * 0.6), fx.radiusPx * (0.4 + p * 0.6));
