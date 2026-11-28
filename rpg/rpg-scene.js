@@ -178,8 +178,9 @@
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];
     // 原版與全 HD 怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
     var MOB_SYMMETRIC = { '夏洛伯': true };
-    var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true };
-    var MOB_HD_NATIVE_RIGHT = { '妖魔': true, '妖魔弓箭手': true };
+    var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true, '石頭高崙': true };
+    var MOB_HD_NATIVE_RIGHT = { '妖魔': true, '妖魔弓箭手': true, '石頭高崙': true };
+    var MOB_ATK_FRAME_COUNTS = { '妖魔': 5, '妖魔弓箭手': 5, '石頭高崙': 8, '骷髏': 4, '骷髏弓箭手': 6, '夏洛伯': 4 };
 
     async function openRpgScene(options) {
         options = options || {};
@@ -274,7 +275,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.3 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.4 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -905,8 +906,9 @@
                 // 2. 6 種經典怪物完整原版逐幀素材（idle / attack / hurt / death）
                 ['妖魔', '妖魔弓箭手', '石頭高崙', '骷髏', '骷髏弓箭手', '夏洛伯'].forEach(function (mName) {
                     var mb = 'assets/anim/' + encodeURIComponent(mName) + '/';
+                    var atkCnt = MOB_ATK_FRAME_COUNTS[mName] || 4;
                     for (var mi = 0; mi < 3; mi++) this.load.image('mob_' + mName + '_idle_' + mi, mb + 'idle_' + mi + '.png');
-                    for (var ma = 0; ma < 4; ma++) this.load.image('mob_' + mName + '_atk_' + ma, mb + 'attack_' + ma + '.png');
+                    for (var ma = 0; ma < atkCnt; ma++) this.load.image('mob_' + mName + '_atk_' + ma, mb + 'attack_' + ma + '.png');
                     this.load.image('mob_' + mName + '_hurt_0', mb + 'hurt_0.png');
                     for (var md = 0; md < 4; md++) this.load.image('mob_' + mName + '_death_' + md, mb + 'death_' + md + '.png');
                 }, this);
@@ -1100,11 +1102,14 @@
                 return null;
             },
 
-            // 像素級雙腿跨步 4 幀走路合成器：上半身保持原圖零旋轉不抖動，僅下半身自髖部交替跨步，對齊原版 classanim walk 表現
+            // 像素級垂直交替抬腳 4 幀走路合成器：上半身與支撐腿保持原圖紋風不動，僅抬起那隻腳逆向垂直重採樣提離地面（零螃蟹步、零抖動、零破洞）
             getOrBuildWalkFrames: function (baseTexKey, opts) {
                 if (!baseTexKey || !this.textures || !this.textures.exists(baseTexKey)) return null;
                 if (!this._walkFrameCache) this._walkFrameCache = new Map();
-                if (this._walkFrameCache.has(baseTexKey)) return this._walkFrameCache.get(baseTexKey);
+                var spiderMode = !!(opts && opts.spiderMode);
+                var insetArms = !!(opts && opts.insetArms);
+                var cacheKey = baseTexKey + (spiderMode ? ':sp' : (insetArms ? ':in' : ''));
+                if (this._walkFrameCache.has(cacheKey)) return this._walkFrameCache.get(cacheKey);
 
                 var tex = this.textures.get(baseTexKey);
                 var img = tex && tex.getSourceImage ? tex.getSourceImage() : null;
@@ -1112,7 +1117,6 @@
 
                 var w = img.width;
                 var h = img.height;
-                var spiderMode = !!(opts && opts.spiderMode);
 
                 try {
                     if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
@@ -1138,12 +1142,12 @@
 
                     var visW = maxX - minX + 1;
                     var visH = maxY - minY + 1;
-                    var hipY = spiderMode ? Math.round(minY + visH * 0.50) : Math.round(minY + visH * 0.58);
+                    var hipY = spiderMode ? Math.round(minY + visH * 0.54) : Math.round(minY + visH * 0.62);
                     var legH = Math.max(4, maxY - hipY + 1);
                     var splitX = Math.round((minX + maxX) * 0.5);
 
                     if (!spiderMode) {
-                        var gapY0 = Math.min(maxY, hipY + Math.floor(legH * 0.22));
+                        var gapY0 = Math.min(maxY, hipY + Math.floor(legH * 0.20));
                         var gapY1 = Math.max(gapY0, maxY - Math.floor(legH * 0.14));
                         var gapX0 = Math.max(minX + 1, minX + Math.floor(visW * 0.30));
                         var gapX1 = Math.min(maxX - 1, minX + Math.floor(visW * 0.70));
@@ -1167,21 +1171,17 @@
                         }
                     }
 
-                    var stridePx = spiderMode ? Math.max(2, Math.round(visW * 0.055)) : Math.max(3, Math.min(11, Math.round(visH * 0.088)));
-                    var liftPx = spiderMode ? 1 : Math.max(1.5, Math.min(4, Math.round(visH * 0.032)));
-                    var upperSink = Math.max(1, Math.min(2, Math.round(visH * 0.016)));
-
-                    var frames = [
-                        { uDy: upperSink, lDx: stridePx, lDy: -liftPx, rDx: -stridePx, rDy: 0, frontSide: 'L' },
-                        { uDy: 0, lDx: Math.round(stridePx * 0.2), lDy: 0, rDx: -Math.round(stridePx * 0.2), rDy: 0, frontSide: 'R' },
-                        { uDy: upperSink, lDx: -stridePx, lDy: 0, rDx: stridePx, rDy: -liftPx, frontSide: 'R' },
-                        { uDy: 0, lDx: -Math.round(stridePx * 0.2), lDy: 0, rDx: Math.round(stridePx * 0.2), rDy: 0, frontSide: 'L' }
-                    ];
-
+                    var liftPx = spiderMode ? Math.max(2, Math.round(visH * 0.05)) : Math.max(3, Math.min(9, Math.round(legH * 0.24)));
                     var keys = [];
-                    for (var fi = 0; fi < frames.length; fi++) {
-                        var f = frames[fi];
-                        var walkKey = 'pwalk_' + baseTexKey + '_' + fi;
+
+                    for (var fi = 0; fi < 4; fi++) {
+                        // Frame 1 與 Frame 3 為雙腳著地中立姿，直接使用原圖鍵名（省建立重複畫布且穩踩地面）
+                        if (fi === 1 || fi === 3) {
+                            keys.push(baseTexKey);
+                            continue;
+                        }
+
+                        var walkKey = 'pwalk2_' + cacheKey + '_' + fi;
                         var outImgData = pctx.createImageData(w, h);
                         var out = outImgData.data;
 
@@ -1195,58 +1195,48 @@
                             out[di + 2] = src[si + 2];
                             out[di + 3] = src[si + 3];
                         };
-                        var fillGapPx = function (sx, sy, tx, ty) {
-                            if (sx < 0 || sx >= w || sy < 0 || sy >= h || tx < 0 || tx >= w || ty < 0 || ty >= h) return;
-                            var si = (sy * w + sx) * 4;
-                            if (src[si + 3] <= 16) return;
-                            var di = (ty * w + tx) * 4;
-                            if (out[di + 3] === 0) {
-                                out[di] = src[si];
-                                out[di + 1] = src[si + 1];
-                                out[di + 2] = src[si + 2];
-                                out[di + 3] = src[si + 3];
-                            }
-                        };
 
-                        // 1. 上半身保留原像素直落平移，完全不旋轉不扭曲
-                        for (var uy = minY; uy < hipY; uy++) {
-                            for (var ux = minX; ux <= maxX; ux++) {
-                                copyPx(ux, uy, ux, uy + f.uDy);
-                            }
-                        }
-
-                        // 2. 下半身依前／後腳次序做剪刀式水平錯移與微抬腳
                         if (spiderMode) {
-                            for (var sy2 = hipY; sy2 <= maxY; sy2++) {
-                                var st = Math.min(1, (sy2 - hipY) / legH);
-                                var band = Math.floor((sy2 - hipY) / 3) % 2;
+                            var liftLeftSp = (fi === 0);
+                            var spLiftStart = Math.round(minY + visH * 0.56);
+                            var spLiftedH = Math.max(3, (maxY - spLiftStart + 1) - liftPx);
+                            for (var sy2 = minY; sy2 <= maxY; sy2++) {
                                 for (var sx2 = minX; sx2 <= maxX; sx2++) {
-                                    var sideSign = sx2 < splitX ? -1 : 1;
-                                    var alt = (band === 0 ? 1 : -1) * (fi === 0 || fi === 1 ? 1 : -1) * sideSign;
-                                    var sOffX = Math.round(stridePx * alt * st * (fi % 2 === 1 ? 0.25 : 1));
-                                    var sOffY = (fi % 2 === 0 && alt > 0) ? -Math.round(liftPx * st) : 0;
-                                    copyPx(sx2, sy2, sx2 + sOffX, sy2 + f.uDy + sOffY);
+                                    var inLiftSide = liftLeftSp ? (sx2 < splitX) : (sx2 >= splitX);
+                                    if (!inLiftSide || sy2 < spLiftStart) {
+                                        copyPx(sx2, sy2, sx2, sy2);
+                                    }
+                                }
+                            }
+                            var xL0 = liftLeftSp ? minX : splitX;
+                            var xL1 = liftLeftSp ? (splitX - 1) : maxX;
+                            for (var ny = spLiftStart; ny < spLiftStart + spLiftedH; ny++) {
+                                var frac = (ny - spLiftStart) / Math.max(1, spLiftedH - 1);
+                                var srcY = Math.min(maxY, Math.round(spLiftStart + frac * (maxY - spLiftStart)));
+                                for (var nx = xL0; nx <= xL1; nx++) {
+                                    copyPx(nx, srcY, nx, ny);
                                 }
                             }
                         } else {
-                            var order = f.frontSide === 'L' ? ['R', 'L'] : ['L', 'R'];
-                            for (var oi = 0; oi < 2; oi++) {
-                                var isLeft = order[oi] === 'L';
-                                var ddx = isLeft ? f.lDx : f.rDx;
-                                var ddy = isLeft ? f.lDy : f.rDy;
-                                var xStart = isLeft ? minX : splitX;
-                                var xEnd = isLeft ? (splitX - 1) : maxX;
-                                var fillGap = (Math.abs(ddx) / legH) > 0.35;
-                                for (var ly = hipY; ly <= maxY; ly++) {
-                                    var lt = Math.min(1, (ly - hipY) / legH);
-                                    var offX = Math.round(ddx * lt);
-                                    var offY = f.uDy + Math.round(ddy * lt);
-                                    for (var lx = xStart; lx <= xEnd; lx++) {
-                                        var nx = lx + offX;
-                                        var ny = ly + offY;
-                                        copyPx(lx, ly, nx, ny);
-                                        if (fillGap) fillGapPx(lx, ly, nx - (ddx >= 0 ? 1 : -1), ny);
+                            var liftLeft = (fi === 0);
+                            var legMinX = insetArms ? Math.min(splitX - 2, minX + Math.floor(visW * 0.16)) : minX;
+                            var legMaxX = insetArms ? Math.max(splitX + 2, maxX - Math.floor(visW * 0.16)) : maxX;
+                            var liftX0 = liftLeft ? legMinX : splitX;
+                            var liftX1 = liftLeft ? (splitX - 1) : legMaxX;
+                            var liftedLegH = Math.max(3, legH - liftPx);
+
+                            for (var oy = minY; oy <= maxY; oy++) {
+                                for (var ox = minX; ox <= maxX; ox++) {
+                                    if (oy < hipY || ox < liftX0 || ox > liftX1) {
+                                        copyPx(ox, oy, ox, oy);
                                     }
+                                }
+                            }
+                            for (var ly = hipY; ly < hipY + liftedLegH; ly++) {
+                                var lt = (ly - hipY) / Math.max(1, liftedLegH - 1);
+                                var sry = Math.min(maxY, Math.round(hipY + lt * (maxY - hipY)));
+                                for (var lx = liftX0; lx <= liftX1; lx++) {
+                                    copyPx(lx, sry, lx, ly);
                                 }
                             }
                         }
@@ -1260,7 +1250,7 @@
                         keys.push(walkKey);
                     }
 
-                    this._walkFrameCache.set(baseTexKey, keys);
+                    this._walkFrameCache.set(cacheKey, keys);
                     return keys;
                 } catch (e) {
                     return null;
@@ -1732,7 +1722,7 @@
 
                     this.mobVisuals.set(m.uid, {
                         sprite: sprite, shadow: shadow, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
-                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0,
+                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, atkAnimDur: 0.28,
                         hurtAnimTtl: 0, recoilX: 0, recoilY: 0, lastWantRight: false,
                         prevWorldX: null, prevWorldY: null, walkDistAccum: 0, movingGraceTtl: 0,
                         lastHeadOffset: 56
@@ -1796,12 +1786,15 @@
                         var mv = this.mobVisuals.get(ev.mobUid);
                         var ms = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         var mtAll = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
+                        var atkMobName = findMobName(ev.mobUid);
                         lastMobAtkWorld = ms;
                         if (mv) {
-                            mv.atkAnimTtl = 0.28;
-                            if (Math.abs(mtAll.x - ms.x) > 2) mv.lastWantRight = (mtAll.x > ms.x);
+                            var atkDur = atkMobName === '石頭高崙' ? 0.42 : 0.28;
+                            mv.atkAnimDur = atkDur;
+                            mv.atkAnimTtl = atkDur;
+                            if (Math.abs(mtAll.x - ms.x) > 1) mv.lastWantRight = (mtAll.x > ms.x);
                         }
-                        rpgSfx.playMobAttack(findMobName(ev.mobUid));
+                        rpgSfx.playMobAttack(atkMobName);
                         if (allowVfx && ev.role === 'ranged') {
                             var arrowSx = ms.x, arrowSy = ms.y - 26;
                             var arrowTx = mtAll.x, arrowTy = mtAll.y - 24;
@@ -2017,7 +2010,7 @@
                             var mWalkBase = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
                             var mWalkFrames = this.getOrBuildWalkFrames(mWalkBase);
                             if (mWalkFrames && mWalkFrames.length) {
-                                var mWalkIdx = Math.floor((p.walkDistAccum || 0) * 3.8) % mWalkFrames.length;
+                                var mWalkIdx = Math.floor((p.walkDistAccum || 0) * 3.2) % mWalkFrames.length;
                                 activeTexKey = mWalkFrames[mWalkIdx];
                             } else if (this.textures.exists(mWalkBase)) {
                                 activeTexKey = mWalkBase;
@@ -2172,15 +2165,19 @@
                     var mRecoilY = mHurtBounce > 0 ? (vis.recoilY * mHurtBounce) : 0;
 
                     var wantRight = !!vis.lastWantRight;
-                    var isEngaged = (m.state === combatApi.MOB_STATES.CHASE || m.state === combatApi.MOB_STATES.ATTACK || vis.atkAnimTtl > 0);
+                    var isEngaged = (m.state === combatApi.MOB_STATES.CHASE || m.state === combatApi.MOB_STATES.ATTACK || vis.atkAnimTtl > 0 || vis.hurtAnimTtl > 0);
                     if (isEngaged) {
                         var dxToP = playerWorldPos.x - pos.x;
-                        if (Math.abs(dxToP) > 3) wantRight = dxToP > 0;
+                        if (Math.abs(dxToP) > 1) wantRight = dxToP > 0;
                     } else {
                         if (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4) wantRight = true;
                         else if (m.dir8 === 0 || m.dir8 === 6 || m.dir8 === 7) wantRight = false;
                     }
                     vis.lastWantRight = wantRight;
+
+                    var mobStepRate = m.role === 'elite' ? 2.2 : 3.0;
+                    var walkOpts = { spiderMode: m.name === '夏洛伯', insetArms: m.name === '石頭高崙' };
+                    var mobAtkDur = vis.atkAnimDur || 0.28;
 
                     if (vis.sprite.setTexture) {
                         if (useMobHd) {
@@ -2189,35 +2186,36 @@
                             var baseHdScale = hdMobMet ? Math.max(0.32, Math.min(0.54, targetMobH / hdMobMet.visH)) : (m.role === 'elite' ? 0.44 : 0.38);
                             var mobHdActiveKey = hdKey;
                             if (isMobMoving && !isPowerSave) {
-                                var hdMobWalk = this.getOrBuildWalkFrames(hdKey, { spiderMode: m.name === '夏洛伯' });
+                                var hdMobWalk = this.getOrBuildWalkFrames(hdKey, walkOpts);
                                 if (hdMobWalk && hdMobWalk.length) {
-                                    mobHdActiveKey = hdMobWalk[Math.floor(vis.walkDistAccum * 3.8) % hdMobWalk.length] || hdKey;
+                                    mobHdActiveKey = hdMobWalk[Math.floor(vis.walkDistAccum * mobStepRate) % hdMobWalk.length] || hdKey;
                                 }
                             }
                             vis.sprite.setTexture(mobHdActiveKey).setOrigin(hdMobMet ? hdMobMet.originX : 0.5, hdMobMet ? hdMobMet.originY : 0.91);
                             vis.sprite.setFlipX(MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_HD_NATIVE_RIGHT[m.name]));
                             var pulse = (isPowerSave || isMobMoving) ? 1 : (1 + Math.sin(tNow + m.phase) * 0.022);
-                            if (vis.atkAnimTtl > 0) lungeY = -Math.sin((vis.atkAnimTtl / 0.28) * Math.PI) * 7;
+                            if (vis.atkAnimTtl > 0) lungeY = -Math.sin((vis.atkAnimTtl / mobAtkDur) * Math.PI) * 7;
                             var sxHd = baseHdScale * (1 + mHurtBounce * 0.06);
                             var syHd = baseHdScale * pulse * (1 - mHurtBounce * 0.08);
                             vis.sprite.setScale(sxHd, syHd);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 9) : 0);
                             headOffset = Math.round((hdMobMet ? hdMobMet.visH : 148) * baseHdScale) + 10;
                         } else {
-                            // 原版 551 怪物逐幀動態（移動時採用像素級雙腿跨步 4 幀，交戰即時面向玩家＋受擊後仰動作）
+                            // 原版 551 怪物逐幀動態（移動時採用垂直交替抬腳 4 幀，交戰與受擊即時面向玩家＋完整揮擊幀與後仰動作）
                             var mobTexKey = null;
                             vis.sprite.setFlipX(MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_CLASSIC_NATIVE_RIGHT[m.name]));
-                            if (vis.atkAnimTtl > 0.08) {
-                                var maf = Math.min(3, Math.floor((1 - vis.atkAnimTtl / 0.28) * 4));
+                            if (vis.atkAnimTtl > 0.06) {
+                                var atkCnt = MOB_ATK_FRAME_COUNTS[m.name] || 4;
+                                var maf = Math.min(atkCnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * atkCnt));
                                 var mak = 'mob_' + m.name + '_atk_' + maf;
                                 if (this.textures.exists(mak)) mobTexKey = mak;
                             } else if (vis.hurtAnimTtl > 0 && this.textures.exists('mob_' + m.name + '_hurt_0')) {
                                 mobTexKey = 'mob_' + m.name + '_hurt_0';
                             } else if (isMobMoving && !isPowerSave) {
                                 var mWalkBaseKey = 'mob_' + m.name + '_idle_0';
-                                var mobWalkFrames = this.getOrBuildWalkFrames(mWalkBaseKey, { spiderMode: m.name === '夏洛伯' });
+                                var mobWalkFrames = this.getOrBuildWalkFrames(mWalkBaseKey, walkOpts);
                                 if (mobWalkFrames && mobWalkFrames.length) {
-                                    mobTexKey = mobWalkFrames[Math.floor(vis.walkDistAccum * 3.8) % mobWalkFrames.length];
+                                    mobTexKey = mobWalkFrames[Math.floor(vis.walkDistAccum * mobStepRate) % mobWalkFrames.length];
                                 } else if (this.textures.exists(mWalkBaseKey)) {
                                     mobTexKey = mWalkBaseKey;
                                 }
