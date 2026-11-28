@@ -176,6 +176,10 @@
 
     var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '白金巡守', '巴風特', '妖魔巡守'];
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];
+    // 原版與全 HD 怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
+    var MOB_SYMMETRIC = { '夏洛伯': true };
+    var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true };
+    var MOB_HD_NATIVE_RIGHT = { '妖魔': true, '妖魔弓箭手': true };
 
     async function openRpgScene(options) {
         options = options || {};
@@ -270,7 +274,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.1 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -374,6 +378,9 @@
             playerAnimTimer: 0,
             playerFrameIdx: 0,
             playerAttackAnimTtl: 0,
+            playerHurtTtl: 0,
+            playerRecoilX: 0,
+            playerRecoilY: 0,
             playerWalkBobPhase: 0,
             portalCooldownSec: 0
         };
@@ -895,21 +902,23 @@
                 // 1. 依目前角色職業/武器/變身載入原版逐幀精靈（支援全 16 職業與 239 種變身即時載入）
                 this.queueAppearanceAssets(ui.appearance);
 
-                // 2. 6 種經典怪物完整原版逐幀素材（idle / attack / death）
+                // 2. 6 種經典怪物完整原版逐幀素材（idle / attack / hurt / death）
                 ['妖魔', '妖魔弓箭手', '石頭高崙', '骷髏', '骷髏弓箭手', '夏洛伯'].forEach(function (mName) {
                     var mb = 'assets/anim/' + encodeURIComponent(mName) + '/';
                     for (var mi = 0; mi < 3; mi++) this.load.image('mob_' + mName + '_idle_' + mi, mb + 'idle_' + mi + '.png');
                     for (var ma = 0; ma < 4; ma++) this.load.image('mob_' + mName + '_atk_' + ma, mb + 'attack_' + ma + '.png');
+                    this.load.image('mob_' + mName + '_hurt_0', mb + 'hurt_0.png');
                     for (var md = 0; md < 4; md++) this.load.image('mob_' + mName + '_death_' + md, mb + 'death_' + md + '.png');
                 }, this);
 
-                // 3. 原版天堂 1998 逐幀魔法特效（assets/fx/）
+                // 3. 原版天堂 1998 逐幀魔法特效與 8 方向實體箭矢（assets/fx/）
                 for (var fl = 0; fl < 4; fl++) this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png');
                 for (var ff = 0; ff < 5; ff++) this.load.image('fx_fireball_' + ff, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/171-0_' + ff + '.png');
                 for (var fh = 0; fh < 6; fh++) this.load.image('fx_fireball_hit_' + fh, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/1669-1_' + fh + '.png');
                 for (var fhe = 0; fhe < 11; fhe++) this.load.image('fx_heal_' + fhe, 'assets/fx/' + encodeURIComponent('初級治癒術') + '/744-0_' + (fhe * 2) + '.png');
                 for (var fp = 0; fp < 11; fp++) this.load.image('fx_precise_' + fp, 'assets/fx/' + encodeURIComponent('精準目標') + '/1765-0_' + (fp * 3) + '.png');
                 for (var ft = 0; ft < 7; ft++) this.load.image('fx_teleport_' + ft, 'assets/fx/' + encodeURIComponent('傳送術') + '/169-0_' + ft + '.png');
+                for (var ar = 0; ar < 8; ar++) this.load.image('fx_arrow_' + ar, 'assets/fx/' + encodeURIComponent('箭矢') + '/arrow_d' + ar + '.png');
 
                 // 4. 原版畫風忠實高清化場景與選用全 HD 角色/怪物套件（assets/hd/）
                 this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
@@ -952,6 +961,8 @@
                                 var k2 = 'mrp_' + app.morph + '_' + sfx + '_atk_' + fa;
                                 if (!this.textures.exists(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
                             }
+                            var kh = 'mrp_' + app.morph + '_' + sfx + '_hurt_0';
+                            if (!this.textures.exists(kh)) { this.load.image(kh, mb + 'hurt_0.png'); added++; }
                         }, this);
                     }
                 }
@@ -973,6 +984,8 @@
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + d + '_' + a;
                             if (!this.textures.exists(ak)) { this.load.image(ak, base + wk + '_attack_' + a + '.png'); added++; }
                         }
+                        var hk = 'cls_' + av + '_' + wk + '_hurt_' + d;
+                        if (!this.textures.exists(hk)) { this.load.image(hk, base + wk + '_hurt_0.png'); added++; }
                     }
                 }
                 return added;
@@ -987,8 +1000,9 @@
 
             spawnSpriteFx: function (prefix, frameCount, wx, wy, opts) {
                 opts = opts || {};
-                if (!this.textures.exists(prefix + '_0')) return;
-                var img = this.add.image(wx, wy, prefix + '_0')
+                var initKey = opts.fixedKey || (prefix + '_0');
+                if (!this.textures.exists(initKey)) return;
+                var img = this.add.image(wx, wy, initKey)
                     .setOrigin(opts.ox != null ? opts.ox : 0.5, opts.oy != null ? opts.oy : 0.65)
                     .setScale(opts.scale || 1.0)
                     .setDepth(opts.depth || 506000);
@@ -996,6 +1010,8 @@
                 this.spriteFxList.push({
                     img: img,
                     prefix: prefix,
+                    fixedKey: opts.fixedKey || null,
+                    fadeStart: opts.fadeStart != null ? opts.fadeStart : 0.78,
                     frameCount: frameCount,
                     fps: opts.fps || 14,
                     elapsed: 0,
@@ -1017,7 +1033,7 @@
                 };
             },
 
-            // 自動量測精靈實際非透明像素邊界，讓腳底精準踩在陰影上並校正頭頂血條高度
+            // 自動量測精靈實際非透明像素邊界，讓腳底精準踩在陰影上、水平重心對齊以免轉向瞬移，並校正頭頂血條高度
             getTextureMetrics: function (texKey) {
                 if (!this._boundsCache) this._boundsCache = new Map();
                 if (this._boundsCache.has(texKey)) return this._boundsCache.get(texKey);
@@ -1028,7 +1044,7 @@
 
                 var w = img.width;
                 var h = img.height;
-                var fallback = { width: w, height: h, minY: 0, maxY: h - 1, visW: w, visH: h, originY: 0.88 };
+                var fallback = { width: w, height: h, minY: 0, maxY: h - 1, visW: w, visH: h, originX: 0.5, originY: 0.88 };
                 try {
                     if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
                     this._probeCanvas.width = w;
@@ -1056,6 +1072,7 @@
                             maxY: maxY,
                             visW: Math.max(1, maxX - minX + 1),
                             visH: Math.max(1, maxY - minY + 1),
+                            originX: Math.max(0.18, Math.min(0.82, ((minX + maxX) * 0.5) / w)),
                             originY: Math.max(0.5, Math.min(0.98, (maxY + 1) / h))
                         };
                         this._boundsCache.set(texKey, res);
@@ -1547,7 +1564,9 @@
 
                     this.mobVisuals.set(m.uid, {
                         sprite: sprite, shadow: shadow, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
-                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, lastHeadOffset: 56
+                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0,
+                        hurtAnimTtl: 0, recoilX: 0, recoilY: 0, lastWantRight: false,
+                        lastHeadOffset: 56
                     });
                 }, this);
             },
@@ -1586,6 +1605,7 @@
                 var events = engine.drainEvents();
                 if (!events.length) return;
                 var allowVfx = ui.quality !== 'powersave';
+                var lastMobAtkWorld = null;
                 var findMobName = function (mobUid) {
                     for (var mi = 0; mi < engine.state.mobs.length; mi++) {
                         if (engine.state.mobs[mi].uid === mobUid) return engine.state.mobs[mi].name;
@@ -1605,12 +1625,30 @@
                         }
                     } else if (ev.type === 'mob_attack') {
                         var mv = this.mobVisuals.get(ev.mobUid);
-                        if (mv) mv.atkAnimTtl = 0.28;
+                        var ms = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var mtAll = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
+                        lastMobAtkWorld = ms;
+                        if (mv) {
+                            mv.atkAnimTtl = 0.28;
+                            if (Math.abs(mtAll.x - ms.x) > 2) mv.lastWantRight = (mtAll.x > ms.x);
+                        }
                         rpgSfx.playMobAttack(findMobName(ev.mobUid));
                         if (allowVfx && ev.role === 'ranged') {
-                            var ms = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                            var mt = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
-                            this.activeVfx.push({ kind: 'projectile', sx: ms.x, sy: ms.y - 24, tx: mt.x, ty: mt.y - 22, color: 0xfde047, ttl: 0.24, maxTtl: 0.24 });
+                            var arrowSx = ms.x, arrowSy = ms.y - 26;
+                            var arrowTx = mtAll.x, arrowTy = mtAll.y - 24;
+                            var arrowDir = iso.screenVecToDir8(arrowTx - arrowSx, arrowTy - arrowSy);
+                            var arrowKey = 'fx_arrow_' + arrowDir;
+                            if (this.textures.exists(arrowKey)) {
+                                this.spawnSpriteFx('', 1, arrowSx, arrowSy, {
+                                    fixedKey: arrowKey,
+                                    sx: arrowSx, sy: arrowSy, tx: arrowTx, ty: arrowTy,
+                                    ox: 0.5, oy: 0.5, scale: 1.15, duration: 0.21,
+                                    addBlend: false, fadeStart: 0.9, depth: 506500
+                                });
+                                this.activeVfx.push({ kind: 'arrow_trail', sx: arrowSx, sy: arrowSy, tx: arrowTx, ty: arrowTy, ttl: 0.21, maxTtl: 0.21 });
+                            } else {
+                                this.activeVfx.push({ kind: 'projectile', sx: arrowSx, sy: arrowSy, tx: arrowTx, ty: arrowTy, color: 0xe2e8f0, ttl: 0.21, maxTtl: 0.21 });
+                            }
                         }
                     } else if (ev.type === 'skill_cast') {
                         if (ev.ele === 'magic') rpgSfx.playSpell('光箭');
@@ -1650,9 +1688,42 @@
                         if (!ev.hit) this.spawnFloatingText(dp.x, dp.y - 50, 'MISS', '#94a3b8', 12);
                         else if (ev.target === 'player') {
                             rpgSfx.playPlayerHurt();
+                            ui.playerHurtTtl = 0.24;
+                            var rdx = lastMobAtkWorld ? (dp.x - lastMobAtkWorld.x) : -1;
+                            var rdy = lastMobAtkWorld ? (dp.y - lastMobAtkWorld.y) : 0.3;
+                            var rlen = Math.hypot(rdx, rdy);
+                            var rnx = rlen > 1 ? (rdx / rlen) : -0.9;
+                            var rny = rlen > 1 ? (rdy / rlen) : 0.3;
+                            ui.playerRecoilX = rnx * 6.5;
+                            ui.playerRecoilY = rny * 3.8;
+                            if (allowVfx) {
+                                this.activeVfx.push({ kind: 'hit_spark', x: dp.x, y: dp.y - 24, color: 0xff6b6b, ttl: 0.18, maxTtl: 0.18, seed: i * 1.7 + performance.now() * 0.01 });
+                            }
                             this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
                         } else {
                             rpgSfx.playMobHurt(findMobName(ev.mobUid));
+                            var mvis = this.mobVisuals.get(ev.mobUid);
+                            if (mvis) {
+                                mvis.hurtAnimTtl = ev.crit ? 0.28 : 0.22;
+                                var pW = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                                var kdx = dp.x - pW.x;
+                                var kdy = dp.y - pW.y;
+                                var klen = Math.hypot(kdx, kdy);
+                                var krx = klen > 1 ? (kdx / klen) : 0.9;
+                                var kry = klen > 1 ? (kdy / klen) : -0.3;
+                                var kMag = ev.crit ? 10 : (ev.heavy ? 8.5 : 6.5);
+                                mvis.recoilX = krx * kMag;
+                                mvis.recoilY = kry * (kMag * 0.55);
+                            }
+                            if (allowVfx) {
+                                this.activeVfx.push({
+                                    kind: 'hit_spark',
+                                    x: dp.x, y: dp.y - 24,
+                                    color: ev.crit ? 0xfef08a : (ev.ele === 'fire' ? 0xf97316 : (ev.ele === 'magic' ? 0x38bdf8 : 0xffffff)),
+                                    ttl: 0.19, maxTtl: 0.19, crit: !!ev.crit,
+                                    seed: i * 2.3 + performance.now() * 0.01
+                                });
+                            }
                             var col = ev.crit ? '#ff3b30' : (ev.heavy ? '#fde047' : (ev.ele === 'fire' ? '#fb923c' : (ev.ele === 'magic' ? '#38bdf8' : '#ffffff')));
                             var prefix = ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : '');
                             this.spawnFloatingText(dp.x, dp.y - 50, prefix + ev.dmg, col, ev.crit || ev.heavy ? 18 : 14);
@@ -1709,6 +1780,13 @@
                 if (ui.playerAttackAnimTtl > 0) {
                     ui.playerAttackAnimTtl = Math.max(0, ui.playerAttackAnimTtl - dtSec);
                 }
+                if (ui.playerHurtTtl > 0) {
+                    ui.playerHurtTtl = Math.max(0, ui.playerHurtTtl - dtSec);
+                }
+                var pHurtRatio = ui.playerHurtTtl > 0 ? Math.min(1, ui.playerHurtTtl / 0.24) : 0;
+                var pHurtBounce = pHurtRatio > 0 ? Math.sin(pHurtRatio * Math.PI) : 0;
+                var pRecoilX = pHurtBounce > 0 ? (ui.playerRecoilX * pHurtBounce + (pHurtRatio > 0.55 ? Math.sin(performance.now() * 0.11) * 2.0 : 0)) : 0;
+                var pRecoilY = pHurtBounce > 0 ? (ui.playerRecoilY * pHurtBounce) : 0;
 
                 if (this.playerSprite.setTexture) {
                     if (useHdActor) {
@@ -1733,26 +1811,33 @@
                             var ap = Math.sin((ui.playerAttackAnimTtl / 0.26) * Math.PI);
                             lungeX = (facingLeft ? -1 : 1) * ap * 8;
                             tiltDeg = (facingLeft ? -1 : 1) * ap * 4;
-                            this.playerSprite.setScale(hdScaleX * 1.02, hdScaleY);
+                            this.playerSprite.setScale(hdScaleX * 1.02, hdScaleY * (1 - pHurtBounce * 0.06));
                         } else if (p.moving) {
                             ui.playerWalkBobPhase += dtSec * 11;
                             bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 2.2;
                             tiltDeg = Math.sin(ui.playerWalkBobPhase) * 1.8;
-                            this.playerSprite.setScale(hdScaleX, hdScaleY);
+                            this.playerSprite.setScale(hdScaleX, hdScaleY * (1 - pHurtBounce * 0.06));
                         } else {
-                            var breath = hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.015);
+                            var breath = hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.015) * (1 - pHurtBounce * 0.06);
                             this.playerSprite.setScale(hdScaleX, breath);
+                        }
+                        if (pHurtBounce > 0) {
+                            tiltDeg += (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 8;
                         }
                         this.playerSprite.setAngle(tiltDeg);
                         labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
                     } else if (app.morph) {
-                        // 原版經典變身逐幀動畫（以共畫布基準錨點對齊陰影，零彈跳不浮空）
+                        // 原版經典變身逐幀動畫（以共畫布基準錨點對齊陰影，零彈跳不浮空；支援受擊後仰動作）
                         var sfx3 = ANIM_DIR_SFX3[p.dir8] != null ? ANIM_DIR_SFX3[p.dir8] : '';
-                        this.playerSprite.setFlipX(false).setAngle(0);
+                        var morphHurtAngle = 0;
                         if (ui.playerAttackAnimTtl > 0) {
                             var maf = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var mak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + maf;
                             if (this.textures.exists(mak)) activeTexKey = mak;
+                        } else if (ui.playerHurtTtl > 0) {
+                            var mhk = 'mrp_' + app.morph + '_' + sfx3 + '_hurt_0';
+                            if (this.textures.exists(mhk)) activeTexKey = mhk;
+                            morphHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else {
                             var mFrame = p.moving
                                 ? (Math.floor((p.walkDistAccum || 0) * 3.2) % 3)
@@ -1760,6 +1845,7 @@
                             var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + mFrame;
                             if (this.textures.exists(mik)) activeTexKey = mik;
                         }
+                        this.playerSprite.setFlipX(false).setAngle(morphHurtAngle);
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
                         var mMet = this.getBaseAnchorMetrics('mrp:' + app.morph, [
                             'mrp_' + app.morph + '__idle_0',
@@ -1771,15 +1857,19 @@
                         this.playerSprite.setOrigin(0.5, mMet ? mMet.originY : 0.72).setScale(mScale);
                         labelOffset = Math.round((mMet ? mMet.visH : 66) * mScale) + 10;
                     } else {
-                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（共畫布固定錨點 + 位移同步步態，穩如泰山不抽跳）
+                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（共畫布固定錨點 + 位移同步步態 + 受擊後仰動作）
                         var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
-                        this.playerSprite.setFlipX(false).setAngle(0);
+                        var clsHurtAngle = 0;
                         var av = app.avatar || '王子';
                         var wk = app.wpnKey || 'sword1';
                         if (ui.playerAttackAnimTtl > 0) {
                             var af = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + p.dir8 + '_' + af;
                             if (this.textures.exists(ak)) activeTexKey = ak;
+                        } else if (ui.playerHurtTtl > 0) {
+                            var chk = 'cls_' + av + '_' + wk + '_hurt_' + p.dir8;
+                            if (this.textures.exists(chk)) activeTexKey = chk;
+                            clsHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else if (p.moving) {
                             var walkIdx = Math.floor((p.walkDistAccum || 0) * 3.6) % 4;
                             var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + walkIdx;
@@ -1788,6 +1878,7 @@
                             var ik = 'cls_' + av + '_' + wk + '_idle_' + p.dir8;
                             if (this.textures.exists(ik)) activeTexKey = ik;
                         }
+                        this.playerSprite.setFlipX(false).setAngle(clsHurtAngle);
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
                         var cMet = this.getBaseAnchorMetrics('cls:' + av + ':' + wk, [
                             'cls_' + av + '_' + wk + '_idle_4',
@@ -1796,13 +1887,17 @@
                             activeTexKey
                         ]);
                         this.playerSprite.setOrigin(0.5, cMet ? cMet.originY : 0.72);
-                        var cBreath = (ui.playerAttackAnimTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
+                        var cBreath = (ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
                         this.playerSprite.setScale(pScale, cBreath);
                         labelOffset = Math.round((cMet ? cMet.visH : 62) * pScale) + 10;
                     }
+                    if (this.playerSprite.setTint && this.playerSprite.clearTint) {
+                        if (ui.playerHurtTtl > 0) this.playerSprite.setTint(pHurtRatio > 0.55 ? 0xffb4b4 : 0xff5a5a);
+                        else this.playerSprite.clearTint();
+                    }
                 }
 
-                this.playerSprite.setPosition(pos.x + lungeX, pos.y + bobY).setDepth(depth).setAlpha(p.dead ? 0.35 : 1);
+                this.playerSprite.setPosition(pos.x + lungeX + pRecoilX, pos.y + bobY + pRecoilY).setDepth(depth).setAlpha(p.dead ? 0.35 : 1);
                 // 名牌與血條永遠浮於樹冠與石牆上方（480000 層）
                 this.playerLabel.setPosition(pos.x, pos.y - labelOffset).setDepth(480000 + Math.round(pos.y));
 
@@ -1830,6 +1925,8 @@
                 var isPowerSave = ui.quality === 'powersave';
                 var lockedPos = null;
                 var lockedHeadOff = 58;
+                var playerGp = this.getRenderGridPos(engine.player, interpAlpha);
+                var playerWorldPos = iso.gridToWorld(playerGp.u, playerGp.v, originX, originY);
 
                 for (var i = 0; i < engine.state.mobs.length; i++) {
                     var m = engine.state.mobs[i];
@@ -1870,28 +1967,48 @@
                     var headOffset = 58;
 
                     if (vis.atkAnimTtl > 0) vis.atkAnimTtl = Math.max(0, vis.atkAnimTtl - dtSec);
+                    if (vis.hurtAnimTtl > 0) vis.hurtAnimTtl = Math.max(0, vis.hurtAnimTtl - dtSec);
+
+                    var mHurtRatio = vis.hurtAnimTtl > 0 ? Math.min(1, vis.hurtAnimTtl / 0.22) : 0;
+                    var mHurtBounce = mHurtRatio > 0 ? Math.sin(mHurtRatio * Math.PI) : 0;
+                    var mRecoilX = mHurtBounce > 0 ? (vis.recoilX * mHurtBounce + (mHurtRatio > 0.55 ? Math.sin(time * 0.12 + i) * 1.8 : 0)) : 0;
+                    var mRecoilY = mHurtBounce > 0 ? (vis.recoilY * mHurtBounce) : 0;
+
+                    var wantRight = !!vis.lastWantRight;
+                    var isEngaged = (m.state === combatApi.MOB_STATES.CHASE || m.state === combatApi.MOB_STATES.ATTACK || vis.atkAnimTtl > 0);
+                    if (isEngaged) {
+                        var dxToP = playerWorldPos.x - pos.x;
+                        if (Math.abs(dxToP) > 3) wantRight = dxToP > 0;
+                    } else {
+                        if (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4) wantRight = true;
+                        else if (m.dir8 === 0 || m.dir8 === 6 || m.dir8 === 7) wantRight = false;
+                    }
+                    vis.lastWantRight = wantRight;
 
                     if (vis.sprite.setTexture) {
                         if (useMobHd) {
                             var hdMobMet = this.getTextureMetrics(hdKey);
                             var targetMobH = m.role === 'elite' ? 82 : 64;
                             var baseHdScale = hdMobMet ? Math.max(0.32, Math.min(0.54, targetMobH / hdMobMet.visH)) : (m.role === 'elite' ? 0.44 : 0.38);
-                            vis.sprite.setTexture(hdKey).setOrigin(0.5, hdMobMet ? hdMobMet.originY : 0.91);
-                            var faceRight = (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4);
-                            vis.sprite.setFlipX(faceRight);
+                            vis.sprite.setTexture(hdKey).setOrigin(hdMobMet ? hdMobMet.originX : 0.5, hdMobMet ? hdMobMet.originY : 0.91);
+                            vis.sprite.setFlipX(MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_HD_NATIVE_RIGHT[m.name]));
                             var pulse = isPowerSave ? 1 : (1 + Math.sin(tNow + m.phase) * 0.022);
                             if (vis.atkAnimTtl > 0) lungeY = -Math.sin((vis.atkAnimTtl / 0.28) * Math.PI) * 7;
-                            vis.sprite.setScale(baseHdScale, baseHdScale * pulse);
+                            var sxHd = baseHdScale * (1 + mHurtBounce * 0.06);
+                            var syHd = baseHdScale * pulse * (1 - mHurtBounce * 0.08);
+                            vis.sprite.setScale(sxHd, syHd);
+                            vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 9) : 0);
                             headOffset = Math.round((hdMobMet ? hdMobMet.visH : 148) * baseHdScale) + 10;
                         } else {
-                            // 原版 551 怪物逐幀動態（以非透明底邊對齊陰影）
+                            // 原版 551 怪物逐幀動態（依原圖天生朝向與重心錨點原地轉身＋受擊後仰動作）
                             var mobTexKey = null;
-                            var faceRightC = (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4);
-                            vis.sprite.setFlipX(faceRightC);
-                            if (vis.atkAnimTtl > 0) {
+                            vis.sprite.setFlipX(MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_CLASSIC_NATIVE_RIGHT[m.name]));
+                            if (vis.atkAnimTtl > 0.08) {
                                 var maf = Math.min(3, Math.floor((1 - vis.atkAnimTtl / 0.28) * 4));
                                 var mak = 'mob_' + m.name + '_atk_' + maf;
                                 if (this.textures.exists(mak)) mobTexKey = mak;
+                            } else if (vis.hurtAnimTtl > 0 && this.textures.exists('mob_' + m.name + '_hurt_0')) {
+                                mobTexKey = 'mob_' + m.name + '_hurt_0';
                             } else {
                                 var idleIdx = isPowerSave ? 0 : (Math.floor((time * 0.0045) + m.phase) % 3);
                                 var mik = 'mob_' + m.name + '_idle_' + idleIdx;
@@ -1900,20 +2017,22 @@
                             }
                             if (mobTexKey) vis.sprite.setTexture(mobTexKey);
                             var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
-                            vis.sprite.setOrigin(0.5, mobMet ? mobMet.originY : 0.85);
+                            vis.sprite.setOrigin(mobMet ? mobMet.originX : 0.5, mobMet ? mobMet.originY : 0.85);
                             var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84);
                             vis.sprite.setScale(baseScale);
+                            vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
                             headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
-                            if (m.hurtFlash > 0) vis.sprite.setTint(0xff6b6b);
+                            if (mHurtRatio > 0.55) vis.sprite.setTint(0xffc0c0);
+                            else if (vis.hurtAnimTtl > 0 || m.hurtFlash > 0) vis.sprite.setTint(0xff5e5e);
                             else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
                         }
                     }
 
                     vis.lastHeadOffset = headOffset;
-                    vis.sprite.setPosition(pos.x, pos.y + lungeY).setDepth(depth);
+                    vis.sprite.setPosition(pos.x + mRecoilX, pos.y + lungeY + mRecoilY).setDepth(depth);
                     var ratio = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
                     // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋
                     var uiDepth = 480000 + Math.round(pos.y);
@@ -2114,9 +2233,48 @@
                         vg.beginPath(); vg.arc(fx.x, fx.y, 14 + p * 12, -0.9 + p, 0.9 + p, false); vg.strokePath();
                     } else if (fx.kind === 'projectile') {
                         var px = fx.sx + (fx.tx - fx.sx) * p, py = fx.sy + (fx.ty - fx.sy) * p;
-                        vg.fillStyle(fx.color, 0.95); vg.fillCircle(px, py, 5);
-                        vg.lineStyle(2, fx.color, 0.55);
-                        vg.lineBetween(fx.sx + (fx.tx - fx.sx) * Math.max(0, p - 0.25), fx.sy + (fx.ty - fx.sy) * Math.max(0, p - 0.25), px, py);
+                        var adx = fx.tx - fx.sx, ady = fx.ty - fx.sy;
+                        var alen = Math.max(1, Math.hypot(adx, ady));
+                        var ux = adx / alen, uy = ady / alen;
+                        var nx = -uy, ny = ux;
+                        // 幾何備援實體木桿羽箭（深木箭桿＋銀白箭尖＋羽尾，不畫火球圓）
+                        vg.lineStyle(2.2, 0xd6b07c, 0.96);
+                        vg.lineBetween(px - ux * 15, py - uy * 15, px + ux * 3, py + uy * 3);
+                        vg.fillStyle(0xf8fafc, 1);
+                        vg.fillTriangle(
+                            px + ux * 9, py + uy * 9,
+                            px + ux * 1 + nx * 3, py + uy * 1 + ny * 3,
+                            px + ux * 1 - nx * 3, py + uy * 1 - ny * 3
+                        );
+                        vg.lineStyle(1.4, 0xcbd5e1, 0.85);
+                        vg.lineBetween(px - ux * 15, py - uy * 15, px - ux * 19 + nx * 3, py - uy * 19 + ny * 3);
+                        vg.lineBetween(px - ux * 15, py - uy * 15, px - ux * 19 - nx * 3, py - uy * 19 - ny * 3);
+                    } else if (fx.kind === 'arrow_trail') {
+                        var tStart = Math.max(0, p - 0.22);
+                        vg.lineStyle(1.4, 0xf1f5f9, 0.45 * alpha);
+                        vg.lineBetween(
+                            fx.sx + (fx.tx - fx.sx) * tStart, fx.sy + (fx.ty - fx.sy) * tStart,
+                            fx.sx + (fx.tx - fx.sx) * p, fx.sy + (fx.ty - fx.sy) * p
+                        );
+                    } else if (fx.kind === 'hit_spark') {
+                        var rayCount = fx.crit ? 6 : 5;
+                        var seedBase = fx.seed || 0.7;
+                        var rInner = 2 + p * 5;
+                        var rOuter = (fx.crit ? 10 : 6) + p * (fx.crit ? 18 : 13);
+                        vg.lineStyle(fx.crit ? 2.4 : 1.8, fx.color, alpha);
+                        for (var ri = 0; ri < rayCount; ri++) {
+                            var ang = seedBase + (ri * (Math.PI * 2 / rayCount));
+                            vg.lineBetween(
+                                fx.x + Math.cos(ang) * rInner, fx.y + Math.sin(ang) * rInner,
+                                fx.x + Math.cos(ang) * rOuter, fx.y + Math.sin(ang) * rOuter
+                            );
+                        }
+                        if (p < 0.45) {
+                            var cSize = (fx.crit ? 7 : 5) * (1 - p / 0.45);
+                            vg.lineStyle(2, 0xffffff, alpha);
+                            vg.lineBetween(fx.x - cSize, fx.y, fx.x + cSize, fx.y);
+                            vg.lineBetween(fx.x, fx.y - cSize, fx.x, fx.y + cSize);
+                        }
                     } else if (fx.kind === 'aoe') {
                         vg.fillStyle(fx.color, alpha * 0.22);
                         vg.fillEllipse(fx.x, fx.y, fx.radiusPx * 2 * (0.4 + p * 0.6), fx.radiusPx * (0.4 + p * 0.6));
@@ -2140,11 +2298,14 @@
                         continue;
                     }
                     var frac = Math.min(1, sfx.elapsed / Math.max(0.01, sfx.duration));
-                    var fIdx = Math.min(sfx.frameCount - 1, Math.floor(sfx.elapsed * sfx.fps));
-                    var fKey = sfx.prefix + '_' + fIdx;
-                    if (this.textures.exists(fKey)) sfx.img.setTexture(fKey);
+                    if (!sfx.fixedKey) {
+                        var fIdx = Math.min(sfx.frameCount - 1, Math.floor(sfx.elapsed * sfx.fps));
+                        var fKey = sfx.prefix + '_' + fIdx;
+                        if (this.textures.exists(fKey)) sfx.img.setTexture(fKey);
+                    }
                     sfx.img.setPosition(sfx.sx + (sfx.tx - sfx.sx) * frac, sfx.sy + (sfx.ty - sfx.sy) * frac);
-                    if (frac > 0.78) sfx.img.setAlpha(Math.max(0, 1 - (frac - 0.78) / 0.22));
+                    var fs = sfx.fadeStart != null ? sfx.fadeStart : 0.78;
+                    if (frac > fs) sfx.img.setAlpha(Math.max(0, 1 - (frac - fs) / Math.max(0.01, 1 - fs)));
                 }
 
                 if (ui.debugFlags.showGrid || ui.debugFlags.showCollision) {
