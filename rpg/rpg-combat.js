@@ -302,7 +302,7 @@
                 aggroRange: aggroRange,
                 attackRange: role === 'ranged' ? 4.8 : (role === 'elite' ? 1.85 : 1.55),
                 leashRange: 9.5,
-                moveSpeed: role === 'elite' ? 1.25 : 1.65,
+                moveSpeed: role === 'elite' ? 1.55 : 2.15,
                 attackCd: 0,
                 stateTimer: 1.0 + rng() * 2.5,
                 patrolTarget: null,
