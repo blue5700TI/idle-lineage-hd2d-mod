@@ -302,6 +302,8 @@
             hoverTile: null,
             hoverMobUid: null,
             mouseHoldMove: false,
+            mouseHoldActive: false,
+            mouseDownTime: 0,
             mouseHoldTimer: 0,
             lastKbVecKey: '0,0',
             toastTimer: null,
@@ -653,7 +655,7 @@
                                 var k1 = 'mrp_' + app.morph + '_' + sfx + '_idle_' + fi;
                                 if (!this.textures.exists(k1)) { this.load.image(k1, mb + 'idle_' + fi + '.png'); added++; }
                             }
-                            for (var fa = 0; fa < 5; fa++) {
+                            for (var fa = 0; fa < 4; fa++) {
                                 var k2 = 'mrp_' + app.morph + '_' + sfx + '_atk_' + fa;
                                 if (!this.textures.exists(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
                             }
@@ -771,9 +773,27 @@
                 return fallback;
             },
 
+            // 取得同一組精靈共畫布的固定基準錨點，避免走路每一幀重算 originY 造成角色上下抽跳
+            getBaseAnchorMetrics: function (cacheKey, candidateTexKeys) {
+                if (!this._baseAnchorCache) this._baseAnchorCache = new Map();
+                if (this._baseAnchorCache.has(cacheKey)) return this._baseAnchorCache.get(cacheKey);
+                for (var i = 0; i < candidateTexKeys.length; i++) {
+                    var tk = candidateTexKeys[i];
+                    if (tk && this.textures && this.textures.exists(tk)) {
+                        var met = this.getTextureMetrics(tk);
+                        if (met) {
+                            this._baseAnchorCache.set(cacheKey, met);
+                            return met;
+                        }
+                    }
+                }
+                return null;
+            },
+
             create: function () {
                 sceneRef = this;
                 this._boundsCache = new Map();
+                this._baseAnchorCache = new Map();
                 this._probeCanvas = null;
                 this.cameras.main.setBackgroundColor('#090f1d');
 
@@ -860,28 +880,49 @@
                     var hitMob = self.pickMobAtWorld(wp.x, wp.y);
                     if (hitMob) {
                         ui.mouseHoldMove = false;
+                        ui.mouseHoldActive = false;
                         engine.dispatchCommand({ type: 'select_mob', mobUid: hitMob.uid });
                         syncHud();
                         return;
                     }
-                    var tile = iso.worldToTile(wp.x, wp.y, originX, originY);
+                    var gPos = iso.worldToGrid(wp.x, wp.y, originX, originY);
+                    var tile = { u: Math.floor(gPos.u), v: Math.floor(gPos.v) };
                     if (tile.u >= 0 && tile.v >= 0 && tile.u < mapData.width && tile.v < mapData.height) {
                         ui.mouseHoldMove = true;
+                        ui.mouseHoldActive = false;
+                        ui.mouseDownTime = performance.now();
                         ui.mouseHoldTimer = 0;
-                        var mr = engine.dispatchCommand({ type: 'move_tile', u: tile.u, v: tile.v, cancelAuto: true });
+                        var mr = engine.dispatchCommand({
+                            type: 'move_tile', u: tile.u, v: tile.v,
+                            exactU: gPos.u, exactV: gPos.v, cancelAuto: true
+                        });
                         if (mr && mr.autoCombatDisabled) showToast('🛑 已切換為手動移動', '#fbbf24');
                         if (mr.ok && mr.pathResult) {
-                            var dst = mr.pathResult.path.length ? mr.pathResult.path[mr.pathResult.path.length - 1] : tile;
-                            var dp = iso.gridToWorld(dst.u + 0.5, dst.v + 0.5, originX, originY);
-                            self.clickMarker = { x: dp.x, y: dp.y, color: mr.pathResult.found ? 0x38bdf8 : 0xf59e0b, ttl: 0.45, maxTtl: 0.45 };
+                            var clickWorld = mr.pathResult.found
+                                ? wp
+                                : (engine.state.path.length ? iso.gridToWorld(engine.state.path[engine.state.path.length - 1].u, engine.state.path[engine.state.path.length - 1].v, originX, originY) : wp);
+                            self.clickMarker = { x: clickWorld.x, y: clickWorld.y, color: mr.pathResult.found ? 0x38bdf8 : 0xf59e0b, ttl: 0.45, maxTtl: 0.45 };
                         }
                         syncHud();
                     }
                 });
 
                 this.input.on('pointerup', function () {
+                    if (ui.mouseHoldActive) {
+                        engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
+                    }
                     ui.mouseHoldMove = false;
+                    ui.mouseHoldActive = false;
                 });
+                this._onWindowBlur = function () {
+                    if (ui.mouseHoldActive || ui.lastKbVecKey !== '0,0') {
+                        engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
+                    }
+                    ui.mouseHoldMove = false;
+                    ui.mouseHoldActive = false;
+                    ui.lastKbVecKey = '0,0';
+                };
+                window.addEventListener('blur', this._onWindowBlur);
 
                 this.input.on('wheel', function (pointer, gameObjects, deltaX, deltaY) {
                     var next = ui.zoom + (deltaY > 0 ? -0.12 : 0.12);
@@ -1368,44 +1409,43 @@
                             tiltDeg = (facingLeft ? -1 : 1) * ap * 4;
                             this.playerSprite.setScale(hdScaleX * 1.02, hdScaleY);
                         } else if (p.moving) {
-                            ui.playerWalkBobPhase += dtSec * 14;
-                            bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 4.2;
-                            tiltDeg = Math.sin(ui.playerWalkBobPhase) * 3.0;
+                            ui.playerWalkBobPhase += dtSec * 11;
+                            bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 2.2;
+                            tiltDeg = Math.sin(ui.playerWalkBobPhase) * 1.8;
                             this.playerSprite.setScale(hdScaleX, hdScaleY);
                         } else {
-                            var breath = hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.018);
+                            var breath = hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.015);
                             this.playerSprite.setScale(hdScaleX, breath);
                         }
                         this.playerSprite.setAngle(tiltDeg);
                         labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
                     } else if (app.morph) {
-                        // 原版經典變身逐幀動畫（以動態非透明底邊對齊陰影，徹底消除浮空）
+                        // 原版經典變身逐幀動畫（以共畫布基準錨點對齊陰影，零彈跳不浮空）
                         var sfx3 = ANIM_DIR_SFX3[p.dir8] != null ? ANIM_DIR_SFX3[p.dir8] : '';
                         this.playerSprite.setFlipX(false).setAngle(0);
                         if (ui.playerAttackAnimTtl > 0) {
-                            var maf = Math.min(4, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 5));
+                            var maf = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var mak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + maf;
                             if (this.textures.exists(mak)) activeTexKey = mak;
                         } else {
-                            ui.playerAnimTimer += dtSec;
-                            if (ui.playerAnimTimer >= (p.moving ? 0.10 : 0.24)) {
-                                ui.playerAnimTimer = 0;
-                                ui.playerFrameIdx = (ui.playerFrameIdx + 1) % 3;
-                            }
-                            if (p.moving) {
-                                ui.playerWalkBobPhase += dtSec * 14;
-                                bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 2.5;
-                            }
-                            var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + ui.playerFrameIdx;
+                            var mFrame = p.moving
+                                ? (Math.floor((p.walkDistAccum || 0) * 3.2) % 3)
+                                : (Math.floor(performance.now() * 0.0035) % 3);
+                            var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + mFrame;
                             if (this.textures.exists(mik)) activeTexKey = mik;
                         }
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
-                        var mMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        var mMet = this.getBaseAnchorMetrics('mrp:' + app.morph, [
+                            'mrp_' + app.morph + '__idle_0',
+                            'mrp_' + app.morph + '_2_idle_0',
+                            'mrp_' + app.morph + '_F_idle_0',
+                            activeTexKey
+                        ]);
                         var mScale = mMet ? Math.max(0.88, Math.min(1.22, 74 / mMet.visH)) : 1.08;
                         this.playerSprite.setOrigin(0.5, mMet ? mMet.originY : 0.72).setScale(mScale);
                         labelOffset = Math.round((mMet ? mMet.visH : 66) * mScale) + 10;
                     } else {
-                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（HD-2D 原味預設）
+                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（共畫布固定錨點 + 位移同步步態，穩如泰山不抽跳）
                         var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
                         this.playerSprite.setFlipX(false).setAngle(0);
                         var av = app.avatar || '王子';
@@ -1415,16 +1455,20 @@
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + p.dir8 + '_' + af;
                             if (this.textures.exists(ak)) activeTexKey = ak;
                         } else if (p.moving) {
-                            ui.playerAnimTimer += dtSec;
-                            if (ui.playerAnimTimer >= 0.11) { ui.playerAnimTimer = 0; ui.playerFrameIdx = (ui.playerFrameIdx + 1) % 4; }
-                            var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + ui.playerFrameIdx;
+                            var walkIdx = Math.floor((p.walkDistAccum || 0) * 3.6) % 4;
+                            var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + walkIdx;
                             if (this.textures.exists(wkKey)) activeTexKey = wkKey;
                         } else {
                             var ik = 'cls_' + av + '_' + wk + '_idle_' + p.dir8;
                             if (this.textures.exists(ik)) activeTexKey = ik;
                         }
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
-                        var cMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        var cMet = this.getBaseAnchorMetrics('cls:' + av + ':' + wk, [
+                            'cls_' + av + '_' + wk + '_idle_4',
+                            'cls_' + av + '_' + wk + '_idle_5',
+                            'cls_' + av + '_' + wk + '_idle_0',
+                            activeTexKey
+                        ]);
                         this.playerSprite.setOrigin(0.5, cMet ? cMet.originY : 0.72);
                         var cBreath = (ui.playerAttackAnimTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
                         this.playerSprite.setScale(pScale, cBreath);
@@ -1517,7 +1561,7 @@
                                 else if (this.textures.exists('mob_' + m.name + '_idle_0')) mobTexKey = 'mob_' + m.name + '_idle_0';
                             }
                             if (mobTexKey) vis.sprite.setTexture(mobTexKey);
-                            var mobMet = mobTexKey ? this.getTextureMetrics(mobTexKey) : null;
+                            var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
                             vis.sprite.setOrigin(0.5, mobMet ? mobMet.originY : 0.85);
                             var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84);
                             vis.sprite.setScale(baseScale);
@@ -1603,19 +1647,24 @@
                     engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
                 }
 
-                // 按住左鍵連續移動（經典天堂跟游標移動手感）
+                // 按住左鍵超過 160ms 進入天堂連續跟游標移動（使用連續向量 set_move_vec，不走離散格心重算）
                 if (ui.mouseHoldMove) {
                     if (!this.input.activePointer.leftButtonDown() || engine.player.dead) {
+                        if (ui.mouseHoldActive) engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
                         ui.mouseHoldMove = false;
-                    } else {
-                        ui.mouseHoldTimer += dtSec;
-                        if (ui.mouseHoldTimer >= 0.09) {
-                            ui.mouseHoldTimer = 0;
-                            var hwp = this.cameras.main.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
-                            var hTile = iso.worldToTile(hwp.x, hwp.y, originX, originY);
-                            if (hTile.u >= 0 && hTile.v >= 0 && hTile.u < mapData.width && hTile.v < mapData.height) {
-                                engine.dispatchCommand({ type: 'move_tile', u: hTile.u, v: hTile.v, cancelAuto: true });
-                            }
+                        ui.mouseHoldActive = false;
+                    } else if (ui.mouseHoldActive || (performance.now() - ui.mouseDownTime >= 160)) {
+                        ui.mouseHoldActive = true;
+                        var hwp = this.cameras.main.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
+                        var curAlpha = engine.getInterpAlpha ? engine.getInterpAlpha() : 1;
+                        var curGp = this.getRenderGridPos(engine.player, curAlpha);
+                        var pWorld = iso.gridToWorld(curGp.u, curGp.v, originX, originY);
+                        var vdx = hwp.x - pWorld.x;
+                        var vdy = hwp.y - pWorld.y;
+                        if (Math.hypot(vdx, vdy) > 16) {
+                            engine.dispatchCommand({ type: 'set_move_vec', dx: vdx, dy: vdy });
+                        } else {
+                            engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
                         }
                     }
                 }
@@ -1687,12 +1736,14 @@
                     var startW = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                     og.moveTo(startW.x, startW.y);
                     for (var i = 0; i < engine.state.path.length; i++) {
-                        var pw = iso.gridToWorld(engine.state.path[i].u + 0.5, engine.state.path[i].v + 0.5, originX, originY);
+                        var wp = engine.state.path[i];
+                        var pw = iso.gridToWorld(wp.exact ? wp.u : (wp.u + 0.5), wp.exact ? wp.v : (wp.v + 0.5), originX, originY);
                         og.lineTo(pw.x, pw.y);
                     }
                     og.strokePath();
                     for (var j = 0; j < engine.state.path.length; j++) {
-                        var dw = iso.gridToWorld(engine.state.path[j].u + 0.5, engine.state.path[j].v + 0.5, originX, originY);
+                        var wp2 = engine.state.path[j];
+                        var dw = iso.gridToWorld(wp2.exact ? wp2.u : (wp2.u + 0.5), wp2.exact ? wp2.v : (wp2.v + 0.5), originX, originY);
                         og.fillStyle(0xfef08a, 0.9);
                         og.fillCircle(dw.x, dw.y, 3);
                     }
@@ -1827,6 +1878,10 @@
         } catch (e) {}
 
         try { if (sess.devConsole) sess.devConsole.destroy(); } catch (e) {}
+        try {
+            var sc = sess.game && sess.game.scene && sess.game.scene.scenes && sess.game.scene.scenes[0];
+            if (sc && sc._onWindowBlur) window.removeEventListener('blur', sc._onWindowBlur);
+        } catch (e) {}
         try { if (sess.game) sess.game.destroy(true); } catch (e) {}
         try { if (sess.host && sess.host.parentNode) sess.host.parentNode.removeChild(sess.host); } catch (e) {}
 

@@ -231,6 +231,7 @@
             v: map ? map.spawnPoint.v : 5.5,
             prevU: map ? map.spawnPoint.u : 5.5,
             prevV: map ? map.spawnPoint.v : 5.5,
+            walkDistAccum: 0,
             dir8: 5,
             moving: false,
             dead: false,
@@ -623,7 +624,14 @@
             if (cmd.type === 'move_tile') {
                 if (!map || !iso) return { ok: false, reason: 'no_map' };
                 var res = iso.findPath(map, player.u, player.v, cmd.u, cmd.v);
-                state.path = res.path || [];
+                var rawPath = res.path || [];
+                if (cmd.exactU != null && cmd.exactV != null) {
+                    var exactGoal = res.found ? { u: Number(cmd.exactU), v: Number(cmd.exactV) } : null;
+                    state.path = smoothPath(player.u, player.v, rawPath, exactGoal);
+                } else {
+                    state.path = rawPath;
+                }
+                state.manualMoveVec = null;
                 state.pendingSkillSlot = null;
                 if (cmd.clearTarget !== false) state.targetMobUid = null;
                 var disabledAutoByClick = false;
@@ -930,6 +938,49 @@
                 && map.isWalkable(Math.floor(u + pad), Math.floor(v + pad));
         }
 
+        // 檢查起點到終點之間直線是否完全無障礙，供開闊地直線移動與路徑拉直使用
+        function hasLineOfSight(u1, v1, u2, v2) {
+            if (!map) return true;
+            var d = Math.hypot(u2 - u1, v2 - v1);
+            if (d < 0.05) return canWalkPoint(u2, v2);
+            var steps = Math.max(2, Math.ceil(d / 0.22));
+            for (var s = 1; s <= steps; s++) {
+                var t = s / steps;
+                if (!canWalkPoint(u1 + (u2 - u1) * t, v1 + (v2 - v1) * t)) return false;
+            }
+            return true;
+        }
+
+        // 路徑拉直（String-Pulling）：開闊地直接走直線到達點擊座標，轉彎處僅保留必要拐點
+        function smoothPath(startU, startV, rawPath, exactGoal) {
+            if (exactGoal && canWalkPoint(exactGoal.u, exactGoal.v) && hasLineOfSight(startU, startV, exactGoal.u, exactGoal.v)) {
+                return [{ u: exactGoal.u, v: exactGoal.v, exact: true }];
+            }
+            if (!rawPath || !rawPath.length) return [];
+            var pts = rawPath.map(function (wp) { return { u: wp.u + 0.5, v: wp.v + 0.5, exact: true }; });
+            if (exactGoal && canWalkPoint(exactGoal.u, exactGoal.v)) {
+                pts[pts.length - 1] = { u: exactGoal.u, v: exactGoal.v, exact: true };
+            }
+            var out = [];
+            var curU = startU;
+            var curV = startV;
+            var idx = 0;
+            while (idx < pts.length) {
+                var furthest = idx;
+                for (var probe = pts.length - 1; probe > idx; probe--) {
+                    if (hasLineOfSight(curU, curV, pts[probe].u, pts[probe].v)) {
+                        furthest = probe;
+                        break;
+                    }
+                }
+                out.push(pts[furthest]);
+                curU = pts[furthest].u;
+                curV = pts[furthest].v;
+                idx = furthest + 1;
+            }
+            return out;
+        }
+
         function stepOnce(dtSec) {
             // 先快照上一邏輯步位置供渲染幀間插值（不影響任何邏輯計算）
             player.prevU = player.u;
@@ -974,7 +1025,7 @@
                 }
             }
 
-            // 鍵盤手動移動（2:1 螢幕等速 + 貼牆滑動，由邏輯步統一管理防止動畫抽搐）
+            // 鍵盤／滑鼠長按手動連續移動（2:1 螢幕等速 + 貼牆滑動，僅在真實位移時才播放走路步態）
             var isManualMoving = false;
             if (!player.dead && state.manualMoveVec) {
                 var mdx = state.manualMoveVec.dx;
@@ -990,9 +1041,10 @@
                     var nu = player.u + du * step;
                     var nv = player.v + dv * step;
                     if (iso && iso.screenVecToDir8) player.dir8 = iso.screenVecToDir8(nx, ny);
-                    if (canWalkPoint(nu, player.v)) player.u = nu;
-                    if (canWalkPoint(player.u, nv)) player.v = nv;
-                    player.moving = true;
+                    var movedAny = false;
+                    if (canWalkPoint(nu, player.v)) { player.u = nu; movedAny = true; }
+                    if (canWalkPoint(player.u, nv)) { player.v = nv; movedAny = true; }
+                    player.moving = movedAny;
                     isManualMoving = true;
                 }
             }
@@ -1026,7 +1078,7 @@
                         var blockedMove = moveEntityToward(player, tgt.u, tgt.v, player.speedTilesPerSec, dtSec);
                         if ((blockedMove || dTgt > 2.2) && state.repathCooldown <= 0 && map && iso) {
                             var repath = iso.findPath(map, player.u, player.v, Math.floor(tgt.u), Math.floor(tgt.v));
-                            if (repath && repath.path && repath.path.length > 0) state.path = repath.path;
+                            if (repath && repath.path && repath.path.length > 0) state.path = smoothPath(player.u, player.v, repath.path, null);
                             state.repathCooldown = 0.45;
                         }
                         chasing = true;
@@ -1035,14 +1087,20 @@
 
                 if (!player.dead && state.path.length > 0) {
                     var wp = state.path[0];
-                    var tu = wp.u + 0.5;
-                    var tv = wp.v + 0.5;
+                    var tu = wp.exact ? wp.u : (wp.u + 0.5);
+                    var tv = wp.exact ? wp.v : (wp.v + 0.5);
                     var arrived = moveEntityToward(player, tu, tv, player.speedTilesPerSec, dtSec);
-                    if (arrived) state.path.shift();
+                    if (arrived || dist2D(player.u, player.v, tu, tv) < 0.08) state.path.shift();
                     player.moving = true;
                 } else {
                     player.moving = chasing;
                 }
+            }
+
+            // 累加實際位移距離供走路動畫與地板咬合使用
+            var movedDist = Math.hypot(player.u - player.prevU, player.v - player.prevV);
+            if (movedDist > 1e-4) {
+                player.walkDistAccum += movedDist;
             }
 
             stepMobs(dtSec);
