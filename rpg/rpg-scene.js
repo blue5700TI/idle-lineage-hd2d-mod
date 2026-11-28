@@ -132,6 +132,21 @@
         act_auto: 'assets/icons/items/自我加速藥水.png'
     };
 
+    // 專屬「自動戰鬥」高解析 SVG 徽章（雙劍交錯＋翡翠循環箭頭，取代原本誤用的綠水瓶）
+    var AUTO_COMBAT_ICON_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        + '<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#d97706"/></linearGradient>'
+        + '<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#16a34a"/></linearGradient></defs>'
+        + '<path d="M16 14 A22 22 0 0 1 50 18" fill="none" stroke="url(#g2)" stroke-width="5" stroke-linecap="round"/>'
+        + '<polygon points="52,11 54,22 43,20" fill="#4ade80"/>'
+        + '<path d="M48 50 A22 22 0 0 1 14 46" fill="none" stroke="url(#g2)" stroke-width="5" stroke-linecap="round"/>'
+        + '<polygon points="12,53 10,42 21,44" fill="#4ade80"/>'
+        + '<path d="M21 43 L42 22 M37 22 L42 22 L42 27" stroke="url(#g1)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        + '<path d="M43 43 L22 22 M27 22 L22 22 L22 27" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        + '<path d="M19 39 L25 45 M45 39 L39 45" stroke="#b45309" stroke-width="3.5" stroke-linecap="round"/>'
+        + '</svg>'
+    );
+
     var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '白金巡守', '巴風特', '妖魔巡守'];
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];
 
@@ -226,29 +241,30 @@
         hudLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:10;';
         hudLayer.innerHTML = [
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
-            '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px">',
-            '    <div style="display:flex;align-items:center;gap:8px">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px">RPG v0.7 HD-2D</span>',
-            '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a">' + mapData.title + '</strong>',
+            '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
+            '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.8 HD-2D</span>',
+            '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
-            '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600"></div>',
+            '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
             '    <div style="margin-top:5px;display:grid;gap:4px">',
             '      <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-hp" style="height:100%;background:linear-gradient(90deg,#dc2626,#ef4444);width:100%;transition:width .1s"></div><span id="rpg-txt-hp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
             '      <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-mp" style="height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:100%;transition:width .1s"></div><span id="rpg-txt-mp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
             '      <div style="background:#1e293b;border-radius:4px;height:9px;position:relative;overflow:hidden"><div id="rpg-bar-exp" style="height:100%;background:linear-gradient(90deg,#ca8a04,#facc15);width:0%"></div></div>',
             '    </div>',
             '    <div id="rpg-hud-stats" style="font-size:11px;color:#cbd5e1;margin-top:5px"></div>',
-            '    <div id="rpg-hud-target" style="font-size:11px;color:#fca5a5;margin-top:3px">目標：無（點怪攻擊／1-8 技能／滾輪縮放／Esc 取消）</div>',
+            '    <div id="rpg-hud-target" style="font-size:11px;color:#fca5a5;margin-top:3px">目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-8 技能）</div>',
             '  </div>',
-            '  <div style="pointer-events:auto;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end">',
-            '    <button id="rpg-btn-map" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700">🗺️ ' + (mapData.shortTitle || '說話之島村外') + '</button>',
-            '    <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700">🎭 ' + (initialMorph || '本尊') + '</button>',
-            '    <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
-            '    <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600">🔒 測試副本</button>',
-            '    <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px">鏡頭 1.0x</button>',
-            '    <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700">切回經典放置</button>',
+            '  <div style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">',
+            '    <button id="rpg-btn-map" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🗺️ ' + (mapData.shortTitle || '說話之島村外') + '</button>',
+            '    <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🎭 ' + (initialMorph || '本尊') + '</button>',
+            '    <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
+            '    <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap">🔒 測試副本</button>',
+            '    <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">鏡頭 1.0x</button>',
+            '    <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">切回經典放置</button>',
             '  </div>',
             '</div>',
+            '<div id="rpg-toast" style="pointer-events:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid #475569;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;color:#f8fafc;box-shadow:0 6px 18px rgba(0,0,0,0.55);opacity:0;transition:opacity .15s;white-space:nowrap"></div>',
             '<div id="rpg-combat-log" style="pointer-events:auto;position:absolute;left:12px;bottom:84px;width:328px;max-height:142px;overflow-y:auto;background:rgba(10,14,24,0.80);border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:11px;line-height:1.45;color:#cbd5e1"></div>',
             '<div id="rpg-hotbar" style="pointer-events:auto;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:rgba(10,14,24,0.92);border:1px solid #475569;border-radius:10px;padding:6px 8px;box-shadow:0 8px 24px rgba(0,0,0,0.65)"></div>',
             '<div id="rpg-death-banner" style="display:none;pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.95);border:2px solid #ef4444;border-radius:12px;padding:18px 28px;text-align:center;color:#fecaca;box-shadow:0 12px 36px rgba(0,0,0,0.8)">',
@@ -272,6 +288,7 @@
         var statsEl = hudLayer.querySelector('#rpg-hud-stats');
         var targetEl = hudLayer.querySelector('#rpg-hud-target');
         var logEl = hudLayer.querySelector('#rpg-combat-log');
+        var toastEl = hudLayer.querySelector('#rpg-toast');
         var hotbarEl = hudLayer.querySelector('#rpg-hotbar');
         var deathBannerEl = hudLayer.querySelector('#rpg-death-banner');
         var deathMsgEl = hudLayer.querySelector('#rpg-death-msg');
@@ -283,7 +300,12 @@
             appearance: { avatar: avatarName, wpnKey: initialWpnKey, morph: initialMorph },
             zoom: 1.0,
             hoverTile: null,
-            debugFlags: { showGrid: false, showCollision: false, showPath: true, showAnchors: false, showTopDown: false },
+            hoverMobUid: null,
+            mouseHoldMove: false,
+            mouseHoldTimer: 0,
+            lastKbVecKey: '0,0',
+            toastTimer: null,
+            debugFlags: { showGrid: false, showCollision: false, showPath: false, showAnchors: false, showTopDown: false },
             frameIntervals: [],
             lastFrameTime: 0,
             perf: { fps: 60, p50: 16.7, p95: 16.7 },
@@ -295,34 +317,85 @@
             portalCooldownSec: 0
         };
 
+        function showToast(text, color) {
+            if (!toastEl) return;
+            toastEl.textContent = text;
+            toastEl.style.color = color || '#f8fafc';
+            toastEl.style.borderColor = color || '#475569';
+            toastEl.style.opacity = '1';
+            if (ui.toastTimer) clearTimeout(ui.toastTimer);
+            ui.toastTimer = setTimeout(function () {
+                if (toastEl) toastEl.style.opacity = '0';
+            }, 1350);
+        }
+
         function resolveHotbarIconSrc(skId) {
-            if (ui.quality === 'hd') return 'assets/hd/icons/' + skId + '_hd.webp';
+            if (skId === 'act_auto' && ui.quality !== 'powersave') return AUTO_COMBAT_ICON_SVG;
+            if (ui.quality === 'hd2d' || ui.quality === 'hd') return 'assets/hd/icons/' + skId + '_hd.webp';
             return CLASSIC_HOTBAR_ICONS[skId] || ('assets/hd/icons/' + skId + '_hd.webp');
         }
 
         var hotbarBtns = {};
+
+        function triggerHotbarSlot(slot) {
+            var item = hotbarBtns[slot];
+            if (item && item.btn) {
+                item.btn.style.transform = 'scale(0.94)';
+                setTimeout(function () { if (item.btn) item.btn.style.transform = ''; }, 90);
+            }
+            var r = engine.dispatchCommand({ type: 'use_hotbar', slot: slot, smartApproach: true });
+            if (r.ok) {
+                if (r.queued) {
+                    showToast('🏃 接近目標並施放【' + r.skillName + '】', '#7dd3fc');
+                } else if (r.type === 'toggle_auto') {
+                    showToast(r.autoCombat ? '🤖 已開啟自動戰鬥' : '🛑 已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
+                    appendLog(r.autoCombat ? '🤖 已開啟自動戰鬥' : '🛑 已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
+                } else if (r.type === 'toggle_attack') {
+                    showToast(r.autoAttack ? '⚔️ 已開啟自動普攻' : '⏸️ 已暫停自動普攻', '#7dd3fc');
+                }
+            } else {
+                if (r.reason === 'no_target') {
+                    showToast('⚠ 附近沒有可施放目標', '#fbbf24');
+                    appendLog('⚠ 附近沒有可施放目標', '#fbbf24');
+                } else if (r.reason === 'out_of_range') {
+                    showToast('⚠ 目標超出技能射程', '#fbbf24');
+                    appendLog('⚠ 目標超出技能射程', '#fbbf24');
+                } else if (r.reason === 'insufficient_mp') {
+                    showToast('💧 MP 不足', '#60a5fa');
+                    appendLog('⚠ MP 不足', '#60a5fa');
+                } else if (r.reason === 'cooldown') {
+                    showToast('⏳ 技能冷卻中（' + r.cdLeft + 's）', '#fde047');
+                } else if (r.reason === 'no_potions') {
+                    showToast('⚠ 紅色藥水已用完', '#f87171');
+                }
+            }
+            syncHud();
+            return r;
+        }
+
         combatApi.HOTBAR_SKILLS.forEach(function (sk) {
             var btn = document.createElement('button');
             btn.setAttribute('data-slot', String(sk.slot));
             btn.title = '[' + sk.slot + '] ' + sk.name + (sk.mp ? ' (MP ' + sk.mp + ')' : '');
-            btn.style.cssText = 'position:relative;width:54px;height:54px;background:#0f172a;border:1px solid #475569;border-radius:8px;color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;font-size:10px;overflow:hidden;';
+            btn.style.cssText = 'position:relative;width:60px;height:64px;background:linear-gradient(180deg,#151e31 0%,#0b101b 100%);border:1px solid #475569;border-radius:9px;color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 2px;font-size:10px;overflow:hidden;transition:transform .08s,border-color .12s;';
             var showImg = ui.quality !== 'powersave';
-            btn.innerHTML = '<img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:36px;height:36px;border-radius:5px;object-fit:cover;image-rendering:' + (ui.quality === 'hd' ? 'auto' : 'pixelated') + ';display:' + (showImg ? 'block' : 'none') + '">'
-                + '<span class="rpg-emoji-icon" style="font-size:18px;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + sk.icon + '</span>'
-                + '<span style="position:absolute;top:1px;left:3px;font-size:9px;font-weight:700;color:#e2e8f0;text-shadow:0 1px 2px #000">' + sk.slot + '</span>'
-                + '<span style="font-size:9px;color:#cbd5e1;white-space:nowrap;line-height:1.1;margin-top:1px">' + sk.name.slice(0, 4) + '</span>'
-                + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;background:rgba(2,6,23,0.75);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
+            var extraImgFilter = sk.id === 'act_attack' ? 'filter:brightness(1.22) contrast(1.08);' : '';
+            btn.innerHTML = '<span style="position:absolute;top:2px;left:3px;z-index:2;background:rgba(2,6,23,0.85);padding:0 4px;border-radius:3px;font-size:9px;font-weight:700;color:#e2e8f0;line-height:13px">' + sk.slot + '</span>'
+                + (sk.mp ? '<span style="position:absolute;top:2px;right:3px;z-index:2;font-size:9px;font-weight:700;color:#60a5fa;text-shadow:0 1px 2px #000">' + sk.mp + '</span>' : '')
+                + '<div style="width:40px;height:40px;background:radial-gradient(circle at 50% 40%,#1e293b 0%,#090d16 100%);border:1px solid #334155;border-radius:6px;padding:3px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
+                + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;border-radius:4px;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
+                + '  <span class="rpg-emoji-icon" style="font-size:18px;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + sk.icon + '</span>'
+                + '</div>'
+                + '<span style="font-size:9px;color:#cbd5e1;white-space:nowrap;line-height:1.1">' + sk.name.slice(0, 4) + '</span>'
+                + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(2,6,23,0.75);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
 
             var imgEl = btn.querySelector('.rpg-hd-icon');
             var emojiEl = btn.querySelector('.rpg-emoji-icon');
             imgEl.onerror = function () { imgEl.style.display = 'none'; emojiEl.style.display = 'block'; imgEl.dataset.failed = '1'; };
 
             btn.addEventListener('click', function () {
-                var r = engine.dispatchCommand({ type: 'use_hotbar', slot: sk.slot });
-                if (!r.ok && r.reason === 'no_target') appendLog('⚠ 附近沒有可施放目標', '#fbbf24');
-                else if (!r.ok && r.reason === 'out_of_range') appendLog('⚠ 目標超出技能射程', '#fbbf24');
-                else if (!r.ok && r.reason === 'insufficient_mp') appendLog('⚠ MP 不足', '#60a5fa');
-                syncHud();
+                btn.blur();
+                triggerHotbarSlot(sk.slot);
             });
             hotbarEl.appendChild(btn);
             hotbarBtns[sk.slot] = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk };
@@ -337,7 +410,7 @@
                     it.img.dataset.failed = '';
                     it.img.setAttribute('src', targetSrc);
                 }
-                it.img.style.imageRendering = ui.quality === 'hd' ? 'auto' : 'pixelated';
+                it.img.style.imageRendering = 'auto';
                 var okImg = showImg && it.img.dataset.failed !== '1';
                 it.img.style.display = okImg ? 'block' : 'none';
                 it.emoji.style.display = okImg ? 'none' : 'block';
@@ -444,18 +517,21 @@
         }
 
         qualityBtnEl.addEventListener('click', function () {
+            this.blur();
             var idx = QUALITY_ORDER.indexOf(ui.quality);
             applyQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
         });
 
         if (mapBtnEl) {
             mapBtnEl.addEventListener('click', function () {
+                this.blur();
                 switchMap();
             });
         }
 
         if (morphBtnEl) {
             morphBtnEl.addEventListener('click', function () {
+                this.blur();
                 var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
                 var nextMorph = MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length];
                 setAppearance({ morph: nextMorph });
@@ -465,7 +541,7 @@
         function syncHud() {
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
-            roleEl.textContent = '👑 ' + p.name + '｜Lv.' + p.lv + (liveOn ? '（🔗 正式進度同步中）' : '（🔒 測試副本・不動正式檔）');
+            roleEl.textContent = '👑 ' + p.name + '｜Lv.' + p.lv + (liveOn ? '（🔗 正式進度同步中）' : '（🔒 測試副本）');
             syncBtnEl.textContent = liveOn ? '🔗 正式互通中' : '🔒 測試副本';
             syncBtnEl.style.background = liveOn ? '#14532d' : '#1e293b';
             syncBtnEl.style.borderColor = liveOn ? '#22c55e' : '#ca8a04';
@@ -488,7 +564,7 @@
             if (tgt && tgt.state !== combatApi.MOB_STATES.DEAD) {
                 targetEl.textContent = '🎯 目標：' + tgt.name + ' Lv.' + tgt.lv + '｜HP ' + tgt.hp + '/' + tgt.maxHp + '｜狀態 ' + tgt.state + (tgt.preciseUntil > 0 ? ' [精準目標+25%]' : '');
             } else {
-                targetEl.textContent = '目標：無（點怪攻擊／1-8 技能／滾輪縮放／Esc 取消）';
+                targetEl.textContent = '目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-8 技能）';
             }
 
             Object.keys(hotbarBtns).forEach(function (slotKey) {
@@ -636,8 +712,69 @@
                 });
             },
 
+            getRenderGridPos: function (ent, alpha) {
+                var a = alpha != null ? alpha : 1;
+                var pu = ent.prevU != null ? ent.prevU : ent.u;
+                var pv = ent.prevV != null ? ent.prevV : ent.v;
+                return {
+                    u: pu + (ent.u - pu) * a,
+                    v: pv + (ent.v - pv) * a
+                };
+            },
+
+            // 自動量測精靈實際非透明像素邊界，讓腳底精準踩在陰影上並校正頭頂血條高度
+            getTextureMetrics: function (texKey) {
+                if (!this._boundsCache) this._boundsCache = new Map();
+                if (this._boundsCache.has(texKey)) return this._boundsCache.get(texKey);
+                if (!this.textures || !this.textures.exists(texKey)) return null;
+                var tex = this.textures.get(texKey);
+                var img = tex && tex.getSourceImage ? tex.getSourceImage() : null;
+                if (!img || !img.width || !img.height) return null;
+
+                var w = img.width;
+                var h = img.height;
+                var fallback = { width: w, height: h, minY: 0, maxY: h - 1, visW: w, visH: h, originY: 0.88 };
+                try {
+                    if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
+                    this._probeCanvas.width = w;
+                    this._probeCanvas.height = h;
+                    var pctx = this._probeCanvas.getContext('2d', { willReadFrequently: true });
+                    pctx.clearRect(0, 0, w, h);
+                    pctx.drawImage(img, 0, 0);
+                    var data = pctx.getImageData(0, 0, w, h).data;
+                    var minX = w, minY = h, maxX = -1, maxY = -1;
+                    for (var y = 0; y < h; y++) {
+                        for (var x = 0; x < w; x++) {
+                            if (data[(y * w + x) * 4 + 3] > 16) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                    if (maxY >= minY) {
+                        var res = {
+                            width: w,
+                            height: h,
+                            minY: minY,
+                            maxY: maxY,
+                            visW: Math.max(1, maxX - minX + 1),
+                            visH: Math.max(1, maxY - minY + 1),
+                            originY: Math.max(0.5, Math.min(0.98, (maxY + 1) / h))
+                        };
+                        this._boundsCache.set(texKey, res);
+                        return res;
+                    }
+                } catch (e) {}
+                this._boundsCache.set(texKey, fallback);
+                return fallback;
+            },
+
             create: function () {
                 sceneRef = this;
+                this._boundsCache = new Map();
+                this._probeCanvas = null;
                 this.cameras.main.setBackgroundColor('#090f1d');
 
                 this.groundImgClassic = null;
@@ -676,7 +813,7 @@
                 this.rebuildMobVisuals();
                 this.applyQualityVisuals(ui.quality);
 
-                this.syncPlayerVisual(0);
+                this.syncPlayerVisual(0, 1);
                 var pPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                 this.cameras.main.centerOn(pPos.x, pPos.y);
                 this.cameras.main.setZoom(ui.zoom);
@@ -688,31 +825,51 @@
                     UP: PhaserLib.Input.Keyboard.KeyCodes.UP, DOWN: PhaserLib.Input.Keyboard.KeyCodes.DOWN,
                     LEFT: PhaserLib.Input.Keyboard.KeyCodes.LEFT, RIGHT: PhaserLib.Input.Keyboard.KeyCodes.RIGHT,
                     ESC: PhaserLib.Input.Keyboard.KeyCodes.ESC,
+                    TAB: PhaserLib.Input.Keyboard.KeyCodes.TAB,
+                    SPACE: PhaserLib.Input.Keyboard.KeyCodes.SPACE,
                     ONE: PhaserLib.Input.Keyboard.KeyCodes.ONE, TWO: PhaserLib.Input.Keyboard.KeyCodes.TWO,
                     THREE: PhaserLib.Input.Keyboard.KeyCodes.THREE, FOUR: PhaserLib.Input.Keyboard.KeyCodes.FOUR,
                     FIVE: PhaserLib.Input.Keyboard.KeyCodes.FIVE, SIX: PhaserLib.Input.Keyboard.KeyCodes.SIX,
-                    SEVEN: PhaserLib.Input.Keyboard.KeyCodes.SEVEN, EIGHT: PhaserLib.Input.Keyboard.KeyCodes.EIGHT
+                    SEVEN: PhaserLib.Input.Keyboard.KeyCodes.SEVEN, EIGHT: PhaserLib.Input.Keyboard.KeyCodes.EIGHT,
+                    NUM1: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_ONE, NUM2: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_TWO,
+                    NUM3: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_THREE, NUM4: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_FOUR,
+                    NUM5: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_FIVE, NUM6: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_SIX,
+                    NUM7: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_SEVEN, NUM8: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_EIGHT
                 });
+                this.input.keyboard.addCapture([PhaserLib.Input.Keyboard.KeyCodes.TAB, PhaserLib.Input.Keyboard.KeyCodes.SPACE]);
 
                 var self = this;
                 this.input.on('pointermove', function (pointer) {
                     var wp = self.cameras.main.getWorldPoint(pointer.x, pointer.y);
+                    var hoverMob = self.pickMobAtWorld(wp.x, wp.y);
+                    ui.hoverMobUid = hoverMob ? hoverMob.uid : null;
                     var tile = iso.worldToTile(wp.x, wp.y, originX, originY);
-                    ui.hoverTile = (tile.u >= 0 && tile.v >= 0 && tile.u < mapData.width && tile.v < mapData.height) ? tile : null;
+                    var inMap = (tile.u >= 0 && tile.v >= 0 && tile.u < mapData.width && tile.v < mapData.height);
+                    ui.hoverTile = inMap ? tile : null;
+                    if (self.game && self.game.canvas) {
+                        if (hoverMob) self.game.canvas.style.cursor = 'crosshair';
+                        else if (inMap && mapData.isWalkable(tile.u, tile.v)) self.game.canvas.style.cursor = 'pointer';
+                        else self.game.canvas.style.cursor = 'not-allowed';
+                    }
                 });
 
                 this.input.on('pointerdown', function (pointer) {
                     if (pointer.button !== 0 || engine.player.dead) return;
+                    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
                     var wp = self.cameras.main.getWorldPoint(pointer.x, pointer.y);
                     var hitMob = self.pickMobAtWorld(wp.x, wp.y);
                     if (hitMob) {
+                        ui.mouseHoldMove = false;
                         engine.dispatchCommand({ type: 'select_mob', mobUid: hitMob.uid });
                         syncHud();
                         return;
                     }
                     var tile = iso.worldToTile(wp.x, wp.y, originX, originY);
                     if (tile.u >= 0 && tile.v >= 0 && tile.u < mapData.width && tile.v < mapData.height) {
-                        var mr = engine.dispatchCommand({ type: 'move_tile', u: tile.u, v: tile.v });
+                        ui.mouseHoldMove = true;
+                        ui.mouseHoldTimer = 0;
+                        var mr = engine.dispatchCommand({ type: 'move_tile', u: tile.u, v: tile.v, cancelAuto: true });
+                        if (mr && mr.autoCombatDisabled) showToast('🛑 已切換為手動移動', '#fbbf24');
                         if (mr.ok && mr.pathResult) {
                             var dst = mr.pathResult.path.length ? mr.pathResult.path[mr.pathResult.path.length - 1] : tile;
                             var dp = iso.gridToWorld(dst.u + 0.5, dst.v + 0.5, originX, originY);
@@ -722,12 +879,16 @@
                     }
                 });
 
+                this.input.on('pointerup', function () {
+                    ui.mouseHoldMove = false;
+                });
+
                 this.input.on('wheel', function (pointer, gameObjects, deltaX, deltaY) {
                     var next = ui.zoom + (deltaY > 0 ? -0.12 : 0.12);
                     ui.zoom = Math.max(0.55, Math.min(2.2, +next.toFixed(2)));
                     self.cameras.main.setZoom(ui.zoom);
                     var btn = hudLayer.querySelector('#rpg-btn-reset-cam');
-                    if (btn) btn.textContent = '鏡頭 ' + ui.zoom.toFixed(2) + 'x';
+                    if (btn) btn.textContent = '鏡頭 ' + ui.zoom.toFixed(1) + 'x';
                 });
 
                 ui.ready = true;
@@ -740,7 +901,7 @@
                 this.applyQualityVisuals(ui.quality);
                 this.activeVfx = [];
                 this.clickMarker = null;
-                this.syncPlayerVisual(0);
+                this.syncPlayerVisual(0, 1);
                 var pPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                 this.cameras.main.centerOn(pPos.x, pPos.y);
             },
@@ -921,19 +1082,19 @@
                             drawDiamond(gfx, c.x, c.y, W * 0.78, H * 0.78, 0x38bdf8, 0.28, 0x7dd3fc, 0.92);
                             gfx.lineStyle(2, 0xbae6fd, 0.75);
                             gfx.strokeEllipse(c.x, c.y, 34, 17);
-                            var txtP = this.add.text(c.x, c.y - 16, '🌀 回村安全區', {
+                            var txtP = this.add.text(c.x, c.y + 18, '🌀 安全區', {
                                 font: 'bold 11px system-ui', color: '#7dd3fc', stroke: '#020617', strokeThickness: 3
-                            }).setOrigin(0.5, 1).setDepth(dKey + 1);
+                            }).setOrigin(0.5, 0).setDepth(dKey + 1);
                             this.propObjs.push(gfx, txtP);
                         } else if (prop === P.DUNGEON_PORTAL) {
                             var dgfx = this.add.graphics().setDepth(dKey);
                             drawDiamond(dgfx, c.x, c.y, W * 0.85, H * 0.85, 0x9333ea, 0.34, 0xe879f9, 0.95);
                             dgfx.lineStyle(2, 0xfde047, 0.9);
                             dgfx.strokeEllipse(c.x, c.y, 40, 20);
-                            var labelTxt = (mapData.dungeonPortal && mapData.dungeonPortal.label) ? mapData.dungeonPortal.label : '🌀 跨區傳送門';
-                            var txtD = this.add.text(c.x, c.y - 18, labelTxt, {
+                            var labelTxt = mapData.mapId === 'talking_island_dungeon_1f' ? '🌀 返回村外' : '🌀 往地監 1F';
+                            var txtD = this.add.text(c.x, c.y + 18, labelTxt, {
                                 font: 'bold 11px system-ui', color: '#f5d0fe', stroke: '#020617', strokeThickness: 3
-                            }).setOrigin(0.5, 1).setDepth(dKey + 1);
+                            }).setOrigin(0.5, 0).setDepth(dKey + 1);
                             this.propObjs.push(dgfx, txtD);
                         } else if (prop === P.WALL) {
                             var imgW = this.add.image(c.x, c.y + H / 2 + 2, 'tex_prop_wall').setOrigin(0.5, 1).setDepth(dKey);
@@ -1015,12 +1176,14 @@
             rebuildMobVisuals: function () {
                 this.mobVisuals.forEach(function (vis) {
                     vis.sprite.destroy(); vis.shadow.destroy(); vis.ring.destroy();
+                    if (vis.hoverRing) vis.hoverRing.destroy();
                     vis.preciseRing.destroy(); vis.hpBg.destroy(); vis.hpFill.destroy(); vis.label.destroy();
                 });
                 this.mobVisuals.clear();
 
                 engine.state.mobs.forEach(function (m) {
                     var shadow = this.add.ellipse(0, 0, 34, 14, 0x000000, 0.40);
+                    var hoverRing = this.add.ellipse(0, 0, 48, 23, 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
                     var ring = this.add.ellipse(0, 0, 44, 21, 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
                     var preciseRing = this.add.ellipse(0, 0, 52, 25, 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
                     var texKey = (ui.quality === 'hd' && this.textures.exists('hd_mob_' + m.name)) ? ('hd_mob_' + m.name) : ('mob_' + m.name + '_idle_0');
@@ -1040,20 +1203,27 @@
                     }).setOrigin(0.5, 1);
 
                     this.mobVisuals.set(m.uid, {
-                        sprite: sprite, shadow: shadow, ring: ring, preciseRing: preciseRing,
-                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0
+                        sprite: sprite, shadow: shadow, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
+                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, lastHeadOffset: 56
                     });
                 }, this);
             },
 
             pickMobAtWorld: function (wx, wy) {
-                var best = null, bestD = 36;
+                var alpha = engine.getInterpAlpha ? engine.getInterpAlpha() : 1;
+                var best = null, bestScore = Infinity;
                 for (var i = 0; i < engine.state.mobs.length; i++) {
                     var m = engine.state.mobs[i];
                     if (m.state === combatApi.MOB_STATES.DEAD) continue;
-                    var pos = iso.gridToWorld(m.u, m.v, originX, originY);
-                    var d = Math.hypot(wx - pos.x, wy - (pos.y - 24));
-                    if (d < bestD) { bestD = d; best = m; }
+                    var gp = this.getRenderGridPos(m, alpha);
+                    var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
+                    var vis = this.mobVisuals.get(m.uid);
+                    var hOff = vis && vis.lastHeadOffset ? vis.lastHeadOffset : 58;
+                    // 以怪物實際腳底至頭頂建立寬容點擊外框，兼顧遠近與重疊距離判斷
+                    if (Math.abs(wx - pos.x) <= 36 && wy >= pos.y - hOff - 8 && wy <= pos.y + 18) {
+                        var score = Math.hypot(wx - pos.x, wy - (pos.y - hOff * 0.5));
+                        if (score < bestScore) { bestScore = score; best = m; }
+                    }
                 }
                 return best;
             },
@@ -1081,6 +1251,7 @@
                             var sp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var tp = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
                             this.activeVfx.push({ kind: 'slash', x: tp.x, y: tp.y - 20, sx: sp.x, sy: sp.y - 20, color: ev.crit ? 0xff3b30 : (ev.heavy ? 0xfacc15 : 0x7dd3fc), ttl: 0.22, maxTtl: 0.22 });
+                            if (ev.crit && this.cameras && this.cameras.main) this.cameras.main.shake(75, 0.0022);
                         }
                     } else if (ev.type === 'mob_attack') {
                         var mv = this.mobVisuals.get(ev.mobUid);
@@ -1100,6 +1271,7 @@
                                 this.spawnSpriteFx('fx_fireball', 5, s0.x, s0.y - 26, { sx: s0.x, sy: s0.y - 26, tx: t0.x, ty: t0.y - 18, duration: 0.30, fps: 14, scale: 1.3 });
                                 this.spawnSpriteFx('fx_fireball_hit', 6, t0.x, t0.y - 14, { duration: 0.48, fps: 12, scale: 1.45 });
                                 this.activeVfx.push({ kind: 'aoe', x: t0.x, y: t0.y, radiusPx: (ev.radius || 2.5) * 32, color: 0xf97316, ttl: 0.45, maxTtl: 0.45 });
+                                if (this.cameras && this.cameras.main) this.cameras.main.shake(95, 0.0028);
                             } else if (ev.ele === 'precise') {
                                 this.spawnSpriteFx('fx_precise', 11, t0.x, t0.y - 54, { duration: 0.65, fps: 16, scale: 1.05 });
                             }
@@ -1151,9 +1323,10 @@
                 syncHud();
             },
 
-            syncPlayerVisual: function (dtSec) {
+            syncPlayerVisual: function (dtSec, interpAlpha) {
                 var p = engine.player;
-                var pos = iso.gridToWorld(p.u, p.v, originX, originY);
+                var gp = this.getRenderGridPos(p, interpAlpha);
+                var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                 var depth = iso.depthKey(pos.y, 2, 1);
 
                 this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave');
@@ -1163,6 +1336,8 @@
                 var bobY = 0;
                 var tiltDeg = 0;
                 var lungeX = 0;
+                var activeTexKey = null;
+                var labelOffset = 68;
 
                 if (ui.playerAttackAnimTtl > 0) {
                     ui.playerAttackAnimTtl = Math.max(0, ui.playerAttackAnimTtl - dtSec);
@@ -1180,33 +1355,37 @@
                         } else if (isAtk && this.textures.exists('hd_actor_royal_se_atk')) {
                             hdKey = 'hd_actor_royal_se_atk';
                         }
-                        this.playerSprite.setTexture(hdKey).setOrigin(0.5, 0.91);
+                        activeTexKey = hdKey;
+                        var hdMet = this.getTextureMetrics(hdKey);
+                        var hdScaleY = hdMet ? Math.max(0.38, Math.min(0.58, 72 / hdMet.visH)) : 0.46;
+                        // 改善 royal_prince_hd 原本寬度偏窄的火柴人感
+                        var hdScaleX = hdKey === 'hd_actor_royal' ? hdScaleY * 1.24 : hdScaleY;
+                        this.playerSprite.setTexture(hdKey).setOrigin(0.5, hdMet ? hdMet.originY : 0.91);
                         this.playerSprite.setFlipX(facingLeft);
                         if (isAtk) {
                             var ap = Math.sin((ui.playerAttackAnimTtl / 0.26) * Math.PI);
                             lungeX = (facingLeft ? -1 : 1) * ap * 8;
                             tiltDeg = (facingLeft ? -1 : 1) * ap * 4;
-                            this.playerSprite.setScale(0.51, 0.50);
+                            this.playerSprite.setScale(hdScaleX * 1.02, hdScaleY);
                         } else if (p.moving) {
                             ui.playerWalkBobPhase += dtSec * 14;
-                            bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 5.0;
-                            tiltDeg = Math.sin(ui.playerWalkBobPhase) * 3.5;
-                            this.playerSprite.setScale(0.50, 0.50);
+                            bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 4.2;
+                            tiltDeg = Math.sin(ui.playerWalkBobPhase) * 3.0;
+                            this.playerSprite.setScale(hdScaleX, hdScaleY);
                         } else {
-                            var breath = 0.50 + Math.sin(performance.now() * 0.004) * 0.012;
-                            this.playerSprite.setScale(0.50, breath);
+                            var breath = hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.018);
+                            this.playerSprite.setScale(hdScaleX, breath);
                         }
                         this.playerSprite.setAngle(tiltDeg);
+                        labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
                     } else if (app.morph) {
-                        // 原版經典變身逐幀動畫（assets/morphanim/<變身名>{2,F,''}）
+                        // 原版經典變身逐幀動畫（以動態非透明底邊對齊陰影，徹底消除浮空）
                         var sfx3 = ANIM_DIR_SFX3[p.dir8] != null ? ANIM_DIR_SFX3[p.dir8] : '';
-                        this.playerSprite.setOrigin(0.5, 0.78).setFlipX(false).setAngle(0);
-                        var mScale = 1.05;
+                        this.playerSprite.setFlipX(false).setAngle(0);
                         if (ui.playerAttackAnimTtl > 0) {
                             var maf = Math.min(4, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 5));
                             var mak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + maf;
-                            if (this.textures.exists(mak)) this.playerSprite.setTexture(mak);
-                            this.playerSprite.setScale(mScale);
+                            if (this.textures.exists(mak)) activeTexKey = mak;
                         } else {
                             ui.playerAnimTimer += dtSec;
                             if (ui.playerAnimTimer >= (p.moving ? 0.10 : 0.24)) {
@@ -1215,49 +1394,67 @@
                             }
                             if (p.moving) {
                                 ui.playerWalkBobPhase += dtSec * 14;
-                                bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 3.2;
+                                bobY = -Math.abs(Math.sin(ui.playerWalkBobPhase)) * 2.5;
                             }
                             var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + ui.playerFrameIdx;
-                            if (this.textures.exists(mik)) this.playerSprite.setTexture(mik);
-                            this.playerSprite.setScale(mScale);
+                            if (this.textures.exists(mik)) activeTexKey = mik;
                         }
+                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
+                        var mMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        var mScale = mMet ? Math.max(0.88, Math.min(1.22, 74 / mMet.visH)) : 1.08;
+                        this.playerSprite.setOrigin(0.5, mMet ? mMet.originY : 0.72).setScale(mScale);
+                        labelOffset = Math.round((mMet ? mMet.visH : 66) * mScale) + 10;
                     } else {
                         // 原版 16 職業 × 全武器 8 方向逐幀精靈（HD-2D 原味預設）
-                        var pScale = ui.quality === 'hd2d' ? 1.12 : 0.94;
-                        this.playerSprite.setOrigin(0.5, 0.72).setFlipX(false).setAngle(0);
+                        var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
+                        this.playerSprite.setFlipX(false).setAngle(0);
                         var av = app.avatar || '王子';
                         var wk = app.wpnKey || 'sword1';
                         if (ui.playerAttackAnimTtl > 0) {
                             var af = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + p.dir8 + '_' + af;
-                            if (this.textures.exists(ak)) this.playerSprite.setTexture(ak);
-                            this.playerSprite.setScale(pScale);
+                            if (this.textures.exists(ak)) activeTexKey = ak;
                         } else if (p.moving) {
                             ui.playerAnimTimer += dtSec;
                             if (ui.playerAnimTimer >= 0.11) { ui.playerAnimTimer = 0; ui.playerFrameIdx = (ui.playerFrameIdx + 1) % 4; }
                             var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + ui.playerFrameIdx;
-                            if (this.textures.exists(wkKey)) this.playerSprite.setTexture(wkKey);
-                            this.playerSprite.setScale(pScale);
+                            if (this.textures.exists(wkKey)) activeTexKey = wkKey;
                         } else {
                             var ik = 'cls_' + av + '_' + wk + '_idle_' + p.dir8;
-                            if (this.textures.exists(ik)) this.playerSprite.setTexture(ik);
-                            var cBreath = ui.quality === 'powersave' ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.014);
-                            this.playerSprite.setScale(pScale, cBreath);
+                            if (this.textures.exists(ik)) activeTexKey = ik;
                         }
+                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
+                        var cMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        this.playerSprite.setOrigin(0.5, cMet ? cMet.originY : 0.72);
+                        var cBreath = (ui.playerAttackAnimTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
+                        this.playerSprite.setScale(pScale, cBreath);
+                        labelOffset = Math.round((cMet ? cMet.visH : 62) * pScale) + 10;
                     }
                 }
 
                 this.playerSprite.setPosition(pos.x + lungeX, pos.y + bobY).setDepth(depth).setAlpha(p.dead ? 0.35 : 1);
-                this.playerLabel.setPosition(pos.x, pos.y - (useHdActor ? 80 : (app.morph ? 74 : 66))).setDepth(depth + 0.3);
+                // 名牌與血條永遠浮於樹冠與石牆上方（480000 層）
+                this.playerLabel.setPosition(pos.x, pos.y - labelOffset).setDepth(480000 + Math.round(pos.y));
 
+                var tgtMob = null;
+                if (engine.state.targetMobUid) {
+                    for (var tm = 0; tm < engine.state.mobs.length; tm++) {
+                        if (engine.state.mobs[tm].uid === engine.state.targetMobUid && engine.state.mobs[tm].state !== combatApi.MOB_STATES.DEAD) {
+                            tgtMob = engine.state.mobs[tm];
+                            break;
+                        }
+                    }
+                }
+                var tPos = tgtMob ? iso.gridToWorld(tgtMob.u, tgtMob.v, originX, originY) : null;
                 for (var i = 0; i < this.occluders.length; i++) {
                     var oc = this.occluders[i];
-                    var behind = (oc.footY > pos.y) && Math.abs(oc.u - p.u) < 1.8 && Math.abs(oc.v - p.v) < 1.8;
-                    oc.obj.setAlpha(behind ? 0.42 : 1.0);
+                    var behindPlayer = (oc.footY > pos.y) && Math.abs(oc.u - gp.u) < 1.8 && Math.abs(oc.v - gp.v) < 1.8;
+                    var behindTarget = !!(tgtMob && tPos && (oc.footY > tPos.y) && Math.abs(oc.u - tgtMob.u) < 1.6 && Math.abs(oc.v - tgtMob.v) < 1.6);
+                    oc.obj.setAlpha((behindPlayer || behindTarget) ? 0.42 : 1.0);
                 }
             },
 
-            syncMobVisuals: function (time, dtSec) {
+            syncMobVisuals: function (time, dtSec, interpAlpha) {
                 var tNow = time * 0.003;
                 var isFullHd = ui.quality === 'hd';
                 var isPowerSave = ui.quality === 'powersave';
@@ -1273,47 +1470,58 @@
                     vis.hpFill.setVisible(alive);
                     vis.label.setVisible(alive);
                     vis.ring.setVisible(alive && engine.state.targetMobUid === m.uid);
+                    if (vis.hoverRing) vis.hoverRing.setVisible(alive && ui.hoverMobUid === m.uid && engine.state.targetMobUid !== m.uid);
                     vis.preciseRing.setVisible(alive && m.preciseUntil > 0);
                     if (!alive) continue;
 
-                    var pos = iso.gridToWorld(m.u, m.v, originX, originY);
+                    var gp = this.getRenderGridPos(m, interpAlpha);
+                    var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                     var depth = iso.depthKey(pos.y, 2, 100 + i);
                     vis.shadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5);
+                    if (vis.hoverRing) vis.hoverRing.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.45);
                     vis.ring.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.4);
                     vis.preciseRing.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.35);
 
                     var hdKey = 'hd_mob_' + m.name;
                     var useMobHd = isFullHd && this.textures.exists(hdKey);
                     var lungeY = 0;
+                    var headOffset = 58;
 
                     if (vis.atkAnimTtl > 0) vis.atkAnimTtl = Math.max(0, vis.atkAnimTtl - dtSec);
 
                     if (vis.sprite.setTexture) {
                         if (useMobHd) {
-                            vis.sprite.setTexture(hdKey).setOrigin(0.5, 0.91);
-                            var baseHdScale = m.role === 'elite' ? 0.50 : 0.48;
+                            var hdMobMet = this.getTextureMetrics(hdKey);
+                            var targetMobH = m.role === 'elite' ? 82 : 64;
+                            var baseHdScale = hdMobMet ? Math.max(0.32, Math.min(0.54, targetMobH / hdMobMet.visH)) : (m.role === 'elite' ? 0.44 : 0.38);
+                            vis.sprite.setTexture(hdKey).setOrigin(0.5, hdMobMet ? hdMobMet.originY : 0.91);
                             var faceRight = (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4);
                             vis.sprite.setFlipX(faceRight);
-                            var pulse = isPowerSave ? 1 : (1 + Math.sin(tNow + m.phase) * 0.025);
+                            var pulse = isPowerSave ? 1 : (1 + Math.sin(tNow + m.phase) * 0.022);
                             if (vis.atkAnimTtl > 0) lungeY = -Math.sin((vis.atkAnimTtl / 0.28) * Math.PI) * 7;
                             vis.sprite.setScale(baseHdScale, baseHdScale * pulse);
+                            headOffset = Math.round((hdMobMet ? hdMobMet.visH : 148) * baseHdScale) + 10;
                         } else {
-                            // 原版 551 怪物逐幀動態（HD-2D 原味預設：idle 循環＋完整 attack 逐幀）
-                            vis.sprite.setOrigin(0.5, 0.85);
+                            // 原版 551 怪物逐幀動態（以非透明底邊對齊陰影）
+                            var mobTexKey = null;
                             var faceRightC = (m.dir8 === 2 || m.dir8 === 3 || m.dir8 === 4);
                             vis.sprite.setFlipX(faceRightC);
                             if (vis.atkAnimTtl > 0) {
                                 var maf = Math.min(3, Math.floor((1 - vis.atkAnimTtl / 0.28) * 4));
                                 var mak = 'mob_' + m.name + '_atk_' + maf;
-                                if (this.textures.exists(mak)) vis.sprite.setTexture(mak);
+                                if (this.textures.exists(mak)) mobTexKey = mak;
                             } else {
                                 var idleIdx = isPowerSave ? 0 : (Math.floor((time * 0.0045) + m.phase) % 3);
                                 var mik = 'mob_' + m.name + '_idle_' + idleIdx;
-                                if (this.textures.exists(mik)) vis.sprite.setTexture(mik);
-                                else if (this.textures.exists('mob_' + m.name + '_idle_0')) vis.sprite.setTexture('mob_' + m.name + '_idle_0');
+                                if (this.textures.exists(mik)) mobTexKey = mik;
+                                else if (this.textures.exists('mob_' + m.name + '_idle_0')) mobTexKey = 'mob_' + m.name + '_idle_0';
                             }
-                            var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.92 : 0.80);
+                            if (mobTexKey) vis.sprite.setTexture(mobTexKey);
+                            var mobMet = mobTexKey ? this.getTextureMetrics(mobTexKey) : null;
+                            vis.sprite.setOrigin(0.5, mobMet ? mobMet.originY : 0.85);
+                            var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84);
                             vis.sprite.setScale(baseScale);
+                            headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
                             if (m.hurtFlash > 0) vis.sprite.setTint(0xff6b6b);
@@ -1321,12 +1529,14 @@
                         }
                     }
 
+                    vis.lastHeadOffset = headOffset;
                     vis.sprite.setPosition(pos.x, pos.y + lungeY).setDepth(depth);
-                    var headOffset = useMobHd ? (m.role === 'elite' ? 96 : 74) : (ui.quality === 'hd2d' ? (m.role === 'elite' ? 68 : 56) : (m.role === 'elite' ? 58 : 44));
                     var ratio = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
-                    vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(depth + 0.15);
-                    vis.hpFill.setPosition(pos.x - 20, pos.y - headOffset).setScale(ratio, 1).setDepth(depth + 0.2);
-                    vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(depth + 0.25);
+                    // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋
+                    var uiDepth = 480000 + Math.round(pos.y);
+                    vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
+                    vis.hpFill.setPosition(pos.x - 20, pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
+                    vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
                 }
             },
 
@@ -1347,14 +1557,32 @@
 
                 if (!typing) {
                     if (PhaserLib.Input.Keyboard.JustDown(this.keys.ESC)) {
+                        ui.mouseHoldMove = false;
                         engine.dispatchCommand({ type: 'cancel' });
                         syncHud();
                     }
+                    if (PhaserLib.Input.Keyboard.JustDown(this.keys.TAB)) {
+                        var cyc = engine.dispatchCommand({ type: 'cycle_target' });
+                        if (cyc.ok) showToast('🎯 鎖定：' + cyc.mobName, '#fca5a5');
+                        else showToast('⚠ 附近沒有可鎖定怪物', '#fbbf24');
+                        syncHud();
+                    }
+                    if (PhaserLib.Input.Keyboard.JustDown(this.keys.SPACE) && !engine.player.dead) {
+                        if (!engine.state.targetMobUid) {
+                            var cyc2 = engine.dispatchCommand({ type: 'cycle_target', maxDist: 12 });
+                            if (!cyc2.ok) showToast('⚠ 附近沒有可攻擊怪物', '#fbbf24');
+                        }
+                        if (engine.state.targetMobUid) {
+                            if (!engine.state.autoAttack) engine.dispatchCommand({ type: 'use_hotbar', slot: 1 });
+                            engine.dispatchCommand({ type: 'select_mob', mobUid: engine.state.targetMobUid });
+                        }
+                        syncHud();
+                    }
                     var slotKeys = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'];
+                    var numKeys = ['NUM1', 'NUM2', 'NUM3', 'NUM4', 'NUM5', 'NUM6', 'NUM7', 'NUM8'];
                     for (var si = 0; si < slotKeys.length; si++) {
-                        if (PhaserLib.Input.Keyboard.JustDown(this.keys[slotKeys[si]])) {
-                            engine.dispatchCommand({ type: 'use_hotbar', slot: si + 1 });
-                            syncHud();
+                        if (PhaserLib.Input.Keyboard.JustDown(this.keys[slotKeys[si]]) || PhaserLib.Input.Keyboard.JustDown(this.keys[numKeys[si]])) {
+                            triggerHotbarSlot(si + 1);
                         }
                     }
 
@@ -1363,17 +1591,32 @@
                     if (this.keys.S.isDown || this.keys.DOWN.isDown) kbDy += 1;
                     if (this.keys.A.isDown || this.keys.LEFT.isDown) kbDx -= 1;
                     if (this.keys.D.isDown || this.keys.RIGHT.isDown) kbDx += 1;
-                    if ((kbDx !== 0 || kbDy !== 0) && !engine.player.dead) {
-                        engine.state.path = [];
-                        var du = kbDx + kbDy, dv = kbDy - kbDx;
-                        var len = Math.hypot(du, dv) || 1;
-                        var step = engine.player.speedTilesPerSec * dtSec;
-                        var nu = engine.player.u + (du / len) * step;
-                        var nv = engine.player.v + (dv / len) * step;
-                        engine.player.dir8 = iso.screenVecToDir8(kbDx, kbDy);
-                        if (mapData.isWalkable(Math.floor(nu), Math.floor(engine.player.v))) engine.player.u = nu;
-                        if (mapData.isWalkable(Math.floor(engine.player.u), Math.floor(nv))) engine.player.v = nv;
-                        engine.player.moving = true;
+                    var vecKey = kbDx + ',' + kbDy;
+                    if (vecKey !== ui.lastKbVecKey) {
+                        ui.lastKbVecKey = vecKey;
+                        var mvRes = engine.dispatchCommand({ type: 'set_move_vec', dx: kbDx, dy: kbDy });
+                        if (mvRes && mvRes.autoCombatDisabled) showToast('🛑 已切換為手動走位', '#fbbf24');
+                    }
+                    if (kbDx !== 0 || kbDy !== 0) ui.mouseHoldMove = false;
+                } else if (ui.lastKbVecKey !== '0,0') {
+                    ui.lastKbVecKey = '0,0';
+                    engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
+                }
+
+                // 按住左鍵連續移動（經典天堂跟游標移動手感）
+                if (ui.mouseHoldMove) {
+                    if (!this.input.activePointer.leftButtonDown() || engine.player.dead) {
+                        ui.mouseHoldMove = false;
+                    } else {
+                        ui.mouseHoldTimer += dtSec;
+                        if (ui.mouseHoldTimer >= 0.09) {
+                            ui.mouseHoldTimer = 0;
+                            var hwp = this.cameras.main.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
+                            var hTile = iso.worldToTile(hwp.x, hwp.y, originX, originY);
+                            if (hTile.u >= 0 && hTile.v >= 0 && hTile.u < mapData.width && hTile.v < mapData.height) {
+                                engine.dispatchCommand({ type: 'move_tile', u: hTile.u, v: hTile.v, cancelAuto: true });
+                            }
+                        }
                     }
                 }
 
@@ -1390,13 +1633,15 @@
                     }
                 }
 
-                this.syncPlayerVisual(dtSec);
-                this.syncMobVisuals(time, dtSec);
+                var interpAlpha = engine.getInterpAlpha ? engine.getInterpAlpha() : 1;
+                this.syncPlayerVisual(dtSec, interpAlpha);
+                this.syncMobVisuals(time, dtSec, interpAlpha);
 
-                var targetPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                var pgp = this.getRenderGridPos(engine.player, interpAlpha);
+                var targetPos = iso.gridToWorld(pgp.u, pgp.v, originX, originY);
                 var cam = this.cameras.main;
-                cam.scrollX += (targetPos.x - cam.width / 2 - cam.scrollX) * Math.min(1, dtSec * 8);
-                cam.scrollY += (targetPos.y - cam.height / 2 - cam.scrollY) * Math.min(1, dtSec * 8);
+                cam.scrollX += (targetPos.x - cam.width / 2 - cam.scrollX) * Math.min(1, dtSec * 12);
+                cam.scrollY += (targetPos.y - cam.height / 2 - cam.scrollY) * Math.min(1, dtSec * 12);
 
                 this.renderOverlaysAndVfx(dtSec);
 
@@ -1420,10 +1665,10 @@
                 var og = this.overlayGfx, vg = this.vfxGfx, dg = this.debugGfx;
                 og.clear(); vg.clear(); dg.clear();
 
-                if (ui.hoverTile) {
+                if (ui.hoverTile && !ui.hoverMobUid) {
                     var hc = iso.gridToWorld(ui.hoverTile.u + 0.5, ui.hoverTile.v + 0.5, originX, originY);
                     var ok = mapData.isWalkable(ui.hoverTile.u, ui.hoverTile.v);
-                    drawDiamond(og, hc.x, hc.y, W, H, ok ? 0x38bdf8 : 0xef4444, 0.16, ok ? 0x7dd3fc : 0xf87171, 0.85);
+                    drawDiamond(og, hc.x, hc.y, W, H, ok ? 0x38bdf8 : 0xef4444, ok ? 0.07 : 0.14, ok ? 0x7dd3fc : 0xf87171, ok ? 0.25 : 0.55);
                 }
 
                 if (this.clickMarker) {
@@ -1544,9 +1789,10 @@
         }
 
         hudLayer.querySelector('#rpg-btn-reset-cam').addEventListener('click', function () {
+            this.blur();
             ui.zoom = 1.0;
             if (sceneRef && sceneRef.cameras && sceneRef.cameras.main) sceneRef.cameras.main.setZoom(1.0);
-            this.textContent = '鏡頭 1.00x';
+            this.textContent = '鏡頭 1.0x';
         });
 
         hudLayer.querySelector('#rpg-btn-exit').addEventListener('click', function () {

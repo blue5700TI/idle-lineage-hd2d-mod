@@ -25,7 +25,7 @@
         var flags = {
             showGrid: false,
             showCollision: false,
-            showPath: true,
+            showPath: false,
             showAnchors: false,
             showTopDown: false
         };
@@ -33,25 +33,25 @@
         var panel = document.createElement('div');
         panel.id = 'mod-dev-console';
         panel.style.cssText = [
-            'position:fixed', 'right:12px', 'bottom:12px', 'z-index:200050',
-            'width:310px', 'max-height:80vh', 'overflow:auto',
-            'background:rgba(10,14,24,0.92)', 'border:1px solid #38bdf8',
-            'border-radius:10px', 'padding:10px 12px', 'color:#e2e8f0',
+            'position:fixed', 'right:10px', 'bottom:10px', 'z-index:200050',
+            'width:auto', 'max-height:80vh', 'overflow:auto',
+            'background:rgba(10,14,24,0.88)', 'border:1px solid #38bdf8',
+            'border-radius:10px', 'padding:6px 10px', 'color:#e2e8f0',
             'font:12px/1.45 ui-monospace,Consolas,monospace',
             'box-shadow:0 8px 28px rgba(0,0,0,0.65)', 'backdrop-filter:blur(6px)'
         ].join(';');
 
         panel.innerHTML = [
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid #1e293b;padding-bottom:4px">',
-            '  <strong style="color:#38bdf8">🛠 DEV-01 除錯控制台</strong>',
-            '  <button id="dev-collapse-btn" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:1px 6px;cursor:pointer">收合</button>',
+            '<div id="dev-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px">',
+            '  <strong style="color:#38bdf8;white-space:nowrap">🛠 DEV-01</strong>',
+            '  <button id="dev-collapse-btn" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:1px 6px;cursor:pointer;white-space:nowrap">展開</button>',
             '</div>',
-            '<div id="dev-body">',
+            '<div id="dev-body" style="display:none;margin-top:6px;border-top:1px solid #1e293b;padding-top:6px">',
             '  <div id="dev-telemetry" style="background:#0f172a;padding:6px 8px;border-radius:6px;margin-bottom:8px;white-space:pre-line;color:#93c5fd">初始化中...</div>',
             '  <div style="margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px">',
             '    <label><input type="checkbox" id="dev-chk-grid"> 菱形格網</label>',
             '    <label><input type="checkbox" id="dev-chk-col"> 碰撞阻擋</label>',
-            '    <label><input type="checkbox" id="dev-chk-path" checked> A* 路徑</label>',
+            '    <label><input type="checkbox" id="dev-chk-path"> A* 路徑</label>',
             '    <label><input type="checkbox" id="dev-chk-anc"> 腳底錨點</label>',
             '    <label style="grid-column:span 2"><input type="checkbox" id="dev-chk-top"> 俯視邏輯小地圖（除錯用）</label>',
             '  </div>',
@@ -95,7 +95,10 @@
         panel.querySelector('#dev-collapse-btn').addEventListener('click', function () {
             var hidden = bodyEl.style.display === 'none';
             bodyEl.style.display = hidden ? '' : 'none';
+            panel.style.width = hidden ? '310px' : 'auto';
+            panel.style.padding = hidden ? '10px 12px' : '6px 10px';
             this.textContent = hidden ? '收合' : '展開';
+            this.blur();
         });
 
         panel.querySelector('#dev-btn-tp').addEventListener('click', function () {

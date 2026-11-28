@@ -229,6 +229,8 @@
             speedTilesPerSec: baseP.speedTilesPerSec || 4.4,
             u: map ? map.spawnPoint.u : 5.5,
             v: map ? map.spawnPoint.v : 5.5,
+            prevU: map ? map.spawnPoint.u : 5.5,
+            prevV: map ? map.spawnPoint.v : 5.5,
             dir8: 5,
             moving: false,
             dead: false,
@@ -250,6 +252,9 @@
             targetMobUid: null,
             autoAttack: true,
             autoCombat: false,
+            manualMoveVec: null,
+            pendingSkillSlot: null,
+            repathCooldown: 0,
             path: [],
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
@@ -289,6 +294,8 @@
                 spawnV: sp.v + 0.5,
                 u: sp.u + 0.5,
                 v: sp.v + 0.5,
+                prevU: sp.u + 0.5,
+                prevV: sp.v + 0.5,
                 dir8: 5,
                 state: MOB_STATES.IDLE,
                 aggroRange: aggroRange,
@@ -495,8 +502,12 @@
         function recallToSafeZone(reason) {
             state.path = [];
             state.targetMobUid = null;
+            state.pendingSkillSlot = null;
+            state.manualMoveVec = null;
             player.u = map ? map.spawnPoint.u : 5.5;
             player.v = map ? map.spawnPoint.v : 5.5;
+            player.prevU = player.u;
+            player.prevV = player.v;
             player.moving = false;
             // 強制所有正在追擊的怪脫戰回位
             for (var i = 0; i < state.mobs.length; i++) {
@@ -585,15 +596,65 @@
             if (cmd.type === 'cancel') {
                 state.path = [];
                 state.targetMobUid = null;
+                state.pendingSkillSlot = null;
+                state.manualMoveVec = null;
                 return { ok: true };
+            }
+
+            if (cmd.type === 'set_move_vec') {
+                var mdx = Number(cmd.dx) || 0;
+                var mdy = Number(cmd.dy) || 0;
+                if (mdx === 0 && mdy === 0) {
+                    state.manualMoveVec = null;
+                    return { ok: true, moving: false };
+                }
+                state.manualMoveVec = { dx: mdx, dy: mdy };
+                state.path = [];
+                state.pendingSkillSlot = null;
+                state.targetMobUid = null;
+                var disabledAutoByVec = false;
+                if (state.autoCombat) {
+                    state.autoCombat = false;
+                    disabledAutoByVec = true;
+                }
+                return { ok: true, moving: true, autoCombatDisabled: disabledAutoByVec };
             }
 
             if (cmd.type === 'move_tile') {
                 if (!map || !iso) return { ok: false, reason: 'no_map' };
                 var res = iso.findPath(map, player.u, player.v, cmd.u, cmd.v);
                 state.path = res.path || [];
+                state.pendingSkillSlot = null;
                 if (cmd.clearTarget !== false) state.targetMobUid = null;
-                return { ok: true, pathResult: res };
+                var disabledAutoByClick = false;
+                if (cmd.cancelAuto && state.autoCombat) {
+                    state.autoCombat = false;
+                    disabledAutoByClick = true;
+                }
+                return { ok: true, pathResult: res, autoCombatDisabled: disabledAutoByClick };
+            }
+
+            if (cmd.type === 'cycle_target') {
+                var maxCycleDist = cmd.maxDist || 14;
+                var candidates = [];
+                for (var ci = 0; ci < state.mobs.length; ci++) {
+                    var cm = state.mobs[ci];
+                    if (cm.state === MOB_STATES.DEAD) continue;
+                    var cd = dist2D(player.u, player.v, cm.u, cm.v);
+                    if (cd <= maxCycleDist) candidates.push({ mob: cm, dist: cd });
+                }
+                if (!candidates.length) {
+                    return { ok: false, reason: 'no_target' };
+                }
+                candidates.sort(function (a, b) { return a.dist - b.dist; });
+                var curIdx = -1;
+                for (var cj = 0; cj < candidates.length; cj++) {
+                    if (candidates[cj].mob.uid === state.targetMobUid) { curIdx = cj; break; }
+                }
+                var chosen = candidates[(curIdx + 1) % candidates.length].mob;
+                state.targetMobUid = chosen.uid;
+                state.pendingSkillSlot = null;
+                return { ok: true, mobUid: chosen.uid, mobName: chosen.name };
             }
 
             if (cmd.type === 'select_mob') {
@@ -603,6 +664,8 @@
                     return { ok: false, reason: 'mob_unavailable' };
                 }
                 state.targetMobUid = mob.uid;
+                state.pendingSkillSlot = null;
+                state.manualMoveVec = null;
                 // 若不在射程內，自動規劃路線走過去
                 if (dist2D(player.u, player.v, mob.u, mob.v) > player.attackRange && map && iso) {
                     var pr = iso.findPath(map, player.u, player.v, Math.floor(mob.u), Math.floor(mob.v));
@@ -617,11 +680,11 @@
 
                 if (sk.type === 'toggle_attack') {
                     state.autoAttack = !state.autoAttack;
-                    return { ok: true, autoAttack: state.autoAttack };
+                    return { ok: true, type: sk.type, autoAttack: state.autoAttack };
                 }
                 if (sk.type === 'toggle_auto') {
                     state.autoCombat = !state.autoCombat;
-                    return { ok: true, autoCombat: state.autoCombat };
+                    return { ok: true, type: sk.type, autoCombat: state.autoCombat };
                 }
 
                 var cdLeft = player.skillCds[sk.id] || 0;
@@ -634,6 +697,7 @@
                     var healPot = Math.min(player.mhp - player.hp, sk.healAmount);
                     player.hp += healPot;
                     player.skillCds[sk.id] = sk.cdSec;
+                    state.pendingSkillSlot = null;
                     emit({ type: 'player_heal', amount: healPot, source: sk.name, u: player.u, v: player.v });
                     return { ok: true, heal: healPot, potions: player.potions };
                 }
@@ -647,6 +711,7 @@
                 if (sk.type === 'heal') {
                     player.mp -= sk.mp;
                     player.skillCds[sk.id] = sk.cdSec;
+                    state.pendingSkillSlot = null;
                     var count = Math.max(1, sk.baseDice + classicHealMagicBonus(player.int));
                     var rawHeal = Math.max(1, Math.floor(rollDice(rng, count, sk.sides) * 2 * sk.mult));
                     var actualHeal = Math.min(player.mhp - player.hp, rawHeal);
@@ -658,15 +723,26 @@
                 // 需目標的技能
                 var tgt = findMob(state.targetMobUid);
                 if (!tgt || tgt.state === MOB_STATES.DEAD) {
-                    // 若未鎖定，自動找射程內最近活怪
+                    // 若未鎖定，先找射程內最近活怪；智慧施法模式下可擴大搜尋至 12 格並自動走近
                     tgt = findNearestAliveMob(sk.range);
+                    if (!tgt && cmd.smartApproach) {
+                        tgt = findNearestAliveMob(12);
+                    }
                     if (tgt) state.targetMobUid = tgt.uid;
                 }
                 if (!tgt) return { ok: false, reason: 'no_target' };
                 if (dist2D(player.u, player.v, tgt.u, tgt.v) > sk.range) {
+                    if (cmd.smartApproach && map && iso) {
+                        state.pendingSkillSlot = sk.slot;
+                        state.manualMoveVec = null;
+                        var sr = iso.findPath(map, player.u, player.v, Math.floor(tgt.u), Math.floor(tgt.v));
+                        state.path = sr.path || [];
+                        return { ok: true, queued: true, movingToCast: true, target: tgt.uid, skillName: sk.name };
+                    }
                     return { ok: false, reason: 'out_of_range' };
                 }
 
+                state.pendingSkillSlot = null;
                 player.mp -= sk.mp;
                 player.skillCds[sk.id] = sk.cdSec;
                 if (iso && iso.gridVecToDir8) {
@@ -742,6 +818,8 @@
                         m.hp = m.maxHp;
                         m.u = m.spawnU;
                         m.v = m.spawnV;
+                        m.prevU = m.u;
+                        m.prevV = m.v;
                         m.attackCd = 0.5;
                         m.stateTimer = 1.5;
                         emit({ type: 'mob_respawn', mobUid: m.uid, u: m.u, v: m.v });
@@ -843,9 +921,27 @@
             }
         }
 
+        function canWalkPoint(u, v) {
+            if (!map) return true;
+            var pad = 0.12;
+            return map.isWalkable(Math.floor(u - pad), Math.floor(v - pad))
+                && map.isWalkable(Math.floor(u + pad), Math.floor(v - pad))
+                && map.isWalkable(Math.floor(u - pad), Math.floor(v + pad))
+                && map.isWalkable(Math.floor(u + pad), Math.floor(v + pad));
+        }
+
         function stepOnce(dtSec) {
+            // 先快照上一邏輯步位置供渲染幀間插值（不影響任何邏輯計算）
+            player.prevU = player.u;
+            player.prevV = player.v;
+            for (var si = 0; si < state.mobs.length; si++) {
+                state.mobs[si].prevU = state.mobs[si].u;
+                state.mobs[si].prevV = state.mobs[si].v;
+            }
+
             state.simTimeSec += dtSec;
             state.stepCount += 1;
+            if (state.repathCooldown > 0) state.repathCooldown = Math.max(0, state.repathCooldown - dtSec);
 
             // 冷卻遞減
             if (player.attackCd > 0) player.attackCd = Math.max(0, player.attackCd - dtSec);
@@ -878,32 +974,75 @@
                 }
             }
 
-            // 玩家移動 / 追擊鎖定目標
-            var tgt = findMob(state.targetMobUid);
-            if (!player.dead && tgt && tgt.state !== MOB_STATES.DEAD) {
-                var dTgt = dist2D(player.u, player.v, tgt.u, tgt.v);
-                if (dTgt <= player.attackRange) {
-                    state.path = [];
-                    player.moving = false;
-                    if (state.autoAttack) {
-                        executePlayerBasicAttack(tgt);
-                    }
-                } else if (state.path.length === 0) {
-                    // 目標移動了，補一步追擊
-                    moveEntityToward(player, tgt.u, tgt.v, player.speedTilesPerSec, dtSec);
+            // 鍵盤手動移動（2:1 螢幕等速 + 貼牆滑動，由邏輯步統一管理防止動畫抽搐）
+            var isManualMoving = false;
+            if (!player.dead && state.manualMoveVec) {
+                var mdx = state.manualMoveVec.dx;
+                var mdy = state.manualMoveVec.dy;
+                var lenS = Math.hypot(mdx, mdy);
+                if (lenS > 1e-6) {
+                    var nx = mdx / lenS;
+                    var ny = mdy / lenS;
+                    // 2:1 斜角投影反轉換：使螢幕上下左右四向視覺速度完全一致
+                    var du = nx * 0.5 + ny;
+                    var dv = ny - nx * 0.5;
+                    var step = player.speedTilesPerSec * 0.78 * dtSec;
+                    var nu = player.u + du * step;
+                    var nv = player.v + dv * step;
+                    if (iso && iso.screenVecToDir8) player.dir8 = iso.screenVecToDir8(nx, ny);
+                    if (canWalkPoint(nu, player.v)) player.u = nu;
+                    if (canWalkPoint(player.u, nv)) player.v = nv;
                     player.moving = true;
+                    isManualMoving = true;
                 }
             }
 
-            if (!player.dead && state.path.length > 0) {
-                var wp = state.path[0];
-                var tu = wp.u + 0.5;
-                var tv = wp.v + 0.5;
-                var arrived = moveEntityToward(player, tu, tv, player.speedTilesPerSec, dtSec);
-                if (arrived) state.path.shift();
-                player.moving = true;
-            } else if (!tgt || tgt.state === MOB_STATES.DEAD) {
-                player.moving = false;
+            // 玩家路徑移動 / 智慧施法 / 追擊鎖定目標
+            var tgt = findMob(state.targetMobUid);
+            if (!isManualMoving) {
+                // 若有待施放的智慧技能，進入射程立即施放
+                if (!player.dead && state.pendingSkillSlot && tgt && tgt.state !== MOB_STATES.DEAD) {
+                    var pendSk = HOTBAR_SKILLS.find(function (s) { return s.slot === state.pendingSkillSlot; });
+                    if (pendSk && dist2D(player.u, player.v, tgt.u, tgt.v) <= pendSk.range) {
+                        var pendSlot = state.pendingSkillSlot;
+                        state.pendingSkillSlot = null;
+                        state.path = [];
+                        dispatchCommand({ type: 'use_hotbar', slot: pendSlot });
+                    }
+                } else if (state.pendingSkillSlot && (!tgt || tgt.state === MOB_STATES.DEAD)) {
+                    state.pendingSkillSlot = null;
+                }
+
+                var chasing = false;
+                if (!player.dead && tgt && tgt.state !== MOB_STATES.DEAD) {
+                    var dTgt = dist2D(player.u, player.v, tgt.u, tgt.v);
+                    if (dTgt <= player.attackRange) {
+                        state.path = [];
+                        if (state.autoAttack) {
+                            executePlayerBasicAttack(tgt);
+                        }
+                    } else if (state.path.length === 0) {
+                        // 目標移動或繞過障礙時補尋路，避免卡死於樹後或牆邊
+                        var blockedMove = moveEntityToward(player, tgt.u, tgt.v, player.speedTilesPerSec, dtSec);
+                        if ((blockedMove || dTgt > 2.2) && state.repathCooldown <= 0 && map && iso) {
+                            var repath = iso.findPath(map, player.u, player.v, Math.floor(tgt.u), Math.floor(tgt.v));
+                            if (repath && repath.path && repath.path.length > 0) state.path = repath.path;
+                            state.repathCooldown = 0.45;
+                        }
+                        chasing = true;
+                    }
+                }
+
+                if (!player.dead && state.path.length > 0) {
+                    var wp = state.path[0];
+                    var tu = wp.u + 0.5;
+                    var tv = wp.v + 0.5;
+                    var arrived = moveEntityToward(player, tu, tv, player.speedTilesPerSec, dtSec);
+                    if (arrived) state.path.shift();
+                    player.moving = true;
+                } else {
+                    player.moving = chasing;
+                }
             }
 
             stepMobs(dtSec);
@@ -951,8 +1090,12 @@
             encounterId = map.sceneId || 'proto';
             state.path = [];
             state.targetMobUid = null;
+            state.pendingSkillSlot = null;
+            state.manualMoveVec = null;
             player.u = map.spawnPoint.u;
             player.v = map.spawnPoint.v;
+            player.prevU = player.u;
+            player.prevV = player.v;
             player.dir8 = 4;
             player.moving = false;
             spawnMobs(countOverride);
@@ -971,7 +1114,8 @@
             advance: advance,
             drainEvents: drainEvents,
             settleMobKill: settleMobKill,
-            getSnapshot: getSnapshot
+            getSnapshot: getSnapshot,
+            getInterpAlpha: function () { return Math.max(0, Math.min(1, state.accumMs / FIXED_DT_MS)); }
         };
     }
 
