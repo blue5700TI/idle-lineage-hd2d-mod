@@ -8,6 +8,26 @@
 (function (root) {
     'use strict';
 
+    // 預設關閉原版 BGM 與音效（避免測試或開頁即發出聲響；玩家仍可隨時從設定或 RPG 右上角手動開啟）
+    try {
+        if (typeof localStorage !== 'undefined' && !localStorage.getItem('mod_audio_default_muted_v1')) {
+            localStorage.setItem('mod_audio_default_muted_v1', '1');
+            localStorage.setItem('fb5_sfx', JSON.stringify({ on: false, vol: 50 }));
+            localStorage.setItem('fb5_bgm', JSON.stringify({ on: false, vol: 35 }));
+        }
+        if (typeof _sfxCfg !== 'undefined' && _sfxCfg && localStorage.getItem('fb5_sfx')) {
+            var sc = JSON.parse(localStorage.getItem('fb5_sfx'));
+            if (sc && sc.on === false) _sfxCfg.on = false;
+        }
+        if (typeof _bgmCfg !== 'undefined' && _bgmCfg && localStorage.getItem('fb5_bgm')) {
+            var bc = JSON.parse(localStorage.getItem('fb5_bgm'));
+            if (bc && bc.on === false) {
+                _bgmCfg.on = false;
+                if (typeof _bgmStopAll === 'function') _bgmStopAll();
+            }
+        }
+    } catch (e) {}
+
     // 註冊至既有 AFK_TOGGLES 面板（群組：私人魔改）
     if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.register === 'function') {
         root.AFK_TOGGLES.register({

@@ -254,6 +254,7 @@
         var W = iso.TILE_W;
         var H = iso.TILE_H;
         var avatarName = options.avatar || preset.avatar || engine.player.avatar || '王子';
+        try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
 
         var host = document.createElement('div');
         host.id = 'mod-rpg-overlay';
@@ -275,7 +276,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.4 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9.5 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -361,7 +362,7 @@
             quality: initialQuality, // 'hd2d' | 'hd' | 'classic' | 'powersave'
             appearance: { avatar: avatarName, wpnKey: initialWpnKey, morph: initialMorph },
             zoom: 1.0,
-            sfxEnabled: (typeof _sfxCfg !== 'undefined' && _sfxCfg) ? (_sfxCfg.on !== false) : true,
+            sfxEnabled: options.sfxEnabled === true,
             minimapCollapsed: false,
             hoverTile: null,
             hoverMobUid: null,
@@ -383,6 +384,9 @@
             playerRecoilX: 0,
             playerRecoilY: 0,
             playerWalkBobPhase: 0,
+            renderWalkDist: 0,
+            prevRenderX: null,
+            prevRenderY: null,
             portalCooldownSec: 0
         };
 
@@ -534,10 +538,6 @@
                 this.warmed = true;
                 try {
                     if (typeof _sfxInit === 'function') _sfxInit();
-                    if (typeof _sfxCfg !== 'undefined' && _sfxCfg) {
-                        ui.sfxEnabled = (_sfxCfg.on !== false);
-                        syncSfxButton();
-                    }
                     if (typeof _sfxDynLoad === 'function') {
                         var preloadNums = [['wpnatk_248', '248'], ['spell_97', '97'], ['spell_99', '99'], ['spell_109', '109'], ['spell_119', '119'], ['spell_832', '832']];
                         for (var i = 0; i < preloadNums.length; i++) {
@@ -615,7 +615,10 @@
             sfxBtnEl.addEventListener('click', function () {
                 this.blur();
                 ui.sfxEnabled = !ui.sfxEnabled;
-                try { if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled); } catch (e) {}
+                try {
+                    if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
+                    if (ui.sfxEnabled) rpgSfx.warmup();
+                } catch (e) {}
                 syncSfxButton();
                 showToast(ui.sfxEnabled ? '🔊 已開啟戰鬥音效' : '🔇 已切換為靜音', ui.sfxEnabled ? '#7dd3fc' : '#94a3b8');
             });
@@ -751,7 +754,7 @@
         }
 
         bakeMinimapBase();
-        rpgSfx.warmup();
+        if (ui.sfxEnabled) rpgSfx.warmup();
 
         function applyQuality(nextQuality) {
             if (!QUALITY_LABELS[nextQuality]) return false;
@@ -1046,7 +1049,7 @@
 
                 var w = img.width;
                 var h = img.height;
-                var fallback = { width: w, height: h, minY: 0, maxY: h - 1, visW: w, visH: h, originX: 0.5, originY: 0.88 };
+                var fallback = { width: w, height: h, minY: 0, maxY: h - 1, visW: w, visH: h, torsoCenterX: w * 0.5, originX: 0.5, originY: 0.88 };
                 try {
                     if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
                     this._probeCanvas.width = w;
@@ -1067,13 +1070,27 @@
                         }
                     }
                     if (maxY >= minY) {
+                        var vW = Math.max(1, maxX - minX + 1);
+                        var vH = Math.max(1, maxY - minY + 1);
+                        var tEndY = Math.min(maxY, minY + Math.max(10, Math.round(vH * 0.52)));
+                        var sumTx = 0, cntTx = 0;
+                        for (var ty = minY; ty <= tEndY; ty++) {
+                            for (var tx = minX; tx <= maxX; tx++) {
+                                if (data[(ty * w + tx) * 4 + 3] > 16) {
+                                    sumTx += tx;
+                                    cntTx++;
+                                }
+                            }
+                        }
+                        var tCx = cntTx > 0 ? (sumTx / cntTx) : ((minX + maxX) * 0.5);
                         var res = {
                             width: w,
                             height: h,
                             minY: minY,
                             maxY: maxY,
-                            visW: Math.max(1, maxX - minX + 1),
-                            visH: Math.max(1, maxY - minY + 1),
+                            visW: vW,
+                            visH: vH,
+                            torsoCenterX: tCx,
                             originX: Math.max(0.18, Math.min(0.82, ((minX + maxX) * 0.5) / w)),
                             originY: Math.max(0.5, Math.min(0.98, (maxY + 1) / h))
                         };
@@ -1102,13 +1119,13 @@
                 return null;
             },
 
-            // 像素級垂直交替抬腳 4 幀走路合成器：上半身與支撐腿保持原圖紋風不動，僅抬起那隻腳逆向垂直重採樣提離地面（零螃蟹步、零抖動、零破洞）
+            // 像素級 2D 拆件步態 4 幀合成器：先濾除黑影並連通分離踩地腿部遮罩；單柱側面姿用雙層鐘擺跨步，雙分立腿用中線收攏＋前後景深換腳（0% 螃蟹劈腿、0% 上半身抖動、0% 破洞）
             getOrBuildWalkFrames: function (baseTexKey, opts) {
                 if (!baseTexKey || !this.textures || !this.textures.exists(baseTexKey)) return null;
                 if (!this._walkFrameCache) this._walkFrameCache = new Map();
                 var spiderMode = !!(opts && opts.spiderMode);
                 var insetArms = !!(opts && opts.insetArms);
-                var cacheKey = baseTexKey + (spiderMode ? ':sp' : (insetArms ? ':in' : ''));
+                var cacheKey = baseTexKey + (spiderMode ? ':sp5' : (insetArms ? ':in5' : ':v5'));
                 if (this._walkFrameCache.has(cacheKey)) return this._walkFrameCache.get(cacheKey);
 
                 var tex = this.textures.get(baseTexKey);
@@ -1127,10 +1144,15 @@
                     pctx.drawImage(img, 0, 0);
                     var src = pctx.getImageData(0, 0, w, h).data;
 
+                    var isGroundShadow = function (idx) {
+                        return src[idx + 3] > 16 && (src[idx] + src[idx + 1] + src[idx + 2]) < 34;
+                    };
+
                     var minX = w, minY = h, maxX = -1, maxY = -1;
                     for (var y = 0; y < h; y++) {
                         for (var x = 0; x < w; x++) {
-                            if (src[(y * w + x) * 4 + 3] > 16) {
+                            var bi = (y * w + x) * 4;
+                            if (src[bi + 3] > 16 && !isGroundShadow(bi)) {
                                 if (x < minX) minX = x;
                                 if (x > maxX) maxX = x;
                                 if (y < minY) minY = y;
@@ -1138,105 +1160,245 @@
                             }
                         }
                     }
+                    if (maxY <= minY + 4 || maxX <= minX + 2) {
+                        minX = w; minY = h; maxX = -1; maxY = -1;
+                        for (var y2 = 0; y2 < h; y2++) {
+                            for (var x2 = 0; x2 < w; x2++) {
+                                if (src[(y2 * w + x2) * 4 + 3] > 16) {
+                                    if (x2 < minX) minX = x2;
+                                    if (x2 > maxX) maxX = x2;
+                                    if (y2 < minY) minY = y2;
+                                    if (y2 > maxY) maxY = y2;
+                                }
+                            }
+                        }
+                    }
                     if (maxY <= minY + 4 || maxX <= minX + 2) return null;
 
                     var visW = maxX - minX + 1;
                     var visH = maxY - minY + 1;
-                    var hipY = spiderMode ? Math.round(minY + visH * 0.54) : Math.round(minY + visH * 0.62);
-                    var legH = Math.max(4, maxY - hipY + 1);
+                    var hipY = spiderMode ? Math.round(minY + visH * 0.54) : Math.round(minY + visH * 0.58);
+                    var legH = Math.max(5, maxY - hipY + 1);
+                    var legMask = new Uint8Array(w * h); // 0=非腿部/武器/上半身, 1=腿柱或左腿, 2=右腿
                     var splitX = Math.round((minX + maxX) * 0.5);
+                    var hasSplitLegs = false;
+                    var lCx = splitX - 3, rCx = splitX + 3, midCx = (minX + maxX) * 0.5;
+                    var pivotX = (minX + maxX) * 0.5;
 
                     if (!spiderMode) {
-                        var gapY0 = Math.min(maxY, hipY + Math.floor(legH * 0.20));
-                        var gapY1 = Math.max(gapY0, maxY - Math.floor(legH * 0.14));
-                        var gapX0 = Math.max(minX + 1, minX + Math.floor(visW * 0.30));
-                        var gapX1 = Math.min(maxX - 1, minX + Math.floor(visW * 0.70));
-                        var midX = (minX + maxX) * 0.5;
-                        var bestCount = Infinity;
-                        var bestDist = Infinity;
-                        for (var cx = gapX0; cx <= gapX1; cx++) {
-                            var colCount = 0;
-                            for (var cy = gapY0; cy <= gapY1; cy++) {
-                                var ci = (cy * w + cx) * 4;
-                                if (src[ci + 3] > 20 && (src[ci] + src[ci + 1] + src[ci + 2]) > 36) {
-                                    colCount++;
+                        var xBound0 = insetArms ? Math.min(w - 1, minX + Math.floor(visW * 0.16)) : minX;
+                        var xBound1 = insetArms ? Math.max(0, maxX - Math.floor(visW * 0.16)) : maxX;
+                        var seedY0 = Math.max(hipY, maxY - Math.max(3, Math.round(visH * 0.10)));
+
+                        for (var sy = seedY0; sy <= maxY; sy++) {
+                            for (var sx = xBound0; sx <= xBound1; sx++) {
+                                var si0 = (sy * w + sx) * 4;
+                                if (src[si0 + 3] > 20 && !isGroundShadow(si0)) {
+                                    legMask[sy * w + sx] = 1;
                                 }
                             }
-                            var dMid = Math.abs(cx - midX);
-                            if (colCount < bestCount || (colCount === bestCount && dMid < bestDist)) {
-                                bestCount = colCount;
-                                bestDist = dMid;
-                                splitX = cx;
+                        }
+                        for (var cy = maxY - 1; cy >= hipY; cy--) {
+                            for (var cx = xBound0; cx <= xBound1; cx++) {
+                                var ci0 = (cy * w + cx) * 4;
+                                if (src[ci0 + 3] <= 20 || isGroundShadow(ci0)) continue;
+                                var belowOk = legMask[(cy + 1) * w + cx]
+                                    || (cx > xBound0 && legMask[(cy + 1) * w + cx - 1])
+                                    || (cx < xBound1 && legMask[(cy + 1) * w + cx + 1]);
+                                if (belowOk) legMask[cy * w + cx] = 1;
                             }
+                            for (var cxL = xBound0 + 1; cxL <= xBound1; cxL++) {
+                                var cLi = (cy * w + cxL) * 4;
+                                if (!legMask[cy * w + cxL] && legMask[cy * w + cxL - 1] && src[cLi + 3] > 20 && !isGroundShadow(cLi)) {
+                                    legMask[cy * w + cxL] = 1;
+                                }
+                            }
+                            for (var cxR = xBound1 - 1; cxR >= xBound0; cxR--) {
+                                var cRi = (cy * w + cxR) * 4;
+                                if (!legMask[cy * w + cxR] && legMask[cy * w + cxR + 1] && src[cRi + 3] > 20 && !isGroundShadow(cRi)) {
+                                    legMask[cy * w + cxR] = 1;
+                                }
+                            }
+                        }
+
+                        // 檢測腳踝區段數以區分「雙腿分立（Mode B）」與「單柱側面（Mode A）」
+                        var ankleY0 = Math.min(maxY, hipY + Math.floor(legH * 0.45));
+                        var colHasLeg = new Uint8Array(w);
+                        for (var ax = xBound0; ax <= xBound1; ax++) {
+                            for (var ay = ankleY0; ay <= maxY; ay++) {
+                                if (legMask[ay * w + ax]) { colHasLeg[ax] = 1; break; }
+                            }
+                        }
+                        var segments = [];
+                        var inSeg = false, segStart = 0, lastHit = -99;
+                        for (var gx = xBound0; gx <= xBound1; gx++) {
+                            if (colHasLeg[gx]) {
+                                if (!inSeg) {
+                                    if (segments.length && (gx - lastHit) <= 2) {
+                                        inSeg = true;
+                                        segStart = segments[segments.length - 1].start;
+                                        segments.pop();
+                                    } else {
+                                        inSeg = true;
+                                        segStart = gx;
+                                    }
+                                }
+                                lastHit = gx;
+                            } else if (inSeg && (gx - lastHit) >= 2) {
+                                segments.push({ start: segStart, end: lastHit });
+                                inSeg = false;
+                            }
+                        }
+                        if (inSeg) segments.push({ start: segStart, end: lastHit });
+
+                        if (segments.length >= 2) {
+                            hasSplitLegs = true;
+                            splitX = Math.floor((segments[0].end + segments[segments.length - 1].start) * 0.5);
+                            var lSum = 0, lCnt = 0, rSum = 0, rCnt = 0;
+                            for (var my = hipY; my <= maxY; my++) {
+                                for (var mx = xBound0; mx <= xBound1; mx++) {
+                                    if (!legMask[my * w + mx]) continue;
+                                    if (mx >= splitX) {
+                                        legMask[my * w + mx] = 2;
+                                        rSum += mx; rCnt++;
+                                    } else {
+                                        lSum += mx; lCnt++;
+                                    }
+                                }
+                            }
+                            lCx = lCnt > 0 ? (lSum / lCnt) : ((segments[0].start + segments[0].end) * 0.5);
+                            rCx = rCnt > 0 ? (rSum / rCnt) : ((segments[segments.length - 1].start + segments[segments.length - 1].end) * 0.5);
+                            midCx = (lCx + rCx) * 0.5;
+                        } else {
+                            var pSum = 0, pCnt = 0;
+                            var py1 = Math.min(maxY, hipY + 3);
+                            for (var py = hipY; py <= py1; py++) {
+                                for (var px = xBound0; px <= xBound1; px++) {
+                                    if (legMask[py * w + px]) { pSum += px; pCnt++; }
+                                }
+                            }
+                            if (pCnt > 0) pivotX = pSum / pCnt;
                         }
                     }
 
-                    var liftPx = spiderMode ? Math.max(2, Math.round(visH * 0.05)) : Math.max(3, Math.min(9, Math.round(legH * 0.24)));
+                    var liftPx = spiderMode ? Math.max(2, Math.round(visH * 0.05)) : Math.max(3, Math.min(7, Math.round(legH * 0.22)));
                     var keys = [];
 
                     for (var fi = 0; fi < 4; fi++) {
-                        // Frame 1 與 Frame 3 為雙腳著地中立姿，直接使用原圖鍵名（省建立重複畫布且穩踩地面）
-                        if (fi === 1 || fi === 3) {
-                            keys.push(baseTexKey);
-                            continue;
-                        }
-
-                        var walkKey = 'pwalk2_' + cacheKey + '_' + fi;
+                        var walkKey = 'pwalk5_' + cacheKey + '_' + fi;
                         var outImgData = pctx.createImageData(w, h);
                         var out = outImgData.data;
 
-                        var copyPx = function (sx, sy, tx, ty) {
+                        var copyShade = function (sx, sy, tx, ty, shade) {
                             if (sx < 0 || sx >= w || sy < 0 || sy >= h || tx < 0 || tx >= w || ty < 0 || ty >= h) return;
                             var si = (sy * w + sx) * 4;
                             if (src[si + 3] <= 16) return;
                             var di = (ty * w + tx) * 4;
-                            out[di] = src[si];
-                            out[di + 1] = src[si + 1];
-                            out[di + 2] = src[si + 2];
+                            out[di] = Math.round(src[si] * shade);
+                            out[di + 1] = Math.round(src[si + 1] * shade);
+                            out[di + 2] = Math.round(src[si + 2] * shade);
                             out[di + 3] = src[si + 3];
                         };
 
+                        var uDy = (!spiderMode && (fi === 0 || fi === 2)) ? 1 : 0;
+
                         if (spiderMode) {
-                            var liftLeftSp = (fi === 0);
-                            var spLiftStart = Math.round(minY + visH * 0.56);
-                            var spLiftedH = Math.max(3, (maxY - spLiftStart + 1) - liftPx);
-                            for (var sy2 = minY; sy2 <= maxY; sy2++) {
-                                for (var sx2 = minX; sx2 <= maxX; sx2++) {
-                                    var inLiftSide = liftLeftSp ? (sx2 < splitX) : (sx2 >= splitX);
-                                    if (!inLiftSide || sy2 < spLiftStart) {
-                                        copyPx(sx2, sy2, sx2, sy2);
+                            if (fi === 1 || fi === 3) {
+                                for (var spPy = 0; spPy < h; spPy++) {
+                                    for (var spPx = 0; spPx < w; spPx++) copyShade(spPx, spPy, spPx, spPy, 1);
+                                }
+                            } else {
+                                var liftLeftSp = (fi === 0);
+                                var spLiftStart = Math.round(minY + visH * 0.56);
+                                var spLiftedH = Math.max(3, (maxY - spLiftStart + 1) - liftPx);
+                                for (var sy2 = minY; sy2 <= maxY; sy2++) {
+                                    for (var sx2 = minX; sx2 <= maxX; sx2++) {
+                                        var inLiftSide = liftLeftSp ? (sx2 < splitX) : (sx2 >= splitX);
+                                        if (!inLiftSide || sy2 < spLiftStart) copyShade(sx2, sy2, sx2, sy2, 1);
                                     }
                                 }
-                            }
-                            var xL0 = liftLeftSp ? minX : splitX;
-                            var xL1 = liftLeftSp ? (splitX - 1) : maxX;
-                            for (var ny = spLiftStart; ny < spLiftStart + spLiftedH; ny++) {
-                                var frac = (ny - spLiftStart) / Math.max(1, spLiftedH - 1);
-                                var srcY = Math.min(maxY, Math.round(spLiftStart + frac * (maxY - spLiftStart)));
-                                for (var nx = xL0; nx <= xL1; nx++) {
-                                    copyPx(nx, srcY, nx, ny);
+                                var xL0 = liftLeftSp ? minX : splitX;
+                                var xL1 = liftLeftSp ? (splitX - 1) : maxX;
+                                for (var ny = spLiftStart; ny < spLiftStart + spLiftedH; ny++) {
+                                    var frac = (ny - spLiftStart) / Math.max(1, spLiftedH - 1);
+                                    var srcY = Math.min(maxY, Math.round(spLiftStart + frac * (maxY - spLiftStart)));
+                                    for (var nx = xL0; nx <= xL1; nx++) copyShade(nx, srcY, nx, ny, 0.85);
                                 }
                             }
                         } else {
-                            var liftLeft = (fi === 0);
-                            var legMinX = insetArms ? Math.min(splitX - 2, minX + Math.floor(visW * 0.16)) : minX;
-                            var legMaxX = insetArms ? Math.max(splitX + 2, maxX - Math.floor(visW * 0.16)) : maxX;
-                            var liftX0 = liftLeft ? legMinX : splitX;
-                            var liftX1 = liftLeft ? (splitX - 1) : legMaxX;
-                            var liftedLegH = Math.max(3, legH - liftPx);
-
-                            for (var oy = minY; oy <= maxY; oy++) {
-                                for (var ox = minX; ox <= maxX; ox++) {
-                                    if (oy < hipY || ox < liftX0 || ox > liftX1) {
-                                        copyPx(ox, oy, ox, oy);
-                                    }
+                            // 1) 最底層保留原圖地面死影，避免移動與待機之間影子閃爍
+                            for (var gy = hipY; gy < h; gy++) {
+                                for (var gx2 = 0; gx2 < w; gx2++) {
+                                    if (isGroundShadow((gy * w + gx2) * 4)) copyShade(gx2, gy, gx2, gy, 1);
                                 }
                             }
-                            for (var ly = hipY; ly < hipY + liftedLegH; ly++) {
-                                var lt = (ly - hipY) / Math.max(1, liftedLegH - 1);
-                                var sry = Math.min(maxY, Math.round(hipY + lt * (maxY - hipY)));
-                                for (var lx = liftX0; lx <= liftX1; lx++) {
-                                    copyPx(lx, sry, lx, ly);
+
+                            if (!hasSplitLegs) {
+                                // 模式 A：側面單柱腿 → 雙層前後鐘擺跨步（內側後腿帶 0.74 景深，外側前腿 1.0 原色）
+                                var maxAng = 0.34;
+                                var pSpecs = [
+                                    { backAng: -maxAng, frontAng: maxAng, backLift: 0, frontLift: -1 },
+                                    { backAng: -0.08, frontAng: 0.08, backLift: -1, frontLift: 0 },
+                                    { backAng: maxAng, frontAng: -maxAng, backLift: 0, frontLift: -1 },
+                                    { backAng: 0.08, frontAng: -0.08, backLift: -1, frontLift: 0 }
+                                ];
+                                var sp = pSpecs[fi];
+                                var drawPendulum = function (ang, liftY, shade) {
+                                    var cos = Math.cos(ang), sin = Math.sin(ang);
+                                    var ty0 = Math.max(0, hipY - 2), ty1 = Math.min(h - 1, maxY + 4);
+                                    var tx0 = Math.max(0, minX - 12), tx1 = Math.min(w - 1, maxX + 12);
+                                    for (var ty = ty0; ty <= ty1; ty++) {
+                                        var dy = (ty - liftY) - hipY;
+                                        for (var tx = tx0; tx <= tx1; tx++) {
+                                            var dx = tx - pivotX;
+                                            var sx = Math.round(dx * cos + dy * sin + pivotX);
+                                            var sy = Math.round(-dx * sin + dy * cos + hipY);
+                                            if (sx >= 0 && sx < w && sy >= hipY && sy <= maxY && legMask[sy * w + sx] === 1) {
+                                                copyShade(sx, sy, tx, ty, shade);
+                                            }
+                                        }
+                                    }
+                                };
+                                drawPendulum(sp.backAng, sp.backLift, fi % 2 === 0 ? 0.74 : 0.78);
+                                drawPendulum(sp.frontAng, sp.frontLift, 1.0);
+                            } else {
+                                // 模式 B：分立雙腿 → 中線收攏 Passing ＋ 前後景深換腳（絕不外劈成螃蟹步）
+                                var mSpecs = [
+                                    { backId: 2, backInward: 0.35, backLift: liftPx, frontId: 1, frontInward: 0, frontLift: 0 },
+                                    { backId: 2, backInward: 0.65, backLift: Math.round(liftPx * 0.5), frontId: 1, frontInward: 0.65, frontLift: 0 },
+                                    { backId: 1, backInward: 0.35, backLift: liftPx, frontId: 2, frontInward: 0, frontLift: 0 },
+                                    { backId: 1, backInward: 0.65, backLift: Math.round(liftPx * 0.5), frontId: 2, frontInward: 0.65, frontLift: 0 }
+                                ];
+                                var ms = mSpecs[fi];
+                                var drawSplitLeg = function (id, inwardRatio, lft, shade) {
+                                    var cCenter = id === 1 ? lCx : rCx;
+                                    var newH = Math.max(3, legH - lft);
+                                    var ty0 = hipY, ty1 = Math.min(h - 1, hipY + newH - 1);
+                                    var tx0 = Math.max(0, minX - 2), tx1 = Math.min(w - 1, maxX + 2);
+                                    for (var ty = ty0; ty <= ty1; ty++) {
+                                        var lt = (ty - hipY) / Math.max(1, newH - 1);
+                                        var sry = Math.min(maxY, Math.round(hipY + lt * (maxY - hipY)));
+                                        var inX = Math.round((midCx - cCenter) * inwardRatio * lt);
+                                        for (var tx = tx0; tx <= tx1; tx++) {
+                                            var sx = tx - inX;
+                                            if (sx >= 0 && sx < w && legMask[sry * w + sx] === id) {
+                                                copyShade(sx, sry, tx, ty, shade);
+                                            }
+                                        }
+                                    }
+                                };
+                                drawSplitLeg(ms.backId, ms.backInward, ms.backLift, fi % 2 === 0 ? 0.80 : 0.86);
+                                drawSplitLeg(ms.frontId, ms.frontInward, ms.frontLift, 1.0);
+                            }
+
+                            // 3) 最上層覆蓋完全靜止的上半身／武器／腰帶接縫保護列（y <= hipY + 1）
+                            for (var uy = 0; uy < h; uy++) {
+                                for (var ux = 0; ux < w; ux++) {
+                                    var ui0 = (uy * w + ux) * 4;
+                                    if (src[ui0 + 3] <= 16 || isGroundShadow(ui0)) continue;
+                                    if (legMask[uy * w + ux] === 0 || uy <= hipY + 1) {
+                                        copyShade(ux, uy, ux, uy + uDy, 1.0);
+                                    }
                                 }
                             }
                         }
@@ -1931,6 +2093,13 @@
 
                 this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave').setScale(1, 1);
 
+                if (p.moving && ui.prevRenderX != null) {
+                    var dStep = Math.hypot(pos.x - ui.prevRenderX, pos.y - ui.prevRenderY);
+                    if (dStep > 0.02 && dStep < 40) ui.renderWalkDist += dStep / 36;
+                }
+                ui.prevRenderX = pos.x;
+                ui.prevRenderY = pos.y;
+
                 var app = ui.appearance;
                 var useHdActor = (ui.quality === 'hd') && !app.morph && this.textures.exists('hd_actor_royal');
                 var bobY = 0;
@@ -1978,7 +2147,7 @@
                             var hdWalkFrames = this.getOrBuildWalkFrames(hdKey);
                             var hdWalkTex = hdKey;
                             if (hdWalkFrames && hdWalkFrames.length) {
-                                var hWalkIdx = Math.floor((p.walkDistAccum || 0) * 3.8) % hdWalkFrames.length;
+                                var hWalkIdx = Math.floor(ui.renderWalkDist * 3.2) % hdWalkFrames.length;
                                 hdWalkTex = hdWalkFrames[hWalkIdx] || hdKey;
                             }
                             this.playerSprite.setTexture(hdWalkTex).setOrigin(0.5, hdMet ? hdMet.originY : 0.91);
@@ -1994,7 +2163,7 @@
                         this.playerSprite.setAngle(tiltDeg);
                         labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
                     } else if (app.morph) {
-                        // 原版經典變身（像素級雙腿跨步 4 幀走路合成，上半身零旋轉不抖動，穩踩陰影）
+                        // 原版經典變身（雙層鐘擺／中線收攏真步態合成，上半身零旋轉不抖動，穩踩陰影）
                         var sfx3 = ANIM_DIR_SFX3[p.dir8] != null ? ANIM_DIR_SFX3[p.dir8] : '';
                         var morphAngle = 0;
 
@@ -2010,7 +2179,7 @@
                             var mWalkBase = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
                             var mWalkFrames = this.getOrBuildWalkFrames(mWalkBase);
                             if (mWalkFrames && mWalkFrames.length) {
-                                var mWalkIdx = Math.floor((p.walkDistAccum || 0) * 3.2) % mWalkFrames.length;
+                                var mWalkIdx = Math.floor(ui.renderWalkDist * 3.2) % mWalkFrames.length;
                                 activeTexKey = mWalkFrames[mWalkIdx];
                             } else if (this.textures.exists(mWalkBase)) {
                                 activeTexKey = mWalkBase;
@@ -2032,11 +2201,12 @@
                         this.playerSprite.setOrigin(mMet ? mMet.originX : 0.5, mMet ? mMet.originY : 0.72).setScale(mScale);
                         labelOffset = Math.round((mMet ? mMet.visH : 66) * mScale) + 10;
                     } else {
-                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（共畫布固定錨點 + 位移同步步態 + 受擊後仰動作）
+                        // 原版 16 職業 × 全武器 8 方向逐幀精靈（動態質心與視覺高度校正，抵消原圖內建 18-36px 位移跳動）
                         var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
                         var clsHurtAngle = 0;
                         var av = app.avatar || '王子';
                         var wk = app.wpnKey || 'sword1';
+                        var isClsWalking = false;
                         if (ui.playerAttackAnimTtl > 0) {
                             var af = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + p.dir8 + '_' + af;
@@ -2046,7 +2216,8 @@
                             if (this.textures.exists(chk)) activeTexKey = chk;
                             clsHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else if (p.moving) {
-                            var walkIdx = Math.floor((p.walkDistAccum || 0) * 3.6) % 4;
+                            isClsWalking = true;
+                            var walkIdx = Math.floor(ui.renderWalkDist * 3.4) % 4;
                             var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + walkIdx;
                             if (this.textures.exists(wkKey)) activeTexKey = wkKey;
                         } else {
@@ -2061,10 +2232,20 @@
                             'cls_' + av + '_' + wk + '_idle_0',
                             activeTexKey
                         ]);
-                        this.playerSprite.setOrigin(0.5, cMet ? cMet.originY : 0.72);
+                        var dirIdleMet = this.getTextureMetrics('cls_' + av + '_' + wk + '_idle_' + p.dir8) || cMet;
+                        var curClsMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || dirIdleMet) : dirIdleMet;
+                        if (isClsWalking && curClsMet && dirIdleMet) {
+                            var stabOx = Math.max(0.15, Math.min(0.85, curClsMet.torsoCenterX / curClsMet.width));
+                            var stabOy = Math.max(0.45, Math.min(0.96, (curClsMet.minY + dirIdleMet.visH) / curClsMet.height));
+                            this.playerSprite.setOrigin(stabOx, stabOy);
+                        } else {
+                            var baseOx = dirIdleMet ? Math.max(0.15, Math.min(0.85, dirIdleMet.torsoCenterX / dirIdleMet.width)) : 0.5;
+                            var baseOy = dirIdleMet ? dirIdleMet.originY : (cMet ? cMet.originY : 0.72);
+                            this.playerSprite.setOrigin(baseOx, baseOy);
+                        }
                         var cBreath = (ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0 || p.moving || ui.quality === 'powersave') ? pScale : (pScale + Math.sin(performance.now() * 0.004) * 0.012);
                         this.playerSprite.setScale(pScale, cBreath);
-                        labelOffset = Math.round((cMet ? cMet.visH : 62) * pScale) + 10;
+                        labelOffset = Math.round((dirIdleMet ? dirIdleMet.visH : (cMet ? cMet.visH : 62)) * pScale) + 10;
                     }
                     if (this.playerSprite.setTint && this.playerSprite.clearTint) {
                         if (ui.playerHurtTtl > 0) this.playerSprite.setTint(pHurtRatio > 0.55 ? 0xffb4b4 : 0xff5a5a);
@@ -2370,8 +2551,7 @@
                 var pgp = this.getRenderGridPos(engine.player, interpAlpha);
                 var targetPos = iso.gridToWorld(pgp.u, pgp.v, originX, originY);
                 var cam = this.cameras.main;
-                cam.scrollX += (targetPos.x - cam.width / 2 - cam.scrollX) * Math.min(1, dtSec * 12);
-                cam.scrollY += (targetPos.y - cam.height / 2 - cam.scrollY) * Math.min(1, dtSec * 12);
+                cam.centerOn(targetPos.x, targetPos.y);
 
                 this.renderOverlaysAndVfx(dtSec);
 
