@@ -147,6 +147,33 @@
         + '</svg>'
     );
 
+    // 天堂風 SVG 自訂游標（攻擊寶劍 / 移動指標 / 傳送星芒）
+    var CURSOR_SWORD_ATTACK = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">'
+        + '<path d="M3 3 L14 8 L24 18 L27 15 L29 17 L24 22 L28 26 L26 28 L22 24 L17 29 L15 27 L18 24 L8 14 Z" fill="#090d16" stroke="#090d16" stroke-width="2" stroke-linejoin="round"/>'
+        + '<path d="M4 4 L13 9 L22 18 L18 22 L9 13 Z" fill="#f8fafc"/>'
+        + '<path d="M4 4 L13 9 L20 16 L18 18 Z" fill="#fca5a5"/>'
+        + '<path d="M16 20 L20 16 M16 25 L25 16" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>'
+        + '<path d="M21 21 L27 27" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>'
+        + '<circle cx="27" cy="27" r="2" fill="#fde047"/>'
+        + '</svg>'
+    ) + '") 2 2, crosshair';
+
+    var CURSOR_GROUND_MOVE = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26">'
+        + '<polygon points="3,3 21,10 13,13 10,21" fill="#fde68a" stroke="#090d16" stroke-width="2" stroke-linejoin="round"/>'
+        + '<polygon points="4.5,4.5 18,10 12.2,12.2" fill="#ffffff" opacity="0.65"/>'
+        + '</svg>'
+    ) + '") 2 2, pointer';
+
+    var CURSOR_PORTAL = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">'
+        + '<circle cx="14" cy="14" r="10" fill="none" stroke="#c084fc" stroke-width="2.4"/>'
+        + '<circle cx="14" cy="14" r="5" fill="#38bdf8" stroke="#090d16" stroke-width="1.5"/>'
+        + '<path d="M14 1 L14 6 M14 22 L14 27 M1 14 L6 14 M22 14 L27 14" stroke="#f5d0fe" stroke-width="2" stroke-linecap="round"/>'
+        + '</svg>'
+    ) + '") 14 14, pointer';
+
     var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '白金巡守', '巴風特', '妖魔巡守'];
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];
 
@@ -243,7 +270,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.8 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v0.9 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -255,13 +282,32 @@
             '    <div id="rpg-hud-stats" style="font-size:11px;color:#cbd5e1;margin-top:5px"></div>',
             '    <div id="rpg-hud-target" style="font-size:11px;color:#fca5a5;margin-top:3px">目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-8 技能）</div>',
             '  </div>',
-            '  <div style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">',
-            '    <button id="rpg-btn-map" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🗺️ ' + (mapData.shortTitle || '說話之島村外') + '</button>',
-            '    <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🎭 ' + (initialMorph || '本尊') + '</button>',
-            '    <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
-            '    <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap">🔒 測試副本</button>',
-            '    <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">鏡頭 1.0x</button>',
-            '    <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">切回經典放置</button>',
+            '  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none">',
+            '    <div style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">',
+            '      <button id="rpg-btn-map" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🗺️ ' + (mapData.shortTitle || '說話之島村外') + '</button>',
+            '      <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🎭 ' + (initialMorph || '本尊') + '</button>',
+            '      <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
+            '      <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap">🔒 測試副本</button>',
+            '      <button id="rpg-btn-sfx" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">🔊 音效</button>',
+            '      <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">鏡頭 1.0x</button>',
+            '      <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">切回經典放置</button>',
+            '    </div>',
+            '    <div id="rpg-minimap-box" style="pointer-events:auto;width:168px;background:rgba(10,14,24,0.82);border:1px solid #475569;border-radius:10px;padding:6px;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,0.55)">',
+            '      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">',
+            '        <span style="font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap">🗺️ 雷達</span>',
+            '        <span id="rpg-mm-coord" style="font-size:10px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">5, 5</span>',
+            '        <button id="rpg-mm-toggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
+            '      </div>',
+            '      <div id="rpg-mm-body">',
+            '        <canvas id="rpg-minimap-canvas" width="156" height="156" title="點擊雷達可直接導航移動" style="display:block;width:156px;height:156px;border-radius:6px;border:1px solid #334155;cursor:pointer;margin-top:4px;background:#020617"></canvas>',
+            '        <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-top:4px;white-space:nowrap">',
+            '          <span><span style="color:#38bdf8">●</span>你</span>',
+            '          <span><span style="color:#ef4444">●</span>怪</span>',
+            '          <span><span style="color:#facc15">●</span>菁英</span>',
+            '          <span><span style="color:#c084fc">●</span>傳送</span>',
+            '        </div>',
+            '      </div>',
+            '    </div>',
             '  </div>',
             '</div>',
             '<div id="rpg-toast" style="pointer-events:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid #475569;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;color:#f8fafc;box-shadow:0 6px 18px rgba(0,0,0,0.55);opacity:0;transition:opacity .15s;white-space:nowrap"></div>',
@@ -293,12 +339,25 @@
         var deathBannerEl = hudLayer.querySelector('#rpg-death-banner');
         var deathMsgEl = hudLayer.querySelector('#rpg-death-msg');
         var syncBtnEl = hudLayer.querySelector('#rpg-btn-sync');
+        var sfxBtnEl = hudLayer.querySelector('#rpg-btn-sfx');
         var qualityBtnEl = hudLayer.querySelector('#rpg-btn-quality');
+        var mmBoxEl = hudLayer.querySelector('#rpg-minimap-box');
+        var mmBodyEl = hudLayer.querySelector('#rpg-mm-body');
+        var mmCoordEl = hudLayer.querySelector('#rpg-mm-coord');
+        var mmToggleEl = hudLayer.querySelector('#rpg-mm-toggle');
+        var mmCanvas = hudLayer.querySelector('#rpg-minimap-canvas');
+        var mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
+        var mmBaseCanvas = document.createElement('canvas');
+        mmBaseCanvas.width = 156;
+        mmBaseCanvas.height = 156;
+        var mmBaseCtx = mmBaseCanvas.getContext('2d');
 
         var ui = {
             quality: initialQuality, // 'hd2d' | 'hd' | 'classic' | 'powersave'
             appearance: { avatar: avatarName, wpnKey: initialWpnKey, morph: initialMorph },
             zoom: 1.0,
+            sfxEnabled: (typeof _sfxCfg !== 'undefined' && _sfxCfg) ? (_sfxCfg.on !== false) : true,
+            minimapCollapsed: false,
             hoverTile: null,
             hoverMobUid: null,
             mouseHoldMove: false,
@@ -456,6 +515,236 @@
         var sceneRef = null;
         var devConsole = null;
 
+        // 複用原版 js/17-audio.js 與 SFX_INDEX 播放天堂正宗戰鬥音效（缺檔不報錯、零 404）
+        var rpgSfx = {
+            warmed: false,
+            hasSfxFile: function (name) {
+                return typeof SFX_INDEX !== 'undefined' && SFX_INDEX && Object.prototype.hasOwnProperty.call(SFX_INDEX, String(name));
+            },
+            warmup: function () {
+                if (this.warmed) return;
+                this.warmed = true;
+                try {
+                    if (typeof _sfxInit === 'function') _sfxInit();
+                    if (typeof _sfxCfg !== 'undefined' && _sfxCfg) {
+                        ui.sfxEnabled = (_sfxCfg.on !== false);
+                        syncSfxButton();
+                    }
+                    if (typeof _sfxDynLoad === 'function') {
+                        var preloadNums = [['wpnatk_248', '248'], ['spell_97', '97'], ['spell_99', '99'], ['spell_109', '109'], ['spell_119', '119'], ['spell_832', '832']];
+                        for (var i = 0; i < preloadNums.length; i++) {
+                            var pair = preloadNums[i];
+                            if (this.hasSfxFile(pair[1]) && typeof _sfxPool !== 'undefined' && _sfxPool[pair[0]] === undefined) {
+                                _sfxDynLoad(pair[0], pair[1]);
+                            }
+                        }
+                    }
+                } catch (e) {}
+            },
+            canPlay: function () {
+                return !!ui.sfxEnabled;
+            },
+            playAttack: function (isCrit) {
+                if (!this.canPlay()) return;
+                try {
+                    if (isCrit && typeof playSfx === 'function') playSfx('crit');
+                    if (typeof _sfxPool !== 'undefined' && _sfxPool['wpnatk_248'] && _sfxPool['wpnatk_248'].length && typeof _sfxPlayPool === 'function') {
+                        _sfxPlayPool('wpnatk_248', 0.45);
+                    } else if (typeof playSfx === 'function') {
+                        playSfx('attack');
+                    }
+                } catch (e) {}
+            },
+            playSpell: function (spellName) {
+                if (!this.canPlay()) return;
+                try {
+                    if (typeof playSpellCast === 'function') playSpellCast(spellName);
+                    else if (typeof playSfx === 'function') playSfx('magic');
+                } catch (e) {}
+            },
+            playMobHurt: function (mobName) {
+                if (!this.canPlay() || !mobName) return;
+                try {
+                    if (typeof playMobHurt === 'function') playMobHurt({ n: mobName });
+                } catch (e) {}
+            },
+            playMobAttack: function (mobName) {
+                if (!this.canPlay() || !mobName) return;
+                try {
+                    if (typeof playMobAttack === 'function') playMobAttack({ n: mobName });
+                } catch (e) {}
+            },
+            playMobKill: function (mobName) {
+                if (!this.canPlay()) return;
+                try {
+                    if (typeof playMobKill === 'function') playMobKill({ n: mobName || '' });
+                    else if (typeof playSfx === 'function') playSfx('kill');
+                } catch (e) {}
+            },
+            playPlayerHurt: function () {
+                if (!this.canPlay()) return;
+                try {
+                    if (typeof playSfx === 'function') playSfx('hurt');
+                } catch (e) {}
+            },
+            playLevelUp: function () {
+                if (!this.canPlay()) return;
+                try {
+                    if (typeof playSfx === 'function') playSfx('levelup');
+                } catch (e) {}
+            }
+        };
+
+        function syncSfxButton() {
+            if (!sfxBtnEl) return;
+            sfxBtnEl.textContent = ui.sfxEnabled ? '🔊 音效' : '🔇 靜音';
+            sfxBtnEl.style.color = ui.sfxEnabled ? '#e2e8f0' : '#94a3b8';
+            sfxBtnEl.style.borderColor = ui.sfxEnabled ? '#475569' : '#334155';
+        }
+        syncSfxButton();
+
+        if (sfxBtnEl) {
+            sfxBtnEl.addEventListener('click', function () {
+                this.blur();
+                ui.sfxEnabled = !ui.sfxEnabled;
+                try { if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled); } catch (e) {}
+                syncSfxButton();
+                showToast(ui.sfxEnabled ? '🔊 已開啟戰鬥音效' : '🔇 已切換為靜音', ui.sfxEnabled ? '#7dd3fc' : '#94a3b8');
+            });
+        }
+
+        function bakeMinimapBase() {
+            if (!mmBaseCtx || !mapData) return;
+            var cw = mmBaseCanvas.width;
+            var ch = mmBaseCanvas.height;
+            var cellW = cw / mapData.width;
+            var cellH = ch / mapData.height;
+            var G = maps.GROUND;
+            var P = maps.PROP;
+            var isDungeon = mapData.theme === 'dungeon';
+            mmBaseCtx.clearRect(0, 0, cw, ch);
+            for (var u = 0; u < mapData.width; u++) {
+                for (var v = 0; v < mapData.height; v++) {
+                    var g = mapData.getGround(u, v);
+                    var p = mapData.getProp(u, v);
+                    var blocked = !mapData.isWalkable(u, v);
+                    var col = isDungeon ? '#292420' : '#1b3524';
+                    if (g === G.WATER) col = '#0c4a6e';
+                    else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
+                    else if (g === G.SAFE) col = '#854d0e';
+                    else if (g === G.ROAD) col = isDungeon ? '#574f47' : '#78716c';
+                    else if (g === G.STONE) col = isDungeon ? '#36302a' : '#334155';
+                    mmBaseCtx.fillStyle = col;
+                    mmBaseCtx.fillRect(u * cellW, v * cellH, Math.ceil(cellW), Math.ceil(cellH));
+                }
+            }
+        }
+
+        function renderMinimap() {
+            if (!mmCtx || ui.minimapCollapsed || !mapData) return;
+            var cw = mmCanvas.width;
+            var ch = mmCanvas.height;
+            var cellW = cw / mapData.width;
+            var cellH = ch / mapData.height;
+            mmCtx.drawImage(mmBaseCanvas, 0, 0);
+
+            if (mapData.portalPoint) {
+                mmCtx.fillStyle = '#38bdf8';
+                mmCtx.beginPath();
+                mmCtx.arc((mapData.portalPoint.u + 0.5) * cellW, (mapData.portalPoint.v + 0.5) * cellH, 3.2, 0, Math.PI * 2);
+                mmCtx.fill();
+            }
+            if (mapData.dungeonPortal) {
+                var dpx = (mapData.dungeonPortal.u + 0.5) * cellW;
+                var dpy = (mapData.dungeonPortal.v + 0.5) * cellH;
+                mmCtx.fillStyle = '#c084fc';
+                mmCtx.beginPath();
+                mmCtx.arc(dpx, dpy, 3.6, 0, Math.PI * 2);
+                mmCtx.fill();
+                mmCtx.strokeStyle = '#fde047';
+                mmCtx.lineWidth = 1;
+                mmCtx.stroke();
+            }
+
+            if (engine.state.path && engine.state.path.length > 0) {
+                mmCtx.strokeStyle = 'rgba(125,211,252,0.75)';
+                mmCtx.lineWidth = 1.4;
+                mmCtx.beginPath();
+                mmCtx.moveTo(engine.player.u * cellW, engine.player.v * cellH);
+                for (var pi = 0; pi < engine.state.path.length; pi++) {
+                    var wp = engine.state.path[pi];
+                    var pu = wp.exact ? wp.u : (wp.u + 0.5);
+                    var pv = wp.exact ? wp.v : (wp.v + 0.5);
+                    mmCtx.lineTo(pu * cellW, pv * cellH);
+                }
+                mmCtx.stroke();
+            }
+
+            for (var mi = 0; mi < engine.state.mobs.length; mi++) {
+                var mb = engine.state.mobs[mi];
+                if (mb.state === combatApi.MOB_STATES.DEAD) continue;
+                var mx = mb.u * cellW;
+                var my = mb.v * cellH;
+                mmCtx.fillStyle = mb.role === 'elite' ? '#facc15' : '#ef4444';
+                mmCtx.beginPath();
+                mmCtx.arc(mx, my, mb.role === 'elite' ? 3.1 : 2.3, 0, Math.PI * 2);
+                mmCtx.fill();
+                if (engine.state.targetMobUid === mb.uid) {
+                    mmCtx.strokeStyle = '#ffffff';
+                    mmCtx.lineWidth = 1.2;
+                    mmCtx.beginPath();
+                    mmCtx.arc(mx, my, 4.6, 0, Math.PI * 2);
+                    mmCtx.stroke();
+                }
+            }
+
+            var px = engine.player.u * cellW;
+            var py = engine.player.v * cellH;
+            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.strokeStyle = '#ffffff';
+            mmCtx.lineWidth = 1.3;
+            mmCtx.beginPath();
+            mmCtx.arc(px, py, 3.6, 0, Math.PI * 2);
+            mmCtx.fill();
+            mmCtx.stroke();
+
+            if (mmCoordEl) {
+                mmCoordEl.textContent = Math.floor(engine.player.u) + ', ' + Math.floor(engine.player.v);
+            }
+        }
+
+        if (mmToggleEl && mmBodyEl) {
+            mmToggleEl.addEventListener('click', function () {
+                this.blur();
+                ui.minimapCollapsed = !ui.minimapCollapsed;
+                mmBodyEl.style.display = ui.minimapCollapsed ? 'none' : '';
+                mmToggleEl.textContent = ui.minimapCollapsed ? '＋' : '—';
+                if (!ui.minimapCollapsed) renderMinimap();
+            });
+        }
+
+        if (mmCanvas) {
+            mmCanvas.addEventListener('click', function (ev) {
+                if (engine.player.dead) return;
+                var rect = mmCanvas.getBoundingClientRect();
+                var rx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+                var ry = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+                var gu = Math.max(0.5, Math.min(mapData.width - 0.5, rx * mapData.width));
+                var gv = Math.max(0.5, Math.min(mapData.height - 0.5, ry * mapData.height));
+                var tu = Math.floor(gu);
+                var tv = Math.floor(gv);
+                var mr = engine.dispatchCommand({ type: 'move_tile', u: tu, v: tv, exactU: gu, exactV: gv, cancelAuto: true });
+                if (mr && mr.ok) {
+                    showToast('🧭 雷達導航至 (' + tu + ', ' + tv + ')', '#7dd3fc');
+                }
+                renderMinimap();
+                syncHud();
+            });
+        }
+
+        bakeMinimapBase();
+        rpgSfx.warmup();
+
         function applyQuality(nextQuality) {
             if (!QUALITY_LABELS[nextQuality]) return false;
             ui.quality = nextQuality;
@@ -489,6 +778,7 @@
                     var pp = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                     sceneRef.spawnSpriteFx('fx_teleport', 7, pp.x, pp.y - 18, { scale: 1.15, fps: 16 });
                 }
+                rpgSfx.playSpell('傳送術');
             }
             appendLog('🎭 外觀已切換為【' + (ui.appearance.morph ? ('變身：' + ui.appearance.morph) : (ui.appearance.avatar + ' / ' + ui.appearance.wpnKey)) + '】', '#fde68a');
             return Object.assign({}, ui.appearance);
@@ -513,6 +803,9 @@
             if (sceneRef && sceneRef.rebuildMapScene) {
                 sceneRef.rebuildMapScene();
             }
+            bakeMinimapBase();
+            renderMinimap();
+            rpgSfx.playSpell('傳送術');
             appendLog('🌀 已傳送至【' + mapData.title + '】', '#c084fc');
             syncHud();
             return true;
@@ -830,6 +1123,10 @@
                 }).setOrigin(0.5, 1);
 
                 this.mobVisuals = new Map();
+                this.targetArrow = this.add.triangle(0, 0, -7, -11, 7, -11, 0, 0, 0xef4444)
+                    .setStrokeStyle(1.5, 0xfef08a, 1)
+                    .setDepth(485000)
+                    .setVisible(false);
                 this.rebuildMobVisuals();
                 this.applyQualityVisuals(ui.quality);
 
@@ -838,6 +1135,7 @@
                 this.cameras.main.centerOn(pPos.x, pPos.y);
                 this.cameras.main.setZoom(ui.zoom);
                 syncHud();
+                renderMinimap();
 
                 this.keys = this.input.keyboard.addKeys({
                     W: PhaserLib.Input.Keyboard.KeyCodes.W, A: PhaserLib.Input.Keyboard.KeyCodes.A,
@@ -867,8 +1165,10 @@
                     var inMap = (tile.u >= 0 && tile.v >= 0 && tile.u < mapData.width && tile.v < mapData.height);
                     ui.hoverTile = inMap ? tile : null;
                     if (self.game && self.game.canvas) {
-                        if (hoverMob) self.game.canvas.style.cursor = 'crosshair';
-                        else if (inMap && mapData.isWalkable(tile.u, tile.v)) self.game.canvas.style.cursor = 'pointer';
+                        var prop = inMap ? mapData.getProp(tile.u, tile.v) : 0;
+                        if (hoverMob) self.game.canvas.style.cursor = CURSOR_SWORD_ATTACK;
+                        else if (inMap && (prop === maps.PROP.PORTAL || prop === maps.PROP.DUNGEON_PORTAL)) self.game.canvas.style.cursor = CURSOR_PORTAL;
+                        else if (inMap && mapData.isWalkable(tile.u, tile.v)) self.game.canvas.style.cursor = CURSOR_GROUND_MOVE;
                         else self.game.canvas.style.cursor = 'not-allowed';
                     }
                 });
@@ -882,6 +1182,8 @@
                         ui.mouseHoldMove = false;
                         ui.mouseHoldActive = false;
                         engine.dispatchCommand({ type: 'select_mob', mobUid: hitMob.uid });
+                        var mPos = iso.gridToWorld(hitMob.u, hitMob.v, originX, originY);
+                        self.clickMarker = { x: mPos.x, y: mPos.y, color: 0xef4444, ttl: 0.35, maxTtl: 0.35 };
                         syncHud();
                         return;
                     }
@@ -1284,10 +1586,17 @@
                 var events = engine.drainEvents();
                 if (!events.length) return;
                 var allowVfx = ui.quality !== 'powersave';
+                var findMobName = function (mobUid) {
+                    for (var mi = 0; mi < engine.state.mobs.length; mi++) {
+                        if (engine.state.mobs[mi].uid === mobUid) return engine.state.mobs[mi].name;
+                    }
+                    return '';
+                };
                 for (var i = 0; i < events.length; i++) {
                     var ev = events[i];
                     if (ev.type === 'player_attack') {
                         ui.playerAttackAnimTtl = 0.26;
+                        rpgSfx.playAttack(!!ev.crit);
                         if (allowVfx) {
                             var sp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var tp = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
@@ -1297,12 +1606,17 @@
                     } else if (ev.type === 'mob_attack') {
                         var mv = this.mobVisuals.get(ev.mobUid);
                         if (mv) mv.atkAnimTtl = 0.28;
+                        rpgSfx.playMobAttack(findMobName(ev.mobUid));
                         if (allowVfx && ev.role === 'ranged') {
                             var ms = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var mt = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
                             this.activeVfx.push({ kind: 'projectile', sx: ms.x, sy: ms.y - 24, tx: mt.x, ty: mt.y - 22, color: 0xfde047, ttl: 0.24, maxTtl: 0.24 });
                         }
                     } else if (ev.type === 'skill_cast') {
+                        if (ev.ele === 'magic') rpgSfx.playSpell('光箭');
+                        else if (ev.ele === 'fire') rpgSfx.playSpell('燃燒的火球');
+                        else if (ev.ele === 'precise') rpgSfx.playSpell('精準目標');
+                        else rpgSfx.playSpell(ev.skillName);
                         if (allowVfx) {
                             var s0 = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var t0 = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
@@ -1319,21 +1633,32 @@
                         }
                         appendLog('✨ 施放【' + ev.skillName + '】', '#93c5fd');
                     } else if (ev.type === 'player_heal') {
+                        rpgSfx.playSpell('初級治癒術');
                         var hpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(hpPos.x, hpPos.y - 52, '+' + ev.amount, '#4ade80', 16);
                         if (allowVfx) {
                             this.spawnSpriteFx('fx_heal', 11, hpPos.x, hpPos.y - 20, { duration: 0.65, fps: 16, scale: 1.15 });
                         }
+                    } else if (ev.type === 'player_recall') {
+                        rpgSfx.playSpell('傳送術');
+                        if (allowVfx) {
+                            var rcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                            this.spawnSpriteFx('fx_teleport', 7, rcPos.x, rcPos.y - 18, { scale: 1.15, fps: 16 });
+                        }
                     } else if (ev.type === 'damage_number') {
                         var dp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         if (!ev.hit) this.spawnFloatingText(dp.x, dp.y - 50, 'MISS', '#94a3b8', 12);
-                        else if (ev.target === 'player') this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
-                        else {
+                        else if (ev.target === 'player') {
+                            rpgSfx.playPlayerHurt();
+                            this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
+                        } else {
+                            rpgSfx.playMobHurt(findMobName(ev.mobUid));
                             var col = ev.crit ? '#ff3b30' : (ev.heavy ? '#fde047' : (ev.ele === 'fire' ? '#fb923c' : (ev.ele === 'magic' ? '#38bdf8' : '#ffffff')));
                             var prefix = ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : '');
                             this.spawnFloatingText(dp.x, dp.y - 50, prefix + ev.dmg, col, ev.crit || ev.heavy ? 18 : 14);
                         }
                     } else if (ev.type === 'mob_killed') {
+                        rpgSfx.playMobKill(ev.mobName);
                         if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
                             saveBridge.commitKillEvent(ev);
                         }
@@ -1352,6 +1677,7 @@
                             this.spawnFloatingText(kp.x, kp.y - 68, '✦ ' + dropStr, topRarity === 'rare' ? '#fde047' : '#7dd3fc', 13);
                         }
                     } else if (ev.type === 'level_up') {
+                        rpgSfx.playLevelUp();
                         var lp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         if (allowVfx) this.activeVfx.push({ kind: 'pillar', x: lp.x, y: lp.y, color: 0xfde047, ttl: 1.8, maxTtl: 1.8 });
                         this.spawnFloatingText(lp.x, lp.y - 78, '⬆ LEVEL UP! Lv.' + ev.lv, '#fde047', 18);
@@ -1502,19 +1828,23 @@
                 var tNow = time * 0.003;
                 var isFullHd = ui.quality === 'hd';
                 var isPowerSave = ui.quality === 'powersave';
+                var lockedPos = null;
+                var lockedHeadOff = 58;
 
                 for (var i = 0; i < engine.state.mobs.length; i++) {
                     var m = engine.state.mobs[i];
                     var vis = this.mobVisuals.get(m.uid);
                     if (!vis) continue;
                     var alive = m.state !== combatApi.MOB_STATES.DEAD;
+                    var isLocked = alive && engine.state.targetMobUid === m.uid;
+                    var isHovered = alive && ui.hoverMobUid === m.uid;
                     vis.sprite.setVisible(alive);
                     vis.shadow.setVisible(alive && !isPowerSave);
                     vis.hpBg.setVisible(alive);
                     vis.hpFill.setVisible(alive);
                     vis.label.setVisible(alive);
-                    vis.ring.setVisible(alive && engine.state.targetMobUid === m.uid);
-                    if (vis.hoverRing) vis.hoverRing.setVisible(alive && ui.hoverMobUid === m.uid && engine.state.targetMobUid !== m.uid);
+                    vis.ring.setVisible(isLocked);
+                    if (vis.hoverRing) vis.hoverRing.setVisible(isHovered && !isLocked);
                     vis.preciseRing.setVisible(alive && m.preciseUntil > 0);
                     if (!alive) continue;
 
@@ -1522,8 +1852,16 @@
                     var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                     var depth = iso.depthKey(pos.y, 2, 100 + i);
                     vis.shadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5);
-                    if (vis.hoverRing) vis.hoverRing.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.45);
-                    vis.ring.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.4);
+                    if (vis.hoverRing) {
+                        var hPulse = 1 + Math.sin(time * 0.008) * 0.08;
+                        vis.hoverRing.setPosition(pos.x, pos.y + 2).setScale(hPulse).setDepth(depth - 0.45);
+                    }
+                    if (isLocked) {
+                        var rPulse = 1 + Math.sin(time * 0.007) * 0.06;
+                        vis.ring.setPosition(pos.x, pos.y + 2).setScale(rPulse).setDepth(depth - 0.4);
+                    } else {
+                        vis.ring.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.4);
+                    }
                     vis.preciseRing.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.35);
 
                     var hdKey = 'hd_mob_' + m.name;
@@ -1569,6 +1907,7 @@
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
                             if (m.hurtFlash > 0) vis.sprite.setTint(0xff6b6b);
+                            else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
                         }
                     }
@@ -1578,9 +1917,22 @@
                     var ratio = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
                     // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋
                     var uiDepth = 480000 + Math.round(pos.y);
+                    vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
                     vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
                     vis.hpFill.setPosition(pos.x - 20, pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
                     vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
+                    if (isLocked) {
+                        lockedPos = pos;
+                        lockedHeadOff = headOffset;
+                    }
+                }
+                if (this.targetArrow) {
+                    if (lockedPos) {
+                        var bobArr = Math.sin(time * 0.01) * 3;
+                        this.targetArrow.setPosition(lockedPos.x, lockedPos.y - lockedHeadOff - 22 + bobArr).setVisible(true);
+                    } else {
+                        this.targetArrow.setVisible(false);
+                    }
                 }
             },
 
@@ -1697,6 +2049,7 @@
                 if (Math.floor(time / 200) !== this._lastHudBucket) {
                     this._lastHudBucket = Math.floor(time / 200);
                     syncHud();
+                    renderMinimap();
                     if (ui.frameIntervals.length >= 10 && root.MOD_DIAG && root.MOD_DIAG.computePercentiles) {
                         var stPerf = root.MOD_DIAG.computePercentiles(ui.frameIntervals);
                         ui.perf = { fps: stPerf.mean > 0 ? +(1000 / stPerf.mean).toFixed(1) : 0, p50: stPerf.p50, p95: stPerf.p95 };
