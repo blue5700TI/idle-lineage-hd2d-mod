@@ -1,0 +1,249 @@
+/**
+ * rpg/rpg-save-bridge.js — v0.4 RPG-03 雙模式正式進度單一權威結算橋接層
+ *
+ * 對應規格：MOD_PLAN.md §5 (RPG-03), §7.3 & ARCHITECTURE.md §4.3
+ * - 預設維持隔離「測試副本（sandbox）」模式；唯有明確啟用 liveSync 且本分頁持有活躍寫入鎖時才寫回正式角色
+ * - 寫回前自動透過 MOD_SNAPSHOTS 建立 IndexedDB 安全快照
+ * - 所有擊殺收益（經驗、金幣、掉落物）均以 killEventId 去重並走核心 gainItem / checkLevelUp / saveGame 單一管線
+ * - 結算與切換模式時同步推進 afk_ts_<slot>（window.__afk.stamp），徹底杜絕「RPG 玩完再補發一次離線收益」
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory(root);
+    } else {
+        root.MOD_SAVE_BRIDGE = factory(root);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+    'use strict';
+
+    function createSaveBridge(deps) {
+        deps = deps || {};
+        var runtime = deps.runtime !== undefined ? deps.runtime : root.MOD_RUNTIME;
+        var snapshots = deps.snapshots !== undefined ? deps.snapshots : root.MOD_SNAPSHOTS;
+        var getLivePlayer = deps.getLivePlayer || function () {
+            try { return (typeof player !== 'undefined' && player && player.cls) ? player : null; }
+            catch (e) { return null; }
+        };
+        var callGainItem = deps.gainItem || function (id, cnt, silent) {
+            try { if (typeof gainItem === 'function') return gainItem(id, cnt, silent); }
+            catch (e) {}
+            return false;
+        };
+        var callCheckLevelUp = deps.checkLevelUp || function () {
+            try { if (typeof checkLevelUp === 'function') return checkLevelUp(); }
+            catch (e) {}
+        };
+        var callSaveGame = deps.saveGame || function () {
+            try { if (typeof saveGame === 'function') return saveGame(); }
+            catch (e) {}
+            return false;
+        };
+        var callUpdateUI = deps.updateUI || function () {
+            try { if (typeof updateUI === 'function') return updateUI(); }
+            catch (e) {}
+        };
+        var callStampOffline = deps.stampOffline || function () {
+            try {
+                if (root.__afk && typeof root.__afk.stamp === 'function') {
+                    root.__afk.stamp();
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        };
+        var nowFn = deps.now || function () { return Date.now(); };
+
+        var bridgeState = {
+            liveSyncEnabled: false,
+            committedEvents: new Set(),
+            totalSyncedKills: 0,
+            totalSyncedGold: 0,
+            totalSyncedExp: 0,
+            totalSyncedDrops: 0,
+            lastFlushAt: 0,
+            dirty: false,
+            lastSnapshotId: null
+        };
+
+        function canWriteLive() {
+            if (!bridgeState.liveSyncEnabled) return { ok: false, reason: 'sandbox_mode' };
+            if (runtime) {
+                var st = runtime.getStatus();
+                if (!st.isWriter || !st.epochCurrent) return { ok: false, reason: 'not_active_writer' };
+                if (st.mode !== 'RPG') return { ok: false, reason: 'mode_not_rpg' };
+            }
+            var lp = getLivePlayer();
+            if (!lp || !lp.cls) return { ok: false, reason: 'no_loaded_character' };
+            if (lp.dead) return { ok: false, reason: 'live_player_dead' };
+            return { ok: true, player: lp };
+        }
+
+        /**
+         * 啟用雙模式正式進度互通（自動先建立 IndexedDB 保護快照）
+         */
+        async function enableLiveSync(opts) {
+            opts = opts || {};
+            var lp = getLivePlayer();
+            if (!lp || !lp.cls) {
+                return { ok: false, reason: 'no_loaded_character' };
+            }
+            if (runtime) {
+                var st = runtime.getStatus();
+                if (!st.isWriter || !st.epochCurrent) {
+                    return { ok: false, reason: 'not_active_writer' };
+                }
+            }
+            if (!opts.skipSnapshot && snapshots && typeof snapshots.createSnapshot === 'function') {
+                try {
+                    var snap = await snapshots.createSnapshot('進入 RPG 正式互通前自動備份');
+                    bridgeState.lastSnapshotId = snap && snap.id ? snap.id : null;
+                } catch (e) {
+                    // IndexedDB 不可用時記錄但不崩潰
+                    bridgeState.lastSnapshotId = null;
+                }
+            }
+            bridgeState.liveSyncEnabled = true;
+            callStampOffline();
+            return { ok: true, snapshotId: bridgeState.lastSnapshotId, roleName: lp.name || '未命名', roleLv: lp.lv || 1 };
+        }
+
+        function disableLiveSync() {
+            if (bridgeState.dirty) flushToDisk(true);
+            bridgeState.liveSyncEnabled = false;
+            return { ok: true };
+        }
+
+        /**
+         * 單一權威結算：把一筆已完成去重的 RPG 擊殺收益寫入正式角色
+         */
+        function commitKillEvent(ev) {
+            if (!ev || !ev.killEventId) return { ok: false, reason: 'missing_kill_event_id' };
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+
+            var eid = String(ev.killEventId);
+            if (bridgeState.committedEvents.has(eid)) {
+                return { ok: false, reason: 'already_committed' };
+            }
+            if (runtime && typeof runtime.claimEventOnce === 'function') {
+                // 若戰鬥引擎已先登記同 ID，改用 bridge 專屬命名空間再過一道 epoch 檢查
+                if (!runtime.claimEventOnce('bridge:' + eid)) {
+                    return { ok: false, reason: 'duplicate_runtime_bridge' };
+                }
+            }
+
+            var lp = gate.player;
+            var expGain = Math.max(0, Math.floor(Number(ev.exp) || 0));
+            var goldGain = Math.max(0, Math.floor(Number(ev.gold) || 0));
+            var drops = Array.isArray(ev.drops) ? ev.drops : [];
+
+            // 設定擊殺上下文（供 afk-ancdrop / afk-relicaffix 辨識為打怪掉落），finally 必清除
+            var prevLootCtx = typeof root._lootMobInfo !== 'undefined' ? root._lootMobInfo : undefined;
+            try {
+                if (typeof root !== 'undefined') {
+                    root._lootMobInfo = { name: ev.mobName || '', boss: !!ev.boss };
+                }
+                lp.exp = (Number(lp.exp) || 0) + expGain;
+                lp.gold = (Number(lp.gold) || 0) + goldGain;
+                callCheckLevelUp();
+
+                for (var i = 0; i < drops.length; i++) {
+                    var dr = drops[i];
+                    if (dr && dr.id && (Number(dr.count) || 1) > 0) {
+                        callGainItem(dr.id, Number(dr.count) || 1, true);
+                        bridgeState.totalSyncedDrops += (Number(dr.count) || 1);
+                    }
+                }
+            } finally {
+                if (typeof root !== 'undefined') {
+                    if (prevLootCtx === undefined) delete root._lootMobInfo;
+                    else root._lootMobInfo = prevLootCtx;
+                }
+            }
+
+            bridgeState.committedEvents.add(eid);
+            bridgeState.totalSyncedKills += 1;
+            bridgeState.totalSyncedExp += expGain;
+            bridgeState.totalSyncedGold += goldGain;
+            bridgeState.dirty = true;
+
+            // 同步推進離線錨點，防止切回/關頁補發雙重離線收益
+            callStampOffline();
+
+            // 稀有掉落或距上次落盤超過 15 秒即安全落盤
+            var hasRare = drops.some(function (d) { return d && (d.rarity === 'rare' || d.rarity === 'epic'); });
+            var now = nowFn();
+            if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
+                flushToDisk(false);
+            }
+
+            return {
+                ok: true,
+                killEventId: eid,
+                exp: expGain,
+                gold: goldGain,
+                drops: drops.length
+            };
+        }
+
+        function syncVitalsFromRpg(rpgPlayer) {
+            var gate = canWriteLive();
+            if (!gate.ok || !rpgPlayer) return false;
+            var lp = gate.player;
+            if (Number.isFinite(rpgPlayer.hp) && rpgPlayer.hp > 0) {
+                lp.hp = Math.min(lp.mhp || rpgPlayer.mhp, Math.max(1, Math.floor(rpgPlayer.hp)));
+            }
+            if (Number.isFinite(rpgPlayer.mp) && rpgPlayer.mp >= 0) {
+                lp.mp = Math.min(lp.mmp || rpgPlayer.mmp, Math.max(0, Math.floor(rpgPlayer.mp)));
+            }
+            bridgeState.dirty = true;
+            return true;
+        }
+
+        function flushToDisk(force) {
+            if (!bridgeState.liveSyncEnabled) return false;
+            if (!force && !bridgeState.dirty) return true;
+            if (runtime && !runtime.isEpochCurrent()) return false;
+            callStampOffline();
+            var saved = callSaveGame();
+            callUpdateUI();
+            if (saved) {
+                bridgeState.dirty = false;
+                bridgeState.lastFlushAt = nowFn();
+            }
+            return !!saved;
+        }
+
+        function syncBeforeExit(rpgPlayer) {
+            if (!bridgeState.liveSyncEnabled) return { ok: true, synced: false };
+            syncVitalsFromRpg(rpgPlayer);
+            var saved = flushToDisk(true);
+            return { ok: true, synced: true, saved: saved, stats: getStats() };
+        }
+
+        function getStats() {
+            return {
+                liveSyncEnabled: bridgeState.liveSyncEnabled,
+                totalSyncedKills: bridgeState.totalSyncedKills,
+                totalSyncedExp: bridgeState.totalSyncedExp,
+                totalSyncedGold: bridgeState.totalSyncedGold,
+                totalSyncedDrops: bridgeState.totalSyncedDrops,
+                dirty: bridgeState.dirty,
+                lastFlushAt: bridgeState.lastFlushAt,
+                lastSnapshotId: bridgeState.lastSnapshotId
+            };
+        }
+
+        return {
+            enableLiveSync: enableLiveSync,
+            disableLiveSync: disableLiveSync,
+            commitKillEvent: commitKillEvent,
+            syncVitalsFromRpg: syncVitalsFromRpg,
+            flushToDisk: flushToDisk,
+            syncBeforeExit: syncBeforeExit,
+            getStats: getStats
+        };
+    }
+
+    return { createSaveBridge: createSaveBridge };
+});

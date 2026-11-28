@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "packVersion": "v0.6-phase2-faithful-remaster-1",
+  "style": "lineage_1998_faithful_hd_remaster_2x",
+  "fallbackPolicy": "classic_asset_or_procedural_placeholder",
+  "assets": {
+    "tile_grass": {
+      "path": "assets/hd/tiles/grass_hd.webp",
+      "logicalSize": [
+        64,
+        32
+      ],
+      "physicalSize": [
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "procedural_diamond",
+      "originalReference": "assets/area/1920x1080/說話之島村莊.jpg",
+      "sha256": "ff3ad3406db6ae8a",
+      "source": "hd_remaster_tile_grass_1795827417318.jpg"
+    },
+    "tile_cobble": {
+      "path": "assets/hd/tiles/cobble_hd.webp",
+      "logicalSize": [
+        64,
+        32
+      ],
+      "physicalSize": [
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "procedural_diamond",
+      "originalReference": "assets/area/1920x1080/說話之島村莊.jpg",
+      "sha256": "dc09354c29abd2a8",
+      "source": "hd_remaster_tile_cobble_1795827417646.jpg"
+    },
+    "tile_water": {
+      "path": "assets/hd/tiles/water_hd.webp",
+      "logicalSize": [
+        64,
+        32
+      ],
+      "physicalSize": [
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "procedural_diamond",
+      "originalReference": "assets/area/1920x1080/說話之島周邊.jpg",
+      "sha256": "403746402a4f0291",
+      "source": "hd_remaster_tile_water_1795828770377.jpg"
+    },
+    "tile_dungeon_floor": {
+      "path": "assets/hd/tiles/dungeon_floor_hd.webp",
+      "logicalSize": [
+        64,
+        32
+      ],
+      "physicalSize": [
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "procedural_diamond",
+      "originalReference": "assets/area/1920x1080/說話之島地監1樓.jpg",
+      "sha256": "c1589210b66212f8",
+      "source": "hd_remaster_tile_dungeon_floor_1795828774663.jpg"
+    },
+    "prop_tree": {
+      "path": "assets/hd/tiles/oak_tree_hd.webp",
+      "logicalSize": [
+        112,
+        112
+      ],
+      "physicalSize": [
+        203,
+        224
+      ],
+      "anchor": [
+        0.5,
+        0.92
+      ],
+      "fallback": "tex_prop_tree",
+      "originalReference": "assets/area/1920x1080/說話之島村莊.jpg",
+      "sha256": "73f72cb74f9cbc01",
+      "source": "hd_remaster_prop_tree_1795827422274.jpg"
+    },
+    "prop_pillar": {
+      "path": "assets/hd/tiles/ruin_pillar_hd.webp",
+      "logicalSize": [
+        68,
+        92
+      ],
+      "physicalSize": [
+        97,
+        184
+      ],
+      "anchor": [
+        0.5,
+        0.89
+      ],
+      "fallback": "tex_prop_pillar",
+      "originalReference": "assets/area/1920x1080/說話之島周邊.jpg",
+      "sha256": "8cdc7e088e447acf",
+      "source": "hd_remaster_prop_pillar_1795827425558.jpg"
+    },
+    "prop_wall": {
+      "path": "assets/hd/tiles/stone_wall_hd.webp",
+      "logicalSize": [
+        68,
+        76
+      ],
+      "physicalSize": [
+        153,
+        152
+      ],
+      "anchor": [
+        0.5,
+        0.86
+      ],
+      "fallback": "tex_prop_wall",
+      "originalReference": "assets/area/1920x1080/說話之島地監1樓.jpg",
+      "sha256": "72b72f5a41c0f0e1",
+      "source": "hd_remaster_prop_wall_1795828772401.jpg"
+    },
+    "prop_dungeon_pillar": {
+      "path": "assets/hd/tiles/dungeon_pillar_hd.webp",
+      "logicalSize": [
+        80,
+        108
+      ],
+      "physicalSize": [
+        160,
+        216
+      ],
+      "anchor": [
+        0.5,
+        0.88
+      ],
+      "fallback": "tex_prop_dungeon_pillar",
+      "originalReference": "assets/area/1920x1080/說話之島地監1樓.jpg",
+      "sha256": "b74674837588563a",
+      "source": "hd_remaster_prop_dungeon_pillar_1795828773456.jpg"
+    },
+    "actor_royal": {
+      "path": "assets/hd/actors/royal_prince_hd.webp",
+      "animTier": "L1_multidir_atk",
+      "logicalSize": [
+        64,
+        84
+      ],
+      "physicalSize": [
+        53,
+        168
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/classanim/王子d4/sword1_idle_0.png",
+      "originalReference": "assets/classanim/王子d4/sword1_idle_0.png",
+      "sha256": "a46d82f2813a618c",
+      "source": "hd_remaster_royal_prince_1795827351015.jpg"
+    },
+    "actor_royal_ne": {
+      "path": "assets/hd/actors/royal_prince_ne_hd.webp",
+      "animTier": "L1_multidir_atk",
+      "logicalSize": [
+        76,
+        84
+      ],
+      "physicalSize": [
+        162,
+        168
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/classanim/王子/sword1_idle_0.png",
+      "originalReference": "assets/classanim/王子/sword1_idle_0.png",
+      "sha256": "83ad43ebcc72183a",
+      "source": "hd_remaster_royal_ne_idle_1795828693610.jpg"
+    },
+    "actor_royal_se_atk": {
+      "path": "assets/hd/actors/royal_prince_se_atk_hd.webp",
+      "animTier": "L1_multidir_atk",
+      "logicalSize": [
+        96,
+        92
+      ],
+      "physicalSize": [
+        134,
+        184
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/classanim/王子d4/sword1_attack_2.png",
+      "originalReference": "assets/classanim/王子d4/sword1_attack_2.png",
+      "sha256": "6a25db65aa2f24e4",
+      "source": "hd_remaster_royal_se_atk_1795828696838.jpg"
+    },
+    "actor_royal_ne_atk": {
+      "path": "assets/hd/actors/royal_prince_ne_atk_hd.webp",
+      "animTier": "L1_multidir_atk",
+      "logicalSize": [
+        104,
+        96
+      ],
+      "physicalSize": [
+        196,
+        192
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/classanim/王子/sword1_attack_2.png",
+      "originalReference": "assets/classanim/王子/sword1_attack_2.png",
+      "sha256": "a86f510bc82a01c4",
+      "source": "hd_remaster_royal_ne_atk_1795828845573.jpg"
+    },
+    "mob_妖魔": {
+      "path": "assets/hd/actors/orc_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        70,
+        74
+      ],
+      "physicalSize": [
+        155,
+        148
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/anim/妖魔/idle_0.png",
+      "originalReference": "assets/anim/妖魔/idle_0.png",
+      "sha256": "3cefadc819ffad6a",
+      "source": "hd_remaster_mob_orc_1795827352136.jpg"
+    },
+    "mob_妖魔弓箭手": {
+      "path": "assets/hd/actors/orc_archer_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        78,
+        75
+      ],
+      "physicalSize": [
+        158,
+        150
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/anim/妖魔弓箭手/idle_0.png",
+      "originalReference": "assets/anim/妖魔弓箭手/idle_0.png",
+      "sha256": "361512f1e54ac863",
+      "source": "hd_remaster_mob_orc_archer_1795827352253.jpg"
+    },
+    "mob_石頭高崙": {
+      "path": "assets/hd/actors/stone_golem_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        92,
+        96
+      ],
+      "physicalSize": [
+        182,
+        192
+      ],
+      "anchor": [
+        0.5,
+        0.92
+      ],
+      "fallback": "assets/anim/石頭高崙/idle_0.png",
+      "originalReference": "assets/anim/石頭高崙/idle_0.png",
+      "sha256": "8569717cbc00fd9f",
+      "source": "hd_remaster_mob_stone_golem_1795827353623.jpg"
+    },
+    "mob_骷髏": {
+      "path": "assets/hd/actors/skeleton_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        72,
+        78
+      ],
+      "physicalSize": [
+        133,
+        156
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/anim/骷髏/idle_0.png",
+      "originalReference": "assets/anim/骷髏/idle_0.png",
+      "sha256": "910990a27262461d",
+      "source": "hd_remaster_mob_skeleton_1795828698264.jpg"
+    },
+    "mob_骷髏弓箭手": {
+      "path": "assets/hd/actors/skel_archer_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        78,
+        78
+      ],
+      "physicalSize": [
+        131,
+        156
+      ],
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "fallback": "assets/anim/骷髏弓箭手/idle_0.png",
+      "originalReference": "assets/anim/骷髏弓箭手/idle_0.png",
+      "sha256": "df60792cecf826bd",
+      "source": "hd_remaster_mob_skel_archer_1795828771439.jpg"
+    },
+    "mob_夏洛伯": {
+      "path": "assets/hd/actors/spider_hd.webp",
+      "animTier": "L0_procedural",
+      "logicalSize": [
+        96,
+        70
+      ],
+      "physicalSize": [
+        217,
+        140
+      ],
+      "anchor": [
+        0.5,
+        0.88
+      ],
+      "fallback": "assets/anim/夏洛伯/idle_0.png",
+      "originalReference": "assets/anim/夏洛伯/idle_0.png",
+      "sha256": "5c29e8cb04b0a0f9",
+      "source": "hd_remaster_mob_spider_1795828703987.jpg"
+    },
+    "icon_act_attack": {
+      "path": "assets/hd/icons/act_attack_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/weapons/長劍.png",
+      "originalReference": "assets/icons/weapons/長劍.png",
+      "sha256": "81d701c6f22a1604",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_sk_lightarrow": {
+      "path": "assets/hd/icons/sk_lightarrow_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/skills/光箭.png",
+      "originalReference": "assets/icons/skills/光箭.png",
+      "sha256": "2065ad2e513b79db",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_sk_fireball": {
+      "path": "assets/hd/icons/sk_fireball_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/skills/燃燒的火球.png",
+      "originalReference": "assets/icons/skills/燃燒的火球.png",
+      "sha256": "f4bd07a5ac642a27",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_sk_heal1": {
+      "path": "assets/hd/icons/sk_heal1_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/skills/初級治癒術.png",
+      "originalReference": "assets/icons/skills/初級治癒術.png",
+      "sha256": "94eac987596d93ca",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_sk_royal_precise": {
+      "path": "assets/hd/icons/sk_royal_precise_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/skills/精準目標.png",
+      "originalReference": "assets/icons/skills/精準目標.png",
+      "sha256": "9d71fccfbc04ac34",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_item_red_pot": {
+      "path": "assets/hd/icons/item_red_pot_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/items/紅色藥水.png",
+      "originalReference": "assets/icons/items/紅色藥水.png",
+      "sha256": "196584cdd880b449",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_item_home_scroll": {
+      "path": "assets/hd/icons/item_home_scroll_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/items/瞬間移動卷軸.png",
+      "originalReference": "assets/icons/items/瞬間移動卷軸.png",
+      "sha256": "53ba211aeeb46017",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_act_auto": {
+      "path": "assets/hd/icons/act_auto_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/items/自我加速藥水.png",
+      "originalReference": "assets/icons/items/自我加速藥水.png",
+      "sha256": "fbe459cc5ff46d29",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_wpn_orc_dagger": {
+      "path": "assets/hd/icons/wpn_orc_dagger_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/weapons/歐西斯匕首.png",
+      "originalReference": "assets/icons/weapons/歐西斯匕首.png",
+      "sha256": "ce1a95691759a357",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    },
+    "icon_item_gold_coin": {
+      "path": "assets/hd/icons/item_gold_coin_hd.webp",
+      "logicalSize": [
+        40,
+        40
+      ],
+      "physicalSize": [
+        64,
+        64
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "fallback": "assets/icons/items/金幣.png",
+      "originalReference": "assets/icons/items/金幣.png",
+      "sha256": "af7ce3e14d824795",
+      "source": "hd_remaster_icons_grid_1795827426227.jpg"
+    }
+  }
+}

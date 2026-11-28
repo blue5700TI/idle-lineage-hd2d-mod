@@ -1,0 +1,154 @@
+/**
+ * mod/mod-bootstrap.js — 私人雙模式 RPG 擴充層啟動入口
+ *
+ * - 遵守 AFK_TOGGLES 開關逃生門契約（可一鍵關閉回純原版放置）
+ * - 初始化單一寫入鎖與安全守衛
+ * - 提供精簡的浮動入口列：「⚔️ 2D 斜角 RPG」、「💾 快照保險箱」、「📊 儲存診斷」
+ */
+(function (root) {
+    'use strict';
+
+    // 註冊至既有 AFK_TOGGLES 面板（群組：私人魔改）
+    if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.register === 'function') {
+        root.AFK_TOGGLES.register({
+            id: 'mod_private_hub',
+            name: '私人雙模式 RPG 與安全工具列',
+            desc: '顯示 2D 斜角 RPG 原型入口、IndexedDB 快照保險箱與效能診斷面板',
+            group: '遊戲玩法',
+            def: true
+        });
+    }
+
+    if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_private_hub')) {
+        return;
+    }
+
+    // 初始化單一寫入者鎖與雙模式守衛
+    if (root.MOD_RUNTIME) {
+        root.MOD_RUNTIME.installBrowserGuards();
+        root.MOD_RUNTIME.acquireWriterLock().catch(function () {});
+    }
+
+    function openVaultModal() {
+        var existing = document.getElementById('mod-vault-modal');
+        if (existing) existing.remove();
+
+        var ov = document.createElement('div');
+        ov.id = 'mod-vault-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:180000;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;';
+        ov.innerHTML = [
+            '<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;width:min(680px,96vw);max-height:85vh;display:flex;flex-direction:column;color:#e2e8f0;box-shadow:0 16px 40px rgba(0,0,0,0.7)">',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
+            '    <strong style="font-size:15px;color:#38bdf8">💾 MOD-01 快照保險箱 & MOD-02 診斷</strong>',
+            '    <button id="mod-vault-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer">關閉</button>',
+            '  </div>',
+            '  <div style="padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #1e293b">',
+            '    <button id="mod-snap-now" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600">+ 建立新快照</button>',
+            '    <button id="mod-snap-pin" style="background:#0f766e;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600">📌 建立永久鎖定快照</button>',
+            '    <button id="mod-diag-refresh" style="background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 12px;cursor:pointer">📊 重新量測儲存</button>',
+            '  </div>',
+            '  <div id="mod-vault-status" style="padding:8px 16px;font-size:12px;color:#93c5fd;background:#0b1220"></div>',
+            '  <div id="mod-vault-body" style="padding:12px 16px;overflow:auto;flex:1;font-size:12px">載入中...</div>',
+            '</div>'
+        ].join('');
+
+        document.body.appendChild(ov);
+        var statusEl = ov.querySelector('#mod-vault-status');
+        var bodyEl = ov.querySelector('#mod-vault-body');
+
+        async function render() {
+            var diag = root.MOD_DIAG ? root.MOD_DIAG.collectReport() : null;
+            var rt = diag && diag.runtime;
+            var st = diag && diag.storage;
+            statusEl.textContent = [
+                '模式: ' + (rt ? rt.mode : '?'),
+                '寫入權: ' + (rt && rt.isWriter ? '活躍寫入者 (Epoch ' + rt.writeEpoch + ')' : '唯讀'),
+                'localStorage: ' + (st ? st.storedMB + ' MB (解壓估 ' + st.uncompressedMB + ' MB / ' + st.totalKeys + ' keys / 血盟NPC ' + st.clanNpcCount + ' 筆)' : 'N/A')
+            ].join(' ｜ ');
+
+            if (!root.MOD_SNAPSHOTS) {
+                bodyEl.textContent = 'MOD_SNAPSHOTS 未載入';
+                return;
+            }
+            try {
+                var list = await root.MOD_SNAPSHOTS.listSnapshots();
+                if (!list.length) {
+                    bodyEl.innerHTML = '<div style="color:#94a3b8;padding:12px 0">尚無快照，點上方按鈕即可建立第一份獨立 IndexedDB 快照。</div>';
+                    return;
+                }
+                bodyEl.innerHTML = list.map(function (s) {
+                    var t = new Date(s.createdAt).toLocaleString();
+                    return [
+                        '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #1e293b;border-radius:8px;margin-bottom:6px;background:#0b1220">',
+                        '  <div>',
+                        '    <div><strong>' + (s.locked ? '📌 ' : '') + s.label + '</strong> <span style="color:#94a3b8">[' + s.mode + ']</span></div>',
+                        '    <div style="color:#94a3b8;font-size:11px">' + t + '｜' + s.roleName + (s.roleLv ? ' Lv.' + s.roleLv : '') + '｜' + s.keyCount + ' keys｜' + (s.sizeBytes / 1024).toFixed(1) + ' KB｜#' + s.checksum + '</div>',
+                        '  </div>',
+                        '  <div style="display:flex;gap:6px">',
+                        '    <button data-act="restore" data-id="' + s.id + '" style="background:#b45309;color:#fff;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-size:11px">還原</button>',
+                        '    <button data-act="del" data-id="' + s.id + '" style="background:#334155;color:#f87171;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-size:11px">刪除</button>',
+                        '  </div>',
+                        '</div>'
+                    ].join('');
+                }).join('');
+            } catch (err) {
+                bodyEl.innerHTML = '<div style="color:#fca5a5">IndexedDB 無法存取：' + String(err && err.message || err) + '</div>';
+            }
+        }
+
+        ov.querySelector('#mod-vault-close').addEventListener('click', function () { ov.remove(); });
+        ov.querySelector('#mod-snap-now').addEventListener('click', async function () {
+            await root.MOD_SNAPSHOTS.createSnapshot('手動快照');
+            await render();
+        });
+        ov.querySelector('#mod-snap-pin').addEventListener('click', async function () {
+            await root.MOD_SNAPSHOTS.createSnapshot('重要里程碑備份', { locked: true });
+            await render();
+        });
+        ov.querySelector('#mod-diag-refresh').addEventListener('click', render);
+        bodyEl.addEventListener('click', async function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-act]') : null;
+            if (!btn) return;
+            var id = btn.getAttribute('data-id');
+            var act = btn.getAttribute('data-act');
+            if (act === 'del') {
+                await root.MOD_SNAPSHOTS.deleteSnapshot(id);
+                await render();
+            } else if (act === 'restore') {
+                var ok = typeof confirm === 'function' ? confirm('還原此快照前會自動備份目前進度，並重新整理頁面。確定還原？') : true;
+                if (!ok) return;
+                var res = await root.MOD_SNAPSHOTS.restoreSnapshot(id);
+                if (res && res.ok) location.reload();
+                else statusEl.textContent = '還原失敗：' + (res && res.reason);
+            }
+        });
+        render();
+    }
+
+    function injectFloatingBar() {
+        if (document.getElementById('mod-private-bar')) return;
+        var bar = document.createElement('div');
+        bar.id = 'mod-private-bar';
+        bar.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:120000;display:flex;gap:6px;align-items:center;font-family:system-ui,-apple-system,sans-serif;';
+        bar.innerHTML = [
+            '<button id="mod-btn-open-rpg" style="background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:6px 11px;cursor:pointer;font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,0.45)">⚔️ 2D 斜角 RPG</button>',
+            '<button id="mod-btn-open-vault" style="background:rgba(15,23,42,0.92);color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,0.45)">💾 快照/診斷</button>'
+        ].join('');
+        document.body.appendChild(bar);
+
+        bar.querySelector('#mod-btn-open-rpg').addEventListener('click', function () {
+            if (root.MOD_RPG) root.MOD_RPG.open();
+        });
+        bar.querySelector('#mod-btn-open-vault').addEventListener('click', openVaultModal);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectFloatingBar);
+    } else {
+        injectFloatingBar();
+    }
+
+    root.MOD_PRIVATE_HUB = {
+        openVaultModal: openVaultModal
+    };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
