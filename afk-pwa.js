@@ -149,10 +149,15 @@
     });
   }
   // 每次載入把最新 assets-manifest 送給 SW reconcile:只清掉 sha 對不上的舊圖(作者換一張只清那一張,
-  //   下次用到才 on-demand 抓新版),不下載整包。
+  //   下次用到才 on-demand 抓新版),不下載整包；同一分頁階段內已對帳過則略過，免重複抓取 2MB JSON。
   function reconcileImages() {
     whenController(function (ctrl) {
+      var sKey = 'afk_sw_reconciled_' + (ctrl.scriptURL || 'sw');
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(sKey) === '1') return;
+      } catch (e) {}
       withJson('assets-manifest.json', function (manifest) {
+        try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(sKey, '1'); } catch (e) {}
         ctrl.postMessage({ type: 'reconcile-images', manifest: manifest });
       });
     });
@@ -180,16 +185,20 @@
     });
   }
 
-  // ----- SW 觀察:nudge 重抓 sw.js 比對 + 圖桶對帳(更新接管交給瀏覽器,本檔不主導)-----------
+  // ----- SW 觀察:nudge 重抓 sw.js 比對 + 延遲低優先圖桶對帳(避免開場瞬間抓 2MB manifest 搶頻寬)-----------
   function watchUpdates() {
     navigator.serviceWorker.ready.then(function (r) {
       reg = r;
-      // 載入時 nudge 瀏覽器重抓 sw.js 比對。更新接管走瀏覽器標準流程即可(導覽已 network-first,
-      //   使用者看到的程式碼本來就一律最新,不需頁面端 skip-waiting/強制 reload)。
       reg.update().catch(function () {});
-      reconcileImages();   // 每次載入:清掉作者換過的舊圖(下次用到才 on-demand 抓新版)
-      reconcileAnim();     // 同上,但針對怪物動畫幀(逐「怪」對帳,見 reconcileAnim)
-      reconcileCode();     // 程式桶:清掉換版後殘留的舊 ?v= js/css(桶名固定不倒桶,見 sw.js reconcileCode)
+      setTimeout(reconcileCode, 1500);     // 程式桶對帳：延遲 1.5s 錯開開機尖峰
+      setTimeout(function () {
+        var runHeavy = function () {
+          reconcileImages();               // 延遲 8s 再於背景對帳 2MB manifest
+          reconcileAnim();
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(runHeavy, { timeout: 5000 });
+        else runHeavy();
+      }, 8000);
     }).catch(function () {});
   }
 

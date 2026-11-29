@@ -168,6 +168,24 @@
         injectFloatingBar();
     }
 
+    // 頁面完全載入後延遲背景預熱 Phaser，縮短玩家點擊進入 2D 斜角 RPG 的等待時間
+    function scheduleRpgWarmup() {
+        setTimeout(function () {
+            var runWarmup = function () {
+                if (root.MOD_RPG && typeof root.MOD_RPG.warmup === 'function') {
+                    root.MOD_RPG.warmup().catch(function () {});
+                }
+            };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(runWarmup, { timeout: 2500 });
+            else runWarmup();
+        }, 900);
+    }
+    if (document.readyState === 'complete') {
+        scheduleRpgWarmup();
+    } else {
+        window.addEventListener('load', scheduleRpgWarmup, { once: true });
+    }
+
     root.MOD_PRIVATE_HUB = {
         openVaultModal: openVaultModal
     };

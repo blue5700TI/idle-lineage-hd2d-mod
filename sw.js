@@ -29,11 +29,21 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-8ae3cbb58472';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1129-1230'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-8152b1bdc117';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1129-1353'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
+
+// 快取 Cache 實例單例與舊制桶偵測旗標，避免每張圖重複 caches.open() / caches.keys() 阻塞 I/O
+let _codeCacheP = null;
+let _imgCacheP = null;
+let _hasLegacyBuckets = true;
+function openNamedCache(name) {
+  if (name === CODE_CACHE) return _codeCacheP || (_codeCacheP = caches.open(CODE_CACHE).catch((e) => { _codeCacheP = null; throw e; }));
+  if (name === IMG_CACHE) return _imgCacheP || (_imgCacheP = caches.open(IMG_CACHE).catch((e) => { _imgCacheP = null; throw e; }));
+  return caches.open(name);
+}
 
 // 圖桶內一個合成 entry,存「path → 已快取版本的 git blob sha」對照表,供逐張對帳判斷哪張該重抓。
 const IMG_HASH_KEY = '/__afk-img-hashes__';
@@ -96,7 +106,7 @@ async function reconcileCode(keep) {
   for (const u of keep) {
     try { const x = new URL(u, self.location.href); keepSet.add(x.pathname + x.search); } catch (err) { /* 壞 URL 略過 */ }
   }
-  const cache = await caches.open(CODE_CACHE);
+  const cache = await openNamedCache(CODE_CACHE);
   for (const req of await cache.keys()) {
     let u; try { u = new URL(req.url); } catch (err) { continue; }
     if (u.origin !== self.location.origin) continue;
@@ -108,6 +118,7 @@ async function reconcileCode(keep) {
   for (const k of await caches.keys()) {
     if (/^code-/.test(k) && k !== CODE_CACHE) await caches.delete(k);
   }
+  _hasLegacyBuckets = false;
   // 無版號 entry(manifest.webmanifest / PWA 圖示,URL 沒帶 ?v=)的刷新:桶名固定後沒有「整桶倒掉」
   //   兜底了,靠「CODE_VERSION 變了(=有發版)才清掉這幾個、下次用到重抓」,與舊行為等價但只刷這幾 KB。
   const VER_KEY = '/__afk-code-version__';
@@ -157,11 +168,13 @@ async function writeImgHashes(cache, map) {
 //   - 內容對不上(作者換過該圖)→ 清掉舊圖,下次 on-demand 用到才抓新版。
 async function reconcileImages(manifest, client) {
   const entries = manifestEntries(manifest);
-  const cache = await caches.open(IMG_CACHE);
+  const cache = await openNamedCache(IMG_CACHE);
   const hashes = await readImgHashes(cache);
   const manifestPaths = new Set(entries.map((en) => en.path));
   let evicted = 0;
+  let processed = 0;
   for (const en of entries) {
+    if (++processed % 250 === 0) await new Promise((r) => setTimeout(r, 0));
     if (!en.sha) continue;                          // manifest 沒帶 sha 無從比對
     if (hashes[en.path] === en.sha) continue;       // 記錄相符 → 最新
     const cached = await cache.match(en.path);
@@ -260,21 +273,24 @@ async function reconcileAnim(folders, client) {
 //   不能進 Cache(cache.put 對 206 會 reject:Partial response unsupported)→ 必須排除,否則丟出未捕捉的 rejection。
 //   put 一律掛 .catch:任何寫入失敗(配額滿/極端 race)都不該變成頁面端看到的錯誤、也不該影響回傳 res。
 async function cacheFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
+  const cache = await openNamedCache(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
   // 程式桶 miss → 先翻「舊制 code-<hash> 桶」(桶名綁版本的舊設計)懶搬家:同 URL 的檔內容必同
   //   (?v= 就是內容 sha),搬進固定桶直接回用,免重新下載。舊桶由 reconcileCode 在頁面載完後收尾刪除,
-  //   刪完後這段只多一次 caches.keys()(比對不到 code- 舊桶,零額外 IO)。
-  if (cacheName === CODE_CACHE) {
+  //   刪完或確定無舊桶後跳過 caches.keys()，避免每次讀取都掃描全快取桶。
+  if (cacheName === CODE_CACHE && _hasLegacyBuckets) {
+    let foundLegacy = false;
     for (const k of await caches.keys()) {
       if (k === CODE_CACHE || !/^code-/.test(k)) continue;
+      foundLegacy = true;
       const legacy = await (await caches.open(k)).match(req);
       if (legacy) {
         cache.put(req, legacy.clone()).catch(() => {});
         return legacy;
       }
     }
+    if (!foundLegacy) _hasLegacyBuckets = false;
   }
   try {
     const res = await fetch(req);

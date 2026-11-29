@@ -54,9 +54,9 @@
 
         <div id="load-select-panel" class="hidden" aria-label="角色選擇">
           <div id="load-art-stage">
-            <img id="load-select-bg" src="public/assets/login/load.png" alt="角色選擇背景" draggable="false">
+            <img id="load-select-bg" src="public/assets/login/load.png" alt="角色選擇背景" draggable="false" loading="lazy" decoding="async">
             <div id="load-slot-grid" aria-label="存檔角色"></div>
-            <img id="load-select-overlay" src="public/assets/login/load1.png" alt="" aria-hidden="true" draggable="false">
+            <img id="load-select-overlay" src="public/assets/login/load1.png" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async">
             <div id="load-page-tabs" aria-label="存檔頁切換">
                 <button onclick="loadSetPage(1)" id="load-page-1" type="button" aria-label="存檔 1 到 4"></button>
                 <button onclick="loadSetPage(2)" id="load-page-2" type="button" aria-label="存檔 5 到 8"></button>
@@ -89,7 +89,7 @@
         </div>
 
                 <div id="creation-panel" class="hidden" aria-label="創建角色">
-            <img id="creation-bg-image" src="public/assets/login/824.png" alt="創角背景" draggable="false">
+            <img id="creation-bg-image" src="public/assets/login/824.png" alt="創角背景" draggable="false" loading="lazy" decoding="async">
 
             <section id="creation-class-desc-frame" aria-live="polite">
                 <h2 id="creation-class-title">王子</h2>
@@ -97,17 +97,17 @@
             </section>
 
             <div id="creation-avatar-stage" aria-hidden="true">
-                <img id="class-preview-img" src="assets/start/prince/714.png" alt="職業預覽" draggable="false">
+                <img id="class-preview-img" src="assets/start/prince/714.png" alt="職業預覽" draggable="false" loading="lazy" decoding="async">
             </div>
             <nav id="creation-class-list" aria-label="職業選擇">
-                <button onclick="selectClassBase('royal')" id="btn-class-base-royal" class="creation-class-btn class-left class-pos-1" type="button" title="王族"><img src="assets/logo/王族logo.png" alt="王族"></button>
-                <button onclick="selectClassBase('knight')" id="btn-class-base-knight" class="creation-class-btn class-left class-pos-2" type="button" title="騎士"><img src="assets/logo/騎士logo.png" alt="騎士"></button>
-                <button onclick="selectClassBase('mage')" id="btn-class-base-mage" class="creation-class-btn class-left class-pos-3" type="button" title="法師"><img src="assets/logo/法師logo.png" alt="法師"></button>
-                <button onclick="selectClassBase('elf')" id="btn-class-base-elf" class="creation-class-btn class-left class-pos-4" type="button" title="妖精"><img src="assets/logo/妖精logo.png" alt="妖精"></button>
-                <button onclick="selectClassBase('dark')" id="btn-class-base-dark" class="creation-class-btn class-right class-pos-1" type="button" title="黑暗妖精"><img src="assets/logo/黑暗妖精logo.png" alt="黑暗妖精"></button>
-                <button onclick="selectClassBase('illusionist')" id="btn-class-base-illusionist" class="creation-class-btn class-right class-pos-2" type="button" title="幻術士"><img src="assets/logo/幻術士logo.png" alt="幻術士"></button>
-                <button onclick="selectClassBase('Dknight')" id="btn-class-base-Dknight" class="creation-class-btn class-right class-pos-3" type="button" title="龍騎士"><img src="assets/logo/龍騎士logo.png" alt="龍騎士"></button>
-                <button onclick="selectClassBase('warrior')" id="btn-class-base-warrior" class="creation-class-btn class-right class-pos-4" type="button" title="戰士"><img src="assets/logo/戰士logo.png" alt="戰士"></button>
+                <button onclick="selectClassBase('royal')" id="btn-class-base-royal" class="creation-class-btn class-left class-pos-1" type="button" title="王族"><img src="assets/logo/王族logo.png" alt="王族" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('knight')" id="btn-class-base-knight" class="creation-class-btn class-left class-pos-2" type="button" title="騎士"><img src="assets/logo/騎士logo.png" alt="騎士" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('mage')" id="btn-class-base-mage" class="creation-class-btn class-left class-pos-3" type="button" title="法師"><img src="assets/logo/法師logo.png" alt="法師" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('elf')" id="btn-class-base-elf" class="creation-class-btn class-left class-pos-4" type="button" title="妖精"><img src="assets/logo/妖精logo.png" alt="妖精" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('dark')" id="btn-class-base-dark" class="creation-class-btn class-right class-pos-1" type="button" title="黑暗妖精"><img src="assets/logo/黑暗妖精logo.png" alt="黑暗妖精" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('illusionist')" id="btn-class-base-illusionist" class="creation-class-btn class-right class-pos-2" type="button" title="幻術士"><img src="assets/logo/幻術士logo.png" alt="幻術士" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('Dknight')" id="btn-class-base-Dknight" class="creation-class-btn class-right class-pos-3" type="button" title="龍騎士"><img src="assets/logo/龍騎士logo.png" alt="龍騎士" loading="lazy" decoding="async"></button>
+                <button onclick="selectClassBase('warrior')" id="btn-class-base-warrior" class="creation-class-btn class-right class-pos-4" type="button" title="戰士"><img src="assets/logo/戰士logo.png" alt="戰士" loading="lazy" decoding="async"></button>
             </nav>
 
             <div id="creation-gender-panel" aria-label="性別選擇">
@@ -711,7 +711,7 @@
     <!-- 迷你遊戲（我方自製） -->
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
-    <script src="afk-pwa.js?v=ea69bd3a19"></script>
+    <script src="afk-pwa.js?v=845ed2106c"></script>
     <script src="afk-sw.js?v=0c1440decf"></script>
     <script src="afk-syncinfo.js?v=598e4b40ae"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
@@ -726,8 +726,8 @@
     <script src="rpg/rpg-combat.js?v=4f23c84656"></script>
     <script src="rpg/rpg-save-bridge.js?v=5cc0abb9ec"></script>
     <script src="rpg/dev-console.js?v=5934ec9890"></script>
-    <script src="rpg/rpg-scene.js?v=b2204bdcfc"></script>
-    <script src="mod/mod-bootstrap.js?v=c97e66225c"></script>
+    <script src="rpg/rpg-scene.js?v=0950a043ad"></script>
+    <script src="mod/mod-bootstrap.js?v=ef5d6bd199"></script>
     <!-- ═══════════ 私人雙模式 RPG 擴充層 END ═══════════ -->
 </body>
 </html>

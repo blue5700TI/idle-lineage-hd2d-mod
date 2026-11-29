@@ -194,11 +194,12 @@
     // 具備完整正面 (SW d6) 逐幀素材（含 _w 發光武器層）之經典鎧甲變身
     var MORPH_FRONT_SW_DEFS = {
         '死亡騎士': { folder: '死亡騎士', idle: 6, atk: 6, skill: 5, hurt: 2, hasWeapon: true, hasSkillWeapon: true },
+        '真死亡騎士 冥皇丹特斯': { folder: '真‧死亡騎士 冥皇丹特斯', idle: 6, atk: 6, skill: 7, hurt: 2, hasWeapon: false, hasSkillWeapon: false },
         '黑騎士': { folder: '黑騎士', idle: 4, atk: 5, skill: 0, hurt: 2, hasWeapon: false, hasSkillWeapon: false }
     };
     function resolveMorphDirSpec(morphName, dir8, lastRight) {
         var d = ((dir8 | 0) % 8 + 8) % 8;
-        if (MORPH_FRONT_SW_DEFS[morphName]) {
+        if (MORPH_FRONT_SW_DEFS[morphName] || morphName === '烈焰的死亡騎士') {
             if (d === 0) return { sfx: '2', flipX: false };
             if (d === 1) return { sfx: 'F', flipX: false };
             if (d === 2) return { sfx: '', flipX: false };
@@ -381,7 +382,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.1.0 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.2.0 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -431,6 +432,21 @@
             '</div>'
         ].join('');
         host.appendChild(hudLayer);
+
+        var bootLoaderEl = document.createElement('div');
+        bootLoaderEl.id = 'rpg-boot-loader';
+        bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(7,11,20,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f8fafc;transition:opacity .18s;pointer-events:auto;';
+        bootLoaderEl.innerHTML = [
+            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">⚔️ 正在展開說話之島…</div>',
+            '<div style="width:240px;height:10px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden">',
+            '  <div id="rpg-boot-bar" style="width:6%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8,#facc15);transition:width .08s linear"></div>',
+            '</div>',
+            '<div id="rpg-boot-pct" style="font-size:12px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">0%</div>'
+        ].join('');
+        host.appendChild(bootLoaderEl);
+        var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
+        var bootPctEl = bootLoaderEl.querySelector('#rpg-boot-pct');
+
         document.body.appendChild(host);
 
         var mapTitleEl = hudLayer.querySelector('#rpg-map-title');
@@ -1012,40 +1028,47 @@
                 PhaserLib.Scene.call(this, { key: 'IsoCombatScene' });
             },
             preload: function () {
+                var selfScene = this;
+                this.load.maxParallelDownloads = 32;
                 this.load.on('loaderror', function () { /* missing assets seamlessly fall back */ });
-                this._loadedAppearances = new Set();
-                this._loaded8DirSets = new Set();
-                this._loadedClassSkills = new Set();
-
-                // 1. 依目前角色職業/武器/變身載入原版逐幀精靈（支援全 16 職業、真夏納與 8 方向手繪走路變身）
-                this.queueAppearanceAssets(ui.appearance);
-
-                // 2. 經典怪物原版逐幀素材（優先使用原版 8 方向手繪 walk/idle/attack/hurt/death；單向怪載入完整幀數）
-                ['妖魔', '妖魔弓箭手', '石頭高崙', '骷髏', '骷髏弓箭手', '夏洛伯'].forEach(function (mName) {
-                    var def8 = ANIM_8DIR_DEFS[mName];
-                    if (def8) {
-                        this.load8DirAnimSet(def8.folder, def8);
+                this.load.on('progress', function (p) {
+                    if (!ui.ready && bootLoaderEl && bootLoaderEl.parentNode) {
+                        var pct = Math.max(6, Math.min(99, Math.round((p || 0) * 100)));
+                        if (bootBarEl) bootBarEl.style.width = pct + '%';
+                        if (bootPctEl) bootPctEl.textContent = pct + '%';
                     }
-                    var sDef = MOB_SINGLE_DIR_DEFS[mName];
-                    if (sDef) {
-                        var mb = 'assets/anim/' + encodeURIComponent(mName) + '/';
-                        for (var mi = 0; mi < sDef.idle; mi++) this.load.image('mob_' + mName + '_idle_' + mi, mb + 'idle_' + mi + '.png');
-                        for (var ma = 0; ma < sDef.atk; ma++) this.load.image('mob_' + mName + '_atk_' + ma, mb + 'attack_' + ma + '.png');
-                        this.load.image('mob_' + mName + '_hurt_0', mb + 'hurt_0.png');
-                        for (var md = 0; md < sDef.death; md++) this.load.image('mob_' + mName + '_death_' + md, mb + 'death_' + md + '.png');
+                });
+                this.load.on('complete', function () {
+                    if (selfScene._needReloadStart) {
+                        selfScene._needReloadStart = false;
+                        if (selfScene.load && !selfScene.load.isLoading()) {
+                            selfScene.load.start();
+                        }
                     }
-                }, this);
+                    if (ui.ready && selfScene.refreshLoadedTextures) {
+                        selfScene.refreshLoadedTextures();
+                    }
+                });
 
-                // 3. 原版天堂 1998 逐幀魔法特效與 8 方向實體箭矢（assets/fx/）
-                for (var fl = 0; fl < 4; fl++) this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png');
-                for (var ff = 0; ff < 5; ff++) this.load.image('fx_fireball_' + ff, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/171-0_' + ff + '.png');
-                for (var fh = 0; fh < 6; fh++) this.load.image('fx_fireball_hit_' + fh, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/1669-1_' + fh + '.png');
-                for (var fhe = 0; fhe < 11; fhe++) this.load.image('fx_heal_' + fhe, 'assets/fx/' + encodeURIComponent('初級治癒術') + '/744-0_' + (fhe * 2) + '.png');
-                for (var fp = 0; fp < 11; fp++) this.load.image('fx_precise_' + fp, 'assets/fx/' + encodeURIComponent('精準目標') + '/1765-0_' + (fp * 3) + '.png');
-                for (var ft = 0; ft < 7; ft++) this.load.image('fx_teleport_' + ft, 'assets/fx/' + encodeURIComponent('傳送術') + '/169-0_' + ft + '.png');
-                for (var ar = 0; ar < 8; ar++) this.load.image('fx_arrow_' + ar, 'assets/fx/' + encodeURIComponent('箭矢') + '/arrow_d' + ar + '.png');
+                this._loaded8DirCore = new Set();
+                this._loaded8DirFull = new Set();
+                this._loadedClassCore = new Set();
+                this._loadedClassFull = new Set();
+                this._loadedMorphCore = new Set();
+                this._loadedMorphFull = new Set();
+                this._loadedSingleMobCore = new Set();
+                this._loadedSingleMobFull = new Set();
+                this._fxQueued = false;
+                this._hdActorsQueued = false;
+                this._needReloadStart = false;
 
-                // 4. 原版畫風忠實高清化場景與選用全 HD 角色/怪物套件（assets/hd/）
+                // 1. 首屏僅載入當前外觀最小必要動畫（剩餘攻擊／施法／受擊於首幀進場後背景補齊）
+                this.queueAppearanceAssets(ui.appearance, { criticalOnly: true });
+
+                // 2. 僅載入「當前地圖實際會出現的怪物」待機／移動最小幀（切換地圖時再按需串流補齊）
+                this.queueMapMonsters(mapData, { criticalOnly: true });
+
+                // 3. 高畫質環境地磚／物件（8 張輕量 WebP，保證一進場地面／樹石完整呈現）
                 this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
                 this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
                 this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
@@ -1055,29 +1078,115 @@
                 this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
                 this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
 
+                // 全 HD 角色與怪物套件只在全 HD 模式才載入（HD-2D 原味預設免等此 10 張圖）
+                if (ui.quality === 'hd') {
+                    this.queueHdActorAssets();
+                }
+            },
+
+            _kickLoader: function () {
+                if (!this.load) return;
+                if (this.load.isLoading()) {
+                    this._needReloadStart = true;
+                } else if (this.load.list && this.load.list.size > 0) {
+                    this.load.start();
+                }
+            },
+
+            queueSpellFxAssets: function () {
+                if (this._fxQueued) return 0;
+                this._fxQueued = true;
+                for (var fl = 0; fl < 4; fl++) this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png');
+                for (var ff = 0; ff < 5; ff++) this.load.image('fx_fireball_' + ff, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/171-0_' + ff + '.png');
+                for (var fh = 0; fh < 6; fh++) this.load.image('fx_fireball_hit_' + fh, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/1669-1_' + fh + '.png');
+                for (var fhe = 0; fhe < 11; fhe++) this.load.image('fx_heal_' + fhe, 'assets/fx/' + encodeURIComponent('初級治癒術') + '/744-0_' + (fhe * 2) + '.png');
+                for (var fp = 0; fp < 11; fp++) this.load.image('fx_precise_' + fp, 'assets/fx/' + encodeURIComponent('精準目標') + '/1765-0_' + (fp * 3) + '.png');
+                for (var ft = 0; ft < 7; ft++) this.load.image('fx_teleport_' + ft, 'assets/fx/' + encodeURIComponent('傳送術') + '/169-0_' + ft + '.png');
+                for (var ar = 0; ar < 8; ar++) this.load.image('fx_arrow_' + ar, 'assets/fx/' + encodeURIComponent('箭矢') + '/arrow_d' + ar + '.png');
+                return 52;
+            },
+
+            queueHdActorAssets: function () {
+                if (this._hdActorsQueued) return 0;
+                this._hdActorsQueued = true;
                 this.load.image('hd_actor_royal', 'assets/hd/actors/royal_prince_hd.webp');
                 this.load.image('hd_actor_royal_ne', 'assets/hd/actors/royal_prince_ne_hd.webp');
                 this.load.image('hd_actor_royal_se_atk', 'assets/hd/actors/royal_prince_se_atk_hd.webp');
                 this.load.image('hd_actor_royal_ne_atk', 'assets/hd/actors/royal_prince_ne_atk_hd.webp');
-
                 this.load.image('hd_mob_妖魔', 'assets/hd/actors/orc_hd.webp');
                 this.load.image('hd_mob_妖魔弓箭手', 'assets/hd/actors/orc_archer_hd.webp');
                 this.load.image('hd_mob_石頭高崙', 'assets/hd/actors/stone_golem_hd.webp');
                 this.load.image('hd_mob_骷髏', 'assets/hd/actors/skeleton_hd.webp');
                 this.load.image('hd_mob_骷髏弓箭手', 'assets/hd/actors/skel_archer_hd.webp');
                 this.load.image('hd_mob_夏洛伯', 'assets/hd/actors/spider_hd.webp');
+                return 10;
             },
 
-            load8DirAnimSet: function (folderName, spec) {
-                if (!this._loaded8DirSets) this._loaded8DirSets = new Set();
-                if (!folderName || !spec || this._loaded8DirSets.has(folderName)) return 0;
-                this._loaded8DirSets.add(folderName);
+            queueMapMonsters: function (targetMap, opts) {
+                var criticalOnly = !!(opts && opts.criticalOnly);
+                if (!this._loadedSingleMobCore) this._loadedSingleMobCore = new Set();
+                if (!this._loadedSingleMobFull) this._loadedSingleMobFull = new Set();
+                var nameSet = new Set();
+                if (engine && engine.state && Array.isArray(engine.state.mobs)) {
+                    for (var mi = 0; mi < engine.state.mobs.length; mi++) {
+                        if (engine.state.mobs[mi] && engine.state.mobs[mi].name) nameSet.add(engine.state.mobs[mi].name);
+                    }
+                }
+                var defaults = (targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
+                    ? ['骷髏', '骷髏弓箭手', '夏洛伯']
+                    : ['妖魔', '妖魔弓箭手', '石頭高崙'];
+                for (var di = 0; di < defaults.length; di++) nameSet.add(defaults[di]);
+
+                var added = 0;
+                nameSet.forEach(function (mName) {
+                    var def8 = ANIM_8DIR_DEFS[mName];
+                    if (def8) {
+                        added += this.load8DirAnimSet(def8.folder, def8, { criticalOnly: criticalOnly });
+                    } else if (MOB_SINGLE_DIR_DEFS[mName]) {
+                        var sDef = MOB_SINGLE_DIR_DEFS[mName];
+                        var trackSet = criticalOnly ? this._loadedSingleMobCore : this._loadedSingleMobFull;
+                        if (trackSet.has(mName)) return;
+                        trackSet.add(mName);
+                        if (!criticalOnly) this._loadedSingleMobCore.add(mName);
+                        var mb = 'assets/anim/' + encodeURIComponent(mName) + '/';
+                        var maxIdle = criticalOnly ? 1 : (sDef.idle || 3);
+                        for (var ii = 0; ii < maxIdle; ii++) {
+                            var ik = 'mob_' + mName + '_idle_' + ii;
+                            if (!this.textures.exists(ik)) { this.load.image(ik, mb + 'idle_' + ii + '.png'); added++; }
+                        }
+                        if (!criticalOnly) {
+                            for (var ma = 0; ma < sDef.atk; ma++) {
+                                var ak = 'mob_' + mName + '_atk_' + ma;
+                                if (!this.textures.exists(ak)) { this.load.image(ak, mb + 'attack_' + ma + '.png'); added++; }
+                            }
+                            var hk = 'mob_' + mName + '_hurt_0';
+                            if (!this.textures.exists(hk)) { this.load.image(hk, mb + 'hurt_0.png'); added++; }
+                            for (var md = 0; md < sDef.death; md++) {
+                                var dk = 'mob_' + mName + '_death_' + md;
+                                if (!this.textures.exists(dk)) { this.load.image(dk, mb + 'death_' + md + '.png'); added++; }
+                            }
+                        }
+                    }
+                }, this);
+                return added;
+            },
+
+            load8DirAnimSet: function (folderName, spec, opts) {
+                var criticalOnly = !!(opts && opts.criticalOnly);
+                if (!this._loaded8DirCore) this._loaded8DirCore = new Set();
+                if (!this._loaded8DirFull) this._loaded8DirFull = new Set();
+                var trackSet = criticalOnly ? this._loaded8DirCore : this._loaded8DirFull;
+                if (!folderName || !spec || trackSet.has(folderName)) return 0;
+                trackSet.add(folderName);
+                if (!criticalOnly) this._loaded8DirCore.add(folderName);
+
                 var added = 0;
                 var deathCnt = Math.min(6, spec.death || 4);
                 var baseDir = 'assets/anim/' + encodeURIComponent(folderName) + '/';
                 for (var d = 0; d < 8; d++) {
                     var sub = baseDir + 'd' + d + '/';
-                    for (var i = 0; i < (spec.idle || 3); i++) {
+                    var idleCnt = criticalOnly ? 1 : (spec.idle || 3);
+                    for (var i = 0; i < idleCnt; i++) {
                         var ki = 'a8_' + folderName + '_d' + d + '_idle_' + i;
                         if (!this.textures.exists(ki)) { this.load.image(ki, sub + 'idle_' + i + '.png'); added++; }
                     }
@@ -1085,30 +1194,41 @@
                         var kw = 'a8_' + folderName + '_d' + d + '_walk_' + w;
                         if (!this.textures.exists(kw)) { this.load.image(kw, sub + 'walk_' + w + '.png'); added++; }
                     }
-                    for (var a = 0; a < (spec.atk || 4); a++) {
-                        var ka = 'a8_' + folderName + '_d' + d + '_atk_' + a;
-                        if (!this.textures.exists(ka)) { this.load.image(ka, sub + 'attack_' + a + '.png'); added++; }
-                    }
-                    if (spec.skill > 0) {
-                        for (var s = 0; s < spec.skill; s++) {
-                            var ks = 'a8_' + folderName + '_d' + d + '_sk_' + s;
-                            if (!this.textures.exists(ks)) { this.load.image(ks, sub + 'skill_' + s + '.png'); added++; }
+                    if (!criticalOnly) {
+                        for (var a = 0; a < (spec.atk || 4); a++) {
+                            var ka = 'a8_' + folderName + '_d' + d + '_atk_' + a;
+                            if (!this.textures.exists(ka)) { this.load.image(ka, sub + 'attack_' + a + '.png'); added++; }
                         }
-                    }
-                    var kh = 'a8_' + folderName + '_d' + d + '_hurt_0';
-                    if (!this.textures.exists(kh)) { this.load.image(kh, sub + 'hurt_0.png'); added++; }
-                    for (var k = 0; k < deathCnt; k++) {
-                        var kd = 'a8_' + folderName + '_d' + d + '_death_' + k;
-                        if (!this.textures.exists(kd)) { this.load.image(kd, sub + 'death_' + k + '.png'); added++; }
+                        if (spec.skill > 0) {
+                            for (var s = 0; s < spec.skill; s++) {
+                                var ks = 'a8_' + folderName + '_d' + d + '_sk_' + s;
+                                if (!this.textures.exists(ks)) { this.load.image(ks, sub + 'skill_' + s + '.png'); added++; }
+                            }
+                        }
+                        var kh = 'a8_' + folderName + '_d' + d + '_hurt_0';
+                        if (!this.textures.exists(kh)) { this.load.image(kh, sub + 'hurt_0.png'); added++; }
+                        for (var k = 0; k < deathCnt; k++) {
+                            var kd = 'a8_' + folderName + '_d' + d + '_death_' + k;
+                            if (!this.textures.exists(kd)) { this.load.image(kd, sub + 'death_' + k + '.png'); added++; }
+                        }
                     }
                 }
                 return added;
             },
 
-            queueClassAnimSet: function (avName, wkName) {
-                var added = 0;
+            queueClassAnimSet: function (avName, wkName, opts) {
+                var criticalOnly = !!(opts && opts.criticalOnly);
+                if (!this._loadedClassCore) this._loadedClassCore = new Set();
+                if (!this._loadedClassFull) this._loadedClassFull = new Set();
                 if (!this._loadedClassSkills) this._loadedClassSkills = new Set();
-                var loadSkill = !this._loadedClassSkills.has(avName);
+                var trackKey = avName + ':' + wkName;
+                var trackSet = criticalOnly ? this._loadedClassCore : this._loadedClassFull;
+                if (trackSet.has(trackKey)) return 0;
+                trackSet.add(trackKey);
+                if (!criticalOnly) this._loadedClassCore.add(trackKey);
+
+                var added = 0;
+                var loadSkill = !criticalOnly && !this._loadedClassSkills.has(avName);
                 if (loadSkill) this._loadedClassSkills.add(avName);
                 for (var d = 0; d < 8; d++) {
                     var folder = iso.classAnimFolder(avName, d);
@@ -1119,51 +1239,51 @@
                         var wtk = 'cls_' + avName + '_' + wkName + '_walk_' + d + '_' + f;
                         if (!this.textures.exists(wtk)) { this.load.image(wtk, base + wkName + '_walk_' + f + '.png'); added++; }
                     }
-                    for (var a = 0; a < 4; a++) {
-                        var ak = 'cls_' + avName + '_' + wkName + '_atk_' + d + '_' + a;
-                        if (!this.textures.exists(ak)) { this.load.image(ak, base + wkName + '_attack_' + a + '.png'); added++; }
-                    }
-                    if (loadSkill) {
-                        var skCnt = getClassSkillFrameCount(avName, d);
-                        for (var s = 0; s < skCnt; s++) {
-                            var skKey = 'cls_sk_' + avName + '_' + d + '_' + s;
-                            if (!this.textures.exists(skKey)) { this.load.image(skKey, base + 'skill_' + s + '.png'); added++; }
+                    if (!criticalOnly) {
+                        for (var a = 0; a < 4; a++) {
+                            var ak = 'cls_' + avName + '_' + wkName + '_atk_' + d + '_' + a;
+                            if (!this.textures.exists(ak)) { this.load.image(ak, base + wkName + '_attack_' + a + '.png'); added++; }
                         }
-                    }
-                    var hk = 'cls_' + avName + '_' + wkName + '_hurt_' + d;
-                    if (!this.textures.exists(hk)) { this.load.image(hk, base + wkName + '_hurt_0.png'); added++; }
-                    if (wkName !== 'unarmed') {
-                        var manEnt = (typeof ANIM_MANIFEST !== 'undefined' && ANIM_MANIFEST) ? ANIM_MANIFEST['assets/classanim/' + folder] : null;
-                        if (!manEnt || manEnt.unarmed_walk_ > 0) {
-                            var uik = 'cls_' + avName + '_unarmed_idle_' + d;
-                            if (!this.textures.exists(uik)) { this.load.image(uik, base + 'unarmed_idle_0.png'); added++; }
-                            for (var uf = 0; uf < 4; uf++) {
-                                var uwk = 'cls_' + avName + '_unarmed_walk_' + d + '_' + uf;
-                                if (!this.textures.exists(uwk)) { this.load.image(uwk, base + 'unarmed_walk_' + uf + '.png'); added++; }
+                        if (loadSkill) {
+                            var skCnt = getClassSkillFrameCount(avName, d);
+                            for (var s = 0; s < skCnt; s++) {
+                                var skKey = 'cls_sk_' + avName + '_' + d + '_' + s;
+                                if (!this.textures.exists(skKey)) { this.load.image(skKey, base + 'skill_' + s + '.png'); added++; }
                             }
                         }
+                        var hk = 'cls_' + avName + '_' + wkName + '_hurt_' + d;
+                        if (!this.textures.exists(hk)) { this.load.image(hk, base + wkName + '_hurt_0.png'); added++; }
                     }
                 }
                 return added;
             },
 
-            queueAppearanceAssets: function (app) {
-                if (!this._loadedAppearances) this._loadedAppearances = new Set();
+            queueAppearanceAssets: function (app, opts) {
+                var criticalOnly = !!(opts && opts.criticalOnly);
+                if (!this._loadedMorphCore) this._loadedMorphCore = new Set();
+                if (!this._loadedMorphFull) this._loadedMorphFull = new Set();
                 var added = 0;
                 if (app && app.morph) {
-                    var mKey = 'morph:' + app.morph;
-                    if (!this._loadedAppearances.has(mKey)) {
-                        this._loadedAppearances.add(mKey);
-                        if (isClassAnimMorph(app.morph)) {
-                            added += this.queueClassAnimSet(app.morph, 'sword1');
-                        } else if (ANIM_8DIR_DEFS[app.morph]) {
-                            var def8 = ANIM_8DIR_DEFS[app.morph];
-                            added += this.load8DirAnimSet(def8.folder, def8);
-                        } else {
+                    if (isClassAnimMorph(app.morph)) {
+                        added += this.queueClassAnimSet(app.morph, 'sword1', { criticalOnly: criticalOnly });
+                    } else if (ANIM_8DIR_DEFS[app.morph]) {
+                        var def8 = ANIM_8DIR_DEFS[app.morph];
+                        added += this.load8DirAnimSet(def8.folder, def8, { criticalOnly: criticalOnly });
+                    } else {
+                        var trackSet = criticalOnly ? this._loadedMorphCore : this._loadedMorphFull;
+                        if (!trackSet.has(app.morph)) {
+                            trackSet.add(app.morph);
+                            if (!criticalOnly) this._loadedMorphCore.add(app.morph);
                             var sfxList = MORPH_FRONT_SW_DEFS[app.morph] ? ['2', 'F', '', 'SW'] : ['2', 'F', ''];
-                            if (KNIGHT_LEG_MORPHS[app.morph] && !this.textures.exists('mrp_死亡騎士_SW_idle_0')) {
-                                this.load.image('mrp_死亡騎士_SW_idle_0', 'assets/anim/' + encodeURIComponent('死亡騎士') + '/idle_0.png');
-                                added++;
+                            if (KNIGHT_LEG_MORPHS[app.morph]) {
+                                var dkMax = criticalOnly ? 1 : 6;
+                                var dkSwBase = 'assets/anim/' + encodeURIComponent('死亡騎士') + '/';
+                                for (var dki = 0; dki < dkMax; dki++) {
+                                    var dkB = 'mrp_死亡騎士_SW_idle_' + dki;
+                                    var dkW = 'mrp_死亡騎士_SW_idle_w_' + dki;
+                                    if (!this.textures.exists(dkB)) { this.load.image(dkB, dkSwBase + 'idle_' + dki + '.png'); added++; }
+                                    if (!this.textures.exists(dkW)) { this.load.image(dkW, dkSwBase + 'idle_w_' + dki + '.png'); added++; }
+                                }
                             }
                             sfxList.forEach(function (sfx) {
                                 var frontDef = sfx === 'SW' ? MORPH_FRONT_SW_DEFS[app.morph] : null;
@@ -1171,57 +1291,98 @@
                                     ? ('assets/anim/' + encodeURIComponent(frontDef.folder) + '/')
                                     : ('assets/morphanim/' + encodeURIComponent(app.morph + sfx) + '/');
                                 var fc = getMorphFrameCounts(app.morph, sfx);
-                                for (var fi = 0; fi < fc.idle; fi++) {
+                                var idleLim = criticalOnly ? 1 : fc.idle;
+                                for (var fi = 0; fi < idleLim; fi++) {
                                     var k1 = 'mrp_' + app.morph + '_' + sfx + '_idle_' + fi;
                                     if (!this.textures.exists(k1)) { this.load.image(k1, mb + 'idle_' + fi + '.png'); added++; }
-                                }
-                                for (var fa = 0; fa < fc.atk; fa++) {
-                                    var k2 = 'mrp_' + app.morph + '_' + sfx + '_atk_' + fa;
-                                    if (!this.textures.exists(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
-                                }
-                                for (var fs = 0; fs < fc.skill; fs++) {
-                                    var ksk = 'mrp_' + app.morph + '_' + sfx + '_sk_' + fs;
-                                    if (!this.textures.exists(ksk)) { this.load.image(ksk, mb + 'skill_' + fs + '.png'); added++; }
-                                }
-                                var kh = 'mrp_' + app.morph + '_' + sfx + '_hurt_0';
-                                if (!this.textures.exists(kh)) { this.load.image(kh, mb + 'hurt_0.png'); added++; }
-                                if (fc.hasWeapon) {
-                                    for (var wi = 0; wi < fc.idle; wi++) {
-                                        var kw1 = 'mrp_' + app.morph + '_' + sfx + '_idle_w_' + wi;
-                                        if (!this.textures.exists(kw1)) { this.load.image(kw1, mb + 'idle_w_' + wi + '.png'); added++; }
+                                    if (fc.hasWeapon) {
+                                        var kw1 = 'mrp_' + app.morph + '_' + sfx + '_idle_w_' + fi;
+                                        if (!this.textures.exists(kw1)) { this.load.image(kw1, mb + 'idle_w_' + fi + '.png'); added++; }
                                     }
-                                    for (var wa = 0; wa < fc.atk; wa++) {
-                                        var kw2 = 'mrp_' + app.morph + '_' + sfx + '_atk_w_' + wa;
-                                        if (!this.textures.exists(kw2)) { this.load.image(kw2, mb + 'attack_w_' + wa + '.png'); added++; }
-                                    }
-                                    var kwh = 'mrp_' + app.morph + '_' + sfx + '_hurt_w_0';
-                                    if (!this.textures.exists(kwh)) { this.load.image(kwh, mb + 'hurt_w_0.png'); added++; }
                                 }
-                                if (fc.hasSkillWeapon && fc.skill > 0) {
-                                    for (var ws = 0; ws < fc.skill; ws++) {
-                                        var kws = 'mrp_' + app.morph + '_' + sfx + '_sk_w_' + ws;
-                                        if (!this.textures.exists(kws)) { this.load.image(kws, mb + 'skill_w_' + ws + '.png'); added++; }
+                                if (!criticalOnly) {
+                                    for (var fa = 0; fa < fc.atk; fa++) {
+                                        var k2 = 'mrp_' + app.morph + '_' + sfx + '_atk_' + fa;
+                                        if (!this.textures.exists(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
+                                        if (fc.hasWeapon) {
+                                            var kw2 = 'mrp_' + app.morph + '_' + sfx + '_atk_w_' + fa;
+                                            if (!this.textures.exists(kw2)) { this.load.image(kw2, mb + 'attack_w_' + fa + '.png'); added++; }
+                                        }
+                                    }
+                                    for (var fs = 0; fs < fc.skill; fs++) {
+                                        var ksk = 'mrp_' + app.morph + '_' + sfx + '_sk_' + fs;
+                                        if (!this.textures.exists(ksk)) { this.load.image(ksk, mb + 'skill_' + fs + '.png'); added++; }
+                                        if (fc.hasSkillWeapon) {
+                                            var kws = 'mrp_' + app.morph + '_' + sfx + '_sk_w_' + fs;
+                                            if (!this.textures.exists(kws)) { this.load.image(kws, mb + 'skill_w_' + fs + '.png'); added++; }
+                                        }
+                                    }
+                                    var kh = 'mrp_' + app.morph + '_' + sfx + '_hurt_0';
+                                    if (!this.textures.exists(kh)) { this.load.image(kh, mb + 'hurt_0.png'); added++; }
+                                    if (fc.hasWeapon) {
+                                        var kwh = 'mrp_' + app.morph + '_' + sfx + '_hurt_w_0';
+                                        if (!this.textures.exists(kwh)) { this.load.image(kwh, mb + 'hurt_w_0.png'); added++; }
                                     }
                                 }
                             }, this);
                         }
                     }
+                    return added;
                 }
                 var av = (app && app.avatar) ? app.avatar : '王子';
                 var wk = (app && app.wpnKey) ? app.wpnKey : 'sword1';
-                var cKey = 'class:' + av + ':' + wk;
-                if (!this._loadedAppearances.has(cKey)) {
-                    this._loadedAppearances.add(cKey);
-                    added += this.queueClassAnimSet(av, wk);
-                }
+                added += this.queueClassAnimSet(av, wk, { criticalOnly: criticalOnly });
                 return added;
             },
 
-            ensureAppearanceLoaded: function (app) {
-                var added = this.queueAppearanceAssets(app);
-                if (added > 0 && !this.load.isLoading()) {
-                    this.load.start();
+            refreshLoadedTextures: function () {
+                if (!ui.ready || !this.mobVisuals) return;
+                if (this._dkSetCache) this._dkSetCache.clear();
+                if (this._flameFrontCache) this._flameFrontCache.clear();
+                if (this._boundsCache) this._boundsCache.clear();
+                if (this._baseAnchorCache) this._baseAnchorCache.clear();
+                var selfScene = this;
+                if (engine && engine.state && Array.isArray(engine.state.mobs)) {
+                    engine.state.mobs.forEach(function (m) {
+                        var vis = selfScene.mobVisuals.get(m.uid);
+                        if (!vis || !vis.sprite || vis.sprite.setTexture) return;
+                        var def8 = ANIM_8DIR_DEFS[m.name];
+                        var initMobKey = 'mob_' + m.name + '_idle_0';
+                        if (def8) {
+                            var a8k = 'a8_' + def8.folder + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
+                            if (selfScene.textures.exists(a8k)) initMobKey = a8k;
+                        }
+                        var texKey = (ui.quality === 'hd' && selfScene.textures.exists('hd_mob_' + m.name)) ? ('hd_mob_' + m.name) : initMobKey;
+                        if (selfScene.textures.exists(texKey)) {
+                            var oldSp = vis.sprite;
+                            vis.sprite = selfScene.add.image(oldSp.x || 0, oldSp.y || 0, texKey);
+                            try { oldSp.destroy(); } catch (e) {}
+                        }
+                    });
                 }
+                if (this.playerSprite && !this.playerSprite.setTexture) {
+                    var initKey = null;
+                    if (ui.appearance && ui.appearance.morph) {
+                        initKey = this.textures.exists('mrp_' + ui.appearance.morph + '_SW_idle_0')
+                            ? ('mrp_' + ui.appearance.morph + '_SW_idle_0')
+                            : (this.textures.exists('mrp_' + ui.appearance.morph + '__idle_0') ? ('mrp_' + ui.appearance.morph + '__idle_0') : null);
+                    } else {
+                        var ck = 'cls_' + ui.appearance.avatar + '_' + ui.appearance.wpnKey + '_idle_' + engine.player.dir8;
+                        if (this.textures.exists(ck)) initKey = ck;
+                    }
+                    if (initKey) {
+                        var oldP = this.playerSprite;
+                        this.playerSprite = this.add.image(oldP.x || 0, oldP.y || 0, initKey);
+                        try { oldP.destroy(); } catch (e) {}
+                    }
+                }
+                this.syncPlayerVisual(0, 1);
+            },
+
+            ensureAppearanceLoaded: function (app) {
+                var a1 = this.queueAppearanceAssets(app, { criticalOnly: true });
+                var a2 = this.queueAppearanceAssets(app, { criticalOnly: false });
+                if (a1 + a2 > 0) this._kickLoader();
             },
 
             spawnSpriteFx: function (prefix, frameCount, wx, wy, opts) {
@@ -1603,389 +1764,411 @@
                 return { minX: minX, maxX: maxX, minY: minY, maxY: maxY, visW: maxX - minX + 1, visH: maxY - minY + 1, footY: maxY, cx: Math.round((minX + maxX) / 2) };
             },
 
-            // v1.1.0 經典 Lv52 死亡騎士／烈焰死騎 8 方向雙關節骨骼跑步＋統一待機合成器（徹底根治未過中線與停走跳變，0 光環）
-            getOrBuildClassicDkSet: function (morphName, dir8) {
-                if (!KNIGHT_LEG_MORPHS[morphName] || !this.textures) return null;
+            // v1.2.0 烈焰的死亡騎士正面 (SW) 100% 原型無裁切重繪（金白高光甲＋金冠尖刺＋冷銀劍，保護完整雙手雙腿）
+            getOrBuildFlameDkFrontIdle: function (frameIdx) {
+                if (!this.textures) return null;
+                var idx = ((frameIdx | 0) % 6 + 6) % 6;
+                var swBodyKey = this.textures.exists('mrp_死亡騎士_SW_idle_' + idx) ? ('mrp_死亡騎士_SW_idle_' + idx) : 'mrp_死亡騎士_SW_idle_0';
+                if (!this.textures.exists(swBodyKey)) return null;
+                var swWpnKey = this.textures.exists('mrp_死亡騎士_SW_idle_w_' + idx) ? ('mrp_死亡騎士_SW_idle_w_' + idx) : 'mrp_死亡騎士_SW_idle_w_0';
+                if (!this._flameFrontCache) this._flameFrontCache = new Map();
+                var ck = swBodyKey + '|' + (this.textures.exists(swWpnKey) ? swWpnKey : 'none');
+                if (this._flameFrontCache.has(ck)) return this._flameFrontCache.get(ck);
+
+                var dkBody = this._readTexPixels(swBodyKey);
+                if (!dkBody) return null;
+                var dkWpn = this.textures.exists(swWpnKey) ? this._readTexPixels(swWpnKey) : null;
+                var crownSrc = this.textures.exists('mrp_烈焰的死亡騎士_2_idle_0') ? this._readTexPixels('mrp_烈焰的死亡騎士_2_idle_0') : null;
+                var W = dkBody.w, H = dkBody.h;
+                var bnd = this._computePixelBounds(dkBody, true);
+                var crownBnd = crownSrc ? this._computePixelBounds(crownSrc, true) : null;
+
+                var ctxF = this._probeCanvas.getContext('2d');
+                var bImg = ctxF.createImageData(W, H);
+                var bOut = bImg.data;
+                for (var y = 0; y < H; y++) {
+                    var isHead = bnd && (y < bnd.minY + 14);
+                    for (var x = 0; x < W; x++) {
+                        var i = (y * W + x) * 4;
+                        var a = dkBody.data[i + 3];
+                        if (a <= 0) continue;
+                        var r = dkBody.data[i], g = dkBody.data[i + 1], b = dkBody.data[i + 2];
+                        var lum = r * 0.299 + g * 0.587 + b * 0.114;
+                        if (isHead && lum > 155) {
+                            bOut[i] = Math.min(255, r + 8); bOut[i + 1] = Math.min(255, g + 5); bOut[i + 2] = Math.max(0, b - 4);
+                        } else if (lum > 180) {
+                            bOut[i] = Math.min(255, Math.round(lum + 14)); bOut[i + 1] = Math.min(255, Math.round(lum + 6)); bOut[i + 2] = Math.max(0, Math.round(lum - 16));
+                        } else if (lum > 95) {
+                            bOut[i] = Math.min(255, Math.round(lum * 1.18)); bOut[i + 1] = Math.round(lum * 0.96); bOut[i + 2] = Math.round(lum * 0.62);
+                        } else {
+                            bOut[i] = Math.round(r * 1.12); bOut[i + 1] = Math.round(g * 0.94); bOut[i + 2] = Math.round(b * 0.68);
+                        }
+                        bOut[i + 3] = a;
+                    }
+                }
+                if (bnd && crownSrc && crownBnd) {
+                    var hSum = 0, hCnt = 0;
+                    for (var hy = bnd.minY; hy <= bnd.minY + 12; hy++) {
+                        for (var hx = bnd.minX; hx <= bnd.maxX; hx++) {
+                            if (dkBody.data[(hy * W + hx) * 4 + 3] > 35) { hSum += hx; hCnt++; }
+                        }
+                    }
+                    var headCx = hCnt ? Math.round(hSum / hCnt) : bnd.cx;
+                    for (var cy = crownBnd.minY; cy <= crownBnd.minY + 11; cy++) {
+                        for (var cx = crownBnd.minX; cx <= crownBnd.maxX; cx++) {
+                            var ci = (cy * crownSrc.w + cx) * 4;
+                            var ca = crownSrc.data[ci + 3];
+                            if (ca <= 35) continue;
+                            var cdx = cx - crownBnd.cx;
+                            if (Math.abs(cdx) > 6) continue;
+                            var dx = headCx + cdx;
+                            var dy = (bnd.minY - 2) + (cy - crownBnd.minY);
+                            if (dx < 0 || dx >= W || dy < 0 || dy >= H) continue;
+                            var di = (dy * W + dx) * 4;
+                            bOut[di] = crownSrc.data[ci]; bOut[di + 1] = crownSrc.data[ci + 1]; bOut[di + 2] = crownSrc.data[ci + 2]; bOut[di + 3] = ca;
+                        }
+                    }
+                }
+
+                var bCan = document.createElement('canvas'); bCan.width = W; bCan.height = H;
+                bCan.getContext('2d').putImageData(bImg, 0, 0);
+                var bTexKey = 'fdk_sw_idle_' + idx;
+                if (this.textures.exists(bTexKey)) this.textures.remove(bTexKey);
+                this.textures.addCanvas(bTexKey, bCan);
+
+                var wTexKey = null;
+                if (dkWpn) {
+                    var wImg = ctxF.createImageData(W, H);
+                    var wOut = wImg.data;
+                    for (var wi = 0; wi < dkWpn.data.length; wi += 4) {
+                        var wa = dkWpn.data[wi + 3];
+                        if (wa <= 0) continue;
+                        var wl = Math.min(255, Math.round(dkWpn.data[wi] * 0.98));
+                        wOut[wi] = wl; wOut[wi + 1] = wl; wOut[wi + 2] = Math.min(255, wl + 12); wOut[wi + 3] = wa;
+                    }
+                    var wCan = document.createElement('canvas'); wCan.width = W; wCan.height = H;
+                    wCan.getContext('2d').putImageData(wImg, 0, 0);
+                    wTexKey = 'fdk_sw_idle_w_' + idx;
+                    if (this.textures.exists(wTexKey)) this.textures.remove(wTexKey);
+                    this.textures.addCanvas(wTexKey, wCan);
+                }
+
+                var fRes = { bodyKey: bTexKey, wpnKey: wTexKey };
+                this._flameFrontCache.set(ck, fRes);
+                return fRes;
+            },
+
+            // v1.2.0 經典 Lv52 死亡騎士／烈焰死騎／真死騎 100% 原廠上半身雙手與武器＋Flood Fill 過中線步態合成器
+            getOrBuildAuthenticDkWalk: function (morphName, sfx) {
+                if (!this.textures) return null;
                 var isDkClassic = (morphName === '死亡騎士' || morphName === '烈焰的死亡騎士' || morphName === '真死亡騎士 冥皇丹特斯');
                 if (!isDkClassic) return null;
-                var d = ((dir8 | 0) % 8 + 8) % 8;
                 if (!this._dkSetCache) this._dkSetCache = new Map();
-                var cacheKey = morphName + ':d' + d;
+                var cacheKey = morphName + ':sfx:' + sfx;
                 if (this._dkSetCache.has(cacheKey)) return this._dkSetCache.get(cacheKey);
 
-                var isFlame = KNIGHT_LEG_MORPHS[morphName] === 'fdk';
-                var isNorth = (d === 0 || d === 1 || d === 2);
-                var northSfx = (d === 0 ? '2' : (d === 1 ? 'F' : ''));
-                var donorKey = isNorth ? ('mrp_' + morphName + '_' + northSfx + '_idle_0') : 'mrp_死亡騎士_SW_idle_0';
-                if (!this.textures.exists(donorKey)) return null;
+                var isFlame = (morphName === '烈焰的死亡騎士');
+                var isSw = (sfx === 'SW');
+                var baseBodyKey, baseWpnKey;
+                if (isFlame && isSw) {
+                    var fIdle = this.getOrBuildFlameDkFrontIdle(0);
+                    if (!fIdle) return null;
+                    baseBodyKey = fIdle.bodyKey;
+                    baseWpnKey = fIdle.wpnKey;
+                } else {
+                    baseBodyKey = 'mrp_' + morphName + '_' + sfx + '_idle_0';
+                    baseWpnKey = 'mrp_' + morphName + '_' + sfx + '_idle_w_0';
+                }
+                if (!this.textures.exists(baseBodyKey)) return null;
 
-                var bd = this._readTexPixels(donorKey);
-                var bnd = bd ? this._computePixelBounds(bd, true) : null;
+                var baseBody = this._readTexPixels(baseBodyKey);
+                var bnd = baseBody ? this._computePixelBounds(baseBody, true) : null;
                 if (!bnd) return null;
+                var mfc = getMorphFrameCounts(morphName, sfx);
+                var hasWpnTex = ((isFlame && isSw) || mfc.hasWeapon) && baseWpnKey && this.textures.exists(baseWpnKey)
+                    && (isFlame && isSw ? true : this.isWeaponTexAligned(baseBodyKey, baseWpnKey));
+                var baseWpn = hasWpnTex ? this._readTexPixels(baseWpnKey) : null;
 
-                var crownImg = (isFlame && !isNorth && this.textures.exists('mrp_' + morphName + '_2_idle_0'))
-                    ? this._readTexPixels('mrp_' + morphName + '_2_idle_0')
-                    : null;
-                var crownBnd = crownImg ? this._computePixelBounds(crownImg, true) : null;
-                var mfcN = isNorth ? getMorphFrameCounts(morphName, northSfx) : null;
-                var wpnKeyN = (isNorth && mfcN && mfcN.hasWeapon) ? ('mrp_' + morphName + '_' + northSfx + '_idle_w_0') : null;
-                var wpnImgN = (wpnKeyN && this.textures.exists(wpnKeyN)) ? this._readTexPixels(wpnKeyN) : null;
+                var W = baseBody.w, H = baseBody.h;
+                var hipY = bnd.minY + Math.round(bnd.visH * (isSw ? 0.51 : 0.55));
+                var uSumX = 0, uCnt = 0;
+                for (var uy = bnd.minY; uy <= hipY; uy++) {
+                    for (var ux = bnd.minX; ux <= bnd.maxX; ux++) {
+                        var ui0 = (uy * W + ux) * 4;
+                        if (baseBody.data[ui0 + 3] > 28 && (baseBody.data[ui0] + baseBody.data[ui0 + 1] + baseBody.data[ui0 + 2]) >= 36) {
+                            uSumX += ux; uCnt++;
+                        }
+                    }
+                }
+                var bodyCx = uCnt ? Math.round(uSumX / uCnt) : bnd.cx;
 
-                var CW = 96, CH = 96, OCX = 48, OGY = 82;
-                var mirrorX = (d === 3 || d === 4 || d === 5);
-                var fx = (d === 1) ? 0.15 : ((d === 0 || d === 2) ? (d === 0 ? -0.82 : 0.82) : -1.0);
-                var fy = (d === 1) ? -0.55 : ((d === 0 || d === 2) ? -0.35 : 0.25);
-                var hipSpread = (d === 1) ? 4.5 : 3.5;
-                var hipDrop = isNorth ? 28 : 27;
+                var legMask = new Uint8Array(W * H);
+                var floodLeg = function (seedCheck, stepCheck, maskVal) {
+                    var q = [];
+                    for (var y = hipY; y <= bnd.maxY; y++) {
+                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
+                            var idx = y * W + x;
+                            if (legMask[idx] !== 0 || baseBody.data[idx * 4 + 3] <= 22) continue;
+                            if (seedCheck(x, y)) {
+                                legMask[idx] = maskVal;
+                                q.push(idx);
+                            }
+                        }
+                    }
+                    for (var qi = 0; qi < q.length; qi++) {
+                        var cur = q[qi], cy = Math.floor(cur / W), cx = cur % W;
+                        for (var dy = -1; dy <= 1; dy++) {
+                            for (var dx = -1; dx <= 1; dx++) {
+                                if (!dx && !dy) continue;
+                                var nx = cx + dx, ny = cy + dy;
+                                if (nx < bnd.minX || nx > bnd.maxX || ny < hipY || ny > bnd.maxY) continue;
+                                var nIdx = ny * W + nx;
+                                if (legMask[nIdx] !== 0 || baseBody.data[nIdx * 4 + 3] <= 22) continue;
+                                if (!stepCheck(nx, ny)) continue;
+                                legMask[nIdx] = maskVal;
+                                q.push(nIdx);
+                            }
+                        }
+                    }
+                };
 
-                var cycleStates = [
-                    { lPos: -1.0, lLift: 0.0,  lFront: true,  rPos: 1.0,  rLift: 0.12, bobY: 0,    lean: 1.8, capeWave: 2.0,  isIdle: false },
-                    { lPos: 0.15, lLift: 0.0,  lFront: false, rPos: -0.1, rLift: 0.85, bobY: -1.4, lean: 1.2, capeWave: 0.4,  isIdle: false },
-                    { lPos: 1.0,  lLift: 0.12, lFront: false, rPos: -1.0, rLift: 0.0,  bobY: 0,    lean: 1.8, capeWave: -1.4, isIdle: false },
-                    { lPos: -0.1, lLift: 0.85, lFront: true,  rPos: 0.15, rLift: 0.0,  bobY: -1.4, lean: 1.2, capeWave: 0.8,  isIdle: false },
-                    { lPos: -0.32, lLift: 0.0, lFront: true,  rPos: 0.32, rLift: 0.0,  bobY: 0,    lean: 0.4, capeWave: -0.2, isIdle: true }
+                if (isSw) {
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 6 && x < bodyCx - 4; },
+                        function (x, y) { return x <= bodyCx - 3 && !(y <= bnd.maxY - 14 && x < bodyCx - 16); },
+                        1
+                    );
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 5 && x > bodyCx + 2; },
+                        function (x, y) { return x >= bodyCx + 2 && !(y <= bnd.maxY - 12 && x < bodyCx + 9); },
+                        2
+                    );
+                } else if (sfx === '2') {
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 6 && x < bodyCx - 4; },
+                        function (x, y) { return x <= bodyCx - 4 && !(isFlame && x < bodyCx - 13 && y <= hipY + 9); },
+                        1
+                    );
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 6 && x > bodyCx + 4; },
+                        function (x, y) { return x >= bodyCx + 4 && !(isFlame && x > bodyCx + 12 && y <= hipY + 12); },
+                        2
+                    );
+                } else if (sfx === 'F') {
+                    floodLeg(
+                        function (x, y) { return y >= hipY + 3 && y <= bnd.maxY - 10 && x <= bodyCx - 3 && x >= bodyCx - 12; },
+                        function (x) { return x <= bodyCx - 3 && x >= bodyCx - 12; },
+                        1
+                    );
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 6 && x >= bodyCx - 2; },
+                        function (x) { return x >= bodyCx - 2; },
+                        2
+                    );
+                } else {
+                    var isFdkBlade = function (x, y) {
+                        if (!isFlame || x < bodyCx + 2 || y >= bnd.maxY - 8) return false;
+                        var ii = (y * W + x) * 4;
+                        var rr = baseBody.data[ii], gg = baseBody.data[ii + 1], bb = baseBody.data[ii + 2];
+                        return Math.max(rr, gg, bb) > 190 && Math.abs(rr - bb) < 32;
+                    };
+                    floodLeg(
+                        function (x, y) { return y >= bnd.maxY - 6 && x <= bodyCx + 2 && x >= bodyCx - 12; },
+                        function (x, y) { return x <= bodyCx + 2 && !(y <= hipY + 10 && x < bodyCx - 10) && !isFdkBlade(x, y); },
+                        1
+                    );
+                    floodLeg(
+                        function (x, y) { return y >= hipY + 3 && y <= bnd.maxY - 11 && x >= bodyCx + 3 && x <= bodyCx + 9 && !isFdkBlade(x, y); },
+                        function (x, y) { return x >= bodyCx + 3 && x <= bodyCx + 10 && !isFdkBlade(x, y); },
+                        2
+                    );
+                }
+
+                var extractLeg = function (maskVal) {
+                    var rows = [];
+                    var minLy = bnd.maxY, maxLy = hipY, pxTotal = 0;
+                    for (var y = hipY; y <= bnd.maxY; y++) {
+                        var sumX = 0, cnt = 0, rawPx = [];
+                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
+                            var idx = y * W + x;
+                            if (legMask[idx] !== maskVal) continue;
+                            var a = baseBody.data[idx * 4 + 3];
+                            if (a <= 20) continue;
+                            sumX += x; cnt++; pxTotal++;
+                            rawPx.push({ x: x, r: baseBody.data[idx * 4], g: baseBody.data[idx * 4 + 1], b: baseBody.data[idx * 4 + 2], a: a });
+                        }
+                        if (cnt > 0) {
+                            if (y < minLy) minLy = y;
+                            if (y > maxLy) maxLy = y;
+                            var rowCx = sumX / cnt;
+                            var px = [];
+                            for (var k = 0; k < rawPx.length; k++) {
+                                px.push({ dv: rawPx[k].x - rowCx, r: rawPx[k].r, g: rawPx[k].g, b: rawPx[k].b, a: rawPx[k].a });
+                            }
+                            rows.push({ y: y, px: px });
+                        }
+                    }
+                    var spanY = Math.max(8, maxLy - minLy);
+                    var outRows = [];
+                    for (var ri = 0; ri < rows.length; ri++) {
+                        outRows.push({ u: (rows[ri].y - minLy) / spanY, px: rows[ri].px });
+                    }
+                    return { pxTotal: pxTotal, hipY: minLy, rows: outRows };
+                };
+
+                var leftLeg = extractLeg(1);
+                var rightLeg = extractLeg(2);
+                if (rightLeg.pxTotal < 65 && leftLeg.pxTotal >= 65) rightLeg = leftLeg;
+                else if (leftLeg.pxTotal < 65 && rightLeg.pxTotal >= 65) leftLeg = rightLeg;
+                if (!leftLeg.rows.length || !rightLeg.rows.length) return null;
+
+                var sampleRow = function (leg, u) {
+                    var uc = Math.max(0, Math.min(1, u));
+                    var best = leg.rows[0], bestD = Math.abs(leg.rows[0].u - uc);
+                    for (var i = 1; i < leg.rows.length; i++) {
+                        var dd = Math.abs(leg.rows[i].u - uc);
+                        if (dd < bestD) { bestD = dd; best = leg.rows[i]; }
+                    }
+                    return best.px;
+                };
+
+                var dirVec = isSw
+                    ? { x: -0.94, y: 0.34, hipOffL: -3.6, hipOffR: 3.6, stride: 9.8 }
+                    : (sfx === '2'
+                        ? { x: -0.88, y: -0.32, hipOffL: -3.8, hipOffR: 3.8, stride: 7.4 }
+                        : (sfx === 'F'
+                            ? { x: 0.08, y: -0.58, hipOffL: -4.0, hipOffR: 4.0, stride: 8.2 }
+                            : { x: 0.88, y: -0.32, hipOffL: -3.6, hipOffR: 3.6, stride: 8.6 }));
+
+                var baseFootY = bnd.maxY - 1;
+                var states = [
+                    { lAdv:  1.0,  lLift: 0.0,  rAdv: -1.0,  rLift: 0.14, lFront: true,  bobY:  0, lean: 1.4, wpnX: -1, wpnY:  0, capeExt: 2.0 },
+                    { lAdv: -0.10, lLift: 0.0,  rAdv:  0.16, rLift: 0.94, lFront: false, bobY: -1, lean: 0.9, wpnX:  0, wpnY: -1, capeExt: 0.8 },
+                    { lAdv: -1.0,  lLift: 0.14, rAdv:  1.0,  rLift: 0.0,  lFront: false, bobY:  0, lean: 1.4, wpnX:  1, wpnY:  0, capeExt: 1.6 },
+                    { lAdv:  0.16, lLift: 0.94, rAdv: -0.10, rLift: 0.0,  lFront: true,  bobY: -1, lean: 0.9, wpnX:  0, wpnY: -1, capeExt: 0.6 }
                 ];
 
-                var putC = function (buf, x, y, r, g, b, a) {
+                var putP = function (buf, x, y, r, g, b, a) {
                     var ix = Math.round(x), iy = Math.round(y);
-                    if (ix < 0 || ix >= CW || iy < 0 || iy >= CH || a <= 0) return;
-                    var idx = (iy * CW + ix) * 4;
+                    if (ix < 0 || ix >= W || iy < 0 || iy >= H || a <= 0) return;
+                    var idx = (iy * W + ix) * 4;
                     if (a >= 254) { buf[idx] = r; buf[idx + 1] = g; buf[idx + 2] = b; buf[idx + 3] = 255; return; }
-                    var sa = a / 255, da = buf[idx + 3] / 255, outA = sa + da * (1 - sa);
-                    if (outA <= 0) return;
-                    buf[idx] = Math.round((r * sa + buf[idx] * da * (1 - sa)) / outA);
-                    buf[idx + 1] = Math.round((g * sa + buf[idx + 1] * da * (1 - sa)) / outA);
-                    buf[idx + 2] = Math.round((b * sa + buf[idx + 2] * da * (1 - sa)) / outA);
-                    buf[idx + 3] = Math.round(outA * 255);
+                    var sa = a / 255, da = buf[idx + 3] / 255, oa = sa + da * (1 - sa);
+                    if (oa <= 0) return;
+                    buf[idx] = Math.round((r * sa + buf[idx] * da * (1 - sa)) / oa);
+                    buf[idx + 1] = Math.round((g * sa + buf[idx + 1] * da * (1 - sa)) / oa);
+                    buf[idx + 2] = Math.round((b * sa + buf[idx + 2] * da * (1 - sa)) / oa);
+                    buf[idx + 3] = Math.round(oa * 255);
                 };
 
-                var addGlowC = function (buf, x, y, r, g, b, a) {
-                    var ix = Math.round(x), iy = Math.round(y);
-                    if (ix < 0 || ix >= CW || iy < 0 || iy >= CH || a <= 0) return;
-                    var idx = (iy * CW + ix) * 4;
-                    var sa = a / 255;
-                    buf[idx] = Math.min(255, Math.round(buf[idx] + r * sa));
-                    buf[idx + 1] = Math.min(255, Math.round(buf[idx + 1] + g * sa));
-                    buf[idx + 2] = Math.min(255, Math.round(buf[idx + 2] + b * sa));
-                    buf[idx + 3] = Math.min(255, Math.max(buf[idx + 3], a));
-                };
-
-                var recolorFlame = function (r, g, b, isHead) {
-                    var lum = r * 0.299 + g * 0.587 + b * 0.114;
-                    if (isHead && lum > 155) return [Math.min(255, r + 8), Math.min(255, g + 5), Math.max(0, b - 4)];
-                    if (lum > 180) return [Math.min(255, lum + 16), Math.min(255, lum + 8), Math.max(0, lum - 16)];
-                    if (lum > 95) return [Math.min(255, Math.round(lum * 1.18)), Math.round(lum * 0.96), Math.round(lum * 0.62)];
-                    return [Math.round(r * 1.15), Math.round(g * 0.95), Math.round(b * 0.68)];
-                };
-
-                // 統一從原廠死亡騎士 SW 提取 100% 真實骨腿與金邊黑鋼護脛紋理切片（零人工純色黑邊假腿）
-                var swLegImg = isNorth
-                    ? (this.textures.exists('mrp_死亡騎士_SW_idle_0') ? this._readTexPixels('mrp_死亡騎士_SW_idle_0') : null)
-                    : bd;
-                var swLegBnd = swLegImg ? this._computePixelBounds(swLegImg, true) : null;
-                if (!swLegBnd) return null;
-                var swLegHipY = swLegBnd.minY + Math.round((swLegBnd.maxY - swLegBnd.minY) * 0.50);
-                var swLsum = 0, swLcnt = 0;
-                for (var sly0 = swLegBnd.minY; sly0 <= swLegHipY; sly0++) {
-                    for (var slx0 = swLegBnd.minX; slx0 <= swLegBnd.maxX; slx0++) {
-                        if (swLegImg.data[(sly0 * swLegImg.w + slx0) * 4 + 3] > 25) { swLsum += slx0; swLcnt++; }
-                    }
-                }
-                var swLegCx = swLcnt ? Math.round(swLsum / swLcnt) : swLegBnd.cx;
-                var extractLegSlice = function (isLeftLeg) {
-                    var legH = Math.max(12, swLegBnd.maxY - swLegHipY);
-                    var rows = [];
-                    for (var ry = 0; ry <= legH; ry++) {
-                        var sy = swLegHipY + ry;
-                        var minX = swLegBnd.maxX, maxX = swLegBnd.minX, sxSum = 0, sCnt = 0;
-                        for (var sx = swLegBnd.minX; sx <= swLegBnd.maxX; sx++) {
-                            var rel = sx - swLegCx;
-                            if (isLeftLeg && (rel > -2 || (sx < swLegCx - 14 && sy < swLegBnd.maxY - 6))) continue;
-                            if (!isLeftLeg && (rel < 2 || rel > 15)) continue;
-                            if (sy <= swLegHipY + 8 && Math.abs(rel) > 12) continue;
-                            var ii = (sy * swLegImg.w + sx) * 4;
-                            if (swLegImg.data[ii + 3] > 28) {
-                                if (sx < minX) minX = sx;
-                                if (sx > maxX) maxX = sx;
-                                sxSum += sx; sCnt++;
-                            }
-                        }
-                        if (sCnt === 0) { rows.push({ u: ry / legH, px: [] }); continue; }
-                        var cX = sxSum / sCnt;
-                        var samples = [];
-                        for (var sx2 = minX; sx2 <= maxX; sx2++) {
-                            var ii2 = (sy * swLegImg.w + sx2) * 4;
-                            if (swLegImg.data[ii2 + 3] <= 24) continue;
-                            var pr = swLegImg.data[ii2], pg = swLegImg.data[ii2 + 1], pb = swLegImg.data[ii2 + 2];
-                            if (isFlame) {
-                                var fc0 = recolorFlame(pr, pg, pb, false);
-                                pr = fc0[0]; pg = fc0[1]; pb = fc0[2];
-                            }
-                            samples.push({ dv: sx2 - cX, r: pr, g: pg, b: pb, a: swLegImg.data[ii2 + 3] });
-                        }
-                        rows.push({ u: ry / legH, px: samples });
-                    }
-                    return rows;
-                };
-                var realLeftLegTex = extractLegSlice(true);
-                var realRightLegTex = extractLegSlice(false);
-                var sampleLegRow = function (legTex, u) {
-                    var uc = Math.max(0, Math.min(1, u));
-                    var idx = Math.round(uc * (legTex.length - 1));
-                    if (legTex[idx] && legTex[idx].px.length > 0) return legTex[idx].px;
-                    for (var off = 1; off < 6; off++) {
-                        if (idx - off >= 0 && legTex[idx - off].px.length > 0) return legTex[idx - off].px;
-                        if (idx + off < legTex.length && legTex[idx + off].px.length > 0) return legTex[idx + off].px;
-                    }
-                    return [];
-                };
-
-                var srcH = bnd.maxY - bnd.minY;
-                var srcHipY = bnd.minY + Math.round(srcH * (isNorth ? 0.56 : 0.50));
-                var maxCopyY = isNorth ? (bnd.minY + Math.round(srcH * 0.62)) : (srcHipY + 2);
-                var sxSum = 0, sxCnt = 0;
-                for (var uy = bnd.minY; uy <= srcHipY; uy++) {
-                    for (var ux = bnd.minX; ux <= bnd.maxX; ux++) {
-                        if (bd.data[(uy * bd.w + ux) * 4 + 3] > 25) { sxSum += ux; sxCnt++; }
-                    }
-                }
-                var srcCx = sxCnt ? Math.round(sxSum / sxCnt) : bnd.cx;
-
-                var renderOneState = function (st) {
-                    var ctx2 = this._probeCanvas.getContext('2d');
-                    var bImg = ctx2.createImageData(CW, CH);
-                    var gImg = ctx2.createImageData(CW, CH);
-                    var bodyBuf = bImg.data;
-                    var glowBuf = gImg.data;
-                    var hipY0 = OGY - hipDrop + st.bobY;
-                    var shiftY = hipY0 - srcHipY;
-
-                    // 南半球底層繪製流線燕尾披風
-                    if (!isNorth) {
-                        var bAncX = OCX + 2, bAncY = hipY0 - 9;
-                        var steps = 68;
-                        for (var i = 0; i <= steps; i++) {
-                            var t = i / steps;
-                            var cLen = st.isIdle ? 16 : 21;
-                            var spX = bAncX + Math.pow(t, 0.85) * cLen + Math.pow(t, 1.4) * st.capeWave;
-                            var spY = bAncY + Math.sin(t * Math.PI * 0.56) * (st.isIdle ? 12 : 9.5) + t * 3.0;
-                            var hTh = t < 0.20 ? (2.5 + t * 7.5) : Math.max(0.55, 4.0 * (1 - Math.pow((t - 0.20) / 0.80, 1.35)));
-                            for (var v = -hTh - 1.1; v <= hTh + 1.1; v += 0.45) {
-                                var cpx = Math.round(spX - v * 0.24), cpy = Math.round(spY + v * 0.96);
-                                var nv = v / hTh;
-                                if (Math.abs(nv) > 1.0) { if (Math.abs(nv) <= 1.28 && t > 0.08) putC(bodyBuf, cpx, cpy, 24, 24, 28, 225); continue; }
-                                var cr, cg, cb;
-                                if (isFlame) {
-                                    if (nv < -0.18) { cr = 252; cg = 244; cb = 214; }
-                                    else if (nv < 0.24) { cr = 216; cg = 186; cb = 122; }
-                                    else if (nv < 0.68) { cr = 104; cg = 84; cb = 50; }
-                                    else { cr = 32; cg = 26; cb = 20; }
-                                } else {
-                                    if (nv < -0.18) { cr = 238; cg = 244; cb = 252; }
-                                    else if (nv < 0.22) { cr = 166; cg = 178; cb = 196; }
-                                    else if (nv < 0.68) { cr = 68; cg = 74; cb = 86; }
-                                    else { cr = 28; cg = 30; cb = 36; }
-                                    if (nv > 0.76 && t > 0.22 && t < 0.9) { cr = 116; cg = 96; cb = 60; }
-                                }
-                                putC(bodyBuf, cpx, cpy, cr, cg, cb, 255);
-                            }
-                        }
-                    }
-
-                    // 原版骨腿紋理雙關節綁骨渲染（過中線交錯邁步；N 待機略張開確保背影對稱挺拔）
-                    var lfx = isNorth ? fx : -1.0;
-                    var calcJ = function (hipX, pos, lift) {
-                        var strideLen = 9.0;
-                        var adv = -pos;
-                        var splayX = (d === 1 && st.isIdle) ? (hipX < OCX ? -1.8 : 1.8) : 0;
-                        var fOffX = adv * strideLen * lfx + (lift * 1.4 * lfx) + splayX;
-                        var fOffY = adv * (strideLen * 0.30) * fy - lift * 6.5;
-                        var aX = hipX + fOffX;
-                        var aY = Math.min(OGY - 1, OGY - 1 + fOffY);
-                        var mX = (hipX + aX) * 0.5, mY = (hipY0 + aY) * 0.5;
-                        var kX = mX + (lift * 4.5 + (adv > 0 ? 1.8 : 0.8)) * lfx;
-                        var kY = mY - lift * 2.4 - 0.5;
-                        var tDirX = (lfx >= 0 ? 1 : -1) * 3.0;
-                        return {
-                            hipX: hipX, hipY: hipY0, kneeX: kX, kneeY: kY,
-                            ankleX: aX, ankleY: aY,
-                            toeX: aX + (isNorth ? lfx * 2.0 : tDirX), toeY: Math.min(OGY, aY + 1.5)
-                        };
-                    };
-                    var idleGapMul = st.isIdle ? 0.78 : 0.85;
-                    var lJ = calcJ(OCX - hipSpread * idleGapMul, st.lPos, st.lLift);
-                    var rJ = calcJ(OCX + hipSpread * idleGapMul, st.rPos, st.rLift);
-                    var drawTexturedLeg = function (j, legTex, shade) {
-                        var lSteps = 42;
-                        for (var ls = 0; ls <= lSteps; ls++) {
-                            var u = ls / lSteps;
-                            var px, py, tx, ty;
-                            if (u < 0.46) {
-                                var lt1 = u / 0.46;
-                                px = j.hipX + (j.kneeX - j.hipX) * lt1; py = j.hipY + (j.kneeY - j.hipY) * lt1;
-                                tx = j.kneeX - j.hipX; ty = j.kneeY - j.hipY;
-                            } else if (u < 0.88) {
-                                var lt2 = (u - 0.46) / 0.42;
-                                px = j.kneeX + (j.ankleX - j.kneeX) * lt2; py = j.kneeY + (j.ankleY - j.kneeY) * lt2;
-                                tx = j.ankleX - j.kneeX; ty = j.ankleY - j.kneeY;
-                            } else {
-                                var lt3 = (u - 0.88) / 0.12;
-                                px = j.ankleX + (j.toeX - j.ankleX) * lt3; py = j.ankleY + (j.toeY - j.ankleY) * lt3;
-                                tx = j.toeX - j.ankleX; ty = j.toeY - j.ankleY;
-                            }
-                            var tLen = Math.max(1e-4, Math.hypot(tx, ty));
-                            var nx = ty / tLen, ny = -tx / tLen;
-                            if (nx < 0) { nx = -nx; ny = -ny; }
-                            var maxDv = u < 0.46 ? 3.2 : 4.2;
-                            var wScale = u < 0.46 ? 0.66 : 0.76;
-                            var rowPx = sampleLegRow(legTex, u);
-                            for (var ri = 0; ri < rowPx.length; ri++) {
-                                var rp = rowPx[ri];
-                                if (Math.abs(rp.dv) > maxDv) continue;
-                                putC(bodyBuf, px + rp.dv * wScale, py + rp.dv * ny * 0.25,
-                                    Math.round(rp.r * shade), Math.round(rp.g * shade), Math.round(rp.b * shade), rp.a);
-                            }
-                        }
-                    };
-                    if (st.lFront) { drawTexturedLeg(rJ, realRightLegTex, 0.80); drawTexturedLeg(lJ, realLeftLegTex, 1.0); }
-                    else { drawTexturedLeg(lJ, realLeftLegTex, 0.80); drawTexturedLeg(rJ, realRightLegTex, 1.0); }
-
-                    // 頭胸肩臂原生像素移植
-                    for (var sy = bnd.minY; sy <= maxCopyY; sy++) {
-                        var uT = (sy - bnd.minY) / Math.max(1, srcHipY - bnd.minY);
-                        var leanOff = isNorth ? (st.capeWave * Math.max(0, (sy - srcHipY + 6) / 14) * 0.45) : (-st.lean * Math.max(0, 1 - uT * 0.75));
-                        var sq = (!isNorth && sy >= srcHipY - 7) ? 0.12 : 0.02;
-                        for (var sx = bnd.minX; sx <= bnd.maxX; sx++) {
-                            var rX = sx - srcCx;
-                            if (!isNorth) {
-                                if (sx < srcCx - 12 && sy >= srcHipY - 14) continue;
-                                if (sy < bnd.minY + 11 && rX < -7) continue;
-                                if (sy > srcHipY && Math.abs(rX) > 3) continue;
-                                if (sy > srcHipY - 12 && Math.abs(rX) > 12) continue;
-                            } else {
-                                if (sy > srcHipY + 3 && Math.abs(rX) <= 6) continue;
-                            }
-                            var bi = (sy * bd.w + sx) * 4;
-                            var ba = bd.data[bi + 3];
-                            if (ba <= 24) continue;
-                            var br = bd.data[bi], bg = bd.data[bi + 1], bb = bd.data[bi + 2];
-                            if (isFlame && !isNorth) {
-                                var fc = recolorFlame(br, bg, bb, sy < bnd.minY + 15);
-                                br = fc[0]; bg = fc[1]; bb = fc[2];
-                            }
-                            var dx = OCX + rX * (1 - sq) + leanOff;
-                            var dy = sy + shiftY;
-                            putC(bodyBuf, dx, dy, br, bg, bb, ba);
-                            if (isNorth && wpnImgN && sx < wpnImgN.w && sy < wpnImgN.h) {
-                                var wa = wpnImgN.data[bi + 3];
-                                if (wa > 20) addGlowC(glowBuf, dx, dy, wpnImgN.data[bi], wpnImgN.data[bi + 1], wpnImgN.data[bi + 2], wa);
-                            }
-                        }
-                    }
-
-                    if (isFlame && !isNorth && crownImg && crownBnd) {
-                        var hTopY = bnd.minY + shiftY;
-                        for (var cy2 = crownBnd.minY; cy2 <= crownBnd.minY + 11; cy2++) {
-                            for (var cx2 = crownBnd.minX; cx2 <= crownBnd.maxX; cx2++) {
-                                var ci = (cy2 * crownImg.w + cx2) * 4;
-                                var ca = crownImg.data[ci + 3];
-                                if (ca <= 35) continue;
-                                var cdx = cx2 - crownBnd.cx;
-                                if (Math.abs(cdx) > 6) continue;
-                                putC(bodyBuf, OCX + cdx - st.lean * 0.9, (hTopY - 2) + (cy2 - crownBnd.minY),
-                                    crownImg.data[ci], crownImg.data[ci + 1], crownImg.data[ci + 2], ca);
-                            }
-                        }
-                    }
-
-                    // 南半球單手下斜細劍與柔金霧光（無腳下光環）
-                    if (!isNorth) {
-                        var hX = OCX - 5 - Math.round(st.lean * 0.7), hY = hipY0 - 8;
-                        var sLen = 27, cA = -0.83, sA = 0.55;
-                        var mR = isFlame ? 2.0 : 6.4;
-                        for (var s1 = 1; s1 <= sLen; s1 += 0.5) {
-                            var bx1 = hX + cA * s1, by1 = hY + sA * s1;
-                            var tFade = s1 > sLen - 5 ? (sLen - s1) / 5 : 1;
-                            for (var ox = -Math.ceil(mR); ox <= Math.ceil(mR); ox++) {
-                                for (var oy = -Math.ceil(mR); oy <= Math.ceil(mR); oy++) {
-                                    var d2 = Math.hypot(ox, oy);
-                                    if (d2 > mR) continue;
-                                    var fo = Math.pow(1 - d2 / mR, 2.3) * tFade;
-                                    if (isFlame) addGlowC(glowBuf, bx1 + ox, by1 + oy, 225, 222, 212, Math.round(fo * 38));
-                                    else addGlowC(glowBuf, bx1 + ox, by1 + oy, 248, 228, 164, Math.round(fo * 96));
-                                }
-                            }
-                        }
-                        for (var g0 = -2.5; g0 <= 2.5; g0 += 0.5) putC(bodyBuf, hX - sA * g0 * 0.65, hY + cA * g0 * 0.65, 195, 175, 130, 255);
-                        for (var s2 = 0; s2 <= sLen; s2 += 0.45) {
-                            var bx2 = hX + cA * s2, by2 = hY + sA * s2;
-                            var tt = s2 / sLen;
-                            if (isFlame) {
-                                var core = Math.round(252 - tt * 24);
-                                putC(bodyBuf, bx2, by2, core, core, Math.min(255, core + 6), 255);
-                                putC(bodyBuf, bx2, by2 + 1, 52, 54, 62, 230);
-                            } else {
-                                putC(bodyBuf, bx2, by2, 255, 253, 238, 255);
-                                putC(bodyBuf, bx2, by2 + 0.9, 234, 206, 138, 195);
-                                addGlowC(glowBuf, bx2, by2, 255, 246, 208, 160);
-                            }
-                        }
-                    }
-
-                    if (mirrorX) {
-                        var mbImg = ctx2.createImageData(CW, CH);
-                        var mgImg = ctx2.createImageData(CW, CH);
-                        for (var my = 0; my < CH; my++) {
-                            for (var mx = 0; mx < CW; mx++) {
-                                var rx2 = 2 * OCX - mx;
-                                if (rx2 < 0 || rx2 >= CW) continue;
-                                var srcI = (my * CW + mx) * 4, dstI = (my * CW + rx2) * 4;
-                                mbImg.data[dstI] = bodyBuf[srcI]; mbImg.data[dstI + 1] = bodyBuf[srcI + 1]; mbImg.data[dstI + 2] = bodyBuf[srcI + 2]; mbImg.data[dstI + 3] = bodyBuf[srcI + 3];
-                                mgImg.data[dstI] = glowBuf[srcI]; mgImg.data[dstI + 1] = glowBuf[srcI + 1]; mgImg.data[dstI + 2] = glowBuf[srcI + 2]; mgImg.data[dstI + 3] = glowBuf[srcI + 3];
-                            }
-                        }
-                        return { bImg: mbImg, gImg: mgImg };
-                    }
-                    return { bImg: bImg, gImg: gImg };
-                }.bind(this);
-
+                var walkCenterX = isSw ? (bodyCx - 0.5) : bodyCx;
+                var ctxW = this._probeCanvas.getContext('2d');
                 var walkFrames = [], walkWpnFrames = [];
+
                 for (var fi = 0; fi < 4; fi++) {
-                    var resF = renderOneState(cycleStates[fi]);
-                    var bCan = document.createElement('canvas'); bCan.width = CW; bCan.height = CH;
-                    bCan.getContext('2d').putImageData(resF.bImg, 0, 0);
-                    var wk = 'dkv110_' + morphName + '_d' + d + '_' + fi;
+                    var st = states[fi];
+                    var bImg = ctxW.createImageData(W, H);
+                    var bOut = bImg.data;
+
+                    var drawOneLeg = function (leg, hipOffX, adv, lift, shade) {
+                        var hx = walkCenterX + hipOffX + st.lean * dirVec.x * 0.4;
+                        var hy = leg.hipY + st.bobY;
+                        var fx = walkCenterX + hipOffX * 0.45 + adv * dirVec.stride * dirVec.x + (lift * 1.1 * dirVec.x);
+                        var fy = Math.min(bnd.maxY, baseFootY + adv * dirVec.stride * 0.30 * dirVec.y - lift * 5.2);
+                        var mx = (hx + fx) * 0.5, my = (hy + fy) * 0.5;
+                        var kx = mx + (lift * 3.8 + (adv > 0 ? 1.4 : 0.4)) * dirVec.x;
+                        var ky = my - lift * 2.2 - 0.5;
+
+                        var steps = 46;
+                        for (var s = 0; s <= steps; s++) {
+                            var u = s / steps, px, py;
+                            if (u < 0.48) {
+                                var t1 = u / 0.48;
+                                px = hx + (kx - hx) * t1; py = hy + (ky - hy) * t1;
+                            } else {
+                                var t2 = (u - 0.48) / 0.52;
+                                px = kx + (fx - kx) * t2; py = ky + (fy - ky) * t2;
+                            }
+                            var rowPx = sampleRow(leg, u);
+                            for (var rpi = 0; rpi < rowPx.length; rpi++) {
+                                var rp = rowPx[rpi];
+                                var pr = Math.round(rp.r * shade), pg = Math.round(rp.g * shade), pb = Math.round(rp.b * shade);
+                                putP(bOut, px + rp.dv, py, pr, pg, pb, rp.a);
+                                putP(bOut, px + rp.dv, py + 0.5, pr, pg, pb, Math.round(rp.a * 0.65));
+                            }
+                        }
+                    };
+
+                    if (st.lFront) {
+                        drawOneLeg(rightLeg, dirVec.hipOffR, st.rAdv, st.rLift, 0.80);
+                        drawOneLeg(leftLeg, dirVec.hipOffL, st.lAdv, st.lLift, 1.0);
+                    } else {
+                        drawOneLeg(leftLeg, dirVec.hipOffL, st.lAdv, st.lLift, 0.80);
+                        drawOneLeg(rightLeg, dirVec.hipOffR, st.rAdv, st.rLift, 1.0);
+                    }
+
+                    var leanX = st.lean * dirVec.x;
+                    for (var y = bnd.minY; y <= bnd.maxY; y++) {
+                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
+                            var idx = y * W + x;
+                            if (legMask[idx] !== 0) continue;
+                            var pi = idx * 4;
+                            var a = baseBody.data[pi + 3];
+                            if (a <= 20) continue;
+                            var dx = x + leanX, dy = y + st.bobY;
+                            if (y > hipY + 1 && Math.abs(x - bodyCx) <= 5) {
+                                if (y > hipY + 12) dy -= 1.5;
+                                dx += (st.lFront ? -0.6 : 0.6);
+                            }
+                            if (isSw && x > bodyCx + 9 && y >= hipY - 9 && y <= hipY + 3) {
+                                var cFrac = (x - (bodyCx + 9)) / Math.max(1, bnd.maxX - (bodyCx + 9));
+                                dx += st.capeExt * cFrac;
+                            }
+                            putP(bOut, dx, dy, baseBody.data[pi], baseBody.data[pi + 1], baseBody.data[pi + 2], a);
+                        }
+                    }
+
+                    var bCan = document.createElement('canvas'); bCan.width = W; bCan.height = H;
+                    bCan.getContext('2d').putImageData(bImg, 0, 0);
+                    var wk = 'dkv120_' + morphName + '_' + sfx + '_' + fi;
                     if (this.textures.exists(wk)) this.textures.remove(wk);
                     this.textures.addCanvas(wk, bCan);
                     walkFrames.push(wk);
 
-                    var gCan = document.createElement('canvas'); gCan.width = CW; gCan.height = CH;
-                    gCan.getContext('2d').putImageData(resF.gImg, 0, 0);
-                    var gwk = 'dkv110_w_' + morphName + '_d' + d + '_' + fi;
-                    if (this.textures.exists(gwk)) this.textures.remove(gwk);
-                    this.textures.addCanvas(gwk, gCan);
-                    walkWpnFrames.push(gwk);
+                    if (baseWpn) {
+                        var wImg = ctxW.createImageData(W, H);
+                        var wOut = wImg.data;
+                        var wxShift = Math.round(leanX + st.wpnX);
+                        var wyShift = st.bobY + st.wpnY;
+                        for (var wy = 0; wy < H; wy++) {
+                            for (var wx = 0; wx < W; wx++) {
+                                var si = (wy * W + wx) * 4;
+                                var wa = baseWpn.data[si + 3];
+                                if (wa <= 4) continue;
+                                var wdx = wx + wxShift, wdy = wy + wyShift;
+                                if (wdx < 0 || wdx >= W || wdy < 0 || wdy >= H) continue;
+                                var wdi = (wdy * W + wdx) * 4;
+                                wOut[wdi] = baseWpn.data[si];
+                                wOut[wdi + 1] = baseWpn.data[si + 1];
+                                wOut[wdi + 2] = baseWpn.data[si + 2];
+                                wOut[wdi + 3] = wa;
+                            }
+                        }
+                        var wCan = document.createElement('canvas'); wCan.width = W; wCan.height = H;
+                        wCan.getContext('2d').putImageData(wImg, 0, 0);
+                        var gwk = 'dkv120_w_' + morphName + '_' + sfx + '_' + fi;
+                        if (this.textures.exists(gwk)) this.textures.remove(gwk);
+                        this.textures.addCanvas(gwk, wCan);
+                        walkWpnFrames.push(gwk);
+                    }
                 }
-                var resIdle = renderOneState(cycleStates[4]);
-                var iCan = document.createElement('canvas'); iCan.width = CW; iCan.height = CH;
-                iCan.getContext('2d').putImageData(resIdle.bImg, 0, 0);
-                var iKey = 'dkv110_idle_' + morphName + '_d' + d;
-                if (this.textures.exists(iKey)) this.textures.remove(iKey);
-                this.textures.addCanvas(iKey, iCan);
 
-                var igCan = document.createElement('canvas'); igCan.width = CW; igCan.height = CH;
-                igCan.getContext('2d').putImageData(resIdle.gImg, 0, 0);
-                var igKey = 'dkv110_w_idle_' + morphName + '_d' + d;
-                if (this.textures.exists(igKey)) this.textures.remove(igKey);
-                this.textures.addCanvas(igKey, igCan);
-
+                var baseMet = this.getTextureMetrics(baseBodyKey);
                 var pack = {
                     frames: walkFrames,
                     wpnFrames: walkWpnFrames,
-                    idleFrame: iKey,
-                    idleWpnFrame: igKey,
-                    ox: 0.5,
-                    oy: (OGY + 1) / CH,
+                    ox: baseMet ? (baseMet.footOriginX != null ? baseMet.footOriginX : baseMet.originX) : 0.5,
+                    oy: baseMet ? baseMet.originY : 0.85,
                     visH: bnd.visH
                 };
                 this._dkSetCache.set(cacheKey, pack);
@@ -2237,10 +2420,32 @@
                 this._baseAnchorCache = new Map();
                 this._walkSeqCache = new Map();
                 this._dkSetCache = new Map();
+                this._flameFrontCache = new Map();
                 this._mobWalkCache = new Map();
                 this._wpnAlignCache = new Map();
                 this._probeCanvas = null;
                 this.cameras.main.setBackgroundColor('#090f1d');
+
+                // 建立 64x32 徑向漸層柔和半透明落地影貼圖（絕無硬邊框、絕無光環）
+                if (!this.textures.exists('soft_ground_shadow')) {
+                    var shCanvas = document.createElement('canvas');
+                    shCanvas.width = 64;
+                    shCanvas.height = 32;
+                    var shCtx = shCanvas.getContext('2d');
+                    shCtx.save();
+                    shCtx.translate(32, 16);
+                    shCtx.scale(1, 0.5);
+                    var shGrad = shCtx.createRadialGradient(0, 0, 2, 0, 0, 30);
+                    shGrad.addColorStop(0, 'rgba(0,0,0,0.36)');
+                    shGrad.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+                    shGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    shCtx.fillStyle = shGrad;
+                    shCtx.beginPath();
+                    shCtx.arc(0, 0, 30, 0, Math.PI * 2);
+                    shCtx.fill();
+                    shCtx.restore();
+                    this.textures.addCanvas('soft_ground_shadow', shCanvas);
+                }
 
                 this.groundImgClassic = null;
                 this.groundImgHd = null;
@@ -2258,15 +2463,13 @@
                 this.clickMarker = null;
                 this.activeVfx = [];
 
-                this.playerShadow = this.add.ellipse(0, 0, 38, 16, 0x000000, 0.44);
+                this.playerShadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(0.62, 0.54);
                 var initClsKey = 'cls_' + ui.appearance.avatar + '_' + ui.appearance.wpnKey + '_idle_4';
-                var initTex = (ui.quality === 'hd' && this.textures.exists('hd_actor_royal')) ? 'hd_actor_royal'
-                    : (this.textures.exists(initClsKey) ? initClsKey : null);
-                if (initTex) {
-                    this.playerSprite = this.add.image(0, 0, initTex);
-                } else {
-                    this.playerSprite = this.add.circle(0, 0, 14, 0x38bdf8);
-                }
+                var initMorphKey = ui.appearance.morph ? ('mrp_' + ui.appearance.morph + '_SW_idle_0') : null;
+                var initTex = (ui.quality === 'hd' && !ui.appearance.morph && this.textures.exists('hd_actor_royal')) ? 'hd_actor_royal'
+                    : (initMorphKey && this.textures.exists(initMorphKey) ? initMorphKey
+                        : (this.textures.exists(initClsKey) ? initClsKey : '__DEFAULT'));
+                this.playerSprite = this.add.image(0, 0, initTex);
                 this.playerWeaponSprite = this.add.image(0, 0, initTex || '__DEFAULT')
                     .setBlendMode(PhaserLib.BlendModes.ADD)
                     .setVisible(false);
@@ -2390,9 +2593,40 @@
                 });
 
                 ui.ready = true;
+                if (bootLoaderEl && bootLoaderEl.parentNode) {
+                    if (bootBarEl) bootBarEl.style.width = '100%';
+                    if (bootPctEl) bootPctEl.textContent = '100%';
+                    bootLoaderEl.style.opacity = '0';
+                    bootLoaderEl.style.pointerEvents = 'none';
+                    setTimeout(function () {
+                        if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl);
+                    }, 180);
+                }
+                setTimeout(function () {
+                    if (self && self.scheduleDeferredAssets) self.scheduleDeferredAssets();
+                }, 60);
+            },
+
+            scheduleDeferredAssets: function () {
+                if (!this.load || !ui.ready) return;
+                var added = 0;
+                added += this.queueAppearanceAssets(ui.appearance, { criticalOnly: false });
+                added += this.queueMapMonsters(mapData, { criticalOnly: false });
+                added += this.queueSpellFxAssets();
+                if (ui.quality === 'hd') added += this.queueHdActorAssets();
+                if (added > 0) this._kickLoader();
             },
 
             rebuildMapScene: function () {
+                this.queueMapMonsters(mapData, { criticalOnly: true });
+                this._kickLoader();
+                var selfScene = this;
+                setTimeout(function () {
+                    if (selfScene && selfScene.queueMapMonsters) {
+                        var added = selfScene.queueMapMonsters(mapData, { criticalOnly: false });
+                        if (added > 0) selfScene._kickLoader();
+                    }
+                }, 80);
                 this.bakeGroundLayers();
                 this.buildProps();
                 this.rebuildMobVisuals();
@@ -2623,6 +2857,9 @@
                 var useHdActors = (quality === 'hd');
                 var isPowerSave = quality === 'powersave';
                 var isDungeon = mapData.theme === 'dungeon';
+                if (useHdActors && !this._hdActorsQueued && this.queueHdActorAssets) {
+                    if (this.queueHdActorAssets() > 0) this._kickLoader();
+                }
 
                 // 1. 靜態地表無縫切換（HD-2D 與全 HD 皆使用高清原版場景，純經典／省電回退幾何格網）
                 if (this.groundImgHd) {
@@ -2682,7 +2919,7 @@
                 this.mobVisuals.clear();
 
                 engine.state.mobs.forEach(function (m) {
-                    var shadow = this.add.ellipse(0, 0, 34, 14, 0x000000, 0.40);
+                    var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(0.56, 0.48);
                     var hoverRing = this.add.ellipse(0, 0, 48, 23, 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
                     var ring = this.add.ellipse(0, 0, 44, 21, 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
                     var preciseRing = this.add.ellipse(0, 0, 52, 25, 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
@@ -2935,7 +3172,7 @@
                 var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                 var depth = iso.depthKey(pos.y, 2, 1);
 
-                this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave').setScale(1, 1);
+                this.playerShadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5).setVisible(ui.quality !== 'powersave').setScale(0.62, 0.54);
 
                 if (p.moving && ui.prevRenderX != null) {
                     var dStep = Math.hypot(pos.x - ui.prevRenderX, pos.y - ui.prevRenderY);
@@ -3074,12 +3311,10 @@
                         var cmCurMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
                         if (cmWalking) {
                             var cmWalkKeys = [];
-                            var cmUnWalkKeys = [];
                             for (var cmwi = 0; cmwi < 4; cmwi++) {
                                 cmWalkKeys.push('cls_' + cmAv + '_' + cmWk + '_walk_' + p.dir8 + '_' + cmwi);
-                                cmUnWalkKeys.push('cls_' + cmAv + '_unarmed_walk_' + p.dir8 + '_' + cmwi);
                             }
-                            var cmOrig = this.getWalkSeqOrigin('cls:' + cmAv + ':' + cmWk + ':d' + p.dir8, walkStepIdx, cmWalkKeys, cmUnWalkKeys);
+                            var cmOrig = this.getWalkSeqOrigin('cls:' + cmAv + ':' + cmWk + ':d' + p.dir8, walkStepIdx, cmWalkKeys, null);
                             this.applySpriteOrigin(this.playerSprite, cmOrig.ox, cmOrig.oy, false);
                         } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && cmCurMet) {
                             var cmActOx = cmCurMet.footOriginX != null ? cmCurMet.footOriginX : cmCurMet.originX;
@@ -3176,49 +3411,51 @@
                         var mBreathScale = 1.0;
                         var isDkClassic = (app.morph === '死亡騎士' || app.morph === '烈焰的死亡騎士' || app.morph === '真死亡騎士 冥皇丹特斯');
 
+                        var actSfx = (sfx3 === 'SW' && !MORPH_FRONT_SW_DEFS[app.morph]) ? (morphFlipX ? '' : '2') : sfx3;
+                        var actFc = actSfx === sfx3 ? mfc : getMorphFrameCounts(app.morph, actSfx);
+
                         if (ui.playerHurtTtl > 0 && !p.moving) {
-                            var mhk = 'mrp_' + app.morph + '_' + sfx3 + '_hurt_0';
+                            var mhk = 'mrp_' + app.morph + '_' + actSfx + '_hurt_0';
                             if (this.textures.exists(mhk)) activeTexKey = mhk;
-                            var mwhk = 'mrp_' + app.morph + '_' + sfx3 + '_hurt_w_0';
-                            if (mfc.hasWeapon && this.textures.exists(mwhk)) weaponTexKey = mwhk;
+                            var mwhk = 'mrp_' + app.morph + '_' + actSfx + '_hurt_w_0';
+                            if (actFc.hasWeapon && this.textures.exists(mwhk)) weaponTexKey = mwhk;
                             morphAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 4;
                         } else if (isSkillCasting) {
-                            if (mfc.skill > 0) {
-                                var msf = Math.min(mfc.skill - 1, Math.floor(skillProgress * mfc.skill));
-                                var msk = 'mrp_' + app.morph + '_' + sfx3 + '_sk_' + msf;
+                            if (actFc.skill > 0) {
+                                var msf = Math.min(actFc.skill - 1, Math.floor(skillProgress * actFc.skill));
+                                var msk = 'mrp_' + app.morph + '_' + actSfx + '_sk_' + msf;
                                 if (this.textures.exists(msk)) activeTexKey = msk;
-                                var mwsk = 'mrp_' + app.morph + '_' + sfx3 + '_sk_w_' + msf;
-                                if (mfc.hasSkillWeapon && this.textures.exists(mwsk)) weaponTexKey = mwsk;
+                                var mwsk = 'mrp_' + app.morph + '_' + actSfx + '_sk_w_' + msf;
+                                if (actFc.hasSkillWeapon && this.textures.exists(mwsk)) weaponTexKey = mwsk;
                             } else {
-                                var mafFb = Math.min(mfc.atk - 1, Math.floor(skillProgress * mfc.atk));
-                                var makFb = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + mafFb;
+                                var mafFb = Math.min(actFc.atk - 1, Math.floor(skillProgress * actFc.atk));
+                                var makFb = 'mrp_' + app.morph + '_' + actSfx + '_atk_' + mafFb;
                                 if (this.textures.exists(makFb)) activeTexKey = makFb;
-                                var mwakFb = 'mrp_' + app.morph + '_' + sfx3 + '_atk_w_' + mafFb;
-                                if (mfc.hasWeapon && this.textures.exists(mwakFb)) weaponTexKey = mwakFb;
+                                var mwakFb = 'mrp_' + app.morph + '_' + actSfx + '_atk_w_' + mafFb;
+                                if (actFc.hasWeapon && this.textures.exists(mwakFb)) weaponTexKey = mwakFb;
                             }
                         } else if (ui.playerAttackAnimTtl > 0) {
-                            var maf = Math.min(mfc.atk - 1, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * mfc.atk));
-                            var mak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_' + maf;
+                            var maf = Math.min(actFc.atk - 1, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * actFc.atk));
+                            var mak = 'mrp_' + app.morph + '_' + actSfx + '_atk_' + maf;
                             if (this.textures.exists(mak)) activeTexKey = mak;
-                            var mwak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_w_' + maf;
-                            if (mfc.hasWeapon && this.textures.exists(mwak)) weaponTexKey = mwak;
-                        } else if (isDkClassic && ui.quality !== 'powersave') {
-                            var dkDir = pDir8;
-                            if (dkDir === 5) dkDir = ui.playerLastMorphRight ? 4 : 6;
-                            selfWalkPack = this.getOrBuildClassicDkSet(app.morph, dkDir);
-                            if (selfWalkPack) {
+                            var mwak = 'mrp_' + app.morph + '_' + actSfx + '_atk_w_' + maf;
+                            if (actFc.hasWeapon && this.textures.exists(mwak)) weaponTexKey = mwak;
+                        } else if (isDkClassic && p.moving && ui.quality !== 'powersave') {
+                            selfWalkPack = this.getOrBuildAuthenticDkWalk(app.morph, sfx3);
+                            if (selfWalkPack && selfWalkPack.frames && selfWalkPack.frames.length === 4) {
                                 useSelfWalk = true;
-                                morphFlipX = false; // 8 向合成畫布已依方向直接生成，無需再左右翻轉
-                                if (p.moving && selfWalkPack.frames && selfWalkPack.frames.length === 4) {
-                                    var swIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
-                                    activeTexKey = selfWalkPack.frames[swIdx];
-                                    if (selfWalkPack.wpnFrames && selfWalkPack.wpnFrames[swIdx]) {
-                                        weaponTexKey = selfWalkPack.wpnFrames[swIdx];
-                                    }
-                                } else if (selfWalkPack.idleFrame) {
-                                    activeTexKey = selfWalkPack.idleFrame;
-                                    if (selfWalkPack.idleWpnFrame) weaponTexKey = selfWalkPack.idleWpnFrame;
+                                var swIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
+                                activeTexKey = selfWalkPack.frames[swIdx];
+                                if (selfWalkPack.wpnFrames && selfWalkPack.wpnFrames[swIdx]) {
+                                    weaponTexKey = selfWalkPack.wpnFrames[swIdx];
                                 }
+                            }
+                        } else if (isDkClassic && app.morph === '烈焰的死亡騎士' && sfx3 === 'SW') {
+                            var fFrame = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * 0.004) % 6);
+                            var fIdlePack = this.getOrBuildFlameDkFrontIdle(fFrame);
+                            if (fIdlePack) {
+                                activeTexKey = fIdlePack.bodyKey;
+                                if (fIdlePack.wpnKey) weaponTexKey = fIdlePack.wpnKey;
                             }
                         } else if (p.moving && ui.quality !== 'powersave') {
                             var genKind = (app.morph === '夏洛伯') ? 'spider' : 'biped';
@@ -3231,19 +3468,26 @@
                             }
                         }
                         if (!activeTexKey) {
+                            var idleSfx = actSfx;
                             var mRate = p.moving ? 0.0085 : 0.004;
-                            var mFrame = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * mRate) % mfc.idle);
-                            var mik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_' + mFrame;
+                            var mFrame = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * mRate) % actFc.idle);
+                            var mik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_' + mFrame;
+                            var mwik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_w_' + mFrame;
+                            if (!this.textures.exists(mik)) {
+                                mik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_0';
+                                mwik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_w_0';
+                            }
                             if (this.textures.exists(mik)) activeTexKey = mik;
-                            var mwik = 'mrp_' + app.morph + '_' + sfx3 + '_idle_w_' + mFrame;
-                            if (mfc.hasWeapon && this.textures.exists(mwik) && (!KNIGHT_LEG_MORPHS[app.morph] || this.isWeaponTexAligned(mik, mwik))) {
+                            if (actFc.hasWeapon && this.textures.exists(mwik) && (!KNIGHT_LEG_MORPHS[app.morph] || this.isWeaponTexAligned(mik, mwik))) {
                                 weaponTexKey = mwik;
                             }
                         }
                         var mAppliedAngle = morphFlipX ? -morphAngle : morphAngle;
                         this.playerSprite.setFlipX(morphFlipX).setAngle(mAppliedAngle);
                         if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
-                        var mPrimaryKey = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
+                        var mPrimaryKey = (app.morph === '烈焰的死亡騎士' && sfx3 === 'SW')
+                            ? 'mrp_死亡騎士_SW_idle_0'
+                            : ('mrp_' + app.morph + '_' + sfx3 + '_idle_0');
                         var mMet = this.textures.exists(mPrimaryKey)
                             ? this.getBaseAnchorMetrics('mrp:' + app.morph + ':' + sfx3, [mPrimaryKey])
                             : (activeTexKey ? this.getTextureMetrics(activeTexKey) : null);
@@ -3309,12 +3553,10 @@
                         var curClsMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
                         if (isClsWalking) {
                             var clsWalkKeys = [];
-                            var clsUnWalkKeys = [];
                             for (var cwi = 0; cwi < 4; cwi++) {
                                 clsWalkKeys.push('cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + cwi);
-                                clsUnWalkKeys.push('cls_' + av + '_unarmed_walk_' + p.dir8 + '_' + cwi);
                             }
-                            var clsOrig = this.getWalkSeqOrigin('cls:' + av + ':' + wk + ':d' + p.dir8, walkStepIdx, clsWalkKeys, clsUnWalkKeys);
+                            var clsOrig = this.getWalkSeqOrigin('cls:' + av + ':' + wk + ':d' + p.dir8, walkStepIdx, clsWalkKeys, null);
                             this.applySpriteOrigin(this.playerSprite, clsOrig.ox, clsOrig.oy, false);
                         } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && curClsMet) {
                             var actClsOx = curClsMet.footOriginX != null ? curClsMet.footOriginX : curClsMet.originX;
@@ -4028,6 +4270,7 @@
     }
 
     root.MOD_RPG = {
+        warmup: ensurePhaserLoaded,
         open: openRpgScene,
         close: closeRpgScene,
         getState: getState,
