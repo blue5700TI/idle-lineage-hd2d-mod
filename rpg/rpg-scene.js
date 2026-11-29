@@ -381,7 +381,7 @@
             '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
             '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
             '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.0.1 HD-2D</span>',
+            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.0.2 HD-2D</span>',
             '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
             '    </div>',
             '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
@@ -1161,6 +1161,10 @@
                             added += this.load8DirAnimSet(def8.folder, def8);
                         } else {
                             var sfxList = MORPH_FRONT_SW_DEFS[app.morph] ? ['2', 'F', '', 'SW'] : ['2', 'F', ''];
+                            if (KNIGHT_LEG_MORPHS[app.morph] === 'fdk' && !this.textures.exists('mrp_死亡騎士_SW_idle_0')) {
+                                this.load.image('mrp_死亡騎士_SW_idle_0', 'assets/anim/' + encodeURIComponent('死亡騎士') + '/idle_0.png');
+                                added++;
+                            }
                             sfxList.forEach(function (sfx) {
                                 var frontDef = sfx === 'SW' ? MORPH_FRONT_SW_DEFS[app.morph] : null;
                                 var mb = frontDef
@@ -1553,15 +1557,17 @@
                 return okAlign;
             },
 
-            // 100% 原版死亡騎士自身像素走路合成器（絕不替換男騎士骨架：針對寬蹲待機自然收攏雙臂、側裙與白骨雙腿並以真實護脛邁步＋同步細劍光層）
-            getOrBuildSelfMorphWalk: function (morphName, sfx3) {
+            // 100% 經典天堂 Lv52 死亡騎士／烈焰死騎跑步合成器：開胯白骨大腿＆護脛、短腰帶無遮擋布簾、流線後拖燕尾披風、下斜發光細劍（無腳下光環）
+            getOrBuildClassicDkRun: function (morphName, sfx3) {
                 if (!KNIGHT_LEG_MORPHS[morphName] || !this.textures) return null;
-                if (!this._selfWalkCache) this._selfWalkCache = new Map();
+                if (!this._dkRunCache) this._dkRunCache = new Map();
                 var cacheKey = morphName + ':' + sfx3;
-                if (this._selfWalkCache.has(cacheKey)) return this._selfWalkCache.get(cacheKey);
+                if (this._dkRunCache.has(cacheKey)) return this._dkRunCache.get(cacheKey);
 
-                var baseKey = 'mrp_' + morphName + '_' + sfx3 + '_idle_0';
-                if (!this.textures.exists(baseKey)) return null;
+                var isFlame = KNIGHT_LEG_MORPHS[morphName] === 'fdk';
+                var isSw = sfx3 === 'SW';
+                var donorKey = (isFlame && isSw) ? 'mrp_死亡騎士_SW_idle_0' : ('mrp_' + morphName + '_' + sfx3 + '_idle_0');
+                if (!this.textures.exists(donorKey)) return null;
 
                 var readImgData = function (scene, key) {
                     var tex = scene.textures && scene.textures.exists(key) ? scene.textures.get(key) : null;
@@ -1576,23 +1582,11 @@
                     return { w: im.width, h: im.height, data: new Uint8ClampedArray(pctx.getImageData(0, 0, im.width, im.height).data) };
                 };
 
-                var okBuf = function (buf, x, y) {
-                    if (x < 0 || x >= buf.w || y < 0 || y >= buf.h) return false;
-                    var i = (y * buf.w + x) * 4;
-                    return buf.data[i + 3] > 22 && (buf.data[i] + buf.data[i + 1] + buf.data[i + 2]) >= 34;
-                };
-
-                try {
-                    var bd = readImgData(this, baseKey);
-                    if (!bd) return null;
-                    var mfc = getMorphFrameCounts(morphName, sfx3);
-                    var wKey0 = 'mrp_' + morphName + '_' + sfx3 + '_idle_w_0';
-                    var wp0 = (mfc.hasWeapon && this.textures.exists(wKey0)) ? readImgData(this, wKey0) : null;
-
-                    var minX = bd.w, maxX = -1, minY = bd.h, maxY = -1;
-                    for (var y = 0; y < bd.h; y++) {
-                        for (var x = 0; x < bd.w; x++) {
-                            if (okBuf(bd, x, y)) {
+                var getBounds = function (buf) {
+                    var minX = buf.w, maxX = -1, minY = buf.h, maxY = -1;
+                    for (var y = 0; y < buf.h; y++) {
+                        for (var x = 0; x < buf.w; x++) {
+                            if (buf.data[(y * buf.w + x) * 4 + 3] > 20) {
                                 if (x < minX) minX = x;
                                 if (x > maxX) maxX = x;
                                 if (y < minY) minY = y;
@@ -1600,251 +1594,404 @@
                             }
                         }
                     }
-                    if (maxY <= minY + 14) return null;
-                    var visW = maxX - minX + 1;
-                    var visH = maxY - minY + 1;
+                    if (maxY <= minY + 10) return null;
+                    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY, footY: maxY, cx: Math.round((minX + maxX) / 2) };
+                };
 
-                    var sumTx = 0, cntTx = 0;
-                    for (var ty = minY + 2; ty <= Math.min(maxY, minY + Math.round(visH * 0.38)); ty++) {
-                        for (var tx = minX; tx <= maxX; tx++) {
-                            if (okBuf(bd, tx, ty)) { sumTx += tx; cntTx++; }
+                var recolorFlamePx = function (r, g, b, isHead) {
+                    var lum = r * 0.299 + g * 0.587 + b * 0.114;
+                    if (isHead && lum > 155) {
+                        return [Math.min(255, r + 8), Math.min(255, g + 5), Math.max(0, b - 4)];
+                    }
+                    if (lum > 180) {
+                        return [Math.min(255, lum + 16), Math.min(255, lum + 8), Math.max(0, lum - 16)];
+                    }
+                    if (lum > 95) {
+                        return [Math.min(255, Math.round(lum * 1.18)), Math.round(lum * 0.96), Math.round(lum * 0.62)];
+                    }
+                    return [Math.round(r * 1.15), Math.round(g * 0.95), Math.round(b * 0.68)];
+                };
+
+                try {
+                    var bd = readImgData(this, donorKey);
+                    if (!bd) return null;
+                    var bnd = getBounds(bd);
+                    if (!bnd) return null;
+
+                    var footY = bnd.maxY;
+                    var headY = bnd.minY;
+                    var bodyH = Math.max(24, footY - headY);
+                    var hipFrac = isSw ? 0.50 : 0.60;
+                    var hipY = Math.round(headY + bodyH * hipFrac);
+                    var sumX = 0, cnt = 0;
+                    for (var y0 = Math.max(headY, hipY - 12); y0 <= Math.min(footY, hipY - 2); y0++) {
+                        for (var x0 = bnd.minX; x0 <= bnd.maxX; x0++) {
+                            if (bd.data[(y0 * bd.w + x0) * 4 + 3] > 20) { sumX += x0; cnt++; }
                         }
                     }
-                    var cx = cntTx > 0 ? (sumTx / cntTx) : ((minX + maxX) * 0.5);
+                    var cx = cnt ? Math.round(sumX / cnt) : bnd.cx;
 
-                    var fMinX = bd.w, fMaxX = -1;
-                    for (var fy = Math.max(minY, maxY - 12); fy <= maxY; fy++) {
-                        for (var fx = minX; fx <= maxX; fx++) {
-                            if (okBuf(bd, fx, fy)) {
-                                if (fx < fMinX) fMinX = fx;
-                                if (fx > fMaxX) fMaxX = fx;
-                            }
-                        }
-                    }
-                    var footSpan = fMaxX >= fMinX ? (fMaxX - fMinX + 1) : visW;
-                    var isWide = footSpan > 34 || visH < 57;
+                    var crownImg = (isFlame && isSw && this.textures.exists('mrp_' + morphName + '_2_idle_0'))
+                        ? readImgData(this, 'mrp_' + morphName + '_2_idle_0')
+                        : null;
+                    var crownBnd = crownImg ? getBounds(crownImg) : null;
 
-                    // 過濾體外漂浮且未重疊本體之錯位 _w_（保留 SW/NE 及烈焰死騎真實劍光）
-                    var validateWpn = function (wBuf, bodyBuf) {
-                        if (!wBuf || wBuf.w !== bodyBuf.w || wBuf.h !== bodyBuf.h) return null;
-                        var wSumX = 0, wCnt = 0, wOnBody = 0;
-                        for (var wy = 0; wy < wBuf.h; wy++) {
-                            for (var wx = 0; wx < wBuf.w; wx++) {
-                                var wi = (wy * wBuf.w + wx) * 4;
-                                if (wBuf.data[wi + 3] > 65) {
-                                    wSumX += wx; wCnt++;
-                                    if (okBuf(bodyBuf, wx, wy)) wOnBody++;
-                                }
-                            }
-                        }
-                        if (wCnt < 8 || (wOnBody / wCnt) < 0.55) return null;
-                        return { buf: wBuf, side: (wSumX / wCnt) < cx ? -1 : 1 };
-                    };
-                    var validWpn0 = validateWpn(wp0, bd);
+                    var mfc = getMorphFrameCounts(morphName, sfx3);
+                    var wpnKey0 = (isFlame && isSw)
+                        ? 'mrp_死亡騎士_SW_idle_w_0'
+                        : ('mrp_' + morphName + '_' + sfx3 + '_idle_w_0');
+                    var wpnImg = (!isSw && mfc.hasWeapon && this.textures.exists(wpnKey0)) ? readImgData(this, wpnKey0) : null;
 
                     var CW = 96;
                     var CH = 96;
                     var OCX = 48;
                     var OGY = 80;
-                    var hipY = isWide ? (minY + Math.round(visH * 0.46)) : (minY + Math.round(visH * 0.54));
-                    var legH = Math.max(12, maxY - hipY);
-                    var scaleLegY = isWide ? (Math.min(58, Math.max(visH + 5, 56)) - (hipY - minY)) / legH : 1.0;
-                    var targetH = Math.round(legH * scaleLegY);
-                    var baseShiftX = Math.round(OCX - cx);
-                    var baseShiftY = OGY - (hipY + targetH);
+                    var shiftX = Math.round(OCX - cx);
+                    var shiftY = OGY - footY;
 
-                    var lSum = 0, lCnt = 0, rSum = 0, rCnt = 0;
-                    for (var ly0 = hipY + 4; ly0 <= maxY; ly0++) {
-                        for (var lx0 = minX; lx0 <= maxX; lx0++) {
-                            if (!okBuf(bd, lx0, ly0)) continue;
-                            if (validWpn0 && validWpn0.buf.data[(ly0 * bd.w + lx0) * 4 + 3] > 65 && Math.abs(lx0 - cx) > 9 && ly0 < maxY - 5) continue;
-                            if (lx0 < cx - 4 && lx0 >= cx - 24) { lSum += lx0; lCnt++; }
-                            else if (lx0 > cx + 4 && lx0 <= cx + 24) { rSum += lx0; rCnt++; }
+                    var putC = function (buf, x, y, r, g, b, a) {
+                        var ix = Math.round(x + shiftX);
+                        var iy = Math.round(y + shiftY);
+                        if (ix < 0 || ix >= CW || iy < 0 || iy >= CH || a <= 0) return;
+                        var idx = (iy * CW + ix) * 4;
+                        if (a >= 254) {
+                            buf[idx] = r; buf[idx + 1] = g; buf[idx + 2] = b; buf[idx + 3] = 255;
+                            return;
                         }
-                    }
-                    var lLegCx = lCnt > 0 ? (lSum / lCnt) : (cx - 8);
-                    var rLegCx = rCnt > 0 ? (rSum / rCnt) : (cx + 8);
-                    var lTuckMax = isWide ? Math.max(0, (cx - 5.0) - lLegCx) : 0;
-                    var rTuckMax = isWide ? Math.max(0, rLegCx - (cx + 5.0)) : 0;
+                        var sa = a / 255;
+                        var da = buf[idx + 3] / 255;
+                        var outA = sa + da * (1 - sa);
+                        if (outA <= 0) return;
+                        buf[idx] = Math.round((r * sa + buf[idx] * da * (1 - sa)) / outA);
+                        buf[idx + 1] = Math.round((g * sa + buf[idx + 1] * da * (1 - sa)) / outA);
+                        buf[idx + 2] = Math.round((b * sa + buf[idx + 2] * da * (1 - sa)) / outA);
+                        buf[idx + 3] = Math.round(outA * 255);
+                    };
+
+                    var addGlowC = function (buf, x, y, r, g, b, a) {
+                        var ix = Math.round(x + shiftX);
+                        var iy = Math.round(y + shiftY);
+                        if (ix < 0 || ix >= CW || iy < 0 || iy >= CH || a <= 0) return;
+                        var idx = (iy * CW + ix) * 4;
+                        var sa = a / 255;
+                        buf[idx] = Math.min(255, Math.round(buf[idx] + r * sa));
+                        buf[idx + 1] = Math.min(255, Math.round(buf[idx + 1] + g * sa));
+                        buf[idx + 2] = Math.min(255, Math.round(buf[idx + 2] + b * sa));
+                        buf[idx + 3] = Math.min(255, Math.max(buf[idx + 3], a));
+                    };
 
                     var walkFrames = [];
                     var walkWpnFrames = [];
                     var hasAnyWpn = false;
+                    var idleFrameKey = null;
+                    var idleWpnFrameKey = null;
 
-                    for (var fi = 0; fi < 4; fi++) {
-                        var srcIdx = fi % Math.max(1, mfc.idle);
-                        var srcBuf = readImgData(this, 'mrp_' + morphName + '_' + sfx3 + '_idle_' + srcIdx) || bd;
-                        if (srcBuf.w !== bd.w || srcBuf.h !== bd.h) srcBuf = bd;
-                        var wpnBuf = null;
-                        var wpnSide = validWpn0 ? validWpn0.side : -1;
-                        if (validWpn0) {
-                            var candW = readImgData(this, 'mrp_' + morphName + '_' + sfx3 + '_idle_w_' + srcIdx) || validWpn0.buf;
-                            var vw = validateWpn(candW, srcBuf);
-                            if (vw) { wpnBuf = vw.buf; wpnSide = vw.side; }
-                            else wpnBuf = validWpn0.buf;
-                        }
+                    if (isSw) {
+                        var swPhases = [
+                            { lDx: -6, lDy: -3, lKnee: -2.5, rDx: 4, rDy: 1, rKnee: 1.5, lFront: true, bobY: 0, leanX: -1.5, capeLag: 2.2, capeLift: -1.2 },
+                            { lDx: -2, lDy: 1, lKnee: -0.5, rDx: 0, rDy: -2, rKnee: -1.0, lFront: false, bobY: 1, leanX: -1.0, capeLag: 0.6, capeLift: 0.2 },
+                            { lDx: 1, lDy: -1, lKnee: 1.5, rDx: -4, rDy: -1, rKnee: -2.0, lFront: false, bobY: 0, leanX: -1.5, capeLag: -1.4, capeLift: 1.2 },
+                            { lDx: -4, lDy: -4, lKnee: -1.5, rDx: 2, rDy: 1, rKnee: 0.5, lFront: true, bobY: -1, leanX: -1.2, capeLag: 0.8, capeLift: -0.4 }
+                        ];
 
-                        var isSwordOrHand = function (sx, sy) {
-                            var rel = sx - cx;
-                            if (sy < maxY - 6 && wpnBuf) {
-                                var wi = (sy * wpnBuf.w + sx) * 4;
-                                if (wpnBuf.data[wi + 3] > 55 && Math.abs(rel) > 7.5) return true;
-                            }
-                            if (sy >= hipY && sy < hipY + Math.round(legH * 0.58) && Math.abs(rel) > 14.5) return true;
-                            return false;
-                        };
-
-                        var bodyBob = (fi % 2 === 1) ? -1 : 0;
-                        var stride = fi === 0 ? 1 : (fi === 2 ? -1 : 0);
-                        var outCtx = this._probeCanvas.getContext('2d');
-                        var outImg = outCtx.createImageData(CW, CH);
-                        var out = outImg.data;
-
-                        var putPixel = function (bufOut, ox, oy, r, g, b0, a, shade) {
-                            var px = Math.round(ox);
-                            var py = Math.round(oy);
-                            if (px < 0 || px >= CW || py < 0 || py >= CH || a <= 20) return;
-                            var idx = (py * CW + px) * 4;
-                            var sh = shade != null ? shade : 1;
-                            bufOut[idx] = Math.min(255, Math.round(r * sh));
-                            bufOut[idx + 1] = Math.min(255, Math.round(g * sh));
-                            bufOut[idx + 2] = Math.min(255, Math.round(b0 * sh));
-                            bufOut[idx + 3] = a;
-                        };
-
-                        var renderLeg = function (side) {
-                            var isRear = (fi === 0 && side === 1) || (fi === 2 && side === -1) || (fi === 1 && side === 1) || (fi === 3 && side === -1);
-                            var shade = isRear ? 0.84 : 1.0;
-                            var phaseX = fi === 0 ? (side === -1 ? -3.4 : 3.4) : (fi === 2 ? (side === -1 ? 3.4 : -3.4) : (fi === 1 ? (side === 1 ? 0.6 : -0.6) : (side === -1 ? 0.6 : -0.6)));
-                            var phaseY = (fi === 1 && side === 1) ? -2.8 : ((fi === 3 && side === -1) ? -2.8 : (fi === 0 && side === 1 ? -1.6 : (fi === 2 && side === -1 ? -1.6 : (fi === 0 || fi === 2 ? 0.8 : 0))));
-                            var legMask = new Uint8Array(CW * CH * 4);
-                            for (var dy = 0; dy <= targetH + 1; dy++) {
-                                var srcY = Math.round(hipY + dy / scaleLegY);
-                                if (srcY > maxY) continue;
-                                var t = dy / Math.max(1, targetH);
-                                var tuck = side === -1 ? lTuckMax * (0.28 + t * 0.76) : -rTuckMax * (0.28 + t * 0.76);
-                                var stepX = phaseX * (0.20 + t * 0.85);
-                                var stepY = phaseY * Math.max(0, t - 0.10);
-                                for (var lx = minX; lx <= maxX; lx++) {
-                                    if (!okBuf(srcBuf, lx, srcY) || isSwordOrHand(lx, srcY)) continue;
-                                    var rel = lx - cx;
-                                    var inLoinTop = srcY <= hipY + 15;
-                                    if (inLoinTop && Math.abs(rel) <= 4.0) continue;
-                                    if (side === -1 && (inLoinTop ? rel >= -4.0 : rel > 0)) continue;
-                                    if (side === 1 && (inLoinTop ? rel <= 4.0 : rel <= 0)) continue;
-                                    var sIdx = (srcY * srcBuf.w + lx) * 4;
-                                    putPixel(legMask, lx + baseShiftX + tuck + stepX, hipY + dy + baseShiftY + stepY, srcBuf.data[sIdx], srcBuf.data[sIdx + 1], srcBuf.data[sIdx + 2], srcBuf.data[sIdx + 3], shade);
+                        var drawCape = function (buf, ph) {
+                            if (morphName === '黑騎士') return;
+                            var baseAnchorX = cx + 2 + Math.round(ph.leanX * 0.25);
+                            var baseAnchorY = hipY - 8 + ph.bobY;
+                            var steps = 72;
+                            for (var i = 0; i <= steps; i++) {
+                                var t = i / steps;
+                                var spineX = baseAnchorX + Math.pow(t, 0.85) * 21 + Math.pow(t, 1.4) * ph.capeLag;
+                                var spineY = baseAnchorY + Math.sin(t * Math.PI * 0.56) * (10 + ph.capeLift) + t * 2.5;
+                                var halfThick = t < 0.20 ? (2.6 + t * 8.0) : Math.max(0.55, 4.2 * (1 - Math.pow((t - 0.20) / 0.80, 1.35)));
+                                for (var v = -halfThick - 1.1; v <= halfThick + 1.1; v += 0.42) {
+                                    var px = Math.round(spineX - v * 0.24);
+                                    var py = Math.round(spineY + v * 0.96);
+                                    var nv = v / halfThick;
+                                    if (Math.abs(nv) > 1.0) {
+                                        if (Math.abs(nv) <= 1.28 && t > 0.08) putC(buf, px, py, 24, 24, 28, 225);
+                                        continue;
+                                    }
+                                    var r, g, b;
+                                    if (isFlame) {
+                                        if (nv < -0.18) { r = 252; g = 244; b = 214; }
+                                        else if (nv < 0.24) { r = 216; g = 186; b = 122; }
+                                        else if (nv < 0.68) { r = 104; g = 84; b = 50; }
+                                        else { r = 32; g = 26; b = 20; }
+                                    } else {
+                                        if (nv < -0.18) { r = 238; g = 244; b = 252; }
+                                        else if (nv < 0.22) { r = 166; g = 178; b = 196; }
+                                        else if (nv < 0.68) { r = 68; g = 74; b = 86; }
+                                        else { r = 28; g = 30; b = 36; }
+                                        if (nv > 0.76 && t > 0.22 && t < 0.9) { r = 116; g = 96; b = 60; }
+                                    }
+                                    putC(buf, px, py, r, g, b, 255);
                                 }
                             }
-                            // 填補垂直方向 1px 採樣縫隙，確保腿甲與白骨線條連續不斷裂
-                            for (var hy = 1; hy < CH - 1; hy++) {
-                                for (var hx = 0; hx < CW; hx++) {
-                                    var hi = (hy * CW + hx) * 4;
-                                    if (legMask[hi + 3] > 0) continue;
-                                    var upI = ((hy - 1) * CW + hx) * 4;
-                                    var dnI = ((hy + 1) * CW + hx) * 4;
-                                    if (legMask[upI + 3] > 40 && legMask[dnI + 3] > 40) {
-                                        legMask[hi] = (legMask[upI] + legMask[dnI]) >> 1;
-                                        legMask[hi + 1] = (legMask[upI + 1] + legMask[dnI + 1]) >> 1;
-                                        legMask[hi + 2] = (legMask[upI + 2] + legMask[dnI + 2]) >> 1;
-                                        legMask[hi + 3] = Math.min(legMask[upI + 3], legMask[dnI + 3]);
+                        };
+
+                        var drawSword = function (bodyBuf, glowBuf, ph) {
+                            var handX = cx - 5 + Math.round(ph.leanX * 0.7);
+                            var handY = hipY - 8 + ph.bobY;
+                            var len = 28;
+                            var cosA = -0.83, sinA = 0.55;
+                            var maxR = isFlame ? 2.0 : 6.8;
+                            for (var s = 1; s <= len; s += 0.5) {
+                                var bx = handX + cosA * s, by = handY + sinA * s;
+                                var tipFade = s > len - 5 ? (len - s) / 5 : 1;
+                                for (var ox = -Math.ceil(maxR); ox <= Math.ceil(maxR); ox++) {
+                                    for (var oy = -Math.ceil(maxR); oy <= Math.ceil(maxR); oy++) {
+                                        var dist = Math.hypot(ox, oy);
+                                        if (dist > maxR) continue;
+                                        var falloff = Math.pow(1 - dist / maxR, 2.3) * tipFade;
+                                        if (isFlame) {
+                                            addGlowC(glowBuf, bx + ox, by + oy, 225, 222, 212, Math.round(falloff * 38));
+                                        } else {
+                                            addGlowC(glowBuf, bx + ox, by + oy, 248, 228, 164, Math.round(falloff * 102));
+                                        }
                                     }
                                 }
                             }
-                            for (var copyI = 0; copyI < legMask.length; copyI += 4) {
-                                if (legMask[copyI + 3] > 20) {
-                                    out[copyI] = legMask[copyI];
-                                    out[copyI + 1] = legMask[copyI + 1];
-                                    out[copyI + 2] = legMask[copyI + 2];
-                                    out[copyI + 3] = legMask[copyI + 3];
+                            for (var g0 = -2.5; g0 <= 2.5; g0 += 0.5) {
+                                putC(bodyBuf, handX - sinA * g0 * 0.65, handY + cosA * g0 * 0.65, 195, 175, 130, 255);
+                            }
+                            for (var s2 = 0; s2 <= len; s2 += 0.45) {
+                                var bx2 = handX + cosA * s2, by2 = handY + sinA * s2;
+                                var t2 = s2 / len;
+                                if (isFlame) {
+                                    var core = Math.round(252 - t2 * 24);
+                                    putC(bodyBuf, bx2, by2, core, core, Math.min(255, core + 6), 255);
+                                    putC(bodyBuf, bx2, by2 + 1, 52, 54, 62, 230);
+                                } else {
+                                    putC(bodyBuf, bx2, by2, 255, 253, 238, 255);
+                                    putC(bodyBuf, bx2, by2 + 0.9, 234, 206, 138, 195);
+                                    addGlowC(glowBuf, bx2, by2, 255, 246, 208, 165);
                                 }
                             }
                         };
 
-                        if (fi === 0 || fi === 3) { renderLeg(1); renderLeg(-1); }
-                        else { renderLeg(-1); renderLeg(1); }
+                        var isLegacySwSword = function (lx, ly) {
+                            return lx < cx - 12 && ly >= hipY - 14;
+                        };
 
-                        for (var by = minY; by <= maxY; by++) {
-                            for (var bx = minX; bx <= maxX; bx++) {
-                                if (!okBuf(srcBuf, bx, by)) continue;
-                                var relB = bx - cx;
-                                var ryB = by - minY;
-                                var swH = isSwordOrHand(bx, by);
-                                var inLoin = !swH && (by >= hipY && Math.abs(relB) <= 4.2 && by <= hipY + 15);
-                                var inTasset = !swH && (by >= hipY - 3 && by < hipY + 5 && Math.abs(relB) > 4.2 && Math.abs(relB) <= 12.5);
-                                if (by >= hipY && !inLoin && !inTasset && !swH) continue;
-                                var dxB = 0, dyB = bodyBob;
-                                if (swH) {
-                                    var swSign = relB < 0 ? -1 : 1;
-                                    var tuckAmt = isWide ? -swSign * Math.min(3.5, Math.max(0, Math.abs(relB) - 10.5) * 0.45) : 0;
-                                    dxB = tuckAmt + (relB < 0 ? -stride * 0.9 : stride * 0.9);
-                                    dyB += (isWide ? 1.5 : 0);
-                                } else if (inLoin) {
-                                    dxB = stride * -0.7;
-                                } else if (inTasset) {
-                                    if (isWide) {
-                                        var tsSign = relB < 0 ? -1 : 1;
-                                        dxB = -tsSign * Math.min(4.8, (Math.abs(relB) - 4.2) * 0.45);
-                                        dyB += 1;
+                        var buildSwFrameCanvas = function (ph, isStaticIdle) {
+                            var ctx2 = this._probeCanvas.getContext('2d');
+                            var bImg = ctx2.createImageData(CW, CH);
+                            var gImg = ctx2.createImageData(CW, CH);
+                            var bBuf = bImg.data;
+                            var gBuf = gImg.data;
+
+                            drawCape(bBuf, ph);
+
+                            var legMinY = hipY - 1;
+                            var loinCutoffY = isStaticIdle ? (hipY + 8) : (hipY + 1);
+                            var legStep = function (isLeft, dxT, dyT, bendX, isShade) {
+                                for (var sy = legMinY; sy <= footY; sy++) {
+                                    var legT = (sy - legMinY) / Math.max(1, footY - legMinY);
+                                    var kBend = Math.sin(legT * Math.PI) * bendX;
+                                    var offX = dxT * (0.25 + 0.75 * legT) + kBend;
+                                    var offY = dyT * legT + ph.bobY;
+                                    for (var sx = bnd.minX; sx <= bnd.maxX; sx++) {
+                                        if (isLegacySwSword(sx, sy)) continue;
+                                        var relX = sx - cx;
+                                        if (isLeft && relX > -2) continue;
+                                        if (!isLeft && relX < 2) continue;
+                                        if (sy < hipY + 11 && Math.abs(relX) > 13) continue;
+                                        var si = (sy * bd.w + sx) * 4;
+                                        var a = bd.data[si + 3];
+                                        if (a <= 28) continue;
+                                        var r = bd.data[si], g = bd.data[si + 1], b = bd.data[si + 2];
+                                        if (isFlame) {
+                                            var fc = recolorFlamePx(r, g, b, false);
+                                            r = fc[0]; g = fc[1]; b = fc[2];
+                                        }
+                                        if (isShade) { r = Math.round(r * 0.85); g = Math.round(g * 0.85); b = Math.round(b * 0.86); }
+                                        var pullIn = isStaticIdle ? 0 : ((relX < 0 ? 1 : -1) * 1.0);
+                                        var dx = sx + pullIn + offX, dy = sy + offY;
+                                        putC(bBuf, dx, dy, r, g, b, a);
+                                        if (!isStaticIdle) {
+                                            putC(bBuf, dx + (relX < 0 ? 0.55 : -0.55), dy, r, g, b, a);
+                                            putC(bBuf, dx, dy + 0.6, r, g, b, Math.round(a * 0.8));
+                                        }
                                     }
-                                } else if (isWide && ryB >= 9 && Math.abs(relB) > 10.5) {
-                                    var armSign = relB < 0 ? -1 : 1;
-                                    var armAmt = Math.min(3.8, (Math.abs(relB) - 10.5) * 0.48);
-                                    dxB = -armSign * armAmt + (relB < 0 ? -stride * 0.9 : stride * 0.9);
-                                    dyB += 1.5;
                                 }
-                                var bi = (by * srcBuf.w + bx) * 4;
-                                putPixel(out, bx + baseShiftX + dxB, by + baseShiftY + dyB, srcBuf.data[bi], srcBuf.data[bi + 1], srcBuf.data[bi + 2], srcBuf.data[bi + 3], 1);
+                            };
+
+                            if (ph.lFront) {
+                                legStep(false, ph.rDx, ph.rDy, ph.rKnee, true);
+                                legStep(true, ph.lDx, ph.lDy, ph.lKnee, false);
+                            } else {
+                                legStep(true, ph.lDx, ph.lDy, ph.lKnee, true);
+                                legStep(false, ph.rDx, ph.rDy, ph.rKnee, false);
                             }
-                        }
 
-                        var walkKey = 'kmw_' + morphName + '_' + sfx3 + '_' + fi;
-                        var bCan = document.createElement('canvas');
-                        bCan.width = CW; bCan.height = CH;
-                        bCan.getContext('2d').putImageData(outImg, 0, 0);
-                        if (this.textures.exists(walkKey)) this.textures.remove(walkKey);
-                        this.textures.addCanvas(walkKey, bCan);
-                        walkFrames.push(walkKey);
+                            for (var sy2 = headY; sy2 <= loinCutoffY; sy2++) {
+                                var upperT = (sy2 - headY) / Math.max(1, hipY - headY);
+                                var leanOff = ph.leanX * Math.max(0, 1 - upperT * 0.72);
+                                var squeeze = isStaticIdle ? 0 : (sy2 >= hipY - 8 ? 0.14 : 0.04);
+                                for (var sx2 = bnd.minX; sx2 <= bnd.maxX; sx2++) {
+                                    if (isLegacySwSword(sx2, sy2)) continue;
+                                    var relX2 = sx2 - cx;
+                                    if (!isStaticIdle && sy2 < headY + 11 && relX2 < -7) continue;
+                                    if (!isStaticIdle && sy2 > hipY && Math.abs(relX2) > 3) continue;
+                                    if (!isStaticIdle && sy2 > hipY - 12 && Math.abs(relX2) > 12) continue;
+                                    var si2 = (sy2 * bd.w + sx2) * 4;
+                                    var a2 = bd.data[si2 + 3];
+                                    if (a2 <= 28) continue;
+                                    var r2 = bd.data[si2], g2 = bd.data[si2 + 1], b2 = bd.data[si2 + 2];
+                                    if (isFlame) {
+                                        var fc2 = recolorFlamePx(r2, g2, b2, sy2 < headY + 15);
+                                        r2 = fc2[0]; g2 = fc2[1]; b2 = fc2[2];
+                                    }
+                                    var dx2 = cx + relX2 * (1 - squeeze) + leanOff;
+                                    var dy2 = sy2 + ph.bobY;
+                                    putC(bBuf, dx2, dy2, r2, g2, b2, a2);
+                                    if (!isStaticIdle) {
+                                        putC(bBuf, dx2 + (relX2 < 0 ? 0.45 : -0.45), dy2, r2, g2, b2, Math.round(a2 * 0.5));
+                                    }
+                                }
+                            }
 
-                        if (wpnBuf) {
+                            if (isFlame && crownImg && crownBnd) {
+                                var cCx = crownBnd.cx, cMinY = crownBnd.minY;
+                                for (var cy2 = cMinY; cy2 <= cMinY + 11; cy2++) {
+                                    for (var cx2 = crownBnd.minX; cx2 <= crownBnd.maxX; cx2++) {
+                                        var ci = (cy2 * crownImg.w + cx2) * 4;
+                                        var ca = crownImg.data[ci + 3];
+                                        if (ca <= 35) continue;
+                                        var cdx = cx2 - cCx;
+                                        if (Math.abs(cdx) > 6) continue;
+                                        putC(bBuf, cx + cdx + ph.leanX * 0.9, (headY - 2) + (cy2 - cMinY) + ph.bobY,
+                                            crownImg.data[ci], crownImg.data[ci + 1], crownImg.data[ci + 2], ca);
+                                    }
+                                }
+                            }
+
+                            drawSword(bBuf, gBuf, ph);
+                            return { bImg: bImg, gImg: gImg };
+                        }.bind(this);
+
+                        for (var fi = 0; fi < 4; fi++) {
+                            var resF = buildSwFrameCanvas(swPhases[fi], false);
+                            var bCan = document.createElement('canvas');
+                            bCan.width = CW; bCan.height = CH;
+                            bCan.getContext('2d').putImageData(resF.bImg, 0, 0);
+                            var wKeyF = 'kmw_' + morphName + '_' + sfx3 + '_' + fi;
+                            if (this.textures.exists(wKeyF)) this.textures.remove(wKeyF);
+                            this.textures.addCanvas(wKeyF, bCan);
+                            walkFrames.push(wKeyF);
+
                             hasAnyWpn = true;
-                            var wpnImg = outCtx.createImageData(CW, CH);
-                            var wOut = wpnImg.data;
-                            var wpTuck = isWide ? (-wpnSide * 3.2) : 0;
-                            var wpSwing = wpnSide < 0 ? (-stride * 0.9) : (stride * 0.9);
-                            for (var wyW = 0; wyW < wpnBuf.h; wyW++) {
-                                var oyW = Math.round(wyW + baseShiftY + bodyBob + (isWide ? 1.5 : 0));
-                                if (oyW < 0 || oyW >= CH) continue;
-                                for (var wxW = 0; wxW < wpnBuf.w; wxW++) {
-                                    var wiW = (wyW * wpnBuf.w + wxW) * 4;
-                                    if (wpnBuf.data[wiW + 3] <= 24) continue;
-                                    var oxW = Math.round(wxW + baseShiftX + wpTuck + wpSwing);
-                                    if (oxW < 0 || oxW >= CW) continue;
-                                    var woi = (oyW * CW + oxW) * 4;
-                                    wOut[woi] = wpnBuf.data[wiW];
-                                    wOut[woi + 1] = wpnBuf.data[wiW + 1];
-                                    wOut[woi + 2] = wpnBuf.data[wiW + 2];
-                                    wOut[woi + 3] = wpnBuf.data[wiW + 3];
+                            var gCan = document.createElement('canvas');
+                            gCan.width = CW; gCan.height = CH;
+                            gCan.getContext('2d').putImageData(resF.gImg, 0, 0);
+                            var gKeyF = 'kmw_w_' + morphName + '_' + sfx3 + '_' + fi;
+                            if (this.textures.exists(gKeyF)) this.textures.remove(gKeyF);
+                            this.textures.addCanvas(gKeyF, gCan);
+                            walkWpnFrames.push(gKeyF);
+                        }
+
+                        if (isFlame) {
+                            var resId = buildSwFrameCanvas({ lDx: 0, lDy: 0, lKnee: 0, rDx: 0, rDy: 0, rKnee: 0, lFront: true, bobY: 0, leanX: -0.5, capeLag: 0, capeLift: 0 }, true);
+                            var iCan = document.createElement('canvas');
+                            iCan.width = CW; iCan.height = CH;
+                            iCan.getContext('2d').putImageData(resId.bImg, 0, 0);
+                            idleFrameKey = 'kmw_idle_' + morphName + '_SW';
+                            if (this.textures.exists(idleFrameKey)) this.textures.remove(idleFrameKey);
+                            this.textures.addCanvas(idleFrameKey, iCan);
+
+                            var igCan = document.createElement('canvas');
+                            igCan.width = CW; igCan.height = CH;
+                            igCan.getContext('2d').putImageData(resId.gImg, 0, 0);
+                            idleWpnFrameKey = 'kmw_w_idle_' + morphName + '_SW';
+                            if (this.textures.exists(idleWpnFrameKey)) this.textures.remove(idleWpnFrameKey);
+                            this.textures.addCanvas(idleWpnFrameKey, igCan);
+                        }
+                    } else {
+                        // NE / NW / N 遠離鏡頭 3 向：完整保留原廠背面鎧甲披風與原生劍姿，只對膝蓋以下 (66%+) 平滑交替擺步
+                        var backPhases = [
+                            { lShiftX: -3, lLiftY: -2, rShiftX: 3, rLiftY: 1, bobY: 0, swayX: -1 },
+                            { lShiftX: 0, lLiftY: 1, rShiftX: 0, rLiftY: -2, bobY: 1, swayX: 0 },
+                            { lShiftX: 3, lLiftY: 1, rShiftX: -3, rLiftY: -2, bobY: 0, swayX: 1 },
+                            { lShiftX: 0, lLiftY: -2, rShiftX: 0, rLiftY: 1, bobY: -1, swayX: 0 }
+                        ];
+                        var kneeSplitY = Math.round(headY + bodyH * 0.66);
+
+                        for (var bfi = 0; bfi < 4; bfi++) {
+                            var bph = backPhases[bfi];
+                            var bCtx = this._probeCanvas.getContext('2d');
+                            var bOutImg = bCtx.createImageData(CW, CH);
+                            var gOutImg = bCtx.createImageData(CW, CH);
+                            var bOut = bOutImg.data;
+                            var gOut = gOutImg.data;
+
+                            for (var bsy = headY; bsy < kneeSplitY; bsy++) {
+                                var capeSway = bsy > hipY - 4 ? bph.swayX * ((bsy - (hipY - 4)) / Math.max(1, kneeSplitY - hipY + 4)) : 0;
+                                for (var bsx = bnd.minX; bsx <= bnd.maxX; bsx++) {
+                                    var bsi = (bsy * bd.w + bsx) * 4;
+                                    var ba = bd.data[bsi + 3];
+                                    if (ba <= 20) continue;
+                                    putC(bOut, bsx + capeSway, bsy + bph.bobY, bd.data[bsi], bd.data[bsi + 1], bd.data[bsi + 2], ba);
+                                    if (wpnImg && bsx < wpnImg.w && bsy < wpnImg.h) {
+                                        var wa = wpnImg.data[bsi + 3];
+                                        if (wa > 10) addGlowC(gOut, bsx + capeSway, bsy + bph.bobY, wpnImg.data[bsi], wpnImg.data[bsi + 1], wpnImg.data[bsi + 2], wa);
+                                    }
                                 }
                             }
-                            var wWalkKey = 'kmw_w_' + morphName + '_' + sfx3 + '_' + fi;
-                            var wCan = document.createElement('canvas');
-                            wCan.width = CW; wCan.height = CH;
-                            wCan.getContext('2d').putImageData(wpnImg, 0, 0);
-                            if (this.textures.exists(wWalkKey)) this.textures.remove(wWalkKey);
-                            this.textures.addCanvas(wWalkKey, wCan);
-                            walkWpnFrames.push(wWalkKey);
+
+                            for (var lsy = kneeSplitY; lsy <= footY; lsy++) {
+                                var lt = (lsy - kneeSplitY) / Math.max(1, footY - kneeSplitY);
+                                for (var lsx = bnd.minX; lsx <= bnd.maxX; lsx++) {
+                                    var lsi = (lsy * bd.w + lsx) * 4;
+                                    var la = bd.data[lsi + 3];
+                                    if (la <= 24) continue;
+                                    var isL = lsx <= cx;
+                                    var lxShift = (isL ? bph.lShiftX : bph.rShiftX) * lt;
+                                    var lyLift = (isL ? bph.lLiftY : bph.rLiftY) * lt + bph.bobY;
+                                    var lr = bd.data[lsi], lg = bd.data[lsi + 1], lb = bd.data[lsi + 2];
+                                    if ((isL && bph.lLiftY < 0) || (!isL && bph.rLiftY < 0)) {
+                                        lr = Math.round(lr * 0.86); lg = Math.round(lg * 0.86); lb = Math.round(lb * 0.87);
+                                    }
+                                    putC(bOut, lsx + lxShift, lsy + lyLift, lr, lg, lb, la);
+                                    putC(bOut, lsx + lxShift, lsy + lyLift + 0.6, lr, lg, lb, Math.round(la * 0.75));
+                                    if (wpnImg && lsx < wpnImg.w && lsy < wpnImg.h) {
+                                        var lwa = wpnImg.data[lsi + 3];
+                                        if (lwa > 10) addGlowC(gOut, lsx + lxShift, lsy + lyLift, wpnImg.data[lsi], wpnImg.data[lsi + 1], wpnImg.data[lsi + 2], lwa);
+                                    }
+                                }
+                            }
+
+                            var bCan2 = document.createElement('canvas');
+                            bCan2.width = CW; bCan2.height = CH;
+                            bCan2.getContext('2d').putImageData(bOutImg, 0, 0);
+                            var wk2 = 'kmw_' + morphName + '_' + sfx3 + '_' + bfi;
+                            if (this.textures.exists(wk2)) this.textures.remove(wk2);
+                            this.textures.addCanvas(wk2, bCan2);
+                            walkFrames.push(wk2);
+
+                            if (wpnImg) {
+                                hasAnyWpn = true;
+                                var gCan2 = document.createElement('canvas');
+                                gCan2.width = CW; gCan2.height = CH;
+                                gCan2.getContext('2d').putImageData(gOutImg, 0, 0);
+                                var gwk2 = 'kmw_w_' + morphName + '_' + sfx3 + '_' + bfi;
+                                if (this.textures.exists(gwk2)) this.textures.remove(gwk2);
+                                this.textures.addCanvas(gwk2, gCan2);
+                                walkWpnFrames.push(gwk2);
+                            }
                         }
                     }
 
                     var pack = {
                         frames: walkFrames,
                         wpnFrames: (hasAnyWpn && walkWpnFrames.length === 4) ? walkWpnFrames : null,
+                        idleFrame: idleFrameKey,
+                        idleWpnFrame: idleWpnFrameKey,
                         ox: 0.5,
                         oy: (OGY + 1) / CH,
-                        visH: Math.max(visH, hipY - minY + targetH)
+                        visH: bodyH
                     };
-                    this._selfWalkCache.set(cacheKey, pack);
+                    this._dkRunCache.set(cacheKey, pack);
                     return pack;
                 } catch (e) {
                     return null;
@@ -1856,7 +2003,7 @@
                 this._boundsCache = new Map();
                 this._baseAnchorCache = new Map();
                 this._walkSeqCache = new Map();
-                this._selfWalkCache = new Map();
+                this._dkRunCache = new Map();
                 this._wpnAlignCache = new Map();
                 this._probeCanvas = null;
                 this.cameras.main.setBackgroundColor('#090f1d');
@@ -2772,11 +2919,16 @@
                         this.playerSprite.setScale(m8Scale);
                         labelOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 62) * m8Scale) + 10;
                     } else if (app.morph) {
-                        // 原版經典正背面 8 向／3 向變身：100% 保留原版 NCSoft 變身精靈像素（待機原圖、走路自體雙腿邁步、攻擊/施法原廠序列）
+                        // 原版經典正背面 8 向／3 向變身：100% 保留原版 NCSoft 變身精靈像素（死亡騎士與烈焰死騎全面使用 Lv52 經典開胯大步＋燕尾披風＋下斜細劍）
                         var pDir8 = p.dir8 != null ? p.dir8 : 4;
                         var mSpec = resolveMorphDirSpec(app.morph, pDir8, ui.playerLastMorphRight);
                         var sfx3 = mSpec.sfx;
                         var morphFlipX = !!mSpec.flipX;
+                        var isFdkForward = KNIGHT_LEG_MORPHS[app.morph] === 'fdk' && (pDir8 >= 3 && pDir8 <= 7);
+                        if (isFdkForward && !isSkillCasting && !(ui.playerAttackAnimTtl > 0) && !(ui.playerHurtTtl > 0 && !p.moving)) {
+                            sfx3 = 'SW';
+                            morphFlipX = (pDir8 === 3 || pDir8 === 4 || (pDir8 === 5 && !!ui.playerLastMorphRight));
+                        }
                         var morphAngle = 0;
                         var useSelfWalk = false;
                         var selfWalkPack = null;
@@ -2810,7 +2962,7 @@
                             var mwak = 'mrp_' + app.morph + '_' + sfx3 + '_atk_w_' + maf;
                             if (mfc.hasWeapon && this.textures.exists(mwak)) weaponTexKey = mwak;
                         } else if (p.moving && ui.quality !== 'powersave' && KNIGHT_LEG_MORPHS[app.morph]) {
-                            selfWalkPack = this.getOrBuildSelfMorphWalk(app.morph, sfx3);
+                            selfWalkPack = this.getOrBuildClassicDkRun(app.morph, sfx3);
                             if (selfWalkPack && selfWalkPack.frames && selfWalkPack.frames.length === 4) {
                                 useSelfWalk = true;
                                 var swIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
@@ -2818,6 +2970,13 @@
                                 if (selfWalkPack.wpnFrames && selfWalkPack.wpnFrames[swIdx]) {
                                     weaponTexKey = selfWalkPack.wpnFrames[swIdx];
                                 }
+                            }
+                        } else if (!p.moving && isFdkForward && ui.quality !== 'powersave') {
+                            selfWalkPack = this.getOrBuildClassicDkRun(app.morph, 'SW');
+                            if (selfWalkPack && selfWalkPack.idleFrame) {
+                                useSelfWalk = true;
+                                activeTexKey = selfWalkPack.idleFrame;
+                                if (selfWalkPack.idleWpnFrame) weaponTexKey = selfWalkPack.idleWpnFrame;
                             }
                         }
                         if (!activeTexKey) {
