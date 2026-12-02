@@ -1,0 +1,1874 @@
+/**
+ * mod/mod-workbench.js — v1.8.0【🧰 私人工作台】獨立覆蓋大面板
+ *
+ * 整合三大高頻工作台（Esc 或關閉離開，不更動原版 76 支外掛 DOM）：
+ *   1. 🎒 背包 × 倉庫並排 ＋ 多條件篩選 ＋ 安全清倉試跑
+ *   2. 🔨 強化不關窗（複用原版 executeEnhance / executeAutoSafeEnhance + 安定防爆鎖 + 流水紀錄）
+ *   3. 📊 掛機效率分析中心（1h/24h/7d/全部、分組比較、CSV 匯出）
+ */
+(function (root) {
+    'use strict';
+
+    var modalEl = null;
+    var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics'
+
+    var MOD_LAZY_MAP = {
+        bag: { globalName: 'MOD_BAG_CORE', src: 'mod/mod-bag-core.js' },
+        analytics: { globalName: 'MOD_ANALYTICS', src: 'mod/mod-analytics.js' },
+        sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
+        smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
+        squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
+        sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
+    };
+    var modLazyState = {};
+    var bagFilterTimer = null;
+
+    function ensureTabModuleLoaded(tabKey, forceRetry) {
+        var spec = MOD_LAZY_MAP[tabKey];
+        if (!spec) return true;
+        if (root[spec.globalName]) return true;
+        if (modLazyState[tabKey] === 'loading') return false;
+        if (modLazyState[tabKey] === 'error' && !forceRetry) return false;
+        if (typeof document === 'undefined' || !document.head) return false;
+
+        modLazyState[tabKey] = 'loading';
+        var sc = document.createElement('script');
+        sc.src = spec.src + '?retry=' + Date.now();
+        sc.onload = function () {
+            modLazyState[tabKey] = root[spec.globalName] ? 'loaded' : 'error';
+            render();
+        };
+        sc.onerror = function () {
+            modLazyState[tabKey] = 'error';
+            render();
+        };
+        document.head.appendChild(sc);
+        return false;
+    }
+
+    var bagState = {
+        search: '',
+        category: 'all',
+        quality: 'all',
+        minEn: '',
+        lockState: 'all',
+        wearableOnly: false,
+        keepPerId: 1,
+        maxCleanEn: 0,
+        protectBless: true,
+        protectAnc: true,
+        protectRelic: true,
+        protectRemains: true,
+        protectAttr: true,
+        dryRun: null
+    };
+
+    var enhState = {
+        selectedUid: null,
+        selectedIsEq: true,
+        scrollKind: 'norm', // 'norm' | 'bless'
+        safeLock: true,
+        logs: [],
+        stats: { total: 0, ok: 0, none: 0, destroyed: 0 }
+    };
+
+    var anaState = {
+        windowKey: '24h',
+        sourceMode: 'all'
+    };
+
+    var squadState = {
+        allyIdx: 0,
+        itemUid: '',
+        checkResult: null
+    };
+
+    var simState = {
+        subTab: 'ab', // 'ab' | 'calc'
+        targetKey: 'hall:blackelder', // 'hall:blackelder' | 'hall:baphomet' | 'hall:dk' | 'mob:<id>'
+        difficulty: 'practice', // 'practice' | 'authentic' | 'heroic'
+        customMobId: 'orc',
+        eqA: {},
+        eqB: {},
+        initialized: false,
+        roleSig: null,
+        picker: null, // { side: 'A'|'B', slotKey: 'wpn', source: 'dex'|'inv'|'wh'|'eq', query: '' }
+        calc: {
+            sourceKey: 'custom_wpn',
+            type: 'wpn',
+            safe: 6,
+            maxEn: 15,
+            noEnhance: false,
+            relic: false,
+            startEn: 0,
+            goalEn: 9,
+            strategy: 'norm',
+            basePieceGold: 28200,
+            normScrollGold: 22500,
+            blessScrollGold: 67500,
+            budgetGold: 0,
+            ownedCount: 1,
+            keepLastOne: true
+        }
+    };
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function hasLoadedPlayer() {
+        return typeof player !== 'undefined' && player && !!player.cls;
+    }
+
+    function isInTown() {
+        try {
+            return typeof mapState !== 'undefined' && mapState && String(mapState.current || '').indexOf('town_') === 0;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function safeFullName(item) {
+        if (!item) return '';
+        try {
+            if (typeof getItemFullName === 'function') {
+                return String(getItemFullName(item)).replace(/<[^>]*>/g, '');
+            }
+        } catch (e) {}
+        var def = (typeof DB !== 'undefined' && DB.items) ? DB.items[item.id] : null;
+        var prefix = (Number(item.en) || 0) !== 0 ? ((item.en > 0 ? '+' : '') + item.en + ' ') : '';
+        return prefix + ((def && def.n) || item.id || '');
+    }
+
+    function getWhItems() {
+        try {
+            if (typeof loadWarehouse === 'function') {
+                var w = loadWarehouse();
+                return (w && Array.isArray(w.items)) ? w.items : [];
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function getWhGold() {
+        try {
+            if (typeof loadWarehouse === 'function') {
+                var w = loadWarehouse();
+                return (w && Number(w.gold)) || 0;
+            }
+        } catch (e) {}
+        return 0;
+    }
+
+    function buildDeps() {
+        return {
+            itemsDb: (typeof DB !== 'undefined' && DB.items) ? DB.items : {},
+            checkCanEquip: typeof checkCanEquip === 'function' ? checkCanEquip : null,
+            getSellPrice: typeof getSellPrice === 'function' ? function (it) { return getSellPrice(it); } : null,
+            isCollected: typeof isEquipObtained === 'function' ? isEquipObtained : null
+        };
+    }
+
+    function renderFilterBar() {
+        return [
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px">',
+            '  <input id="mod-wb-search" type="search" value="' + esc(bagState.search) + '" placeholder="🔍 搜尋名稱 / 詞綴 / +強化" style="flex:1;min-width:160px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:6px;padding:5px 9px;font-size:12px">',
+            '  <select id="mod-wb-cat" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
+            '    <option value="all"' + (bagState.category === 'all' ? ' selected' : '') + '>全部分類</option>',
+            '    <option value="wpn"' + (bagState.category === 'wpn' ? ' selected' : '') + '>武器</option>',
+            '    <option value="arm"' + (bagState.category === 'arm' ? ' selected' : '') + '>防具</option>',
+            '    <option value="acc"' + (bagState.category === 'acc' ? ' selected' : '') + '>飾品</option>',
+            '    <option value="relic"' + (bagState.category === 'relic' ? ' selected' : '') + '>遺物</option>',
+            '    <option value="remains"' + (bagState.category === 'remains' ? ' selected' : '') + '>席琳遺骸</option>',
+            '    <option value="scroll"' + (bagState.category === 'scroll' ? ' selected' : '') + '>卷軸</option>',
+            '    <option value="etc"' + (bagState.category === 'etc' ? ' selected' : '') + '>材料/其他</option>',
+            '  </select>',
+            '  <select id="mod-wb-qual" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
+            '    <option value="all"' + (bagState.quality === 'all' ? ' selected' : '') + '>全部品質</option>',
+            '    <option value="bless"' + (bagState.quality === 'bless' ? ' selected' : '') + '>祝福</option>',
+            '    <option value="anc"' + (bagState.quality === 'anc' ? ' selected' : '') + '>遠古</option>',
+            '    <option value="attr"' + (bagState.quality === 'attr' ? ' selected' : '') + '>詞綴/套裝</option>',
+            '    <option value="cursed"' + (bagState.quality === 'cursed' ? ' selected' : '') + '>詛咒</option>',
+            '    <option value="normal"' + (bagState.quality === 'normal' ? ' selected' : '') + '>一般白裝</option>',
+            '  </select>',
+            '  <input id="mod-wb-minen" type="number" min="-1" max="20" value="' + esc(bagState.minEn) + '" placeholder="最低+N" style="width:74px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 7px;font-size:12px">',
+            '  <select id="mod-wb-lock" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
+            '    <option value="all"' + (bagState.lockState === 'all' ? ' selected' : '') + '>鎖定:全部</option>',
+            '    <option value="locked"' + (bagState.lockState === 'locked' ? ' selected' : '') + '>僅已鎖</option>',
+            '    <option value="unlocked"' + (bagState.lockState === 'unlocked' ? ' selected' : '') + '>僅未鎖</option>',
+            '  </select>',
+            '  <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#cbd5e1;cursor:pointer"><input id="mod-wb-wear" type="checkbox"' + (bagState.wearableOnly ? ' checked' : '') + '>只列可穿</label>',
+            '</div>'
+        ].join('');
+    }
+
+    function renderBagListsHtml() {
+        var loaded = hasLoadedPlayer();
+        var bagCore = root.MOD_BAG_CORE;
+        var deps = buildDeps();
+        var rawInv = loaded && Array.isArray(player.inv) ? player.inv : [];
+        var rawWh = loaded ? getWhItems() : [];
+        var criteria = {
+            search: bagState.search,
+            category: bagState.category,
+            quality: bagState.quality,
+            minEn: bagState.minEn,
+            lockState: bagState.lockState,
+            wearableOnly: bagState.wearableOnly
+        };
+        var invList = bagCore ? bagCore.filterItems(rawInv, criteria, deps) : rawInv;
+        var whList = bagCore ? bagCore.filterItems(rawWh, criteria, deps) : rawWh;
+        var town = isInTown();
+        var noStoreList = typeof WH_NO_STORE !== 'undefined' && Array.isArray(WH_NO_STORE) ? WH_NO_STORE : [];
+        var whGoldVal = loaded ? getWhGold() : 0;
+        var pGoldVal = loaded ? (Number(player.gold) || 0) : 0;
+
+        var invRows = invList.slice(0, 140).map(function (it) {
+            var cantStore = !loaded || !town || !!it.lock || noStoreList.indexOf(it.id) >= 0;
+            var cntTxt = (it.cnt || 1) > 1 ? (' ×' + it.cnt) : '';
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border-bottom:1px solid #1e293b;font-size:12px">'
+                + '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + (it.lock ? '#fde68a' : '#e2e8f0') + '">' + (it.lock ? '🔒 ' : '') + esc(safeFullName(it)) + esc(cntTxt) + '</span>'
+                + '<div style="display:flex;gap:4px;flex-shrink:0">'
+                + '  <button data-wb-lock="' + esc(it.uid) + '" ' + (!loaded ? 'disabled ' : '') + 'title="鎖定/解鎖" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:5px;padding:2px 6px;cursor:pointer;font-size:11px">' + (it.lock ? '解鎖' : '鎖定') + '</button>'
+                + '  <button data-wb-dep="' + esc(it.uid) + '" ' + (cantStore ? 'disabled ' : '') + 'style="background:' + (cantStore ? '#1e293b' : '#0369a1') + ';color:' + (cantStore ? '#64748b' : '#fff') + ';border:1px solid ' + (cantStore ? '#334155' : '#38bdf8') + ';border-radius:5px;padding:2px 7px;cursor:' + (cantStore ? 'not-allowed' : 'pointer') + ';font-size:11px">存倉 →</button>'
+                + '</div></div>';
+        }).join('');
+
+        var whRows = whList.slice(0, 140).map(function (it) {
+            var cantTake = !loaded || !town;
+            var cntTxt = (it.cnt || 1) > 1 ? (' ×' + it.cnt) : '';
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border-bottom:1px solid #1e293b;font-size:12px">'
+                + '<button data-wb-wd="' + esc(it.uid) + '" ' + (cantTake ? 'disabled ' : '') + 'style="background:' + (cantTake ? '#1e293b' : '#0f766e') + ';color:' + (cantTake ? '#64748b' : '#fff') + ';border:1px solid ' + (cantTake ? '#334155' : '#14b8a6') + ';border-radius:5px;padding:2px 7px;cursor:' + (cantTake ? 'not-allowed' : 'pointer') + ';font-size:11px;flex-shrink:0">← 領出</button>'
+                + '<span style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5e1">' + esc(safeFullName(it)) + esc(cntTxt) + '</span>'
+                + '</div>';
+        }).join('');
+
+        return [
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;min-height:240px;flex:1">',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b;font-size:12px;font-weight:700">',
+            '      <span style="color:#fde68a">🎒 背包 (' + invList.length + ' / ' + rawInv.length + ')</span>',
+            '      <span style="color:#fbbf24">金幣 ' + pGoldVal.toLocaleString() + '</span>',
+            '    </div>',
+            '    <div style="overflow-y:auto;max-height:290px;flex:1">' + (invRows || '<div style="padding:18px;text-align:center;color:#64748b;font-size:12px">無符合篩選之背包裝備</div>') + '</div>',
+            '  </div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b;font-size:12px;font-weight:700">',
+            '      <span style="color:#7dd3fc">🏦 共用倉庫 (' + whList.length + ' / ' + rawWh.length + ')</span>',
+            '      <span style="color:#38bdf8">金幣 ' + whGoldVal.toLocaleString() + '</span>',
+            '    </div>',
+            '    <div style="overflow-y:auto;max-height:290px;flex:1">' + (whRows || '<div style="padding:18px;text-align:center;color:#64748b;font-size:12px">無符合篩選之倉庫物品</div>') + '</div>',
+            '  </div>',
+            '</div>'
+        ].join('');
+    }
+
+    function renderBagTab() {
+        var loaded = hasLoadedPlayer();
+        var town = isInTown();
+
+        var dryHtml = '';
+        if (bagState.dryRun) {
+            var dr = bagState.dryRun;
+            var sum = dr.summary;
+            var listStr = dr.dispose.slice(0, 8).map(function (d) {
+                return esc(safeFullName(d.item)) + '×' + d.disposeQty;
+            }).join('、') + (dr.dispose.length > 8 ? ('…共 ' + dr.dispose.length + ' 疊') : '');
+            dryHtml = '<div style="background:#172554;border:1px solid #60a5fa;border-radius:8px;padding:8px 10px;display:grid;gap:6px;font-size:12px">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
+                + '  <span>🧹 試跑結果：待售 <strong style="color:#fde047">' + sum.totalDisposeItems + '</strong> 件（預估 +' + sum.estGold.toLocaleString() + ' 金）｜已保護 <strong style="color:#86efac">' + (sum.protectedCounts.equipped + sum.protectedCounts.lockedOrSpecial + sum.protectedCounts.value + sum.protectedCounts.keepCap) + '</strong> 項</span>'
+                + '  <div style="display:flex;gap:6px">'
+                + '    <button id="mod-wb-cancel-sell" style="background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">取消</button>'
+                + '    <button id="mod-wb-confirm-sell" ' + (!loaded || sum.totalDisposeItems <= 0 ? 'disabled ' : '') + 'style="background:' + (!loaded || sum.totalDisposeItems <= 0 ? '#1e293b' : '#b91c1c') + ';color:#fff;border:1px solid #ef4444;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:12px;font-weight:700">確認販賣</button>'
+                + '  </div>'
+                + '</div>'
+                + (listStr ? '<div style="color:#bfdbfe;font-size:11px">' + listStr + '</div>' : '<div style="color:#86efac;font-size:11px">沒有符合條件的待清裝備。</div>')
+                + '</div>';
+        }
+
+        return [
+            !loaded ? '<div style="background:#451a03;border:1px solid #f59e0b;color:#fde68a;border-radius:8px;padding:6px 10px;font-size:12px">請先於經典模式載入角色，才可執行背包整理與強化操作。</div>' : '',
+            (!town && loaded) ? '<div style="background:#1e293b;border:1px solid #475569;color:#fbbf24;border-radius:8px;padding:5px 10px;font-size:12px">回城後可存取倉庫（目前可先篩選與清倉試跑）。</div>' : '',
+            renderFilterBar(),
+            '<div id="mod-wb-bag-lists">' + renderBagListsHtml() + '</div>',
+            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px">',
+            '  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">',
+            '    <span style="font-weight:700;color:#cbd5e1">🧹 安全清倉：</span>',
+            '    <label>每種保留 <input id="mod-wb-keep" type="number" min="0" max="20" value="' + bagState.keepPerId + '" style="width:46px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:4px;padding:2px 5px"> 件</label>',
+            '    <label>清理上限 +<input id="mod-wb-maxen" type="number" min="0" max="15" value="' + bagState.maxCleanEn + '" style="width:46px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:4px;padding:2px 5px"></label>',
+            '    <label><input id="mod-wb-pbless" type="checkbox"' + (bagState.protectBless ? ' checked' : '') + '> 護祝福</label>',
+            '    <label><input id="mod-wb-panc" type="checkbox"' + (bagState.protectAnc ? ' checked' : '') + '> 護遠古</label>',
+            '    <label><input id="mod-wb-prelic" type="checkbox"' + (bagState.protectRelic ? ' checked' : '') + '> 護遺物</label>',
+            '    <label><input id="mod-wb-pattr" type="checkbox"' + (bagState.protectAttr ? ' checked' : '') + '> 護詞綴</label>',
+            '  </div>',
+            '  <button id="mod-wb-dryrun" ' + (!loaded ? 'disabled ' : '') + 'style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700">🔍 試跑預覽</button>',
+            '</div>',
+            dryHtml
+        ].join('');
+    }
+
+    function getEnhanceableItems() {
+        if (!hasLoadedPlayer()) return [];
+        var dbItems = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+        var capFn = typeof enhanceCap === 'function' ? enhanceCap : function (d) { return (d && (d.maxEn || (d.type === 'acc' ? 5 : 15))) || 15; };
+        var isRelFn = typeof isRelic === 'function' ? isRelic : function (d) { return !!(d && d.relic); };
+        var list = [];
+        if (player.eq) {
+            Object.keys(player.eq).forEach(function (slot) {
+                var it = player.eq[slot];
+                if (!it || !it.id) return;
+                var d = dbItems[it.id];
+                if (!d || (d.type !== 'wpn' && d.type !== 'arm' && d.type !== 'acc')) return;
+                if (d.slot === 'petwpn' || d.slot === 'petarm' || isRelFn(d) || d.noEnhance) return;
+                if ((Number(it.en) || 0) >= capFn(d)) return;
+                list.push({ item: it, def: d, isEq: true, cap: capFn(d), safe: Number(d.safe) || 0 });
+            });
+        }
+        if (Array.isArray(player.inv)) {
+            for (var i = 0; i < player.inv.length; i++) {
+                var invIt = player.inv[i];
+                if (!invIt || !invIt.id) continue;
+                var invDef = dbItems[invIt.id];
+                if (!invDef || (invDef.type !== 'wpn' && invDef.type !== 'arm' && invDef.type !== 'acc')) continue;
+                if (invDef.slot === 'petwpn' || invDef.slot === 'petarm' || isRelFn(invDef) || invDef.noEnhance) continue;
+                if ((Number(invIt.en) || 0) >= capFn(invDef)) continue;
+                list.push({ item: invIt, def: invDef, isEq: false, cap: capFn(invDef), safe: Number(invDef.safe) || 0 });
+            }
+        }
+        return list;
+    }
+
+    function renderEnhanceTab() {
+        var loaded = hasLoadedPlayer();
+        var gear = getEnhanceableItems();
+        var selected = null;
+        for (var i = 0; i < gear.length; i++) {
+            if (gear[i].item.uid === enhState.selectedUid && gear[i].isEq === enhState.selectedIsEq) {
+                selected = gear[i];
+                break;
+            }
+        }
+        if (!selected && gear.length) {
+            selected = gear[0];
+            enhState.selectedUid = selected.item.uid;
+            enhState.selectedIsEq = selected.isEq;
+        }
+
+        var gearListHtml = gear.map(function (g) {
+            var active = selected && selected.item.uid === g.item.uid && selected.isEq === g.isEq;
+            return '<button data-enh-pick="' + esc(g.item.uid) + '" data-enh-eq="' + (g.isEq ? '1' : '0') + '" style="width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid ' + (active ? '#facc15' : '#1e293b') + ';background:' + (active ? '#1e3a8a' : '#0f172a') + ';color:#e2e8f0;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;gap:6px">'
+                + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (g.isEq ? '[裝] ' : '[包] ') + esc(safeFullName(g.item)) + ((g.item.cnt || 1) > 1 ? (' ×' + g.item.cnt) : '') + '</span>'
+                + '<span style="color:#93c5fd;flex-shrink:0">+' + (Number(g.item.en) || 0) + '/' + g.cap + '</span>'
+                + '</button>';
+        }).join('');
+
+        var detailHtml = '<div style="padding:20px;color:#64748b;text-align:center;font-size:12px">目前沒有可強化的裝備。</div>';
+        if (selected && loaded) {
+            var d = selected.def;
+            var curEn = Number(selected.item.en) || 0;
+            var normId = d.type === 'wpn' ? 'scroll_weapon' : (d.type === 'arm' ? 'scroll_armor' : 'scroll_acc');
+            var blessId = d.type === 'wpn' ? 'scroll_weapon_b' : (d.type === 'arm' ? 'scroll_armor_b' : null);
+            var normScroll = player.inv.find(function (x) { return x.id === normId && (x.cnt || 1) > 0; }) || null;
+            var blessScroll = blessId ? (player.inv.find(function (x) { return x.id === blessId && (x.cnt || 1) > 0; }) || null) : null;
+            if (enhState.scrollKind === 'bless' && !blessScroll) enhState.scrollKind = 'norm';
+            var chosenScroll = enhState.scrollKind === 'bless' ? blessScroll : normScroll;
+
+            var atRisk = curEn >= selected.safe;
+            var blockedByLock = atRisk && enhState.safeLock;
+            var canOne = !!chosenScroll && !blockedByLock;
+            var canSafeAuto = !!normScroll && curEn < selected.safe;
+
+            detailHtml = '<div style="display:grid;gap:10px">'
+                + '<div style="background:#111827;border:1px solid #334155;border-radius:8px;padding:10px">'
+                + '  <div style="font-size:15px;font-weight:700;color:#fde68a">' + esc(safeFullName(selected.item)) + '</div>'
+                + '  <div style="font-size:12px;color:#94a3b8;margin-top:4px">目前強化：<strong>+' + curEn + '</strong> ｜ 安定值：<strong>+' + selected.safe + '</strong> ｜ 上限：<strong>+' + selected.cap + '</strong></div>'
+                + '</div>'
+                + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+                + '  <button data-enh-sk="norm" style="flex:1;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ' + (enhState.scrollKind === 'norm' ? '#38bdf8' : '#334155') + ';background:' + (enhState.scrollKind === 'norm' ? '#0c4a6e' : '#0f172a') + ';color:#fff">一般卷軸 (' + (normScroll ? (normScroll.cnt || 1) : 0) + ')</button>'
+                + (blessId ? '<button data-enh-sk="bless" ' + (!blessScroll ? 'disabled ' : '') + 'style="flex:1;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ' + (enhState.scrollKind === 'bless' ? '#facc15' : '#334155') + ';background:' + (enhState.scrollKind === 'bless' ? '#713f12' : '#0f172a') + ';color:#fde68a">祝福卷軸 (' + (blessScroll ? (blessScroll.cnt || 1) : 0) + ')</button>' : '')
+                + '</div>'
+                + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:' + (atRisk ? '#fca5a5' : '#86efac') + ';cursor:pointer">'
+                + '  <input id="mod-enh-safelock" type="checkbox"' + (enhState.safeLock ? ' checked' : '') + '> 🛡️ 安定值防爆鎖（+' + selected.safe + ' 以上鎖定「衝一次」按鈕）'
+                + '</label>'
+                + '<div style="display:flex;gap:8px">'
+                + '  <button id="mod-enh-once" ' + (!canOne ? 'disabled ' : '') + 'style="flex:1;padding:9px 12px;border-radius:8px;cursor:' + (canOne ? 'pointer' : 'not-allowed') + ';font-size:13px;font-weight:700;background:' + (canOne ? (atRisk ? '#b91c1c' : '#0284c7') : '#1e293b') + ';color:#fff;border:1px solid ' + (canOne ? '#38bdf8' : '#334155') + '">' + (blockedByLock ? '🔒 已達安定值（解鎖續衝）' : '⚡ 強化 1 次') + '</button>'
+                + '  <button id="mod-enh-autosafe" ' + (!canSafeAuto ? 'disabled ' : '') + 'style="flex:1;padding:9px 12px;border-radius:8px;cursor:' + (canSafeAuto ? 'pointer' : 'not-allowed') + ';font-size:13px;font-weight:700;background:' + (canSafeAuto ? '#15803d' : '#1e293b') + ';color:#fff;border:1px solid ' + (canSafeAuto ? '#4ade80' : '#334155') + '">🛡️ 連衝到安定值 (+' + selected.safe + ')</button>'
+                + '</div>'
+                + '<div style="background:#070b14;border:1px solid #1e293b;border-radius:8px;padding:8px">'
+                + '  <div style="font-size:11px;color:#94a3b8;margin-bottom:4px">強化流水紀錄（總計 ' + enhState.stats.total + ' 次｜成功 ' + enhState.stats.ok + '｜無事 ' + enhState.stats.none + '｜爆裝 ' + enhState.stats.destroyed + '）</div>'
+                + '  <div style="max-height:130px;overflow-y:auto;display:grid;gap:2px;font-size:11px">'
+                + (enhState.logs.length ? enhState.logs.slice(0, 20).map(function (lg) { return '<div style="color:' + lg.color + '">' + esc(lg.text) + '</div>'; }).join('') : '<div style="color:#64748b">尚無強化紀錄</div>')
+                + '  </div>'
+                + '</div>'
+                + '</div>';
+        }
+
+        return [
+            !loaded ? '<div style="background:#451a03;border:1px solid #f59e0b;color:#fde68a;border-radius:8px;padding:6px 10px;font-size:12px">請先於經典模式載入角色，才可進行強化。</div>' : '',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;flex:1">',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:8px;display:grid;gap:5px;align-content:start;max-height:420px;overflow-y:auto">',
+            '    <div style="font-size:12px;font-weight:700;color:#cbd5e1;padding:2px 4px">選擇裝備（不關窗連衝）</div>',
+            gearListHtml || '<div style="color:#64748b;font-size:12px;padding:12px">無可用裝備</div>',
+            '  </div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:12px">' + detailHtml + '</div>',
+            '</div>'
+        ].join('');
+    }
+
+    function fmtSec(sec) {
+        var s = Math.max(0, Math.round(sec || 0));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var r = s % 60;
+        if (h > 0) return h + 'h' + m + 'm';
+        if (m > 0) return m + 'm' + r + 's';
+        return r + 's';
+    }
+
+    function renderAnalyticsTab() {
+        var api = root.MOD_ANALYTICS;
+        if (!api) return '<div style="padding:20px;color:#fca5a5">效率統計功能尚未就緒，請稍後再試</div>';
+        var sum = api.summarize({ windowKey: anaState.windowKey, sourceMode: anaState.sourceMode });
+        var tot = sum.totals;
+
+        var winButtons = ['1h', '24h', '7d', 'all'].map(function (w) {
+            var act = anaState.windowKey === w;
+            var lbl = w === 'all' ? '全部' : w;
+            return '<button data-ana-win="' + w + '" style="padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0284c7' : '#0f172a') + ';color:#fff">' + lbl + '</button>';
+        }).join('');
+
+        var modeButtons = [
+            { id: 'all', label: '全模式' },
+            { id: 'idle', label: '線上放置' },
+            { id: 'offline', label: '離線模擬' },
+            { id: 'rpg', label: '2D RPG' }
+        ].map(function (m) {
+            var act = anaState.sourceMode === m.id;
+            return '<button data-ana-mode="' + m.id + '" style="padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px;border:1px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#713f12' : '#0f172a') + ';color:#fff">' + m.label + '</button>';
+        }).join('');
+
+        var rowsHtml = sum.rows.map(function (r) {
+            var modeTag = r.sourceMode === 'rpg' ? '2D RPG' : (r.sourceMode === 'offline' ? '離線' : '放置');
+            var dropStr = r.drops.slice(0, 4).map(function (d) { return esc(d.name) + '×' + d.cnt; }).join('、') || '—';
+            return '<tr style="border-bottom:1px solid #1e293b">'
+                + '<td style="padding:6px 8px">' + esc(r.roleName) + '</td>'
+                + '<td style="padding:6px 8px">' + esc(r.mapName) + '</td>'
+                + '<td style="padding:6px 8px">' + modeTag + '</td>'
+                + '<td style="padding:6px 8px;text-align:right">' + fmtSec(r.totalSec) + ' / ' + fmtSec(r.combatSec) + '</td>'
+                + '<td style="padding:6px 8px;text-align:right;color:#7dd3fc">' + r.expPerHrTotal.toLocaleString() + '</td>'
+                + '<td style="padding:6px 8px;text-align:right;color:' + (r.netGold >= 0 ? '#86efac' : '#fca5a5') + '">' + r.netGoldPerHr.toLocaleString() + '</td>'
+                + '<td style="padding:6px 8px">' + (r.lowSample ? '⚠️樣本少 ' : '') + dropStr + '</td>'
+                + '</tr>';
+        }).join('');
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">',
+            '  <div style="display:flex;gap:6px;flex-wrap:wrap">' + winButtons + '<span style="width:8px"></span>' + modeButtons + '</div>',
+            '  <div style="display:flex;gap:6px;flex-wrap:wrap">',
+            '    <button id="mod-ana-csv" style="background:#15803d;color:#fff;border:1px solid #4ade80;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px;font-weight:700">📥 匯出試算表</button>',
+            '    <button id="mod-ana-export-json" style="background:#0369a1;color:#fff;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px;font-weight:700">📤 匯出備份檔</button>',
+            '    <button id="mod-ana-import-json" style="background:#1e40af;color:#fff;border:1px solid #60a5fa;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px;font-weight:700">📥 匯入備份檔</button>',
+            '    <button id="mod-ana-reset" style="background:#334155;color:#fca5a5;border:1px solid #475569;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px">重置紀錄</button>',
+            '  </div>',
+            '</div>',
+            '<div id="mod-ana-msg" style="font-size:12px;color:#86efac;display:none"></div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">經驗 / 小時（總 / 戰鬥）</div><div style="font-size:15px;font-weight:700;color:#7dd3fc;margin-top:3px">' + tot.expPerHrTotal.toLocaleString() + ' / ' + tot.expPerHrCombat.toLocaleString() + '</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">淨金幣 / 小時</div><div style="font-size:15px;font-weight:700;color:#86efac;margin-top:3px">' + tot.netGoldPerHr.toLocaleString() + '</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">擊殺 / 小時（總擊殺）</div><div style="font-size:15px;font-weight:700;color:#fde68a;margin-top:3px">' + tot.killsPerHr.toLocaleString() + ' (' + tot.kills + ')</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">死亡 / 狀態</div><div style="font-size:15px;font-weight:700;color:#fca5a5;margin-top:3px">' + tot.deaths + ' 次 ' + (tot.lowSample ? '⚠️樣本少' : '✅穩定') + '</div></div>',
+            '</div>',
+            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;overflow:auto;flex:1;max-height:310px">',
+            '  <table style="width:100%;border-collapse:collapse;font-size:12px;color:#e2e8f0">',
+            '    <thead style="position:sticky;top:0;z-index:1;background:#111827"><tr style="background:#111827;color:#94a3b8;text-align:left"><th style="padding:7px 8px">角色</th><th style="padding:7px 8px">地圖</th><th style="padding:7px 8px">模式</th><th style="padding:7px 8px;text-align:right">總/戰時間</th><th style="padding:7px 8px;text-align:right">EXP/h</th><th style="padding:7px 8px;text-align:right">淨金/h</th><th style="padding:7px 8px">掉落與樣本</th></tr></thead>',
+            '    <tbody>' + (rowsHtml || '<tr><td colspan="7" style="padding:22px;text-align:center;color:#64748b">尚無效率統計紀錄（掛機或進 2D RPG 戰鬥後自動累計）</td></tr>') + '</tbody>',
+            '  </table>',
+            '</div>'
+        ].join('');
+    }
+
+    // ── v1.9.0 MOD-06：配裝 A/B 比較 ＋ 強化成本試算 ＋ 2D 試穿打王 ──
+
+    function ensureSimInitialized(api) {
+        var curSig = hasLoadedPlayer() ? (String(player.name || '') + '|' + String(player.cls || '') + '|' + String(player.lv || 1)) : '__guest__';
+        if (simState.initialized && simState.roleSig === curSig) return;
+        simState.initialized = true;
+        simState.roleSig = curSig;
+        simState.eqA = {};
+        simState.eqB = {};
+        var itemsDb = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+        var snap = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+        if (snap.hasLivePlayer && Object.keys(snap.baseEq).length > 0) {
+            simState.eqA = Object.assign({}, snap.baseEq);
+            simState.eqB = {};
+            Object.keys(snap.baseEq).forEach(function (k) {
+                simState.eqB[k] = api.cloneItemRef(snap.baseEq[k]);
+            });
+            if (simState.eqB.wpn) {
+                simState.eqB.wpn.en = Math.min(api.enhanceCap(itemsDb[simState.eqB.wpn.id]), (Number(simState.eqB.wpn.en) || 0) + 2);
+            }
+            return;
+        }
+        // 未載入角色時建立直觀示範對照組（僅讀取 DB.items 實際存在的鍵值）
+        var defWpn = itemsDb.wpn_katana ? 'wpn_katana' : (itemsDb.wpn_longsword ? 'wpn_longsword' : null);
+        var altWpn = itemsDb.wpn_dragonslayer ? 'wpn_dragonslayer' : (itemsDb.wpn_official_2h ? 'wpn_official_2h' : defWpn);
+        var defArm = itemsDb.amr_frost ? 'amr_frost' : null;
+        var defHelm = itemsDb.hlm_frost ? 'hlm_frost' : null;
+        if (defWpn) {
+            simState.eqA.wpn = { id: defWpn, en: 6 };
+            simState.eqB.wpn = { id: altWpn || defWpn, en: 9, bless: 'bless' };
+        }
+        if (defArm) {
+            simState.eqA.armor = { id: defArm, en: 4 };
+            simState.eqB.armor = { id: defArm, en: 7 };
+        }
+        if (defHelm) {
+            simState.eqA.helm = { id: defHelm, en: 4 };
+            simState.eqB.helm = { id: defHelm, en: 6 };
+        }
+    }
+
+    function resolveSimTargetMob() {
+        var tk = simState.targetKey || 'hall:blackelder';
+        var diff = simState.difficulty || 'practice';
+        var mobsDb = (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs : {};
+        if (tk.indexOf('hall:') === 0) {
+            var bid = tk.slice(5);
+            var bh = root.MOD_BOSS_HALL;
+            if (bh && typeof bh.resolveBossCombatProfile === 'function') {
+                var sp = bh.BOSS_CATALOG && bh.BOSS_CATALOG[bid];
+                var dbRow = (sp && mobsDb[sp.mobId]) ? mobsDb[sp.mobId] : null;
+                var prof = bh.resolveBossCombatProfile(bid, diff, dbRow);
+                return Object.assign({}, prof, { boss: true, hard: true, label: (sp ? sp.displayName : bid) + ' [' + diff + ']' });
+            }
+        }
+        var mid = tk.indexOf('mob:') === 0 ? tk.slice(4) : simState.customMobId;
+        var m = mobsDb[mid] || { n: '妖魔巡守', lv: 25, ac: -5, dr: 1, hp: 600, hit: 22, dmg: [2, 10], db: 4, atkSpd: 1.4 };
+        return Object.assign({}, m, { label: m.n + ' (Lv.' + (m.lv || 1) + ')' });
+    }
+
+    function getSimSlotItemsForPicker(api, picker) {
+        var itemsDb = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+        var slotDef = api.SLOT_DEFS.find(function (s) { return s.key === picker.slotKey; });
+        if (!slotDef) return [];
+        var matchesSlot = function (def) {
+            if (!def) return false;
+            if (slotDef.excludeArrow && def.isArrow) return false;
+            if (slotDef.acceptTypes && slotDef.acceptTypes.indexOf(def.type) < 0) return false;
+            if (slotDef.acceptSlots && slotDef.acceptSlots.indexOf(def.slot) < 0) return false;
+            return true;
+        };
+        var list = [];
+        var src = picker.source || 'dex';
+        if (src === 'eq' && hasLoadedPlayer() && player.eq) {
+            Object.keys(player.eq).forEach(function (k) {
+                var it = player.eq[k];
+                if (it && matchesSlot(itemsDb[it.id])) list.push({ ref: api.cloneItemRef(it), def: itemsDb[it.id], tag: '身上' });
+            });
+        } else if (src === 'inv' && hasLoadedPlayer() && Array.isArray(player.inv)) {
+            player.inv.forEach(function (it) {
+                if (it && matchesSlot(itemsDb[it.id])) list.push({ ref: api.cloneItemRef(it), def: itemsDb[it.id], tag: '背包' });
+            });
+        } else if (src === 'wh') {
+            getWhItems().forEach(function (it) {
+                if (it && matchesSlot(itemsDb[it.id])) list.push({ ref: api.cloneItemRef(it), def: itemsDb[it.id], tag: '倉庫' });
+            });
+        } else {
+            Object.keys(itemsDb).forEach(function (id) {
+                var def = itemsDb[id];
+                if (matchesSlot(def)) list.push({ ref: { id: id, en: def.safe || 0 }, def: def, tag: '圖鑑' });
+            });
+        }
+        var q = String(picker.query || '').trim().toLowerCase();
+        if (q) {
+            list = list.filter(function (row) {
+                var nm = (row.def && row.def.n ? row.def.n : '').toLowerCase();
+                return nm.indexOf(q) >= 0 || row.ref.id.toLowerCase().indexOf(q) >= 0;
+            });
+        }
+        return list.slice(0, 60);
+    }
+
+    function renderSimPickerListHtml(api) {
+        if (!simState.picker) return '';
+        var rows = getSimSlotItemsForPicker(api, simState.picker);
+        if (!rows.length) return '<div style="color:#64748b;font-size:12px;padding:12px;text-align:center">查無符合該槽位的裝備</div>';
+        return rows.map(function (r) {
+            var d = r.def;
+            var meta = [];
+            if (d.dmgS || d.dmgL) meta.push((d.dmgS || 0) + '/' + (d.dmgL || 0));
+            if (d.ac) meta.push('AC-' + d.ac);
+            if (d.dr) meta.push('DR+' + d.dr);
+            if (d.mr) meta.push('MR+' + d.mr);
+            if (d.safe != null) meta.push('安' + d.safe);
+            var payload = esc(JSON.stringify(r.ref));
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;border:1px solid #1e293b;border-radius:6px;background:#0f172a">'
+                + '<div style="min-width:0;overflow:hidden"><div style="font-size:12px;color:#f1f5f9;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (r.ref.en > 0 ? '+' + r.ref.en + ' ' : '') + esc(d.n) + '</div>'
+                + '<div style="font-size:10px;color:#94a3b8">' + esc(r.tag) + (meta.length ? (' · ' + esc(meta.join(' '))) : '') + '</div></div>'
+                + '<button data-sim-pick-apply="' + payload + '" style="background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:11px;cursor:pointer;white-space:nowrap">選用</button>'
+                + '</div>';
+        }).join('');
+    }
+
+    function getSimBossShortLabel() {
+        var tk = simState.targetKey || 'hall:blackelder';
+        if (tk === 'hall:baphomet') return '巴風特';
+        if (tk === 'hall:dk') return '死亡騎士王';
+        return '黑長者';
+    }
+
+    function renderSimSlotColumn(api, side, eqMap, itemsDb, evalRes) {
+        var arrowTag = (evalRes && evalRes.contrib && evalRes.contrib.isRanged && evalRes.contrib.arrowName)
+            ? (' <span style="font-size:10px;color:#7dd3fc">(' + esc(evalRes.contrib.arrowName) + ')</span>')
+            : '';
+        var rows = api.SLOT_DEFS.map(function (sd) {
+            var it = eqMap[sd.key];
+            var def = (it && itemsDb[it.id]) ? itemsDb[it.id] : null;
+            var nameTxt = def ? (esc(def.n) + (sd.key === 'wpn' ? arrowTag : '')) : '<span style="color:#475569">（未裝備）</span>';
+            var cap = def ? api.enhanceCap(def) : 15;
+            var enVal = it ? (Number(it.en) || 0) : 0;
+            var blessVal = it && it.bless ? it.bless : '';
+            var ancVal = it && it.anc ? (it.anc === true ? 'ancient' : it.anc) : '';
+            return '<div style="display:grid;grid-template-columns:56px 1fr auto;gap:5px;align-items:center;padding:4px 6px;border-bottom:1px solid #1e293b;font-size:11px">'
+                + '<span style="color:#94a3b8">' + esc(sd.label) + '</span>'
+                + '<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;font-weight:600">' + nameTxt + '</div>'
+                + '<div style="display:flex;gap:3px;align-items:center">'
+                + (it ? ('<input data-sim-en="' + side + ':' + sd.key + '" type="number" min="-1" max="' + cap + '" value="' + enVal + '" title="強化值" style="width:42px;background:#0f172a;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:2px 4px;font-size:11px;text-align:center">'
+                    + '<select data-sim-var="' + side + ':' + sd.key + '" style="background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:4px;padding:2px 3px;font-size:10px">'
+                    + '<option value="">常</option>'
+                    + '<option value="bless"' + (blessVal === 'bless' ? ' selected' : '') + '>祝</option>'
+                    + '<option value="anc"' + (ancVal ? ' selected' : '') + '>遠</option>'
+                    + '</select>'
+                    + '<button data-sim-clear="' + side + ':' + sd.key + '" title="卸下" style="background:#334155;color:#fca5a5;border:none;border-radius:4px;padding:2px 5px;font-size:10px;cursor:pointer">✕</button>') : '')
+                + '<button data-sim-open-pick="' + side + ':' + sd.key + '" style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;border-radius:4px;padding:2px 6px;font-size:10px;cursor:pointer">換裝</button>'
+                + '</div></div>';
+        }).join('');
+        var bossTitle = getSimBossShortLabel();
+        return '<div style="background:#0b1220;border:1px solid ' + (side === 'B' ? '#2563eb' : '#334155') + ';border-radius:10px;padding:8px">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 6px;border-bottom:1px solid #1e293b">'
+            + '<strong style="font-size:13px;color:' + (side === 'B' ? '#93c5fd' : '#fde68a') + '">' + (side === 'A' ? '🅰️ 配裝 A（基準組）' : '🅱️ 配裝 B（對照組）') + '</strong>'
+            + '<button data-sim-trial="' + side + '" style="background:linear-gradient(135deg,#6d28d9,#4338ca);color:#fff;border:1px solid #a78bfa;border-radius:6px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer">⚔️ ' + side + ' 組試打' + bossTitle + '</button>'
+            + '</div>'
+            + '<div style="max-height:285px;overflow-y:auto">' + rows + '</div></div>';
+    }
+
+    function fmtSigned(v, dec, invertBetter) {
+        var n = Number(v) || 0;
+        var absZero = Math.abs(n) < 0.05;
+        var s = (n > 0 ? '+' : '') + n.toFixed(dec || 0);
+        if (absZero) return '<span style="color:#94a3b8">0</span>';
+        var better = invertBetter ? (n < 0) : (n > 0);
+        return '<span style="color:' + (better ? '#4ade80' : '#f87171') + ';font-weight:700">' + s + '</span>';
+    }
+
+    function renderSimAbTab(api) {
+        ensureSimInitialized(api);
+        var itemsDb = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+        var mobsDb = (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs : {};
+        var snap = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+        var targetMob = resolveSimTargetMob();
+        var evalA = api.evaluateLoadout(snap, simState.eqA, targetMob, { itemsDb: itemsDb });
+        var evalB = api.evaluateLoadout(snap, simState.eqB, targetMob, { itemsDb: itemsDb });
+        var cmp = api.compareLoadouts(evalA, evalB);
+
+        var bossBtns = [
+            { k: 'hall:blackelder', label: '⚡ 黑長者' },
+            { k: 'hall:baphomet', label: '🐐 巴風特' },
+            { k: 'hall:dk', label: '💀 死亡騎士王' }
+        ].map(function (b) {
+            var act = simState.targetKey === b.k;
+            return '<button data-sim-tgt="' + b.k + '" style="padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#713f12' : '#0f172a') + ';color:#fff">' + b.label + '</button>';
+        }).join('');
+
+        var diffBtns = [
+            { id: 'practice', label: '體驗版' },
+            { id: 'authentic', label: '原版真身' },
+            { id: 'heroic', label: '英雄強化' }
+        ].map(function (d) {
+            var act = simState.difficulty === d.id;
+            return '<button data-sim-diff="' + d.id + '" style="padding:3px 8px;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0369a1' : '#0f172a') + ';color:#fff">' + d.label + '</button>';
+        }).join('');
+
+        var mobOptions = Object.keys(mobsDb)
+            .filter(function (mid) {
+                var m = mobsDb[mid];
+                return m && m.n && (Number(m.lv) || 0) > 0 && (Number(m.hp) || 0) > 0;
+            })
+            .sort(function (a, b) {
+                return (Number(mobsDb[a].lv) || 0) - (Number(mobsDb[b].lv) || 0);
+            })
+            .map(function (mid) {
+                var m = mobsDb[mid];
+                var sel = simState.targetKey === ('mob:' + mid) ? ' selected' : '';
+                return '<option value="mob:' + esc(mid) + '"' + sel + '>' + esc(m.n) + ' (Lv.' + (m.lv || 1) + ')</option>';
+            }).join('');
+
+        var pickerModalHtml = '';
+        if (simState.picker) {
+            var pSlotDef = api.SLOT_DEFS.find(function (s) { return s.key === simState.picker.slotKey; });
+            var srcTabs = [
+                { id: 'dex', label: '全圖鑑' },
+                { id: 'eq', label: '目前身上' },
+                { id: 'inv', label: '背包' },
+                { id: 'wh', label: '倉庫' }
+            ].map(function (st) {
+                var act = simState.picker.source === st.id;
+                return '<button data-sim-psrc="' + st.id + '" style="padding:3px 8px;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0284c7' : '#0f172a') + ';color:#fff">' + st.label + '</button>';
+            }).join('');
+            pickerModalHtml = '<div style="background:#0f172a;border:1px solid #3b82f6;border-radius:10px;padding:10px;display:grid;gap:8px">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+                + '<strong style="font-size:12px;color:#93c5fd">更換【配裝 ' + esc(simState.picker.side) + ' · ' + esc(pSlotDef ? pSlotDef.label : simState.picker.slotKey) + '】</strong>'
+                + '<div style="display:flex;gap:4px;align-items:center">' + srcTabs + '<button id="mod-sim-pick-close" style="background:#334155;color:#cbd5e1;border:none;border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer">收合</button></div>'
+                + '</div>'
+                + '<input id="mod-sim-pick-q" type="search" value="' + esc(simState.picker.query || '') + '" placeholder="搜尋裝備名稱..." style="background:#020617;color:#f1f5f9;border:1px solid #475569;border-radius:6px;padding:5px 9px;font-size:12px">'
+                + '<div id="mod-sim-picker-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:175px;overflow-y:auto">'
+                + renderSimPickerListHtml(api)
+                + '</div></div>';
+        }
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:7px 10px">',
+            '  <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">' + bossBtns + (simState.targetKey.indexOf('hall:') === 0 ? diffBtns : '') + '<select id="mod-sim-mob-sel" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:3px 6px;font-size:11px"><option value="">其他怪物...</option>' + mobOptions + '</select></div>',
+            '  <div style="display:flex;gap:5px;flex-wrap:wrap">',
+            '    <button id="mod-sim-load-live" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">📥 A 載入目前裝</button>',
+            '    <button id="mod-sim-copy-ab" style="background:#1e293b;color:#93c5fd;border:1px solid #3b82f6;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">📋 複製 A→B</button>',
+            '    <button id="mod-sim-swap-ab" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">🔄 A/B 互換</button>',
+            '  </div>',
+            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">預估 DPS（A vs B）</div><div style="font-size:13px;font-weight:700;margin-top:2px">' + evalA.offense.expectedDps.toFixed(1) + ' → ' + evalB.offense.expectedDps.toFixed(1) + ' (' + fmtSigned(cmp.dpsDiffPct, 1, false) + '%)</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">命中率 / 擊殺秒數</div><div style="font-size:13px;font-weight:700;margin-top:2px">' + evalA.offense.hitRatePct.toFixed(1) + '% → ' + evalB.offense.hitRatePct.toFixed(1) + '% · ' + evalB.offense.ttkSec.toFixed(1) + 's</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">防禦對照（AC / DR / MR）</div><div style="font-size:12px;font-weight:700;margin-top:2px">' + evalA.stats.ac + ' → ' + evalB.stats.ac + ' (' + fmtSigned(cmp.acDiff, 0, true) + ') · DR ' + evalA.stats.dr + '→' + evalB.stats.dr + ' · MR ' + evalA.stats.mr + '→' + evalB.stats.mr + '</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">受擊承傷 / 硬扛秒數</div><div style="font-size:12px;font-weight:700;margin-top:2px">' + evalA.defense.expectedDtps.toFixed(1) + ' → ' + evalB.defense.expectedDtps.toFixed(1) + '/s (' + fmtSigned(cmp.dtpsDiff, 1, true) + ') · ' + evalB.defense.surviveSec.toFixed(1) + 's</div></div>',
+            '</div>',
+            pickerModalHtml,
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">',
+            renderSimSlotColumn(api, 'A', simState.eqA, itemsDb, evalA),
+            renderSimSlotColumn(api, 'B', simState.eqB, itemsDb, evalB),
+            '</div>'
+        ].join('');
+    }
+
+    function renderSimCalcOutputHtml(api) {
+        var c = simState.calc;
+        var res = api.simulateEnhancePlan(c);
+        if (!res.ok) {
+            return '<div style="background:#450a0a;border:1px solid #dc2626;color:#fecaca;border-radius:8px;padding:12px;font-size:12px">' + esc(res.reason) + '</div>';
+        }
+        var stepsHtml = res.steps.map(function (st) {
+            return '<tr style="border-bottom:1px solid #1e293b">'
+                + '<td style="padding:4px 8px">+' + st.en + ' → +' + st.nextEn + '</td>'
+                + '<td style="padding:4px 8px">' + (st.useBless ? '<span style="color:#fde047">祝福卷</span>' : '一般卷') + '</td>'
+                + '<td style="padding:4px 8px;text-align:right;color:#86efac">' + (st.pOk * 100).toFixed(1) + '%</td>'
+                + '<td style="padding:4px 8px;text-align:right;color:#94a3b8">' + (st.pNone * 100).toFixed(1) + '%</td>'
+                + '<td style="padding:4px 8px;text-align:right;color:#f87171">' + (st.pBreak * 100).toFixed(1) + '%</td>'
+                + '<td style="padding:4px 8px;text-align:right;color:#7dd3fc">' + (st.cumSurvivalToNext * 100).toFixed(2) + '%</td>'
+                + '</tr>';
+        }).join('');
+
+        var warnHtml = res.stopLoss.warnings.map(function (w) {
+            return '<div style="background:#451a03;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:5px 9px;font-size:11px">⚠️ ' + esc(w) + '</div>';
+        }).join('');
+
+        return [
+            res.note ? ('<div style="background:#1e3a8a;border:1px solid #60a5fa;color:#dbeafe;border-radius:6px;padding:5px 9px;font-size:11px">ℹ️ ' + esc(res.note) + '</div>') : '',
+            warnHtml,
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">單件達標存活率</div><div style="font-size:16px;font-weight:700;color:#7dd3fc;margin-top:2px">' + (res.survivalProb * 100).toFixed(2) + '%</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望消耗白裝 / 爆裝</div><div style="font-size:16px;font-weight:700;color:#fde68a;margin-top:2px">' + res.expectedPieces.toFixed(2) + ' 件 / ' + res.expectedBreaks.toFixed(2) + ' 爆</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望耗卷（白 / 祝）</div><div style="font-size:16px;font-weight:700;color:#86efac;margin-top:2px">' + res.expectedNormScrolls.toFixed(1) + ' / ' + res.expectedBlessScrolls.toFixed(1) + ' 張</div></div>',
+            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望總成本（金幣）</div><div style="font-size:16px;font-weight:700;color:#f8fafc;margin-top:2px">' + Math.round(res.expectedTotalGold).toLocaleString() + '</div></div>',
+            '</div>',
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:11px;color:#cbd5e1">',
+            '  <span>信心評估：50% 需 <strong>' + res.percentiles.p50.pieces + '</strong> 件 · 80% 需 <strong>' + res.percentiles.p80.pieces + '</strong> 件 · 95% 需 <strong>' + res.percentiles.p95.pieces + '</strong> 件（' + Math.round(res.percentiles.p95.gold).toLocaleString() + ' 金幣）</span>',
+            '  <span>可衝件數：<strong>' + res.stopLoss.availablePieces + '</strong> 件（至少成 1 件機率 <strong>' + (res.stopLoss.ownedSuccessProb * 100).toFixed(1) + '%</strong>）</span>',
+            '</div>',
+            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;overflow:auto;max-height:220px">',
+            '  <table style="width:100%;border-collapse:collapse;font-size:11px;color:#e2e8f0">',
+            '    <thead style="position:sticky;top:0;z-index:1;background:#111827"><tr style="color:#94a3b8;text-align:left"><th style="padding:6px 8px">階級</th><th style="padding:6px 8px">卷軸</th><th style="padding:6px 8px;text-align:right">單步成功</th><th style="padding:6px 8px;text-align:right">無事</th><th style="padding:6px 8px;text-align:right">爆裝</th><th style="padding:6px 8px;text-align:right">累積存活率</th></tr></thead>',
+            '    <tbody>' + stepsHtml + '</tbody>',
+            '  </table>',
+            '</div>'
+        ].join('');
+    }
+
+    function renderSimCalcTab(api) {
+        var c = simState.calc;
+        var presets = [
+            { k: 'custom_wpn', label: '武器 (安6/限15)' },
+            { k: 'custom_arm', label: '防具 (安4/限15)' },
+            { k: 'custom_acc', label: '飾品 (安0/限5)' }
+        ].map(function (p) {
+            var act = c.sourceKey === p.k;
+            return '<button data-calc-preset="' + p.k + '" style="padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0369a1' : '#0f172a') + ';color:#fff">' + p.label + '</button>';
+        }).join('');
+
+        var bagOpt = [];
+        if (hasLoadedPlayer() && Array.isArray(player.inv)) {
+            player.inv.forEach(function (it) {
+                var def = (typeof DB !== 'undefined' && DB.items) ? DB.items[it.id] : null;
+                if (api.isEnhanceableDef(def)) {
+                    bagOpt.push('<option value="inv:' + esc(it.uid) + '"' + (c.sourceKey === ('inv:' + it.uid) ? ' selected' : '') + '>' + esc(safeFullName(it)) + ' (安' + (def.safe || 0) + ')</option>');
+                }
+            });
+        }
+
+        return [
+            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px;display:grid;gap:8px">',
+            '  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + presets + (bagOpt.length ? ('<select id="mod-calc-bag-sel" style="background:#0f172a;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 7px;font-size:11px"><option value="">從背包帶入裝備...</option>' + bagOpt.join('') + '</select>') : '') + '</div>',
+            '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:11px;color:#cbd5e1">',
+            '    <label>類型 <select id="mod-calc-type" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"><option value="wpn"' + (c.type === 'wpn' ? ' selected' : '') + '>武器</option><option value="arm"' + (c.type === 'arm' ? ' selected' : '') + '>防具</option><option value="acc"' + (c.type === 'acc' ? ' selected' : '') + '>飾品</option></select></label>',
+            '    <label>安定值 <input id="mod-calc-safe" type="number" min="0" max="10" value="' + c.safe + '" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>起始強化 <input id="mod-calc-start" type="number" min="-1" max="14" value="' + c.startEn + '" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>目標強化 <input id="mod-calc-goal" type="number" min="1" max="15" value="' + c.goalEn + '" style="width:100%;margin-top:2px;background:#0f172a;color:#fde68a;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>卷軸策略 <select id="mod-calc-strat" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"><option value="norm"' + (c.strategy === 'norm' ? ' selected' : '') + '>全程一般卷</option><option value="smart_bless"' + (c.strategy === 'smart_bless' ? ' selected' : '') + '>安定前一階貼祝卷</option><option value="bless"' + (c.strategy === 'bless' ? ' selected' : '') + '>全程祝福卷</option></select></label>',
+            '    <label>白裝單價 <input id="mod-calc-piece" type="number" min="0" step="1000" value="' + c.basePieceGold + '" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>一般卷價 <input id="mod-calc-normg" type="number" min="0" step="500" value="' + c.normScrollGold + '" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>祝福卷價 <input id="mod-calc-blessg" type="number" min="0" step="1000" value="' + c.blessScrollGold + '"' + (c.type === 'acc' ? ' disabled title="飾品無祝福卷"' : '') + ' style="width:100%;margin-top:2px;background:#0f172a;color:' + (c.type === 'acc' ? '#64748b' : '#fde047') + ';border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '    <label>持有件數 <input id="mod-calc-owned" type="number" min="0" value="' + c.ownedCount + '" style="width:100%;margin-top:2px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:4px"></label>',
+            '  </div>',
+            '  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:11px;color:#cbd5e1">',
+            '    <label style="display:flex;align-items:center;gap:4px"><input id="mod-calc-keeplast" type="checkbox"' + (c.keepLastOne ? ' checked' : '') + '> 保留最後一件（停損防護）</label>',
+            '    <label style="display:flex;align-items:center;gap:5px">總預算上限 <input id="mod-calc-budget" type="number" min="0" step="50000" value="' + c.budgetGold + '" style="width:110px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:5px;padding:3px 6px"></label>',
+            '  </div>',
+            '</div>',
+            '<div id="mod-sim-calc-out" style="display:flex;flex-direction:column;gap:8px">' + renderSimCalcOutputHtml(api) + '</div>'
+        ].join('');
+    }
+
+    function renderSimTab() {
+        var api = root.MOD_SIMULATOR;
+        if (!api) return '<div style="padding:20px;color:#fca5a5">配裝模擬功能尚未就緒，請稍後再試</div>';
+        var subBtns = [
+            { id: 'ab', label: '⚖️ A/B 配裝比較與 2D 試打' },
+            { id: 'calc', label: '💎 強化成本試算' }
+        ].map(function (st) {
+            var act = simState.subTab === st.id;
+            return '<button data-sim-sub="' + st.id + '" style="padding:5px 12px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (act ? '#60a5fa' : '#334155') + ';background:' + (act ? '#1e40af' : '#0f172a') + ';color:#fff">' + st.label + '</button>';
+        }).join('');
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
+            '  <div style="display:flex;gap:6px">' + subBtns + '</div>',
+            '  <span style="font-size:11px;color:#94a3b8">🔒 唯讀沙盒試算，對正式角色存檔零影響</span>',
+            '</div>',
+            simState.subTab === 'calc' ? renderSimCalcTab(api) : renderSimAbTab(api)
+        ].join('');
+    }
+
+    function renderSmartAfkTab() {
+        var api = root.MOD_SMART_AFK;
+        if (!api) return '<div style="padding:20px;color:#fca5a5">智慧掛機功能尚未就緒，請稍後再試</div>';
+        if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_smart_afk')) {
+            return '<div style="padding:20px;color:#fbbf24">智慧掛機 2.0 已於外掛開關中停用，請開啟後再使用。</div>';
+        }
+        var cfg = api.getConfig();
+        var recs = api.getRecommendations(cfg.goal);
+        var logs = api.getLog();
+        var goalBtns = [
+            { id: 'exp', label: '⚡ 衝等優先' },
+            { id: 'gold', label: '💰 賺金幣優先' },
+            { id: 'safe', label: '🛡️ 穩健防死' }
+        ].map(function (g) {
+            var act = cfg.goal === g.id;
+            return '<button data-safk-goal="' + g.id + '" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (act ? '#60a5fa' : '#334155') + ';background:' + (act ? '#1e40af' : '#0f172a') + ';color:#fff">' + g.label + '</button>';
+        }).join('');
+
+        var recRows = recs.length ? recs.map(function (r, idx) {
+            var riskColor = r.riskLabel === '零死亡' ? '#4ade80' : (r.riskLabel === '低風險' ? '#facc15' : '#f87171');
+            return [
+                '<tr style="border-bottom:1px solid #1e293b">',
+                '  <td style="padding:6px 8px;font-weight:700;color:#e2e8f0">' + (idx + 1) + '. ' + esc(r.mapName) + '</td>',
+                '  <td style="padding:6px 8px;text-align:right;color:#94a3b8">' + r.samples + ' 筆（' + Math.round(r.totalSec / 60) + 'm）</td>',
+                '  <td style="padding:6px 8px;text-align:right;color:#7dd3fc">' + r.expPerHr.toLocaleString() + '</td>',
+                '  <td style="padding:6px 8px;text-align:right;color:#fde047">' + r.goldPerHr.toLocaleString() + '</td>',
+                '  <td style="padding:6px 8px;text-align:center;color:' + riskColor + '">' + esc(r.riskLabel) + '（死 ' + r.deaths + '）</td>',
+                '</tr>'
+            ].join('');
+        }).join('') : '<tr><td colspan="5" style="padding:14px;text-align:center;color:#94a3b8">尚無足夠放置樣本（需累計 ≥ 5 分鐘且擊殺 ≥ 10 隻）</td></tr>';
+
+        var logRows = logs.length ? logs.map(function (l) {
+            var tStr = new Date(l.ts).toLocaleTimeString('zh-TW', { hour12: false });
+            var actLbl = (api.ACTION_LABELS && api.ACTION_LABELS[l.action]) || l.action;
+            var rsnLbl = (api.REASON_LABELS && api.REASON_LABELS[l.reason]) || l.reason;
+            var badge = l.executed ? '<span style="color:#4ade80">[已執行]</span>' : '<span style="color:#fbbf24">[建議]</span>';
+            return '<div style="padding:5px 8px;border-bottom:1px solid #1e293b;font-size:11px;display:flex;justify-content:space-between;gap:8px">'
+                + '<span>' + esc(tStr) + ' ' + badge + ' <strong>' + esc(actLbl) + '</strong>' + (l.targetMapName ? ' → ' + esc(l.targetMapName) : '') + '｜' + esc(rsnLbl) + '</span>'
+                + '<span style="color:#94a3b8;flex-shrink:0">' + esc(l.note || '') + '</span>'
+                + '</div>';
+        }).join('') : '<div style="padding:12px;text-align:center;color:#94a3b8;font-size:12px">目前尚無決策紀錄</div>';
+
+        var inpCss = 'width:82px;background:#0b1220;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:12px';
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
+            '  <div style="display:flex;gap:6px;flex-wrap:wrap">' + goalBtns + '</div>',
+            '  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:' + (cfg.autoExecute ? '#4ade80' : '#fca5a5') + '">',
+            '    <input id="mod-safk-auto" type="checkbox"' + (cfg.autoExecute ? ' checked' : '') + ' /> 自動執行切圖',
+            '  </label>',
+            '</div>',
+            '<div style="font-size:11px;color:#fbbf24;background:rgba(120,53,15,0.22);border:1px solid #92400e;border-radius:8px;padding:6px 10px">開啟後會依建議自動切換獵場或回城；手動操作後 60 秒內不介入。</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;background:#0b1220;border:1px solid #1e293b;border-radius:8px;padding:10px;font-size:12px">',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>最少停留(秒)</span><input id="mod-safk-minstay" type="number" min="30" value="' + cfg.minStaySec + '" style="' + inpCss + '" /></label>',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>切圖冷卻(秒)</span><input id="mod-safk-cd" type="number" min="30" value="' + cfg.switchCooldownSec + '" style="' + inpCss + '" /></label>',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>每日上限(次)</span><input id="mod-safk-cap" type="number" min="1" value="' + cfg.maxSwitchesPerDay + '" style="' + inpCss + '" /></label>',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>保底金幣</span><input id="mod-safk-gold" type="number" min="0" value="' + cfg.minGoldReserve + '" style="' + inpCss + '" /></label>',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>最少藥水</span><input id="mod-safk-pot" type="number" min="0" value="' + cfg.minPotions + '" style="' + inpCss + '" /></label>',
+            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>連死降圖(次)</span><input id="mod-safk-death" type="number" min="1" value="' + cfg.deathThreshold + '" style="' + inpCss + '" /></label>',
+            '</div>',
+            '<div style="border:1px solid #1e293b;border-radius:8px;overflow:auto;max-height:240px;background:#0b1220">',
+            '  <table style="width:100%;border-collapse:collapse;font-size:12px">',
+            '    <thead style="position:sticky;top:0;background:#1e293b;color:#cbd5e1">',
+            '      <tr><th style="padding:6px 8px;text-align:left">地圖</th><th style="padding:6px 8px;text-align:right">樣本數</th><th style="padding:6px 8px;text-align:right">EXP/h</th><th style="padding:6px 8px;text-align:right">淨金幣/h</th><th style="padding:6px 8px;text-align:center">死亡風險</th></tr>',
+            '    </thead>',
+            '    <tbody>' + recRows + '</tbody>',
+            '  </table>',
+            '</div>',
+            '<div style="border:1px solid #1e293b;border-radius:8px;overflow:auto;max-height:170px;background:#0b1220">',
+            '  <div style="padding:6px 10px;background:#1e293b;font-size:12px;font-weight:700;color:#cbd5e1;position:sticky;top:0">最近 30 筆決策日誌</div>',
+            logRows,
+            '</div>'
+        ].join('');
+    }
+
+    function renderSquadTab() {
+        var api = root.MOD_SQUAD_CMD;
+        if (!api) return '<div style="padding:20px;color:#fca5a5">隊伍指揮功能尚未就緒，請稍後再試</div>';
+        if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_squad_cmd')) {
+            return '<div style="padding:20px;color:#fbbf24">王族傭兵戰術指揮中心已於外掛開關中停用，請開啟後再使用。</div>';
+        }
+        var curId = api.getActiveTemplateId();
+        var curTpl = api.SQUAD_TEMPLATES[curId] || api.SQUAD_TEMPLATES.balanced;
+        var tplCards = api.TEMPLATE_ORDER.map(function (id) {
+            var tpl = api.SQUAD_TEMPLATES[id];
+            var act = id === curId;
+            return '<button data-sq-tpl="' + id + '" style="text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid ' + (act ? '#60a5fa' : '#334155') + ';background:' + (act ? '#1e3a8a' : '#0b1220') + ';color:#f8fafc">'
+                + '<div style="font-size:12px;font-weight:700">' + (act ? '✓ ' : '') + esc(tpl.label) + ' <span style="font-size:10px;color:#fde68a">[' + esc(tpl.tacticMode) + '｜補血<' + tpl.healThresholdPct + '%]</span></div>'
+                + '<div style="font-size:11px;color:#cbd5e1;margin-top:2px">' + esc(tpl.desc) + '</div>'
+                + '</button>';
+        }).join('');
+
+        var rows = api.getLedgerRows();
+        var ledgerRows = rows.length ? rows.map(function (r) {
+            return '<tr style="border-bottom:1px solid #1e293b">'
+                + '<td style="padding:5px 7px;font-weight:700;color:#e2e8f0">' + esc(r.name) + '</td>'
+                + '<td style="padding:5px 7px;text-align:right">' + r.battles + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#f87171">' + r.totalDamage.toLocaleString() + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#fbbf24">' + r.bestDps + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#7dd3fc">' + r.avgDps + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#cbd5e1">' + r.totalTaken.toLocaleString() + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#4ade80">' + r.totalHealing.toLocaleString() + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#fca5a5">' + r.downs + '</td>'
+                + '<td style="padding:5px 7px;text-align:right;color:#fde047">' + r.mvpCount + '</td>'
+                + '</tr>';
+        }).join('') : '<tr><td colspan="9" style="padding:12px;text-align:center;color:#94a3b8">尚無討伐戰績，進入 2D 討伐殿堂完成戰鬥後將自動記帳</td></tr>';
+
+        var live = api.getLiveContext();
+        var allyOpts = live.allies.length ? live.allies.map(function (a, idx) {
+            var nm = a._allyName || a.name || ('傭兵#' + (idx + 1));
+            return '<option value="' + idx + '"' + (squadState.allyIdx === idx ? ' selected' : '') + '>' + esc(nm) + ' (' + esc(a.cls || '?') + ')</option>';
+        }).join('') : '<option value="">目前無出戰傭兵</option>';
+
+        var gearOpts = live.gearInv.length ? live.gearInv.map(function (it) {
+            if (!squadState.itemUid && it.uid) squadState.itemUid = String(it.uid);
+            var sel = String(it.uid || '') === squadState.itemUid ? ' selected' : '';
+            return '<option value="' + esc(it.uid || '') + '"' + sel + '>' + esc(safeFullName(it)) + '</option>';
+        }).join('') : '<option value="">背包無可檢核裝備</option>';
+
+        var checkHtml = '';
+        if (squadState.checkResult) {
+            var cr = squadState.checkResult;
+            var msg = (api.TRANSFER_REASON_LABELS && api.TRANSFER_REASON_LABELS[cr.reason]) || cr.reason;
+            checkHtml = '<div style="margin-top:6px;padding:6px 10px;border-radius:6px;font-size:12px;background:' + (cr.ok ? 'rgba(20,83,45,0.4)' : 'rgba(127,29,29,0.4)') + ';border:1px solid ' + (cr.ok ? '#22c55e' : '#ef4444') + ';color:' + (cr.ok ? '#86efac' : '#fca5a5') + '">'
+                + (cr.ok ? '✅ ' : '⛔ ') + esc(msg)
+                + (cr.before ? '（總件數守恆：' + cr.before.count + ' → ' + cr.after.count + '）' : '')
+                + '</div>';
+        }
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
+            '  <span style="font-size:12px;color:#93c5fd">目前模板：<strong>' + esc(curTpl.label) + '</strong>（進 2D 殿堂自動套用 ' + esc(curTpl.tacticMode) + '，建議補血門檻 &lt; ' + curTpl.healThresholdPct + '%）</span>',
+            '  <button id="mod-sq-reset" style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px">清空戰績帳本</button>',
+            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px">' + tplCards + '</div>',
+            '<div style="border:1px solid #1e293b;border-radius:8px;overflow:auto;max-height:220px;background:#0b1220">',
+            '  <table style="width:100%;border-collapse:collapse;font-size:12px">',
+            '    <thead style="position:sticky;top:0;background:#1e293b;color:#cbd5e1">',
+            '      <tr><th style="padding:6px 7px;text-align:left">成員</th><th style="padding:6px 7px;text-align:right">場數</th><th style="padding:6px 7px;text-align:right">總輸出</th><th style="padding:6px 7px;text-align:right">最高DPS</th><th style="padding:6px 7px;text-align:right">平均DPS</th><th style="padding:6px 7px;text-align:right">承傷</th><th style="padding:6px 7px;text-align:right">治療</th><th style="padding:6px 7px;text-align:right">倒地</th><th style="padding:6px 7px;text-align:right">MVP</th></tr>',
+            '    </thead>',
+            '    <tbody>' + ledgerRows + '</tbody>',
+            '  </table>',
+            '</div>',
+            '<div style="background:#0b1220;border:1px solid #1e293b;border-radius:8px;padding:10px">',
+            '  <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px">🛡️ 安全換裝前置試算檢核（唯讀，不改動實際裝備）</div>',
+            '  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">',
+            '    <select id="mod-sq-ally" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:12px">' + allyOpts + '</select>',
+            '    <select id="mod-sq-item" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:12px;max-width:260px">' + gearOpts + '</select>',
+            '    <button id="mod-sq-check" ' + (!live.loaded || !live.allies.length || !live.gearInv.length ? 'disabled ' : '') + 'style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700">執行檢核</button>',
+            '  </div>',
+            checkHtml,
+            '</div>'
+        ].join('');
+    }
+
+    function renderSandboxTab() {
+        var api = root.MOD_SANDBOX_RULES;
+        if (!api) return '<div style="padding:20px;color:#fca5a5">沙盒模式尚未就緒，請稍後再試</div>';
+        if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_sandbox_rules')) {
+            return '<div style="padding:20px;color:#fbbf24">自由魔改獨立沙盒已於外掛開關中停用，請開啟後再使用。</div>';
+        }
+        var active = api.isActive();
+        var rules = api.getRules();
+        var lims = api.RULE_LIMITS;
+        var fields = [
+            { key: 'expMult', label: '經驗值倍率', step: '0.1', unit: '×', note: '' },
+            { key: 'goldMult', label: '金幣掉落倍率', step: '0.1', unit: '×', note: '' },
+            { key: 'dropMult', label: '物品掉落率倍率', step: '0.1', unit: '×', note: '' },
+            { key: 'enhanceBonusPct', label: '強化額外成功加成', step: '1', unit: '%', note: '總機率上限 100%' },
+            { key: 'mobPowerMult', label: '怪物血量難度倍率', step: '0.1', unit: '×', note: '' },
+            { key: 'offlineCapHours', label: '離線時間上限', step: '1', unit: 'h', note: '尚未接入離線結算', disabled: true }
+        ];
+
+        var slidersHtml = fields.map(function (f) {
+            var mm = lims[f.key];
+            var dis = f.disabled ? ' disabled' : '';
+            var val = rules[f.key];
+            return [
+                '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #1e293b;font-size:12px;' + (f.disabled ? 'opacity:0.55;' : '') + '">',
+                '  <span style="min-width:130px;flex:0 0 auto">' + esc(f.label) + '</span>',
+                '  <input data-sb-range="' + f.key + '" type="range" min="' + mm[0] + '" max="' + mm[1] + '" step="' + f.step + '" value="' + val + '"' + dis + ' style="flex:1 1 140px;min-width:120px" />',
+                '  <input data-sb-num="' + f.key + '" type="number" min="' + mm[0] + '" max="' + mm[1] + '" step="' + f.step + '" value="' + val + '"' + dis + ' style="width:76px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:12px" />',
+                '  <span style="font-size:11px;color:#94a3b8;min-width:85px">' + esc(f.unit + (f.note ? '｜' + f.note : '')) + '</span>',
+                '</div>'
+            ].join('');
+        }).join('');
+
+        var actionBtn = active
+            ? '<button id="mod-sb-exit" style="background:#be123c;color:#fff;border:1px solid #fda4af;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🚪 退出沙盒</button>'
+            : '<button id="mod-sb-enter" style="background:#7e22ce;color:#fff;border:1px solid #c084fc;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🚀 複製目前進度進入獨立沙盒</button>';
+
+        return [
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:' + (active ? 'rgba(88,28,135,0.45)' : '#0b1220') + ';border:1px solid ' + (active ? '#c084fc' : '#1e293b') + '">',
+            '  <span style="font-size:12px;font-weight:700;color:' + (active ? '#e9d5ff' : '#94a3b8') + '">' + (active ? '🧪 目前狀態：獨立魔改沙盒運行中（正式存檔已隔離保護）' : '🔒 目前狀態：正式模式（1× 原版倍率，未啟用沙盒）') + '</span>',
+            actionBtn,
+            '</div>',
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
+            '  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:#fde68a">',
+            '    <input id="mod-sb-enabled" type="checkbox"' + (rules.enabled ? ' checked' : '') + ' /> 啟用倍率（僅在沙盒中生效）',
+            '  </label>',
+            '  <div style="display:flex;gap:8px">',
+            '    <button id="mod-sb-reset" style="background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px">1× 重設</button>',
+            '    <button id="mod-sb-apply" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700">套用倍率</button>',
+            '  </div>',
+            '</div>',
+            '<div style="background:#0b1220;border:1px solid #1e293b;border-radius:8px;overflow:hidden">' + slidersHtml + '</div>',
+            '<div id="mod-sb-msg" style="font-size:12px;color:#86efac"></div>'
+        ].join('');
+    }
+
+    function handleOneEnhance(scrollObj, targetObj, isEq) {
+        if (typeof window.executeEnhance !== 'function') return;
+        var beforeEn = Number(targetObj.en) || 0;
+        var beforeName = safeFullName(targetObj);
+        var beforeUids = !isEq ? new Set(player.inv.map(function (i) { return i.uid; })) : null;
+        var wasStack = !isEq && (targetObj.cnt || 1) > 1;
+        var origClose = window.closeModal;
+        window.closeModal = function () {};
+        try {
+            window.executeEnhance(scrollObj.uid, targetObj.uid, isEq);
+        } finally {
+            window.closeModal = origClose;
+        }
+        // 若由背包堆疊拆出 1 件強化，自動追蹤新拆出之裝備 UID
+        var tracked = null;
+        if (isEq) {
+            tracked = Object.values(player.eq).find(function (e) { return e && e.uid === targetObj.uid; }) || null;
+        } else if (wasStack && beforeUids) {
+            tracked = player.inv.find(function (i) { return !beforeUids.has(i.uid) && i.id === targetObj.id; }) || null;
+        } else {
+            tracked = player.inv.find(function (i) { return i.uid === targetObj.uid; }) || null;
+        }
+        enhState.stats.total++;
+        if (!tracked) {
+            enhState.stats.destroyed++;
+            enhState.logs.unshift({ text: '💥 爆裝消失：' + beforeName, color: '#f87171' });
+        } else {
+            enhState.selectedUid = tracked.uid;
+            enhState.selectedIsEq = isEq;
+            var afterEn = Number(tracked.en) || 0;
+            if (afterEn > beforeEn) {
+                enhState.stats.ok++;
+                enhState.logs.unshift({ text: '✨ 強化成功：' + safeFullName(tracked) + ' (+' + beforeEn + ' → +' + afterEn + ')', color: '#fde047' });
+            } else {
+                enhState.stats.none++;
+                enhState.logs.unshift({ text: '• 無變化：' + safeFullName(tracked) + ' (維持 +' + afterEn + ')', color: '#94a3b8' });
+            }
+        }
+    }
+
+    function handleAutoSafeEnhance(targetObj, isEq, normScrollId, goal) {
+        if (typeof window.executeAutoSafeEnhance !== 'function') return;
+        var beforeEn = Number(targetObj.en) || 0;
+        var beforeName = safeFullName(targetObj);
+        var origClose = window.closeModal;
+        window.closeModal = function () {};
+        try {
+            window.executeAutoSafeEnhance(targetObj.uid, isEq, normScrollId, goal);
+        } finally {
+            window.closeModal = origClose;
+        }
+        var tracked = isEq
+            ? Object.values(player.eq).find(function (e) { return e && e.uid === targetObj.uid; })
+            : player.inv.find(function (i) { return i.uid === targetObj.uid; });
+        if (tracked) {
+            enhState.logs.unshift({ text: '🛡️ 連衝到安定：' + beforeName + ' → +' + (Number(tracked.en) || 0), color: '#4ade80' });
+            enhState.stats.total++;
+            if ((Number(tracked.en) || 0) > beforeEn) enhState.stats.ok++;
+        }
+    }
+
+    function bindBagListActions(scopeEl) {
+        if (!scopeEl) return;
+        scopeEl.querySelectorAll('[data-wb-lock]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (!hasLoadedPlayer()) return;
+                var u = btn.getAttribute('data-wb-lock');
+                var it = player.inv.find(function (x) { return x.uid === u; });
+                if (!it) return;
+                it.lock = !it.lock;
+                if (it.lock) it.junk = false;
+                if (typeof saveGame === 'function') saveGame();
+                if (typeof renderTabs === 'function') renderTabs();
+                render();
+            });
+        });
+        scopeEl.querySelectorAll('[data-wb-dep]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (!hasLoadedPlayer() || typeof whDeposit !== 'function') return;
+                var u = btn.getAttribute('data-wb-dep');
+                var it = player.inv.find(function (x) { return x.uid === u; });
+                if (!it) return;
+                whDeposit(u, it.cnt || 1);
+                bagState.dryRun = null;
+                render();
+            });
+        });
+        scopeEl.querySelectorAll('[data-wb-wd]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (!hasLoadedPlayer() || typeof whWithdraw !== 'function') return;
+                var u = btn.getAttribute('data-wb-wd');
+                var wh = getWhItems();
+                var it = wh.find(function (x) { return x.uid === u; });
+                if (!it) return;
+                whWithdraw(u, it.cnt || 1);
+                render();
+            });
+        });
+    }
+
+    function updateBagListsOnly() {
+        if (!modalEl || activeTab !== 'bag') return;
+        var wrap = modalEl.querySelector('#mod-wb-bag-lists');
+        if (!wrap) { render(); return; }
+        wrap.innerHTML = renderBagListsHtml();
+        bindBagListActions(wrap);
+    }
+
+    function bindBodyEvents(bodyEl) {
+        if (activeTab === 'bag') {
+            var scheduleBagFilter = function () {
+                if (bagFilterTimer) clearTimeout(bagFilterTimer);
+                bagFilterTimer = setTimeout(function () {
+                    bagFilterTimer = null;
+                    updateBagListsOnly();
+                }, 150);
+            };
+            var sInp = bodyEl.querySelector('#mod-wb-search');
+            if (sInp) sInp.addEventListener('input', function () { bagState.search = sInp.value; scheduleBagFilter(); });
+            var cSel = bodyEl.querySelector('#mod-wb-cat');
+            if (cSel) cSel.addEventListener('change', function () { bagState.category = cSel.value; updateBagListsOnly(); });
+            var qSel = bodyEl.querySelector('#mod-wb-qual');
+            if (qSel) qSel.addEventListener('change', function () { bagState.quality = qSel.value; updateBagListsOnly(); });
+            var eInp = bodyEl.querySelector('#mod-wb-minen');
+            if (eInp) eInp.addEventListener('input', function () { bagState.minEn = eInp.value; scheduleBagFilter(); });
+            var lSel = bodyEl.querySelector('#mod-wb-lock');
+            if (lSel) lSel.addEventListener('change', function () { bagState.lockState = lSel.value; updateBagListsOnly(); });
+            var wChk = bodyEl.querySelector('#mod-wb-wear');
+            if (wChk) wChk.addEventListener('change', function () { bagState.wearableOnly = !!wChk.checked; updateBagListsOnly(); });
+
+            bindBagListActions(bodyEl.querySelector('#mod-wb-bag-lists') || bodyEl);
+
+            var keepInp = bodyEl.querySelector('#mod-wb-keep');
+            if (keepInp) keepInp.addEventListener('change', function () { bagState.keepPerId = Math.max(0, Number(keepInp.value) || 0); });
+            var maxEnInp = bodyEl.querySelector('#mod-wb-maxen');
+            if (maxEnInp) maxEnInp.addEventListener('change', function () { bagState.maxCleanEn = Math.max(0, Number(maxEnInp.value) || 0); });
+            var pbChk = bodyEl.querySelector('#mod-wb-pbless');
+            if (pbChk) pbChk.addEventListener('change', function () { bagState.protectBless = !!pbChk.checked; });
+            var paChk = bodyEl.querySelector('#mod-wb-panc');
+            if (paChk) paChk.addEventListener('change', function () { bagState.protectAnc = !!paChk.checked; });
+            var prChk = bodyEl.querySelector('#mod-wb-prelic');
+            if (prChk) prChk.addEventListener('change', function () { bagState.protectRelic = !!prChk.checked; });
+            var patChk = bodyEl.querySelector('#mod-wb-pattr');
+            if (patChk) patChk.addEventListener('change', function () { bagState.protectAttr = !!patChk.checked; });
+
+            var dryBtn = bodyEl.querySelector('#mod-wb-dryrun');
+            if (dryBtn) {
+                dryBtn.addEventListener('click', function () {
+                    if (!hasLoadedPlayer() || !root.MOD_BAG_CORE) return;
+                    bagState.dryRun = root.MOD_BAG_CORE.evaluateDisposition(player.inv, player.eq, {
+                        targetTypes: ['wpn', 'arm', 'acc'],
+                        maxEn: bagState.maxCleanEn,
+                        keepPerId: bagState.keepPerId,
+                        protectBless: bagState.protectBless,
+                        protectAnc: bagState.protectAnc,
+                        protectRelic: bagState.protectRelic,
+                        protectRemains: bagState.protectRemains,
+                        protectAttr: bagState.protectAttr,
+                        protectMinEn: bagState.maxCleanEn + 1
+                    }, buildDeps());
+                    render();
+                });
+            }
+            var cancelBtn = bodyEl.querySelector('#mod-wb-cancel-sell');
+            if (cancelBtn) cancelBtn.addEventListener('click', function () { bagState.dryRun = null; render(); });
+            var confirmBtn = bodyEl.querySelector('#mod-wb-confirm-sell');
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', async function () {
+                    if (!hasLoadedPlayer() || !bagState.dryRun || typeof sellItem !== 'function') return;
+                    var list = bagState.dryRun.dispose || [];
+                    if (!list.length) return;
+                    try {
+                        var sbRunning = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
+                        if (!sbRunning && root.MOD_SNAPSHOTS && typeof root.MOD_SNAPSHOTS.createSnapshot === 'function') {
+                            await root.MOD_SNAPSHOTS.createSnapshot('工作台批次清倉前');
+                        }
+                    } catch (e) {}
+                    var origClose = window.closeModal;
+                    window.closeModal = function () {};
+                    try {
+                        for (var i = 0; i < list.length; i++) {
+                            var entry = list[i];
+                            if (entry && entry.item) sellItem(entry.item.uid, entry.disposeQty, entry.unitPrice);
+                        }
+                    } finally {
+                        window.closeModal = origClose;
+                    }
+                    if (typeof saveGame === 'function') saveGame();
+                    bagState.dryRun = null;
+                    render();
+                });
+            }
+        } else if (activeTab === 'enhance') {
+            bodyEl.querySelectorAll('[data-enh-pick]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    enhState.selectedUid = btn.getAttribute('data-enh-pick');
+                    enhState.selectedIsEq = btn.getAttribute('data-enh-eq') === '1';
+                    render();
+                });
+            });
+            bodyEl.querySelectorAll('[data-enh-sk]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    enhState.scrollKind = btn.getAttribute('data-enh-sk') || 'norm';
+                    render();
+                });
+            });
+            var slChk = bodyEl.querySelector('#mod-enh-safelock');
+            if (slChk) slChk.addEventListener('change', function () { enhState.safeLock = !!slChk.checked; render(); });
+
+            var onceBtn = bodyEl.querySelector('#mod-enh-once');
+            if (onceBtn) {
+                onceBtn.addEventListener('click', function () {
+                    if (!hasLoadedPlayer()) return;
+                    var gear = getEnhanceableItems();
+                    var sel = gear.find(function (g) { return g.item.uid === enhState.selectedUid && g.isEq === enhState.selectedIsEq; });
+                    if (!sel) return;
+                    var normId = sel.def.type === 'wpn' ? 'scroll_weapon' : (sel.def.type === 'arm' ? 'scroll_armor' : 'scroll_acc');
+                    var blessId = sel.def.type === 'wpn' ? 'scroll_weapon_b' : (sel.def.type === 'arm' ? 'scroll_armor_b' : null);
+                    var scrollId = (enhState.scrollKind === 'bless' && blessId) ? blessId : normId;
+                    var sc = player.inv.find(function (x) { return x.id === scrollId && (x.cnt || 1) > 0; });
+                    if (!sc) return;
+                    if (enhState.safeLock && (Number(sel.item.en) || 0) >= sel.safe) return;
+                    handleOneEnhance(sc, sel.item, sel.isEq);
+                    render();
+                });
+            }
+            var autoBtn = bodyEl.querySelector('#mod-enh-autosafe');
+            if (autoBtn) {
+                autoBtn.addEventListener('click', function () {
+                    if (!hasLoadedPlayer()) return;
+                    var gear = getEnhanceableItems();
+                    var sel = gear.find(function (g) { return g.item.uid === enhState.selectedUid && g.isEq === enhState.selectedIsEq; });
+                    if (!sel || (Number(sel.item.en) || 0) >= sel.safe) return;
+                    var normId = sel.def.type === 'wpn' ? 'scroll_weapon' : (sel.def.type === 'arm' ? 'scroll_armor' : 'scroll_acc');
+                    handleAutoSafeEnhance(sel.item, sel.isEq, normId, sel.safe);
+                    render();
+                });
+            }
+        } else if (activeTab === 'analytics') {
+            bodyEl.querySelectorAll('[data-ana-win]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    anaState.windowKey = btn.getAttribute('data-ana-win') || '24h';
+                    render();
+                });
+            });
+            bodyEl.querySelectorAll('[data-ana-mode]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    anaState.sourceMode = btn.getAttribute('data-ana-mode') || 'all';
+                    render();
+                });
+            });
+            var csvBtn = bodyEl.querySelector('#mod-ana-csv');
+            if (csvBtn && root.MOD_ANALYTICS) {
+                csvBtn.addEventListener('click', function () {
+                    var sum = root.MOD_ANALYTICS.summarize({ windowKey: anaState.windowKey, sourceMode: anaState.sourceMode });
+                    var csv = root.MOD_ANALYTICS.exportCsv(sum.rows);
+                    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'lineage-analytics-' + anaState.windowKey + '.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                });
+            }
+            var expJsonBtn = bodyEl.querySelector('#mod-ana-export-json');
+            if (expJsonBtn && root.MOD_ANALYTICS && typeof root.MOD_ANALYTICS.exportState === 'function') {
+                expJsonBtn.addEventListener('click', function () {
+                    var payload = root.MOD_ANALYTICS.exportState();
+                    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'lineage-analytics-backup.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                });
+            }
+            var impJsonBtn = bodyEl.querySelector('#mod-ana-import-json');
+            if (impJsonBtn && root.MOD_ANALYTICS && typeof root.MOD_ANALYTICS.importState === 'function') {
+                impJsonBtn.addEventListener('click', function () {
+                    var inp = document.createElement('input');
+                    inp.type = 'file';
+                    inp.accept = '.json,application/json';
+                    inp.onchange = function () {
+                        var file = inp.files && inp.files[0];
+                        if (!file) return;
+                        var reader = new FileReader();
+                        reader.onload = function () {
+                            var ok = false;
+                            try {
+                                var parsed = JSON.parse(String(reader.result || ''));
+                                ok = !!root.MOD_ANALYTICS.importState(parsed);
+                            } catch (e) { ok = false; }
+                            if (ok) {
+                                render();
+                                var mOk = modalEl ? modalEl.querySelector('#mod-ana-msg') : null;
+                                if (mOk) { mOk.style.display = 'block'; mOk.style.color = '#86efac'; mOk.textContent = '✅ 已成功匯入效率統計紀錄。'; }
+                            } else {
+                                var mErr = modalEl ? modalEl.querySelector('#mod-ana-msg') : null;
+                                if (mErr) { mErr.style.display = 'block'; mErr.style.color = '#fca5a5'; mErr.textContent = '❌ 匯入失敗：檔案格式不正確。'; }
+                            }
+                        };
+                        reader.readAsText(file);
+                    };
+                    inp.click();
+                });
+            }
+            var rstBtn = bodyEl.querySelector('#mod-ana-reset');
+            if (rstBtn && root.MOD_ANALYTICS) {
+                rstBtn.addEventListener('click', function () {
+                    root.MOD_ANALYTICS.reset();
+                    render();
+                });
+            }
+        } else if (activeTab === 'sim') {
+            var api = root.MOD_SIMULATOR;
+            if (!api) return;
+            var itemsDb = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+
+            bodyEl.querySelectorAll('[data-sim-sub]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    simState.subTab = btn.getAttribute('data-sim-sub') || 'ab';
+                    render();
+                });
+            });
+
+            if (simState.subTab === 'ab') {
+                bodyEl.querySelectorAll('[data-sim-tgt]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        simState.targetKey = btn.getAttribute('data-sim-tgt') || 'hall:blackelder';
+                        render();
+                    });
+                });
+                bodyEl.querySelectorAll('[data-sim-diff]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        simState.difficulty = btn.getAttribute('data-sim-diff') || 'practice';
+                        render();
+                    });
+                });
+                var mobSel = bodyEl.querySelector('#mod-sim-mob-sel');
+                if (mobSel) {
+                    mobSel.addEventListener('change', function () {
+                        if (mobSel.value) { simState.targetKey = mobSel.value; render(); }
+                    });
+                }
+                var loadLiveBtn = bodyEl.querySelector('#mod-sim-load-live');
+                if (loadLiveBtn) {
+                    loadLiveBtn.addEventListener('click', function () {
+                        var snap = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+                        simState.eqA = Object.assign({}, snap.baseEq);
+                        render();
+                    });
+                }
+                var copyBtn = bodyEl.querySelector('#mod-sim-copy-ab');
+                if (copyBtn) {
+                    copyBtn.addEventListener('click', function () {
+                        var nextB = {};
+                        Object.keys(simState.eqA).forEach(function (k) { nextB[k] = api.cloneItemRef(simState.eqA[k]); });
+                        simState.eqB = nextB;
+                        render();
+                    });
+                }
+                var swapBtn = bodyEl.querySelector('#mod-sim-swap-ab');
+                if (swapBtn) {
+                    swapBtn.addEventListener('click', function () {
+                        var tmp = simState.eqA;
+                        simState.eqA = simState.eqB;
+                        simState.eqB = tmp;
+                        render();
+                    });
+                }
+                bodyEl.querySelectorAll('[data-sim-en]').forEach(function (inp) {
+                    inp.addEventListener('change', function () {
+                        var parts = inp.getAttribute('data-sim-en').split(':');
+                        var map = parts[0] === 'B' ? simState.eqB : simState.eqA;
+                        var it = map[parts[1]];
+                        if (!it) return;
+                        var cap = api.enhanceCap(itemsDb[it.id]);
+                        it.en = Math.max(-1, Math.min(cap, Math.floor(Number(inp.value) || 0)));
+                        render();
+                    });
+                });
+                bodyEl.querySelectorAll('[data-sim-var]').forEach(function (sel) {
+                    sel.addEventListener('change', function () {
+                        var parts = sel.getAttribute('data-sim-var').split(':');
+                        var map = parts[0] === 'B' ? simState.eqB : simState.eqA;
+                        var it = map[parts[1]];
+                        if (!it) return;
+                        delete it.bless; delete it.anc;
+                        if (sel.value === 'bless') it.bless = 'bless';
+                        else if (sel.value === 'anc') it.anc = 'ancient';
+                        render();
+                    });
+                });
+                bodyEl.querySelectorAll('[data-sim-clear]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var parts = btn.getAttribute('data-sim-clear').split(':');
+                        var map = parts[0] === 'B' ? simState.eqB : simState.eqA;
+                        delete map[parts[1]];
+                        render();
+                    });
+                });
+                bodyEl.querySelectorAll('[data-sim-open-pick]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var parts = btn.getAttribute('data-sim-open-pick').split(':');
+                        simState.picker = { side: parts[0], slotKey: parts[1], source: hasLoadedPlayer() ? 'inv' : 'dex', query: '' };
+                        render();
+                    });
+                });
+                var pickClose = bodyEl.querySelector('#mod-sim-pick-close');
+                if (pickClose) pickClose.addEventListener('click', function () { simState.picker = null; render(); });
+                bodyEl.querySelectorAll('[data-sim-psrc]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        if (!simState.picker) return;
+                        simState.picker.source = btn.getAttribute('data-sim-psrc') || 'dex';
+                        render();
+                    });
+                });
+                var bindPickerApply = function () {
+                    bodyEl.querySelectorAll('[data-sim-pick-apply]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            if (!simState.picker) return;
+                            try {
+                                var ref = JSON.parse(btn.getAttribute('data-sim-pick-apply'));
+                                var targetMap = simState.picker.side === 'B' ? simState.eqB : simState.eqA;
+                                targetMap[simState.picker.slotKey] = ref;
+                            } catch (e) {}
+                            simState.picker = null;
+                            render();
+                        });
+                    });
+                };
+                bindPickerApply();
+                var pickQ = bodyEl.querySelector('#mod-sim-pick-q');
+                if (pickQ) {
+                    pickQ.addEventListener('input', function () {
+                        if (!simState.picker) return;
+                        simState.picker.query = pickQ.value;
+                        var listEl = bodyEl.querySelector('#mod-sim-picker-list');
+                        if (listEl) {
+                            listEl.innerHTML = renderSimPickerListHtml(api);
+                            bindPickerApply();
+                        }
+                    });
+                }
+                bodyEl.querySelectorAll('[data-sim-trial]').forEach(function (btn) {
+                    btn.addEventListener('click', async function () {
+                        var side = btn.getAttribute('data-sim-trial') || 'A';
+                        var eqMap = side === 'B' ? simState.eqB : simState.eqA;
+                        var snap = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+                        var targetMob = resolveSimTargetMob();
+                        var evalRes = api.evaluateLoadout(snap, eqMap, targetMob, { itemsDb: itemsDb });
+                        var bossId = simState.targetKey.indexOf('hall:') === 0 ? simState.targetKey.slice(5) : 'blackelder';
+                        var trialSpec = api.buildTrialHeroFromEval(evalRes, '配裝 ' + side, bossId, simState.difficulty, itemsDb);
+                        close();
+                        if (root.MOD_RPG && typeof root.MOD_RPG.launchTrialBoss === 'function') {
+                            await root.MOD_RPG.launchTrialBoss(trialSpec);
+                        }
+                    });
+                });
+            } else {
+                // 強化成本試算事件綁定（局部刷新輸出區不失焦）
+                var refreshCalcOut = function () {
+                    var outEl = bodyEl.querySelector('#mod-sim-calc-out');
+                    if (outEl) outEl.innerHTML = renderSimCalcOutputHtml(api);
+                };
+                bodyEl.querySelectorAll('[data-calc-preset]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var k = btn.getAttribute('data-calc-preset');
+                        simState.calc.sourceKey = k;
+                        simState.calc.noEnhance = false;
+                        simState.calc.relic = false;
+                        if (k === 'custom_wpn') {
+                            simState.calc.type = 'wpn'; simState.calc.safe = 6; simState.calc.maxEn = 15;
+                            simState.calc.startEn = 0; simState.calc.goalEn = 9;
+                            simState.calc.basePieceGold = 28200; simState.calc.normScrollGold = 22500; simState.calc.blessScrollGold = 67500;
+                        } else if (k === 'custom_arm') {
+                            simState.calc.type = 'arm'; simState.calc.safe = 4; simState.calc.maxEn = 15;
+                            simState.calc.startEn = 0; simState.calc.goalEn = 7;
+                            simState.calc.basePieceGold = 35000; simState.calc.normScrollGold = 9000; simState.calc.blessScrollGold = 27000;
+                        } else {
+                            simState.calc.type = 'acc'; simState.calc.safe = 0; simState.calc.maxEn = 5;
+                            simState.calc.startEn = 0; simState.calc.goalEn = 3;
+                            simState.calc.basePieceGold = 100000; simState.calc.normScrollGold = 50000; simState.calc.blessScrollGold = 50000;
+                        }
+                        render();
+                    });
+                });
+                var bagSel = bodyEl.querySelector('#mod-calc-bag-sel');
+                if (bagSel) {
+                    bagSel.addEventListener('change', function () {
+                        var v = bagSel.value;
+                        if (!v || v.indexOf('inv:') !== 0 || !hasLoadedPlayer()) return;
+                        var uid = v.slice(4);
+                        var it = player.inv.find(function (x) { return x.uid === uid; });
+                        var def = it && itemsDb[it.id];
+                        if (!def) return;
+                        simState.calc.sourceKey = v;
+                        simState.calc.type = def.type;
+                        simState.calc.safe = def.safe || 0;
+                        simState.calc.maxEn = api.enhanceCap(def);
+                        simState.calc.noEnhance = !!def.noEnhance;
+                        simState.calc.relic = !!def.relic;
+                        simState.calc.startEn = Number(it.en) || 0;
+                        simState.calc.goalEn = Math.min(simState.calc.maxEn, Math.max(simState.calc.startEn + 1, (def.safe || 0) + 2));
+                        simState.calc.basePieceGold = Number(def.p) || 20000;
+                        simState.calc.normScrollGold = api.SCROLL_SHOP_PRICE[def.type] || 22500;
+                        simState.calc.blessScrollGold = simState.calc.normScrollGold * 3;
+                        simState.calc.ownedCount = player.inv.filter(function (x) { return x.id === it.id; }).reduce(function (s, x) { return s + (x.cnt || 1); }, 0);
+                        render();
+                    });
+                }
+                var bindCalcField = function (selId, fn) {
+                    var el = bodyEl.querySelector(selId);
+                    if (el) el.addEventListener('input', function () { fn(el); refreshCalcOut(); });
+                    if (el && el.tagName === 'SELECT') el.addEventListener('change', function () { fn(el); refreshCalcOut(); });
+                    if (el && el.type === 'checkbox') el.addEventListener('change', function () { fn(el); refreshCalcOut(); });
+                };
+                var typeSel = bodyEl.querySelector('#mod-calc-type');
+                if (typeSel) {
+                    typeSel.addEventListener('change', function () {
+                        var t = typeSel.value;
+                        simState.calc.type = t;
+                        simState.calc.maxEn = t === 'acc' ? 5 : 15;
+                        simState.calc.safe = t === 'wpn' ? 6 : (t === 'arm' ? 4 : 0);
+                        simState.calc.normScrollGold = api.SCROLL_SHOP_PRICE[t] || 22500;
+                        simState.calc.blessScrollGold = t === 'acc' ? simState.calc.normScrollGold : simState.calc.normScrollGold * 3;
+                        simState.calc.goalEn = Math.min(simState.calc.maxEn, Math.max(simState.calc.startEn + 1, simState.calc.goalEn));
+                        render();
+                    });
+                }
+                bindCalcField('#mod-calc-safe', function (el) { simState.calc.safe = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-start', function (el) { simState.calc.startEn = Math.max(-1, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-goal', function (el) { simState.calc.goalEn = Math.max(1, Number(el.value) || 1); });
+                bindCalcField('#mod-calc-strat', function (el) { simState.calc.strategy = el.value; });
+                bindCalcField('#mod-calc-piece', function (el) { simState.calc.basePieceGold = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-normg', function (el) { simState.calc.normScrollGold = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-blessg', function (el) { simState.calc.blessScrollGold = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-owned', function (el) { simState.calc.ownedCount = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-budget', function (el) { simState.calc.budgetGold = Math.max(0, Number(el.value) || 0); });
+                bindCalcField('#mod-calc-keeplast', function (el) { simState.calc.keepLastOne = !!el.checked; });
+            }
+        } else if (activeTab === 'smartafk') {
+            var safk = root.MOD_SMART_AFK;
+            if (!safk) return;
+            bodyEl.querySelectorAll('[data-safk-goal]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    safk.setConfig({ goal: btn.getAttribute('data-safk-goal') || 'exp' });
+                    render();
+                });
+            });
+            var autoChk = bodyEl.querySelector('#mod-safk-auto');
+            if (autoChk) autoChk.addEventListener('change', function () { safk.setConfig({ autoExecute: !!autoChk.checked }); render(); });
+            function bindSafkNum(sel, key) {
+                var el = bodyEl.querySelector(sel);
+                if (!el) return;
+                el.addEventListener('change', function () {
+                    var patch = {};
+                    patch[key] = Number(el.value);
+                    safk.setConfig(patch);
+                    render();
+                });
+            }
+            bindSafkNum('#mod-safk-minstay', 'minStaySec');
+            bindSafkNum('#mod-safk-cd', 'switchCooldownSec');
+            bindSafkNum('#mod-safk-cap', 'maxSwitchesPerDay');
+            bindSafkNum('#mod-safk-gold', 'minGoldReserve');
+            bindSafkNum('#mod-safk-pot', 'minPotions');
+            bindSafkNum('#mod-safk-death', 'deathThreshold');
+        } else if (activeTab === 'squad') {
+            var sq = root.MOD_SQUAD_CMD;
+            if (!sq) return;
+            bodyEl.querySelectorAll('[data-sq-tpl]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    sq.setActiveTemplateId(btn.getAttribute('data-sq-tpl'));
+                    render();
+                });
+            });
+            var sqReset = bodyEl.querySelector('#mod-sq-reset');
+            if (sqReset) {
+                sqReset.addEventListener('click', function () {
+                    var ok = typeof confirm === 'function' ? confirm('確定要清空所有討伐戰績累計紀錄？') : true;
+                    if (!ok) return;
+                    sq.resetLedger();
+                    render();
+                });
+            }
+            var allySel = bodyEl.querySelector('#mod-sq-ally');
+            if (allySel) {
+                allySel.addEventListener('change', function () {
+                    squadState.allyIdx = Math.max(0, parseInt(allySel.value, 10) || 0);
+                });
+            }
+            var itemSel = bodyEl.querySelector('#mod-sq-item');
+            if (itemSel) {
+                itemSel.addEventListener('change', function () {
+                    squadState.itemUid = itemSel.value || '';
+                });
+            }
+            var chkBtn = bodyEl.querySelector('#mod-sq-check');
+            if (chkBtn) {
+                chkBtn.addEventListener('click', function () {
+                    var live = sq.getLiveContext();
+                    var merc = live.allies[squadState.allyIdx] || null;
+                    var it = live.gearInv.find(function (x) { return String(x.uid || '') === String(squadState.itemUid || ''); }) || null;
+                    var def = (it && live.itemDb) ? live.itemDb[it.id] : null;
+                    var slot = (def && (def.slot || def.type)) || 'wpn';
+                    var reqFn = typeof reqAllowsClass === 'function' ? reqAllowsClass : null;
+                    var capFn = typeof enhanceCap === 'function' ? enhanceCap : null;
+                    squadState.checkResult = sq.validateMercEquipTransfer(
+                        merc,
+                        it,
+                        { inv: (typeof player !== 'undefined' && player && player.inv) ? player.inv : [], mercEq: (merc && merc.eq) || {}, slot: slot },
+                        { itemDb: live.itemDb, reqAllowsClassFn: reqFn, enhanceCapFn: capFn }
+                    );
+                    render();
+                });
+            }
+        } else if (activeTab === 'sandbox') {
+            var sb = root.MOD_SANDBOX_RULES;
+            if (!sb) return;
+            var msgEl = bodyEl.querySelector('#mod-sb-msg');
+            function collectRulesFromUi() {
+                var enChk = bodyEl.querySelector('#mod-sb-enabled');
+                var patch = { enabled: !!(enChk && enChk.checked) };
+                bodyEl.querySelectorAll('[data-sb-num]').forEach(function (inp) {
+                    var k = inp.getAttribute('data-sb-num');
+                    if (k && !inp.disabled) patch[k] = Number(inp.value);
+                });
+                return patch;
+            }
+            bodyEl.querySelectorAll('[data-sb-range]').forEach(function (rng) {
+                rng.addEventListener('input', function () {
+                    var k = rng.getAttribute('data-sb-range');
+                    var numInp = bodyEl.querySelector('[data-sb-num="' + k + '"]');
+                    if (numInp) numInp.value = rng.value;
+                });
+            });
+            bodyEl.querySelectorAll('[data-sb-num]').forEach(function (numInp) {
+                numInp.addEventListener('input', function () {
+                    var k = numInp.getAttribute('data-sb-num');
+                    var rng = bodyEl.querySelector('[data-sb-range="' + k + '"]');
+                    if (rng) rng.value = numInp.value;
+                });
+            });
+            var resetBtn = bodyEl.querySelector('#mod-sb-reset');
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function () {
+                    sb.resetRules();
+                    render();
+                });
+            }
+            var applyBtn = bodyEl.querySelector('#mod-sb-apply');
+            if (applyBtn) {
+                applyBtn.addEventListener('click', function () {
+                    sb.setRules(collectRulesFromUi());
+                    render();
+                    var m2 = bodyEl.querySelector('#mod-sb-msg');
+                    if (m2) m2.textContent = '已儲存倍率設定。';
+                });
+            }
+            var enterBtn = bodyEl.querySelector('#mod-sb-enter');
+            if (enterBtn) {
+                enterBtn.addEventListener('click', async function () {
+                    var ok = typeof confirm === 'function' ? confirm('會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。') : true;
+                    if (!ok) return;
+                    sb.setRules(collectRulesFromUi());
+                    var res = await sb.enterSandboxInBrowser();
+                    if (res && !res.ok && msgEl) {
+                        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] enterSandbox failed:', res.reason);
+                        msgEl.style.color = '#fca5a5';
+                        var sbErrMap = {
+                            desktop_unsupported: '桌面版暫不支援獨立沙盒隔離。',
+                            no_storage: '瀏覽器未開啟儲存功能，無法建立沙盒。',
+                            snapshot_failed: '建立進入前備份失敗，已取消進入沙盒。'
+                        };
+                        msgEl.textContent = sbErrMap[res.reason] || '目前無法進入沙盒，請稍後再試。';
+                    }
+                });
+            }
+            var exitBtn = bodyEl.querySelector('#mod-sb-exit');
+            if (exitBtn) {
+                exitBtn.addEventListener('click', function () {
+                    sb.exitSandboxInBrowser();
+                });
+            }
+        }
+    }
+
+    function render() {
+        if (!modalEl) return;
+        modalEl.querySelectorAll('[data-wb-tab]').forEach(function (btn) {
+            var act = btn.getAttribute('data-wb-tab') === activeTab;
+            btn.style.background = act ? '#1d4ed8' : '#1e293b';
+            btn.style.borderColor = act ? '#60a5fa' : '#475569';
+            btn.style.color = act ? '#fff' : '#cbd5e1';
+        });
+        var bodyEl = modalEl.querySelector('#mod-wb-body');
+        if (!bodyEl) return;
+        var modSpec = MOD_LAZY_MAP[activeTab];
+        if (modSpec && !root[modSpec.globalName]) {
+            ensureTabModuleLoaded(activeTab, false);
+            var st = modLazyState[activeTab];
+            if (st === 'error') {
+                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] module load failed:', modSpec.src);
+                bodyEl.innerHTML = [
+                    '<div style="padding:20px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">',
+                    '  <div style="color:#fca5a5;font-size:13px">此分頁功能暫時無法載入，請點擊重新整理後再試。</div>',
+                    '  <button id="mod-wb-retry-load" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🔄 重新載入</button>',
+                    '</div>'
+                ].join('');
+                var retryBtn = bodyEl.querySelector('#mod-wb-retry-load');
+                if (retryBtn) {
+                    var retryingTab = activeTab;
+                    retryBtn.addEventListener('click', function () {
+                        ensureTabModuleLoaded(retryingTab, true);
+                        render();
+                    });
+                }
+            } else {
+                bodyEl.innerHTML = '<div style="padding:20px;color:#93c5fd;font-size:13px">正在準備此分頁功能，請稍候…</div>';
+            }
+            return;
+        }
+        if (activeTab === 'bag') bodyEl.innerHTML = renderBagTab();
+        else if (activeTab === 'enhance') bodyEl.innerHTML = renderEnhanceTab();
+        else if (activeTab === 'sim') bodyEl.innerHTML = renderSimTab();
+        else if (activeTab === 'smartafk') bodyEl.innerHTML = renderSmartAfkTab();
+        else if (activeTab === 'squad') bodyEl.innerHTML = renderSquadTab();
+        else if (activeTab === 'sandbox') bodyEl.innerHTML = renderSandboxTab();
+        else bodyEl.innerHTML = renderAnalyticsTab();
+        bindBodyEvents(bodyEl);
+    }
+
+    function ensureModal() {
+        if (modalEl && modalEl.parentNode) return modalEl;
+        modalEl = document.createElement('div');
+        modalEl.id = 'mod-workbench-modal';
+        modalEl.style.cssText = 'display:none;position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:var(--m-nav-h,0px);z-index:165000;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;';
+        modalEl.innerHTML = [
+            '<style>#mod-wb-tabs::-webkit-scrollbar{display:none;}</style>',
+            '<div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(1060px,96vw);height:min(86vh,760px);display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 24px 60px rgba(0,0,0,0.85);overflow:hidden">',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #1e293b;background:#0b1220">',
+            '    <div id="mod-wb-tabs" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px">',
+            '      <strong style="font-size:15px;color:#fde68a;flex-shrink:0;white-space:nowrap;margin-right:4px">🧰 私人工作台</strong>',
+            '      <button data-wb-tab="bag" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🎒 背包×倉庫並排</button>',
+            '      <button data-wb-tab="enhance" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🔨 強化不關窗</button>',
+            '      <button data-wb-tab="analytics" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">📊 掛機效率中心</button>',
+            '      <button data-wb-tab="sim" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">⚖️ 配裝/試算</button>',
+            '      <button data-wb-tab="smartafk" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🤖 智慧掛機</button>',
+            '      <button data-wb-tab="squad" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">⚔️ 隊伍指揮</button>',
+            '      <button data-wb-tab="sandbox" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🧪 魔改沙盒</button>',
+            '    </div>',
+            '    <button id="mod-wb-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 11px;cursor:pointer;font-size:12px;flex-shrink:0;white-space:nowrap">關閉</button>',
+            '  </div>',
+            '  <div id="mod-wb-body" style="padding:12px 16px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px"></div>',
+            '</div>'
+        ].join('');
+        document.body.appendChild(modalEl);
+
+        modalEl.querySelector('#mod-wb-close').addEventListener('click', close);
+        modalEl.addEventListener('click', function (ev) { if (ev.target === modalEl) close(); });
+        modalEl.querySelectorAll('[data-wb-tab]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                activeTab = btn.getAttribute('data-wb-tab') || 'bag';
+                render();
+            });
+        });
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape' && modalEl && modalEl.style.display === 'flex') close();
+        });
+        return modalEl;
+    }
+
+    var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'sandbox'];
+
+    function open(tabName) {
+        if (VALID_TABS.indexOf(tabName) >= 0) activeTab = tabName;
+        var el = ensureModal();
+        render();
+        el.style.display = 'flex';
+    }
+
+    function close() {
+        if (modalEl) modalEl.style.display = 'none';
+    }
+
+    try {
+        var api = {
+            open: open,
+            close: close,
+            refresh: render
+        };
+        if (typeof module === 'object' && module.exports) module.exports = api;
+        root.MOD_WORKBENCH = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] init error:', e);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window);

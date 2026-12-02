@@ -6,10 +6,14 @@
  * - 不直接改寫原版 js/*.js，透過安全包裝攔截雙模式衝突點
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.MOD_RUNTIME = factory();
+    try {
+        var api = factory();
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root) root.MOD_RUNTIME = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-writer-lock] init error:', e);
     }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
     'use strict';

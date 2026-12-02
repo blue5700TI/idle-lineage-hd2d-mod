@@ -8,8 +8,28 @@
 (function (root) {
     'use strict';
 
-    var PHASER_URL = 'vendor/phaser.min.js';
+    var BUNDLES = root.MOD_RPG_BUNDLES || {
+        bootPng: 'rpg/rpg-boot-bundle.png',
+        bootJson: 'rpg/rpg-boot-bundle.json',
+        extraPng: 'rpg/rpg-extra-bundle.png',
+        extraJson: 'rpg/rpg-extra-bundle.json',
+        zoneTi2fPng: 'rpg/rpg-zone-ti2f-bundle.png',
+        zoneTi2fJson: 'rpg/rpg-zone-ti2f-bundle.json',
+        companionsPng: 'rpg/rpg-companions-bundle.png',
+        companionsJson: 'rpg/rpg-companions-bundle.json',
+        zoneBossPng: 'rpg/rpg-zone-boss-bundle.png',
+        zoneBossJson: 'rpg/rpg-zone-boss-bundle.json',
+        arenaBackdrops: {
+            blackelder: 'rpg/arenas/arena_blackelder.jpg',
+            baphomet: 'rpg/arenas/arena_baphomet.jpg',
+            dk: 'rpg/arenas/arena_dk.jpg'
+        },
+        phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
+        dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
+    };
+    var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var phaserPromise = null;
+    var warmupPromise = null;
 
     function ensurePhaserLoaded() {
         if (typeof root.Phaser !== 'undefined') return Promise.resolve(root.Phaser);
@@ -29,6 +49,81 @@
             document.head.appendChild(s);
         });
         return phaserPromise;
+    }
+
+    function drainFetch(url) {
+        if (!url || typeof fetch !== 'function') return Promise.resolve(null);
+        return fetch(url, { credentials: 'same-origin' })
+            .then(function (r) { return (r && r.ok) ? r.arrayBuffer() : null; })
+            .catch(function () { return null; });
+    }
+
+    // 預熱 Phaser 主程式與預烘焙圖集（務必讀盡 ArrayBuffer 釋放 HTTP Cache 寫入鎖，並依序錯開頻寬）
+    function warmupRpgAssets() {
+        if (warmupPromise) return warmupPromise;
+        var p = ensurePhaserLoaded();
+        warmupPromise = p.then(function (lib) {
+            return lib;
+        });
+        if (typeof fetch === 'function') {
+            var bootPrefetch = [
+                BUNDLES.bootJson,
+                BUNDLES.bootPng,
+                'assets/hd/tiles/grass_hd.webp',
+                'assets/hd/tiles/cobble_hd.webp',
+                'assets/hd/tiles/water_hd.webp',
+                'assets/hd/tiles/oak_tree_hd.webp',
+                'assets/hd/tiles/ruin_pillar_hd.webp',
+                'assets/hd/tiles/stone_wall_hd.webp'
+            ];
+            Promise.all(bootPrefetch.map(drainFetch)).then(function () {
+                if (activeSession) return null;
+                var compPrefetch = [];
+                if (BUNDLES.companionsJson) compPrefetch.push(BUNDLES.companionsJson);
+                if (BUNDLES.companionsPng) compPrefetch.push(BUNDLES.companionsPng);
+                return Promise.all(compPrefetch.map(drainFetch));
+            }).then(function () {
+                if (activeSession) return;
+                setTimeout(function () {
+                    if (activeSession) return;
+                    var extraPrefetch = [
+                        BUNDLES.extraJson,
+                        BUNDLES.extraPng,
+                        'assets/hd/tiles/dungeon_floor_hd.webp',
+                        'assets/hd/tiles/dungeon_pillar_hd.webp'
+                    ];
+                    if (BUNDLES.arenaBackdrops) {
+                        Object.keys(BUNDLES.arenaBackdrops).forEach(function (bk) {
+                            if (BUNDLES.arenaBackdrops[bk]) extraPrefetch.push(BUNDLES.arenaBackdrops[bk]);
+                        });
+                    }
+                    Promise.all(extraPrefetch.map(drainFetch));
+                }, 1200);
+            });
+        }
+        return warmupPromise;
+    }
+
+    function getKeepUrls() {
+        var urls = [
+            PHASER_URL,
+            BUNDLES.bootPng,
+            BUNDLES.bootJson,
+            BUNDLES.extraPng,
+            BUNDLES.extraJson
+        ];
+        if (BUNDLES.zoneTi2fPng) urls.push(BUNDLES.zoneTi2fPng);
+        if (BUNDLES.zoneTi2fJson) urls.push(BUNDLES.zoneTi2fJson);
+        if (BUNDLES.companionsPng) urls.push(BUNDLES.companionsPng);
+        if (BUNDLES.companionsJson) urls.push(BUNDLES.companionsJson);
+        if (BUNDLES.zoneBossPng) urls.push(BUNDLES.zoneBossPng);
+        if (BUNDLES.zoneBossJson) urls.push(BUNDLES.zoneBossJson);
+        if (BUNDLES.arenaBackdrops) {
+            Object.keys(BUNDLES.arenaBackdrops).forEach(function (bk) {
+                if (BUNDLES.arenaBackdrops[bk]) urls.push(BUNDLES.arenaBackdrops[bk]);
+            });
+        }
+        return urls;
     }
 
     var activeSession = null;
@@ -72,7 +167,7 @@
         }
     }
 
-    function readSandboxPlayerPreset() {
+    function readSandboxPlayerPreset(powerTierId) {
         try {
             if (typeof player !== 'undefined' && player && player.cls) {
                 var d = player.d || {};
@@ -88,8 +183,11 @@
                     if (typeof _actorMorphName === 'function') morphName = _actorMorphName(player) || null;
                 } catch (e3) {}
                 return {
+                    hasLivePlayer: true,
                     name: player.name || '未命名',
                     avatar: player.avatar || '王子',
+                    cls: player.cls || 'royal',
+                    mastery: player.mastery || '',
                     wpnKey: wpnKey,
                     morph: morphName,
                     lv: Math.max(1, player.lv || 10),
@@ -99,6 +197,7 @@
                     mmp: Math.max(80, player.mmp || 95),
                     ac: d.ac != null ? d.ac : 4,
                     dr: d.dr || 2,
+                    mr: d.mr || 10,
                     meleeDmg: d.meleeDmg != null ? d.meleeDmg : 8,
                     meleeHit: d.meleeHit != null ? d.meleeHit : 10,
                     meleeCrit: d.meleeCrit != null ? d.meleeCrit : 8,
@@ -110,25 +209,227 @@
                 };
             }
         } catch (e) {}
-        return { name: '王族（測試副本）', avatar: '王子', wpnKey: 'sword1', morph: null, lv: 10 };
+        if (root.MOD_BOSS_HALL && typeof root.MOD_BOSS_HALL.buildSandboxHeroPreset === 'function') {
+            return root.MOD_BOSS_HALL.buildSandboxHeroPreset(powerTierId || 'lv55');
+        }
+        return {
+            powerTier: 'lv55', name: '亞丁王族', avatar: '王子', cls: 'royal', mastery: '', wpnKey: 'sword1', morph: null,
+            lv: 55, mhp: 1280, mmp: 380, ac: -54, dr: 14, mr: 55, meleeDmg: 46, meleeHit: 62, extraDmg: 10, meleeCrit: 16,
+            int: 22, wpnDmgS: 20, wpnDmgL: 20, potions: 99, attackIntervalSec: 0.48
+        };
     }
 
-    var QUALITY_ORDER = ['hd2d', 'hd', 'classic', 'powersave'];
+    // 沙盒離線試玩快速編隊預設（無存檔隊伍時預設為 royal_duo，依角色等級等比強化）
+    var COMPANION_PRESET_ORDER = ['royal_duo', 'royal_squad', 'summon_pack', 'solo'];
+    var COMPANION_PRESET_LABELS = {
+        live_party: '🔗 正式存檔隊伍',
+        royal_duo: '👥 隊伍：血盟騎士+杜賓狗',
+        royal_squad: '👑 隊伍：血盟滿編小隊(4)',
+        summon_pack: '🐻 隊伍：魔熊召喚隊(3)',
+        solo: '🧍 隊伍：單人獨行'
+    };
+    var TACTIC_MODE_LABELS = {
+        assist: '⚔️ 圍攻',
+        guard: '🛡️ 護衛',
+        hold: '⏸️ 待命'
+    };
+
+    function buildPresetCompanions(presetId, baseLv) {
+        var lv = Math.max(10, Number(baseLv) || 55);
+        var scale = Math.max(1, lv / 12);
+        var tankHp = Math.round(180 + lv * 18);
+        var dpsHp = Math.round(140 + lv * 14);
+        var petHp = Math.round(130 + lv * 13);
+        var acFront = Math.round(8 - lv * 0.9);
+        var acBack = Math.round(10 - lv * 0.72);
+        var drFront = Math.max(2, Math.round(lv * 0.2));
+        var drBack = Math.max(1, Math.round(lv * 0.12));
+        var mrBase = Math.round(10 + lv * 0.75);
+        var hitBase = Math.round(8 + lv * 0.95);
+        var dmgFront = Math.round(6 + lv * 0.55);
+        var dmgBack = Math.round(5 + lv * 0.48);
+        var wpnDice = Math.min(24, Math.max(9, Math.round(7 + scale * 2.4)));
+        if (presetId === 'royal_duo') {
+            return [
+                { uid: 'preset_knight_1', kind: 'merc', name: '血盟騎士', cls: '騎士', form: '男騎士', formType: 'class', wpnKey: 'sword1', attackKind: 'melee', lv: lv, hp: tankHp, mhp: tankHp, ac: acFront, dr: drFront, mr: mrBase, meleeHit: hitBase, meleeDmg: dmgFront, wpnDmgS: wpnDice, wpnDmgL: wpnDice, aggroWeight: 4 },
+                { uid: 'preset_dog_1', kind: 'pet', name: '杜賓狗', cls: '', form: '杜賓狗', formType: 'anim', attackKind: 'melee', lv: Math.max(8, lv - 1), hp: petHp, mhp: petHp, ac: acBack, dr: drBack, mr: mrBase, meleeHit: hitBase - 2, meleeDmg: dmgBack, wpnDmgS: wpnDice - 2, wpnDmgL: wpnDice - 2, atkSpd: 0.72, speed: 4.8, aggroWeight: 4 }
+            ];
+        }
+        if (presetId === 'royal_squad') {
+            return [
+                { uid: 'preset_knight_1', kind: 'merc', name: '血盟騎士', cls: '騎士', form: '男騎士', formType: 'class', wpnKey: 'sword1', attackKind: 'melee', lv: lv, hp: tankHp, mhp: tankHp, ac: acFront, dr: drFront, mr: mrBase, meleeHit: hitBase, meleeDmg: dmgFront, wpnDmgS: wpnDice, wpnDmgL: wpnDice, aggroWeight: 4 },
+                { uid: 'preset_elf_1', kind: 'merc', name: '血盟妖精', cls: '妖精', form: '女妖精', formType: 'class', wpnKey: 'bow', attackKind: 'ranged', lv: lv, hp: dpsHp, mhp: dpsHp, ac: acBack, dr: drBack, mr: mrBase, meleeHit: hitBase + 4, meleeDmg: dmgBack, wpnDmgS: wpnDice - 1, wpnDmgL: wpnDice - 1, atkRange: 5.5, atkSpd: 0.78, aggroWeight: 2 },
+                { uid: 'preset_mage_1', kind: 'merc', name: '血盟法師', cls: '法師', form: '女法師', formType: 'class', wpnKey: 'wand', attackKind: 'mage', lv: lv, hp: dpsHp, mhp: dpsHp, ac: acBack, dr: drBack, mr: mrBase + 12, meleeHit: hitBase, meleeDmg: Math.max(8, Math.round(dmgBack * 0.85)), wpnDmgS: wpnDice - 3, wpnDmgL: wpnDice - 3, atkRange: 4.8, atkSpd: 1.05, canHeal: true, aggroWeight: 2 },
+                { uid: 'preset_dog_1', kind: 'pet', name: '杜賓狗', cls: '', form: '杜賓狗', formType: 'anim', attackKind: 'melee', lv: Math.max(8, lv - 1), hp: petHp, mhp: petHp, ac: acBack, dr: drBack, mr: mrBase, meleeHit: hitBase - 2, meleeDmg: dmgBack, wpnDmgS: wpnDice - 2, wpnDmgL: wpnDice - 2, atkSpd: 0.72, speed: 4.8, aggroWeight: 4 }
+            ];
+        }
+        if (presetId === 'summon_pack') {
+            return [
+                { uid: 'preset_magicbear_1', kind: 'summon', name: '魔熊', cls: '', form: '魔熊', formType: 'anim', attackKind: 'melee', lv: lv + 2, hp: Math.round(tankHp * 1.15), mhp: Math.round(tankHp * 1.15), ac: acFront - 4, dr: drFront + 2, mr: mrBase, meleeHit: hitBase + 3, meleeDmg: Math.round(dmgFront * 1.08), wpnDmgS: wpnDice + 1, wpnDmgL: wpnDice + 1, atkSpd: 0.86, speed: 4.2, aggroWeight: 4 },
+                { uid: 'preset_bugbear_1', kind: 'summon', name: '食人妖精', cls: '', form: '食人妖精', formType: 'anim', attackKind: 'melee', lv: lv + 1, hp: tankHp, mhp: tankHp, ac: acFront, dr: drFront, mr: mrBase, meleeHit: hitBase + 1, meleeDmg: dmgFront, wpnDmgS: wpnDice, wpnDmgL: wpnDice, atkSpd: 0.82, speed: 4.3, aggroWeight: 4 },
+                { uid: 'preset_wolf_1', kind: 'pet', name: '狼', cls: '', form: '狼', formType: 'anim', attackKind: 'melee', lv: lv, hp: petHp, mhp: petHp, ac: acBack, dr: drBack, mr: mrBase, meleeHit: hitBase, meleeDmg: dmgBack, wpnDmgS: wpnDice - 2, wpnDmgL: wpnDice - 2, atkSpd: 0.72, speed: 4.9, aggroWeight: 4 }
+            ];
+        }
+        return [];
+    }
+
+    /**
+     * 唯讀讀取原版存檔中的傭兵（<=3）、出戰寵物（<=2）與召喚獸（<=1），總上限 6 名
+     */
+    function readCompanionsFromPlayer() {
+        var list = [];
+        try {
+            if (typeof player !== 'undefined' && player && Array.isArray(player.allies)) {
+                var mercCount = 0;
+                for (var ai = 0; ai < player.allies.length && mercCount < 3; ai++) {
+                    var a = player.allies[ai];
+                    if (!a) continue;
+                    var aCls = String(a.cls || '');
+                    var isMage = aCls === '法師' || aCls === 'mage' || aCls === '幻術師' || aCls === 'illusion';
+                    var isElf = aCls === '妖精' || aCls === 'elf';
+                    var av = a.avatar || (isMage ? '女法師' : (isElf ? '女妖精' : '男騎士'));
+                    var wpnKey = isMage ? 'wand' : (isElf ? 'bow' : 'sword1');
+                    try {
+                        if (typeof _classAnimWpnKey === 'function' && typeof CLASS_ANIM_SETS !== 'undefined' && CLASS_ANIM_SETS[av]) {
+                            wpnKey = _classAnimWpnKey(a, CLASS_ANIM_SETS[av]) || wpnKey;
+                        }
+                    } catch (eWpn) {}
+                    if (isMage && wpnKey !== 'wand') wpnKey = 'wand';
+                    var ad = a.d || {};
+                    list.push({
+                        uid: 'ally_' + (a._slot != null ? a._slot : ai),
+                        kind: 'merc',
+                        name: a._allyName || av || ('傭兵' + (mercCount + 1)),
+                        cls: aCls,
+                        form: av,
+                        formType: 'class',
+                        wpnKey: wpnKey,
+                        attackKind: isMage ? 'mage' : ((isElf || wpnKey === 'bow') ? 'ranged' : 'melee'),
+                        lv: Math.max(1, a.lv || 10),
+                        hp: Math.max(1, a.curHp != null ? a.curHp : (a.mhp || 180)),
+                        mhp: Math.max(80, a.mhp || 180),
+                        ac: ad.ac != null ? ad.ac : (isMage ? 6 : 3),
+                        dr: ad.dr != null ? ad.dr : 2,
+                        mr: ad.mr != null ? ad.mr : 10,
+                        meleeHit: ad.meleeHit != null ? ad.meleeHit : 12,
+                        meleeDmg: ad.meleeDmg != null ? ad.meleeDmg : 9,
+                        atkRange: isMage ? 4.8 : ((isElf || wpnKey === 'bow') ? 5.5 : 1.65),
+                        canHeal: (aCls === '法師' || aCls === 'mage'),
+                        aggroWeight: (isMage || isElf || wpnKey === 'bow') ? 2 : 4,
+                        downed: !!a._downed
+                    });
+                    mercCount++;
+                }
+            }
+            if (typeof petsOutList === 'function') {
+                var pOut = petsOutList() || [];
+                for (var pi = 0; pi < pOut.length && pi < 2 && list.length < 6; pi++) {
+                    var pt = pOut[pi];
+                    if (!pt) continue;
+                    var pForm = pt.form || '杜賓狗';
+                    list.push({
+                        uid: 'pet_' + (pt.uid != null ? pt.uid : pi),
+                        kind: 'pet',
+                        name: pt.name || pForm,
+                        cls: '',
+                        form: pForm,
+                        formType: 'anim',
+                        attackKind: 'melee',
+                        lv: Math.max(1, pt.lv || 8),
+                        hp: Math.max(1, pt.hp != null ? pt.hp : (pt.mhp || 160)),
+                        mhp: Math.max(60, pt.mhp || 160),
+                        ac: pt.ac != null ? pt.ac : 4,
+                        dr: pt.dr != null ? pt.dr : 2,
+                        meleeHit: 11,
+                        meleeDmg: Math.max(7, Math.floor((pt.lv || 8) * 1.05)),
+                        atkSpd: 0.74,
+                        speed: 4.8,
+                        aggroWeight: 4,
+                        downed: !!pt._downed
+                    });
+                }
+            }
+            if (typeof summonRenderList === 'function') {
+                var sOut = summonRenderList() || [];
+                for (var si = 0; si < sOut.length && si < 1 && list.length < 6; si++) {
+                    var sm = sOut[si];
+                    if (!sm) continue;
+                    var sForm = sm.form || '魔熊';
+                    list.push({
+                        uid: 'sum_' + (sm.uid != null ? sm.uid : si),
+                        kind: 'summon',
+                        name: sm.name || sForm,
+                        cls: '',
+                        form: sForm,
+                        formType: 'anim',
+                        attackKind: 'melee',
+                        lv: Math.max(1, sm.lv || 15),
+                        hp: Math.max(1, sm.hp != null ? sm.hp : (sm.mhp || 260)),
+                        mhp: Math.max(100, sm.mhp || 260),
+                        ac: 2,
+                        dr: 4,
+                        meleeHit: 14,
+                        meleeDmg: Math.max(11, Math.floor((sm.lv || 15) * 1.15)),
+                        atkSpd: 0.88,
+                        speed: 4.3,
+                        aggroWeight: 4,
+                        downed: !!sm._downed
+                    });
+                }
+            }
+        } catch (eReadComp) {}
+        return list.slice(0, 6);
+    }
+
+    var QUALITY_ORDER = ['hd2d', 'classic', 'powersave'];
     var QUALITY_LABELS = {
         hd2d: '✨ 畫質：HD-2D 原味',
-        hd: '🎨 畫質：全 HD 重製',
         classic: '🕹️ 畫質：純經典',
         powersave: '🔋 畫質：省電'
+    };
+
+    var HD_HOTBAR_ICON_IDS = {
+        act_attack: true,
+        act_auto: true,
+        item_home_scroll: true,
+        item_red_pot: true,
+        sk_fireball: true,
+        sk_heal1: true,
+        sk_lightarrow: true,
+        sk_royal_precise: true
     };
 
     var CLASSIC_HOTBAR_ICONS = {
         act_attack: 'assets/icons/weapons/長劍.png',
         sk_lightarrow: 'assets/icons/skills/光箭.png',
+        sk_hell_fang: 'assets/icons/skills/地獄之牙.png',
         sk_fireball: 'assets/icons/skills/燃燒的火球.png',
         sk_heal1: 'assets/icons/skills/初級治癒術.png',
+        sk_shield: 'assets/icons/skills/保護罩.png',
         sk_royal_precise: 'assets/icons/skills/精準目標.png',
+        sk_royal_callally: 'assets/icons/skills/呼喚盟友.png',
+        sk_royal_burnweapon: 'assets/icons/skills/灼熱武器.png',
+        sk_royal_bravewill: 'assets/icons/skills/勇猛意志.png',
+        sk_royal_shield: 'assets/icons/skills/閃亮之盾.png',
+        sk_shock_stun: 'assets/icons/skills/衝擊之暈.png',
+        sk_reduction_armor: 'assets/icons/skills/增幅防禦.png',
+        sk_elf_triple: 'assets/icons/skills/三重矢.png',
+        sk_elf_stormshot: 'assets/icons/skills/暴風神射.png',
+        sk_blaze: 'assets/icons/skills/烈炎術.png',
+        sk_str_up: 'assets/icons/skills/體魄強健術.png',
+        sk_dark_double: 'assets/icons/skills/雙重破壞.png',
+        sk_dark_crit: 'assets/icons/skills/會心一擊.png',
+        sk_dark_walkhaste: 'assets/icons/skills/行走加速.png',
+        sk_dragon_guardbreak: 'assets/icons/skills/護衛毀滅.png',
+        sk_dragon_foeslayer: 'assets/icons/skills/屠宰者.png',
+        sk_dragon_armor: 'assets/icons/skills/龍之護鎧.png',
+        sk_illu_confuse: 'assets/icons/skills/混亂.png',
+        sk_illu_mirror: 'assets/icons/skills/鏡像.png',
+        sk_warrior_roar: 'assets/icons/skills/咆哮.png',
+        sk_warrior_endurance: 'assets/icons/skills/體能強化.png',
         item_red_pot: 'assets/icons/items/紅色藥水.png',
         item_home_scroll: 'assets/icons/items/瞬間移動卷軸.png',
+        item_speed_pot: 'assets/icons/items/自我加速藥水.png',
         act_auto: 'assets/icons/items/自我加速藥水.png'
     };
 
@@ -180,26 +481,64 @@
     var PLAYER_WALK_FRAMES_PER_TILE = 3.2;
     var MORPH_WALK_FRAMES_PER_TILE = 3.2;
     var MOB_WALK_FRAMES_PER_TILE = 3.4;
-    var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '真夏納男騎士', '骷髏', '妖魔巡守', '食人妖精'];
+    var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '黑長者', '巴風特', '思克巴', '黑騎士', '石頭高崙', '骷髏弓箭手', '夏洛伯', '真夏納男騎士', '骷髏', '妖魔巡守', '食人妖精'];
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];
+    // 原廠《天堂》Sprite.pak 真 8 向精靈表（#240/#242 死騎、#49 石頭高崙、#95 夏洛伯、#1096 骷髏弓箭手、#53 巴風特、#1112+#1114 思克巴、#110 黑騎士、#183+#184 黑長者）
+    var AUTHENTIC_SPR_8DIR_DEFS = {
+        '死亡騎士': Object.assign({ prefix: 'dk8', idle: 6, walk: 4, atk: 6, sk: 7, skTag: 'sk', hurt: 2, death: 5, deathBundle: 'zoneBoss' }, BUNDLES && BUNDLES.dkSpec ? BUNDLES.dkSpec : {}),
+        '烈焰的死亡騎士': { prefix: 'fdk8', idle: 6, walk: 4, atk: 6, sk: 7, skTag: 'sk', hurt: 2, death: 0 },
+        '真死亡騎士 冥皇丹特斯': { prefix: 'fdk8', idle: 6, walk: 4, atk: 6, sk: 7, skTag: 'sk', hurt: 2, death: 0 },
+        '石頭高崙': { prefix: 'golem8', idle: 2, walk: 4, atk: 6, sk: 6, skTag: 'atk', hurt: 1, death: 4 },
+        '夏洛伯': { prefix: 'shelob8', idle: 2, walk: 4, atk: 4, sk: 4, skTag: 'atk', hurt: 1, death: 4 },
+        '骷髏弓箭手': { prefix: 'skelarch8', idle: 2, walk: 4, atk: 4, sk: 4, skTag: 'sk', hurt: 1, death: 4 },
+        '巴風特': { prefix: 'bapho8', idle: 2, walk: 4, atk: 5, sk: 5, skTag: 'sk', hurt: 1, death: 0 },
+        '思克巴': { prefix: 'succ8', idle: 2, walk: 4, atk: 5, sk: 5, skTag: 'sk', hurt: 1, death: 0 },
+        '黑騎士': { prefix: 'darkk8', idle: 2, walk: 4, atk: 5, sk: 4, skTag: 'sk', hurt: 1, death: 5, deathBundle: 'zoneBoss' },
+        '黑長者': { prefix: 'blackelder8', idle: 3, walk: 4, atk: 6, sk: 5, skTag: 'sk', hurt: 0, death: 7, deathSharedDir: true, deathBundle: 'zoneBoss' }
+    };
+    if (BUNDLES && BUNDLES.sprUnits) {
+        Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
+            if (BUNDLES.sprUnits[uName]) AUTHENTIC_SPR_8DIR_DEFS[uName] = BUNDLES.sprUnits[uName];
+        });
+    }
+    var AUTHENTIC_DK_8DIR_MORPHS = AUTHENTIC_SPR_8DIR_DEFS;
+    var EXTRA_BUNDLE_OWNED = {
+        '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,
+        '巴風特': true, '思克巴': true, '黑騎士': true,
+        '真夏納男騎士': true, '骷髏': true, '骷髏召喚物': true,
+        '食人妖精': true
+    };
+    var ZONE_TI2F_OWNED = {
+        '人形殭屍': true,
+        '骷髏斧手': true,
+        '骷髏槍兵': true,
+        '史巴托': true
+    };
+    var ZONE_BOSS_OWNED = {
+        '黑長者': true
+    };
+    if (BUNDLES && BUNDLES.sprUnits) {
+        Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
+            var sp = BUNDLES.sprUnits[uName];
+            if (!sp) return;
+            if (sp.bundle === 'extra') EXTRA_BUNDLE_OWNED[uName] = true;
+            else delete EXTRA_BUNDLE_OWNED[uName];
+            if (sp.bundle === 'zoneTi2f') ZONE_TI2F_OWNED[uName] = true;
+            else delete ZONE_TI2F_OWNED[uName];
+            if (sp.bundle === 'zoneBoss') ZONE_BOSS_OWNED[uName] = true;
+            else delete ZONE_BOSS_OWNED[uName];
+        });
+    }
     var KNIGHT_LEG_MORPHS = {
-        '死亡騎士': 'dk',
-        '烈焰的死亡騎士': 'fdk',
-        '真死亡騎士 冥皇丹特斯': 'fdk',
         '白金騎士': 'silver',
         '黃金騎士': 'gold',
-        '黑暗騎士': 'dk',
-        '黑騎士': 'dk'
+        '黑暗騎士': 'dk'
     };
-    // 具備完整正面 (SW d6) 逐幀素材（含 _w 發光武器層）之經典鎧甲變身
-    var MORPH_FRONT_SW_DEFS = {
-        '死亡騎士': { folder: '死亡騎士', idle: 6, atk: 6, skill: 5, hurt: 2, hasWeapon: true, hasSkillWeapon: true },
-        '真死亡騎士 冥皇丹特斯': { folder: '真‧死亡騎士 冥皇丹特斯', idle: 6, atk: 6, skill: 7, hurt: 2, hasWeapon: false, hasSkillWeapon: false },
-        '黑騎士': { folder: '黑騎士', idle: 4, atk: 5, skill: 0, hurt: 2, hasWeapon: false, hasSkillWeapon: false }
-    };
+    // 已由 Sprite.pak 真 8 向取代 3 向／正背面 fallback，保留空表兼容舊欄位檢查
+    var MORPH_FRONT_SW_DEFS = {};
     function resolveMorphDirSpec(morphName, dir8, lastRight) {
         var d = ((dir8 | 0) % 8 + 8) % 8;
-        if (MORPH_FRONT_SW_DEFS[morphName] || morphName === '烈焰的死亡騎士') {
+        if (MORPH_FRONT_SW_DEFS[morphName]) {
             if (d === 0) return { sfx: '2', flipX: false };
             if (d === 1) return { sfx: 'F', flipX: false };
             if (d === 2) return { sfx: '', flipX: false };
@@ -220,7 +559,18 @@
         '骷髏召喚物': { folder: '骷髏召喚物', walk: 4, idle: 3, atk: 4, skill: 4, hurt: 1, death: 6 },
         '食人妖精': { folder: '食人妖精', walk: 4, idle: 6, atk: 5, skill: 8, hurt: 2, death: 5 },
         '巨大牛人': { folder: '巨大牛人', walk: 4, idle: 6, atk: 5, skill: 0, hurt: 2, death: 6 },
-        '人形殭屍': { folder: '人形殭屍', walk: 4, idle: 4, atk: 4, skill: 0, hurt: 1, death: 4 }
+        '杜賓狗': { folder: '杜賓狗', walk: 4, idle: 2, atk: 4, skill: 0, hurt: 1, death: 4 },
+        '狼': { folder: '狼', walk: 4, idle: 2, atk: 4, skill: 0, hurt: 1, death: 4 },
+        '熊': { folder: '熊', walk: 4, idle: 2, atk: 4, skill: 0, hurt: 1, death: 4 },
+        '魔熊': { folder: '魔熊', walk: 4, idle: 2, atk: 4, skill: 0, hurt: 1, death: 4 }
+    };
+    var COMPANIONS_BUNDLE_ANIM_OWNED = {
+        '杜賓狗': true, '狼': true, '熊': true, '魔熊': true
+    };
+    var COMPANIONS_BUNDLE_CLASS_OWNED = {
+        '男騎士:sword1': true,
+        '女妖精:bow': true,
+        '女法師:wand': true
     };
     // 單向經典怪物完整幀數表（無 d0..d7/walk 者載入完整原版 idle/attack/hurt/death，不做像素切腿變形）
     var MOB_SINGLE_DIR_DEFS = {
@@ -230,7 +580,7 @@
     };
     var MORPHS_WITH_WEAPON_LAYER = {
         '死亡騎士': true, '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,
-        '白金騎士': true, '黃金騎士': true, '黑暗騎士': true, '黑長者': true, '思克巴': true
+        '白金騎士': true, '黃金騎士': true, '黑暗騎士': true, '黑長者': true
     };
     function isClassAnimMorph(morphName) {
         return !!morphName && /^真夏納/.test(morphName);
@@ -282,15 +632,19 @@
             hasSkillWeapon: isDk
         };
     }
-    // 原版與全 HD 怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
+    // 原版怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
     var MOB_SYMMETRIC = { '夏洛伯': true };
     var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true, '石頭高崙': true, '骷髏弓箭手': true };
-    var MOB_HD_NATIVE_RIGHT = { '妖魔': true, '妖魔弓箭手': true, '石頭高崙': true };
     var MOB_ATK_FRAME_COUNTS = { '妖魔': 5, '妖魔弓箭手': 5, '石頭高崙': 8, '骷髏': 4, '骷髏弓箭手': 6, '夏洛伯': 4 };
 
     async function openRpgScene(options) {
         options = options || {};
-        if (activeSession) return { ok: true, alreadyOpen: true };
+        if (activeSession) {
+            if (options.autoOpenBossHall && activeSession.openBossHallModal) {
+                activeSession.openBossHallModal();
+            }
+            return { ok: true, alreadyOpen: true };
+        }
 
         var runtime = root.MOD_RUNTIME;
         var iso = root.MOD_ISO;
@@ -299,6 +653,224 @@
         if (!iso || !maps || !combatApi) {
             return { ok: false, reason: 'missing_rpg_modules' };
         }
+
+        // 先同步備妥設定與 HUD DOM 並立即掛載載入遮罩，讓玩家點擊後 <16ms 立刻看到場景切換
+        var trialSpec = options.trialLoadout || null;
+        if (trialSpec) {
+            options.formalMode = false;
+            options.syncLive = false;
+            if (trialSpec.bossId) {
+                options.mapId = 'boss_hall';
+                options.difficulty = trialSpec.difficulty || 'practice';
+                options.mapOpts = Object.assign({}, options.mapOpts || {}, {
+                    bossId: trialSpec.bossId,
+                    difficulty: trialSpec.difficulty || 'practice',
+                    formalMode: false
+                });
+            }
+        }
+        var shouldAutoOpenBossHall = options.autoOpenBossHall !== undefined
+            ? !!options.autoOpenBossHall
+            : (!trialSpec && !options.mapId);
+        var mapData = maps.createMapById ? maps.createMapById(options.mapId || 'talking_island_outskirts', options.seed || 20261128, options.mapOpts) : maps.createTalkingIslandOutskirts(options.seed || 20261128);
+        var preset = (trialSpec && trialSpec.hero)
+            ? Object.assign({}, trialSpec.hero, { hasLivePlayer: false, isTrialLoadout: true })
+            : readSandboxPlayerPreset(options.powerTier || 'lv55');
+        var bossHallApi = root.MOD_BOSS_HALL || null;
+        var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function') ? bossHallApi.createBossHallLedger() : null;
+        var hallState = {
+            selectedBossId: (trialSpec && trialSpec.bossId) || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
+            selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || 'practice',
+            formalEntry: false,
+            trialLabel: trialSpec ? (trialSpec.label || '試穿配裝') : null,
+            sandboxPowerTier: preset.powerTier || 'lv55',
+            lastReport: null
+        };
+        var rawInitialQuality = options.quality || 'hd2d';
+        var initialQuality = QUALITY_LABELS[rawInitialQuality] ? rawInitialQuality : 'hd2d';
+        var initialMorph = options.morph !== undefined ? options.morph : (preset.morph || null);
+        var initialWpnKey = options.wpnKey || preset.wpnKey || 'sword1';
+        preset.speedTilesPerSec = initialMorph ? MORPH_WALK_SPEED : BASE_WALK_SPEED;
+        var originX = 0;
+        var originY = 120;
+        var W = iso.TILE_W;
+        var H = iso.TILE_H;
+        var avatarName = options.avatar || preset.avatar || '王子';
+        try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
+
+        var host = document.createElement('div');
+        host.id = 'mod-rpg-overlay';
+        host.style.cssText = 'position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:0;z-index:150000;background:#070b14;overflow:hidden;user-select:none;font-family:system-ui,-apple-system,sans-serif;';
+
+        var canvasWrap = document.createElement('div');
+        canvasWrap.id = 'mod-rpg-canvas-wrap';
+        canvasWrap.style.cssText = 'position:absolute;inset:0;';
+        host.appendChild(canvasWrap);
+
+        var hudLayer = document.createElement('div');
+        hudLayer.id = 'mod-rpg-hud';
+        hudLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:10;';
+        hudLayer.innerHTML = [
+            '<style id="mod-rpg-responsive-style">',
+            '  #rpg-boss-bar-wrap{position:absolute;top:58px;left:50%;transform:translateX(-50%);width:270px;z-index:20;}',
+            '  #rpg-mobile-drawer-btn{display:none;}',
+            '  #rpg-top-tools::-webkit-scrollbar{display:none;}',
+            '  @media (max-width:1099px){',
+            '    #rpg-top-left{min-width:0;max-width:264px;flex:0 0 auto;}',
+            '    #rpg-top-right{min-width:0;flex:1 1 auto;}',
+            '    #rpg-status-card{min-width:0 !important;width:100% !important;max-width:264px !important;padding:7px 10px !important;box-sizing:border-box;overflow:hidden;}',
+            '    #rpg-map-title,#rpg-hud-role{min-width:0;overflow:hidden;text-overflow:ellipsis;}',
+            '    #rpg-top-tools button{padding:5px 8px !important;font-size:11px !important;}',
+            '    #rpg-boss-bar-wrap{top:92px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;width:252px !important;}',
+            '  }',
+            '  @media (max-width:768px){',
+            '    #rpg-top-row{top:6px !important;left:6px !important;right:6px !important;flex-direction:column !important;align-items:stretch !important;gap:6px !important;}',
+            '    #rpg-top-left{width:100% !important;max-width:none !important;gap:5px !important;}',
+            '    #rpg-status-card{width:100% !important;max-width:none !important;padding:6px 8px !important;}',
+            '    #rpg-hud-target{display:none !important;}',
+            '    #rpg-top-right{align-items:stretch !important;gap:5px !important;}',
+            '    #rpg-top-tools{justify-content:flex-start !important;gap:4px !important;overflow-x:auto !important;flex-wrap:nowrap !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px;padding-right:18px !important;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%);}',
+            '    #rpg-top-tools button{padding:4px 7px !important;font-size:10px !important;flex-shrink:0 !important;}',
+            '    #rpg-minimap-box{align-self:flex-end !important;width:136px !important;padding:4px 6px !important;}',
+            '    #rpg-minimap-canvas{width:124px !important;height:124px !important;}',
+            '    #rpg-boss-bar-wrap{position:static !important;transform:none !important;width:100% !important;max-width:none !important;order:3 !important;padding:5px 8px !important;}',
+            '    #rpg-mobile-drawer-btn{display:inline-flex !important;pointer-events:auto;position:absolute;left:8px;bottom:108px;z-index:15;background:rgba(15,23,42,0.92);color:#bae6fd;border:1px solid #38bdf8;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}',
+            '    #mod-dev-console{bottom:108px !important;right:8px !important;}',
+            '    #rpg-party-panel{display:none !important;width:min(240px,calc(100vw - 16px)) !important;max-height:135px !important;}',
+            '    #rpg-combat-log{display:none !important;left:8px !important;bottom:140px !important;width:min(300px,calc(100vw - 16px)) !important;max-height:92px !important;z-index:16;}',
+            '    #mod-rpg-hud[data-mobile-open="1"] #rpg-party-panel{display:block !important;}',
+            '    #mod-rpg-hud[data-mobile-open="1"] #rpg-combat-log{display:block !important;}',
+            '    #rpg-hotbar{display:grid !important;grid-template-columns:repeat(5,1fr) !important;gap:4px !important;width:calc(100vw - 16px) !important;max-width:360px !important;bottom:8px !important;padding:5px !important;}',
+            '    #rpg-hotbar .rpg-slot-btn{width:100% !important;min-width:0 !important;height:42px !important;padding:2px !important;gap:1px !important;}',
+            '    #rpg-hotbar .rpg-slot-icon-box{width:22px !important;height:22px !important;padding:1px !important;}',
+            '    #rpg-hotbar .rpg-slot-name{font-size:8px !important;}',
+            '    #rpg-toast{bottom:110px !important;max-width:calc(100vw - 24px);white-space:normal !important;text-align:center;}',
+            '  }',
+            '</style>',
+            '<div id="rpg-top-row" style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
+            '  <div id="rpg-top-left" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none">',
+            '    <div id="rpg-status-card" style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
+            '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
+            '        <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v2.4.1 HD-2D</span>',
+            '        <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
+            '      </div>',
+            '      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px">',
+            '        <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;font-weight:600;white-space:nowrap"></div>',
+            '        <button id="rpg-btn-sandbox-lv" title="切換測試副本體驗等級（僅隔離練習有效）" style="display:' + ((options.syncLive || hallState.trialLabel) ? 'none' : 'inline-block') + ';background:#1e3a8a;color:#dbeafe;border:1px solid #60a5fa;border-radius:6px;padding:1px 7px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">⚡ Lv.55 ↻</button>',
+            '      </div>',
+            '      <div style="margin-top:5px;display:grid;gap:4px">',
+            '        <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-hp" style="height:100%;background:linear-gradient(90deg,#dc2626,#ef4444);width:100%;transition:width .1s"></div><span id="rpg-txt-hp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
+            '        <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-mp" style="height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:100%;transition:width .1s"></div><span id="rpg-txt-mp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
+            '        <div style="background:#1e293b;border-radius:4px;height:9px;position:relative;overflow:hidden"><div id="rpg-bar-exp" style="height:100%;background:linear-gradient(90deg,#ca8a04,#facc15);width:0%"></div></div>',
+            '      </div>',
+            '      <div id="rpg-hud-stats" style="font-size:11px;color:#cbd5e1;margin-top:5px"></div>',
+            '      <div id="rpg-hud-target" style="font-size:11px;color:#fca5a5;margin-top:3px">目標：無（左鍵移動／Tab 切怪／1-0 技能／H 回安全區）</div>',
+            '      <div id="rpg-buff-strip" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;min-height:0"></div>',
+            '    </div>',
+            '    <div id="rpg-party-panel" style="pointer-events:auto;width:246px;max-height:240px;overflow-y:auto;background:rgba(10,14,24,0.86);border:1px solid #475569;border-radius:10px;padding:7px 9px;color:#f1f5f9;backdrop-filter:blur(6px)">',
+            '      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">',
+            '        <span style="font-size:11px;font-weight:700;color:#86efac;white-space:nowrap">🛡️ 同行隊伍</span>',
+            '        <div style="display:flex;gap:4px;align-items:center">',
+            '          <button id="rpg-btn-tactic" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">⚔️ 圍攻</button>',
+            '          <button id="rpg-btn-party" style="background:#0f172a;color:#bae6fd;border:1px solid #38bdf8;border-radius:6px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">👥 換隊</button>',
+            '        </div>',
+            '      </div>',
+            '      <div id="rpg-party-list" style="display:grid;gap:4px;font-size:11px"></div>',
+            '    </div>',
+            '  </div>',
+            '  <div id="rpg-boss-bar-wrap" style="display:none;pointer-events:none;background:rgba(15,10,18,0.92);border:1px solid #ef4444;border-radius:10px;padding:7px 10px;color:#fef2f2;box-shadow:0 8px 24px rgba(0,0,0,0.7);backdrop-filter:blur(6px)">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">',
+            '      <span id="rpg-boss-name" style="color:#fde047">🐐 巴風特 Lv.28</span>',
+            '      <span id="rpg-boss-tag" style="font-size:10px;background:#7f1d1d;color:#fecaca;border:1px solid #f87171;padding:1px 6px;border-radius:999px">挑戰版</span>',
+            '    </div>',
+            '    <div style="margin-top:4px;background:#1e293b;border-radius:4px;height:11px;position:relative;overflow:hidden">',
+            '      <div id="rpg-boss-hp" style="height:100%;background:linear-gradient(90deg,#b91c1c,#f43f5e);width:100%;transition:width .08s"></div>',
+            '      <span id="rpg-boss-hp-txt" style="position:absolute;inset:0;font-size:9px;line-height:11px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span>',
+            '    </div>',
+            '    <div id="rpg-boss-cast-wrap" style="display:none;margin-top:4px">',
+            '      <div id="rpg-boss-cast-label" style="font-size:10px;font-weight:700;color:#fca5a5;margin-bottom:2px">⚠️ 正在蓄力詠唱！請立即跑出紅圈閃避</div>',
+            '      <div style="background:#3f1018;border-radius:4px;height:7px;overflow:hidden"><div id="rpg-boss-cast-bar" style="height:100%;background:linear-gradient(90deg,#f97316,#ef4444);width:0%"></div></div>',
+            '    </div>',
+            '  </div>',
+            '  <div id="rpg-top-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none">',
+            '    <div id="rpg-top-tools" style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">',
+            '      <button id="rpg-btn-boss-hall" style="background:#7f1d1d;color:#fef2f2;border:1px solid #f87171;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🏛️ 討伐殿堂</button>',
+            '      <button id="rpg-btn-recall" style="background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">📜 回安全區 [H]</button>',
+            '      <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🎭 ' + (initialMorph || '本尊') + '</button>',
+            '      <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
+            '      <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap">🔒 測試副本</button>',
+            '      <button id="rpg-btn-sfx" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">🔊 音效</button>',
+            '      <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">鏡頭 1.0x</button>',
+            '      <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">切回經典放置</button>',
+            '    </div>',
+            '    <div id="rpg-minimap-box" style="pointer-events:auto;width:168px;background:rgba(10,14,24,0.82);border:1px solid #475569;border-radius:10px;padding:6px;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,0.55)">',
+            '      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">',
+            '        <span style="font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap">🗺️ 雷達</span>',
+            '        <span id="rpg-mm-coord" style="font-size:10px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">5, 5</span>',
+            '        <button id="rpg-mm-toggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
+            '      </div>',
+            '      <div id="rpg-mm-body">',
+            '        <canvas id="rpg-minimap-canvas" width="156" height="156" title="點擊雷達可直接導航移動" style="display:block;width:156px;height:156px;border-radius:6px;border:1px solid #334155;cursor:pointer;margin-top:4px;background:#020617"></canvas>',
+            '        <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-top:4px;white-space:nowrap">',
+            '          <span><span style="color:#38bdf8">●</span>你</span>',
+            '          <span><span style="color:#4ade80">●</span>隊</span>',
+            '          <span><span style="color:#ef4444">●</span>怪</span>',
+            '          <span><span style="color:#facc15">●</span>菁英</span>',
+            '          <span><span style="color:#c084fc">●</span>傳送</span>',
+            '        </div>',
+            '      </div>',
+            '    </div>',
+            '  </div>',
+            '</div>',
+            '<button id="rpg-mobile-drawer-btn" title="展開／收合隊伍與戰鬥日誌">🛡️ 隊伍／日誌</button>',
+            '<div id="rpg-toast" style="pointer-events:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid #475569;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;color:#f8fafc;box-shadow:0 6px 18px rgba(0,0,0,0.55);opacity:0;transition:opacity .15s;white-space:nowrap"></div>',
+            '<div id="rpg-combat-log" style="pointer-events:auto;position:absolute;left:12px;bottom:84px;width:328px;max-height:142px;overflow-y:auto;background:rgba(10,14,24,0.80);border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:11px;line-height:1.45;color:#cbd5e1"></div>',
+            '<div id="rpg-hotbar" style="pointer-events:auto;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:rgba(10,14,24,0.92);border:1px solid #475569;border-radius:10px;padding:6px 8px;box-shadow:0 8px 24px rgba(0,0,0,0.65)"></div>',
+            '<div id="rpg-death-banner" style="display:none;pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.95);border:2px solid #ef4444;border-radius:12px;padding:18px 28px;text-align:center;color:#fecaca;box-shadow:0 12px 36px rgba(0,0,0,0.8)">',
+            '  <div style="font-size:18px;font-weight:700;margin-bottom:8px">💀 角色陣亡</div>',
+            '  <div id="rpg-death-msg" style="font-size:12px;color:#cbd5e1;margin-bottom:14px"></div>',
+            '  <button id="rpg-btn-revive" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:700">返回安全入口復活</button>',
+            '</div>',
+            '<div id="rpg-boss-hall-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:22;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
+            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(740px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8)">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
+            '      <strong style="font-size:15px;color:#fde68a">🏛️ BOSS 討伐殿堂</strong>',
+            '      <button id="rpg-hall-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',
+            '    </div>',
+            '    <div id="rpg-hall-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:12px"></div>',
+            '  </div>',
+            '</div>',
+            '<div id="rpg-battle-report-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:24;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
+            '  <div style="background:#0f172a;border:1px solid #ca8a04;border-radius:14px;width:min(700px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 22px 54px rgba(0,0,0,0.85)">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
+            '      <strong id="rpg-report-title" style="font-size:15px;color:#fde047">⚔️ 討伐戰報結算</strong>',
+            '      <button id="rpg-report-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',
+            '    </div>',
+            '    <div id="rpg-report-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:10px"></div>',
+            '  </div>',
+            '</div>'
+        ].join('');
+        host.appendChild(hudLayer);
+
+        var bootLoaderEl = document.createElement('div');
+        bootLoaderEl.id = 'rpg-boot-loader';
+        bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(7,11,20,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f8fafc;transition:opacity .18s;pointer-events:auto;';
+        bootLoaderEl.innerHTML = [
+            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">⚔️ 正在準備 2D 討伐殿堂…</div>',
+            '<div style="width:240px;height:10px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden">',
+            '  <div id="rpg-boot-bar" style="width:8%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8,#facc15);transition:width .08s linear"></div>',
+            '</div>',
+            '<div id="rpg-boot-pct" style="font-size:12px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">0%</div>'
+        ].join('');
+        host.appendChild(bootLoaderEl);
+        var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
+        var bootPctEl = bootLoaderEl.querySelector('#rpg-boot-pct');
+
+        document.body.appendChild(host);
+        await new Promise(function (resolve) {
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { resolve(); });
+            else setTimeout(resolve, 0);
+        });
 
         if (runtime) {
             var st = runtime.getStatus();
@@ -320,13 +892,17 @@
                     } catch (e) {}
                 }
             });
-            if (!sw.ok) return sw;
+            if (!sw.ok) {
+                if (host && host.parentNode) host.parentNode.removeChild(host);
+                return sw;
+            }
         }
 
         var PhaserLib;
         try {
             PhaserLib = await ensurePhaserLoaded();
         } catch (err) {
+            if (host && host.parentNode) host.parentNode.removeChild(host);
             if (runtime) {
                 await runtime.switchMode(runtime.MODES.IDLE, {
                     onEnter: function () {
@@ -337,20 +913,25 @@
             return { ok: false, reason: String(err && err.message || err) };
         }
 
-        var mapData = maps.createMapById ? maps.createMapById(options.mapId || 'talking_island_outskirts', options.seed || 20261128) : maps.createTalkingIslandOutskirts(options.seed || 20261128);
-        var preset = readSandboxPlayerPreset();
-        var initialQuality = options.quality || 'hd2d';
-        var initialMorph = options.morph !== undefined ? options.morph : (preset.morph || null);
-        var initialWpnKey = options.wpnKey || preset.wpnKey || 'sword1';
-        preset.speedTilesPerSec = initialMorph ? MORPH_WALK_SPEED : BASE_WALK_SPEED;
         var engine = combatApi.createCombatEngine({
             map: mapData,
             iso: iso,
             runtime: runtime,
             seed: options.seed || 20261128,
-            playerStats: preset
+            playerStats: preset,
+            bossHallConfig: mapData.isBossHall ? {
+                bossId: hallState.selectedBossId,
+                difficulty: hallState.selectedDifficulty,
+                formalMode: hallState.formalEntry
+            } : null
         });
         engine.spawnMobs(options.mobCount || 12);
+
+        // 雙軌隊伍讀取：若正式存檔已有傭兵／寵物／召喚獸則優先唯讀映射；無編隊時載入 royal_duo 測試小隊
+        var liveCompList = readCompanionsFromPlayer();
+        var initialPartyPreset = liveCompList.length > 0 ? 'live_party' : (options.partyPreset || 'royal_duo');
+        var initialCompList = liveCompList.length > 0 ? liveCompList : buildPresetCompanions(initialPartyPreset, engine.player.lv);
+        if (engine.setCompanions) engine.setCompanions(initialCompList);
 
         var saveBridge = root.MOD_SAVE_BRIDGE
             ? root.MOD_SAVE_BRIDGE.createSaveBridge({ runtime: runtime, snapshots: root.MOD_SNAPSHOTS })
@@ -359,98 +940,14 @@
             await saveBridge.enableLiveSync({ skipSnapshot: !!options.skipSnapshot });
         }
 
-        var originX = 0;
-        var originY = 120;
-        var W = iso.TILE_W;
-        var H = iso.TILE_H;
-        var avatarName = options.avatar || preset.avatar || engine.player.avatar || '王子';
-        try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
-
-        var host = document.createElement('div');
-        host.id = 'mod-rpg-overlay';
-        host.style.cssText = 'position:fixed;inset:0;z-index:150000;background:#070b14;overflow:hidden;user-select:none;font-family:system-ui,-apple-system,sans-serif;';
-
-        var canvasWrap = document.createElement('div');
-        canvasWrap.id = 'mod-rpg-canvas-wrap';
-        canvasWrap.style.cssText = 'position:absolute;inset:0;';
-        host.appendChild(canvasWrap);
-
-        var hudLayer = document.createElement('div');
-        hudLayer.id = 'mod-rpg-hud';
-        hudLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:10;';
-        hudLayer.innerHTML = [
-            '<div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px">',
-            '  <div style="pointer-events:auto;background:rgba(10,14,24,0.88);border:1px solid #475569;border-radius:10px;padding:9px 12px;color:#f1f5f9;backdrop-filter:blur(6px);min-width:305px;max-width:440px">',
-            '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">',
-            '      <span id="rpg-badge-mode" style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0">RPG v1.2.0 HD-2D</span>',
-            '      <strong id="rpg-map-title" style="font-size:14px;color:#fde68a;white-space:nowrap">' + mapData.title + '</strong>',
-            '    </div>',
-            '    <div id="rpg-hud-role" style="font-size:12px;color:#e2e8f0;margin-top:5px;font-weight:600;white-space:nowrap"></div>',
-            '    <div style="margin-top:5px;display:grid;gap:4px">',
-            '      <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-hp" style="height:100%;background:linear-gradient(90deg,#dc2626,#ef4444);width:100%;transition:width .1s"></div><span id="rpg-txt-hp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
-            '      <div style="background:#1e293b;border-radius:4px;height:13px;position:relative;overflow:hidden"><div id="rpg-bar-mp" style="height:100%;background:linear-gradient(90deg,#2563eb,#38bdf8);width:100%;transition:width .1s"></div><span id="rpg-txt-mp" style="position:absolute;inset:0;font-size:10px;line-height:13px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span></div>',
-            '      <div style="background:#1e293b;border-radius:4px;height:9px;position:relative;overflow:hidden"><div id="rpg-bar-exp" style="height:100%;background:linear-gradient(90deg,#ca8a04,#facc15);width:0%"></div></div>',
-            '    </div>',
-            '    <div id="rpg-hud-stats" style="font-size:11px;color:#cbd5e1;margin-top:5px"></div>',
-            '    <div id="rpg-hud-target" style="font-size:11px;color:#fca5a5;margin-top:3px">目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-8 技能）</div>',
-            '  </div>',
-            '  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none">',
-            '    <div style="pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">',
-            '      <button id="rpg-btn-map" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🗺️ ' + (mapData.shortTitle || '說話之島村外') + '</button>',
-            '      <button id="rpg-btn-morph" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">🎭 ' + (initialMorph || '本尊') + '</button>',
-            '      <button id="rpg-btn-quality" style="background:#312e81;color:#e0e7ff;border:1px solid #818cf8;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '</button>',
-            '      <button id="rpg-btn-sync" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap">🔒 測試副本</button>',
-            '      <button id="rpg-btn-sfx" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">🔊 音效</button>',
-            '      <button id="rpg-btn-reset-cam" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;white-space:nowrap">鏡頭 1.0x</button>',
-            '      <button id="rpg-btn-exit" style="background:#b91c1c;color:#fff;border:1px solid #ef4444;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap">切回經典放置</button>',
-            '    </div>',
-            '    <div id="rpg-minimap-box" style="pointer-events:auto;width:168px;background:rgba(10,14,24,0.82);border:1px solid #475569;border-radius:10px;padding:6px;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,0.55)">',
-            '      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">',
-            '        <span style="font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap">🗺️ 雷達</span>',
-            '        <span id="rpg-mm-coord" style="font-size:10px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">5, 5</span>',
-            '        <button id="rpg-mm-toggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
-            '      </div>',
-            '      <div id="rpg-mm-body">',
-            '        <canvas id="rpg-minimap-canvas" width="156" height="156" title="點擊雷達可直接導航移動" style="display:block;width:156px;height:156px;border-radius:6px;border:1px solid #334155;cursor:pointer;margin-top:4px;background:#020617"></canvas>',
-            '        <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-top:4px;white-space:nowrap">',
-            '          <span><span style="color:#38bdf8">●</span>你</span>',
-            '          <span><span style="color:#ef4444">●</span>怪</span>',
-            '          <span><span style="color:#facc15">●</span>菁英</span>',
-            '          <span><span style="color:#c084fc">●</span>傳送</span>',
-            '        </div>',
-            '      </div>',
-            '    </div>',
-            '  </div>',
-            '</div>',
-            '<div id="rpg-toast" style="pointer-events:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid #475569;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;color:#f8fafc;box-shadow:0 6px 18px rgba(0,0,0,0.55);opacity:0;transition:opacity .15s;white-space:nowrap"></div>',
-            '<div id="rpg-combat-log" style="pointer-events:auto;position:absolute;left:12px;bottom:84px;width:328px;max-height:142px;overflow-y:auto;background:rgba(10,14,24,0.80);border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:11px;line-height:1.45;color:#cbd5e1"></div>',
-            '<div id="rpg-hotbar" style="pointer-events:auto;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:rgba(10,14,24,0.92);border:1px solid #475569;border-radius:10px;padding:6px 8px;box-shadow:0 8px 24px rgba(0,0,0,0.65)"></div>',
-            '<div id="rpg-death-banner" style="display:none;pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.95);border:2px solid #ef4444;border-radius:12px;padding:18px 28px;text-align:center;color:#fecaca;box-shadow:0 12px 36px rgba(0,0,0,0.8)">',
-            '  <div style="font-size:18px;font-weight:700;margin-bottom:8px">💀 角色陣亡</div>',
-            '  <div id="rpg-death-msg" style="font-size:12px;color:#cbd5e1;margin-bottom:14px"></div>',
-            '  <button id="rpg-btn-revive" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:700">返回安全入口復活</button>',
-            '</div>'
-        ].join('');
-        host.appendChild(hudLayer);
-
-        var bootLoaderEl = document.createElement('div');
-        bootLoaderEl.id = 'rpg-boot-loader';
-        bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(7,11,20,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f8fafc;transition:opacity .18s;pointer-events:auto;';
-        bootLoaderEl.innerHTML = [
-            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">⚔️ 正在展開說話之島…</div>',
-            '<div style="width:240px;height:10px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden">',
-            '  <div id="rpg-boot-bar" style="width:6%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8,#facc15);transition:width .08s linear"></div>',
-            '</div>',
-            '<div id="rpg-boot-pct" style="font-size:12px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">0%</div>'
-        ].join('');
-        host.appendChild(bootLoaderEl);
-        var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
-        var bootPctEl = bootLoaderEl.querySelector('#rpg-boot-pct');
-
-        document.body.appendChild(host);
-
         var mapTitleEl = hudLayer.querySelector('#rpg-map-title');
-        var mapBtnEl = hudLayer.querySelector('#rpg-btn-map');
+        var badgeModeEl = hudLayer.querySelector('#rpg-badge-mode');
+        var bossHallBtnEl = hudLayer.querySelector('#rpg-btn-boss-hall');
+        var bossHallModalEl = hudLayer.querySelector('#rpg-boss-hall-modal');
+        var bossHallBodyEl = hudLayer.querySelector('#rpg-hall-body');
+        var battleReportModalEl = hudLayer.querySelector('#rpg-battle-report-modal');
+        var battleReportTitleEl = hudLayer.querySelector('#rpg-report-title');
+        var battleReportBodyEl = hudLayer.querySelector('#rpg-report-body');
         var morphBtnEl = hudLayer.querySelector('#rpg-btn-morph');
         var hpBarEl = hudLayer.querySelector('#rpg-bar-hp');
         var hpTxtEl = hudLayer.querySelector('#rpg-txt-hp');
@@ -458,6 +955,7 @@
         var mpTxtEl = hudLayer.querySelector('#rpg-txt-mp');
         var expBarEl = hudLayer.querySelector('#rpg-bar-exp');
         var roleEl = hudLayer.querySelector('#rpg-hud-role');
+        var sandboxLvBtnEl = hudLayer.querySelector('#rpg-btn-sandbox-lv');
         var statsEl = hudLayer.querySelector('#rpg-hud-stats');
         var targetEl = hudLayer.querySelector('#rpg-hud-target');
         var logEl = hudLayer.querySelector('#rpg-combat-log');
@@ -466,7 +964,22 @@
         var deathBannerEl = hudLayer.querySelector('#rpg-death-banner');
         var deathMsgEl = hudLayer.querySelector('#rpg-death-msg');
         var syncBtnEl = hudLayer.querySelector('#rpg-btn-sync');
+        var recallBtnEl = hudLayer.querySelector('#rpg-btn-recall');
+        var buffStripEl = hudLayer.querySelector('#rpg-buff-strip');
+        var partyPanelEl = hudLayer.querySelector('#rpg-party-panel');
+        var partyListEl = hudLayer.querySelector('#rpg-party-list');
+        var tacticBtnEl = hudLayer.querySelector('#rpg-btn-tactic');
+        var partyBtnEl = hudLayer.querySelector('#rpg-btn-party');
+        var bossBarWrapEl = hudLayer.querySelector('#rpg-boss-bar-wrap');
+        var bossNameEl = hudLayer.querySelector('#rpg-boss-name');
+        var bossTagEl = hudLayer.querySelector('#rpg-boss-tag');
+        var bossHpEl = hudLayer.querySelector('#rpg-boss-hp');
+        var bossHpTxtEl = hudLayer.querySelector('#rpg-boss-hp-txt');
+        var bossCastWrapEl = hudLayer.querySelector('#rpg-boss-cast-wrap');
+        var bossCastLabelEl = hudLayer.querySelector('#rpg-boss-cast-label');
+        var bossCastBarEl = hudLayer.querySelector('#rpg-boss-cast-bar');
         var sfxBtnEl = hudLayer.querySelector('#rpg-btn-sfx');
+        if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
         var qualityBtnEl = hudLayer.querySelector('#rpg-btn-quality');
         var mmBoxEl = hudLayer.querySelector('#rpg-minimap-box');
         var mmBodyEl = hudLayer.querySelector('#rpg-mm-body');
@@ -474,14 +987,24 @@
         var mmToggleEl = hudLayer.querySelector('#rpg-mm-toggle');
         var mmCanvas = hudLayer.querySelector('#rpg-minimap-canvas');
         var mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
+        var mobileDrawerBtnEl = hudLayer.querySelector('#rpg-mobile-drawer-btn');
+        if (mobileDrawerBtnEl) {
+            mobileDrawerBtnEl.addEventListener('click', function () {
+                this.blur();
+                var opened = hudLayer.getAttribute('data-mobile-open') === '1';
+                hudLayer.setAttribute('data-mobile-open', opened ? '0' : '1');
+                mobileDrawerBtnEl.textContent = opened ? '🛡️ 隊伍／日誌' : '✕ 收合隊伍／日誌';
+            });
+        }
         var mmBaseCanvas = document.createElement('canvas');
         mmBaseCanvas.width = 156;
         mmBaseCanvas.height = 156;
         var mmBaseCtx = mmBaseCanvas.getContext('2d');
 
         var ui = {
-            quality: initialQuality, // 'hd2d' | 'hd' | 'classic' | 'powersave'
+            quality: initialQuality, // 'hd2d' | 'classic' | 'powersave'
             appearance: { avatar: avatarName, wpnKey: initialWpnKey, morph: initialMorph },
+            partyPreset: initialPartyPreset,
             zoom: 1.0,
             sfxEnabled: options.sfxEnabled === true,
             minimapCollapsed: false,
@@ -531,11 +1054,39 @@
 
         function resolveHotbarIconSrc(skId) {
             if (skId === 'act_auto' && ui.quality !== 'powersave') return AUTO_COMBAT_ICON_SVG;
-            if (ui.quality === 'hd2d' || ui.quality === 'hd') return 'assets/hd/icons/' + skId + '_hd.webp';
-            return CLASSIC_HOTBAR_ICONS[skId] || ('assets/hd/icons/' + skId + '_hd.webp');
+            if (skId === 'item_speed_pot') {
+                var pCls = (engine && engine.player && engine.player.cls) || 'royal';
+                if (pCls === 'elf') return 'assets/icons/items/精靈餅乾.png';
+                if (pCls === 'mage' || pCls === 'illusion') return 'assets/icons/items/慎重藥水.png';
+                if (pCls === 'dark') return 'assets/icons/skills/行走加速.png';
+                return 'assets/icons/items/勇敢藥水.png';
+            }
+            if (ui.quality === 'hd2d' && HD_HOTBAR_ICON_IDS[skId]) {
+                return 'assets/hd/icons/' + skId + '_hd.webp';
+            }
+            return CLASSIC_HOTBAR_ICONS[skId] || 'assets/icons/weapons/長劍.png';
         }
 
         var hotbarBtns = {};
+
+        function triggerRecallHome() {
+            var r = engine.dispatchCommand({ type: 'use_skill', skillId: 'item_home_scroll' });
+            if (r && r.ok) {
+                showToast('📜 使用回城卷軸返回安全入口', '#7dd3fc');
+                appendLog('📜 使用【回城卷軸】返回安全入口', '#7dd3fc');
+            } else if (r && r.reason === 'cooldown') {
+                showToast('⏳ 回城卷軸冷卻中（' + r.cdLeft + 's）', '#fde047');
+            }
+            syncHud();
+            return r;
+        }
+
+        if (recallBtnEl) {
+            recallBtnEl.addEventListener('click', function () {
+                this.blur();
+                triggerRecallHome();
+            });
+        }
 
         function triggerHotbarSlot(slot) {
             var item = hotbarBtns[slot];
@@ -552,6 +1103,9 @@
                     appendLog(r.autoCombat ? '🤖 已開啟自動戰鬥' : '🛑 已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                 } else if (r.type === 'toggle_attack') {
                     showToast(r.autoAttack ? '⚔️ 已開啟自動普攻' : '⏸️ 已暫停自動普攻', '#7dd3fc');
+                } else if (r.buffName) {
+                    showToast('✨ 啟動【' + r.buffName + '】（' + r.durSec + 's）', '#fde047');
+                    appendLog('✨ 啟動增益【' + r.buffName + '】（' + r.durSec + ' 秒）', '#fde047');
                 }
             } else {
                 if (r.reason === 'no_target') {
@@ -573,33 +1127,56 @@
             return r;
         }
 
-        combatApi.HOTBAR_SKILLS.forEach(function (sk) {
-            var btn = document.createElement('button');
-            btn.setAttribute('data-slot', String(sk.slot));
-            btn.title = '[' + sk.slot + '] ' + sk.name + (sk.mp ? ' (MP ' + sk.mp + ')' : '');
-            btn.style.cssText = 'position:relative;width:60px;height:64px;background:linear-gradient(180deg,#151e31 0%,#0b101b 100%);border:1px solid #475569;border-radius:9px;color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 2px;font-size:10px;overflow:hidden;transition:transform .08s,border-color .12s;';
-            var showImg = ui.quality !== 'powersave';
-            var extraImgFilter = sk.id === 'act_attack' ? 'filter:brightness(1.22) contrast(1.08);' : '';
-            btn.innerHTML = '<span style="position:absolute;top:2px;left:3px;z-index:2;background:rgba(2,6,23,0.85);padding:0 4px;border-radius:3px;font-size:9px;font-weight:700;color:#e2e8f0;line-height:13px">' + sk.slot + '</span>'
-                + (sk.mp ? '<span style="position:absolute;top:2px;right:3px;z-index:2;font-size:9px;font-weight:700;color:#60a5fa;text-shadow:0 1px 2px #000">' + sk.mp + '</span>' : '')
-                + '<div style="width:40px;height:40px;background:radial-gradient(circle at 50% 40%,#1e293b 0%,#090d16 100%);border:1px solid #334155;border-radius:6px;padding:3px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
-                + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;border-radius:4px;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
-                + '  <span class="rpg-emoji-icon" style="font-size:18px;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + sk.icon + '</span>'
-                + '</div>'
-                + '<span style="font-size:9px;color:#cbd5e1;white-space:nowrap;line-height:1.1">' + sk.name.slice(0, 4) + '</span>'
-                + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(2,6,23,0.75);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
+        function rebuildHotbarButtons() {
+            hotbarEl.innerHTML = '';
+            hotbarBtns = {};
+            var list = (engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS);
+            list.forEach(function (sk) {
+                var keyLbl = sk.keyLabel || (sk.slot === 10 ? '0' : String(sk.slot));
+                var btn = document.createElement('button');
+                btn.className = 'rpg-slot-btn';
+                btn.setAttribute('data-slot', String(sk.slot));
+                btn.title = '[' + keyLbl + '] ' + sk.name + (sk.mp ? ' (MP ' + sk.mp + ')' : '');
+                btn.style.cssText = 'position:relative;width:54px;height:62px;background:linear-gradient(180deg,#151e31 0%,#0b101b 100%);border:1px solid #475569;border-radius:8px;color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;font-size:10px;overflow:hidden;flex-shrink:0;transition:transform .08s,border-color .12s;';
+                var showImg = ui.quality !== 'powersave';
+                var extraImgFilter = sk.id === 'act_attack' ? 'filter:brightness(1.22) contrast(1.08);' : '';
+                btn.innerHTML = '<span style="position:absolute;top:2px;left:3px;z-index:2;background:rgba(2,6,23,0.85);padding:0 3px;border-radius:3px;font-size:9px;font-weight:700;color:#e2e8f0;line-height:12px">' + keyLbl + '</span>'
+                    + (sk.mp ? '<span style="position:absolute;top:2px;right:3px;z-index:2;font-size:9px;font-weight:700;color:#60a5fa;text-shadow:0 1px 2px #000">' + sk.mp + '</span>' : '')
+                    + '<div class="rpg-slot-icon-box" style="width:36px;height:36px;background:radial-gradient(circle at 50% 40%,#1e293b 0%,#090d16 100%);border:1px solid #334155;border-radius:6px;padding:2px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
+                    + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;border-radius:4px;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
+                    + '  <span class="rpg-emoji-icon" style="font-size:16px;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + sk.icon + '</span>'
+                    + '</div>'
+                    + '<span class="rpg-slot-name" style="font-size:9px;color:#cbd5e1;white-space:nowrap;line-height:1.1">' + sk.name.slice(0, 4) + '</span>'
+                    + (sk.cycleGroup && sk.cycleGroup.length > 1 ? '<span class="rpg-aura-cycle" title="切換職業光環" style="position:absolute;bottom:14px;right:2px;z-index:4;width:14px;height:14px;border-radius:999px;background:#312e81;border:1px solid #818cf8;color:#e0e7ff;font-size:9px;line-height:13px;text-align:center;cursor:pointer">↻</span>' : '')
+                    + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(2,6,23,0.75);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
 
-            var imgEl = btn.querySelector('.rpg-hd-icon');
-            var emojiEl = btn.querySelector('.rpg-emoji-icon');
-            imgEl.onerror = function () { imgEl.style.display = 'none'; emojiEl.style.display = 'block'; imgEl.dataset.failed = '1'; };
+                var imgEl = btn.querySelector('.rpg-hd-icon');
+                var emojiEl = btn.querySelector('.rpg-emoji-icon');
+                imgEl.onerror = function () { imgEl.style.display = 'none'; emojiEl.style.display = 'block'; imgEl.dataset.failed = '1'; };
 
-            btn.addEventListener('click', function () {
-                btn.blur();
-                triggerHotbarSlot(sk.slot);
+                var cycleBadge = btn.querySelector('.rpg-aura-cycle');
+                if (cycleBadge) {
+                    cycleBadge.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        btn.blur();
+                        var cr = engine.dispatchCommand({ type: 'cycle_aura_skill' });
+                        if (cr && cr.ok) {
+                            rebuildHotbarButtons();
+                            showToast('🔄 切換光環：【' + cr.skill.name + '】', '#c4b5fd');
+                            syncHud();
+                        }
+                    });
+                }
+
+                btn.addEventListener('click', function () {
+                    btn.blur();
+                    triggerHotbarSlot(sk.slot);
+                });
+                hotbarEl.appendChild(btn);
+                hotbarBtns[sk.slot] = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk };
             });
-            hotbarEl.appendChild(btn);
-            hotbarBtns[sk.slot] = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk };
-        });
+        }
+        rebuildHotbarButtons();
 
         function syncHotbarIcons() {
             var showImg = ui.quality !== 'powersave';
@@ -625,7 +1202,7 @@
             while (logEl.childNodes.length > 40) logEl.removeChild(logEl.firstChild);
             logEl.scrollTop = logEl.scrollHeight;
         }
-        appendLog('✨ 已進入 HD-2D 原味模式（高清場景＋原版全職業／變身／怪物與魔法特效，按 1-8 施放技能）', '#7dd3fc');
+        appendLog('✨ 已進入 HD-2D 原味模式（高清場景＋原版全職業／變身／怪物與魔法特效，按 1-0 施放技能／H 回安全區）', '#7dd3fc');
 
         hudLayer.querySelector('#rpg-btn-revive').addEventListener('click', function () {
             engine.dispatchCommand({ type: 'revive' });
@@ -634,18 +1211,104 @@
             syncHud();
         });
 
+        function applyPlayerStatsObj(stObj) {
+            if (!stObj || !engine || !engine.player) return;
+            var p = engine.player;
+            p.name = stObj.name || p.name;
+            p.cls = stObj.cls || p.cls;
+            p.mastery = stObj.mastery !== undefined ? stObj.mastery : p.mastery;
+            p.lv = Math.max(1, Number(stObj.lv) || p.lv);
+            p.mhp = Math.max(100, Number(stObj.mhp) || p.mhp);
+            p.hp = p.mhp;
+            p.mmp = Math.max(50, Number(stObj.mmp) || p.mmp);
+            p.mp = p.mmp;
+            p.ac = stObj.ac !== undefined ? stObj.ac : p.ac;
+            p.dr = stObj.dr !== undefined ? stObj.dr : p.dr;
+            p.mr = stObj.mr !== undefined ? stObj.mr : p.mr;
+            p.meleeDmg = stObj.meleeDmg !== undefined ? stObj.meleeDmg : p.meleeDmg;
+            p.meleeHit = stObj.meleeHit !== undefined ? stObj.meleeHit : p.meleeHit;
+            p.extraDmg = stObj.extraDmg !== undefined ? stObj.extraDmg : p.extraDmg;
+            p.meleeCrit = stObj.meleeCrit !== undefined ? stObj.meleeCrit : p.meleeCrit;
+            p.int = stObj.int !== undefined ? stObj.int : p.int;
+            p.wpnDmgS = stObj.wpnDmgS !== undefined ? stObj.wpnDmgS : p.wpnDmgS;
+            p.wpnDmgL = stObj.wpnDmgL !== undefined ? stObj.wpnDmgL : p.wpnDmgL;
+            p.attackIntervalSec = stObj.attackIntervalSec !== undefined ? stObj.attackIntervalSec : p.attackIntervalSec;
+            if (stObj.potions !== undefined) p.potions = stObj.potions;
+            p.nextExp = Math.max(100, p.lv * 200);
+            p.dead = false;
+            if (deathBannerEl) deathBannerEl.style.display = 'none';
+            if (ui.partyPreset !== 'live_party' && engine.setCompanions) {
+                var scaledComps = buildPresetCompanions(ui.partyPreset, p.lv);
+                engine.setCompanions(scaledComps);
+                if (sceneRef) {
+                    if (sceneRef.queueCompanionAssets) {
+                        var added = sceneRef.queueCompanionAssets(scaledComps, { criticalOnly: false });
+                        if (added > 0 && sceneRef._kickLoader) sceneRef._kickLoader();
+                    }
+                    if (sceneRef.rebuildCompanionVisuals) sceneRef.rebuildCompanionVisuals();
+                    if (sceneRef.applyQualityVisuals) sceneRef.applyQualityVisuals(ui.quality);
+                }
+            }
+        }
+
+        function applySandboxPowerTier(tierId, silent) {
+            if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                if (!silent) showToast('⚠ 正式互通中不可切換測試等級', '#fbbf24');
+                return { ok: false, reason: 'live_sync_active' };
+            }
+            var targetTier = tierId || 'lv55';
+            var nextPreset = readSandboxPlayerPreset(targetTier);
+            hallState.sandboxPowerTier = nextPreset.powerTier || targetTier;
+            applyPlayerStatsObj(nextPreset);
+            syncHud();
+            if (!silent) {
+                var tierDesc = (bossHallApi && bossHallApi.SANDBOX_POWER_PRESETS && bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier])
+                    ? bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier].label
+                    : ('Lv.' + nextPreset.lv);
+                showToast('⚡ 測試戰力已切換為 ' + tierDesc, '#7dd3fc');
+                appendLog('⚡ 已切換測試副本戰力：【' + tierDesc + '】（玩家 Lv.' + nextPreset.lv + ' / HP ' + nextPreset.mhp + '，同行隊伍同步強化）', '#7dd3fc');
+            }
+            return { ok: true, tier: hallState.sandboxPowerTier, lv: nextPreset.lv };
+        }
+
+        if (sandboxLvBtnEl) {
+            sandboxLvBtnEl.addEventListener('click', function () {
+                this.blur();
+                var orderT = (bossHallApi && bossHallApi.SANDBOX_POWER_ORDER) ? bossHallApi.SANDBOX_POWER_ORDER : ['lv35', 'lv55', 'lv75'];
+                var curIdx = orderT.indexOf(hallState.sandboxPowerTier || 'lv55');
+                var nextTier = orderT[(curIdx + 1) % orderT.length];
+                applySandboxPowerTier(nextTier, false);
+            });
+        }
+
         syncBtnEl.addEventListener('click', async function () {
             if (!saveBridge) return;
+            if (hallState.trialLabel) {
+                showToast('⚖️ 試穿沙盒模式固定隔離，無法切為正式互通', '#fbbf24');
+                appendLog('⚠ 試穿打王沙盒已強制隔離，絕不影響正式存檔。', '#fbbf24');
+                return;
+            }
             var cur = saveBridge.getStats();
             if (cur.liveSyncEnabled) {
                 saveBridge.disableLiveSync();
+                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+                applySandboxPowerTier(hallState.sandboxPowerTier || 'lv55', true);
                 appendLog('🔒 已切回隔離測試副本模式（後續戰鬥不寫正式存檔）', '#fde68a');
             } else {
                 var res = await saveBridge.enableLiveSync();
                 if (res.ok) {
+                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
+                    var liveStat = readSandboxPlayerPreset();
+                    applyPlayerStatsObj(liveStat);
                     appendLog('🔗 已啟用正式進度雙模式互通（已自動建立快照 #' + (res.snapshotId || 'N/A') + '）', '#4ade80');
                 } else {
-                    appendLog('⚠ 無法啟用正式互通：' + (res.reason === 'no_loaded_character' ? '請先於經典模式載入角色' : res.reason), '#fbbf24');
+                    if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-scene] enableLiveSync failed:', res && res.reason);
+                    var syncErrMap = {
+                        no_loaded_character: '請先於經典模式載入角色',
+                        not_writer_lock: '其他分頁正持有寫入權，請關閉後再試',
+                        snapshot_failed: '建立安全備份失敗，已保持測試副本模式'
+                    };
+                    appendLog('⚠ 無法啟用正式互通：' + ((res && syncErrMap[res.reason]) || '請確認已載入角色並稍後再試'), '#fbbf24');
                 }
             }
             syncHud();
@@ -760,6 +1423,7 @@
             var G = maps.GROUND;
             var P = maps.PROP;
             var isDungeon = mapData.theme === 'dungeon';
+            var arenaTheme = mapData.isBossHall ? (mapData.arenaTheme || '') : '';
             mmBaseCtx.clearRect(0, 0, cw, ch);
             for (var u = 0; u < mapData.width; u++) {
                 for (var v = 0; v < mapData.height; v++) {
@@ -767,11 +1431,41 @@
                     var p = mapData.getProp(u, v);
                     var blocked = !mapData.isWalkable(u, v);
                     var col = isDungeon ? '#292420' : '#1b3524';
-                    if (g === G.WATER) col = '#0c4a6e';
-                    else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
-                    else if (g === G.SAFE) col = '#854d0e';
-                    else if (g === G.ROAD) col = isDungeon ? '#574f47' : '#78716c';
-                    else if (g === G.STONE) col = isDungeon ? '#36302a' : '#334155';
+                    if (arenaTheme === 'thunder_spire') {
+                        col = '#1e293b';
+                        if (g === G.WATER) col = '#071121';
+                        else if (p === P.PILLAR) col = '#38bdf8';
+                        else if (blocked || p === P.WALL) col = '#334155';
+                        else if (g === G.SAFE) col = '#854d0e';
+                        else if (g === G.ROAD) col = '#4a607a';
+                        else if (g === G.ALTAR) col = '#1d3b5c';
+                        else if (g === G.STONE) col = '#2b4159';
+                    } else if (arenaTheme === 'blood_forge') {
+                        col = '#292120';
+                        if (g === G.WATER) col = '#b91c1c';
+                        else if (p === P.PILLAR) col = '#f97316';
+                        else if (blocked || p === P.WALL) col = '#1c1917';
+                        else if (g === G.SAFE) col = '#854d0e';
+                        else if (g === G.ROAD) col = '#57463d';
+                        else if (g === G.ALTAR) col = '#5c191e';
+                        else if (g === G.STONE) col = '#322926';
+                    } else if (arenaTheme === 'undead_throne') {
+                        col = '#1e293b';
+                        if (g === G.WATER) col = '#09141d';
+                        else if (p === P.PILLAR) col = '#2dd4bf';
+                        else if (blocked || p === P.WALL) col = '#141b24';
+                        else if (g === G.SAFE) col = '#854d0e';
+                        else if (g === G.ROAD) col = '#6b2128';
+                        else if (g === G.ALTAR) col = '#1e3f49';
+                        else if (g === G.STONE) col = '#2c3746';
+                    } else {
+                        if (g === G.WATER) col = '#0c4a6e';
+                        else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
+                        else if (g === G.SAFE) col = '#854d0e';
+                        else if (g === G.ROAD) col = isDungeon ? '#574f47' : '#78716c';
+                        else if (g === G.ALTAR) col = '#4c1d24';
+                        else if (g === G.STONE) col = isDungeon ? '#36302a' : '#334155';
+                    }
                     mmBaseCtx.fillStyle = col;
                     mmBaseCtx.fillRect(u * cellW, v * cellH, Math.ceil(cellW), Math.ceil(cellH));
                 }
@@ -792,9 +1486,13 @@
                 mmCtx.arc((mapData.portalPoint.u + 0.5) * cellW, (mapData.portalPoint.v + 0.5) * cellH, 3.2, 0, Math.PI * 2);
                 mmCtx.fill();
             }
-            if (mapData.dungeonPortal) {
-                var dpx = (mapData.dungeonPortal.u + 0.5) * cellW;
-                var dpy = (mapData.dungeonPortal.v + 0.5) * cellH;
+            var portalList = Array.isArray(mapData.portals) && mapData.portals.length
+                ? mapData.portals
+                : (mapData.dungeonPortal ? [mapData.dungeonPortal] : []);
+            for (var dpli = 0; dpli < portalList.length; dpli++) {
+                var dpItem = portalList[dpli];
+                var dpx = (dpItem.u + 0.5) * cellW;
+                var dpy = (dpItem.v + 0.5) * cellH;
                 mmCtx.fillStyle = '#c084fc';
                 mmCtx.beginPath();
                 mmCtx.arc(dpx, dpy, 3.6, 0, Math.PI * 2);
@@ -823,10 +1521,17 @@
                 if (mb.state === combatApi.MOB_STATES.DEAD) continue;
                 var mx = mb.u * cellW;
                 var my = mb.v * cellH;
-                mmCtx.fillStyle = mb.role === 'elite' ? '#facc15' : '#ef4444';
+                mmCtx.fillStyle = mb.role === 'boss' ? '#facc15' : (mb.role === 'elite' ? '#facc15' : '#ef4444');
                 mmCtx.beginPath();
-                mmCtx.arc(mx, my, mb.role === 'elite' ? 3.1 : 2.3, 0, Math.PI * 2);
+                mmCtx.arc(mx, my, mb.role === 'boss' ? 4.2 : (mb.role === 'elite' ? 3.1 : 2.3), 0, Math.PI * 2);
                 mmCtx.fill();
+                if (mb.role === 'boss') {
+                    mmCtx.strokeStyle = '#ef4444';
+                    mmCtx.lineWidth = 1.6;
+                    mmCtx.beginPath();
+                    mmCtx.arc(mx, my, 5.2, 0, Math.PI * 2);
+                    mmCtx.stroke();
+                }
                 if (engine.state.targetMobUid === mb.uid) {
                     mmCtx.strokeStyle = '#ffffff';
                     mmCtx.lineWidth = 1.2;
@@ -834,6 +1539,17 @@
                     mmCtx.arc(mx, my, 4.6, 0, Math.PI * 2);
                     mmCtx.stroke();
                 }
+            }
+
+            var compListMm = engine.state.companions || [];
+            for (var cmi = 0; cmi < compListMm.length; cmi++) {
+                var cm = compListMm[cmi];
+                var cmx = cm.u * cellW;
+                var cmy = cm.v * cellH;
+                mmCtx.fillStyle = cm.state === 'DOWNED' ? '#64748b' : '#4ade80';
+                mmCtx.beginPath();
+                mmCtx.arc(cmx, cmy, 2.4, 0, Math.PI * 2);
+                mmCtx.fill();
             }
 
             var px = engine.player.u * cellW;
@@ -884,6 +1600,7 @@
         if (ui.sfxEnabled) rpgSfx.warmup();
 
         function applyQuality(nextQuality) {
+            if (nextQuality === 'hd') nextQuality = 'hd2d';
             if (!QUALITY_LABELS[nextQuality]) return false;
             ui.quality = nextQuality;
             qualityBtnEl.textContent = QUALITY_LABELS[nextQuality];
@@ -892,7 +1609,7 @@
                 sceneRef.applyQualityVisuals(nextQuality);
             }
             var desc = nextQuality === 'hd2d' ? 'HD-2D 原味混搭（高清場景＋原版精靈）'
-                : (nextQuality === 'hd' ? '全 HD 重製' : (nextQuality === 'classic' ? '純經典模式' : '省電模式'));
+                : (nextQuality === 'classic' ? '純經典模式' : '省電模式');
             appendLog('🎨 畫質已切換為【' + desc + '】', '#c4b5fd');
             return true;
         }
@@ -923,22 +1640,61 @@
             return Object.assign({}, ui.appearance);
         }
 
-        function switchMap(nextMapId, mobCountOverride) {
-            if (!maps.createMapById) return false;
-            var targetId = nextMapId;
-            if (!targetId) {
-                targetId = (mapData.mapId === 'talking_island_outskirts') ? 'talking_island_dungeon_1f' : 'talking_island_outskirts';
+        function applyCompanionPreset(presetId) {
+            var nextId = presetId;
+            var liveNow = readCompanionsFromPlayer();
+            if (nextId === 'live_party' && liveNow.length === 0) nextId = 'royal_duo';
+            if (!nextId) {
+                var orderP = liveNow.length > 0 ? ['live_party'].concat(COMPANION_PRESET_ORDER) : COMPANION_PRESET_ORDER;
+                var curPIdx = orderP.indexOf(ui.partyPreset);
+                nextId = orderP[(curPIdx + 1) % orderP.length];
             }
-            mapData = maps.createMapById(targetId, options.seed || 20261128);
-            engine.setMap(mapData, mobCountOverride || 12);
+            ui.partyPreset = nextId;
+            var nextList = nextId === 'live_party' ? liveNow : buildPresetCompanions(nextId, engine.player.lv);
+            if (engine.setCompanions) engine.setCompanions(nextList);
+            if (sceneRef) {
+                if (sceneRef.queueCompanionAssets) {
+                    var cAdded = sceneRef.queueCompanionAssets(nextList, { criticalOnly: false });
+                    if (cAdded > 0 && sceneRef._kickLoader) sceneRef._kickLoader();
+                }
+                if (sceneRef.rebuildCompanionVisuals) sceneRef.rebuildCompanionVisuals();
+                if (sceneRef.applyQualityVisuals) sceneRef.applyQualityVisuals(ui.quality);
+            }
+            var lbl = COMPANION_PRESET_LABELS[nextId] || nextId;
+            showToast(lbl, '#86efac');
+            appendLog('🛡️ 切換同行編隊：【' + lbl + '】', '#86efac');
+            renderMinimap();
+            syncHud();
+            return nextId;
+        }
+
+        function switchMap(nextMapId, mobCountOverride, spawnU, spawnV, mapOpts) {
+            if (!maps.createMapById) return false;
+            var targetId = nextMapId || 'talking_island_outskirts';
+            if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+            if (battleReportModalEl) battleReportModalEl.style.display = 'none';
+            mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
+            var bhCfg = (targetId === 'boss_hall' && mapOpts) ? {
+                bossId: mapOpts.bossId || 'blackelder',
+                difficulty: mapOpts.difficulty || 'practice',
+                formalMode: !!mapOpts.formalMode
+            } : null;
+            engine.setMap(mapData, mobCountOverride || 12, bhCfg);
+            if (spawnU != null && spawnV != null) {
+                engine.player.u = spawnU;
+                engine.player.v = spawnV;
+                engine.player.prevU = spawnU;
+                engine.player.prevV = spawnV;
+                var comMove = engine.state.companions || [];
+                for (var cpi = 0; cpi < comMove.length; cpi++) {
+                    comMove[cpi].u = spawnU + ((cpi % 2 === 0 ? -1 : 1) * 0.75);
+                    comMove[cpi].v = spawnV + 0.6 + Math.floor(cpi / 2) * 0.6;
+                    comMove[cpi].prevU = comMove[cpi].u;
+                    comMove[cpi].prevV = comMove[cpi].v;
+                }
+            }
             ui.portalCooldownSec = 2.0;
             if (mapTitleEl) mapTitleEl.textContent = mapData.title;
-            if (mapBtnEl) {
-                mapBtnEl.textContent = '🗺️ ' + (mapData.shortTitle || mapData.title);
-                mapBtnEl.style.background = mapData.theme === 'dungeon' ? '#3b0764' : '#14532d';
-                mapBtnEl.style.borderColor = mapData.theme === 'dungeon' ? '#c084fc' : '#4ade80';
-                mapBtnEl.style.color = mapData.theme === 'dungeon' ? '#f3e8ff' : '#dcfce7';
-            }
             if (sceneRef && sceneRef.rebuildMapScene) {
                 sceneRef.rebuildMapScene();
             }
@@ -950,18 +1706,288 @@
             return true;
         }
 
+        function formatSecLabel(sec) {
+            var s = Math.max(0, Math.ceil(Number(sec) || 0));
+            if (s >= 60) return Math.floor(s / 60) + 'm' + (s % 60 > 0 ? (s % 60) + 's' : '');
+            return s + 's';
+        }
+
+        async function enterBossHall(bossId, difficulty, formalMode, payTicket) {
+            var bId = bossId || hallState.selectedBossId || 'blackelder';
+            var diff = difficulty || hallState.selectedDifficulty || 'practice';
+            var wantFormal = !!formalMode;
+            if (wantFormal && hallState.trialLabel) {
+                showToast('⚖️ 試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
+                return { ok: false, reason: 'trial_mode_isolated' };
+            }
+            if (wantFormal) {
+                if (diff === 'practice') {
+                    showToast('⚠ 體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
+                    return { ok: false, reason: 'practice_tier_no_formal_loot' };
+                }
+                if (!saveBridge || !saveBridge.getStats().liveSyncEnabled) {
+                    if (saveBridge) {
+                        var enRes = await saveBridge.enableLiveSync();
+                        if (!enRes.ok) {
+                            showToast('⚠ 請先於經典模式載入角色才可正式討伐', '#fbbf24');
+                            return enRes;
+                        }
+                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
+                        var freshLiveStat = readSandboxPlayerPreset();
+                        applyPlayerStatsObj(freshLiveStat);
+                    }
+                }
+                if (bossHallLedger) {
+                    var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : 0;
+                    var gate = bossHallLedger.canEnterFormal(bId, diff, Date.now(), lpGold);
+                    if (!gate.ok && gate.reason === 'cooldown_active') {
+                        if (!payTicket) {
+                            showToast('⏳ 冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付門票急襲或免費練習）', '#fbbf24');
+                            return gate;
+                        }
+                        var ded = saveBridge ? saveBridge.deductGoldForTicket(gate.ticketGold, 'boss_hall_' + bId) : { ok: false, reason: 'no_bridge' };
+                        if (!ded.ok) {
+                            showToast('⚠ 金幣不足（需 ' + gate.ticketGold.toLocaleString() + ' 金幣）', '#f87171');
+                            return ded;
+                        }
+                        appendLog('🎫 已支付 ' + gate.ticketGold.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
+                    }
+                }
+            }
+            hallState.selectedBossId = bId;
+            hallState.selectedDifficulty = diff;
+            hallState.formalEntry = wantFormal;
+            var liveNow = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
+            if (!wantFormal && !liveNow) {
+                if (bossHallApi && bossHallApi.recommendedSandboxTier && bossHallApi.SANDBOX_POWER_ORDER) {
+                    var orderT = bossHallApi.SANDBOX_POWER_ORDER;
+                    var recTier = bossHallApi.recommendedSandboxTier(diff);
+                    if (orderT.indexOf(hallState.sandboxPowerTier || 'lv55') < orderT.indexOf(recTier)) {
+                        applySandboxPowerTier(recTier, true);
+                        var rPreset = bossHallApi.SANDBOX_POWER_PRESETS[recTier];
+                        if (rPreset) showToast('⚡ 已自動調整測試戰力至 ' + rPreset.label, '#7dd3fc');
+                    }
+                }
+                if (engine.player.dead || engine.player.hp < engine.player.mhp * 0.6) {
+                    engine.player.dead = false;
+                    engine.player.hp = engine.player.mhp;
+                    engine.player.mp = engine.player.mmp;
+                }
+            } else if (engine.player.dead) {
+                engine.player.dead = false;
+                engine.player.hp = engine.player.mhp;
+                engine.player.mp = engine.player.mmp;
+            }
+            switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal });
+            try {
+                if (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.getActiveTemplate === 'function') {
+                    var squadTpl = root.MOD_SQUAD_CMD.getActiveTemplate();
+                    if (squadTpl && engine && typeof engine.dispatchCommand === 'function') {
+                        var tacRes = engine.dispatchCommand({ type: 'set_tactic', mode: squadTpl.tacticMode });
+                        if (tacRes && tacRes.ok) {
+                            appendLog('🎖️ 已套用隊伍戰術：' + squadTpl.label + '（' + (TACTIC_MODE_LABELS[squadTpl.tacticMode] || squadTpl.tacticMode) + '）', '#fde68a');
+                        }
+                    }
+                }
+            } catch (e) {}
+            return { ok: true, bossId: bId, difficulty: diff, formalMode: wantFormal };
+        }
+
+        function renderBossHallModal() {
+            if (!bossHallBodyEl || !bossHallApi) return;
+            var order = bossHallApi.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
+            var diffs = bossHallApi.DIFFICULTY_ORDER || ['practice', 'authentic', 'heroic'];
+            var curDiff = hallState.selectedDifficulty || 'practice';
+            var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : null;
+            var liveSyncOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
+            var tierOrder = bossHallApi.SANDBOX_POWER_ORDER || ['lv35', 'lv55', 'lv75'];
+            var tierPresets = bossHallApi.SANDBOX_POWER_PRESETS || {};
+            var curTier = hallState.sandboxPowerTier || 'lv55';
+
+            var powerBarHtml = liveSyncOn
+                ? '<div style="font-size:11px;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:8px;padding:6px 10px">🔗 目前套用正式存檔角色（Lv.' + engine.player.lv + '）與真實掉落</div>'
+                : (hallState.trialLabel
+                    ? '<div style="font-size:11px;color:#ddd6fe;background:#2e1065;border:1px solid #8b5cf6;border-radius:8px;padding:6px 10px">⚖️ 試穿配裝隔離演習中（套用選定配裝能力）</div>'
+                    : ('<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:6px 10px">'
+                        + '<span style="font-size:11px;color:#cbd5e1;font-weight:700">⚡ 測試戰力</span>'
+                        + '<div style="display:flex;gap:6px">'
+                        + tierOrder.map(function (tid) {
+                            var tp = tierPresets[tid];
+                            if (!tp) return '';
+                            var act = curTier === tid;
+                            return '<button data-sandbox-tier="' + tid + '" style="padding:4px 9px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#1d4ed8' : '#1e293b') + ';color:' + (act ? '#fff' : '#cbd5e1') + '">' + tp.label + '</button>';
+                        }).join('')
+                        + '</div></div>'));
+
+            var diffBtnsHtml = diffs.map(function (did) {
+                var td = bossHallApi.DIFFICULTY_TIERS[did];
+                var active = curDiff === did;
+                return '<button data-hall-diff="' + did + '" style="flex:1;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (active ? '#facc15' : '#334155') + ';background:' + (active ? td.badgeColor : '#1e293b') + ';color:#fff">'
+                    + td.label + (td.allowFormalLoot ? '（可領真掉寶）' : '（僅練習）')
+                    + '</button>';
+            }).join('');
+
+            var cardsHtml = order.map(function (bid) {
+                var sp = bossHallApi.BOSS_CATALOG[bid];
+                var rec = bossHallLedger ? bossHallLedger.getBossRecord(bid) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
+                var bestSec = rec.bestClearSec && rec.bestClearSec[curDiff] != null ? (rec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
+                var cdLeft = bossHallLedger ? bossHallLedger.getCooldownLeftSec(bid, Date.now()) : 0;
+                var tierProf = bossHallApi.resolveBossCombatProfile(bid, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[sp.mobId] : null);
+                var cdTxt = cdLeft > 0 ? ('⏳ 冷卻 ' + formatSecLabel(cdLeft)) : '✅ 可正式討伐';
+                var formalDisabled = curDiff === 'practice';
+                var needTicket = cdLeft > 0 && !formalDisabled;
+                return '<div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:12px;display:grid;gap:8px">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+                    + '  <div><strong style="font-size:14px;color:#fde68a">' + sp.icon + ' ' + sp.displayName + '</strong> <span style="font-size:11px;color:#94a3b8">Lv.' + tierProf.lv + '｜HP ' + tierProf.hp.toLocaleString() + '</span></div>'
+                    + '  <div style="font-size:11px;color:#7dd3fc">最快紀錄：<strong>' + bestSec + '</strong>｜' + cdTxt + '</div>'
+                    + '</div>'
+                    + '<div style="font-size:11px;color:#cbd5e1">' + sp.summary + '</div>'
+                    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+                    + '  <button data-hall-go="' + bid + '" data-formal="0" style="flex:1;min-width:140px;background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">🔒 免費練習</button>'
+                    + (needTicket
+                        ? '<button data-hall-go="' + bid + '" data-formal="1" data-ticket="1" style="flex:1;min-width:160px;background:#7c2d12;color:#ffedd5;border:1px solid #fb923c;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">🎫 付 ' + sp.ticketGold.toLocaleString() + ' 金急襲</button>'
+                        : '<button data-hall-go="' + bid + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'style="flex:1;min-width:160px;background:' + (formalDisabled ? '#1e293b' : '#14532d') + ';color:' + (formalDisabled ? '#64748b' : '#dcfce7') + ';border:1px solid ' + (formalDisabled ? '#334155' : '#22c55e') + ';border-radius:8px;padding:7px 10px;cursor:' + (formalDisabled ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700">🔗 正式討伐</button>')
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+
+            bossHallBodyEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8">'
+                + '<span>選擇目標王與難度立即開戰</span>'
+                + '<span>' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
+                + '</div>'
+                + powerBarHtml
+                + '<div style="display:flex;gap:8px">' + diffBtnsHtml + '</div>'
+                + '<div style="display:grid;gap:10px">' + cardsHtml + '</div>'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #1e293b">'
+                + '  <span style="font-size:11px;color:#94a3b8">想散步、測試變身外觀或技能特效？</span>'
+                + '  <button id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🌿 自由試跑／變身展示（說話之島村外）</button>'
+                + '</div>';
+
+            bossHallBodyEl.querySelectorAll('[data-sandbox-tier]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var tid = btn.getAttribute('data-sandbox-tier');
+                    applySandboxPowerTier(tid, false);
+                    renderBossHallModal();
+                });
+            });
+
+            bossHallBodyEl.querySelectorAll('[data-hall-diff]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    hallState.selectedDifficulty = btn.getAttribute('data-hall-diff') || 'practice';
+                    renderBossHallModal();
+                });
+            });
+            bossHallBodyEl.querySelectorAll('[data-hall-go]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var bid = btn.getAttribute('data-hall-go');
+                    var isFormal = btn.getAttribute('data-formal') === '1';
+                    var useTicket = btn.getAttribute('data-ticket') === '1';
+                    enterBossHall(bid, hallState.selectedDifficulty, isFormal, useTicket);
+                });
+            });
+            var freeRoamBtn = bossHallBodyEl.querySelector('#rpg-hall-free-roam');
+            if (freeRoamBtn) {
+                freeRoamBtn.addEventListener('click', function () {
+                    if (mapData && mapData.mapId === 'talking_island_outskirts') {
+                        if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                        showToast('🌿 已進入自由試跑／變身展示（說話之島村外）', '#86efac');
+                    } else {
+                        switchMap('talking_island_outskirts');
+                    }
+                });
+            }
+        }
+
+        function openBossHallModal() {
+            if (!bossHallModalEl) return;
+            renderBossHallModal();
+            bossHallModalEl.style.display = 'flex';
+        }
+
+        function showBattleReportModal(report, recInfo) {
+            if (!battleReportModalEl || !battleReportBodyEl || !report) return;
+            hallState.lastReport = report;
+            var isWin = report.outcome === 'victory';
+            if (battleReportTitleEl) {
+                battleReportTitleEl.textContent = (isWin ? '🏆 討伐成功｜' : '💀 討伐敗退｜') + (report.bossIcon || '⚔️') + ' ' + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                battleReportTitleEl.style.color = isWin ? '#fde047' : '#fca5a5';
+            }
+            var mvpHtml = report.mvp
+                ? '<div style="background:linear-gradient(90deg,rgba(202,138,4,0.22),rgba(15,23,42,0.85));border:1px solid #eab308;border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
+                + '  <div><span style="font-size:12px;color:#fde047;font-weight:700">' + report.mvp.title + '</span> <strong style="font-size:14px;color:#fff;margin-left:6px">' + report.mvp.name + '</strong></div>'
+                + '  <div style="font-size:12px;color:#cbd5e1">通關耗時 <strong style="color:#7dd3fc">' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong>'
+                + (recInfo && recInfo.isNewRecord ? ' <span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700">🔥 新紀錄</span>' : '')
+                + ' ｜ 團隊 DPS <strong style="color:#4ade80">' + report.teamDps + '</strong></div>'
+                + '</div>'
+                : '';
+
+            var rows = (report.members || []).map(function (m) {
+                var isMvp = report.mvp && report.mvp.uid === m.uid;
+                var icon = m.isPlayer ? '👑' : (m.kind === 'pet' ? '🐾' : (m.kind === 'summon' ? '🐻' : '⚔️'));
+                return '<div style="background:#0b1220;border:1px solid ' + (isMvp ? '#eab308' : '#334155') + ';border-radius:8px;padding:7px 10px;display:grid;gap:4px">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">'
+                    + '  <strong style="color:' + (isMvp ? '#fde047' : '#e2e8f0') + '">' + icon + ' ' + m.name + (isMvp ? ' ★' : '') + '</strong>'
+                    + '  <span style="color:#93c5fd;font-family:ui-monospace,Consolas,monospace">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
+                    + '</div>'
+                    + '<div style="background:#1e293b;border-radius:4px;height:5px;overflow:hidden"><div style="height:100%;background:' + (isMvp ? '#facc15' : '#38bdf8') + ';width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
+                    + '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8">'
+                    + '  <span>承傷 ' + m.damageTaken.toLocaleString() + '</span>'
+                    + '  <span>治療 ' + m.healingDone.toLocaleString() + '</span>'
+                    + '  <span>斷招 ' + m.interrupts + '</span>'
+                    + '  <span>閃招 ' + m.dodges + '</span>'
+                    + (m.downedCount > 0 ? '<span style="color:#fca5a5">重傷 ' + m.downedCount + '</span>' : '')
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+
+            var loot = report.loot || { exp: 0, gold: 0, drops: [] };
+            var dropsStr = (loot.drops && loot.drops.length) ? loot.drops.map(function (d) { return d.name; }).join('、') : '無';
+            var lootHtml = '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:12px;color:#cbd5e1">'
+                + '<strong>戰利品（' + (report.formalMode ? '🔗 已寫入正式存檔' : '🔒 測試練習模擬') + '）：</strong>'
+                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span style="color:#fde047">' + dropsStr + '</span>'
+                + '</div>';
+
+            battleReportBodyEl.innerHTML = mvpHtml
+                + '<div style="display:grid;gap:6px;max-height:42vh;overflow-y:auto">' + rows + '</div>'
+                + lootHtml
+                + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">'
+                + '  <button id="rpg-rep-retry" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🔄 再戰一場</button>'
+                + '  <button id="rpg-rep-hall" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🏛️ 切換目標王</button>'
+                + '  <button id="rpg-rep-home" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🌿 自由試跑（村外）</button>'
+                + '</div>';
+
+            battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', function () {
+                battleReportModalEl.style.display = 'none';
+                enterBossHall(report.bossId, report.difficulty, report.formalMode, false);
+            });
+            battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
+                battleReportModalEl.style.display = 'none';
+                openBossHallModal();
+            });
+            battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
+                battleReportModalEl.style.display = 'none';
+                switchMap('talking_island_outskirts');
+            });
+
+            battleReportModalEl.style.display = 'flex';
+        }
+
+        if (bossHallBtnEl) {
+            bossHallBtnEl.addEventListener('click', function () {
+                this.blur();
+                openBossHallModal();
+            });
+        }
+        var hallCloseBtn = hudLayer.querySelector('#rpg-hall-close');
+        if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; });
+        var repCloseBtn = hudLayer.querySelector('#rpg-report-close');
+        if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (battleReportModalEl) battleReportModalEl.style.display = 'none'; });
+
         qualityBtnEl.addEventListener('click', function () {
             this.blur();
             var idx = QUALITY_ORDER.indexOf(ui.quality);
             applyQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
         });
-
-        if (mapBtnEl) {
-            mapBtnEl.addEventListener('click', function () {
-                this.blur();
-                switchMap();
-            });
-        }
 
         if (morphBtnEl) {
             morphBtnEl.addEventListener('click', function () {
@@ -972,10 +1998,43 @@
             });
         }
 
+        if (tacticBtnEl) {
+            tacticBtnEl.addEventListener('click', function () {
+                this.blur();
+                var tr = engine.dispatchCommand({ type: 'cycle_tactic' });
+                if (tr && tr.ok) {
+                    var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
+                    showToast('🛡️ 隊伍戰術：【' + tLbl + '】', '#fde68a');
+                    appendLog('🛡️ 隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
+                    syncHud();
+                }
+            });
+        }
+
+        if (partyBtnEl) {
+            partyBtnEl.addEventListener('click', function () {
+                this.blur();
+                applyCompanionPreset(null);
+            });
+        }
+
         function syncHud() {
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
-            roleEl.textContent = '👑 ' + p.name + '｜Lv.' + p.lv + (liveOn ? '（🔗 正式進度同步中）' : '（🔒 測試副本）');
+            if (badgeModeEl) {
+                if (hallState.trialLabel && !liveOn) {
+                    badgeModeEl.textContent = '⚖️ 試穿沙盒';
+                    badgeModeEl.style.background = '#7c3aed';
+                } else {
+                    badgeModeEl.textContent = 'RPG v2.4.1 HD-2D';
+                    badgeModeEl.style.background = '#0284c7';
+                }
+            }
+            roleEl.textContent = '👑 ' + p.name + '｜Lv.' + p.lv + (liveOn ? '（🔗 正式進度同步中）' : (hallState.trialLabel ? ('（⚖️ ' + hallState.trialLabel + '・🔒 隔離）') : '（🔒 測試副本）'));
+            if (sandboxLvBtnEl) {
+                sandboxLvBtnEl.style.display = (liveOn || hallState.trialLabel) ? 'none' : 'inline-block';
+                sandboxLvBtnEl.textContent = '⚡ Lv.' + p.lv + ' ↻';
+            }
             syncBtnEl.textContent = liveOn ? '🔗 正式互通中' : '🔒 測試副本';
             syncBtnEl.style.background = liveOn ? '#14532d' : '#1e293b';
             syncBtnEl.style.borderColor = liveOn ? '#22c55e' : '#ca8a04';
@@ -998,7 +2057,91 @@
             if (tgt && tgt.state !== combatApi.MOB_STATES.DEAD) {
                 targetEl.textContent = '🎯 目標：' + tgt.name + ' Lv.' + tgt.lv + '｜HP ' + tgt.hp + '/' + tgt.maxHp + '｜狀態 ' + tgt.state + (tgt.preciseUntil > 0 ? ' [精準目標+25%]' : '');
             } else {
-                targetEl.textContent = '目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-8 技能）';
+                targetEl.textContent = '目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回村）';
+            }
+
+            if (buffStripEl) {
+                var bKeys = p.buffs ? Object.keys(p.buffs) : [];
+                var chips = [];
+                for (var bi = 0; bi < bKeys.length; bi++) {
+                    var bf = p.buffs[bKeys[bi]];
+                    if (!bf || bf.remainingSec <= 0) continue;
+                    var sec = Math.ceil(bf.remainingSec);
+                    var bLbl = bf.shortLabel || bf.name.slice(0, 4);
+                    var bgCol = bf.id === 'item_speed_pot' ? '#064e3b' : '#312e81';
+                    var bdCol = bf.id === 'item_speed_pot' ? '#34d399' : '#818cf8';
+                    chips.push('<span style="background:' + bgCol + ';border:1px solid ' + bdCol + ';border-radius:999px;padding:1px 7px;font-size:10px;font-weight:700;color:#f8fafc;white-space:nowrap">' + bLbl + ' ' + sec + 's</span>');
+                }
+                buffStripEl.innerHTML = chips.join('');
+            }
+
+            if (tacticBtnEl) {
+                var curTac = (engine.state && engine.state.tacticMode) || 'assist';
+                tacticBtnEl.textContent = TACTIC_MODE_LABELS[curTac] || '⚔️ 圍攻';
+            }
+            if (partyBtnEl) {
+                var compsCount = (engine.state && engine.state.companions) ? engine.state.companions.length : 0;
+                partyBtnEl.textContent = '👥 ' + (compsCount > 0 ? (compsCount + '員') : '單人');
+            }
+            if (partyListEl) {
+                var compRows = engine.state.companions || [];
+                if (!compRows.length) {
+                    partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「👥 單人」切換編隊）</div>';
+                } else {
+                    var rowsHtml = [];
+                    for (var pci = 0; pci < compRows.length; pci++) {
+                        var compItem = compRows[pci];
+                        var cRatio = Math.max(0, Math.min(100, (compItem.hp / Math.max(1, compItem.mhp)) * 100));
+                        var roleIcon = compItem.kind === 'pet' ? '🐾' : (compItem.kind === 'summon' ? '🐻' : (compItem.canHeal ? '✝️' : (compItem.attackKind === 'ranged' ? '🏹' : '⚔️')));
+                        var isDown = compItem.state === 'DOWNED';
+                        var barColor = isDown ? '#64748b' : (compItem.canHeal ? '#38bdf8' : (compItem.kind === 'summon' ? '#c084fc' : '#22c55e'));
+                        var stTag = isDown ? ('💫 ' + Math.ceil(compItem.downedTimer || 0) + 's') : (compItem.hp + '/' + compItem.mhp);
+                        rowsHtml.push(
+                            '<div style="background:rgba(15,23,42,0.78);border:1px solid ' + (isDown ? '#475569' : '#334155') + ';border-radius:6px;padding:3px 6px;opacity:' + (isDown ? '0.68' : '1') + '">'
+                            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px">'
+                            + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + ' ' + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
+                            + '<span style="color:' + (isDown ? '#fca5a5' : '#86efac') + ';font-size:10px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + stTag + '</span>'
+                            + '</div>'
+                            + '<div style="margin-top:2px;background:#1e293b;border-radius:3px;height:4px;overflow:hidden"><div style="height:100%;background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
+                            + '</div>'
+                        );
+                    }
+                    partyListEl.innerHTML = rowsHtml.join('');
+                }
+            }
+
+            if (bossBarWrapEl) {
+                var bossMob = null;
+                for (var bmi = 0; bmi < engine.state.mobs.length; bmi++) {
+                    if (engine.state.mobs[bmi].role === 'boss') { bossMob = engine.state.mobs[bmi]; break; }
+                }
+                var showBoss = !!(bossMob && bossMob.state !== combatApi.MOB_STATES.DEAD && (bossMob.state !== combatApi.MOB_STATES.IDLE || bossMob.hp < bossMob.maxHp || Math.hypot(bossMob.u - p.u, bossMob.v - p.v) < 11));
+                if (showBoss) {
+                    bossBarWrapEl.style.display = 'block';
+                    var bIcon = bossMob.mobId === 'blackelder' ? '⚡' : (bossMob.mobId === 'dk' ? '💀' : '🐐');
+                    bossNameEl.textContent = bIcon + ' ' + bossMob.name + ' Lv.' + bossMob.lv;
+                    var tagTxt = bossMob.difficultyTag === 'heroic' ? '英雄強化' : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
+                    bossTagEl.textContent = tagTxt;
+                    bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? '#b91c1c' : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
+                    var bPct = Math.max(0, Math.min(100, (bossMob.hp / Math.max(1, bossMob.maxHp)) * 100));
+                    bossHpEl.style.width = bPct.toFixed(1) + '%';
+                    bossHpTxtEl.textContent = 'HP ' + bossMob.hp + ' / ' + bossMob.maxHp;
+                    if (bossMob.castState) {
+                        bossCastWrapEl.style.display = 'block';
+                        var cPct = Math.max(0, Math.min(100, (bossMob.castState.elapsed / Math.max(0.05, bossMob.castState.duration)) * 100));
+                        bossCastBarEl.style.width = cPct.toFixed(1) + '%';
+                        var intrSlot = (combatApi && typeof combatApi.getInterruptSlotForClass === 'function')
+                            ? combatApi.getInterruptSlotForClass(engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS)
+                            : null;
+                        bossCastLabelEl.textContent = intrSlot
+                            ? ('⚠️ 蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
+                            : ('⚠️ 蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
+                    } else {
+                        bossCastWrapEl.style.display = 'none';
+                    }
+                } else {
+                    bossBarWrapEl.style.display = 'none';
+                }
             }
 
             Object.keys(hotbarBtns).forEach(function (slotKey) {
@@ -1011,11 +2154,15 @@
                 } else {
                     item.mask.style.display = 'none';
                 }
-                if (sk.slot === 1) {
+                if (sk.id === 'act_attack') {
                     item.btn.style.borderColor = engine.state.autoAttack ? '#38bdf8' : '#475569';
-                } else if (sk.slot === 8) {
+                } else if (sk.id === 'act_auto') {
                     item.btn.style.borderColor = engine.state.autoCombat ? '#22c55e' : '#475569';
                     item.btn.style.background = engine.state.autoCombat ? '#14532d' : '#0f172a';
+                } else if (p.buffs && p.buffs[sk.id] && p.buffs[sk.id].remainingSec > 0) {
+                    item.btn.style.borderColor = '#facc15';
+                } else {
+                    item.btn.style.borderColor = '#475569';
                 }
             });
 
@@ -1027,18 +2174,83 @@
             initialize: function IsoCombatScene() {
                 PhaserLib.Scene.call(this, { key: 'IsoCombatScene' });
             },
+            getTexFrameInfo: function (key) {
+                if (!key || !this.textures) return null;
+                if (this.textures.exists(key) && key !== '__DEFAULT' && key !== '__MISSING') {
+                    return { texKey: key, frameKey: undefined };
+                }
+                var bundles = ['rpg_boot_bundle', 'rpg_extra_bundle', 'rpg_zone_ti2f_bundle', 'rpg_companions_bundle', 'rpg_zone_boss_bundle'];
+                for (var bi = 0; bi < bundles.length; bi++) {
+                    var bk = bundles[bi];
+                    if (this.textures.exists(bk)) {
+                        var bTex = this.textures.get(bk);
+                        if (bTex && typeof bTex.has === 'function' && bTex.has(key)) {
+                            return { texKey: bk, frameKey: key };
+                        }
+                    }
+                }
+                return null;
+            },
+
+            hasTex: function (key) {
+                return !!this.getTexFrameInfo(key);
+            },
+
+            setSpriteTex: function (sprite, key) {
+                if (!sprite || !sprite.setTexture) return false;
+                var info = this.getTexFrameInfo(key);
+                if (!info) return false;
+                if (info.frameKey) sprite.setTexture(info.texKey, info.frameKey);
+                else sprite.setTexture(info.texKey);
+                return true;
+            },
+
+            createSprite: function (x, y, key) {
+                var info = this.getTexFrameInfo(key);
+                if (!info) return this.add.image(x, y, '__DEFAULT');
+                if (info.frameKey) return this.add.image(x, y, info.texKey, info.frameKey);
+                return this.add.image(x, y, info.texKey);
+            },
+
+            // 從 Phaser Atlas customData.meta.metrics 匯入離線預先算好之精靈尺寸與重心座標，免除執行期掃描卡頓
+            ingestBundleMetrics: function (bundleKey) {
+                if (!this._boundsCache) this._boundsCache = new Map();
+                if (!this._ingestedBundles) this._ingestedBundles = new Set();
+                if (this._ingestedBundles.has(bundleKey)) return;
+                if (!this.textures || !this.textures.exists(bundleKey)) return;
+                var bTex = this.textures.get(bundleKey);
+                var mMap = bTex && bTex.customData && bTex.customData.meta && bTex.customData.meta.metrics;
+                if (!mMap) return;
+                var keys = Object.keys(mMap);
+                for (var i = 0; i < keys.length; i++) {
+                    this._boundsCache.set(keys[i], mMap[keys[i]]);
+                }
+                this._ingestedBundles.add(bundleKey);
+            },
+
             preload: function () {
                 var selfScene = this;
                 this.load.maxParallelDownloads = 32;
-                this.load.on('loaderror', function () { /* missing assets seamlessly fall back */ });
+                this.load.on('loaderror', function (fileObj) {
+                    try {
+                        if (typeof console !== 'undefined' && console.warn && fileObj) {
+                            console.warn('[MOD-RPG] 資源載入略過（自動降級回退）:', fileObj.key || '', fileObj.src || '');
+                        }
+                    } catch (e) {}
+                });
                 this.load.on('progress', function (p) {
                     if (!ui.ready && bootLoaderEl && bootLoaderEl.parentNode) {
-                        var pct = Math.max(6, Math.min(99, Math.round((p || 0) * 100)));
+                        var pct = Math.max(8, Math.min(99, Math.round((p || 0) * 100)));
                         if (bootBarEl) bootBarEl.style.width = pct + '%';
                         if (bootPctEl) bootPctEl.textContent = pct + '%';
                     }
                 });
                 this.load.on('complete', function () {
+                    selfScene.ingestBundleMetrics('rpg_boot_bundle');
+                    selfScene.ingestBundleMetrics('rpg_extra_bundle');
+                    selfScene.ingestBundleMetrics('rpg_zone_ti2f_bundle');
+                    selfScene.ingestBundleMetrics('rpg_companions_bundle');
+                    selfScene.ingestBundleMetrics('rpg_zone_boss_bundle');
                     if (selfScene._needReloadStart) {
                         selfScene._needReloadStart = false;
                         if (selfScene.load && !selfScene.load.isLoading()) {
@@ -1061,26 +2273,59 @@
                 this._fxQueued = false;
                 this._hdActorsQueued = false;
                 this._needReloadStart = false;
+                this._extraBundleQueued = false;
+                this._zoneTi2fBundleQueued = false;
+                this._companionsBundleQueued = false;
+                this._zoneBossBundleQueued = false;
+                this._arenaBackdropQueued = new Set();
+                this._arenaHdBakedSceneId = null;
+                this._dungeonTilesQueued = false;
+                this._outskirtsTilesQueued = false;
 
-                // 1. 首屏僅載入當前外觀最小必要動畫（剩餘攻擊／施法／受擊於首幀進場後背景補齊）
-                this.queueAppearanceAssets(ui.appearance, { criticalOnly: true });
+                // 1. 單一請求載入預烘焙首屏圖集（原廠 8 向死騎 dk8 + 王子 sword1 + 村外 3 怪 + 全部法術箭矢）
+                this.load.atlas('rpg_boot_bundle', BUNDLES.bootPng, BUNDLES.bootJson);
 
-                // 2. 僅載入「當前地圖實際會出現的怪物」待機／移動最小幀（切換地圖時再按需串流補齊）
-                this.queueMapMonsters(mapData, { criticalOnly: true });
+                // 2. 若初始地圖為地監或初始外觀屬於擴充圖集（烈焰死騎／真夏納／骷髏等），同步併發預載擴充包
+                var needExtraNow = (mapData.theme === 'dungeon') || !!(ui.appearance.morph && EXTRA_BUNDLE_OWNED[ui.appearance.morph]);
+                if (needExtraNow) {
+                    this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                    this._extraBundleQueued = true;
+                }
+                if (mapData.mapId === 'talking_island_dungeon_2f' && BUNDLES.zoneTi2fPng && BUNDLES.zoneTi2fJson) {
+                    this.load.atlas('rpg_zone_ti2f_bundle', BUNDLES.zoneTi2fPng, BUNDLES.zoneTi2fJson);
+                    this._zoneTi2fBundleQueued = true;
+                }
+                if ((mapData.isBossHall || (ui.appearance.morph && ZONE_BOSS_OWNED[ui.appearance.morph])) && BUNDLES.zoneBossPng && BUNDLES.zoneBossJson) {
+                    this.load.atlas('rpg_zone_boss_bundle', BUNDLES.zoneBossPng, BUNDLES.zoneBossJson);
+                    this._zoneBossBundleQueued = true;
+                }
+                if (mapData.isBossHall) {
+                    this.queueBossHallBackdrop(mapData);
+                }
+                // 同伴圖集與自訂傭兵於進場建立場景後立即背景補載（透過 refreshLoadedTextures 無縫替換，不阻塞首屏進場）
 
-                // 3. 高畫質環境地磚／物件（8 張輕量 WebP，保證一進場地面／樹石完整呈現）
-                this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
-                this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
-                this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
-                this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp');
-                this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp');
-                this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp');
-                this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
-                this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
+                // 3. 僅載入「當前地圖」必要 HD 地磚與環境物件 WebP（其餘地圖地磚於進場後背景補齊）
+                if (mapData.theme === 'dungeon') {
+                    this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp');
+                    this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
+                    this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
+                    this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
+                    this._dungeonTilesQueued = true;
+                } else {
+                    this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
+                    this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
+                    this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
+                    this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp');
+                    this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp');
+                    this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
+                    this._outskirtsTilesQueued = true;
+                }
 
-                // 全 HD 角色與怪物套件只在全 HD 模式才載入（HD-2D 原味預設免等此 10 張圖）
-                if (ui.quality === 'hd') {
-                    this.queueHdActorAssets();
+                // 4. 若目前選用非圖集自訂外觀（如其他職業或冷門變身），按需排入最小幀
+                var isBundledPlayer = (ui.appearance.morph && (AUTHENTIC_DK_8DIR_MORPHS[ui.appearance.morph] || EXTRA_BUNDLE_OWNED[ui.appearance.morph]))
+                    || (!ui.appearance.morph && (ui.appearance.avatar || '王子') === '王子' && (ui.appearance.wpnKey || 'sword1') === 'sword1');
+                if (!isBundledPlayer) {
+                    this.queueAppearanceAssets(ui.appearance, { criticalOnly: true });
                 }
             },
 
@@ -1096,30 +2341,111 @@
             queueSpellFxAssets: function () {
                 if (this._fxQueued) return 0;
                 this._fxQueued = true;
-                for (var fl = 0; fl < 4; fl++) this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png');
-                for (var ff = 0; ff < 5; ff++) this.load.image('fx_fireball_' + ff, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/171-0_' + ff + '.png');
-                for (var fh = 0; fh < 6; fh++) this.load.image('fx_fireball_hit_' + fh, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/1669-1_' + fh + '.png');
-                for (var fhe = 0; fhe < 11; fhe++) this.load.image('fx_heal_' + fhe, 'assets/fx/' + encodeURIComponent('初級治癒術') + '/744-0_' + (fhe * 2) + '.png');
-                for (var fp = 0; fp < 11; fp++) this.load.image('fx_precise_' + fp, 'assets/fx/' + encodeURIComponent('精準目標') + '/1765-0_' + (fp * 3) + '.png');
-                for (var ft = 0; ft < 7; ft++) this.load.image('fx_teleport_' + ft, 'assets/fx/' + encodeURIComponent('傳送術') + '/169-0_' + ft + '.png');
-                for (var ar = 0; ar < 8; ar++) this.load.image('fx_arrow_' + ar, 'assets/fx/' + encodeURIComponent('箭矢') + '/arrow_d' + ar + '.png');
-                return 52;
+                if (this.textures && this.textures.exists('rpg_boot_bundle')) return 0;
+                var added = 0;
+                for (var fl = 0; fl < 4; fl++) if (!this.hasTex('fx_lightarrow_' + fl)) { this.load.image('fx_lightarrow_' + fl, 'assets/fx/' + encodeURIComponent('光箭') + '/167-0_' + fl + '.png'); added++; }
+                for (var ff = 0; ff < 5; ff++) if (!this.hasTex('fx_fireball_' + ff)) { this.load.image('fx_fireball_' + ff, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/171-0_' + ff + '.png'); added++; }
+                for (var fh = 0; fh < 6; fh++) if (!this.hasTex('fx_fireball_hit_' + fh)) { this.load.image('fx_fireball_hit_' + fh, 'assets/fx/' + encodeURIComponent('燃燒的火球') + '/1669-1_' + fh + '.png'); added++; }
+                for (var fhe = 0; fhe < 11; fhe++) if (!this.hasTex('fx_heal_' + fhe)) { this.load.image('fx_heal_' + fhe, 'assets/fx/' + encodeURIComponent('初級治癒術') + '/744-0_' + (fhe * 2) + '.png'); added++; }
+                for (var fp = 0; fp < 11; fp++) if (!this.hasTex('fx_precise_' + fp)) { this.load.image('fx_precise_' + fp, 'assets/fx/' + encodeURIComponent('精準目標') + '/1765-0_' + (fp * 3) + '.png'); added++; }
+                for (var ft = 0; ft < 7; ft++) if (!this.hasTex('fx_teleport_' + ft)) { this.load.image('fx_teleport_' + ft, 'assets/fx/' + encodeURIComponent('傳送術') + '/169-0_' + ft + '.png'); added++; }
+                for (var ar = 0; ar < 8; ar++) if (!this.hasTex('fx_arrow_' + ar)) { this.load.image('fx_arrow_' + ar, 'assets/fx/' + encodeURIComponent('箭矢') + '/arrow_d' + ar + '.png'); added++; }
+                return added;
             },
 
-            queueHdActorAssets: function () {
-                if (this._hdActorsQueued) return 0;
-                this._hdActorsQueued = true;
-                this.load.image('hd_actor_royal', 'assets/hd/actors/royal_prince_hd.webp');
-                this.load.image('hd_actor_royal_ne', 'assets/hd/actors/royal_prince_ne_hd.webp');
-                this.load.image('hd_actor_royal_se_atk', 'assets/hd/actors/royal_prince_se_atk_hd.webp');
-                this.load.image('hd_actor_royal_ne_atk', 'assets/hd/actors/royal_prince_ne_atk_hd.webp');
-                this.load.image('hd_mob_妖魔', 'assets/hd/actors/orc_hd.webp');
-                this.load.image('hd_mob_妖魔弓箭手', 'assets/hd/actors/orc_archer_hd.webp');
-                this.load.image('hd_mob_石頭高崙', 'assets/hd/actors/stone_golem_hd.webp');
-                this.load.image('hd_mob_骷髏', 'assets/hd/actors/skeleton_hd.webp');
-                this.load.image('hd_mob_骷髏弓箭手', 'assets/hd/actors/skel_archer_hd.webp');
-                this.load.image('hd_mob_夏洛伯', 'assets/hd/actors/spider_hd.webp');
-                return 10;
+            queueZoneTi2fBundle: function () {
+                if (this._zoneTi2fBundleQueued || (this.textures && this.textures.exists('rpg_zone_ti2f_bundle'))) {
+                    return 0;
+                }
+                if (BUNDLES.zoneTi2fPng && BUNDLES.zoneTi2fJson) {
+                    this.load.atlas('rpg_zone_ti2f_bundle', BUNDLES.zoneTi2fPng, BUNDLES.zoneTi2fJson);
+                    this._zoneTi2fBundleQueued = true;
+                    return 2;
+                }
+                return 0;
+            },
+
+            queueZoneBossBundle: function () {
+                if (this._zoneBossBundleQueued || (this.textures && this.textures.exists('rpg_zone_boss_bundle'))) {
+                    return 0;
+                }
+                if (BUNDLES.zoneBossPng && BUNDLES.zoneBossJson) {
+                    this.load.atlas('rpg_zone_boss_bundle', BUNDLES.zoneBossPng, BUNDLES.zoneBossJson);
+                    this._zoneBossBundleQueued = true;
+                    return 2;
+                }
+                return 0;
+            },
+
+            queueBossHallBackdrop: function (targetMap) {
+                var m = targetMap || mapData;
+                if (!m || !m.isBossHall || !m.backdrop) return 0;
+                var bd = m.backdrop;
+                if (!this._arenaBackdropQueued) this._arenaBackdropQueued = new Set();
+                if (this._arenaBackdropQueued.has(bd.key) || (this.textures && this.textures.exists(bd.key))) {
+                    return 0;
+                }
+                var url = (BUNDLES.arenaBackdrops && BUNDLES.arenaBackdrops[bd.urlKey])
+                    || ('rpg/arenas/arena_' + bd.urlKey + '.jpg');
+                this.load.image(bd.key, url);
+                this._arenaBackdropQueued.add(bd.key);
+                return 1;
+            },
+
+            queueCompanionsBundle: function () {
+                if (this._companionsBundleQueued || (this.textures && this.textures.exists('rpg_companions_bundle'))) {
+                    return 0;
+                }
+                if (BUNDLES.companionsPng && BUNDLES.companionsJson) {
+                    this.load.atlas('rpg_companions_bundle', BUNDLES.companionsPng, BUNDLES.companionsJson);
+                    this._companionsBundleQueued = true;
+                    return 2;
+                }
+                return 0;
+            },
+
+            queueCompanionAssets: function (list, opts) {
+                var arr = Array.isArray(list) ? list : ((engine && engine.state && engine.state.companions) || []);
+                if (!arr.length) return 0;
+                var added = 0;
+                var needCompBundle = false;
+                var needExtra = false;
+                for (var i = 0; i < arr.length; i++) {
+                    var c = arr[i];
+                    if (!c) continue;
+                    var fType = c.formType || (c.kind === 'merc' ? 'class' : 'anim');
+                    var form = c.form || '男騎士';
+                    if (fType === 'class') {
+                        var wk = c.wpnKey || (c.canHeal ? 'wand' : (c.attackKind === 'ranged' ? 'bow' : 'sword1'));
+                        var tk = form + ':' + wk;
+                        if (COMPANIONS_BUNDLE_CLASS_OWNED[tk] || (form === '王子' && wk === 'sword1')) {
+                            if (COMPANIONS_BUNDLE_CLASS_OWNED[tk]) needCompBundle = true;
+                        } else if (form === '真夏納男騎士' && wk === 'sword1') {
+                            needExtra = true;
+                        } else {
+                            added += this.queueClassAnimSet(form, wk, opts);
+                        }
+                    } else {
+                        if (COMPANIONS_BUNDLE_ANIM_OWNED[form]) {
+                            needCompBundle = true;
+                        } else if (EXTRA_BUNDLE_OWNED[form]) {
+                            needExtra = true;
+                        } else if (ANIM_8DIR_DEFS[form]) {
+                            var d8 = ANIM_8DIR_DEFS[form];
+                            added += this.load8DirAnimSet(d8.folder, d8, opts);
+                        } else {
+                            // 未知寵物/召喚備援至少納入杜賓狗或狼所在之同伴圖集
+                            needCompBundle = true;
+                        }
+                    }
+                }
+                if (needCompBundle) added += this.queueCompanionsBundle();
+                if (needExtra && !this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
+                    this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                    this._extraBundleQueued = true;
+                    added += 2;
+                }
+                return added;
             },
 
             queueMapMonsters: function (targetMap, opts) {
@@ -1132,13 +2458,36 @@
                         if (engine.state.mobs[mi] && engine.state.mobs[mi].name) nameSet.add(engine.state.mobs[mi].name);
                     }
                 }
-                var defaults = (targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
-                    ? ['骷髏', '骷髏弓箭手', '夏洛伯']
-                    : ['妖魔', '妖魔弓箭手', '石頭高崙'];
+                var defaults = (targetMap && targetMap.isBossHall)
+                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ['巴風特']))
+                    : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
+                        ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
+                        : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
+                            ? ['骷髏', '骷髏弓箭手', '夏洛伯']
+                            : ['妖魔', '妖魔弓箭手', '石頭高崙']));
                 for (var di = 0; di < defaults.length; di++) nameSet.add(defaults[di]);
 
                 var added = 0;
+                var needExtra = !!(targetMap && targetMap.isBossHall);
+                var needZoneTi2f = (targetMap && targetMap.mapId === 'talking_island_dungeon_2f');
+                var needZoneBoss = !!(targetMap && targetMap.isBossHall);
                 nameSet.forEach(function (mName) {
+                    if (ZONE_BOSS_OWNED[mName]) {
+                        needZoneBoss = true;
+                        return;
+                    }
+                    if (ZONE_TI2F_OWNED[mName]) {
+                        needZoneTi2f = true;
+                        return;
+                    }
+                    if (EXTRA_BUNDLE_OWNED[mName]) {
+                        if (!this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) needExtra = true;
+                        return;
+                    }
+                    // 村外與已納入 rpg_boot_bundle 之 8 向精靈免重複請求散檔
+                    if ((mName === '妖魔' || mName === '妖魔弓箭手' || AUTHENTIC_SPR_8DIR_DEFS[mName]) && this.textures.exists('rpg_boot_bundle')) {
+                        return;
+                    }
                     var def8 = ANIM_8DIR_DEFS[mName];
                     if (def8) {
                         added += this.load8DirAnimSet(def8.folder, def8, { criticalOnly: criticalOnly });
@@ -1152,22 +2501,34 @@
                         var maxIdle = criticalOnly ? 1 : (sDef.idle || 3);
                         for (var ii = 0; ii < maxIdle; ii++) {
                             var ik = 'mob_' + mName + '_idle_' + ii;
-                            if (!this.textures.exists(ik)) { this.load.image(ik, mb + 'idle_' + ii + '.png'); added++; }
+                            if (!this.hasTex(ik)) { this.load.image(ik, mb + 'idle_' + ii + '.png'); added++; }
                         }
                         if (!criticalOnly) {
                             for (var ma = 0; ma < sDef.atk; ma++) {
                                 var ak = 'mob_' + mName + '_atk_' + ma;
-                                if (!this.textures.exists(ak)) { this.load.image(ak, mb + 'attack_' + ma + '.png'); added++; }
+                                if (!this.hasTex(ak)) { this.load.image(ak, mb + 'attack_' + ma + '.png'); added++; }
                             }
                             var hk = 'mob_' + mName + '_hurt_0';
-                            if (!this.textures.exists(hk)) { this.load.image(hk, mb + 'hurt_0.png'); added++; }
+                            if (!this.hasTex(hk)) { this.load.image(hk, mb + 'hurt_0.png'); added++; }
                             for (var md = 0; md < sDef.death; md++) {
                                 var dk = 'mob_' + mName + '_death_' + md;
-                                if (!this.textures.exists(dk)) { this.load.image(dk, mb + 'death_' + md + '.png'); added++; }
+                                if (!this.hasTex(dk)) { this.load.image(dk, mb + 'death_' + md + '.png'); added++; }
                             }
                         }
                     }
                 }, this);
+                if (needExtra && !this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
+                    this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                    this._extraBundleQueued = true;
+                    added += 2;
+                }
+                if (needZoneTi2f) {
+                    added += this.queueZoneTi2fBundle();
+                }
+                if (needZoneBoss) {
+                    added += this.queueZoneBossBundle();
+                    added += this.queueBossHallBackdrop(targetMap);
+                }
                 return added;
             },
 
@@ -1177,6 +2538,18 @@
                 if (!this._loaded8DirFull) this._loaded8DirFull = new Set();
                 var trackSet = criticalOnly ? this._loaded8DirCore : this._loaded8DirFull;
                 if (!folderName || !spec || trackSet.has(folderName)) return 0;
+                if ((folderName === '甘地妖魔' || folderName === '妖魔巡守') && this.textures.exists('rpg_boot_bundle')) {
+                    trackSet.add(folderName);
+                    return 0;
+                }
+                if ((folderName === '骷髏召喚物' || folderName === '食人妖精') && (this._extraBundleQueued || this.textures.exists('rpg_extra_bundle'))) {
+                    trackSet.add(folderName);
+                    return 0;
+                }
+                if (COMPANIONS_BUNDLE_ANIM_OWNED[folderName] && (this._companionsBundleQueued || this.textures.exists('rpg_companions_bundle'))) {
+                    trackSet.add(folderName);
+                    return 0;
+                }
                 trackSet.add(folderName);
                 if (!criticalOnly) this._loaded8DirCore.add(folderName);
 
@@ -1188,28 +2561,28 @@
                     var idleCnt = criticalOnly ? 1 : (spec.idle || 3);
                     for (var i = 0; i < idleCnt; i++) {
                         var ki = 'a8_' + folderName + '_d' + d + '_idle_' + i;
-                        if (!this.textures.exists(ki)) { this.load.image(ki, sub + 'idle_' + i + '.png'); added++; }
+                        if (!this.hasTex(ki)) { this.load.image(ki, sub + 'idle_' + i + '.png'); added++; }
                     }
                     for (var w = 0; w < (spec.walk || 4); w++) {
                         var kw = 'a8_' + folderName + '_d' + d + '_walk_' + w;
-                        if (!this.textures.exists(kw)) { this.load.image(kw, sub + 'walk_' + w + '.png'); added++; }
+                        if (!this.hasTex(kw)) { this.load.image(kw, sub + 'walk_' + w + '.png'); added++; }
                     }
                     if (!criticalOnly) {
                         for (var a = 0; a < (spec.atk || 4); a++) {
                             var ka = 'a8_' + folderName + '_d' + d + '_atk_' + a;
-                            if (!this.textures.exists(ka)) { this.load.image(ka, sub + 'attack_' + a + '.png'); added++; }
+                            if (!this.hasTex(ka)) { this.load.image(ka, sub + 'attack_' + a + '.png'); added++; }
                         }
                         if (spec.skill > 0) {
                             for (var s = 0; s < spec.skill; s++) {
                                 var ks = 'a8_' + folderName + '_d' + d + '_sk_' + s;
-                                if (!this.textures.exists(ks)) { this.load.image(ks, sub + 'skill_' + s + '.png'); added++; }
+                                if (!this.hasTex(ks)) { this.load.image(ks, sub + 'skill_' + s + '.png'); added++; }
                             }
                         }
                         var kh = 'a8_' + folderName + '_d' + d + '_hurt_0';
-                        if (!this.textures.exists(kh)) { this.load.image(kh, sub + 'hurt_0.png'); added++; }
+                        if (!this.hasTex(kh)) { this.load.image(kh, sub + 'hurt_0.png'); added++; }
                         for (var k = 0; k < deathCnt; k++) {
                             var kd = 'a8_' + folderName + '_d' + d + '_death_' + k;
-                            if (!this.textures.exists(kd)) { this.load.image(kd, sub + 'death_' + k + '.png'); added++; }
+                            if (!this.hasTex(kd)) { this.load.image(kd, sub + 'death_' + k + '.png'); added++; }
                         }
                     }
                 }
@@ -1224,6 +2597,18 @@
                 var trackKey = avName + ':' + wkName;
                 var trackSet = criticalOnly ? this._loadedClassCore : this._loadedClassFull;
                 if (trackSet.has(trackKey)) return 0;
+                if (avName === '王子' && wkName === 'sword1' && this.hasTex('cls_王子_sword1_idle_4')) {
+                    trackSet.add(trackKey);
+                    return 0;
+                }
+                if (avName === '真夏納男騎士' && wkName === 'sword1' && (this._extraBundleQueued || this.hasTex('cls_真夏納男騎士_sword1_idle_4'))) {
+                    trackSet.add(trackKey);
+                    return 0;
+                }
+                if (COMPANIONS_BUNDLE_CLASS_OWNED[trackKey] && (this._companionsBundleQueued || this.textures.exists('rpg_companions_bundle'))) {
+                    trackSet.add(trackKey);
+                    return 0;
+                }
                 trackSet.add(trackKey);
                 if (!criticalOnly) this._loadedClassCore.add(trackKey);
 
@@ -1234,25 +2619,25 @@
                     var folder = iso.classAnimFolder(avName, d);
                     var base = 'assets/classanim/' + encodeURIComponent(folder) + '/';
                     var ik = 'cls_' + avName + '_' + wkName + '_idle_' + d;
-                    if (!this.textures.exists(ik)) { this.load.image(ik, base + wkName + '_idle_0.png'); added++; }
+                    if (!this.hasTex(ik)) { this.load.image(ik, base + wkName + '_idle_0.png'); added++; }
                     for (var f = 0; f < 4; f++) {
                         var wtk = 'cls_' + avName + '_' + wkName + '_walk_' + d + '_' + f;
-                        if (!this.textures.exists(wtk)) { this.load.image(wtk, base + wkName + '_walk_' + f + '.png'); added++; }
+                        if (!this.hasTex(wtk)) { this.load.image(wtk, base + wkName + '_walk_' + f + '.png'); added++; }
                     }
                     if (!criticalOnly) {
                         for (var a = 0; a < 4; a++) {
                             var ak = 'cls_' + avName + '_' + wkName + '_atk_' + d + '_' + a;
-                            if (!this.textures.exists(ak)) { this.load.image(ak, base + wkName + '_attack_' + a + '.png'); added++; }
+                            if (!this.hasTex(ak)) { this.load.image(ak, base + wkName + '_attack_' + a + '.png'); added++; }
                         }
                         if (loadSkill) {
                             var skCnt = getClassSkillFrameCount(avName, d);
                             for (var s = 0; s < skCnt; s++) {
                                 var skKey = 'cls_sk_' + avName + '_' + d + '_' + s;
-                                if (!this.textures.exists(skKey)) { this.load.image(skKey, base + 'skill_' + s + '.png'); added++; }
+                                if (!this.hasTex(skKey)) { this.load.image(skKey, base + 'skill_' + s + '.png'); added++; }
                             }
                         }
                         var hk = 'cls_' + avName + '_' + wkName + '_hurt_' + d;
-                        if (!this.textures.exists(hk)) { this.load.image(hk, base + wkName + '_hurt_0.png'); added++; }
+                        if (!this.hasTex(hk)) { this.load.image(hk, base + wkName + '_hurt_0.png'); added++; }
                     }
                 }
                 return added;
@@ -1264,6 +2649,25 @@
                 if (!this._loadedMorphFull) this._loadedMorphFull = new Set();
                 var added = 0;
                 if (app && app.morph) {
+                    if (AUTHENTIC_DK_8DIR_MORPHS[app.morph]) {
+                        if (ZONE_BOSS_OWNED[app.morph]) {
+                            return this.queueZoneBossBundle();
+                        }
+                        if (EXTRA_BUNDLE_OWNED[app.morph] && !this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
+                            this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                            this._extraBundleQueued = true;
+                            return 2;
+                        }
+                        return 0;
+                    }
+                    if (EXTRA_BUNDLE_OWNED[app.morph]) {
+                        if (!this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
+                            this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                            this._extraBundleQueued = true;
+                            return 2;
+                        }
+                        return 0;
+                    }
                     if (isClassAnimMorph(app.morph)) {
                         added += this.queueClassAnimSet(app.morph, 'sword1', { criticalOnly: criticalOnly });
                     } else if (ANIM_8DIR_DEFS[app.morph]) {
@@ -1275,16 +2679,6 @@
                             trackSet.add(app.morph);
                             if (!criticalOnly) this._loadedMorphCore.add(app.morph);
                             var sfxList = MORPH_FRONT_SW_DEFS[app.morph] ? ['2', 'F', '', 'SW'] : ['2', 'F', ''];
-                            if (KNIGHT_LEG_MORPHS[app.morph]) {
-                                var dkMax = criticalOnly ? 1 : 6;
-                                var dkSwBase = 'assets/anim/' + encodeURIComponent('死亡騎士') + '/';
-                                for (var dki = 0; dki < dkMax; dki++) {
-                                    var dkB = 'mrp_死亡騎士_SW_idle_' + dki;
-                                    var dkW = 'mrp_死亡騎士_SW_idle_w_' + dki;
-                                    if (!this.textures.exists(dkB)) { this.load.image(dkB, dkSwBase + 'idle_' + dki + '.png'); added++; }
-                                    if (!this.textures.exists(dkW)) { this.load.image(dkW, dkSwBase + 'idle_w_' + dki + '.png'); added++; }
-                                }
-                            }
                             sfxList.forEach(function (sfx) {
                                 var frontDef = sfx === 'SW' ? MORPH_FRONT_SW_DEFS[app.morph] : null;
                                 var mb = frontDef
@@ -1294,34 +2688,34 @@
                                 var idleLim = criticalOnly ? 1 : fc.idle;
                                 for (var fi = 0; fi < idleLim; fi++) {
                                     var k1 = 'mrp_' + app.morph + '_' + sfx + '_idle_' + fi;
-                                    if (!this.textures.exists(k1)) { this.load.image(k1, mb + 'idle_' + fi + '.png'); added++; }
+                                    if (!this.hasTex(k1)) { this.load.image(k1, mb + 'idle_' + fi + '.png'); added++; }
                                     if (fc.hasWeapon) {
                                         var kw1 = 'mrp_' + app.morph + '_' + sfx + '_idle_w_' + fi;
-                                        if (!this.textures.exists(kw1)) { this.load.image(kw1, mb + 'idle_w_' + fi + '.png'); added++; }
+                                        if (!this.hasTex(kw1)) { this.load.image(kw1, mb + 'idle_w_' + fi + '.png'); added++; }
                                     }
                                 }
                                 if (!criticalOnly) {
                                     for (var fa = 0; fa < fc.atk; fa++) {
                                         var k2 = 'mrp_' + app.morph + '_' + sfx + '_atk_' + fa;
-                                        if (!this.textures.exists(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
+                                        if (!this.hasTex(k2)) { this.load.image(k2, mb + 'attack_' + fa + '.png'); added++; }
                                         if (fc.hasWeapon) {
                                             var kw2 = 'mrp_' + app.morph + '_' + sfx + '_atk_w_' + fa;
-                                            if (!this.textures.exists(kw2)) { this.load.image(kw2, mb + 'attack_w_' + fa + '.png'); added++; }
+                                            if (!this.hasTex(kw2)) { this.load.image(kw2, mb + 'attack_w_' + fa + '.png'); added++; }
                                         }
                                     }
                                     for (var fs = 0; fs < fc.skill; fs++) {
                                         var ksk = 'mrp_' + app.morph + '_' + sfx + '_sk_' + fs;
-                                        if (!this.textures.exists(ksk)) { this.load.image(ksk, mb + 'skill_' + fs + '.png'); added++; }
+                                        if (!this.hasTex(ksk)) { this.load.image(ksk, mb + 'skill_' + fs + '.png'); added++; }
                                         if (fc.hasSkillWeapon) {
                                             var kws = 'mrp_' + app.morph + '_' + sfx + '_sk_w_' + fs;
-                                            if (!this.textures.exists(kws)) { this.load.image(kws, mb + 'skill_w_' + fs + '.png'); added++; }
+                                            if (!this.hasTex(kws)) { this.load.image(kws, mb + 'skill_w_' + fs + '.png'); added++; }
                                         }
                                     }
                                     var kh = 'mrp_' + app.morph + '_' + sfx + '_hurt_0';
-                                    if (!this.textures.exists(kh)) { this.load.image(kh, mb + 'hurt_0.png'); added++; }
+                                    if (!this.hasTex(kh)) { this.load.image(kh, mb + 'hurt_0.png'); added++; }
                                     if (fc.hasWeapon) {
                                         var kwh = 'mrp_' + app.morph + '_' + sfx + '_hurt_w_0';
-                                        if (!this.textures.exists(kwh)) { this.load.image(kwh, mb + 'hurt_w_0.png'); added++; }
+                                        if (!this.hasTex(kwh)) { this.load.image(kwh, mb + 'hurt_w_0.png'); added++; }
                                     }
                                 }
                             }, this);
@@ -1337,25 +2731,49 @@
 
             refreshLoadedTextures: function () {
                 if (!ui.ready || !this.mobVisuals) return;
-                if (this._dkSetCache) this._dkSetCache.clear();
-                if (this._flameFrontCache) this._flameFrontCache.clear();
-                if (this._boundsCache) this._boundsCache.clear();
+                this.ingestBundleMetrics('rpg_boot_bundle');
+                this.ingestBundleMetrics('rpg_extra_bundle');
+                this.ingestBundleMetrics('rpg_zone_ti2f_bundle');
+                this.ingestBundleMetrics('rpg_companions_bundle');
+                this.ingestBundleMetrics('rpg_zone_boss_bundle');
                 if (this._baseAnchorCache) this._baseAnchorCache.clear();
+                var bdKey = (mapData && mapData.isBossHall && mapData.backdrop) ? mapData.backdrop.key : null;
+                if (bdKey && this.textures.exists(bdKey) && this._arenaHdBakedSceneId !== mapData.sceneId) {
+                    this.bakeGroundLayers();
+                    this.buildProps();
+                    this.applyQualityVisuals(ui.quality);
+                }
                 var selfScene = this;
+                if (this.companionVisuals && engine && engine.state && Array.isArray(engine.state.companions)) {
+                    engine.state.companions.forEach(function (c) {
+                        var cvis = selfScene.companionVisuals.get(c.uid);
+                        if (!cvis || !cvis.sprite || cvis.sprite.setTexture) return;
+                        var ck = selfScene.resolveCompanionInitKey(c);
+                        if (ck && selfScene.hasTex(ck)) {
+                            var oldCSp = cvis.sprite;
+                            cvis.sprite = selfScene.createSprite(oldCSp.x || 0, oldCSp.y || 0, ck);
+                            try { oldCSp.destroy(); } catch (e) {}
+                        }
+                    });
+                }
                 if (engine && engine.state && Array.isArray(engine.state.mobs)) {
                     engine.state.mobs.forEach(function (m) {
                         var vis = selfScene.mobVisuals.get(m.uid);
                         if (!vis || !vis.sprite || vis.sprite.setTexture) return;
+                        var sprDef = AUTHENTIC_SPR_8DIR_DEFS[m.name];
                         var def8 = ANIM_8DIR_DEFS[m.name];
                         var initMobKey = 'mob_' + m.name + '_idle_0';
-                        if (def8) {
+                        if (sprDef) {
+                            var s8k = sprDef.prefix + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
+                            if (selfScene.hasTex(s8k)) initMobKey = s8k;
+                        } else if (def8) {
                             var a8k = 'a8_' + def8.folder + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
-                            if (selfScene.textures.exists(a8k)) initMobKey = a8k;
+                            if (selfScene.hasTex(a8k)) initMobKey = a8k;
                         }
-                        var texKey = (ui.quality === 'hd' && selfScene.textures.exists('hd_mob_' + m.name)) ? ('hd_mob_' + m.name) : initMobKey;
-                        if (selfScene.textures.exists(texKey)) {
+                        var texKey = initMobKey;
+                        if (selfScene.hasTex(texKey)) {
                             var oldSp = vis.sprite;
-                            vis.sprite = selfScene.add.image(oldSp.x || 0, oldSp.y || 0, texKey);
+                            vis.sprite = selfScene.createSprite(oldSp.x || 0, oldSp.y || 0, texKey);
                             try { oldSp.destroy(); } catch (e) {}
                         }
                     });
@@ -1363,16 +2781,22 @@
                 if (this.playerSprite && !this.playerSprite.setTexture) {
                     var initKey = null;
                     if (ui.appearance && ui.appearance.morph) {
-                        initKey = this.textures.exists('mrp_' + ui.appearance.morph + '_SW_idle_0')
-                            ? ('mrp_' + ui.appearance.morph + '_SW_idle_0')
-                            : (this.textures.exists('mrp_' + ui.appearance.morph + '__idle_0') ? ('mrp_' + ui.appearance.morph + '__idle_0') : null);
+                        var fDef = AUTHENTIC_DK_8DIR_MORPHS[ui.appearance.morph];
+                        if (fDef) {
+                            var fk = fDef.prefix + '_d' + (engine.player.dir8 != null ? engine.player.dir8 : 4) + '_idle_0';
+                            if (this.hasTex(fk)) initKey = fk;
+                        } else {
+                            initKey = this.hasTex('mrp_' + ui.appearance.morph + '_SW_idle_0')
+                                ? ('mrp_' + ui.appearance.morph + '_SW_idle_0')
+                                : (this.hasTex('mrp_' + ui.appearance.morph + '__idle_0') ? ('mrp_' + ui.appearance.morph + '__idle_0') : null);
+                        }
                     } else {
                         var ck = 'cls_' + ui.appearance.avatar + '_' + ui.appearance.wpnKey + '_idle_' + engine.player.dir8;
-                        if (this.textures.exists(ck)) initKey = ck;
+                        if (this.hasTex(ck)) initKey = ck;
                     }
                     if (initKey) {
                         var oldP = this.playerSprite;
-                        this.playerSprite = this.add.image(oldP.x || 0, oldP.y || 0, initKey);
+                        this.playerSprite = this.createSprite(oldP.x || 0, oldP.y || 0, initKey);
                         try { oldP.destroy(); } catch (e) {}
                     }
                 }
@@ -1388,16 +2812,21 @@
             spawnSpriteFx: function (prefix, frameCount, wx, wy, opts) {
                 opts = opts || {};
                 var initKey = opts.fixedKey || (prefix + '_0');
-                if (!this.textures.exists(initKey)) return;
-                var img = this.add.image(wx, wy, initKey)
+                if (!this.hasTex(initKey)) return;
+                var img = this.createSprite(wx, wy, initKey)
                     .setOrigin(opts.ox != null ? opts.ox : 0.5, opts.oy != null ? opts.oy : 0.65)
                     .setScale(opts.scale || 1.0)
                     .setDepth(opts.depth || 506000);
+                if (opts.useMetricsOrigin) {
+                    var initMet = this.getTextureMetrics(initKey);
+                    if (initMet) this.applySpriteOrigin(img, initMet.originX, initMet.originY, false);
+                }
                 if (opts.addBlend !== false) img.setBlendMode(PhaserLib.BlendModes.ADD);
                 this.spriteFxList.push({
                     img: img,
                     prefix: prefix,
                     fixedKey: opts.fixedKey || null,
+                    useMetricsOrigin: !!opts.useMetricsOrigin,
                     fadeStart: opts.fadeStart != null ? opts.fadeStart : 0.78,
                     frameCount: frameCount,
                     fps: opts.fps || 14,
@@ -1423,6 +2852,12 @@
             // 自動量測精靈實際非透明像素邊界（先排除地面純黑斜影），計算身體質心與視覺中線，避免影子把血條／名牌拉偏
             getTextureMetrics: function (texKey) {
                 if (!this._boundsCache) this._boundsCache = new Map();
+                if (this._boundsCache.has(texKey)) return this._boundsCache.get(texKey);
+                this.ingestBundleMetrics('rpg_boot_bundle');
+                this.ingestBundleMetrics('rpg_extra_bundle');
+                this.ingestBundleMetrics('rpg_zone_ti2f_bundle');
+                this.ingestBundleMetrics('rpg_companions_bundle');
+                this.ingestBundleMetrics('rpg_zone_boss_bundle');
                 if (this._boundsCache.has(texKey)) return this._boundsCache.get(texKey);
                 if (!this.textures || !this.textures.exists(texKey)) return null;
                 var tex = this.textures.get(texKey);
@@ -1563,7 +2998,7 @@
                 if (this._baseAnchorCache.has(cacheKey)) return this._baseAnchorCache.get(cacheKey);
                 for (var i = 0; i < candidateTexKeys.length; i++) {
                     var tk = candidateTexKeys[i];
-                    if (tk && this.textures && this.textures.exists(tk)) {
+                    if (tk && this.hasTex(tk)) {
                         var met = this.getTextureMetrics(tk);
                         if (met) {
                             this._baseAnchorCache.set(cacheKey, met);
@@ -1579,6 +3014,19 @@
                 var ox = rawOx != null ? rawOx : 0.5;
                 var oy = rawOy != null ? rawOy : 0.85;
                 sprite.setOrigin(isFlipped ? (1 - ox) : ox, oy);
+            },
+
+            // 熱路徑先查快取；命中時零陣列配置與零字串拼接
+            getWalkSeqOriginFast: function (seqId, frameIdx, buildKeysFn) {
+                if (this._walkSeqCache && this._walkSeqCache.has(seqId)) {
+                    var cachedSeq = this._walkSeqCache.get(seqId);
+                    if (cachedSeq && cachedSeq.length > 0) {
+                        var fIdx = ((frameIdx | 0) % cachedSeq.length + cachedSeq.length) % cachedSeq.length;
+                        if (cachedSeq[fIdx]) return cachedSeq[fIdx];
+                    }
+                }
+                var keys = typeof buildKeysFn === 'function' ? buildKeysFn() : [];
+                return this.getWalkSeqOrigin(seqId, frameIdx, keys, null);
             },
 
             // 多幀走路序列線性 Root Motion 與真實靴底錨點計算：消除武器拉偏與蹲姿浮沉，並抵消跨步水平抖動
@@ -1698,25 +3146,17 @@
 
             // 驗證 _w_ 發光武器圖層核心亮部是否確實貼合本體（過濾 F/2 等方向體外飄浮錯位雜點）
             isWeaponTexAligned: function (bodyKey, wpnKey) {
-                if (!this.textures || !this.textures.exists(bodyKey) || !this.textures.exists(wpnKey)) return false;
+                if (!this.hasTex(bodyKey) || !this.hasTex(wpnKey)) return false;
                 if (!this._wpnAlignCache) this._wpnAlignCache = new Map();
                 var ck = bodyKey + '|' + wpnKey;
                 if (this._wpnAlignCache.has(ck)) return this._wpnAlignCache.get(ck);
                 var okAlign = true;
                 try {
-                    var bIm = this.textures.get(bodyKey).getSourceImage();
-                    var wIm = this.textures.get(wpnKey).getSourceImage();
-                    if (bIm && wIm && bIm.width === wIm.width && bIm.height === wIm.height) {
-                        if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
-                        this._probeCanvas.width = bIm.width;
-                        this._probeCanvas.height = bIm.height;
-                        var ctx = this._probeCanvas.getContext('2d', { willReadFrequently: true });
-                        ctx.clearRect(0, 0, bIm.width, bIm.height);
-                        ctx.drawImage(bIm, 0, 0);
-                        var bd = ctx.getImageData(0, 0, bIm.width, bIm.height).data;
-                        ctx.clearRect(0, 0, wIm.width, wIm.height);
-                        ctx.drawImage(wIm, 0, 0);
-                        var wd = ctx.getImageData(0, 0, wIm.width, wIm.height).data;
+                    var bBuf = this._readTexPixels(bodyKey);
+                    var wBuf = this._readTexPixels(wpnKey);
+                    if (bBuf && wBuf && bBuf.w === wBuf.w && bBuf.h === wBuf.h) {
+                        var bd = bBuf.data;
+                        var wd = wBuf.data;
                         var wCnt = 0, wOnBody = 0;
                         for (var i = 0; i < wd.length; i += 4) {
                             if (wd[i + 3] > 65) {
@@ -1731,16 +3171,28 @@
                 return okAlign;
             },
 
-            // 共用工具：由 Phaser 紋理安全讀取離屏像素資料（供骨骼合成與怪物動態產生使用）
+            // 共用工具：由 Phaser 紋理安全讀取離屏像素資料（支援預烘焙裁邊圖集還原完整原圖尺寸）
             _readTexPixels: function (key) {
-                if (!this.textures || !this.textures.exists(key)) return null;
-                var tex = this.textures.get(key);
+                var info = this.getTexFrameInfo(key);
+                if (!info) return null;
+                var tex = this.textures.get(info.texKey);
                 var im = tex && tex.getSourceImage ? tex.getSourceImage() : null;
                 if (!im || !im.width || !im.height) return null;
                 if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
+                var pctx = this._probeCanvas.getContext('2d', { willReadFrequently: true });
+                if (info.frameKey) {
+                    var fr = tex.get(info.frameKey);
+                    if (!fr) return null;
+                    var fw = fr.realWidth || fr.width || im.width;
+                    var fh = fr.realHeight || fr.height || im.height;
+                    this._probeCanvas.width = fw;
+                    this._probeCanvas.height = fh;
+                    pctx.clearRect(0, 0, fw, fh);
+                    pctx.drawImage(im, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, fr.x || 0, fr.y || 0, fr.cutWidth, fr.cutHeight);
+                    return { w: fw, h: fh, data: new Uint8ClampedArray(pctx.getImageData(0, 0, fw, fh).data) };
+                }
                 this._probeCanvas.width = im.width;
                 this._probeCanvas.height = im.height;
-                var pctx = this._probeCanvas.getContext('2d', { willReadFrequently: true });
                 pctx.clearRect(0, 0, im.width, im.height);
                 pctx.drawImage(im, 0, 0);
                 return { w: im.width, h: im.height, data: new Uint8ClampedArray(pctx.getImageData(0, 0, im.width, im.height).data) };
@@ -1764,420 +3216,9 @@
                 return { minX: minX, maxX: maxX, minY: minY, maxY: maxY, visW: maxX - minX + 1, visH: maxY - minY + 1, footY: maxY, cx: Math.round((minX + maxX) / 2) };
             },
 
-            // v1.2.0 烈焰的死亡騎士正面 (SW) 100% 原型無裁切重繪（金白高光甲＋金冠尖刺＋冷銀劍，保護完整雙手雙腿）
-            getOrBuildFlameDkFrontIdle: function (frameIdx) {
-                if (!this.textures) return null;
-                var idx = ((frameIdx | 0) % 6 + 6) % 6;
-                var swBodyKey = this.textures.exists('mrp_死亡騎士_SW_idle_' + idx) ? ('mrp_死亡騎士_SW_idle_' + idx) : 'mrp_死亡騎士_SW_idle_0';
-                if (!this.textures.exists(swBodyKey)) return null;
-                var swWpnKey = this.textures.exists('mrp_死亡騎士_SW_idle_w_' + idx) ? ('mrp_死亡騎士_SW_idle_w_' + idx) : 'mrp_死亡騎士_SW_idle_w_0';
-                if (!this._flameFrontCache) this._flameFrontCache = new Map();
-                var ck = swBodyKey + '|' + (this.textures.exists(swWpnKey) ? swWpnKey : 'none');
-                if (this._flameFrontCache.has(ck)) return this._flameFrontCache.get(ck);
-
-                var dkBody = this._readTexPixels(swBodyKey);
-                if (!dkBody) return null;
-                var dkWpn = this.textures.exists(swWpnKey) ? this._readTexPixels(swWpnKey) : null;
-                var crownSrc = this.textures.exists('mrp_烈焰的死亡騎士_2_idle_0') ? this._readTexPixels('mrp_烈焰的死亡騎士_2_idle_0') : null;
-                var W = dkBody.w, H = dkBody.h;
-                var bnd = this._computePixelBounds(dkBody, true);
-                var crownBnd = crownSrc ? this._computePixelBounds(crownSrc, true) : null;
-
-                var ctxF = this._probeCanvas.getContext('2d');
-                var bImg = ctxF.createImageData(W, H);
-                var bOut = bImg.data;
-                for (var y = 0; y < H; y++) {
-                    var isHead = bnd && (y < bnd.minY + 14);
-                    for (var x = 0; x < W; x++) {
-                        var i = (y * W + x) * 4;
-                        var a = dkBody.data[i + 3];
-                        if (a <= 0) continue;
-                        var r = dkBody.data[i], g = dkBody.data[i + 1], b = dkBody.data[i + 2];
-                        var lum = r * 0.299 + g * 0.587 + b * 0.114;
-                        if (isHead && lum > 155) {
-                            bOut[i] = Math.min(255, r + 8); bOut[i + 1] = Math.min(255, g + 5); bOut[i + 2] = Math.max(0, b - 4);
-                        } else if (lum > 180) {
-                            bOut[i] = Math.min(255, Math.round(lum + 14)); bOut[i + 1] = Math.min(255, Math.round(lum + 6)); bOut[i + 2] = Math.max(0, Math.round(lum - 16));
-                        } else if (lum > 95) {
-                            bOut[i] = Math.min(255, Math.round(lum * 1.18)); bOut[i + 1] = Math.round(lum * 0.96); bOut[i + 2] = Math.round(lum * 0.62);
-                        } else {
-                            bOut[i] = Math.round(r * 1.12); bOut[i + 1] = Math.round(g * 0.94); bOut[i + 2] = Math.round(b * 0.68);
-                        }
-                        bOut[i + 3] = a;
-                    }
-                }
-                if (bnd && crownSrc && crownBnd) {
-                    var hSum = 0, hCnt = 0;
-                    for (var hy = bnd.minY; hy <= bnd.minY + 12; hy++) {
-                        for (var hx = bnd.minX; hx <= bnd.maxX; hx++) {
-                            if (dkBody.data[(hy * W + hx) * 4 + 3] > 35) { hSum += hx; hCnt++; }
-                        }
-                    }
-                    var headCx = hCnt ? Math.round(hSum / hCnt) : bnd.cx;
-                    for (var cy = crownBnd.minY; cy <= crownBnd.minY + 11; cy++) {
-                        for (var cx = crownBnd.minX; cx <= crownBnd.maxX; cx++) {
-                            var ci = (cy * crownSrc.w + cx) * 4;
-                            var ca = crownSrc.data[ci + 3];
-                            if (ca <= 35) continue;
-                            var cdx = cx - crownBnd.cx;
-                            if (Math.abs(cdx) > 6) continue;
-                            var dx = headCx + cdx;
-                            var dy = (bnd.minY - 2) + (cy - crownBnd.minY);
-                            if (dx < 0 || dx >= W || dy < 0 || dy >= H) continue;
-                            var di = (dy * W + dx) * 4;
-                            bOut[di] = crownSrc.data[ci]; bOut[di + 1] = crownSrc.data[ci + 1]; bOut[di + 2] = crownSrc.data[ci + 2]; bOut[di + 3] = ca;
-                        }
-                    }
-                }
-
-                var bCan = document.createElement('canvas'); bCan.width = W; bCan.height = H;
-                bCan.getContext('2d').putImageData(bImg, 0, 0);
-                var bTexKey = 'fdk_sw_idle_' + idx;
-                if (this.textures.exists(bTexKey)) this.textures.remove(bTexKey);
-                this.textures.addCanvas(bTexKey, bCan);
-
-                var wTexKey = null;
-                if (dkWpn) {
-                    var wImg = ctxF.createImageData(W, H);
-                    var wOut = wImg.data;
-                    for (var wi = 0; wi < dkWpn.data.length; wi += 4) {
-                        var wa = dkWpn.data[wi + 3];
-                        if (wa <= 0) continue;
-                        var wl = Math.min(255, Math.round(dkWpn.data[wi] * 0.98));
-                        wOut[wi] = wl; wOut[wi + 1] = wl; wOut[wi + 2] = Math.min(255, wl + 12); wOut[wi + 3] = wa;
-                    }
-                    var wCan = document.createElement('canvas'); wCan.width = W; wCan.height = H;
-                    wCan.getContext('2d').putImageData(wImg, 0, 0);
-                    wTexKey = 'fdk_sw_idle_w_' + idx;
-                    if (this.textures.exists(wTexKey)) this.textures.remove(wTexKey);
-                    this.textures.addCanvas(wTexKey, wCan);
-                }
-
-                var fRes = { bodyKey: bTexKey, wpnKey: wTexKey };
-                this._flameFrontCache.set(ck, fRes);
-                return fRes;
-            },
-
-            // v1.2.0 經典 Lv52 死亡騎士／烈焰死騎／真死騎 100% 原廠上半身雙手與武器＋Flood Fill 過中線步態合成器
-            getOrBuildAuthenticDkWalk: function (morphName, sfx) {
-                if (!this.textures) return null;
-                var isDkClassic = (morphName === '死亡騎士' || morphName === '烈焰的死亡騎士' || morphName === '真死亡騎士 冥皇丹特斯');
-                if (!isDkClassic) return null;
-                if (!this._dkSetCache) this._dkSetCache = new Map();
-                var cacheKey = morphName + ':sfx:' + sfx;
-                if (this._dkSetCache.has(cacheKey)) return this._dkSetCache.get(cacheKey);
-
-                var isFlame = (morphName === '烈焰的死亡騎士');
-                var isSw = (sfx === 'SW');
-                var baseBodyKey, baseWpnKey;
-                if (isFlame && isSw) {
-                    var fIdle = this.getOrBuildFlameDkFrontIdle(0);
-                    if (!fIdle) return null;
-                    baseBodyKey = fIdle.bodyKey;
-                    baseWpnKey = fIdle.wpnKey;
-                } else {
-                    baseBodyKey = 'mrp_' + morphName + '_' + sfx + '_idle_0';
-                    baseWpnKey = 'mrp_' + morphName + '_' + sfx + '_idle_w_0';
-                }
-                if (!this.textures.exists(baseBodyKey)) return null;
-
-                var baseBody = this._readTexPixels(baseBodyKey);
-                var bnd = baseBody ? this._computePixelBounds(baseBody, true) : null;
-                if (!bnd) return null;
-                var mfc = getMorphFrameCounts(morphName, sfx);
-                var hasWpnTex = ((isFlame && isSw) || mfc.hasWeapon) && baseWpnKey && this.textures.exists(baseWpnKey)
-                    && (isFlame && isSw ? true : this.isWeaponTexAligned(baseBodyKey, baseWpnKey));
-                var baseWpn = hasWpnTex ? this._readTexPixels(baseWpnKey) : null;
-
-                var W = baseBody.w, H = baseBody.h;
-                var hipY = bnd.minY + Math.round(bnd.visH * (isSw ? 0.51 : 0.55));
-                var uSumX = 0, uCnt = 0;
-                for (var uy = bnd.minY; uy <= hipY; uy++) {
-                    for (var ux = bnd.minX; ux <= bnd.maxX; ux++) {
-                        var ui0 = (uy * W + ux) * 4;
-                        if (baseBody.data[ui0 + 3] > 28 && (baseBody.data[ui0] + baseBody.data[ui0 + 1] + baseBody.data[ui0 + 2]) >= 36) {
-                            uSumX += ux; uCnt++;
-                        }
-                    }
-                }
-                var bodyCx = uCnt ? Math.round(uSumX / uCnt) : bnd.cx;
-
-                var legMask = new Uint8Array(W * H);
-                var floodLeg = function (seedCheck, stepCheck, maskVal) {
-                    var q = [];
-                    for (var y = hipY; y <= bnd.maxY; y++) {
-                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
-                            var idx = y * W + x;
-                            if (legMask[idx] !== 0 || baseBody.data[idx * 4 + 3] <= 22) continue;
-                            if (seedCheck(x, y)) {
-                                legMask[idx] = maskVal;
-                                q.push(idx);
-                            }
-                        }
-                    }
-                    for (var qi = 0; qi < q.length; qi++) {
-                        var cur = q[qi], cy = Math.floor(cur / W), cx = cur % W;
-                        for (var dy = -1; dy <= 1; dy++) {
-                            for (var dx = -1; dx <= 1; dx++) {
-                                if (!dx && !dy) continue;
-                                var nx = cx + dx, ny = cy + dy;
-                                if (nx < bnd.minX || nx > bnd.maxX || ny < hipY || ny > bnd.maxY) continue;
-                                var nIdx = ny * W + nx;
-                                if (legMask[nIdx] !== 0 || baseBody.data[nIdx * 4 + 3] <= 22) continue;
-                                if (!stepCheck(nx, ny)) continue;
-                                legMask[nIdx] = maskVal;
-                                q.push(nIdx);
-                            }
-                        }
-                    }
-                };
-
-                if (isSw) {
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 6 && x < bodyCx - 4; },
-                        function (x, y) { return x <= bodyCx - 3 && !(y <= bnd.maxY - 14 && x < bodyCx - 16); },
-                        1
-                    );
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 5 && x > bodyCx + 2; },
-                        function (x, y) { return x >= bodyCx + 2 && !(y <= bnd.maxY - 12 && x < bodyCx + 9); },
-                        2
-                    );
-                } else if (sfx === '2') {
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 6 && x < bodyCx - 4; },
-                        function (x, y) { return x <= bodyCx - 4 && !(isFlame && x < bodyCx - 13 && y <= hipY + 9); },
-                        1
-                    );
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 6 && x > bodyCx + 4; },
-                        function (x, y) { return x >= bodyCx + 4 && !(isFlame && x > bodyCx + 12 && y <= hipY + 12); },
-                        2
-                    );
-                } else if (sfx === 'F') {
-                    floodLeg(
-                        function (x, y) { return y >= hipY + 3 && y <= bnd.maxY - 10 && x <= bodyCx - 3 && x >= bodyCx - 12; },
-                        function (x) { return x <= bodyCx - 3 && x >= bodyCx - 12; },
-                        1
-                    );
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 6 && x >= bodyCx - 2; },
-                        function (x) { return x >= bodyCx - 2; },
-                        2
-                    );
-                } else {
-                    var isFdkBlade = function (x, y) {
-                        if (!isFlame || x < bodyCx + 2 || y >= bnd.maxY - 8) return false;
-                        var ii = (y * W + x) * 4;
-                        var rr = baseBody.data[ii], gg = baseBody.data[ii + 1], bb = baseBody.data[ii + 2];
-                        return Math.max(rr, gg, bb) > 190 && Math.abs(rr - bb) < 32;
-                    };
-                    floodLeg(
-                        function (x, y) { return y >= bnd.maxY - 6 && x <= bodyCx + 2 && x >= bodyCx - 12; },
-                        function (x, y) { return x <= bodyCx + 2 && !(y <= hipY + 10 && x < bodyCx - 10) && !isFdkBlade(x, y); },
-                        1
-                    );
-                    floodLeg(
-                        function (x, y) { return y >= hipY + 3 && y <= bnd.maxY - 11 && x >= bodyCx + 3 && x <= bodyCx + 9 && !isFdkBlade(x, y); },
-                        function (x, y) { return x >= bodyCx + 3 && x <= bodyCx + 10 && !isFdkBlade(x, y); },
-                        2
-                    );
-                }
-
-                var extractLeg = function (maskVal) {
-                    var rows = [];
-                    var minLy = bnd.maxY, maxLy = hipY, pxTotal = 0;
-                    for (var y = hipY; y <= bnd.maxY; y++) {
-                        var sumX = 0, cnt = 0, rawPx = [];
-                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
-                            var idx = y * W + x;
-                            if (legMask[idx] !== maskVal) continue;
-                            var a = baseBody.data[idx * 4 + 3];
-                            if (a <= 20) continue;
-                            sumX += x; cnt++; pxTotal++;
-                            rawPx.push({ x: x, r: baseBody.data[idx * 4], g: baseBody.data[idx * 4 + 1], b: baseBody.data[idx * 4 + 2], a: a });
-                        }
-                        if (cnt > 0) {
-                            if (y < minLy) minLy = y;
-                            if (y > maxLy) maxLy = y;
-                            var rowCx = sumX / cnt;
-                            var px = [];
-                            for (var k = 0; k < rawPx.length; k++) {
-                                px.push({ dv: rawPx[k].x - rowCx, r: rawPx[k].r, g: rawPx[k].g, b: rawPx[k].b, a: rawPx[k].a });
-                            }
-                            rows.push({ y: y, px: px });
-                        }
-                    }
-                    var spanY = Math.max(8, maxLy - minLy);
-                    var outRows = [];
-                    for (var ri = 0; ri < rows.length; ri++) {
-                        outRows.push({ u: (rows[ri].y - minLy) / spanY, px: rows[ri].px });
-                    }
-                    return { pxTotal: pxTotal, hipY: minLy, rows: outRows };
-                };
-
-                var leftLeg = extractLeg(1);
-                var rightLeg = extractLeg(2);
-                if (rightLeg.pxTotal < 65 && leftLeg.pxTotal >= 65) rightLeg = leftLeg;
-                else if (leftLeg.pxTotal < 65 && rightLeg.pxTotal >= 65) leftLeg = rightLeg;
-                if (!leftLeg.rows.length || !rightLeg.rows.length) return null;
-
-                var sampleRow = function (leg, u) {
-                    var uc = Math.max(0, Math.min(1, u));
-                    var best = leg.rows[0], bestD = Math.abs(leg.rows[0].u - uc);
-                    for (var i = 1; i < leg.rows.length; i++) {
-                        var dd = Math.abs(leg.rows[i].u - uc);
-                        if (dd < bestD) { bestD = dd; best = leg.rows[i]; }
-                    }
-                    return best.px;
-                };
-
-                var dirVec = isSw
-                    ? { x: -0.94, y: 0.34, hipOffL: -3.6, hipOffR: 3.6, stride: 9.8 }
-                    : (sfx === '2'
-                        ? { x: -0.88, y: -0.32, hipOffL: -3.8, hipOffR: 3.8, stride: 7.4 }
-                        : (sfx === 'F'
-                            ? { x: 0.08, y: -0.58, hipOffL: -4.0, hipOffR: 4.0, stride: 8.2 }
-                            : { x: 0.88, y: -0.32, hipOffL: -3.6, hipOffR: 3.6, stride: 8.6 }));
-
-                var baseFootY = bnd.maxY - 1;
-                var states = [
-                    { lAdv:  1.0,  lLift: 0.0,  rAdv: -1.0,  rLift: 0.14, lFront: true,  bobY:  0, lean: 1.4, wpnX: -1, wpnY:  0, capeExt: 2.0 },
-                    { lAdv: -0.10, lLift: 0.0,  rAdv:  0.16, rLift: 0.94, lFront: false, bobY: -1, lean: 0.9, wpnX:  0, wpnY: -1, capeExt: 0.8 },
-                    { lAdv: -1.0,  lLift: 0.14, rAdv:  1.0,  rLift: 0.0,  lFront: false, bobY:  0, lean: 1.4, wpnX:  1, wpnY:  0, capeExt: 1.6 },
-                    { lAdv:  0.16, lLift: 0.94, rAdv: -0.10, rLift: 0.0,  lFront: true,  bobY: -1, lean: 0.9, wpnX:  0, wpnY: -1, capeExt: 0.6 }
-                ];
-
-                var putP = function (buf, x, y, r, g, b, a) {
-                    var ix = Math.round(x), iy = Math.round(y);
-                    if (ix < 0 || ix >= W || iy < 0 || iy >= H || a <= 0) return;
-                    var idx = (iy * W + ix) * 4;
-                    if (a >= 254) { buf[idx] = r; buf[idx + 1] = g; buf[idx + 2] = b; buf[idx + 3] = 255; return; }
-                    var sa = a / 255, da = buf[idx + 3] / 255, oa = sa + da * (1 - sa);
-                    if (oa <= 0) return;
-                    buf[idx] = Math.round((r * sa + buf[idx] * da * (1 - sa)) / oa);
-                    buf[idx + 1] = Math.round((g * sa + buf[idx + 1] * da * (1 - sa)) / oa);
-                    buf[idx + 2] = Math.round((b * sa + buf[idx + 2] * da * (1 - sa)) / oa);
-                    buf[idx + 3] = Math.round(oa * 255);
-                };
-
-                var walkCenterX = isSw ? (bodyCx - 0.5) : bodyCx;
-                var ctxW = this._probeCanvas.getContext('2d');
-                var walkFrames = [], walkWpnFrames = [];
-
-                for (var fi = 0; fi < 4; fi++) {
-                    var st = states[fi];
-                    var bImg = ctxW.createImageData(W, H);
-                    var bOut = bImg.data;
-
-                    var drawOneLeg = function (leg, hipOffX, adv, lift, shade) {
-                        var hx = walkCenterX + hipOffX + st.lean * dirVec.x * 0.4;
-                        var hy = leg.hipY + st.bobY;
-                        var fx = walkCenterX + hipOffX * 0.45 + adv * dirVec.stride * dirVec.x + (lift * 1.1 * dirVec.x);
-                        var fy = Math.min(bnd.maxY, baseFootY + adv * dirVec.stride * 0.30 * dirVec.y - lift * 5.2);
-                        var mx = (hx + fx) * 0.5, my = (hy + fy) * 0.5;
-                        var kx = mx + (lift * 3.8 + (adv > 0 ? 1.4 : 0.4)) * dirVec.x;
-                        var ky = my - lift * 2.2 - 0.5;
-
-                        var steps = 46;
-                        for (var s = 0; s <= steps; s++) {
-                            var u = s / steps, px, py;
-                            if (u < 0.48) {
-                                var t1 = u / 0.48;
-                                px = hx + (kx - hx) * t1; py = hy + (ky - hy) * t1;
-                            } else {
-                                var t2 = (u - 0.48) / 0.52;
-                                px = kx + (fx - kx) * t2; py = ky + (fy - ky) * t2;
-                            }
-                            var rowPx = sampleRow(leg, u);
-                            for (var rpi = 0; rpi < rowPx.length; rpi++) {
-                                var rp = rowPx[rpi];
-                                var pr = Math.round(rp.r * shade), pg = Math.round(rp.g * shade), pb = Math.round(rp.b * shade);
-                                putP(bOut, px + rp.dv, py, pr, pg, pb, rp.a);
-                                putP(bOut, px + rp.dv, py + 0.5, pr, pg, pb, Math.round(rp.a * 0.65));
-                            }
-                        }
-                    };
-
-                    if (st.lFront) {
-                        drawOneLeg(rightLeg, dirVec.hipOffR, st.rAdv, st.rLift, 0.80);
-                        drawOneLeg(leftLeg, dirVec.hipOffL, st.lAdv, st.lLift, 1.0);
-                    } else {
-                        drawOneLeg(leftLeg, dirVec.hipOffL, st.lAdv, st.lLift, 0.80);
-                        drawOneLeg(rightLeg, dirVec.hipOffR, st.rAdv, st.rLift, 1.0);
-                    }
-
-                    var leanX = st.lean * dirVec.x;
-                    for (var y = bnd.minY; y <= bnd.maxY; y++) {
-                        for (var x = bnd.minX; x <= bnd.maxX; x++) {
-                            var idx = y * W + x;
-                            if (legMask[idx] !== 0) continue;
-                            var pi = idx * 4;
-                            var a = baseBody.data[pi + 3];
-                            if (a <= 20) continue;
-                            var dx = x + leanX, dy = y + st.bobY;
-                            if (y > hipY + 1 && Math.abs(x - bodyCx) <= 5) {
-                                if (y > hipY + 12) dy -= 1.5;
-                                dx += (st.lFront ? -0.6 : 0.6);
-                            }
-                            if (isSw && x > bodyCx + 9 && y >= hipY - 9 && y <= hipY + 3) {
-                                var cFrac = (x - (bodyCx + 9)) / Math.max(1, bnd.maxX - (bodyCx + 9));
-                                dx += st.capeExt * cFrac;
-                            }
-                            putP(bOut, dx, dy, baseBody.data[pi], baseBody.data[pi + 1], baseBody.data[pi + 2], a);
-                        }
-                    }
-
-                    var bCan = document.createElement('canvas'); bCan.width = W; bCan.height = H;
-                    bCan.getContext('2d').putImageData(bImg, 0, 0);
-                    var wk = 'dkv120_' + morphName + '_' + sfx + '_' + fi;
-                    if (this.textures.exists(wk)) this.textures.remove(wk);
-                    this.textures.addCanvas(wk, bCan);
-                    walkFrames.push(wk);
-
-                    if (baseWpn) {
-                        var wImg = ctxW.createImageData(W, H);
-                        var wOut = wImg.data;
-                        var wxShift = Math.round(leanX + st.wpnX);
-                        var wyShift = st.bobY + st.wpnY;
-                        for (var wy = 0; wy < H; wy++) {
-                            for (var wx = 0; wx < W; wx++) {
-                                var si = (wy * W + wx) * 4;
-                                var wa = baseWpn.data[si + 3];
-                                if (wa <= 4) continue;
-                                var wdx = wx + wxShift, wdy = wy + wyShift;
-                                if (wdx < 0 || wdx >= W || wdy < 0 || wdy >= H) continue;
-                                var wdi = (wdy * W + wdx) * 4;
-                                wOut[wdi] = baseWpn.data[si];
-                                wOut[wdi + 1] = baseWpn.data[si + 1];
-                                wOut[wdi + 2] = baseWpn.data[si + 2];
-                                wOut[wdi + 3] = wa;
-                            }
-                        }
-                        var wCan = document.createElement('canvas'); wCan.width = W; wCan.height = H;
-                        wCan.getContext('2d').putImageData(wImg, 0, 0);
-                        var gwk = 'dkv120_w_' + morphName + '_' + sfx + '_' + fi;
-                        if (this.textures.exists(gwk)) this.textures.remove(gwk);
-                        this.textures.addCanvas(gwk, wCan);
-                        walkWpnFrames.push(gwk);
-                    }
-                }
-
-                var baseMet = this.getTextureMetrics(baseBodyKey);
-                var pack = {
-                    frames: walkFrames,
-                    wpnFrames: walkWpnFrames,
-                    ox: baseMet ? (baseMet.footOriginX != null ? baseMet.footOriginX : baseMet.originX) : 0.5,
-                    oy: baseMet ? baseMet.originY : 0.85,
-                    visH: bnd.visH
-                };
-                this._dkSetCache.set(cacheKey, pack);
-                return pack;
-            },
-
             // v1.1.0 無行走幀怪物／變身通用邁步合成器（高崙沉重踏步擺臂 / 夏洛伯 8 連通蜘蛛腳交替爬行 / 雙足怪過中線跨步）
             getOrBuildMonsterWalk: function (cacheId, baseTexKey, kind) {
-                if (!this.textures || !this.textures.exists(baseTexKey)) return null;
+                if (!this.textures || !this.hasTex(baseTexKey)) return null;
                 if (!this._mobWalkCache) this._mobWalkCache = new Map();
                 var fullKey = cacheId + ':' + baseTexKey + ':' + kind;
                 if (this._mobWalkCache.has(fullKey)) return this._mobWalkCache.get(fullKey);
@@ -2419,14 +3460,18 @@
                 this._boundsCache = new Map();
                 this._baseAnchorCache = new Map();
                 this._walkSeqCache = new Map();
-                this._dkSetCache = new Map();
-                this._flameFrontCache = new Map();
                 this._mobWalkCache = new Map();
                 this._wpnAlignCache = new Map();
                 this._probeCanvas = null;
-                this.cameras.main.setBackgroundColor('#090f1d');
+                this.ingestBundleMetrics('rpg_boot_bundle');
+                this.ingestBundleMetrics('rpg_extra_bundle');
+                this.ingestBundleMetrics('rpg_zone_ti2f_bundle');
+                this.ingestBundleMetrics('rpg_companions_bundle');
+                this.ingestBundleMetrics('rpg_zone_boss_bundle');
+                var initBossBg = !!(mapData && mapData.isBossHall);
+                this.cameras.main.setBackgroundColor(initBossBg ? '#070a10' : '#090f1d');
 
-                // 建立 64x32 徑向漸層柔和半透明落地影貼圖（絕無硬邊框、絕無光環）
+                // 建立 64x32 徑向漸層柔和半透明落地影貼圖（絕無硬邊框）
                 if (!this.textures.exists('soft_ground_shadow')) {
                     var shCanvas = document.createElement('canvas');
                     shCanvas.width = 64;
@@ -2446,6 +3491,73 @@
                     shCtx.restore();
                     this.textures.addCanvas('soft_ground_shadow', shCanvas);
                 }
+                // v2.4.0 預生成 96x96 柔和放射白光斑（配合 ADD 混合＋動態著色當動態點光源與環境呼吸光）
+                if (!this.textures.exists('fx_soft_glow')) {
+                    var glCanvas = document.createElement('canvas');
+                    glCanvas.width = 96;
+                    glCanvas.height = 96;
+                    var glCtx = glCanvas.getContext('2d');
+                    var glGrad = glCtx.createRadialGradient(48, 48, 2, 48, 48, 46);
+                    glGrad.addColorStop(0, 'rgba(255,255,255,0.92)');
+                    glGrad.addColorStop(0.32, 'rgba(255,255,255,0.44)');
+                    glGrad.addColorStop(0.7, 'rgba(255,255,255,0.10)');
+                    glGrad.addColorStop(1, 'rgba(255,255,255,0)');
+                    glCtx.fillStyle = glGrad;
+                    glCtx.fillRect(0, 0, 96, 96);
+                    this.textures.addCanvas('fx_soft_glow', glCanvas);
+                }
+                // v2.4.0 預生成 512x512 螢幕柔光暗角疊圖
+                if (!this.textures.exists('fx_vignette_overlay')) {
+                    var vgCanvas = document.createElement('canvas');
+                    vgCanvas.width = 512;
+                    vgCanvas.height = 512;
+                    var vgCtx = vgCanvas.getContext('2d');
+                    var vgGrad = vgCtx.createRadialGradient(256, 256, 128, 256, 256, 360);
+                    vgGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                    vgGrad.addColorStop(0.62, 'rgba(0,0,0,0.16)');
+                    vgGrad.addColorStop(1, 'rgba(0,0,0,0.68)');
+                    vgCtx.fillStyle = vgGrad;
+                    vgCtx.fillRect(0, 0, 512, 512);
+                    this.textures.addCanvas('fx_vignette_overlay', vgCanvas);
+                }
+                // v2.4.0 預生成 128x64 2:1 斜角 BOSS 威壓符文光環
+                if (!this.textures.exists('fx_boss_aura_ring')) {
+                    var auCanvas = document.createElement('canvas');
+                    auCanvas.width = 128;
+                    auCanvas.height = 64;
+                    var auCtx = auCanvas.getContext('2d');
+                    auCtx.save();
+                    auCtx.translate(64, 32);
+                    auCtx.scale(1, 0.5);
+                    var auGlow = auCtx.createRadialGradient(0, 0, 14, 0, 0, 58);
+                    auGlow.addColorStop(0, 'rgba(255,255,255,0.04)');
+                    auGlow.addColorStop(0.68, 'rgba(255,255,255,0.34)');
+                    auGlow.addColorStop(0.84, 'rgba(255,255,255,0.55)');
+                    auGlow.addColorStop(1, 'rgba(255,255,255,0)');
+                    auCtx.fillStyle = auGlow;
+                    auCtx.beginPath();
+                    auCtx.arc(0, 0, 58, 0, Math.PI * 2);
+                    auCtx.fill();
+                    auCtx.strokeStyle = 'rgba(255,255,255,0.82)';
+                    auCtx.lineWidth = 2.2;
+                    auCtx.beginPath();
+                    auCtx.arc(0, 0, 48, 0, Math.PI * 2);
+                    auCtx.stroke();
+                    auCtx.strokeStyle = 'rgba(255,255,255,0.52)';
+                    auCtx.lineWidth = 1.4;
+                    auCtx.beginPath();
+                    auCtx.arc(0, 0, 36, 0, Math.PI * 2);
+                    auCtx.stroke();
+                    for (var rk = 0; rk < 8; rk++) {
+                        var rang = rk * (Math.PI / 4);
+                        auCtx.beginPath();
+                        auCtx.moveTo(Math.cos(rang) * 36, Math.sin(rang) * 36);
+                        auCtx.lineTo(Math.cos(rang) * 48, Math.sin(rang) * 48);
+                        auCtx.stroke();
+                    }
+                    auCtx.restore();
+                    this.textures.addCanvas('fx_boss_aura_ring', auCanvas);
+                }
 
                 this.groundImgClassic = null;
                 this.groundImgHd = null;
@@ -2453,24 +3565,55 @@
                 this.propInstances = [];
                 this.propObjs = [];
                 this.spriteFxList = [];
+                this.arenaLightSprites = [];
+                this.arenaEnvParticles = [];
+                this.physicsSparks = [];
+                this.dynamicLights = [];
+                this.groundDecals = [];
+                this._skyFlashTtl = 0;
+                this._nextSkyFlashAt = 4.2;
+                this._nextArcAt = 2.4;
+                for (var epi = 0; epi < 48; epi++) {
+                    this.arenaEnvParticles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, color: 0xffffff, phase: epi * 0.7 });
+                }
 
                 this.bakeGroundLayers();
                 this.buildProps();
 
+                this.groundDecalGfx = this.add.graphics().setDepth(-50000);
+                this.atmosphereGfx = this.add.graphics().setDepth(490000);
                 this.overlayGfx = this.add.graphics().setDepth(500000);
                 this.vfxGfx = this.add.graphics().setDepth(505000);
                 this.debugGfx = this.add.graphics().setDepth(510000);
+                this.vignetteImg = this.add.image(this.scale.width * 0.5, this.scale.height * 0.5, 'fx_vignette_overlay')
+                    .setScrollFactor(0)
+                    .setDepth(495000)
+                    .setDisplaySize(this.scale.width * 1.05, this.scale.height * 1.05)
+                    .setAlpha(0.72)
+                    .setVisible(false);
+                this.skyFlashRect = this.add.rectangle(this.scale.width * 0.5, this.scale.height * 0.5, this.scale.width + 60, this.scale.height + 60, 0xbae6fd, 0)
+                    .setScrollFactor(0)
+                    .setBlendMode(PhaserLib.BlendModes.ADD)
+                    .setDepth(496000);
+                this.rebuildArenaAtmosphereLights();
                 this.clickMarker = null;
                 this.activeVfx = [];
 
                 this.playerShadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(0.62, 0.54);
                 var initClsKey = 'cls_' + ui.appearance.avatar + '_' + ui.appearance.wpnKey + '_idle_4';
-                var initMorphKey = ui.appearance.morph ? ('mrp_' + ui.appearance.morph + '_SW_idle_0') : null;
-                var initTex = (ui.quality === 'hd' && !ui.appearance.morph && this.textures.exists('hd_actor_royal')) ? 'hd_actor_royal'
-                    : (initMorphKey && this.textures.exists(initMorphKey) ? initMorphKey
-                        : (this.textures.exists(initClsKey) ? initClsKey : '__DEFAULT'));
-                this.playerSprite = this.add.image(0, 0, initTex);
-                this.playerWeaponSprite = this.add.image(0, 0, initTex || '__DEFAULT')
+                var initMorphKey = null;
+                if (ui.appearance.morph) {
+                    var initFDef = AUTHENTIC_DK_8DIR_MORPHS[ui.appearance.morph];
+                    if (initFDef) {
+                        initMorphKey = initFDef.prefix + '_d' + (engine.player.dir8 != null ? engine.player.dir8 : 4) + '_idle_0';
+                    } else {
+                        initMorphKey = 'mrp_' + ui.appearance.morph + '_SW_idle_0';
+                    }
+                }
+                var initTex = (initMorphKey && this.hasTex(initMorphKey)) ? initMorphKey
+                    : (this.hasTex(initClsKey) ? initClsKey : '__DEFAULT');
+                this.playerSprite = this.createSprite(0, 0, initTex);
+                this.playerWeaponSprite = this.createSprite(0, 0, initTex || '__DEFAULT')
                     .setBlendMode(PhaserLib.BlendModes.ADD)
                     .setVisible(false);
                 this.playerLabel = this.add.text(0, 0, ui.appearance.morph ? ('🔥 ' + ui.appearance.morph) : ('👑 ' + ui.appearance.avatar), {
@@ -2481,17 +3624,20 @@
                 }).setOrigin(0.5, 1);
 
                 this.mobVisuals = new Map();
+                this.companionVisuals = new Map();
                 this.targetArrow = this.add.triangle(0, 0, -7, -11, 7, -11, 0, 0, 0xef4444)
                     .setStrokeStyle(1.5, 0xfef08a, 1)
                     .setDepth(485000)
                     .setVisible(false);
                 this.rebuildMobVisuals();
+                this.rebuildCompanionVisuals();
                 this.applyQualityVisuals(ui.quality);
 
                 this.syncPlayerVisual(0, 1);
+                this.syncCompanionVisuals(0, 0, 1);
                 var pPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
-                this.cameras.main.centerOn(pPos.x, pPos.y);
                 this.cameras.main.setZoom(ui.zoom);
+                this.centerCameraSafely(pPos.x, pPos.y);
                 syncHud();
                 renderMinimap();
 
@@ -2507,10 +3653,13 @@
                     THREE: PhaserLib.Input.Keyboard.KeyCodes.THREE, FOUR: PhaserLib.Input.Keyboard.KeyCodes.FOUR,
                     FIVE: PhaserLib.Input.Keyboard.KeyCodes.FIVE, SIX: PhaserLib.Input.Keyboard.KeyCodes.SIX,
                     SEVEN: PhaserLib.Input.Keyboard.KeyCodes.SEVEN, EIGHT: PhaserLib.Input.Keyboard.KeyCodes.EIGHT,
+                    NINE: PhaserLib.Input.Keyboard.KeyCodes.NINE, ZERO: PhaserLib.Input.Keyboard.KeyCodes.ZERO,
                     NUM1: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_ONE, NUM2: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_TWO,
                     NUM3: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_THREE, NUM4: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_FOUR,
                     NUM5: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_FIVE, NUM6: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_SIX,
-                    NUM7: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_SEVEN, NUM8: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_EIGHT
+                    NUM7: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_SEVEN, NUM8: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_EIGHT,
+                    NUM9: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_NINE, NUM0: PhaserLib.Input.Keyboard.KeyCodes.NUMPAD_ZERO,
+                    H: PhaserLib.Input.Keyboard.KeyCodes.H
                 });
                 this.input.keyboard.addCapture([PhaserLib.Input.Keyboard.KeyCodes.TAB, PhaserLib.Input.Keyboard.KeyCodes.SPACE]);
 
@@ -2583,6 +3732,19 @@
                     ui.lastKbVecKey = '0,0';
                 };
                 window.addEventListener('blur', this._onWindowBlur);
+                this._onWindowKeyDown = function (ev) {
+                    if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+                    if (isTypingElement(document.activeElement)) return;
+                    var k = ev.key;
+                    if (k >= '1' && k <= '9') {
+                        triggerHotbarSlot(Number(k));
+                    } else if (k === '0') {
+                        triggerHotbarSlot(10);
+                    } else if (k === 'h' || k === 'H') {
+                        triggerRecallHome();
+                    }
+                };
+                window.addEventListener('keydown', this._onWindowKeyDown);
 
                 this.input.on('wheel', function (pointer, gameObjects, deltaX, deltaY) {
                     var next = ui.zoom + (deltaY > 0 ? -0.12 : 0.12);
@@ -2590,6 +3752,16 @@
                     self.cameras.main.setZoom(ui.zoom);
                     var btn = hudLayer.querySelector('#rpg-btn-reset-cam');
                     if (btn) btn.textContent = '鏡頭 ' + ui.zoom.toFixed(1) + 'x';
+                });
+                this.scale.on('resize', function (gameSize) {
+                    var sw = (gameSize && gameSize.width) || self.scale.width;
+                    var sh = (gameSize && gameSize.height) || self.scale.height;
+                    if (self.vignetteImg) {
+                        self.vignetteImg.setPosition(sw * 0.5, sh * 0.5).setDisplaySize(sw * 1.05, sh * 1.05);
+                    }
+                    if (self.skyFlashRect) {
+                        self.skyFlashRect.setPosition(sw * 0.5, sh * 0.5).setSize(sw + 60, sh + 60);
+                    }
                 });
 
                 ui.ready = true;
@@ -2602,58 +3774,156 @@
                         if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl);
                     }, 180);
                 }
-                setTimeout(function () {
+                if (shouldAutoOpenBossHall) {
+                    openBossHallModal();
+                }
+                this._postCreateTimer = setTimeout(function () {
+                    self._postCreateTimer = null;
                     if (self && self.scheduleDeferredAssets) self.scheduleDeferredAssets();
-                }, 60);
+                }, 16);
+            },
+
+            centerCameraSafely: function (tx, ty) {
+                var cam = this.cameras && this.cameras.main;
+                if (!cam) return;
+                var cx = tx;
+                var cy = ty;
+                if (mapData && mapData.isBossHall && this.groundImgHd && this.groundImgHd.visible && mapData.backdrop && ui.quality === 'hd2d') {
+                    var img = this.groundImgHd;
+                    var dw = img.displayWidth || (img.width * (img.scaleX || 1));
+                    var dh = img.displayHeight || (img.height * (img.scaleY || 1));
+                    if (dw > 0 && dh > 0) {
+                        var zoom = Math.max(0.25, cam.zoom || 1);
+                        var halfW = (cam.width / zoom) * 0.5;
+                        var halfH = (cam.height / zoom) * 0.5;
+                        var inset = 36;
+                        var bdLeft = img.x - dw * 0.5 + inset;
+                        var bdRight = img.x + dw * 0.5 - inset;
+                        var bdTop = img.y - dh * 0.5 + inset;
+                        var bdBottom = img.y + dh * 0.5 - inset;
+
+                        if (bdRight - bdLeft <= halfW * 2) {
+                            cx = img.x;
+                        } else {
+                            cx = Math.max(bdLeft + halfW, Math.min(bdRight - halfW, tx));
+                        }
+                        var maxDx = halfW * 0.78;
+                        if (Math.abs(cx - tx) > maxDx) {
+                            cx = tx + (cx > tx ? maxDx : -maxDx);
+                        }
+
+                        if (bdBottom - bdTop <= halfH * 2) {
+                            cy = img.y;
+                        } else {
+                            cy = Math.max(bdTop + halfH, Math.min(bdBottom - halfH, ty));
+                        }
+                        var maxDy = halfH * 0.78;
+                        if (Math.abs(cy - ty) > maxDy) {
+                            cy = ty + (cy > ty ? maxDy : -maxDy);
+                        }
+                    }
+                }
+                cam.centerOn(cx, cy);
             },
 
             scheduleDeferredAssets: function () {
                 if (!this.load || !ui.ready) return;
                 var added = 0;
+                added += this.queueCompanionAssets(engine.state.companions, { criticalOnly: false });
+                if (!this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
+                    this.load.atlas('rpg_extra_bundle', BUNDLES.extraPng, BUNDLES.extraJson);
+                    this._extraBundleQueued = true;
+                    added += 2;
+                }
+                if (!this._dungeonTilesQueued) {
+                    this._dungeonTilesQueued = true;
+                    if (!this.textures.exists('hd_tile_dungeon_floor')) { this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_dungeon_pillar')) { this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp'); added++; }
+                }
+                if (!this._outskirtsTilesQueued) {
+                    this._outskirtsTilesQueued = true;
+                    if (!this.textures.exists('hd_tile_grass')) { this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_tile_cobble')) { this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_tree')) { this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_pillar')) { this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp'); added++; }
+                }
                 added += this.queueAppearanceAssets(ui.appearance, { criticalOnly: false });
                 added += this.queueMapMonsters(mapData, { criticalOnly: false });
+                if (BUNDLES.arenaBackdrops) {
+                    var abKeys = ['blackelder', 'baphomet', 'dk'];
+                    for (var abi = 0; abi < abKeys.length; abi++) {
+                        var abk = abKeys[abi];
+                        var texKey = 'arena_bg_' + abk;
+                        if (BUNDLES.arenaBackdrops[abk] && (!this._arenaBackdropQueued || !this._arenaBackdropQueued.has(texKey)) && !this.textures.exists(texKey)) {
+                            if (!this._arenaBackdropQueued) this._arenaBackdropQueued = new Set();
+                            this.load.image(texKey, BUNDLES.arenaBackdrops[abk]);
+                            this._arenaBackdropQueued.add(texKey);
+                            added++;
+                        }
+                    }
+                }
                 added += this.queueSpellFxAssets();
-                if (ui.quality === 'hd') added += this.queueHdActorAssets();
                 if (added > 0) this._kickLoader();
             },
 
             rebuildMapScene: function () {
-                this.queueMapMonsters(mapData, { criticalOnly: true });
-                this._kickLoader();
-                var selfScene = this;
-                setTimeout(function () {
-                    if (selfScene && selfScene.queueMapMonsters) {
-                        var added = selfScene.queueMapMonsters(mapData, { criticalOnly: false });
-                        if (added > 0) selfScene._kickLoader();
+                if (mapData.theme === 'dungeon') {
+                    if (!this._dungeonTilesQueued) {
+                        this._dungeonTilesQueued = true;
+                        if (!this.textures.exists('hd_tile_dungeon_floor')) this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp');
+                        if (!this.textures.exists('hd_prop_dungeon_pillar')) this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
                     }
-                }, 80);
+                } else if (!this._outskirtsTilesQueued) {
+                    this._outskirtsTilesQueued = true;
+                    if (!this.textures.exists('hd_tile_grass')) this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
+                    if (!this.textures.exists('hd_tile_cobble')) this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
+                    if (!this.textures.exists('hd_prop_tree')) this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp');
+                    if (!this.textures.exists('hd_prop_pillar')) this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp');
+                }
+                this._arenaHdBakedSceneId = null;
+                var added = this.queueMapMonsters(mapData, { criticalOnly: false });
+                if (mapData.isBossHall) added += this.queueBossHallBackdrop(mapData);
+                if (added > 0 || (this.load && this.load.list && this.load.list.size > 0)) this._kickLoader();
                 this.bakeGroundLayers();
                 this.buildProps();
                 this.rebuildMobVisuals();
+                this.rebuildCompanionVisuals();
+                if (this.rebuildArenaAtmosphereLights) this.rebuildArenaAtmosphereLights();
                 this.applyQualityVisuals(ui.quality);
                 this.activeVfx = [];
+                this.physicsSparks = [];
+                if (this.clearDynamicLights) this.clearDynamicLights();
+                this.groundDecals = [];
+                if (this.groundDecalGfx) this.groundDecalGfx.clear();
+                if (this.atmosphereGfx) this.atmosphereGfx.clear();
+                if (this.arenaEnvParticles) {
+                    for (var epi2 = 0; epi2 < this.arenaEnvParticles.length; epi2++) this.arenaEnvParticles[epi2].active = false;
+                }
                 this.clickMarker = null;
                 ui.prevGridU = null;
                 ui.prevGridV = null;
                 this.syncPlayerVisual(0, 1);
+                this.syncCompanionVisuals(0, 0, 1);
                 var pPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
-                this.cameras.main.centerOn(pPos.x, pPos.y);
+                this.centerCameraSafely(pPos.x, pPos.y);
             },
 
-            bakeGroundLayers: function () {
+            bakeClassicGroundLayer: function () {
                 if (this.groundImgClassic) { this.groundImgClassic.destroy(); this.groundImgClassic = null; }
-                if (this.groundImgHd) { this.groundImgHd.destroy(); this.groundImgHd = null; }
-
                 var mapPxW = Math.ceil((mapData.width + mapData.height) * (W / 2) + W);
                 var mapPxH = Math.ceil((mapData.width + mapData.height) * (H / 2) + H);
                 var padX = mapData.height * (W / 2) + W / 2;
                 var padY = H / 2;
                 var G = maps.GROUND;
                 var isDungeon = mapData.theme === 'dungeon';
+                var aTheme = mapData.isBossHall ? (mapData.arenaTheme || '') : '';
 
-                // 1. Classic baked ground
                 var keyC = 'iso_ground_classic_' + mapData.sceneId;
+                if (this._lastClassicGroundKey && this._lastClassicGroundKey !== keyC && this.textures.exists(this._lastClassicGroundKey)) {
+                    this.textures.remove(this._lastClassicGroundKey);
+                }
                 if (this.textures.exists(keyC)) this.textures.remove(keyC);
+                this._lastClassicGroundKey = keyC;
                 var cTex = this.textures.createCanvas(keyC, mapPxW, mapPxH);
                 var ctx = cTex.getContext();
                 for (var u = 0; u < mapData.width; u++) {
@@ -2663,10 +3933,31 @@
                         var checker = (u + v) % 2 === 0;
                         var fill = isDungeon ? (checker ? '#2d2926' : '#26221f') : (checker ? '#1e3a28' : '#1a3323');
                         var stroke = isDungeon ? 'rgba(92,83,74,0.42)' : 'rgba(38,75,51,0.45)';
-                        if (gt === G.ROAD) { fill = isDungeon ? (checker ? '#443e37' : '#3d3730') : (checker ? '#57534e' : '#4e4a46'); stroke = 'rgba(107,101,95,0.45)'; }
-                        else if (gt === G.SAFE) { fill = isDungeon ? (checker ? '#3b3328' : '#332b22') : (checker ? '#2d4a3e' : '#264136'); stroke = 'rgba(217,119,6,0.55)'; }
-                        else if (gt === G.WATER) { fill = checker ? '#0c4a6e' : '#0a3f5e'; stroke = 'rgba(2,132,199,0.5)'; }
-                        else if (gt === G.STONE) { fill = isDungeon ? (checker ? '#2f2b27' : '#292522') : (checker ? '#334155' : '#293548'); stroke = isDungeon ? 'rgba(92,83,74,0.45)' : 'rgba(71,85,105,0.5)'; }
+                        if (aTheme === 'thunder_spire') {
+                            if (gt === G.WATER) { fill = checker ? '#060d1c' : '#081226'; stroke = 'rgba(56,189,248,0.08)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#192f4a' : '#15273f'; stroke = 'rgba(56,189,248,0.34)'; }
+                            else if (gt === G.ROAD) { fill = checker ? '#364a63' : '#2e4057'; stroke = 'rgba(125,211,252,0.32)'; }
+                            else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
+                            else { fill = checker ? '#243447' : '#1f2d3e'; stroke = 'rgba(100,116,139,0.40)'; }
+                        } else if (aTheme === 'blood_forge') {
+                            if (gt === G.WATER) { fill = checker ? '#7f1d1d' : '#9a3412'; stroke = 'rgba(251,146,60,0.42)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#451217' : '#380e12'; stroke = 'rgba(248,113,113,0.42)'; }
+                            else if (gt === G.ROAD) { fill = checker ? '#443630' : '#3b2e28'; stroke = 'rgba(249,115,22,0.34)'; }
+                            else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
+                            else { fill = checker ? '#26201f' : '#1f1a19'; stroke = 'rgba(120,113,108,0.38)'; }
+                        } else if (aTheme === 'undead_throne') {
+                            if (gt === G.WATER) { fill = '#071018'; stroke = 'rgba(45,212,191,0.12)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#18303b' : '#132630'; stroke = 'rgba(45,212,191,0.36)'; }
+                            else if (gt === G.ROAD) { fill = checker ? '#4c1922' : '#40141c'; stroke = 'rgba(251,191,36,0.32)'; }
+                            else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
+                            else { fill = checker ? '#25303d' : '#1f2834'; stroke = 'rgba(100,116,139,0.38)'; }
+                        } else {
+                            if (gt === G.ROAD) { fill = isDungeon ? (checker ? '#443e37' : '#3d3730') : (checker ? '#57534e' : '#4e4a46'); stroke = 'rgba(107,101,95,0.45)'; }
+                            else if (gt === G.SAFE) { fill = isDungeon ? (checker ? '#3b3328' : '#332b22') : (checker ? '#2d4a3e' : '#264136'); stroke = 'rgba(217,119,6,0.55)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#3a1219' : '#2b0d13'; stroke = 'rgba(239,68,68,0.42)'; }
+                            else if (gt === G.WATER) { fill = checker ? '#0c4a6e' : '#0a3f5e'; stroke = 'rgba(2,132,199,0.5)'; }
+                            else if (gt === G.STONE) { fill = isDungeon ? (checker ? '#2f2b27' : '#292522') : (checker ? '#334155' : '#293548'); stroke = isDungeon ? 'rgba(92,83,74,0.45)' : 'rgba(71,85,105,0.5)'; }
+                        }
                         ctx.beginPath();
                         ctx.moveTo(center.x, center.y - H / 2); ctx.lineTo(center.x + W / 2, center.y);
                         ctx.lineTo(center.x, center.y + H / 2); ctx.lineTo(center.x - W / 2, center.y);
@@ -2677,80 +3968,313 @@
                 }
                 cTex.refresh();
                 this.groundImgClassic = this.add.image(originX - padX, originY - padY, keyC).setOrigin(0, 0).setDepth(-100000);
+            },
 
-                // 2. HD baked ground（忠實原版高清化無縫草地／村道／海岸水面／地監扇形石板）
+            extractAtlasTilePattern: function (targetCtx, frameKey) {
+                var info = this.getTexFrameInfo(frameKey);
+                if (!info || !this.textures || !this.textures.exists(info.texKey)) return null;
+                var tex = this.textures.get(info.texKey);
+                var srcImg = tex && tex.getSourceImage ? tex.getSourceImage() : null;
+                if (!srcImg) return null;
+                if (!info.frameKey) return targetCtx.createPattern(srcImg, 'repeat');
+                var fr = tex.get(info.frameKey);
+                if (!fr || !fr.cutWidth || !fr.cutHeight) return null;
+                var tileC = document.createElement('canvas');
+                tileC.width = fr.cutWidth;
+                tileC.height = fr.cutHeight;
+                var tctx = tileC.getContext('2d');
+                tctx.drawImage(srcImg, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, fr.cutWidth, fr.cutHeight);
+                return targetCtx.createPattern(tileC, 'repeat');
+            },
+
+            bakeHdGroundLayer: function () {
+                if (this.groundImgHd) { this.groundImgHd.destroy(); this.groundImgHd = null; }
+                // v2.4.1 BOSS 討伐殿堂：整幅載入 1920x1080 真 2:1 斜角寫實暗黑大底圖，與 32x32 碰撞格 1:1 對位
+                if (mapData.isBossHall && mapData.backdrop && this.textures.exists(mapData.backdrop.key)) {
+                    var bd = mapData.backdrop;
+                    var anchorPos = iso.gridToWorld(bd.anchorU, bd.anchorV, originX, originY);
+                    this.groundImgHd = this.add.image(anchorPos.x, anchorPos.y, bd.key)
+                        .setOrigin(0.5, 0.5)
+                        .setScale(bd.scale || 0.86)
+                        .setDepth(-100000);
+                    this._arenaHdBakedSceneId = mapData.sceneId;
+                    return;
+                }
                 var hasHdGrass = this.textures.exists('hd_tile_grass');
                 var hasHdCobble = this.textures.exists('hd_tile_cobble');
                 var hasHdWater = this.textures.exists('hd_tile_water');
                 var hasHdDungeon = this.textures.exists('hd_tile_dungeon_floor');
-                if (hasHdGrass || hasHdCobble || hasHdDungeon) {
-                    var keyH = 'iso_ground_hd_' + mapData.sceneId;
-                    if (this.textures.exists(keyH)) this.textures.remove(keyH);
-                    var hTex = this.textures.createCanvas(keyH, mapPxW, mapPxH);
-                    var hctx = hTex.getContext();
-                    var patGrass = hasHdGrass ? hctx.createPattern(this.textures.get('hd_tile_grass').getSourceImage(), 'repeat') : null;
-                    var patCobble = hasHdCobble ? hctx.createPattern(this.textures.get('hd_tile_cobble').getSourceImage(), 'repeat') : null;
-                    var patWater = hasHdWater ? hctx.createPattern(this.textures.get('hd_tile_water').getSourceImage(), 'repeat') : null;
-                    var patDungeon = hasHdDungeon ? hctx.createPattern(this.textures.get('hd_tile_dungeon_floor').getSourceImage(), 'repeat') : null;
+                if (!hasHdGrass && !hasHdCobble && !hasHdDungeon) return;
 
-                    for (var hu = 0; hu < mapData.width; hu++) {
-                        for (var hv = 0; hv < mapData.height; hv++) {
-                            var hc = iso.gridToWorld(hu + 0.5, hv + 0.5, padX, padY);
-                            var hgt = mapData.getGround(hu, hv);
-                            hctx.beginPath();
-                            hctx.moveTo(hc.x, hc.y - H / 2); hctx.lineTo(hc.x + W / 2, hc.y);
-                            hctx.lineTo(hc.x, hc.y + H / 2); hctx.lineTo(hc.x - W / 2, hc.y);
-                            hctx.closePath();
+                var mapPxW = Math.ceil((mapData.width + mapData.height) * (W / 2) + W);
+                var mapPxH = Math.ceil((mapData.width + mapData.height) * (H / 2) + H);
+                var padX = mapData.height * (W / 2) + W / 2;
+                var padY = H / 2;
+                var G = maps.GROUND;
+                var isDungeon = mapData.theme === 'dungeon';
+                var atmos = (mapData.isBossHall && mapData.atmosphere) ? mapData.atmosphere : null;
 
+                var keyH = 'iso_ground_hd_' + mapData.sceneId;
+                if (this._lastHdGroundKey && this._lastHdGroundKey !== keyH && this.textures.exists(this._lastHdGroundKey)) {
+                    this.textures.remove(this._lastHdGroundKey);
+                }
+                if (this.textures.exists(keyH)) this.textures.remove(keyH);
+                this._lastHdGroundKey = keyH;
+                var hTex = this.textures.createCanvas(keyH, mapPxW, mapPxH);
+                var hctx = hTex.getContext();
+                var patGrass = hasHdGrass ? hctx.createPattern(this.textures.get('hd_tile_grass').getSourceImage(), 'repeat') : null;
+                var patCobble = hasHdCobble ? hctx.createPattern(this.textures.get('hd_tile_cobble').getSourceImage(), 'repeat') : null;
+                var patWater = hasHdWater ? hctx.createPattern(this.textures.get('hd_tile_water').getSourceImage(), 'repeat') : null;
+                var patDungeon = hasHdDungeon ? hctx.createPattern(this.textures.get('hd_tile_dungeon_floor').getSourceImage(), 'repeat') : null;
+                var patArenaFloor = (atmos && atmos.floorTexKey) ? this.extractAtlasTilePattern(hctx, atmos.floorTexKey) : null;
+                var patArenaAltar = (atmos && atmos.altarTexKey) ? this.extractAtlasTilePattern(hctx, atmos.altarTexKey) : null;
+                var arenaReady = !!(atmos && (patArenaFloor || patArenaAltar));
+
+                // 若為熔岩主題，先整片鋪設連續無縫流動熔岩海於底層，避免單格菱形重複棋盤感
+                if (atmos && atmos.hazardKind === 'lava') {
+                    var bgLava = hctx.createLinearGradient(0, 0, mapPxW, mapPxH);
+                    bgLava.addColorStop(0, '#1e0504');
+                    bgLava.addColorStop(0.5, '#3b0b07');
+                    bgLava.addColorStop(1, '#180403');
+                    hctx.fillStyle = bgLava;
+                    hctx.fillRect(0, 0, mapPxW, mapPxH);
+                    for (var lv = 0; lv < 22; lv++) {
+                        var ly = (lv + 0.5) * (mapPxH / 22);
+                        var lx0 = ((lv * 173) % mapPxW) * 0.25;
+                        hctx.save();
+                        hctx.strokeStyle = (lv % 3 === 0) ? 'rgba(249, 115, 22, 0.34)' : 'rgba(185, 28, 28, 0.38)';
+                        hctx.lineWidth = (lv % 3 === 0) ? 16 : 28;
+                        hctx.lineCap = 'round';
+                        hctx.beginPath();
+                        hctx.moveTo(lx0 - 120, ly + 85);
+                        hctx.bezierCurveTo(mapPxW * 0.32, ly - 55, mapPxW * 0.68, ly + 65, mapPxW + 120, ly - 75);
+                        hctx.stroke();
+                        if (lv % 2 === 0) {
+                            hctx.strokeStyle = 'rgba(253, 186, 116, 0.26)';
+                            hctx.lineWidth = 4;
+                            hctx.stroke();
+                        }
+                        hctx.restore();
+                    }
+                    // 隨機散佈冷卻黑曜浮岩斑塊增加寫實層次
+                    for (var rk = 0; rk < 45; rk++) {
+                        var rx = ((rk * 397 + 91) % (mapPxW - 80)) + 40;
+                        var ry = ((rk * 263 + 53) % (mapPxH - 60)) + 30;
+                        hctx.fillStyle = 'rgba(16, 8, 8, 0.58)';
+                        hctx.beginPath();
+                        hctx.ellipse(rx, ry, 24 + (rk % 4) * 9, 12 + (rk % 3) * 4, (rk % 5) * 0.3, 0, Math.PI * 2);
+                        hctx.fill();
+                    }
+                }
+
+                for (var hu = 0; hu < mapData.width; hu++) {
+                    for (var hv = 0; hv < mapData.height; hv++) {
+                        var hc = iso.gridToWorld(hu + 0.5, hv + 0.5, padX, padY);
+                        var hgt = mapData.getGround(hu, hv);
+                        hctx.beginPath();
+                        hctx.moveTo(hc.x, hc.y - H / 2); hctx.lineTo(hc.x + W / 2, hc.y);
+                        hctx.lineTo(hc.x, hc.y + H / 2); hctx.lineTo(hc.x - W / 2, hc.y);
+                        hctx.closePath();
+
+                        if (atmos) {
                             if (hgt === G.WATER) {
-                                hctx.fillStyle = patWater || ((hu + hv) % 2 === 0 ? '#0c4a6e' : '#083a57');
-                                hctx.fill();
-                                if (isDungeon) {
-                                    hctx.fillStyle = 'rgba(4,12,24,0.42)';
+                                if (atmos.hazardKind !== 'lava') {
+                                    // 深淵雷雲海／冥界幽暗虛空（低亮度深邃底色＋柔和冷霧）
+                                    var abVar = ((hu * 5 + hv * 11) % 7) / 7;
+                                    var isVoid = atmos.hazardKind === 'void';
+                                    hctx.fillStyle = isVoid ? (abVar > 0.6 ? '#060c13' : '#04080e') : (abVar > 0.6 ? '#071122' : '#050c19');
                                     hctx.fill();
+                                    if ((hu + hv) % 3 === 0) {
+                                        hctx.fillStyle = isVoid ? 'rgba(20, 83, 95, 0.08)' : 'rgba(30,58,138,0.14)';
+                                        hctx.fill();
+                                    }
                                 }
-                                hctx.strokeStyle = 'rgba(14,116,144,0.22)';
-                                hctx.lineWidth = 1;
-                                hctx.stroke();
-                            } else if (isDungeon) {
-                                hctx.fillStyle = patDungeon || '#3b352f';
+                                // 若北側或西側相鄰可走石台，繪製 2:1 斷崖石壁厚度邊緣（強化懸空/熔岩岸立體感）
+                                var walkN = hv > 0 && mapData.isWalkable(hu, hv - 1);
+                                var walkW = hu > 0 && mapData.isWalkable(hu - 1, hv);
+                                if (walkN || walkW) {
+                                    hctx.save();
+                                    hctx.fillStyle = atmos.hazardKind === 'lava' ? 'rgba(22,10,8,0.94)' : 'rgba(16,24,40,0.92)';
+                                    if (walkN) {
+                                        hctx.beginPath();
+                                        hctx.moveTo(hc.x - W / 2, hc.y);
+                                        hctx.lineTo(hc.x, hc.y - H / 2);
+                                        hctx.lineTo(hc.x, hc.y - H / 2 + 11);
+                                        hctx.lineTo(hc.x - W / 2, hc.y + 11);
+                                        hctx.closePath();
+                                        hctx.fill();
+                                    }
+                                    if (walkW) {
+                                        hctx.beginPath();
+                                        hctx.moveTo(hc.x, hc.y - H / 2);
+                                        hctx.lineTo(hc.x + W / 2, hc.y);
+                                        hctx.lineTo(hc.x + W / 2, hc.y + 11);
+                                        hctx.lineTo(hc.x, hc.y - H / 2 + 11);
+                                        hctx.closePath();
+                                        hctx.fill();
+                                    }
+                                    if (atmos.hazardKind === 'lava') {
+                                        hctx.strokeStyle = 'rgba(249,115,22,0.52)';
+                                        hctx.lineWidth = 1.5;
+                                        hctx.beginPath();
+                                        if (walkN) { hctx.moveTo(hc.x - W / 2, hc.y + 11); hctx.lineTo(hc.x, hc.y - H / 2 + 11); }
+                                        if (walkW) { hctx.moveTo(hc.x, hc.y - H / 2 + 11); hctx.lineTo(hc.x + W / 2, hc.y + 11); }
+                                        hctx.stroke();
+                                    }
+                                    hctx.restore();
+                                }
+                            } else {
+                                var isWalk = mapData.isWalkable(hu, hv) || mapData.getProp(hu, hv) === maps.PROP.PILLAR;
+                                var useAltarPat = (hgt === G.ALTAR) && patArenaAltar;
+                                hctx.fillStyle = useAltarPat ? patArenaAltar : (patArenaFloor || patDungeon || '#2d2825');
                                 hctx.fill();
-                                if (hgt === G.SAFE) {
-                                    hctx.fillStyle = 'rgba(217,119,6,0.16)';
+                                if (!isWalk) {
+                                    hctx.fillStyle = 'rgba(4,7,14,0.68)';
                                     hctx.fill();
-                                    hctx.strokeStyle = 'rgba(251,191,36,0.42)';
+                                } else if (hgt === G.SAFE) {
+                                    hctx.fillStyle = 'rgba(217,119,6,0.18)';
+                                    hctx.fill();
+                                    hctx.strokeStyle = 'rgba(251,191,36,0.48)';
                                     hctx.lineWidth = 1;
                                     hctx.stroke();
                                 } else if (hgt === G.ROAD) {
-                                    hctx.fillStyle = 'rgba(255,244,214,0.06)';
+                                    if (atmos.theme === 'undead_throne') {
+                                        // 死騎王聖堂中殿暗紅皇家地毯＋金銅邊飾
+                                        hctx.fillStyle = 'rgba(115, 18, 28, 0.56)';
+                                        hctx.fill();
+                                        hctx.strokeStyle = 'rgba(217, 179, 108, 0.35)';
+                                        hctx.lineWidth = 1;
+                                        hctx.stroke();
+                                    } else {
+                                        hctx.fillStyle = 'rgba(255,244,214,0.07)';
+                                        hctx.fill();
+                                        hctx.strokeStyle = atmos.theme === 'thunder_spire' ? 'rgba(125,211,252,0.20)' : 'rgba(251,146,60,0.18)';
+                                        hctx.lineWidth = 1;
+                                        hctx.stroke();
+                                    }
+                                } else if (hgt === G.ALTAR) {
+                                    hctx.fillStyle = atmos.theme === 'thunder_spire'
+                                        ? 'rgba(14, 116, 144, 0.12)'
+                                        : (atmos.theme === 'blood_forge' ? 'rgba(127, 29, 29, 0.16)' : 'rgba(20, 83, 95, 0.15)');
                                     hctx.fill();
                                 } else {
-                                    hctx.fillStyle = 'rgba(15,12,10,0.26)';
+                                    hctx.fillStyle = 'rgba(5,8,14,0.16)';
                                     hctx.fill();
                                 }
-                            } else if (hgt === G.ROAD || hgt === G.STONE) {
-                                hctx.fillStyle = patCobble || '#57534e';
-                                hctx.fill();
-                                if (hgt === G.STONE) {
-                                    hctx.fillStyle = 'rgba(15,23,42,0.35)';
-                                    hctx.fill();
-                                }
-                            } else if (hgt === G.SAFE) {
-                                hctx.fillStyle = patCobble || '#3f3f46';
-                                hctx.fill();
-                                hctx.fillStyle = 'rgba(217,119,6,0.16)';
-                                hctx.fill();
-                                hctx.strokeStyle = 'rgba(251,191,36,0.45)';
-                                hctx.lineWidth = 1;
-                                hctx.stroke();
-                            } else {
-                                hctx.fillStyle = patGrass || '#1e3a28';
+                            }
+                        } else if (hgt === G.WATER) {
+                            hctx.fillStyle = patWater || ((hu + hv) % 2 === 0 ? '#0c4a6e' : '#083a57');
+                            hctx.fill();
+                            if (isDungeon) {
+                                hctx.fillStyle = 'rgba(4,12,24,0.42)';
                                 hctx.fill();
                             }
+                            hctx.strokeStyle = 'rgba(14,116,144,0.22)';
+                            hctx.lineWidth = 1;
+                            hctx.stroke();
+                        } else if (isDungeon) {
+                            hctx.fillStyle = patDungeon || '#3b352f';
+                            hctx.fill();
+                            if (hgt === G.SAFE) {
+                                hctx.fillStyle = 'rgba(217,119,6,0.16)';
+                                hctx.fill();
+                                hctx.strokeStyle = 'rgba(251,191,36,0.42)';
+                                hctx.lineWidth = 1;
+                                hctx.stroke();
+                            } else if (hgt === G.ALTAR) {
+                                hctx.fillStyle = (hu + hv) % 2 === 0 ? 'rgba(127,29,29,0.44)' : 'rgba(69,10,10,0.48)';
+                                hctx.fill();
+                                hctx.strokeStyle = 'rgba(248,113,113,0.34)';
+                                hctx.lineWidth = 1;
+                                hctx.stroke();
+                            } else if (hgt === G.ROAD) {
+                                hctx.fillStyle = 'rgba(255,244,214,0.06)';
+                                hctx.fill();
+                            } else {
+                                hctx.fillStyle = 'rgba(15,12,10,0.26)';
+                                hctx.fill();
+                            }
+                        } else if (hgt === G.ROAD || hgt === G.STONE) {
+                            hctx.fillStyle = patCobble || '#57534e';
+                            hctx.fill();
+                            if (hgt === G.STONE) {
+                                hctx.fillStyle = 'rgba(15,23,42,0.35)';
+                                hctx.fill();
+                            }
+                        } else if (hgt === G.SAFE) {
+                            hctx.fillStyle = patCobble || '#3f3f46';
+                            hctx.fill();
+                            hctx.fillStyle = 'rgba(217,119,6,0.16)';
+                            hctx.fill();
+                            hctx.strokeStyle = 'rgba(251,191,36,0.45)';
+                            hctx.lineWidth = 1;
+                            hctx.stroke();
+                        } else {
+                            hctx.fillStyle = patGrass || '#1e3a28';
+                            hctx.fill();
                         }
                     }
-                    hTex.refresh();
-                    this.groundImgHd = this.add.image(originX - padX, originY - padY, keyH).setOrigin(0, 0).setDepth(-100000);
+                }
+
+                // 疊繪三王祭壇專屬低對比石刻地紋（純地形彫刻，不搶紅圈預警辨識度）
+                if (atmos && mapData.altarCenter) {
+                    var ac = iso.gridToWorld(mapData.altarCenter.u + 0.5, mapData.altarCenter.v + 0.5, padX, padY);
+                    hctx.save();
+                    hctx.translate(ac.x, ac.y);
+                    hctx.scale(1, 0.5);
+                    if (atmos.theme === 'thunder_spire') {
+                        hctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
+                        hctx.lineWidth = 2.5;
+                        hctx.beginPath(); hctx.arc(0, 0, 175, 0, Math.PI * 2); hctx.stroke();
+                        hctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+                        hctx.lineWidth = 1.5;
+                        hctx.beginPath(); hctx.arc(0, 0, 128, 0, Math.PI * 2); hctx.stroke();
+                        for (var r8 = 0; r8 < 8; r8++) {
+                            var ang8 = r8 * (Math.PI / 4);
+                            hctx.beginPath();
+                            hctx.moveTo(Math.cos(ang8) * 128, Math.sin(ang8) * 128);
+                            hctx.lineTo(Math.cos(ang8) * 175, Math.sin(ang8) * 175);
+                            hctx.stroke();
+                        }
+                    } else if (atmos.theme === 'blood_forge') {
+                        hctx.strokeStyle = 'rgba(248, 113, 113, 0.24)';
+                        hctx.lineWidth = 2.5;
+                        hctx.beginPath(); hctx.arc(0, 0, 148, 0, Math.PI * 2); hctx.stroke();
+                        hctx.strokeStyle = 'rgba(251, 146, 60, 0.20)';
+                        hctx.lineWidth = 1.6;
+                        hctx.beginPath();
+                        for (var p8 = 0; p8 <= 8; p8++) {
+                            var a8 = p8 * (Math.PI * 3 / 4);
+                            if (p8 === 0) hctx.moveTo(Math.cos(a8) * 142, Math.sin(a8) * 142);
+                            else hctx.lineTo(Math.cos(a8) * 142, Math.sin(a8) * 142);
+                        }
+                        hctx.stroke();
+                    } else if (atmos.theme === 'undead_throne') {
+                        hctx.strokeStyle = 'rgba(45, 212, 191, 0.20)';
+                        hctx.lineWidth = 2.2;
+                        hctx.beginPath(); hctx.arc(0, 0, 136, 0, Math.PI * 2); hctx.stroke();
+                        hctx.strokeStyle = 'rgba(217, 179, 108, 0.18)';
+                        hctx.lineWidth = 1.5;
+                        hctx.strokeRect(-92, -92, 184, 184);
+                    }
+                    hctx.restore();
+                }
+
+                this._arenaHdBakedSceneId = null;
+                hTex.refresh();
+                this.groundImgHd = this.add.image(originX - padX, originY - padY, keyH).setOrigin(0, 0).setDepth(-100000);
+            },
+
+            // 僅烘焙當前畫質需要的單一地表圖層，另層於玩家切換畫質時惰性補烘焙，進場繪製耗時減半
+            bakeGroundLayers: function () {
+                if (this.groundImgClassic) { this.groundImgClassic.destroy(); this.groundImgClassic = null; }
+                if (this.groundImgHd) { this.groundImgHd.destroy(); this.groundImgHd = null; }
+                var useHd = (ui.quality === 'hd2d');
+                var hasBossBackdrop = !!(mapData.isBossHall && mapData.backdrop && this.textures.exists(mapData.backdrop.key));
+                if (useHd && (hasBossBackdrop || (!mapData.isBossHall && (this.textures.exists('hd_tile_grass') || this.textures.exists('hd_tile_cobble') || this.textures.exists('hd_tile_dungeon_floor'))))) {
+                    this.bakeHdGroundLayer();
+                } else {
+                    this.bakeClassicGroundLayer();
                 }
             },
 
@@ -2799,6 +4323,7 @@
                 this.propObjs = [];
                 this.occluders = [];
                 this.propInstances = [];
+                this.portalLabels = [];
 
                 this.buildPropTextures();
                 var P = maps.PROP;
@@ -2822,14 +4347,31 @@
                             this.propObjs.push(gfx, txtP);
                         } else if (prop === P.DUNGEON_PORTAL) {
                             var dgfx = this.add.graphics().setDepth(dKey);
-                            drawDiamond(dgfx, c.x, c.y, W * 0.85, H * 0.85, 0x9333ea, 0.34, 0xe879f9, 0.95);
-                            dgfx.lineStyle(2, 0xfde047, 0.9);
-                            dgfx.strokeEllipse(c.x, c.y, 40, 20);
-                            var labelTxt = mapData.mapId === 'talking_island_dungeon_1f' ? '🌀 返回村外' : '🌀 往地監 1F';
+                            if (mapData.isBossHall) {
+                                dgfx.fillStyle(0x7e22ce, 0.16);
+                                dgfx.fillEllipse(c.x, c.y, 44, 22);
+                                dgfx.lineStyle(2, 0xc084fc, 0.72);
+                                dgfx.strokeEllipse(c.x, c.y, 44, 22);
+                                dgfx.lineStyle(1.5, 0xfbbf24, 0.55);
+                                dgfx.strokeEllipse(c.x, c.y, 30, 15);
+                            } else {
+                                drawDiamond(dgfx, c.x, c.y, W * 0.85, H * 0.85, 0x9333ea, 0.34, 0xe879f9, 0.95);
+                                dgfx.lineStyle(2, 0xfde047, 0.9);
+                                dgfx.strokeEllipse(c.x, c.y, 40, 20);
+                            }
+                            var portalMeta = null;
+                            if (Array.isArray(mapData.portals)) {
+                                for (var pmi = 0; pmi < mapData.portals.length; pmi++) {
+                                    if (mapData.portals[pmi].u === u && mapData.portals[pmi].v === v) { portalMeta = mapData.portals[pmi]; break; }
+                                }
+                            }
+                            var isLegacyDungeonPortal = portalMeta && (portalMeta.targetMapId === 'talking_island_dungeon_1f' || portalMeta.targetMapId === 'talking_island_dungeon_2f');
+                            var labelTxt = isLegacyDungeonPortal ? '🏛️ 往討伐殿堂' : (portalMeta ? portalMeta.label : '🏛️ 往討伐殿堂');
                             var txtD = this.add.text(c.x, c.y + 18, labelTxt, {
                                 font: 'bold 11px system-ui', color: '#f5d0fe', stroke: '#020617', strokeThickness: 3
                             }).setOrigin(0.5, 0).setDepth(dKey + 1);
                             this.propObjs.push(dgfx, txtD);
+                            if (this.portalLabels) this.portalLabels.push({ u: u + 0.5, v: v + 0.5, obj: txtD });
                         } else if (prop === P.WALL) {
                             var imgW = this.add.image(c.x, c.y + H / 2 + 2, 'tex_prop_wall').setOrigin(0.5, 1).setDepth(dKey);
                             this.propObjs.push(imgW);
@@ -2852,16 +4394,288 @@
                 }
             },
 
-            applyQualityVisuals: function (quality) {
-                var useHdEnv = (quality === 'hd2d' || quality === 'hd');
-                var useHdActors = (quality === 'hd');
-                var isPowerSave = quality === 'powersave';
-                var isDungeon = mapData.theme === 'dungeon';
-                if (useHdActors && !this._hdActorsQueued && this.queueHdActorAssets) {
-                    if (this.queueHdActorAssets() > 0) this._kickLoader();
+            clearDynamicLights: function () {
+                if (this.dynamicLights && this.dynamicLights.length) {
+                    for (var i = 0; i < this.dynamicLights.length; i++) {
+                        try { this.dynamicLights[i].sprite.destroy(); } catch (e) {}
+                    }
+                }
+                this.dynamicLights = [];
+            },
+
+            spawnDynamicLight: function (wx, wy, color, radius, duration, opts) {
+                if (ui.quality === 'powersave' || !this.textures || !this.textures.exists('fx_soft_glow')) return;
+                opts = opts || {};
+                if (!this.dynamicLights) this.dynamicLights = [];
+                if (this.dynamicLights.length >= 24) {
+                    var oldL = this.dynamicLights.shift();
+                    try { oldL.sprite.destroy(); } catch (e) {}
+                }
+                var sp = this.add.image(wx, wy, 'fx_soft_glow')
+                    .setBlendMode(PhaserLib.BlendModes.ADD)
+                    .setTint(color || 0xf97316)
+                    .setDepth(opts.depth || 489500)
+                    .setAlpha(opts.intensity != null ? opts.intensity : 0.48);
+                var baseScale = (radius || 110) / 48;
+                sp.setScale(baseScale, baseScale * 0.65);
+                this.dynamicLights.push({
+                    sprite: sp,
+                    sx: opts.sx != null ? opts.sx : wx,
+                    sy: opts.sy != null ? opts.sy : wy,
+                    tx: opts.tx != null ? opts.tx : wx,
+                    ty: opts.ty != null ? opts.ty : wy,
+                    baseScaleX: baseScale,
+                    baseScaleY: baseScale * 0.65,
+                    baseAlpha: opts.intensity != null ? opts.intensity : 0.48,
+                    ttl: duration || 0.45,
+                    maxTtl: duration || 0.45
+                });
+            },
+
+            spawnPhysicsSparks: function (wx, wy, color, count, opts) {
+                if (ui.quality === 'powersave') return;
+                opts = opts || {};
+                if (!this.physicsSparks) this.physicsSparks = [];
+                var speed = opts.speed || 110;
+                var grav = opts.gravity || 320;
+                var maxLife = opts.ttl || 0.34;
+                var n = Math.min(32, count || 6);
+                for (var i = 0; i < n; i++) {
+                    if (this.physicsSparks.length >= 96) this.physicsSparks.shift();
+                    var ang = (opts.baseAng != null ? opts.baseAng + (Math.random() - 0.5) * 1.6 : Math.random() * Math.PI * 2);
+                    var spd = speed * (0.45 + Math.random() * 0.85);
+                    this.physicsSparks.push({
+                        x: wx + (Math.random() - 0.5) * 6,
+                        y: wy + (Math.random() - 0.5) * 4,
+                        z: opts.startZ != null ? opts.startZ : (10 + Math.random() * 14),
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd * 0.55,
+                        vz: (opts.upVel || 75) + Math.random() * 70,
+                        grav: grav,
+                        color: (i % 3 === 0) ? 0xffffff : (color || 0xfef08a),
+                        size: opts.size || (1.6 + Math.random() * 1.4),
+                        ttl: maxLife * (0.75 + Math.random() * 0.45),
+                        maxTtl: maxLife
+                    });
+                }
+            },
+
+            spawnGroundDecal: function (wx, wy, kind, color, radiusPx) {
+                if (ui.quality === 'powersave') return;
+                if (!this.groundDecals) this.groundDecals = [];
+                if (this.groundDecals.length >= 14) this.groundDecals.shift();
+                this.groundDecals.push({
+                    x: wx, y: wy,
+                    kind: kind || 'scorch',
+                    color: color || 0xf97316,
+                    radius: radiusPx || 44,
+                    seed: Math.random() * 10,
+                    ttl: 1.85,
+                    maxTtl: 1.85
+                });
+            },
+
+            renderArenaAtmosphere: function (time, dtSec) {
+                var isPowerSave = ui.quality === 'powersave';
+                var isHd = ui.quality === 'hd2d';
+                if (this.atmosphereGfx) this.atmosphereGfx.clear();
+                if (this.groundDecalGfx) this.groundDecalGfx.clear();
+
+                // 1. 更新與繪製動態點光源反彈（即使非 boss_hall 施法也會照亮地面）
+                if (this.dynamicLights && this.dynamicLights.length) {
+                    for (var dli = this.dynamicLights.length - 1; dli >= 0; dli--) {
+                        var dl = this.dynamicLights[dli];
+                        dl.ttl -= dtSec;
+                        if (dl.ttl <= 0 || isPowerSave) {
+                            try { dl.sprite.destroy(); } catch (e) {}
+                            this.dynamicLights.splice(dli, 1);
+                            continue;
+                        }
+                        var dlFrac = 1 - dl.ttl / dl.maxTtl;
+                        var dlAlpha = dl.baseAlpha * Math.sin((1 - dlFrac) * Math.PI * 0.5);
+                        dl.sprite.setPosition(dl.sx + (dl.tx - dl.sx) * dlFrac, dl.sy + (dl.ty - dl.sy) * dlFrac);
+                        dl.sprite.setAlpha(dlAlpha);
+                        dl.sprite.setScale(dl.baseScaleX * (0.85 + 0.25 * (1 - dlFrac)), dl.baseScaleY * (0.85 + 0.25 * (1 - dlFrac)));
+                    }
                 }
 
-                // 1. 靜態地表無縫切換（HD-2D 與全 HD 皆使用高清原版場景，純經典／省電回退幾何格網）
+                // 2. 繪製大招落地焦痕／電弧殘留（1.8s 平滑淡出）
+                if (!isPowerSave && this.groundDecalGfx && this.groundDecals && this.groundDecals.length) {
+                    var dgGfx = this.groundDecalGfx;
+                    for (var gdi = this.groundDecals.length - 1; gdi >= 0; gdi--) {
+                        var gd = this.groundDecals[gdi];
+                        gd.ttl -= dtSec;
+                        if (gd.ttl <= 0) { this.groundDecals.splice(gdi, 1); continue; }
+                        var ga = Math.min(1, gd.ttl / (gd.maxTtl * 0.65));
+                        if (gd.kind === 'arc') {
+                            dgGfx.fillStyle(0x0c4a6e, ga * 0.28);
+                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 1.4, gd.radius * 0.7);
+                            dgGfx.lineStyle(1.6, 0x7dd3fc, ga * 0.72);
+                            for (var ai = 0; ai < 4; ai++) {
+                                var ang0 = gd.seed + ai * 1.57 + time * 0.012;
+                                var mx = gd.x + Math.cos(ang0) * gd.radius * 0.42;
+                                var my = gd.y + Math.sin(ang0) * gd.radius * 0.21;
+                                var ex = gd.x + Math.cos(ang0 + 0.35) * gd.radius * 0.85;
+                                var ey = gd.y + Math.sin(ang0 + 0.35) * gd.radius * 0.42;
+                                dgGfx.lineBetween(gd.x, gd.y, mx, my);
+                                dgGfx.lineBetween(mx, my, ex, ey);
+                            }
+                        } else {
+                            dgGfx.fillStyle(0x090505, ga * 0.56);
+                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 1.65, gd.radius * 0.82);
+                            dgGfx.lineStyle(2.0, gd.color, ga * 0.68);
+                            for (var si = 0; si < 5; si++) {
+                                var sang = gd.seed + si * 1.256;
+                                var sx1 = gd.x + Math.cos(sang) * gd.radius * 0.22;
+                                var sy1 = gd.y + Math.sin(sang) * gd.radius * 0.11;
+                                var sx2 = gd.x + Math.cos(sang + 0.25) * gd.radius * 0.78;
+                                var sy2 = gd.y + Math.sin(sang + 0.25) * gd.radius * 0.39;
+                                dgGfx.lineBetween(sx1, sy1, sx2, sy2);
+                            }
+                        }
+                    }
+                }
+
+                if (isPowerSave || !isHd || !mapData || !mapData.isBossHall || !mapData.atmosphere) {
+                    if (this.skyFlashRect) this.skyFlashRect.setAlpha(0);
+                    return;
+                }
+
+                var atmos = mapData.atmosphere;
+                var ag = this.atmosphereGfx;
+
+                // 3. 靜態環境光源呼吸（火盆暖焰／避雷晶塔電藍脈衝／幽青靈火）
+                if (this.arenaLightSprites) {
+                    for (var li = 0; li < this.arenaLightSprites.length; li++) {
+                        var al = this.arenaLightSprites[li];
+                        var wave = Math.sin(time * 0.0042 + al.phase) * 0.5 + Math.sin(time * 0.011 + al.phase * 1.7) * 0.5;
+                        al.sprite.setAlpha(Math.max(0.08, al.baseAlpha * (0.82 + wave * 0.22)));
+                        var scM = 0.94 + wave * 0.08;
+                        al.sprite.setScale(al.baseScaleX * scM, al.baseScaleY * scM);
+                    }
+                }
+
+                // 4. 黑長者高台遠雷微閃與避雷塔間短電弧
+                if (atmos.skyFlash && this.skyFlashRect) {
+                    this._nextSkyFlashAt -= dtSec;
+                    if (this._nextSkyFlashAt <= 0) {
+                        this._skyFlashTtl = 0.24;
+                        this._nextSkyFlashAt = 4.2 + Math.random() * 3.8;
+                    }
+                    if (this._skyFlashTtl > 0) {
+                        this._skyFlashTtl = Math.max(0, this._skyFlashTtl - dtSec);
+                        var flP = this._skyFlashTtl / 0.24;
+                        this.skyFlashRect.setAlpha(Math.sin(flP * Math.PI) * 0.13);
+                    } else {
+                        this.skyFlashRect.setAlpha(0);
+                    }
+                    this._nextArcAt -= dtSec;
+                    if (this._nextArcAt <= 0 && Array.isArray(mapData.coverPillars) && mapData.coverPillars.length >= 2) {
+                        this._nextArcAt = 1.6 + Math.random() * 2.2;
+                        var pA = mapData.coverPillars[Math.floor(Math.random() * mapData.coverPillars.length)];
+                        var pB = mapData.coverPillars[Math.floor(Math.random() * mapData.coverPillars.length)];
+                        if (pA !== pB && Math.hypot(pA.u - pB.u, pA.v - pB.v) < 12) {
+                            var wa = iso.gridToWorld(pA.u + 0.5, pA.v + 0.5, originX, originY);
+                            var wb = iso.gridToWorld(pB.u + 0.5, pB.v + 0.5, originX, originY);
+                            var midX = (wa.x + wb.x) * 0.5 + (Math.random() - 0.5) * 28;
+                            var midY = (wa.y + wb.y) * 0.5 - 52 + (Math.random() - 0.5) * 18;
+                            ag.lineStyle(1.8, 0x7dd3fc, 0.72);
+                            ag.lineBetween(wa.x, wa.y - 54, midX, midY);
+                            ag.lineBetween(midX, midY, wb.x, wb.y - 54);
+                        }
+                    }
+                } else if (this.skyFlashRect) {
+                    this.skyFlashRect.setAlpha(0);
+                }
+
+                // 5. 48 顆零 GC 環境微粒池（電火花／餘燼火星／冥界冷霧）
+                if (ag && this.arenaEnvParticles) {
+                    var pWPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                    var aCenter = mapData.altarCenter ? iso.gridToWorld(mapData.altarCenter.u + 0.5, mapData.altarCenter.v + 0.5, originX, originY) : pWPos;
+                    var focusX = (pWPos.x + aCenter.x) * 0.5;
+                    var focusY = (pWPos.y + aCenter.y) * 0.5;
+                    for (var pi = 0; pi < this.arenaEnvParticles.length; pi++) {
+                        var pt = this.arenaEnvParticles[pi];
+                        if (!pt.active || pt.life <= 0) {
+                            pt.active = true;
+                            pt.x = focusX + (Math.random() - 0.5) * 760;
+                            pt.y = focusY + (Math.random() - 0.5) * 440;
+                            if (atmos.particleKind === 'ember') {
+                                pt.vx = (Math.random() - 0.5) * 18;
+                                pt.vy = -22 - Math.random() * 28;
+                                pt.maxLife = 1.6 + Math.random() * 1.4;
+                                pt.size = 1.6 + Math.random() * 1.6;
+                                pt.color = (pi % 3 === 0) ? 0xfef08a : 0xf97316;
+                            } else if (atmos.particleKind === 'lightning_spark') {
+                                pt.vx = (Math.random() - 0.5) * 34;
+                                pt.vy = -12 - Math.random() * 24;
+                                pt.maxLife = 0.7 + Math.random() * 0.8;
+                                pt.size = 1.4 + Math.random() * 1.2;
+                                pt.color = (pi % 2 === 0) ? 0x7dd3fc : 0xbae6fd;
+                            } else {
+                                pt.vx = (Math.random() - 0.5) * 14;
+                                pt.vy = -9 - Math.random() * 14;
+                                pt.maxLife = 2.0 + Math.random() * 1.6;
+                                pt.size = 1.8 + Math.random() * 1.8;
+                                pt.color = (pi % 2 === 0) ? 0x2dd4bf : 0x99f6e4;
+                            }
+                            pt.life = pt.maxLife * Math.random();
+                        }
+                        pt.life -= dtSec;
+                        pt.x += (pt.vx + Math.sin(time * 0.003 + pt.phase) * 9) * dtSec;
+                        pt.y += pt.vy * dtSec;
+                        var frac = Math.max(0, Math.min(1, pt.life / Math.max(0.1, pt.maxLife)));
+                        var pa = Math.sin(frac * Math.PI) * 0.68;
+                        ag.fillStyle(pt.color, pa);
+                        ag.fillCircle(pt.x, pt.y, pt.size);
+                    }
+                }
+            },
+
+            rebuildArenaAtmosphereLights: function () {
+                if (this.arenaLightSprites && this.arenaLightSprites.length) {
+                    for (var i = 0; i < this.arenaLightSprites.length; i++) {
+                        try { this.arenaLightSprites[i].sprite.destroy(); } catch (e) {}
+                    }
+                }
+                this.arenaLightSprites = [];
+                if (!mapData || !mapData.isBossHall || !mapData.atmosphere || !Array.isArray(mapData.atmosphere.lightPoints)) return;
+                if (!this.textures || !this.textures.exists('fx_soft_glow')) return;
+                var lps = mapData.atmosphere.lightPoints;
+                for (var li = 0; li < lps.length; li++) {
+                    var lp = lps[li];
+                    var lw = iso.gridToWorld(lp.u, lp.v, originX, originY);
+                    var sp = this.add.image(lw.x, lw.y - 16, 'fx_soft_glow')
+                        .setBlendMode(PhaserLib.BlendModes.ADD)
+                        .setTint(lp.color || 0x38bdf8)
+                        .setDepth(488000)
+                        .setAlpha(lp.intensity || 0.30);
+                    var baseScale = (lp.radius || 120) / 48;
+                    sp.setScale(baseScale, baseScale * 0.62);
+                    this.arenaLightSprites.push({
+                        sprite: sp,
+                        baseScaleX: baseScale,
+                        baseScaleY: baseScale * 0.62,
+                        baseAlpha: lp.intensity || 0.30,
+                        phase: lp.phase || (li * 0.9),
+                        worldX: lw.x,
+                        worldY: lw.y - 16
+                    });
+                }
+            },
+
+            applyQualityVisuals: function (quality) {
+                var useHdEnv = (quality === 'hd2d');
+                var isPowerSave = quality === 'powersave';
+                var isDungeon = mapData.theme === 'dungeon';
+                var hasBackdrop = useHdEnv && !!(mapData.isBossHall && mapData.backdrop && this.textures.exists(mapData.backdrop.key));
+                if (this.cameras && this.cameras.main) {
+                    this.cameras.main.setBackgroundColor(hasBackdrop ? '#070a10' : '#090f1d');
+                }
+                if (useHdEnv && !this.groundImgHd) this.bakeHdGroundLayer();
+                if (!useHdEnv && !this.groundImgClassic) this.bakeClassicGroundLayer();
+
+                // 1. 靜態地表無縫切換（HD-2D 討伐殿堂採用 1920x1080 寫實大底圖，純經典／省電回退幾何格網）
                 if (this.groundImgHd) {
                     this.groundImgHd.setVisible(useHdEnv);
                     if (this.groundImgClassic) this.groundImgClassic.setVisible(!useHdEnv);
@@ -2869,91 +4683,376 @@
                     this.groundImgClassic.setVisible(true);
                 }
 
-                // 2. 環境物件切換（HD-2D 與全 HD 皆消除幾何方塊，使用古橡樹／岩柱／石砌城牆／地監石柱）
-                var hasHdTree = useHdEnv && this.textures.exists('hd_prop_tree');
-                var hasHdWall = useHdEnv && this.textures.exists('hd_prop_wall');
-                var pillarHdKey = (isDungeon && this.textures.exists('hd_prop_dungeon_pillar')) ? 'hd_prop_dungeon_pillar' : 'hd_prop_pillar';
-                var hasHdPillar = useHdEnv && this.textures.exists(pillarHdKey);
+                // 2. 環境物件切換（實景大底圖啟用時隱藏方塊牆柱，保留純經典／省電模式之障礙物指示）
+                var hasHdTree = useHdEnv && this.hasTex('hd_prop_tree');
+                var wallHdKey = this.hasTex('hd_prop_wall') ? 'hd_prop_wall' : null;
+                var hasHdWall = useHdEnv && !mapData.isBossHall && !!wallHdKey;
+                var pillarHdKey = (isDungeon && this.hasTex('hd_prop_dungeon_pillar')) ? 'hd_prop_dungeon_pillar' : 'hd_prop_pillar';
+                var hasHdPillar = useHdEnv && !mapData.isBossHall && this.hasTex(pillarHdKey);
+
                 for (var i = 0; i < this.propInstances.length; i++) {
                     var pr = this.propInstances[i];
                     if (pr.kind === 'tree') {
-                        if (hasHdTree) pr.obj.setTexture('hd_prop_tree').setOrigin(0.5, 0.92).setScale(0.54).setPosition(pr.baseX, pr.baseY + 4);
-                        else pr.obj.setTexture('tex_prop_tree').setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + 14);
-                    } else if (pr.kind === 'wall') {
-                        if (hasHdWall) pr.obj.setTexture('hd_prop_wall').setOrigin(0.5, 0.86).setScale(0.46).setPosition(pr.baseX, pr.baseY + 9);
-                        else pr.obj.setTexture('tex_prop_wall').setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2);
-                    } else if (pr.kind === 'pillar') {
-                        if (hasHdPillar) {
-                            var pScale = pillarHdKey === 'hd_prop_dungeon_pillar' ? 0.50 : 0.52;
-                            pr.obj.setTexture(pillarHdKey).setOrigin(0.5, 0.88).setScale(pScale).setPosition(pr.baseX, pr.baseY + 7);
+                        if (hasHdTree) {
+                            this.setSpriteTex(pr.obj, 'hd_prop_tree');
+                            pr.obj.setOrigin(0.5, 0.92).setScale(0.54).setPosition(pr.baseX, pr.baseY + 4).setVisible(true);
                         } else {
-                            pr.obj.setTexture('tex_prop_pillar').setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2);
+                            this.setSpriteTex(pr.obj, 'tex_prop_tree');
+                            pr.obj.setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + 14).setVisible(true);
+                        }
+                    } else if (pr.kind === 'wall') {
+                        if (hasBackdrop) {
+                            pr.obj.setVisible(false);
+                        } else if (hasHdWall) {
+                            this.setSpriteTex(pr.obj, wallHdKey);
+                            if (pr.obj.clearTint) pr.obj.clearTint();
+                            pr.obj.setOrigin(0.5, 0.86).setScale(0.46).setPosition(pr.baseX, pr.baseY + 9).setVisible(true);
+                        } else {
+                            this.setSpriteTex(pr.obj, 'tex_prop_wall');
+                            if (pr.obj.clearTint) pr.obj.clearTint();
+                            pr.obj.setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2).setVisible(true);
+                        }
+                    } else if (pr.kind === 'pillar') {
+                        if (hasBackdrop) {
+                            pr.obj.setVisible(false);
+                        } else if (hasHdPillar) {
+                            this.setSpriteTex(pr.obj, pillarHdKey);
+                            var pScale = (pillarHdKey === 'hd_prop_dungeon_pillar' ? 0.50 : 0.52);
+                            pr.obj.setOrigin(0.5, 0.89).setScale(pScale).setPosition(pr.baseX, pr.baseY + 6).setVisible(true);
+                        } else {
+                            this.setSpriteTex(pr.obj, 'tex_prop_pillar');
+                            pr.obj.setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2).setVisible(true);
                         }
                     }
                 }
 
-                // 3. 玩家與怪物陰影／貼圖切換
-                if (this.playerShadow) this.playerShadow.setVisible(!isPowerSave);
-                if (this.playerSprite && this.playerSprite.setTexture) {
-                    if (useHdActors && !ui.appearance.morph && this.textures.exists('hd_actor_royal')) {
-                        this.playerSprite.setTexture('hd_actor_royal').setOrigin(0.5, 0.91).setScale(0.50);
-                    } else {
-                        var clsKey = 'cls_' + ui.appearance.avatar + '_' + ui.appearance.wpnKey + '_idle_' + engine.player.dir8;
-                        if (this.textures.exists(clsKey)) {
-                            this.playerSprite.setTexture(clsKey).setOrigin(0.5, 0.72).setScale(1.12).setFlipX(false).setAngle(0);
-                        }
+                // 3. 環境光源與暗角（省電模式全面關閉）
+                if (this.vignetteImg) {
+                    this.vignetteImg.setVisible(!isPowerSave && useHdEnv);
+                    this.vignetteImg.setAlpha(mapData.isBossHall ? 0.72 : 0.42);
+                }
+                if (this.skyFlashRect && isPowerSave) this.skyFlashRect.setAlpha(0);
+                if (this.arenaLightSprites) {
+                    for (var li = 0; li < this.arenaLightSprites.length; li++) {
+                        this.arenaLightSprites[li].sprite.setVisible(!isPowerSave && useHdEnv);
                     }
+                }
+                if (isPowerSave) {
+                    if (this.atmosphereGfx) this.atmosphereGfx.clear();
+                    if (this.groundDecalGfx) this.groundDecalGfx.clear();
+                }
+
+                // 4. 玩家與怪物陰影／光環／貼圖切換
+                if (this.playerShadow) this.playerShadow.setVisible(!isPowerSave);
+                if (this.playerSprite && this.playerSprite.setTexture && this.mobVisuals) {
+                    this.syncPlayerVisual(0, 1);
                 }
 
                 this.mobVisuals.forEach(function (vis) {
                     vis.shadow.setVisible(!isPowerSave);
+                    if (vis.auraRing) vis.auraRing.setVisible(!isPowerSave);
                 });
+                if (this.companionVisuals) {
+                    this.companionVisuals.forEach(function (cvis) {
+                        if (cvis && cvis.shadow) cvis.shadow.setVisible(!isPowerSave);
+                    });
+                }
+            },
+
+            createMobVisual: function (m) {
+                if (!m || !this.mobVisuals) return null;
+                if (this.mobVisuals.has(m.uid)) return this.mobVisuals.get(m.uid);
+                var isBossMob = m.role === 'boss';
+                var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isBossMob ? 0.84 : 0.56, isBossMob ? 0.68 : 0.48);
+                var auraRing = null;
+                if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
+                    var auraCol = (mapData.isBossHall && mapData.atmosphere && mapData.atmosphere.bossAuraColor)
+                        ? mapData.atmosphere.bossAuraColor
+                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : 0x2dd4bf));
+                    auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
+                        .setScale(0.95, 0.95)
+                        .setTint(auraCol)
+                        .setBlendMode(PhaserLib.BlendModes.ADD)
+                        .setAlpha(0.42);
+                }
+                var hoverRing = this.add.ellipse(0, 0, isBossMob ? 64 : 48, isBossMob ? 30 : 23, 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
+                var ring = this.add.ellipse(0, 0, isBossMob ? 60 : 44, isBossMob ? 28 : 21, 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
+                var preciseRing = this.add.ellipse(0, 0, isBossMob ? 68 : 52, isBossMob ? 32 : 25, 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
+                var sprDef = AUTHENTIC_SPR_8DIR_DEFS[m.name];
+                var def8 = ANIM_8DIR_DEFS[m.name];
+                var initMobKey = 'mob_' + m.name + '_idle_0';
+                if (sprDef) {
+                    var s8k = sprDef.prefix + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
+                    if (this.hasTex(s8k)) initMobKey = s8k;
+                } else if (def8) {
+                    var a8k = 'a8_' + def8.folder + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
+                    if (this.hasTex(a8k)) initMobKey = a8k;
+                }
+                var texKey = initMobKey;
+                var sprite;
+                if (this.hasTex(texKey)) {
+                    sprite = this.createSprite(0, 0, texKey);
+                } else {
+                    var col = isBossMob ? 0xdc2626 : (m.role === 'elite' ? 0xf59e0b : (m.role === 'ranged' ? 0xa855f7 : 0xef4444));
+                    sprite = this.add.circle(0, 0, isBossMob ? 18 : (m.role === 'elite' ? 14 : 10), col);
+                }
+                var hpBg = this.add.rectangle(0, 0, isBossMob ? 56 : 42, 5, 0x0f172a, 0.9).setStrokeStyle(1, 0x334155, 0.9);
+                var hpFill = this.add.rectangle(0, 0, isBossMob ? 54 : 40, 3, isBossMob ? 0xf43f5e : (m.role === 'elite' ? 0xf59e0b : 0xef4444), 1).setOrigin(0, 0.5);
+                var label = this.add.text(0, 0, (isBossMob ? '👑 ' : (m.isSummonAdd ? '🛡️ ' : '')) + m.name + ' Lv.' + m.lv, {
+                    font: (isBossMob ? 'bold ' : '') + '11px system-ui, sans-serif',
+                    color: isBossMob ? '#fef08a' : (m.isSummonAdd ? '#fca5a5' : (m.role === 'elite' ? '#fde047' : '#fca5a5')),
+                    stroke: '#020617', strokeThickness: 3
+                }).setOrigin(0.5, 1);
+
+                var visObj = {
+                    sprite: sprite, shadow: shadow, auraRing: auraRing, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
+                    hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, atkAnimDur: 0.28,
+                    hurtAnimTtl: 0, recoilX: 0, recoilY: 0, lastWantRight: false,
+                    prevWorldX: null, prevWorldY: null, walkDistAccum: 0,
+                    prevGridU: null, prevGridV: null, gridWalkDist: 0, movingGraceTtl: 0,
+                    lastHeadOffset: 56
+                };
+                this.mobVisuals.set(m.uid, visObj);
+                return visObj;
             },
 
             rebuildMobVisuals: function () {
                 this.mobVisuals.forEach(function (vis) {
                     vis.sprite.destroy(); vis.shadow.destroy(); vis.ring.destroy();
+                    if (vis.auraRing) vis.auraRing.destroy();
                     if (vis.hoverRing) vis.hoverRing.destroy();
                     vis.preciseRing.destroy(); vis.hpBg.destroy(); vis.hpFill.destroy(); vis.label.destroy();
                 });
                 this.mobVisuals.clear();
 
                 engine.state.mobs.forEach(function (m) {
-                    var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(0.56, 0.48);
-                    var hoverRing = this.add.ellipse(0, 0, 48, 23, 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
-                    var ring = this.add.ellipse(0, 0, 44, 21, 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
-                    var preciseRing = this.add.ellipse(0, 0, 52, 25, 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
-                    var def8 = ANIM_8DIR_DEFS[m.name];
-                    var initMobKey = 'mob_' + m.name + '_idle_0';
-                    if (def8) {
-                        var a8k = 'a8_' + def8.folder + '_d' + (m.dir8 != null ? m.dir8 : 5) + '_idle_0';
-                        if (this.textures.exists(a8k)) initMobKey = a8k;
-                    }
-                    var texKey = (ui.quality === 'hd' && this.textures.exists('hd_mob_' + m.name)) ? ('hd_mob_' + m.name) : initMobKey;
+                    this.createMobVisual(m);
+                }, this);
+            },
+
+            resolveCompanionInitKey: function (c) {
+                if (!c) return null;
+                var dir = c.dir8 != null ? c.dir8 : 4;
+                if (c.formType === 'class') {
+                    var wk = c.wpnKey || (c.canHeal ? 'wand' : (c.attackKind === 'ranged' ? 'bow' : 'sword1'));
+                    var ck = 'cls_' + (c.form || '男騎士') + '_' + wk + '_idle_' + dir;
+                    if (this.hasTex(ck)) return ck;
+                }
+                var d8 = ANIM_8DIR_DEFS[c.form];
+                if (d8) {
+                    var ak = 'a8_' + d8.folder + '_d' + dir + '_idle_0';
+                    if (this.hasTex(ak)) return ak;
+                }
+                return null;
+            },
+
+            rebuildCompanionVisuals: function () {
+                if (!this.companionVisuals) this.companionVisuals = new Map();
+                this.companionVisuals.forEach(function (cvis) {
+                    try { cvis.sprite.destroy(); } catch (e) {}
+                    try { cvis.shadow.destroy(); } catch (e2) {}
+                    try { cvis.hpBg.destroy(); } catch (e3) {}
+                    try { cvis.hpFill.destroy(); } catch (e4) {}
+                    try { cvis.label.destroy(); } catch (e5) {}
+                });
+                this.companionVisuals.clear();
+
+                var compList = (engine && engine.state && Array.isArray(engine.state.companions)) ? engine.state.companions : [];
+                for (var i = 0; i < compList.length; i++) {
+                    var c = compList[i];
+                    var shadowScale = (c.form === '杜賓狗' || c.form === '狼') ? 0.44 : 0.54;
+                    var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(shadowScale, shadowScale * 0.85);
+                    var initKey = this.resolveCompanionInitKey(c);
                     var sprite;
-                    if (this.textures.exists(texKey)) {
-                        sprite = this.add.image(0, 0, texKey);
+                    if (initKey && this.hasTex(initKey)) {
+                        sprite = this.createSprite(0, 0, initKey);
                     } else {
-                        var col = m.role === 'elite' ? 0xf59e0b : (m.role === 'ranged' ? 0xa855f7 : 0xef4444);
-                        sprite = this.add.circle(0, 0, m.role === 'elite' ? 14 : 10, col);
+                        var fbCol = c.kind === 'pet' ? 0x22c55e : (c.kind === 'summon' ? 0xa855f7 : 0x38bdf8);
+                        sprite = this.add.circle(0, 0, 10, fbCol);
                     }
-                    var hpBg = this.add.rectangle(0, 0, 42, 5, 0x0f172a, 0.9).setStrokeStyle(1, 0x334155, 0.9);
-                    var hpFill = this.add.rectangle(0, 0, 40, 3, m.role === 'elite' ? 0xf59e0b : 0xef4444, 1).setOrigin(0, 0.5);
-                    var label = this.add.text(0, 0, m.name + ' Lv.' + m.lv, {
+                    var hpCol = c.canHeal ? 0x38bdf8 : (c.kind === 'summon' ? 0xc084fc : 0x4ade80);
+                    var hpBg = this.add.rectangle(0, 0, 38, 4, 0x0f172a, 0.88).setStrokeStyle(1, 0x334155, 0.9);
+                    var hpFill = this.add.rectangle(0, 0, 36, 2.5, hpCol, 1).setOrigin(0, 0.5);
+                    var roleTag = c.kind === 'pet' ? '🐾 ' : (c.kind === 'summon' ? '🐻 ' : (c.canHeal ? '✝️ ' : (c.attackKind === 'ranged' ? '🏹 ' : '⚔️ ')));
+                    var label = this.add.text(0, 0, roleTag + c.name, {
                         font: '11px system-ui, sans-serif',
-                        color: m.role === 'elite' ? '#fde047' : '#fca5a5',
+                        color: c.canHeal ? '#bae6fd' : (c.kind === 'summon' ? '#e9d5ff' : '#bbf7d0'),
                         stroke: '#020617', strokeThickness: 3
                     }).setOrigin(0.5, 1);
 
-                    this.mobVisuals.set(m.uid, {
-                        sprite: sprite, shadow: shadow, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
-                        hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, atkAnimDur: 0.28,
-                        hurtAnimTtl: 0, recoilX: 0, recoilY: 0, lastWantRight: false,
-                        prevWorldX: null, prevWorldY: null, walkDistAccum: 0,
-                        prevGridU: null, prevGridV: null, gridWalkDist: 0, movingGraceTtl: 0,
-                        lastHeadOffset: 56
+                    this.companionVisuals.set(c.uid, {
+                        sprite: sprite, shadow: shadow, hpBg: hpBg, hpFill: hpFill, label: label,
+                        atkAnimTtl: 0, atkAnimDur: 0.28, skillAnimTtl: 0, skillAnimDur: 0.44,
+                        hurtAnimTtl: 0, prevGridU: null, prevGridV: null, gridWalkDist: 0,
+                        movingGraceTtl: 0, phase: i * 1.4, lastHeadOffset: 52
                     });
-                }, this);
+                }
+            },
+
+            syncCompanionVisuals: function (time, dtSec, interpAlpha) {
+                if (!this.companionVisuals || !engine || !engine.state || !Array.isArray(engine.state.companions)) return;
+                var isPowerSave = ui.quality === 'powersave';
+                var list = engine.state.companions;
+                for (var i = 0; i < list.length; i++) {
+                    var c = list[i];
+                    var cvis = this.companionVisuals.get(c.uid);
+                    if (!cvis) continue;
+                    var isDowned = c.state === 'DOWNED';
+                    var gp = this.getRenderGridPos(c, interpAlpha);
+                    var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
+                    var depth = iso.depthKey(pos.y, 2, 10 + i);
+
+                    if (cvis.prevGridU !== null && cvis.prevGridV !== null) {
+                        var cgMove = Math.hypot(gp.u - cvis.prevGridU, gp.v - cvis.prevGridV);
+                        if (cgMove > 0.0005 && cgMove < 3.0) {
+                            cvis.gridWalkDist += cgMove;
+                            cvis.movingGraceTtl = 0.075;
+                        } else if (cvis.movingGraceTtl > 0) {
+                            cvis.movingGraceTtl = Math.max(0, cvis.movingGraceTtl - dtSec);
+                        }
+                    }
+                    cvis.prevGridU = gp.u;
+                    cvis.prevGridV = gp.v;
+                    var isMoving = !isDowned && (!!c.moving || cvis.movingGraceTtl > 0);
+                    if (cvis.atkAnimTtl > 0) cvis.atkAnimTtl = Math.max(0, cvis.atkAnimTtl - dtSec);
+                    if (cvis.skillAnimTtl > 0) cvis.skillAnimTtl = Math.max(0, cvis.skillAnimTtl - dtSec);
+                    if (cvis.hurtAnimTtl > 0) cvis.hurtAnimTtl = Math.max(0, cvis.hurtAnimTtl - dtSec);
+
+                    cvis.shadow.setPosition(pos.x, pos.y + 1).setDepth(iso.depthKey(pos.y, 0, -2)).setVisible(!isPowerSave && !isDowned);
+
+                    var headOff = 52;
+                    var cDir8 = c.dir8 != null ? c.dir8 : 4;
+                    var activeTexKey = null;
+                    if (cvis.sprite && cvis.sprite.setTexture) {
+                        if (c.formType === 'class') {
+                            var av = c.form || '男騎士';
+                            var wk = c.wpnKey || 'sword1';
+                            var cScale = ui.quality === 'hd2d' ? 1.06 : 0.92;
+                            var isWalkFrame = false;
+                            var cwf = 0;
+                            if (cvis.hurtAnimTtl > 0 && !isDowned) {
+                                var hk = 'cls_' + av + '_' + wk + '_hurt_' + cDir8;
+                                if (this.hasTex(hk)) activeTexKey = hk;
+                            } else if (cvis.skillAnimTtl > 0 && !isDowned) {
+                                var skProg = 1 - (cvis.skillAnimTtl / Math.max(0.05, cvis.skillAnimDur));
+                                var skCnt = getClassSkillFrameCount(av, cDir8);
+                                var skIdx = Math.min(skCnt - 1, Math.floor(skProg * skCnt));
+                                var skKey = 'cls_sk_' + av + '_' + cDir8 + '_' + skIdx;
+                                if (this.hasTex(skKey)) activeTexKey = skKey;
+                            } else if (cvis.atkAnimTtl > 0 && !isDowned) {
+                                var af = Math.min(3, Math.floor((1 - cvis.atkAnimTtl / Math.max(0.05, cvis.atkAnimDur)) * 4));
+                                var ak = 'cls_' + av + '_' + wk + '_atk_' + cDir8 + '_' + af;
+                                if (this.hasTex(ak)) activeTexKey = ak;
+                            } else if (isMoving) {
+                                isWalkFrame = true;
+                                cwf = Math.floor(cvis.gridWalkDist * PLAYER_WALK_FRAMES_PER_TILE) % 4;
+                                var wkk = 'cls_' + av + '_' + wk + '_walk_' + cDir8 + '_' + cwf;
+                                if (this.hasTex(wkk)) activeTexKey = wkk;
+                            } else {
+                                var ik = 'cls_' + av + '_' + wk + '_idle_' + cDir8;
+                                if (this.hasTex(ik)) activeTexKey = ik;
+                            }
+                            if (!activeTexKey) {
+                                var fbCls = 'cls_' + av + '_' + wk + '_idle_' + cDir8;
+                                if (this.hasTex(fbCls)) activeTexKey = fbCls;
+                            }
+                            cvis.sprite.setFlipX(false);
+                            if (activeTexKey) this.setSpriteTex(cvis.sprite, activeTexKey);
+                            var cBaseMet = this.getBaseAnchorMetrics('cls:' + av + ':' + wk, ['cls_' + av + '_' + wk + '_idle_4', 'cls_' + av + '_' + wk + '_idle_5', activeTexKey]);
+                            var cIdleMet = this.getTextureMetrics('cls_' + av + '_' + wk + '_idle_' + cDir8) || cBaseMet;
+                            var cCurMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || cIdleMet) : cIdleMet;
+                            if (isWalkFrame) {
+                                var cOrig = this.getWalkSeqOriginFast('cls:' + av + ':' + wk + ':d' + cDir8, cwf, function () {
+                                    var ks = [];
+                                    for (var wi = 0; wi < 4; wi++) ks.push('cls_' + av + '_' + wk + '_walk_' + cDir8 + '_' + wi);
+                                    return ks;
+                                });
+                                this.applySpriteOrigin(cvis.sprite, cOrig.ox, cOrig.oy, false);
+                            } else {
+                                var cUseMet = cCurMet || cIdleMet;
+                                this.applySpriteOrigin(
+                                    cvis.sprite,
+                                    cUseMet ? (cUseMet.footOriginX != null ? cUseMet.footOriginX : cUseMet.originX) : 0.5,
+                                    cUseMet ? cUseMet.originY : 0.72,
+                                    false
+                                );
+                            }
+                            var cBreath = (isMoving || isDowned || isPowerSave || cvis.atkAnimTtl > 0) ? cScale : (cScale + Math.sin(time * 0.004 + cvis.phase) * 0.01);
+                            cvis.sprite.setScale(cScale, cBreath);
+                            headOff = Math.round((cBaseMet ? cBaseMet.visH : 60) * cScale) + 8;
+                        } else {
+                            var a8Def = ANIM_8DIR_DEFS[c.form] || ANIM_8DIR_DEFS['杜賓狗'];
+                            var isA8Walk = false;
+                            var a8wf = 0;
+                            if (cvis.hurtAnimTtl > 0 && !isDowned) {
+                                var a8hk = 'a8_' + a8Def.folder + '_d' + cDir8 + '_hurt_0';
+                                if (this.hasTex(a8hk)) activeTexKey = a8hk;
+                            } else if (cvis.atkAnimTtl > 0 && !isDowned) {
+                                var a8aCnt = a8Def.atk || 4;
+                                var a8af = Math.min(a8aCnt - 1, Math.floor((1 - cvis.atkAnimTtl / Math.max(0.05, cvis.atkAnimDur)) * a8aCnt));
+                                var a8ak = 'a8_' + a8Def.folder + '_d' + cDir8 + '_atk_' + a8af;
+                                if (this.hasTex(a8ak)) activeTexKey = a8ak;
+                            } else if (isMoving) {
+                                isA8Walk = true;
+                                var a8wCnt = a8Def.walk || 4;
+                                a8wf = Math.floor(cvis.gridWalkDist * MOB_WALK_FRAMES_PER_TILE) % a8wCnt;
+                                var a8wk = 'a8_' + a8Def.folder + '_d' + cDir8 + '_walk_' + a8wf;
+                                if (this.hasTex(a8wk)) activeTexKey = a8wk;
+                            } else {
+                                var a8iCnt = a8Def.idle || 2;
+                                var a8if = (isPowerSave || isDowned) ? 0 : (Math.floor(time * 0.0045 + cvis.phase) % a8iCnt);
+                                var a8ik = 'a8_' + a8Def.folder + '_d' + cDir8 + '_idle_' + a8if;
+                                if (this.hasTex(a8ik)) activeTexKey = a8ik;
+                            }
+                            if (!activeTexKey) {
+                                var a8Fb = 'a8_' + a8Def.folder + '_d' + cDir8 + '_idle_0';
+                                if (this.hasTex(a8Fb)) activeTexKey = a8Fb;
+                            }
+                            cvis.sprite.setFlipX(false);
+                            if (activeTexKey) this.setSpriteTex(cvis.sprite, activeTexKey);
+                            var mBase = this.getBaseAnchorMetrics('a8:' + a8Def.folder, ['a8_' + a8Def.folder + '_d5_walk_0', 'a8_' + a8Def.folder + '_d5_idle_0', activeTexKey]);
+                            var mCur = activeTexKey ? (this.getTextureMetrics(activeTexKey) || mBase) : mBase;
+                            var targetH = (c.form === '杜賓狗' || c.form === '狼') ? 46 : 62;
+                            var mScale = mBase ? Math.max(0.84, Math.min(1.16, targetH / Math.max(24, mBase.visH))) : 1.0;
+                            if (ui.quality !== 'hd2d') mScale *= 0.88;
+                            if (isA8Walk) {
+                                var m8WalkCnt = a8Def.walk || 4;
+                                var mOrig = this.getWalkSeqOriginFast('a8:' + a8Def.folder + ':d' + cDir8, a8wf, function () {
+                                    var ks = [];
+                                    for (var mwi = 0; mwi < m8WalkCnt; mwi++) ks.push('a8_' + a8Def.folder + '_d' + cDir8 + '_walk_' + mwi);
+                                    return ks;
+                                });
+                                this.applySpriteOrigin(cvis.sprite, mOrig.ox, mOrig.oy, false);
+                            } else {
+                                var mUse = mCur || mBase;
+                                this.applySpriteOrigin(
+                                    cvis.sprite,
+                                    mUse ? (mUse.footOriginX != null ? mUse.footOriginX : mUse.originX) : 0.5,
+                                    mUse ? mUse.originY : 0.85,
+                                    false
+                                );
+                            }
+                            cvis.sprite.setScale(mScale);
+                            headOff = Math.round((mBase ? mBase.visH : 46) * mScale) + 8;
+                        }
+                        if (cvis.sprite.setTint && cvis.sprite.clearTint) {
+                            if (isDowned) cvis.sprite.setTint(0x94a3b8);
+                            else if (cvis.hurtAnimTtl > 0.1) cvis.sprite.setTint(0xffd8d8);
+                            else cvis.sprite.clearTint();
+                        }
+                    }
+
+                    cvis.lastHeadOffset = headOff;
+                    cvis.sprite.setPosition(pos.x, pos.y).setDepth(depth).setAlpha(isDowned ? 0.42 : 1);
+                    var uiDepth = 480000 + Math.round(pos.y);
+                    var ratio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.mhp)));
+                    cvis.hpBg.setPosition(pos.x, pos.y - headOff).setDepth(uiDepth).setVisible(!isDowned);
+                    cvis.hpFill.setPosition(pos.x - 18, pos.y - headOff).setScale(ratio, 1).setDepth(uiDepth + 0.05).setVisible(!isDowned);
+                    var roleTagL = c.kind === 'pet' ? '🐾 ' : (c.kind === 'summon' ? '🐻 ' : (c.canHeal ? '✝️ ' : (c.attackKind === 'ranged' ? '🏹 ' : '⚔️ ')));
+                    cvis.label.setText(isDowned ? ('💫 ' + c.name + ' (' + Math.ceil(c.downedTimer || 0) + 's)') : (roleTagL + c.name));
+                    cvis.label.setColor(isDowned ? '#94a3b8' : (c.canHeal ? '#bae6fd' : (c.kind === 'summon' ? '#e9d5ff' : '#bbf7d0')));
+                    cvis.label.setPosition(pos.x, pos.y - headOff - (isDowned ? 2 : 5)).setDepth(uiDepth + 0.1);
+                }
             },
 
             pickMobAtWorld: function (wx, wy) {
@@ -3005,8 +5104,17 @@
                         if (allowVfx) {
                             var sp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var tp = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
-                            this.activeVfx.push({ kind: 'slash', x: tp.x, y: tp.y - 20, sx: sp.x, sy: sp.y - 20, color: ev.crit ? 0xff3b30 : (ev.heavy ? 0xfacc15 : 0x7dd3fc), ttl: 0.22, maxTtl: 0.22 });
-                            if (ev.crit && this.cameras && this.cameras.main) this.cameras.main.shake(75, 0.0022);
+                            var atkAng = Math.atan2(tp.y - sp.y, tp.x - sp.x);
+                            this.activeVfx.push({
+                                kind: 'slash',
+                                x: tp.x, y: tp.y - 22,
+                                sx: sp.x, sy: sp.y - 20,
+                                ang: atkAng,
+                                crit: !!ev.crit,
+                                heavy: !!ev.heavy,
+                                color: ev.crit ? 0xf59e0b : (ev.heavy ? 0xfacc15 : 0x7dd3fc),
+                                ttl: 0.22, maxTtl: 0.22
+                            });
                         }
                     } else if (ev.type === 'mob_attack') {
                         var mv = this.mobVisuals.get(ev.mobUid);
@@ -3026,7 +5134,7 @@
                             var arrowTx = mtAll.x, arrowTy = mtAll.y - 24;
                             var arrowDir = iso.screenVecToDir8(arrowTx - arrowSx, arrowTy - arrowSy);
                             var arrowKey = 'fx_arrow_' + arrowDir;
-                            if (this.textures.exists(arrowKey)) {
+                            if (this.hasTex(arrowKey)) {
                                 this.spawnSpriteFx('', 1, arrowSx, arrowSy, {
                                     fixedKey: arrowKey,
                                     sx: arrowSx, sy: arrowSy, tx: arrowTx, ty: arrowTy,
@@ -3048,18 +5156,220 @@
                         if (allowVfx) {
                             var s0 = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var t0 = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
-                            if (ev.ele === 'magic') {
+                            if (ev.fxId === 'fx_hell_fang') {
+                                this.spawnSpriteFx('fx_hell_fang', 6, t0.x, t0.y - 16, { duration: 0.48, fps: 12, scale: 1.55 });
+                                this.spawnDynamicLight(t0.x, t0.y - 10, 0xc084fc, 120, 0.45, { intensity: 0.50 });
+                            } else if (ev.fxId === 'fx_call_ally') {
+                                this.spawnSpriteFx('fx_call_ally', 7, t0.x, t0.y - 24, { duration: 0.56, fps: 12, scale: 1.85 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: t0.x, y: t0.y, radiusPx: 58, color: 0xfacc15, ttl: 0.42, maxTtl: 0.42 });
+                                this.spawnDynamicLight(t0.x, t0.y - 8, 0xfacc15, 165, 0.52, { intensity: 0.58 });
+                                if (this.cameras && this.cameras.main) this.cameras.main.shake(80, 0.0022);
+                            } else if (ev.fxId === 'fx_blaze') {
+                                this.spawnSpriteFx('fx_blaze', 5, t0.x, t0.y - 18, { duration: 0.50, fps: 10, scale: 1.85 });
+                                this.spawnDynamicLight(t0.x, t0.y - 12, 0xf97316, 155, 0.50, { intensity: 0.58 });
+                                this.spawnPhysicsSparks(t0.x, t0.y - 18, 0xf97316, 10, { speed: 125, upVel: 95, ttl: 0.36 });
+                            } else if (ev.fxId === 'fx_stun') {
+                                this.spawnSpriteFx('fx_stun', 4, t0.x, t0.y - 44, { duration: 0.52, fps: 8, scale: 1.35 });
+                                this.spawnDynamicLight(t0.x, t0.y - 20, 0xfef08a, 130, 0.42, { intensity: 0.52 });
+                            } else if (ev.ele === 'arrow') {
+                                var arDir = iso.screenVecToDir8(t0.x - s0.x, t0.y - s0.y);
+                                var arKey = 'fx_arrow_' + arDir;
+                                for (var ai = 0; ai < (ev.hits || 3); ai++) {
+                                    var off = (ai - 1) * 7;
+                                    if (this.hasTex(arKey)) {
+                                        this.spawnSpriteFx('', 1, s0.x + off, s0.y - 26, { fixedKey: arKey, sx: s0.x + off, sy: s0.y - 26, tx: t0.x + off * 0.4, ty: t0.y - 22, ox: 0.5, oy: 0.5, scale: 1.15, duration: 0.22 + ai * 0.04, addBlend: false });
+                                    }
+                                }
+                            } else if (ev.ele === 'magic') {
                                 this.spawnSpriteFx('fx_lightarrow', 4, s0.x, s0.y - 24, { sx: s0.x, sy: s0.y - 24, tx: t0.x, ty: t0.y - 22, duration: 0.28, fps: 14, scale: 1.25 });
+                                this.spawnDynamicLight(s0.x, s0.y - 8, 0x38bdf8, 125, 0.32, { sx: s0.x, sy: s0.y - 8, tx: t0.x, ty: t0.y - 6, intensity: 0.52 });
                             } else if (ev.ele === 'fire') {
                                 this.spawnSpriteFx('fx_fireball', 5, s0.x, s0.y - 26, { sx: s0.x, sy: s0.y - 26, tx: t0.x, ty: t0.y - 18, duration: 0.30, fps: 14, scale: 1.3 });
                                 this.spawnSpriteFx('fx_fireball_hit', 6, t0.x, t0.y - 14, { duration: 0.48, fps: 12, scale: 1.45 });
                                 this.activeVfx.push({ kind: 'aoe', x: t0.x, y: t0.y, radiusPx: (ev.radius || 2.5) * 32, color: 0xf97316, ttl: 0.45, maxTtl: 0.45 });
-                                if (this.cameras && this.cameras.main) this.cameras.main.shake(95, 0.0028);
+                                this.spawnDynamicLight(s0.x, s0.y - 10, 0xfb923c, 150, 0.32, { sx: s0.x, sy: s0.y - 10, tx: t0.x, ty: t0.y - 8, intensity: 0.52 });
+                                this.spawnDynamicLight(t0.x, t0.y - 8, 0xf97316, 175, 0.55, { intensity: 0.62 });
+                                this.spawnPhysicsSparks(t0.x, t0.y - 16, 0xfb923c, 10, { speed: 130, upVel: 95, ttl: 0.38 });
+                                if (this.cameras && this.cameras.main) this.cameras.main.shake(65, 0.0018);
                             } else if (ev.ele === 'precise') {
                                 this.spawnSpriteFx('fx_precise', 11, t0.x, t0.y - 54, { duration: 0.65, fps: 16, scale: 1.05 });
+                                this.spawnDynamicLight(t0.x, t0.y - 12, 0xfacc15, 115, 0.45, { intensity: 0.42 });
                             }
                         }
                         appendLog('✨ 施放【' + ev.skillName + '】', '#93c5fd');
+                    } else if (ev.type === 'buff_applied') {
+                        ui.playerSkillAnimDur = 0.38;
+                        ui.playerSkillAnimTtl = 0.38;
+                        rpgSfx.playSpell(ev.skillId === 'item_speed_pot' ? '加速術' : '保護罩');
+                        if (allowVfx) {
+                            var bfPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                            if (ev.fxId === 'fx_haste' && this.hasTex('fx_haste_0')) {
+                                this.spawnSpriteFx('fx_haste', 6, bfPos.x, bfPos.y - 18, { duration: 0.55, fps: 11, scale: 1.35 });
+                            } else if (this.hasTex('fx_shield_buff_0')) {
+                                this.spawnSpriteFx('fx_shield_buff', 5, bfPos.x, bfPos.y - 22, { duration: 0.50, fps: 10, scale: 1.3 });
+                            }
+                            if (ev.teamShared && engine && engine.state && Array.isArray(engine.state.companions)) {
+                                for (var tbi = 0; tbi < engine.state.companions.length; tbi++) {
+                                    var tc = engine.state.companions[tbi];
+                                    if (!tc || tc.state === 'DOWNED') continue;
+                                    var tPos = iso.gridToWorld(tc.u, tc.v, originX, originY);
+                                    if (this.hasTex('fx_shield_buff_0')) {
+                                        this.spawnSpriteFx('fx_shield_buff', 5, tPos.x, tPos.y - 20, { duration: 0.45, fps: 10, scale: 1.1 });
+                                    } else {
+                                        this.activeVfx.push({ kind: 'aoe', x: tPos.x, y: tPos.y, radiusPx: 24, color: 0xf59e0b, ttl: 0.32, maxTtl: 0.32 });
+                                    }
+                                }
+                            }
+                        }
+                        if (ev.teamShared && engine && engine.state && engine.state.companions && engine.state.companions.length > 0) {
+                            appendLog('🔥 團隊光環【' + ev.skillName + '】已共享給全體同行夥伴！', '#fde047');
+                        }
+                    } else if (ev.type === 'companion_attack') {
+                        var atkCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
+                        if (atkCvis) {
+                            atkCvis.atkAnimDur = 0.28;
+                            atkCvis.atkAnimTtl = 0.28;
+                        }
+                        if (allowVfx) {
+                            var cs0 = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                            var ct0 = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
+                            if (ev.attackKind === 'ranged') {
+                                var caDir = iso.screenVecToDir8(ct0.x - cs0.x, ct0.y - cs0.y);
+                                var caKey = 'fx_arrow_' + caDir;
+                                if (this.hasTex(caKey)) {
+                                    this.spawnSpriteFx('', 1, cs0.x, cs0.y - 24, { fixedKey: caKey, sx: cs0.x, sy: cs0.y - 24, tx: ct0.x, ty: ct0.y - 22, ox: 0.5, oy: 0.5, scale: 1.12, duration: 0.20, addBlend: false });
+                                }
+                                this.activeVfx.push({ kind: 'arrow_trail', sx: cs0.x, sy: cs0.y - 24, tx: ct0.x, ty: ct0.y - 22, ttl: 0.20, maxTtl: 0.20 });
+                            } else if (ev.attackKind === 'mage') {
+                                if (this.hasTex('fx_lightarrow_0')) {
+                                    this.spawnSpriteFx('fx_lightarrow', 4, cs0.x, cs0.y - 24, { sx: cs0.x, sy: cs0.y - 24, tx: ct0.x, ty: ct0.y - 22, duration: 0.24, fps: 14, scale: 1.1 });
+                                } else {
+                                    this.activeVfx.push({ kind: 'projectile', sx: cs0.x, sy: cs0.y - 24, tx: ct0.x, ty: ct0.y - 22, color: 0x38bdf8, ttl: 0.22, maxTtl: 0.22 });
+                                }
+                            } else {
+                                var cCol = ev.rally ? 0xfacc15 : 0x4ade80;
+                                this.activeVfx.push({ kind: 'slash', sx: cs0.x, sy: cs0.y - 20, tx: ct0.x, ty: ct0.y - 20, color: cCol, heavy: !!ev.rally, ttl: 0.16, maxTtl: 0.16 });
+                            }
+                            if (ev.rally) {
+                                this.activeVfx.push({ kind: 'hit_spark', x: ct0.x, y: ct0.y - 22, color: 0xfacc15, ttl: 0.22, maxTtl: 0.22, crit: true, seed: performance.now() * 0.01 });
+                            }
+                        }
+                    } else if (ev.type === 'companion_rally') {
+                        var rpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(rpPos.x, rpPos.y - 76, '📣 盟友合擊 x' + (ev.count || 1) + '！', '#fde047', 16);
+                        appendLog('📣 發號施令！' + (ev.count || 1) + ' 名同行夥伴對【' + (ev.mobName || '目標') + '】發動協戰合擊！', '#fde047');
+                    } else if (ev.type === 'companion_heal') {
+                        var healCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
+                        if (healCvis) {
+                            healCvis.skillAnimDur = 0.44;
+                            healCvis.skillAnimTtl = 0.44;
+                        }
+                        rpgSfx.playSpell('初級治癒術');
+                        var chPos = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
+                        if (allowVfx) {
+                            this.spawnSpriteFx('fx_heal', 11, chPos.x, chPos.y - 18, { duration: 0.58, fps: 16, scale: 1.05 });
+                        }
+                        if (ev.targetType !== 'player') {
+                            this.spawnFloatingText(chPos.x, chPos.y - 50, '+' + ev.amount, '#4ade80', 14);
+                        }
+                        appendLog('✝️ ' + ev.compName + ' 對【' + ev.targetName + '】施放治癒術 +' + ev.amount + ' HP', '#86efac');
+                    } else if (ev.type === 'companion_downed') {
+                        var cdPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(cdPos.x, cdPos.y - 54, '💫 重傷休養！', '#fca5a5', 14);
+                        appendLog('💫 同伴【' + ev.name + '】重傷暫退（回安全區或 12 秒後自動重返戰線）', '#fbbf24');
+                    } else if (ev.type === 'companion_revive') {
+                        var crPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(crPos.x, crPos.y - 54, '✨ 重返戰線！', '#86efac', 14);
+                        if (allowVfx && this.hasTex('fx_heal_0')) {
+                            this.spawnSpriteFx('fx_heal', 11, crPos.x, crPos.y - 18, { duration: 0.52, fps: 16, scale: 1.0 });
+                        }
+                        appendLog('✨ 同伴【' + ev.name + '】已恢復並重新歸隊！', '#4ade80');
+                    } else if (ev.type === 'boss_cast_start') {
+                        var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '⚠️ ' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
+                        appendLog('⚠️ ' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
+                    } else if (ev.type === 'boss_summon_adds') {
+                        var bsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(bsPos.x, bsPos.y - 84, '🛡️ 召喚黑騎士護衛！', '#fb923c', 16);
+                        if (allowVfx) {
+                            if (this.hasTex('fx_call_ally_0')) {
+                                this.spawnSpriteFx('fx_call_ally', 7, bsPos.x, bsPos.y - 18, { duration: 0.6, fps: 12, scale: 1.25 });
+                            }
+                            this.spawnDynamicLight(bsPos.x, bsPos.y - 10, 0x2dd4bf, 175, 0.72, { intensity: 0.56 });
+                            if (Array.isArray(ev.addUids)) {
+                                for (var sai = 0; sai < ev.addUids.length; sai++) {
+                                    for (var smi = 0; smi < engine.state.mobs.length; smi++) {
+                                        if (engine.state.mobs[smi].uid === ev.addUids[sai]) {
+                                            var addW = iso.gridToWorld(engine.state.mobs[smi].u, engine.state.mobs[smi].v, originX, originY);
+                                            this.activeVfx.push({ kind: 'pillar', x: addW.x, y: addW.y, color: 0x2dd4bf, ttl: 0.95, maxTtl: 0.95 });
+                                            this.activeVfx.push({ kind: 'shock_ring', x: addW.x, y: addW.y, radiusPx: 48, color: 0x2dd4bf, ttl: 0.55, maxTtl: 0.55 });
+                                            this.spawnDynamicLight(addW.x, addW.y - 6, 0x2dd4bf, 120, 0.65, { intensity: 0.52 });
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        appendLog('⚔️ ' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【黑騎士】護衛包夾！', '#fb923c');
+                    } else if (ev.type === 'boss_cast_interrupted') {
+                        var biPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(biPos.x, biPos.y - 82, '⚡ 斷招成功！', '#fde047', 18);
+                        if (allowVfx) {
+                            if (this.hasTex('fx_stun_0')) {
+                                this.spawnSpriteFx('fx_stun', 4, biPos.x, biPos.y - 52, { duration: 0.65, fps: 8, scale: 1.5 });
+                            }
+                            this.activeVfx.push({ kind: 'shock_ring', x: biPos.x, y: biPos.y, radiusPx: 88, color: 0xfef08a, ttl: 0.45, maxTtl: 0.45 });
+                            this.activeVfx.push({ kind: 'lens_flare', x: biPos.x, y: biPos.y - 34, color: 0xfef08a, size: 32, ttl: 0.28, maxTtl: 0.28 });
+                            this.spawnPhysicsSparks(biPos.x, biPos.y - 30, 0xfef08a, 14, { speed: 155, upVel: 110, ttl: 0.42 });
+                            this.spawnDynamicLight(biPos.x, biPos.y - 16, 0xfacc15, 190, 0.55, { intensity: 0.64 });
+                            if (this.cameras && this.cameras.main) this.cameras.main.shake(80, 0.0022);
+                        }
+                        appendLog('⚡ 以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！', '#fde047');
+                    } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
+                        var isHitEv = ev.type === 'boss_cast_hit';
+                        var zList = (Array.isArray(ev.zones) && ev.zones.length > 0)
+                            ? ev.zones
+                            : [{ u: ev.castU, v: ev.castV, fxKey: ev.fxKey }];
+                        if (!isHitEv) {
+                            var bdPos = iso.gridToWorld(zList[0].u, zList[0].v, originX, originY);
+                            this.spawnFloatingText(bdPos.x, bdPos.y - 44, '💨 閃避成功！', '#4ade80', 15);
+                        }
+                        if (allowVfx) {
+                            for (var zfi = 0; zfi < zList.length; zfi++) {
+                                var zp = iso.gridToWorld(zList[zfi].u, zList[zfi].v, originX, originY);
+                                var fxKeyZ = zList[zfi].fxKey || ev.fxKey || (ev.enraged ? 'fx_quake_burst' : 'fx_earthquake');
+                                var fxMeta = fxKeyZ === 'fx_lightning_strike' ? { cnt: 6, scale: 1.15, dur: 0.55 }
+                                    : (fxKeyZ === 'fx_thunder_storm' ? { cnt: 7, scale: 1.2, dur: 0.62 }
+                                        : (fxKeyZ === 'fx_flame_quake' ? { cnt: 8, scale: 1.45, dur: 0.62 }
+                                            : (fxKeyZ === 'fx_tornado' ? { cnt: 8, scale: 1.15, dur: 0.65 }
+                                                : (fxKeyZ === 'fx_hell_fang' ? { cnt: 6, scale: 1.15, dur: 0.5 }
+                                                    : (fxKeyZ === 'fx_quake_burst' ? { cnt: 9, scale: 1.48, dur: 0.62 } : { cnt: 6, scale: 1.35, dur: 0.6 })))));
+                                if (!this.hasTex(fxKeyZ + '_0')) {
+                                    fxKeyZ = (ev.enraged && this.hasTex('fx_quake_burst_0')) ? 'fx_quake_burst' : 'fx_earthquake';
+                                    fxMeta = fxKeyZ === 'fx_quake_burst' ? { cnt: 9, scale: 1.48, dur: 0.62 } : { cnt: 6, scale: 1.35, dur: 0.6 };
+                                }
+                                if (this.hasTex(fxKeyZ + '_0')) {
+                                    this.spawnSpriteFx(fxKeyZ, fxMeta.cnt, zp.x, zp.y - 12, { duration: fxMeta.dur, fps: 12, scale: fxMeta.scale });
+                                }
+                                var isLightZ = (fxKeyZ === 'fx_lightning_strike' || fxKeyZ === 'fx_thunder_storm' || ev.colorKind === 'lightning');
+                                var zCol = isLightZ ? 0x38bdf8 : (ev.colorKind === 'vamp' ? 0xf43f5e : 0xf97316);
+                                var zRadPx = ((zList[zfi].radius || 2.3) * 34);
+                                this.activeVfx.push({ kind: 'shock_ring', x: zp.x, y: zp.y, radiusPx: zRadPx, color: zCol, ttl: 0.44, maxTtl: 0.44 });
+                                this.activeVfx.push({ kind: 'lens_flare', x: zp.x, y: zp.y - 10, color: isLightZ ? 0xbae6fd : 0xfef08a, size: 28, ttl: 0.22, maxTtl: 0.22 });
+                                this.spawnDynamicLight(zp.x, zp.y - 8, zCol, 195, 0.58, { intensity: 0.66 });
+                                this.spawnGroundDecal(zp.x, zp.y, isLightZ ? 'arc' : 'scorch', zCol, zRadPx * 0.72);
+                                if (zfi < 3) {
+                                    this.spawnPhysicsSparks(zp.x, zp.y - 6, isLightZ ? 0x7dd3fc : 0xfb923c, zfi === 0 ? 18 : 10, { speed: 165, upVel: 120, ttl: 0.44 });
+                                }
+                            }
+                            if (this.cameras && this.cameras.main) {
+                                if (isHitEv) this.cameras.main.shake(150, 0.0042);
+                                else this.cameras.main.shake(105, 0.0030);
+                            }
+                        }
+                        if (isHitEv) {
+                            appendLog('💥 遭到 ' + ev.mobName + ' 的【' + ev.skn + '】重創 -' + ev.dmg + ' HP！', '#f87171');
+                        }
                     } else if (ev.type === 'player_heal') {
                         if (ev.source !== '紅色藥水') {
                             ui.playerSkillAnimDur = 0.46;
@@ -3070,6 +5380,7 @@
                         this.spawnFloatingText(hpPos.x, hpPos.y - 52, '+' + ev.amount, '#4ade80', 16);
                         if (allowVfx) {
                             this.spawnSpriteFx('fx_heal', 11, hpPos.x, hpPos.y - 20, { duration: 0.65, fps: 16, scale: 1.15 });
+                            this.spawnDynamicLight(hpPos.x, hpPos.y - 12, 0x4ade80, 125, 0.46, { intensity: 0.44 });
                         }
                     } else if (ev.type === 'player_recall') {
                         rpgSfx.playSpell('傳送術');
@@ -3094,7 +5405,14 @@
                                 this.activeVfx.push({ kind: 'hit_spark', x: dp.x, y: dp.y - 24, color: 0xff6b6b, ttl: 0.18, maxTtl: 0.18, seed: i * 1.7 + performance.now() * 0.01 });
                             }
                             this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
-                        } else {
+                        } else if (ev.target === 'companion') {
+                            var compHvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
+                            if (compHvis) compHvis.hurtAnimTtl = 0.22;
+                            if (allowVfx) {
+                                this.activeVfx.push({ kind: 'hit_spark', x: dp.x, y: dp.y - 22, color: 0xfb7185, ttl: 0.16, maxTtl: 0.16, seed: i * 1.9 + performance.now() * 0.01 });
+                            }
+                            this.spawnFloatingText(dp.x, dp.y - 48, '-' + ev.dmg, '#fb7185', 14);
+                        } else if (ev.target === 'mob') {
                             rpgSfx.playMobHurt(findMobName(ev.mobUid));
                             var mvis = this.mobVisuals.get(ev.mobUid);
                             if (mvis) {
@@ -3110,13 +5428,26 @@
                                 mvis.recoilY = kry * (kMag * 0.55);
                             }
                             if (allowVfx) {
+                                var sparkCol = ev.crit ? 0xfef08a : (ev.ele === 'fire' ? 0xf97316 : (ev.ele === 'magic' ? 0x38bdf8 : 0xe2e8f0));
                                 this.activeVfx.push({
                                     kind: 'hit_spark',
                                     x: dp.x, y: dp.y - 24,
-                                    color: ev.crit ? 0xfef08a : (ev.ele === 'fire' ? 0xf97316 : (ev.ele === 'magic' ? 0x38bdf8 : 0xffffff)),
+                                    color: sparkCol,
                                     ttl: 0.19, maxTtl: 0.19, crit: !!ev.crit,
                                     seed: i * 2.3 + performance.now() * 0.01
                                 });
+                                var hitAng = (typeof kdx === 'number' && typeof kdy === 'number') ? Math.atan2(kdy, kdx) : 0;
+                                this.spawnPhysicsSparks(dp.x, dp.y - 24, sparkCol, ev.crit ? 10 : 6, {
+                                    baseAng: hitAng,
+                                    speed: ev.crit ? 145 : 105,
+                                    upVel: ev.crit ? 105 : 75,
+                                    ttl: ev.crit ? 0.36 : 0.28
+                                });
+                                if (ev.crit) {
+                                    this.activeVfx.push({ kind: 'lens_flare', x: dp.x, y: dp.y - 26, color: 0xfef08a, size: 22, ttl: 0.18, maxTtl: 0.18 });
+                                    this.activeVfx.push({ kind: 'shock_ring', x: dp.x, y: dp.y, radiusPx: 42, color: 0xfacc15, ttl: 0.24, maxTtl: 0.24 });
+                                    this.spawnDynamicLight(dp.x, dp.y - 10, 0xfacc15, 115, 0.24, { intensity: 0.45 });
+                                }
                             }
                             var col = ev.crit ? '#ff3b30' : (ev.heavy ? '#fde047' : (ev.ele === 'fire' ? '#fb923c' : (ev.ele === 'magic' ? '#38bdf8' : '#ffffff')));
                             var prefix = ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : '');
@@ -3124,18 +5455,36 @@
                         }
                     } else if (ev.type === 'mob_killed') {
                         rpgSfx.playMobKill(ev.mobName);
-                        if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
-                            saveBridge.commitKillEvent(ev);
+                        if (!ev.noLoot && saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                            saveBridge.commitKillEvent(Object.assign({}, ev, {
+                                mapId: mapData ? mapData.mapId : 'rpg',
+                                mapName: mapData ? (mapData.shortTitle || mapData.title) : '2D RPG'
+                            }));
                         }
                         var kp = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        // 播放原版怪物死亡倒地逐幀動畫（8 方向怪優先用 d<dir>/death_0..N，否則用單向 death）
+                        var isBossKill = false;
+                        // 播放原版怪物死亡倒地逐幀動畫（Sprite.pak 真 8 向優先，其次 a8 手繪 8 向與單向 fallback）
                         if (allowVfx && ui.quality !== 'hd') {
-                            var dDef8 = ANIM_8DIR_DEFS[ev.mobName];
-                            if (dDef8) {
-                                var dDir = 5;
-                                for (var dmi = 0; dmi < engine.state.mobs.length; dmi++) {
-                                    if (engine.state.mobs[dmi].uid === ev.mobUid) { dDir = engine.state.mobs[dmi].dir8 != null ? engine.state.mobs[dmi].dir8 : 5; break; }
+                            var dDir = 5;
+                            for (var dmi = 0; dmi < engine.state.mobs.length; dmi++) {
+                                if (engine.state.mobs[dmi].uid === ev.mobUid) {
+                                    dDir = engine.state.mobs[dmi].dir8 != null ? engine.state.mobs[dmi].dir8 : 5;
+                                    isBossKill = engine.state.mobs[dmi].role === 'boss';
+                                    break;
                                 }
+                            }
+                            if (isBossKill) {
+                                this.activeVfx.push({ kind: 'pillar', x: kp.x, y: kp.y, color: 0xfef08a, ttl: 1.65, maxTtl: 1.65 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: kp.x, y: kp.y, radiusPx: 110, color: 0xfde047, ttl: 0.60, maxTtl: 0.60 });
+                                this.spawnPhysicsSparks(kp.x, kp.y - 26, 0xfef08a, 24, { speed: 175, upVel: 145, ttl: 0.62 });
+                                this.spawnDynamicLight(kp.x, kp.y - 16, 0xfde047, 220, 0.85, { intensity: 0.68 });
+                            }
+                            var s8Kill = AUTHENTIC_SPR_8DIR_DEFS[ev.mobName];
+                            var dDef8 = ANIM_8DIR_DEFS[ev.mobName];
+                            if (s8Kill && s8Kill.death > 0) {
+                                var dKeyPref = s8Kill.deathSharedDir ? (s8Kill.prefix + '_death') : (s8Kill.prefix + '_d' + dDir + '_death');
+                                this.spawnSpriteFx(dKeyPref, s8Kill.death, kp.x, kp.y, { useMetricsOrigin: true, scale: 1.06, fps: 8, duration: s8Kill.death / 8 + 0.12, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
+                            } else if (dDef8) {
                                 var dCnt8 = Math.min(6, dDef8.death || 4);
                                 this.spawnSpriteFx('a8_' + dDef8.folder + '_d' + dDir + '_death', dCnt8, kp.x, kp.y, { ox: 0.5, oy: 0.84, scale: 1.04, fps: 8, duration: dCnt8 / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
                             } else {
@@ -3143,15 +5492,32 @@
                                 this.spawnSpriteFx('mob_' + ev.mobName + '_death', dCntS, kp.x, kp.y, { ox: 0.5, oy: 0.84, scale: 1.08, fps: 8, duration: dCntS / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
                             }
                         }
-                        var dropStr = ev.drops.map(function (d) { return d.name; }).join('、');
-                        appendLog('💀 擊敗 ' + ev.mobName + '（+' + ev.exp + ' EXP, +' + ev.gold + ' 金幣' + (dropStr ? '｜掉落：' + dropStr : '') + '）', dropStr ? '#fde047' : '#cbd5e1');
-                        if (ev.drops.length > 0) {
-                            var topRarity = ev.drops.some(function (d) { return d.rarity === 'epic'; }) ? 'epic'
-                                : (ev.drops.some(function (d) { return d.rarity === 'rare'; }) ? 'rare' : 'uncommon');
-                            var pCol = topRarity === 'epic' ? 0xa855f7 : (topRarity === 'rare' ? 0xfacc15 : 0x38bdf8);
-                            if (allowVfx) this.activeVfx.push({ kind: 'pillar', x: kp.x, y: kp.y, color: pCol, ttl: 2.2, maxTtl: 2.2 });
-                            this.spawnFloatingText(kp.x, kp.y - 68, '✦ ' + dropStr, topRarity === 'rare' ? '#fde047' : '#7dd3fc', 13);
+                        if (ev.noLoot) {
+                            appendLog('⚔️ 擊退護衛 ' + ev.mobName, '#94a3b8');
+                        } else {
+                            var dropStr = ev.drops.map(function (d) { return d.name; }).join('、');
+                            appendLog('💀 擊敗 ' + ev.mobName + '（+' + ev.exp + ' EXP, +' + ev.gold + ' 金幣' + (dropStr ? '｜掉落：' + dropStr : '') + '）', dropStr ? '#fde047' : '#cbd5e1');
+                            if (ev.drops.length > 0) {
+                                var topRarity = ev.drops.some(function (d) { return d.rarity === 'epic'; }) ? 'epic'
+                                    : (ev.drops.some(function (d) { return d.rarity === 'rare'; }) ? 'rare' : 'uncommon');
+                                var pCol = topRarity === 'epic' ? 0xa855f7 : (topRarity === 'rare' ? 0xfacc15 : 0x38bdf8);
+                                if (allowVfx) this.activeVfx.push({ kind: 'pillar', x: kp.x, y: kp.y, color: pCol, ttl: 2.2, maxTtl: 2.2 });
+                                this.spawnFloatingText(kp.x, kp.y - 68, '✦ ' + dropStr, topRarity === 'rare' ? '#fde047' : '#7dd3fc', 13);
+                            }
                         }
+                    } else if (ev.type === 'boss_hall_cleared') {
+                        var recRes = bossHallLedger ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
+                        try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
+                        if (allowVfx) {
+                            var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                            this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
+                        }
+                        appendLog('🏆 討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
+                        showBattleReportModal(ev.report, recRes);
+                    } else if (ev.type === 'boss_hall_failed') {
+                        appendLog('💀 討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
+                        try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
+                        showBattleReportModal(ev.report, null);
                     } else if (ev.type === 'level_up') {
                         rpgSfx.playLevelUp();
                         var lp = iso.gridToWorld(ev.u, ev.v, originX, originY);
@@ -3190,7 +5556,6 @@
 
                 var walkStepIdx = Math.floor(ui.gridWalkDist * PLAYER_WALK_FRAMES_PER_TILE) % 4;
                 var app = ui.appearance;
-                var useHdActor = (ui.quality === 'hd') && !app.morph && this.textures.exists('hd_actor_royal');
                 var bobY = 0;
                 var tiltDeg = 0;
                 var lungeX = 0;
@@ -3219,58 +5584,55 @@
                 var pRecoilY = pHurtBounce > 0 ? (ui.playerRecoilY * pHurtBounce) : 0;
 
                 if (this.playerSprite.setTexture) {
-                    if (useHdActor) {
-                        var isNorth = (p.dir8 === 0 || p.dir8 === 1 || p.dir8 === 2);
-                        var facingLeft = isNorth ? (p.dir8 === 0) : (p.dir8 === 6 || p.dir8 === 7);
-                        var isAtk = ui.playerAttackAnimTtl > 0 || isSkillCasting;
-                        var hdKey = 'hd_actor_royal';
-                        if (isNorth) {
-                            if (isAtk && this.textures.exists('hd_actor_royal_ne_atk')) hdKey = 'hd_actor_royal_ne_atk';
-                            else if (this.textures.exists('hd_actor_royal_ne')) hdKey = 'hd_actor_royal_ne';
-                        } else if (isAtk && this.textures.exists('hd_actor_royal_se_atk')) {
-                            hdKey = 'hd_actor_royal_se_atk';
-                        }
-                        activeTexKey = hdKey;
-                        var hdMet = this.getTextureMetrics(hdKey);
-                        var hdScaleY = hdMet ? Math.max(0.38, Math.min(0.58, 72 / hdMet.visH)) : 0.46;
-                        // 改善 royal_prince_hd 原本寬度偏窄的火柴人感
-                        var hdScaleX = hdKey === 'hd_actor_royal' ? hdScaleY * 1.24 : hdScaleY;
-                        this.playerSprite.setFlipX(facingLeft);
-                        if (isSkillCasting) {
-                            this.playerSprite.setTexture(hdKey);
-                            this.applySpriteOrigin(this.playerSprite, hdMet ? hdMet.originX : 0.5, hdMet ? hdMet.originY : 0.91, facingLeft);
-                            var skLift = Math.sin(skillProgress * Math.PI);
-                            bobY = -skLift * 3.5;
-                            tiltDeg = (facingLeft ? 1 : -1) * skLift * 5;
-                            this.playerSprite.setScale(hdScaleX * 1.03, hdScaleY * (1.03 - pHurtBounce * 0.06));
+                    if (app.morph && AUTHENTIC_DK_8DIR_MORPHS[app.morph]) {
+                        // 原廠《天堂》Sprite.pak 真 8 向精靈變身（死騎／烈焰死騎／巴風特／思克巴／黑騎士／高崙／骷髏弓箭手／夏洛伯，零人工切腿，零腳下光環）
+                        var fDef = AUTHENTIC_DK_8DIR_MORPHS[app.morph];
+                        var fDir = p.dir8 != null ? p.dir8 : 4;
+                        var fAngle = 0;
+                        if (ui.playerHurtTtl > 0 && !p.moving && (fDef.hurt || 0) > 0) {
+                            var fhIdx = Math.min(fDef.hurt - 1, Math.floor((1 - ui.playerHurtTtl / 0.24) * fDef.hurt));
+                            var fhKey = fDef.prefix + '_d' + fDir + '_hurt_' + fhIdx;
+                            if (this.hasTex(fhKey)) activeTexKey = fhKey;
+                            fAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 4;
+                        } else if (isSkillCasting) {
+                            var fskTag = fDef.skTag || 'sk';
+                            var fskIdx = Math.min(fDef.sk - 1, Math.floor(skillProgress * fDef.sk));
+                            var fskKey = fDef.prefix + '_d' + fDir + '_' + fskTag + '_' + fskIdx;
+                            if (this.hasTex(fskKey)) activeTexKey = fskKey;
                         } else if (ui.playerAttackAnimTtl > 0) {
-                            this.playerSprite.setTexture(hdKey);
-                            this.applySpriteOrigin(this.playerSprite, hdMet ? hdMet.originX : 0.5, hdMet ? hdMet.originY : 0.91, facingLeft);
-                            var ap = Math.sin((ui.playerAttackAnimTtl / 0.26) * Math.PI);
-                            lungeX = (facingLeft ? -1 : 1) * ap * 8;
-                            tiltDeg = (facingLeft ? -1 : 1) * ap * 4;
-                            this.playerSprite.setScale(hdScaleX * 1.02, hdScaleY * (1 - pHurtBounce * 0.06));
-                        } else if (p.moving && ui.playerHurtTtl <= 0 && ui.quality !== 'powersave') {
-                            var hdWalkPack = this.getOrBuildMonsterWalk('hdplayer:' + hdKey, hdKey, 'biped');
-                            if (hdWalkPack && hdWalkPack.frames && hdWalkPack.frames.length === 4) {
-                                this.playerSprite.setTexture(hdWalkPack.frames[walkStepIdx]);
-                                this.applySpriteOrigin(this.playerSprite, hdWalkPack.ox, hdWalkPack.oy, facingLeft);
-                            } else {
-                                this.playerSprite.setTexture(hdKey);
-                                this.applySpriteOrigin(this.playerSprite, hdMet ? hdMet.originX : 0.5, hdMet ? hdMet.originY : 0.91, facingLeft);
-                            }
-                            this.playerSprite.setScale(hdScaleX, hdScaleY);
+                            var fatkIdx = Math.min(fDef.atk - 1, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * fDef.atk));
+                            var fatkKey = fDef.prefix + '_d' + fDir + '_atk_' + fatkIdx;
+                            if (this.hasTex(fatkKey)) activeTexKey = fatkKey;
+                        } else if (p.moving) {
+                            var fWalkRate = fDef.prefix === 'shelob8' ? (MORPH_WALK_FRAMES_PER_TILE * 1.35) : MORPH_WALK_FRAMES_PER_TILE;
+                            var fwIdx = Math.floor(ui.gridWalkDist * fWalkRate) % fDef.walk;
+                            var fwKey = fDef.prefix + '_d' + fDir + '_walk_' + fwIdx;
+                            if (this.hasTex(fwKey)) activeTexKey = fwKey;
                         } else {
-                            this.playerSprite.setTexture(hdKey);
-                            this.applySpriteOrigin(this.playerSprite, hdMet ? hdMet.originX : 0.5, hdMet ? hdMet.originY : 0.91, facingLeft);
-                            var breath = ui.quality === 'powersave' ? hdScaleY : hdScaleY * (1 + Math.sin(performance.now() * 0.004) * 0.015) * (1 - pHurtBounce * 0.06);
-                            this.playerSprite.setScale(hdScaleX, breath);
+                            var fiIdx = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * 0.0055) % fDef.idle);
+                            var fiKey = fDef.prefix + '_d' + fDir + '_idle_' + fiIdx;
+                            if (this.hasTex(fiKey)) activeTexKey = fiKey;
                         }
-                        if (pHurtBounce > 0) {
-                            tiltDeg += (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 8;
+                        if (!activeTexKey) {
+                            var fSelfIdle = fDef.prefix + '_d' + fDir + '_idle_0';
+                            if (this.hasTex(fSelfIdle)) activeTexKey = fSelfIdle;
+                            else {
+                                var fFallbackDk = 'dk8_d' + fDir + '_idle_0';
+                                if (this.hasTex(fFallbackDk)) activeTexKey = fFallbackDk;
+                                else {
+                                    var fFallbackCls = 'cls_' + (app.avatar || '王子') + '_' + (app.wpnKey || 'sword1') + '_idle_' + fDir;
+                                    if (this.hasTex(fFallbackCls)) activeTexKey = fFallbackCls;
+                                }
+                            }
                         }
-                        this.playerSprite.setAngle(tiltDeg);
-                        labelOffset = Math.round((hdMet ? hdMet.visH : 150) * hdScaleY) + 10;
+                        this.playerSprite.setFlipX(false).setAngle(fAngle);
+                        if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
+                        var fMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
+                        this.applySpriteOrigin(this.playerSprite, fMet ? fMet.originX : 0.5, fMet ? fMet.originY : 0.85, false);
+                        var fScale = ui.quality === 'hd2d' ? 1.12 : 0.98;
+                        this.playerSprite.setScale(fScale);
+                        var fIdleMet = this.getTextureMetrics(fDef.prefix + '_d' + fDir + '_idle_0') || fMet;
+                        labelOffset = Math.round((fIdleMet ? fIdleMet.visH : 62) * fScale) + 10;
                     } else if (app.morph && isClassAnimMorph(app.morph)) {
                         // 原版 8 方向高階變身（如真夏納男騎士／真夏納男妖精，直接使用官方 hand-drawn 8 向 walk_0..3.png 與 skill_0..N.png）
                         var cmScale = ui.quality === 'hd2d' ? 1.04 : 0.92;
@@ -3280,27 +5642,27 @@
                         var cmWk = 'sword1';
                         if (ui.playerHurtTtl > 0) {
                             var cmhk = 'cls_' + cmAv + '_' + cmWk + '_hurt_' + p.dir8;
-                            if (this.textures.exists(cmhk)) activeTexKey = cmhk;
+                            if (this.hasTex(cmhk)) activeTexKey = cmhk;
                             cmHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else if (isSkillCasting) {
                             var cmSkCnt = getClassSkillFrameCount(cmAv, p.dir8);
                             var cmSkIdx = Math.min(cmSkCnt - 1, Math.floor(skillProgress * cmSkCnt));
                             var cmsk = 'cls_sk_' + cmAv + '_' + p.dir8 + '_' + cmSkIdx;
-                            if (this.textures.exists(cmsk)) activeTexKey = cmsk;
+                            if (this.hasTex(cmsk)) activeTexKey = cmsk;
                         } else if (ui.playerAttackAnimTtl > 0) {
                             var cmaf = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var cmak = 'cls_' + cmAv + '_' + cmWk + '_atk_' + p.dir8 + '_' + cmaf;
-                            if (this.textures.exists(cmak)) activeTexKey = cmak;
+                            if (this.hasTex(cmak)) activeTexKey = cmak;
                         } else if (p.moving) {
                             cmWalking = true;
                             var cmwk = 'cls_' + cmAv + '_' + cmWk + '_walk_' + p.dir8 + '_' + walkStepIdx;
-                            if (this.textures.exists(cmwk)) activeTexKey = cmwk;
+                            if (this.hasTex(cmwk)) activeTexKey = cmwk;
                         } else {
                             var cmik = 'cls_' + cmAv + '_' + cmWk + '_idle_' + p.dir8;
-                            if (this.textures.exists(cmik)) activeTexKey = cmik;
+                            if (this.hasTex(cmik)) activeTexKey = cmik;
                         }
                         this.playerSprite.setFlipX(false).setAngle(cmHurtAngle);
-                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
+                        if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
                         var cmBaseMet = this.getBaseAnchorMetrics('cls:' + cmAv + ':' + cmWk, [
                             'cls_' + cmAv + '_' + cmWk + '_idle_4',
                             'cls_' + cmAv + '_' + cmWk + '_idle_5',
@@ -3310,11 +5672,13 @@
                         var cmIdleAnchor = this.getClassIdleAnchor(cmAv, cmWk, p.dir8);
                         var cmCurMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
                         if (cmWalking) {
-                            var cmWalkKeys = [];
-                            for (var cmwi = 0; cmwi < 4; cmwi++) {
-                                cmWalkKeys.push('cls_' + cmAv + '_' + cmWk + '_walk_' + p.dir8 + '_' + cmwi);
-                            }
-                            var cmOrig = this.getWalkSeqOrigin('cls:' + cmAv + ':' + cmWk + ':d' + p.dir8, walkStepIdx, cmWalkKeys, null);
+                            var cmOrig = this.getWalkSeqOriginFast('cls:' + cmAv + ':' + cmWk + ':d' + p.dir8, walkStepIdx, function () {
+                                var ks = [];
+                                for (var cmwi = 0; cmwi < 4; cmwi++) {
+                                    ks.push('cls_' + cmAv + '_' + cmWk + '_walk_' + p.dir8 + '_' + cmwi);
+                                }
+                                return ks;
+                            });
                             this.applySpriteOrigin(this.playerSprite, cmOrig.ox, cmOrig.oy, false);
                         } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && cmCurMet) {
                             var cmActOx = cmCurMet.footOriginX != null ? cmCurMet.footOriginX : cmCurMet.originX;
@@ -3341,37 +5705,37 @@
                         var m8Angle = 0;
                         if (ui.playerHurtTtl > 0) {
                             var m8hk = 'a8_' + m8Def.folder + '_d' + m8Dir + '_hurt_0';
-                            if (this.textures.exists(m8hk)) activeTexKey = m8hk;
+                            if (this.hasTex(m8hk)) activeTexKey = m8hk;
                             m8Angle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else if (isSkillCasting) {
                             if (m8Def.skill > 0) {
                                 var m8sf = Math.min(m8Def.skill - 1, Math.floor(skillProgress * m8Def.skill));
                                 var m8sk = 'a8_' + m8Def.folder + '_d' + m8Dir + '_sk_' + m8sf;
-                                if (this.textures.exists(m8sk)) activeTexKey = m8sk;
+                                if (this.hasTex(m8sk)) activeTexKey = m8sk;
                             } else {
                                 var m8AtkFbCnt = m8Def.atk || 4;
                                 var m8afFb = Math.min(m8AtkFbCnt - 1, Math.floor(skillProgress * m8AtkFbCnt));
                                 var m8akFb = 'a8_' + m8Def.folder + '_d' + m8Dir + '_atk_' + m8afFb;
-                                if (this.textures.exists(m8akFb)) activeTexKey = m8akFb;
+                                if (this.hasTex(m8akFb)) activeTexKey = m8akFb;
                             }
                         } else if (ui.playerAttackAnimTtl > 0) {
                             var m8AtkCnt = m8Def.atk || 4;
                             var m8af = Math.min(m8AtkCnt - 1, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * m8AtkCnt));
                             var m8ak = 'a8_' + m8Def.folder + '_d' + m8Dir + '_atk_' + m8af;
-                            if (this.textures.exists(m8ak)) activeTexKey = m8ak;
+                            if (this.hasTex(m8ak)) activeTexKey = m8ak;
                         } else if (p.moving) {
                             m8Walking = true;
                             var m8wf = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % (m8Def.walk || 4);
                             var m8wk = 'a8_' + m8Def.folder + '_d' + m8Dir + '_walk_' + m8wf;
-                            if (this.textures.exists(m8wk)) activeTexKey = m8wk;
+                            if (this.hasTex(m8wk)) activeTexKey = m8wk;
                         } else {
                             var m8IdleCnt = m8Def.idle || 3;
                             var m8if = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * 0.0045) % m8IdleCnt);
                             var m8ik = 'a8_' + m8Def.folder + '_d' + m8Dir + '_idle_' + m8if;
-                            if (this.textures.exists(m8ik)) activeTexKey = m8ik;
+                            if (this.hasTex(m8ik)) activeTexKey = m8ik;
                         }
                         this.playerSprite.setFlipX(false).setAngle(m8Angle);
-                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
+                        if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
                         var m8BaseMet = this.getBaseAnchorMetrics('a8:' + m8Def.folder, [
                             'a8_' + m8Def.folder + '_d5_walk_0',
                             'a8_' + m8Def.folder + '_d5_idle_0',
@@ -3382,10 +5746,12 @@
                         var m8CurMet = activeTexKey ? (this.getTextureMetrics(activeTexKey) || m8DirIdleMet) : m8DirIdleMet;
                         var m8Scale = m8BaseMet ? Math.max(0.88, Math.min(1.18, 68 / m8BaseMet.visH)) : 1.02;
                         if (m8Walking) {
-                            var m8WalkKeys = [];
                             var m8CntW = m8Def.walk || 4;
-                            for (var m8wi = 0; m8wi < m8CntW; m8wi++) m8WalkKeys.push('a8_' + m8Def.folder + '_d' + m8Dir + '_walk_' + m8wi);
-                            var m8Orig = this.getWalkSeqOrigin('a8:' + m8Def.folder + ':d' + m8Dir, m8wf, m8WalkKeys, null);
+                            var m8Orig = this.getWalkSeqOriginFast('a8:' + m8Def.folder + ':d' + m8Dir, m8wf, function () {
+                                var ks = [];
+                                for (var m8wi = 0; m8wi < m8CntW; m8wi++) ks.push('a8_' + m8Def.folder + '_d' + m8Dir + '_walk_' + m8wi);
+                                return ks;
+                            });
                             this.applySpriteOrigin(this.playerSprite, m8Orig.ox, m8Orig.oy, false);
                         } else {
                             var m8UseMet = m8CurMet || m8DirIdleMet;
@@ -3399,7 +5765,7 @@
                         this.playerSprite.setScale(m8Scale);
                         labelOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 62) * m8Scale) + 10;
                     } else if (app.morph) {
-                        // 原版經典正背面 8 向／3 向變身（v1.1.0：死亡騎士與烈焰死騎採統一 8 向雙關節過中線交錯步態＋協調待機；其餘 3 向變身接入通用跨步合成器）
+                        // 其餘經典正背面 3 向變身（黑騎士等）
                         var pDir8 = p.dir8 != null ? p.dir8 : 4;
                         var mSpec = resolveMorphDirSpec(app.morph, pDir8, ui.playerLastMorphRight);
                         var sfx3 = mSpec.sfx;
@@ -3408,55 +5774,36 @@
                         var useSelfWalk = false;
                         var selfWalkPack = null;
                         var mfc = getMorphFrameCounts(app.morph, sfx3);
-                        var mBreathScale = 1.0;
-                        var isDkClassic = (app.morph === '死亡騎士' || app.morph === '烈焰的死亡騎士' || app.morph === '真死亡騎士 冥皇丹特斯');
 
                         var actSfx = (sfx3 === 'SW' && !MORPH_FRONT_SW_DEFS[app.morph]) ? (morphFlipX ? '' : '2') : sfx3;
                         var actFc = actSfx === sfx3 ? mfc : getMorphFrameCounts(app.morph, actSfx);
 
                         if (ui.playerHurtTtl > 0 && !p.moving) {
                             var mhk = 'mrp_' + app.morph + '_' + actSfx + '_hurt_0';
-                            if (this.textures.exists(mhk)) activeTexKey = mhk;
+                            if (this.hasTex(mhk)) activeTexKey = mhk;
                             var mwhk = 'mrp_' + app.morph + '_' + actSfx + '_hurt_w_0';
-                            if (actFc.hasWeapon && this.textures.exists(mwhk)) weaponTexKey = mwhk;
+                            if (actFc.hasWeapon && this.hasTex(mwhk)) weaponTexKey = mwhk;
                             morphAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 4;
                         } else if (isSkillCasting) {
                             if (actFc.skill > 0) {
                                 var msf = Math.min(actFc.skill - 1, Math.floor(skillProgress * actFc.skill));
                                 var msk = 'mrp_' + app.morph + '_' + actSfx + '_sk_' + msf;
-                                if (this.textures.exists(msk)) activeTexKey = msk;
+                                if (this.hasTex(msk)) activeTexKey = msk;
                                 var mwsk = 'mrp_' + app.morph + '_' + actSfx + '_sk_w_' + msf;
-                                if (actFc.hasSkillWeapon && this.textures.exists(mwsk)) weaponTexKey = mwsk;
+                                if (actFc.hasSkillWeapon && this.hasTex(mwsk)) weaponTexKey = mwsk;
                             } else {
                                 var mafFb = Math.min(actFc.atk - 1, Math.floor(skillProgress * actFc.atk));
                                 var makFb = 'mrp_' + app.morph + '_' + actSfx + '_atk_' + mafFb;
-                                if (this.textures.exists(makFb)) activeTexKey = makFb;
+                                if (this.hasTex(makFb)) activeTexKey = makFb;
                                 var mwakFb = 'mrp_' + app.morph + '_' + actSfx + '_atk_w_' + mafFb;
-                                if (actFc.hasWeapon && this.textures.exists(mwakFb)) weaponTexKey = mwakFb;
+                                if (actFc.hasWeapon && this.hasTex(mwakFb)) weaponTexKey = mwakFb;
                             }
                         } else if (ui.playerAttackAnimTtl > 0) {
                             var maf = Math.min(actFc.atk - 1, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * actFc.atk));
                             var mak = 'mrp_' + app.morph + '_' + actSfx + '_atk_' + maf;
-                            if (this.textures.exists(mak)) activeTexKey = mak;
+                            if (this.hasTex(mak)) activeTexKey = mak;
                             var mwak = 'mrp_' + app.morph + '_' + actSfx + '_atk_w_' + maf;
-                            if (actFc.hasWeapon && this.textures.exists(mwak)) weaponTexKey = mwak;
-                        } else if (isDkClassic && p.moving && ui.quality !== 'powersave') {
-                            selfWalkPack = this.getOrBuildAuthenticDkWalk(app.morph, sfx3);
-                            if (selfWalkPack && selfWalkPack.frames && selfWalkPack.frames.length === 4) {
-                                useSelfWalk = true;
-                                var swIdx = Math.floor(ui.gridWalkDist * MORPH_WALK_FRAMES_PER_TILE) % 4;
-                                activeTexKey = selfWalkPack.frames[swIdx];
-                                if (selfWalkPack.wpnFrames && selfWalkPack.wpnFrames[swIdx]) {
-                                    weaponTexKey = selfWalkPack.wpnFrames[swIdx];
-                                }
-                            }
-                        } else if (isDkClassic && app.morph === '烈焰的死亡騎士' && sfx3 === 'SW') {
-                            var fFrame = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * 0.004) % 6);
-                            var fIdlePack = this.getOrBuildFlameDkFrontIdle(fFrame);
-                            if (fIdlePack) {
-                                activeTexKey = fIdlePack.bodyKey;
-                                if (fIdlePack.wpnKey) weaponTexKey = fIdlePack.wpnKey;
-                            }
+                            if (actFc.hasWeapon && this.hasTex(mwak)) weaponTexKey = mwak;
                         } else if (p.moving && ui.quality !== 'powersave') {
                             var genKind = (app.morph === '夏洛伯') ? 'spider' : 'biped';
                             var mrpBase = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
@@ -3473,28 +5820,26 @@
                             var mFrame = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * mRate) % actFc.idle);
                             var mik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_' + mFrame;
                             var mwik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_w_' + mFrame;
-                            if (!this.textures.exists(mik)) {
+                            if (!this.hasTex(mik)) {
                                 mik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_0';
                                 mwik = 'mrp_' + app.morph + '_' + idleSfx + '_idle_w_0';
                             }
-                            if (this.textures.exists(mik)) activeTexKey = mik;
-                            if (actFc.hasWeapon && this.textures.exists(mwik) && (!KNIGHT_LEG_MORPHS[app.morph] || this.isWeaponTexAligned(mik, mwik))) {
+                            if (this.hasTex(mik)) activeTexKey = mik;
+                            if (actFc.hasWeapon && this.hasTex(mwik) && (!KNIGHT_LEG_MORPHS[app.morph] || this.isWeaponTexAligned(mik, mwik))) {
                                 weaponTexKey = mwik;
                             }
                         }
                         var mAppliedAngle = morphFlipX ? -morphAngle : morphAngle;
                         this.playerSprite.setFlipX(morphFlipX).setAngle(mAppliedAngle);
-                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
-                        var mPrimaryKey = (app.morph === '烈焰的死亡騎士' && sfx3 === 'SW')
-                            ? 'mrp_死亡騎士_SW_idle_0'
-                            : ('mrp_' + app.morph + '_' + sfx3 + '_idle_0');
-                        var mMet = this.textures.exists(mPrimaryKey)
+                        if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
+                        var mPrimaryKey = 'mrp_' + app.morph + '_' + sfx3 + '_idle_0';
+                        var mMet = this.hasTex(mPrimaryKey)
                             ? this.getBaseAnchorMetrics('mrp:' + app.morph + ':' + sfx3, [mPrimaryKey])
                             : (activeTexKey ? this.getTextureMetrics(activeTexKey) : null);
                         var mBackKey = 'mrp_' + app.morph + '__idle_0';
-                        var mBaseH = this.textures.exists(mBackKey)
+                        var mBaseH = this.hasTex(mBackKey)
                             ? this.getBaseAnchorMetrics('mrp:' + app.morph, [mBackKey])
-                            : (this.textures.exists('mrp_' + app.morph + '_F_idle_0')
+                            : (this.hasTex('mrp_' + app.morph + '_F_idle_0')
                                 ? this.getTextureMetrics('mrp_' + app.morph + '_F_idle_0')
                                 : mMet);
                         var mActMet = (!useSelfWalk && activeTexKey && (isSkillCasting || ui.playerAttackAnimTtl > 0 || (ui.playerHurtTtl > 0 && !p.moving)))
@@ -3522,27 +5867,27 @@
                         var isClsWalking = false;
                         if (ui.playerHurtTtl > 0) {
                             var chk = 'cls_' + av + '_' + wk + '_hurt_' + p.dir8;
-                            if (this.textures.exists(chk)) activeTexKey = chk;
+                            if (this.hasTex(chk)) activeTexKey = chk;
                             clsHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
                         } else if (isSkillCasting) {
                             var clsSkCnt = getClassSkillFrameCount(av, p.dir8);
                             var clsSkIdx = Math.min(clsSkCnt - 1, Math.floor(skillProgress * clsSkCnt));
                             var csk = 'cls_sk_' + av + '_' + p.dir8 + '_' + clsSkIdx;
-                            if (this.textures.exists(csk)) activeTexKey = csk;
+                            if (this.hasTex(csk)) activeTexKey = csk;
                         } else if (ui.playerAttackAnimTtl > 0) {
                             var af = Math.min(3, Math.floor((1 - ui.playerAttackAnimTtl / 0.26) * 4));
                             var ak = 'cls_' + av + '_' + wk + '_atk_' + p.dir8 + '_' + af;
-                            if (this.textures.exists(ak)) activeTexKey = ak;
+                            if (this.hasTex(ak)) activeTexKey = ak;
                         } else if (p.moving) {
                             isClsWalking = true;
                             var wkKey = 'cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + walkStepIdx;
-                            if (this.textures.exists(wkKey)) activeTexKey = wkKey;
+                            if (this.hasTex(wkKey)) activeTexKey = wkKey;
                         } else {
                             var ik = 'cls_' + av + '_' + wk + '_idle_' + p.dir8;
-                            if (this.textures.exists(ik)) activeTexKey = ik;
+                            if (this.hasTex(ik)) activeTexKey = ik;
                         }
                         this.playerSprite.setFlipX(false).setAngle(clsHurtAngle);
-                        if (activeTexKey) this.playerSprite.setTexture(activeTexKey);
+                        if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
                         var cMet = this.getBaseAnchorMetrics('cls:' + av + ':' + wk, [
                             'cls_' + av + '_' + wk + '_idle_4',
                             'cls_' + av + '_' + wk + '_idle_5',
@@ -3552,11 +5897,13 @@
                         var clsIdleAnchor = this.getClassIdleAnchor(av, wk, p.dir8);
                         var curClsMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
                         if (isClsWalking) {
-                            var clsWalkKeys = [];
-                            for (var cwi = 0; cwi < 4; cwi++) {
-                                clsWalkKeys.push('cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + cwi);
-                            }
-                            var clsOrig = this.getWalkSeqOrigin('cls:' + av + ':' + wk + ':d' + p.dir8, walkStepIdx, clsWalkKeys, null);
+                            var clsOrig = this.getWalkSeqOriginFast('cls:' + av + ':' + wk + ':d' + p.dir8, walkStepIdx, function () {
+                                var ks = [];
+                                for (var cwi = 0; cwi < 4; cwi++) {
+                                    ks.push('cls_' + av + '_' + wk + '_walk_' + p.dir8 + '_' + cwi);
+                                }
+                                return ks;
+                            });
                             this.applySpriteOrigin(this.playerSprite, clsOrig.ox, clsOrig.oy, false);
                         } else if ((isSkillCasting || ui.playerAttackAnimTtl > 0 || ui.playerHurtTtl > 0) && curClsMet) {
                             var actClsOx = curClsMet.footOriginX != null ? curClsMet.footOriginX : curClsMet.originX;
@@ -3583,9 +5930,9 @@
 
                 this.playerSprite.setPosition(pos.x + lungeX + pRecoilX, pos.y + bobY + pRecoilY).setDepth(depth).setAlpha(p.dead ? 0.35 : 1);
                 if (this.playerWeaponSprite) {
-                    if (weaponTexKey && this.textures.exists(weaponTexKey)) {
+                    if (weaponTexKey && this.hasTex(weaponTexKey)) {
+                        this.setSpriteTex(this.playerWeaponSprite, weaponTexKey);
                         this.playerWeaponSprite
-                            .setTexture(weaponTexKey)
                             .setScale(wpnScale, wpnScale * (mBreathScale || 1.0))
                             .setAngle(wpnAngle)
                             .setFlipX(wpnFlipX)
@@ -3616,8 +5963,17 @@
                         activeMobPositions.push({ u: mGp.u, v: mGp.v, y: mPos.y });
                     }
                 }
+                var compListOcc = engine.state.companions || [];
+                for (var ac = 0; ac < compListOcc.length; ac++) {
+                    var compEnt = compListOcc[ac];
+                    if (!compEnt || compEnt.downed) continue;
+                    var cGp = this.getRenderGridPos(compEnt, interpAlpha);
+                    var cPos = iso.gridToWorld(cGp.u, cGp.v, originX, originY);
+                    activeMobPositions.push({ u: cGp.u, v: cGp.v, y: cPos.y });
+                }
                 for (var i = 0; i < this.occluders.length; i++) {
                     var oc = this.occluders[i];
+                    if (!oc.obj || !oc.obj.visible) continue;
                     var behindAny = (oc.footY > pos.y) && Math.abs(oc.u - gp.u) < 1.8 && Math.abs(oc.v - gp.v) < 1.8;
                     if (!behindAny) {
                         for (var ai = 0; ai < activeMobPositions.length; ai++) {
@@ -3634,7 +5990,6 @@
 
             syncMobVisuals: function (time, dtSec, interpAlpha) {
                 var tNow = time * 0.003;
-                var isFullHd = ui.quality === 'hd';
                 var isPowerSave = ui.quality === 'powersave';
                 var lockedPos = null;
                 var lockedHeadOff = 58;
@@ -3643,13 +5998,14 @@
 
                 for (var i = 0; i < engine.state.mobs.length; i++) {
                     var m = engine.state.mobs[i];
-                    var vis = this.mobVisuals.get(m.uid);
+                    var vis = this.mobVisuals.get(m.uid) || this.createMobVisual(m);
                     if (!vis) continue;
                     var alive = m.state !== combatApi.MOB_STATES.DEAD;
                     var isLocked = alive && engine.state.targetMobUid === m.uid;
                     var isHovered = alive && ui.hoverMobUid === m.uid;
                     vis.sprite.setVisible(alive);
                     vis.shadow.setVisible(alive && !isPowerSave);
+                    if (vis.auraRing) vis.auraRing.setVisible(alive && !isPowerSave);
                     vis.hpBg.setVisible(alive);
                     vis.hpFill.setVisible(alive);
                     vis.label.setVisible(alive);
@@ -3684,6 +6040,13 @@
                     }
                     var depth = iso.depthKey(pos.y, 2, 100 + i);
                     vis.shadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5);
+                    if (vis.auraRing && !isPowerSave) {
+                        var auWave = Math.sin(time * 0.0032);
+                        vis.auraRing.setPosition(pos.x, pos.y + 2)
+                            .setDepth(depth - 0.55)
+                            .setScale(0.92 + auWave * 0.06, 0.92 + auWave * 0.06)
+                            .setAlpha(0.36 + auWave * 0.08);
+                    }
                     if (vis.hoverRing) {
                         var hPulse = 1 + Math.sin(time * 0.008) * 0.08;
                         vis.hoverRing.setPosition(pos.x, pos.y + 2).setScale(hPulse).setDepth(depth - 0.45);
@@ -3696,8 +6059,6 @@
                     }
                     vis.preciseRing.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.35);
 
-                    var hdKey = 'hd_mob_' + m.name;
-                    var useMobHd = isFullHd && this.textures.exists(hdKey);
                     var lungeY = 0;
                     var headOffset = 58;
 
@@ -3725,31 +6086,46 @@
                     var mobAtkDur = vis.atkAnimDur || 0.28;
 
                     if (vis.sprite.setTexture) {
-                        if (useMobHd) {
-                            var hdMobMet = this.getTextureMetrics(hdKey);
-                            var targetMobH = m.role === 'elite' ? 82 : 64;
-                            var baseHdScale = hdMobMet ? Math.max(0.32, Math.min(0.54, targetMobH / hdMobMet.visH)) : (m.role === 'elite' ? 0.44 : 0.38);
-                            var hdFlipX = MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_HD_NATIVE_RIGHT[m.name]);
-                            var hdMobWalkKind = (m.name === '石頭高崙') ? 'golem' : ((m.name === '夏洛伯') ? 'spider' : 'biped');
-                            var hdWalkPack = (isMobMoving && !isPowerSave && vis.atkAnimTtl <= 0)
-                                ? this.getOrBuildMonsterWalk('hdmob:' + m.name, hdKey, hdMobWalkKind)
-                                : null;
-                            if (hdWalkPack && hdWalkPack.frames && hdWalkPack.frames.length === 4) {
-                                var hdCadence = (m.name === '夏洛伯') ? MOB_WALK_FRAMES_PER_TILE * 1.75 : MOB_WALK_FRAMES_PER_TILE;
-                                var hdwIdx = Math.floor(vis.gridWalkDist * hdCadence) % 4;
-                                vis.sprite.setTexture(hdWalkPack.frames[hdwIdx]).setFlipX(hdFlipX);
-                                this.applySpriteOrigin(vis.sprite, hdWalkPack.ox, hdWalkPack.oy, hdFlipX);
+                        if (AUTHENTIC_SPR_8DIR_DEFS[m.name]) {
+                            // 原廠《天堂》Sprite.pak 真 8 向怪物（石頭高崙／骷髏弓箭手／夏洛伯，零人工切腿與合成步態）
+                            var sDef8 = AUTHENTIC_SPR_8DIR_DEFS[m.name];
+                            var s8Dir = isMobMoving ? (m.dir8 != null ? m.dir8 : faceDir8) : faceDir8;
+                            var s8TexKey = null;
+                            if (vis.atkAnimTtl > 0.06) {
+                                var s8aCnt = sDef8.atk || 4;
+                                var s8aIdx = Math.min(s8aCnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * s8aCnt));
+                                var s8aKey = sDef8.prefix + '_d' + faceDir8 + '_atk_' + s8aIdx;
+                                if (this.hasTex(s8aKey)) s8TexKey = s8aKey;
+                            } else if (vis.hurtAnimTtl > 0) {
+                                var s8hCnt = Math.max(1, sDef8.hurt || 1);
+                                var s8hIdx = Math.min(s8hCnt - 1, Math.floor((1 - Math.min(1, vis.hurtAnimTtl / 0.22)) * s8hCnt));
+                                var s8hKey = sDef8.prefix + '_d' + faceDir8 + '_hurt_' + s8hIdx;
+                                if (this.hasTex(s8hKey)) s8TexKey = s8hKey;
+                            } else if (isMobMoving) {
+                                var s8wCnt = sDef8.walk || 4;
+                                var s8Cad = (m.name === '夏洛伯') ? (MOB_WALK_FRAMES_PER_TILE * 1.35) : MOB_WALK_FRAMES_PER_TILE;
+                                var s8wIdx = Math.floor(vis.gridWalkDist * s8Cad) % s8wCnt;
+                                var s8wKey = sDef8.prefix + '_d' + s8Dir + '_walk_' + s8wIdx;
+                                if (this.hasTex(s8wKey)) s8TexKey = s8wKey;
                             } else {
-                                vis.sprite.setTexture(hdKey).setFlipX(hdFlipX);
-                                this.applySpriteOrigin(vis.sprite, hdMobMet ? hdMobMet.originX : 0.5, hdMobMet ? hdMobMet.originY : 0.91, hdFlipX);
+                                var s8iCnt = sDef8.idle || 2;
+                                var s8iIdx = isPowerSave ? 0 : (Math.floor((time * 0.0048) + m.phase) % s8iCnt);
+                                var s8iKey = sDef8.prefix + '_d' + s8Dir + '_idle_' + s8iIdx;
+                                if (this.hasTex(s8iKey)) s8TexKey = s8iKey;
                             }
-                            var pulse = (isPowerSave || isMobMoving) ? 1 : (1 + Math.sin(tNow + m.phase) * 0.022);
-                            if (vis.atkAnimTtl > 0) lungeY = -Math.sin((vis.atkAnimTtl / mobAtkDur) * Math.PI) * 7;
-                            var sxHd = baseHdScale * (1 + mHurtBounce * 0.06);
-                            var syHd = baseHdScale * pulse * (1 - mHurtBounce * 0.08);
-                            vis.sprite.setScale(sxHd, syHd);
-                            vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 9) : 0);
-                            headOffset = Math.round((hdMobMet ? hdMobMet.visH : 148) * baseHdScale) + 10;
+                            if (!s8TexKey) {
+                                var s8Fb = sDef8.prefix + '_d' + s8Dir + '_idle_0';
+                                if (this.hasTex(s8Fb)) s8TexKey = s8Fb;
+                            }
+                            vis.sprite.setFlipX(false);
+                            if (s8TexKey) this.setSpriteTex(vis.sprite, s8TexKey);
+                            var s8Met = s8TexKey ? this.getTextureMetrics(s8TexKey) : null;
+                            this.applySpriteOrigin(vis.sprite, s8Met ? s8Met.originX : 0.5, s8Met ? s8Met.originY : 0.85, false);
+                            var s8Scale = ui.quality === 'hd2d' ? (m.role === 'boss' ? 1.22 : (m.role === 'elite' ? 1.12 : 1.04)) : (m.role === 'boss' ? 1.06 : (m.role === 'elite' ? 0.96 : 0.88));
+                            vis.sprite.setScale(s8Scale);
+                            vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
+                            var s8IdleMet = this.getTextureMetrics(sDef8.prefix + '_d' + s8Dir + '_idle_0') || s8Met;
+                            headOffset = Math.round((s8IdleMet ? s8IdleMet.visH : 58) * s8Scale) + 10;
                         } else if (ANIM_8DIR_DEFS[m.name]) {
                             // 原版 8 方向手繪走路／攻擊／受擊怪物（妖魔＝甘地妖魔、妖魔弓箭手＝妖魔巡守、骷髏＝骷髏召喚物）
                             var mDef8 = ANIM_8DIR_DEFS[m.name];
@@ -3759,27 +6135,27 @@
                                 var a8Cnt = mDef8.atk || 4;
                                 var a8Idx = Math.min(a8Cnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * a8Cnt));
                                 var a8Key = 'a8_' + mDef8.folder + '_d' + faceDir8 + '_atk_' + a8Idx;
-                                if (this.textures.exists(a8Key)) m8TexKey = a8Key;
+                                if (this.hasTex(a8Key)) m8TexKey = a8Key;
                             } else if (vis.hurtAnimTtl > 0) {
                                 var h8Key = 'a8_' + mDef8.folder + '_d' + faceDir8 + '_hurt_0';
-                                if (this.textures.exists(h8Key)) m8TexKey = h8Key;
+                                if (this.hasTex(h8Key)) m8TexKey = h8Key;
                             } else if (isMobMoving) {
                                 var w8Cnt = mDef8.walk || 4;
                                 var w8Idx = Math.floor(vis.gridWalkDist * MOB_WALK_FRAMES_PER_TILE) % w8Cnt;
                                 var w8Key = 'a8_' + mDef8.folder + '_d' + useDir8 + '_walk_' + w8Idx;
-                                if (this.textures.exists(w8Key)) m8TexKey = w8Key;
+                                if (this.hasTex(w8Key)) m8TexKey = w8Key;
                             } else {
                                 var i8Cnt = mDef8.idle || 3;
                                 var i8Idx = isPowerSave ? 0 : (Math.floor((time * 0.0045) + m.phase) % i8Cnt);
                                 var i8Key = 'a8_' + mDef8.folder + '_d' + useDir8 + '_idle_' + i8Idx;
-                                if (this.textures.exists(i8Key)) m8TexKey = i8Key;
+                                if (this.hasTex(i8Key)) m8TexKey = i8Key;
                             }
                             if (!m8TexKey) {
                                 var fb8Key = 'a8_' + mDef8.folder + '_d' + useDir8 + '_idle_0';
-                                if (this.textures.exists(fb8Key)) m8TexKey = fb8Key;
+                                if (this.hasTex(fb8Key)) m8TexKey = fb8Key;
                             }
                             vis.sprite.setFlipX(false);
-                            if (m8TexKey) vis.sprite.setTexture(m8TexKey);
+                            if (m8TexKey) this.setSpriteTex(vis.sprite, m8TexKey);
                             var m8DirIdleMet = this.getTextureMetrics('a8_' + mDef8.folder + '_d' + useDir8 + '_idle_0');
                             var m8BaseMet = this.getBaseAnchorMetrics('mob8:' + mDef8.folder, [
                                 'a8_' + mDef8.folder + '_d5_walk_0',
@@ -3789,10 +6165,12 @@
                             ]);
                             var m8CurMet = m8TexKey ? (this.getTextureMetrics(m8TexKey) || m8DirIdleMet) : (m8DirIdleMet || m8BaseMet);
                             if (isMobMoving) {
-                                var m8WalkKeys = [];
                                 var m8WCnt = mDef8.walk || 4;
-                                for (var m8wi = 0; m8wi < m8WCnt; m8wi++) m8WalkKeys.push('a8_' + mDef8.folder + '_d' + useDir8 + '_walk_' + m8wi);
-                                var m8Orig = this.getWalkSeqOrigin('mob8:' + mDef8.folder + ':d' + useDir8, w8Idx, m8WalkKeys, null);
+                                var m8Orig = this.getWalkSeqOriginFast('mob8:' + mDef8.folder + ':d' + useDir8, w8Idx, function () {
+                                    var ks = [];
+                                    for (var m8wi = 0; m8wi < m8WCnt; m8wi++) ks.push('a8_' + mDef8.folder + '_d' + useDir8 + '_walk_' + m8wi);
+                                    return ks;
+                                });
                                 this.applySpriteOrigin(vis.sprite, m8Orig.ox, m8Orig.oy, false);
                             } else {
                                 var refMet = m8CurMet || m8DirIdleMet || m8BaseMet;
@@ -3819,8 +6197,8 @@
                                 var atkCnt = sDef.atk || 4;
                                 var maf = Math.min(atkCnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * atkCnt));
                                 var mak = 'mob_' + m.name + '_atk_' + maf;
-                                if (this.textures.exists(mak)) mobTexKey = mak;
-                            } else if (vis.hurtAnimTtl > 0 && this.textures.exists('mob_' + m.name + '_hurt_0')) {
+                                if (this.hasTex(mak)) mobTexKey = mak;
+                            } else if (vis.hurtAnimTtl > 0 && this.hasTex('mob_' + m.name + '_hurt_0')) {
                                 mobTexKey = 'mob_' + m.name + '_hurt_0';
                             } else if (isMobMoving && !isPowerSave) {
                                 var mWalkKind = (m.name === '石頭高崙') ? 'golem' : ((m.name === '夏洛伯') ? 'spider' : 'biped');
@@ -3836,10 +6214,10 @@
                                 var idleCnt = sDef.idle || 3;
                                 var idleIdx = isPowerSave ? 0 : (Math.floor((time * 0.0045) + m.phase) % idleCnt);
                                 var mik = 'mob_' + m.name + '_idle_' + idleIdx;
-                                if (this.textures.exists(mik)) mobTexKey = mik;
-                                else if (this.textures.exists('mob_' + m.name + '_idle_0')) mobTexKey = 'mob_' + m.name + '_idle_0';
+                                if (this.hasTex(mik)) mobTexKey = mik;
+                                else if (this.hasTex('mob_' + m.name + '_idle_0')) mobTexKey = 'mob_' + m.name + '_idle_0';
                             }
-                            if (mobTexKey) vis.sprite.setTexture(mobTexKey);
+                            if (mobTexKey) this.setSpriteTex(vis.sprite, mobTexKey);
                             var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
                             if (useMobSynthWalk && mobWalkPack) {
                                 this.applySpriteOrigin(vis.sprite, mobWalkPack.ox, mobWalkPack.oy, sFlipX);
@@ -3858,7 +6236,8 @@
                             headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
-                            if (mHurtRatio > 0.5) vis.sprite.setTint(0xffd8d8);
+                            if (mHurtRatio > 0.72) vis.sprite.setTint(0xffffff);
+                            else if (mHurtRatio > 0.45) vis.sprite.setTint(0xffd8d8);
                             else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
                         }
@@ -3871,7 +6250,7 @@
                     var uiDepth = 480000 + Math.round(pos.y);
                     vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
                     vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
-                    vis.hpFill.setPosition(pos.x - 20, pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
+                    vis.hpFill.setPosition(pos.x - (m.role === 'boss' ? 27 : 20), pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
                     vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
                     if (isLocked) {
                         lockedPos = pos;
@@ -3926,13 +6305,6 @@
                         }
                         syncHud();
                     }
-                    var slotKeys = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'];
-                    var numKeys = ['NUM1', 'NUM2', 'NUM3', 'NUM4', 'NUM5', 'NUM6', 'NUM7', 'NUM8'];
-                    for (var si = 0; si < slotKeys.length; si++) {
-                        if (PhaserLib.Input.Keyboard.JustDown(this.keys[slotKeys[si]]) || PhaserLib.Input.Keyboard.JustDown(this.keys[numKeys[si]])) {
-                            triggerHotbarSlot(si + 1);
-                        }
-                    }
 
                     var kbDx = 0, kbDy = 0;
                     if (this.keys.W.isDown || this.keys.UP.isDown) kbDy -= 1;
@@ -3978,23 +6350,49 @@
 
                 if (ui.portalCooldownSec > 0) {
                     ui.portalCooldownSec = Math.max(0, ui.portalCooldownSec - dtSec);
-                } else if (!engine.player.dead && mapData.dungeonPortal) {
-                    var dpInfo = mapData.dungeonPortal;
-                    if (Math.hypot(engine.player.u - (dpInfo.u + 0.5), engine.player.v - (dpInfo.v + 0.5)) < 0.72) {
-                        switchMap(dpInfo.targetMapId);
-                        return;
+                } else if (!engine.player.dead) {
+                    var portalsList = Array.isArray(mapData.portals) && mapData.portals.length
+                        ? mapData.portals
+                        : (mapData.dungeonPortal ? [mapData.dungeonPortal] : []);
+                    for (var pi3 = 0; pi3 < portalsList.length; pi3++) {
+                        var dpInfo = portalsList[pi3];
+                        if (Math.hypot(engine.player.u - (dpInfo.u + 0.5), engine.player.v - (dpInfo.v + 0.5)) < 0.72) {
+                            if (dpInfo.targetMapId === 'talking_island_dungeon_1f' || dpInfo.targetMapId === 'talking_island_dungeon_2f') {
+                                ui.portalCooldownSec = 3.0;
+                                ui.mouseHoldMove = false;
+                                ui.mouseHoldActive = false;
+                                engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
+                                if (engine.state && Array.isArray(engine.state.path)) engine.state.path.length = 0;
+                                openBossHallModal();
+                                showToast('🏛️ 傳送門已導向 BOSS 討伐殿堂！', '#fde68a');
+                                return;
+                            }
+                            switchMap(dpInfo.targetMapId, null, dpInfo.spawnU, dpInfo.spawnV);
+                            return;
+                        }
                     }
                 }
 
                 var interpAlpha = engine.getInterpAlpha ? engine.getInterpAlpha() : 1;
                 this.syncPlayerVisual(dtSec, interpAlpha);
+                if (this.syncCompanionVisuals) this.syncCompanionVisuals(time, dtSec, interpAlpha);
                 this.syncMobVisuals(time, dtSec, interpAlpha);
 
                 var pgp = this.getRenderGridPos(engine.player, interpAlpha);
                 var targetPos = iso.gridToWorld(pgp.u, pgp.v, originX, originY);
-                var cam = this.cameras.main;
-                cam.centerOn(targetPos.x, targetPos.y);
+                this.centerCameraSafely(targetPos.x, targetPos.y);
 
+                if (this.portalLabels && this.portalLabels.length) {
+                    var hideFarPortalLabel = !!(mapData && mapData.isBossHall);
+                    for (var pli = 0; pli < this.portalLabels.length; pli++) {
+                        var plItem = this.portalLabels[pli];
+                        if (!plItem || !plItem.obj) continue;
+                        var showPl = !hideFarPortalLabel || (Math.hypot(pgp.u - plItem.u, pgp.v - plItem.v) <= 6.5);
+                        if (plItem.obj.visible !== showPl) plItem.obj.setVisible(showPl);
+                    }
+                }
+
+                if (this.renderArenaAtmosphere) this.renderArenaAtmosphere(time, dtSec);
                 this.renderOverlaysAndVfx(dtSec);
 
                 if (Math.floor(time / 200) !== this._lastHudBucket) {
@@ -4011,12 +6409,95 @@
                             mobs: engine.state.mobs, zoom: ui.zoom, perf: ui.perf
                         });
                     }
+                    if (Math.floor(time / 5000) !== this._lastAnaBucket) {
+                        this._lastAnaBucket = Math.floor(time / 5000);
+                        if (root.MOD_ANALYTICS && typeof root.MOD_ANALYTICS.recordTick === 'function' && saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                            var curG = mapData && mapData.getGround ? mapData.getGround(Math.floor(engine.player.u), Math.floor(engine.player.v)) : null;
+                            var inSafe = curG === maps.GROUND.SAFE;
+                            root.MOD_ANALYTICS.recordTick({
+                                sourceMode: 'rpg',
+                                roleName: engine.player.name || '未命名',
+                                mapId: mapData ? mapData.mapId : 'rpg',
+                                mapName: mapData ? (mapData.shortTitle || mapData.title) : '2D RPG',
+                                ruleMode: (typeof player !== 'undefined' && player && player.classicMode) ? 'classic' : 'normal',
+                                totalSec: 5,
+                                combatSec: (!inSafe && !engine.player.dead) ? 5 : 0
+                            });
+                        }
+                    }
                 }
             },
 
             renderOverlaysAndVfx: function (dtSec) {
                 var og = this.overlayGfx, vg = this.vfxGfx, dg = this.debugGfx;
                 og.clear(); vg.clear(); dg.clear();
+
+                // 繪製 BOSS 地面預警圈：統一高辨識亮紅外環＋脈衝高光，內圈保留各王主題色（電紫／烈焰橘／血紅）
+                var nowMs = performance.now();
+                for (var bci = 0; bci < engine.state.mobs.length; bci++) {
+                    var bm = engine.state.mobs[bci];
+                    if (bm.state === combatApi.MOB_STATES.DEAD || !bm.castState) continue;
+                    var cs = bm.castState;
+                    var cp = Math.max(0.05, Math.min(1, cs.elapsed / Math.max(0.05, cs.duration)));
+                    var zDrawList = (Array.isArray(cs.zones) && cs.zones.length > 0)
+                        ? cs.zones
+                        : [{ u: cs.castU, v: cs.castV, radius: cs.radius, colorKind: cs.colorKind }];
+                    for (var zdi = 0; zdi < zDrawList.length; zdi++) {
+                        var zd = zDrawList[zdi];
+                        var cw = iso.gridToWorld(zd.u, zd.v, originX, originY);
+                        var rx = zd.radius * W * 0.52;
+                        var ry = zd.radius * H * 0.52;
+                        var cKind = zd.colorKind || cs.colorKind;
+                        var pulse = 0.6 + 0.4 * Math.sin(nowMs * 0.012 + zdi);
+                        var isDkFire = (bm.mobId === 'dk' && cKind === 'fire');
+                        var fillCol = cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (isDkFire ? 0xf97316 : 0xdc2626));
+                        var innerStrokeCol = cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (isDkFire ? 0xfdba74 : 0xfca5a5));
+                        var runeCol = cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a);
+
+                        // 1. 全範圍淡紅警戒底＋隨蓄力擴張的各王主題色內圈
+                        vg.fillStyle(0xef4444, 0.14);
+                        vg.fillEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                        vg.fillStyle(fillCol, 0.22 + cp * 0.28);
+                        vg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                        vg.lineStyle(1.8, innerStrokeCol, 0.85);
+                        vg.strokeEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+
+                        // 2. 統一雙層亮紅警戒外環＋脈衝高光邊緣
+                        vg.lineStyle(6.0, 0xef4444, 0.32 + 0.18 * pulse);
+                        vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                        vg.lineStyle(3.2, 0xff2d2d, 0.98);
+                        vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                        vg.lineStyle(1.5, 0xfef08a, 0.72 * pulse);
+                        vg.strokeEllipse(cw.x, cw.y, rx * 1.94, ry * 1.94);
+
+                        if (ui.quality !== 'powersave') {
+                            var spin = nowMs * 0.004 + zdi;
+                            vg.lineStyle(1.5, runeCol, 0.65);
+                            for (var rk = 0; rk < 6; rk++) {
+                                var ra = spin + rk * (Math.PI / 3);
+                                var r1x = cw.x + Math.cos(ra) * rx * 0.60;
+                                var r1y = cw.y + Math.sin(ra) * ry * 0.60;
+                                var r2x = cw.x + Math.cos(ra) * rx * 0.94;
+                                var r2y = cw.y + Math.sin(ra) * ry * 0.94;
+                                vg.lineBetween(r1x, r1y, r2x, r2y);
+                            }
+                            if (zdi === 0) {
+                                var bossW = iso.gridToWorld(bm.u, bm.v, originX, originY);
+                                for (var ci = 0; ci < 5; ci++) {
+                                    var cFrac = ((nowMs * 0.002 + ci * 0.2) % 1);
+                                    var cRad = (1 - cFrac) * 46 + 6;
+                                    var ca = spin * 1.4 + ci * 1.256;
+                                    vg.fillStyle(cKind === 'lightning' ? 0x7dd3fc : 0xfb923c, 0.72 * (1 - cFrac * 0.5));
+                                    vg.fillCircle(bossW.x + Math.cos(ca) * cRad, (bossW.y - 24) + Math.sin(ca) * cRad * 0.55, 2.2);
+                                }
+                            }
+                        }
+                        if (cs.enraged) {
+                            vg.lineStyle(1.8, cKind === 'lightning' ? 0xc084fc : 0xfef08a, 0.80);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2.12, ry * 2.12);
+                        }
+                    }
+                }
 
                 if (ui.hoverTile && !ui.hoverMobUid) {
                     var hc = iso.gridToWorld(ui.hoverTile.u + 0.5, ui.hoverTile.v + 0.5, originX, originY);
@@ -4061,8 +6542,33 @@
                     var alpha = Math.max(0, 1 - p);
 
                     if (fx.kind === 'slash') {
-                        vg.lineStyle(3, fx.color, alpha);
-                        vg.beginPath(); vg.arc(fx.x, fx.y, 14 + p * 12, -0.9 + p, 0.9 + p, false); vg.strokePath();
+                        var slBaseAng = fx.ang != null ? fx.ang : 0;
+                        var slRad = (fx.crit ? 22 : (fx.heavy ? 19 : 16)) + p * 12;
+                        var slStart = slBaseAng - 0.95 + p * 0.65;
+                        var slEnd = slBaseAng + 0.95 + p * 0.65;
+                        var slX = fx.x != null ? fx.x : fx.tx;
+                        var slY = fx.y != null ? fx.y : fx.ty;
+                        vg.lineStyle(fx.crit ? 6.5 : 4.5, fx.color, alpha * 0.42);
+                        vg.beginPath(); vg.arc(slX, slY, slRad, slStart, slEnd, false); vg.strokePath();
+                        vg.lineStyle(fx.crit ? 2.4 : 1.8, 0xffffff, alpha * 0.95);
+                        vg.beginPath(); vg.arc(slX, slY, slRad + 1, slStart + 0.12, slEnd - 0.08, false); vg.strokePath();
+                    } else if (fx.kind === 'shock_ring') {
+                        var srScale = 0.25 + p * 0.85;
+                        vg.lineStyle(3.2 * (1 - p * 0.5), fx.color, alpha * 0.85);
+                        vg.strokeEllipse(fx.x, fx.y, fx.radiusPx * 2 * srScale, fx.radiusPx * srScale);
+                        vg.lineStyle(1.4, 0xffffff, alpha * 0.68);
+                        vg.strokeEllipse(fx.x, fx.y, fx.radiusPx * 1.45 * srScale, fx.radiusPx * 0.72 * srScale);
+                    } else if (fx.kind === 'lens_flare') {
+                        var lfLen = (fx.size || 24) * (1 - p * 0.65);
+                        var lfCross = lfLen * 0.45;
+                        vg.lineStyle(2.6, fx.color || 0xfef08a, alpha * 0.85);
+                        vg.lineBetween(fx.x - lfLen, fx.y, fx.x + lfLen, fx.y);
+                        vg.lineBetween(fx.x, fx.y - lfLen * 0.72, fx.x, fx.y + lfLen * 0.72);
+                        vg.lineStyle(1.8, 0xffffff, alpha);
+                        vg.lineBetween(fx.x - lfCross, fx.y - lfCross, fx.x + lfCross, fx.y + lfCross);
+                        vg.lineBetween(fx.x - lfCross, fx.y + lfCross, fx.x + lfCross, fx.y - lfCross);
+                        vg.fillStyle(0xffffff, alpha * 0.9);
+                        vg.fillCircle(fx.x, fx.y, Math.max(1.5, 4.5 * (1 - p)));
                     } else if (fx.kind === 'projectile') {
                         var px = fx.sx + (fx.tx - fx.sx) * p, py = fx.sy + (fx.ty - fx.sy) * p;
                         var adx = fx.tx - fx.sx, ady = fx.ty - fx.sy;
@@ -4121,6 +6627,30 @@
                     }
                 }
 
+                // 物理彈跳金屬火星池更新與繪製（零頓幀 2026 打擊質感）
+                if (this.physicsSparks && this.physicsSparks.length) {
+                    var allowSparks = ui.quality !== 'powersave';
+                    for (var psi = this.physicsSparks.length - 1; psi >= 0; psi--) {
+                        var spk = this.physicsSparks[psi];
+                        spk.ttl -= dtSec;
+                        if (spk.ttl <= 0 || !allowSparks) { this.physicsSparks.splice(psi, 1); continue; }
+                        spk.x += spk.vx * dtSec;
+                        spk.y += spk.vy * dtSec;
+                        spk.vz -= spk.grav * dtSec;
+                        spk.z += spk.vz * dtSec;
+                        if (spk.z <= 0) {
+                            spk.z = 0;
+                            spk.vz = Math.abs(spk.vz) * 0.42;
+                            spk.vx *= 0.76;
+                            spk.vy *= 0.76;
+                        }
+                        var sa = Math.max(0, Math.min(1, spk.ttl / Math.max(0.05, spk.maxTtl * 0.7)));
+                        var sy = spk.y - spk.z * 0.65;
+                        vg.lineStyle(spk.size, spk.color, sa);
+                        vg.lineBetween(spk.x, sy, spk.x - spk.vx * 0.025, sy - (spk.vy - spk.vz * 0.4) * 0.025);
+                    }
+                }
+
                 for (var sfi = this.spriteFxList.length - 1; sfi >= 0; sfi--) {
                     var sfx = this.spriteFxList[sfi];
                     sfx.elapsed += dtSec;
@@ -4133,7 +6663,13 @@
                     if (!sfx.fixedKey) {
                         var fIdx = Math.min(sfx.frameCount - 1, Math.floor(sfx.elapsed * sfx.fps));
                         var fKey = sfx.prefix + '_' + fIdx;
-                        if (this.textures.exists(fKey)) sfx.img.setTexture(fKey);
+                        if (this.hasTex(fKey)) {
+                            this.setSpriteTex(sfx.img, fKey);
+                            if (sfx.useMetricsOrigin) {
+                                var dMet = this.getTextureMetrics(fKey);
+                                if (dMet) this.applySpriteOrigin(sfx.img, dMet.originX, dMet.originY, false);
+                            }
+                        }
                     }
                     sfx.img.setPosition(sfx.sx + (sfx.tx - sfx.sx) * frac, sfx.sy + (sfx.ty - sfx.sy) * frac);
                     var fs = sfx.fadeStart != null ? sfx.fadeStart : 0.78;
@@ -4177,7 +6713,7 @@
         if (root.MOD_DEV_CONSOLE) {
             devConsole = root.MOD_DEV_CONSOLE.create({
                 onDebugFlagsChange: function (nextFlags) { ui.debugFlags = nextFlags; },
-                teleportToSpawn: function () { engine.dispatchCommand({ type: 'use_hotbar', slot: 7 }); },
+                teleportToSpawn: function () { engine.dispatchCommand({ type: 'use_skill', skillId: 'item_home_scroll' }); },
                 setMobCount: function (n) {
                     engine.spawnMobs(n);
                     if (sceneRef) { sceneRef.rebuildMobVisuals(); sceneRef.applyQualityVisuals(ui.quality); }
@@ -4196,6 +6732,29 @@
             closeRpgScene();
         });
 
+        async function applyTrialLoadoutAndEnter(trialLoadout) {
+            var spec = trialLoadout || {};
+            if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                saveBridge.disableLiveSync();
+                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+            }
+            hallState.trialLabel = spec.label || '試穿配裝';
+            hallState.formalEntry = false;
+            if (spec.hero) {
+                applyPlayerStatsObj(spec.hero);
+                if (spec.hero.wpnKey || spec.hero.avatar) {
+                    setAppearance({
+                        avatar: spec.hero.avatar || ui.appearance.avatar,
+                        wpnKey: spec.hero.wpnKey || ui.appearance.wpnKey,
+                        morph: null
+                    });
+                }
+            }
+            var res = await enterBossHall(spec.bossId || 'blackelder', spec.difficulty || 'practice', false, false);
+            syncHud();
+            return res;
+        }
+
         activeSession = {
             game: phaserGame,
             host: host,
@@ -4204,8 +6763,20 @@
             ui: ui,
             applyQuality: applyQuality,
             setAppearance: setAppearance,
+            applyCompanionPreset: applyCompanionPreset,
             switchMap: switchMap,
+            enterBossHall: enterBossHall,
+            applyTrialLoadoutAndEnter: applyTrialLoadoutAndEnter,
+            openBossHallModal: openBossHallModal,
+            applySandboxPowerTier: applySandboxPowerTier,
+            getLastBattleReport: function () { return hallState.lastReport; },
+            getTrialLabel: function () { return hallState.trialLabel || null; },
             getMap: function () { return mapData; },
+            cleanup: function () {
+                ui.ready = false;
+                sceneRef = null;
+                if (ui.toastTimer) { clearTimeout(ui.toastTimer); ui.toastTimer = null; }
+            },
             devConsole: devConsole,
             idleWasRunning: idleWasRunning
         };
@@ -4223,10 +6794,13 @@
             if (sess.saveBridge) sess.saveBridge.syncBeforeExit(sess.engine.player);
         } catch (e) {}
 
+        try { if (sess.cleanup) sess.cleanup(); } catch (e) {}
         try { if (sess.devConsole) sess.devConsole.destroy(); } catch (e) {}
         try {
             var sc = sess.game && sess.game.scene && sess.game.scene.scenes && sess.game.scene.scenes[0];
+            if (sc && sc._postCreateTimer) { clearTimeout(sc._postCreateTimer); sc._postCreateTimer = null; }
             if (sc && sc._onWindowBlur) window.removeEventListener('blur', sc._onWindowBlur);
+            if (sc && sc._onWindowKeyDown) window.removeEventListener('keydown', sc._onWindowKeyDown);
         } catch (e) {}
         try { if (sess.game) sess.game.destroy(true); } catch (e) {}
         try { if (sess.host && sess.host.parentNode) sess.host.parentNode.removeChild(sess.host); } catch (e) {}
@@ -4256,6 +6830,10 @@
             mapId: curMap ? curMap.mapId : 'talking_island_outskirts',
             sceneId: curMap ? curMap.sceneId : 'rpg_talking_island_outskirts',
             player: snap.player,
+            partyPreset: activeSession.ui.partyPreset,
+            tacticMode: snap.tacticMode,
+            companionCount: Array.isArray(snap.companions) ? snap.companions.length : 0,
+            companions: snap.companions || [],
             zoom: activeSession.ui.zoom,
             mobCount: snap.mobs.length,
             pathLength: snap.path.length,
@@ -4265,14 +6843,37 @@
             settledKillsCount: snap.settledKillsCount,
             saveBridge: activeSession.saveBridge ? activeSession.saveBridge.getStats() : null,
             perf: Object.assign({}, activeSession.ui.perf),
+            trialLabel: activeSession.getTrialLabel ? activeSession.getTrialLabel() : null,
             devConsoleActive: !!activeSession.devConsole
         };
     }
 
+    async function launchTrialBoss(trialLoadout) {
+        var spec = Object.assign({}, trialLoadout || {}, { trialMode: true, formalMode: false });
+        if (activeSession && activeSession.applyTrialLoadoutAndEnter) {
+            return await activeSession.applyTrialLoadoutAndEnter(spec);
+        }
+        return await openRpgScene({
+            mapId: 'boss_hall',
+            mapOpts: {
+                bossId: spec.bossId || 'blackelder',
+                difficulty: spec.difficulty || 'practice',
+                formalMode: false
+            },
+            difficulty: spec.difficulty || 'practice',
+            formalMode: false,
+            mobCount: 1,
+            trialLoadout: spec
+        });
+    }
+
     root.MOD_RPG = {
-        warmup: ensurePhaserLoaded,
+        warmup: warmupRpgAssets,
+        getKeepUrls: getKeepUrls,
         open: openRpgScene,
         close: closeRpgScene,
+        isOpen: function () { return !!activeSession; },
+        launchTrialBoss: launchTrialBoss,
         getState: getState,
         setQuality: function (q) {
             return activeSession ? activeSession.applyQuality(q) : false;
@@ -4280,8 +6881,26 @@
         setAppearance: function (spec) {
             return activeSession ? activeSession.setAppearance(spec) : null;
         },
+        setPartyPreset: function (presetId) {
+            return activeSession ? activeSession.applyCompanionPreset(presetId) : null;
+        },
+        setTactic: function (mode) {
+            return activeSession ? activeSession.engine.dispatchCommand({ type: 'set_tactic', mode: mode }) : { ok: false, reason: 'not_open' };
+        },
         switchMap: function (mapId, mobCount) {
             return activeSession ? activeSession.switchMap(mapId, mobCount) : false;
+        },
+        enterBossHall: async function (bossId, difficulty, formalMode, payTicket) {
+            return activeSession ? await activeSession.enterBossHall(bossId, difficulty, formalMode, payTicket) : { ok: false, reason: 'not_open' };
+        },
+        openBossHallModal: function () {
+            if (activeSession && activeSession.openBossHallModal) activeSession.openBossHallModal();
+        },
+        setSandboxPowerTier: function (tierId) {
+            return activeSession && activeSession.applySandboxPowerTier ? activeSession.applySandboxPowerTier(tierId, false) : { ok: false, reason: 'not_open' };
+        },
+        getLastBattleReport: function () {
+            return activeSession && activeSession.getLastBattleReport ? activeSession.getLastBattleReport() : null;
         },
         enableLiveSync: async function (opts) {
             if (!activeSession || !activeSession.saveBridge) return { ok: false, reason: 'not_open' };

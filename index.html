@@ -145,7 +145,7 @@
           p.onload=p.onerror=function(){preloadFrame(n+1);};
           p.src=base+n+'.png';
         }
-        function beginPreload(){setTimeout(function(){preloadFrame(first+1);},500);}
+        function beginPreload(){setTimeout(function(){preloadFrame(first+1);},1800);}
         if(document.readyState==='complete') beginPreload();
         else window.addEventListener('load',beginPreload,{once:true});
         function animateLogin(now){
@@ -623,7 +623,7 @@
     <script src="afk-petui.js?v=8ecc6dfd96"></script>
     <!-- 資訊頁 / 查詢頁 -->
     <script src="afk-slotinfo.js?v=903bcf7681"></script>
-    <script src="afk-loadslots.js?v=a43834b125"></script>
+    <script src="afk-loadslots.js?v=ea065f7d63"></script>
     <script src="afk-dex.js?v=25851583f8"></script>
     <script src="afk-wiki.js?v=e9cec4a837"></script>
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
@@ -711,23 +711,34 @@
     <!-- 迷你遊戲（我方自製） -->
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
-    <script src="afk-pwa.js?v=845ed2106c"></script>
+    <script src="afk-pwa.js?v=50d52cf32d"></script>
     <script src="afk-sw.js?v=0c1440decf"></script>
     <script src="afk-syncinfo.js?v=598e4b40ae"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
     <script src="afk-skin.js?v=9a6e522454"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
     <!-- ═══════════ 私人雙模式 RPG 擴充層（v0.1–v0.2 零建置載入；Phaser 採按需延遲載入） ═══════════ -->
-    <script src="mod/mod-writer-lock.js?v=9ae9b061e9"></script>
-    <script src="mod/mod-snapshots.js?v=28b309f863"></script>
-    <script src="mod/mod-bench.js?v=3e0d959e22"></script>
-    <script src="rpg/iso-math.js?v=2b3c23ac77"></script>
-    <script src="rpg/map-prototype.js?v=ae183cf30c"></script>
-    <script src="rpg/rpg-combat.js?v=4f23c84656"></script>
-    <script src="rpg/rpg-save-bridge.js?v=5cc0abb9ec"></script>
-    <script src="rpg/dev-console.js?v=5934ec9890"></script>
-    <script src="rpg/rpg-scene.js?v=0950a043ad"></script>
-    <script src="mod/mod-bootstrap.js?v=ef5d6bd199"></script>
+    <script src="mod/mod-sandbox-rules.js?v=1fc1371772"></script>
+    <script src="mod/mod-writer-lock.js?v=0ccc0897ca"></script>
+    <script src="mod/mod-snapshots.js?v=10a55aa6bd"></script>
+    <script src="mod/mod-bench.js?v=46ba778936"></script>
+    <script src="rpg/iso-math.js?v=e6142a04c2"></script>
+    <script src="rpg/map-prototype.js?v=efdde77bae"></script>
+    <script src="rpg/rpg-boss-hall.js?v=85d1176d57"></script>
+    <script src="rpg/rpg-combat.js?v=0306b806a6"></script>
+    <script src="rpg/rpg-save-bridge.js?v=564f3fb0e7"></script>
+    <script src="rpg/dev-console.js?v=cdef6c6af7"></script>
+    <script src="rpg/rpg-bundle-manifest.js?v=45e9a0e9db"></script>
+    <script src="rpg/rpg-scene.js?v=af48be25b9"></script>
+    <script src="mod/mod-analytics.js?v=ab4bfddd0d"></script>
+    <script src="mod/mod-bag-core.js?v=5aef45a730"></script>
+    <script src="mod/mod-comfort-ux.js?v=311a82fdda"></script>
+    <script src="mod/mod-simulator.js?v=7e31eb162e"></script>
+    <script src="mod/mod-smart-afk.js?v=d72dedd498"></script>
+    <script src="mod/mod-squad-cmd.js?v=2e41d9b861"></script>
+    <script src="mod/mod-workbench.js?v=a3ae939cfa"></script>
+    <script src="mod/mod-assistant.js?v=201d48e606"></script>
+    <script src="mod/mod-bootstrap.js?v=f394170bf3"></script>
     <!-- ═══════════ 私人雙模式 RPG 擴充層 END ═══════════ -->
 </body>
 </html>

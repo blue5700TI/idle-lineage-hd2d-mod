@@ -29,8 +29,8 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-8152b1bdc117';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1129-1353'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-11674b2b8f1f';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1203-0336'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
@@ -106,11 +106,19 @@ async function reconcileCode(keep) {
   for (const u of keep) {
     try { const x = new URL(u, self.location.href); keepSet.add(x.pathname + x.search); } catch (err) { /* 壞 URL 略過 */ }
   }
+  const hasBundleInKeep = keep.some((u) => /rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle/.test(String(u)));
+  const hasBackdropInKeep = keep.some((u) => /\/?rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)/.test(String(u)));
+  const hasPhaserInKeep = keep.some((u) => /phaser\.min\.js/.test(String(u)));
   const cache = await openNamedCache(CODE_CACHE);
   for (const req of await cache.keys()) {
     let u; try { u = new URL(req.url); } catch (err) { continue; }
     if (u.origin !== self.location.origin) continue;
-    if (!/\.(?:js|css)$/.test(u.pathname)) continue;
+    const isBundle = /\/rpg\/rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle\.(?:png|json)$/.test(u.pathname);
+    const isBackdrop = /\/rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)$/.test(u.pathname);
+    if (!/\.(?:js|css)$/.test(u.pathname) && !isBundle && !isBackdrop) continue;
+    if (isBundle && !hasBundleInKeep) continue;
+    if (isBackdrop && !hasBackdropInKeep) continue;
+    if (/\/vendor\/phaser\.min\.js$/.test(u.pathname) && !hasPhaserInKeep) continue;
     if (!keepSet.has(u.pathname + u.search)) await cache.delete(req);
   }
   // 舊制 code-<hash> 桶收尾:此訊息由頁面「載入完成後」送來,頁面需要的檔早已在載入期間
@@ -220,7 +228,7 @@ async function writeAnimHashes(cache, map) {
 //   ▸ 作者移除的怪(不在 manifest):連快取帶記錄一起清掉。
 async function reconcileAnim(folders, client) {
   const wanted = new Map(folders.filter((e) => Array.isArray(e) && e[1]).map((e) => [e[0], e[1]]));
-  const cache = await caches.open(IMG_CACHE);
+  const cache = await openNamedCache(IMG_CACHE);
   const recorded = await readAnimHashes(cache);
 
   // 走訪一次圖桶,把已快取的動畫幀依「資料夾」分組,避免每個資料夾各掃一次全桶。anim=怪物幀、classanim=職業戰鬥幀(v3.0.67),同走一資料夾一雜湊。
@@ -257,15 +265,17 @@ async function reconcileAnim(folders, client) {
   }
 
   let evicted = 0;
+  let dirty = false;
   for (const [folder, sha] of wanted) {
     if (recorded[folder] === sha) continue;   // 記錄相符 → 該怪是最新,跳過
     evicted += await evictFolder(folder);     // 換過 / 首次未記過且有快取 → 清該怪快取(下次 on-demand 抓新)
     recorded[folder] = sha;                    // 記成最新(沒快取的怪也記,日後才偵測得到變動)
+    dirty = true;
   }
   for (const folder of Object.keys(recorded)) {  // 作者移除的怪 → 清快取與記錄
-    if (!wanted.has(folder)) { evicted += await evictFolder(folder); delete recorded[folder]; }
+    if (!wanted.has(folder)) { evicted += await evictFolder(folder); delete recorded[folder]; dirty = true; }
   }
-  await writeAnimHashes(cache, recorded);
+  if (dirty) await writeAnimHashes(cache, recorded);
   if (client) client.postMessage({ type: 'reconcile-anim-done', evicted });
 }
 
@@ -309,7 +319,7 @@ async function cacheFirst(req, cacheName) {
 //   ② 沒有快取(第一次載入)→ 只能等網路;離線就如實 throw(瀏覽器顯示無法連線,屬正常)。
 //   ③ 寫快取用「去掉 query 的路徑」當 key → ?__afkfresh / ?cb 等變體不會在桶裡累積,離線退快取也用 ignoreSearch 找得到。
 async function navFirst(e, req) {
-  const cache = await caches.open(CODE_CACHE);
+  const cache = await openNamedCache(CODE_CACHE);
   const u = new URL(req.url);
   const putKey = u.origin + u.pathname;
   const netP = fetch(req).then((res) => {
@@ -360,10 +370,12 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // 程式桶:js / css / manifest / PWA 圖示,以及外部 CDN → cache-first(帶 ?v= 版本號,換版即換 URL,不會被釘舊版)
+  // 程式桶:js / css / manifest / PWA 圖示 / RPG 預烘焙雙圖集,以及外部 CDN → cache-first(帶 ?v= 版本號,換版即換 URL,不會被釘舊版)
   const isCodePath = sameOrigin && (
     /\.(?:js|css|webmanifest)$/.test(url.pathname) ||
-    /pwa-icon[^/]*\.png$/.test(url.pathname)
+    /pwa-icon[^/]*\.png$/.test(url.pathname) ||
+    /\/rpg\/rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle\.(?:png|json)$/.test(url.pathname) ||
+    /\/rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)$/.test(url.pathname)
   );
   if (isCodePath || EXTERNAL_HOSTS.includes(url.hostname)) {
     e.respondWith(cacheFirst(req, CODE_CACHE));

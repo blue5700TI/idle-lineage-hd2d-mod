@@ -8,10 +8,14 @@
  * - 結算與切換模式時同步推進 afk_ts_<slot>（window.__afk.stamp），徹底杜絕「RPG 玩完再補發一次離線收益」
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory(root);
-    } else {
-        root.MOD_SAVE_BRIDGE = factory(root);
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root) root.MOD_SAVE_BRIDGE = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-save-bridge] init error:', e);
     }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
     'use strict';
@@ -141,7 +145,7 @@
             var prevLootCtx = typeof root._lootMobInfo !== 'undefined' ? root._lootMobInfo : undefined;
             try {
                 if (typeof root !== 'undefined') {
-                    root._lootMobInfo = { name: ev.mobName || '', boss: !!ev.boss };
+                    root._lootMobInfo = { name: ev.mobName || '', boss: !!(ev.boss || ev.isBoss) };
                 }
                 lp.exp = (Number(lp.exp) || 0) + expGain;
                 lp.gold = (Number(lp.gold) || 0) + goldGain;
@@ -150,6 +154,8 @@
                 for (var i = 0; i < drops.length; i++) {
                     var dr = drops[i];
                     if (dr && dr.id && (Number(dr.count) || 1) > 0) {
+                        var hasDb = (typeof root !== 'undefined' && root.DB && root.DB.items);
+                        if (hasDb && !root.DB.items[dr.id]) continue;
                         callGainItem(dr.id, Number(dr.count) || 1, true);
                         bridgeState.totalSyncedDrops += (Number(dr.count) || 1);
                     }
@@ -169,6 +175,20 @@
 
             // 同步推進離線錨點，防止切回/關頁補發雙重離線收益
             callStampOffline();
+            if (root.MOD_ANALYTICS && typeof root.MOD_ANALYTICS.recordEvent === 'function') {
+                root.MOD_ANALYTICS.recordEvent({
+                    sourceMode: 'rpg',
+                    eventId: eid,
+                    roleName: lp.name || '未命名',
+                    mapId: ev.mapId || 'rpg',
+                    mapName: ev.mapName || '2D RPG',
+                    ruleMode: lp.classicMode ? 'classic' : 'normal',
+                    exp: expGain,
+                    goldDrop: goldGain,
+                    kills: 1,
+                    drops: drops
+                });
+            }
 
             // 稀有掉落或距上次落盤超過 15 秒即安全落盤
             var hasRare = drops.some(function (d) { return d && (d.rarity === 'rare' || d.rarity === 'epic'); });
@@ -202,6 +222,8 @@
 
         function flushToDisk(force) {
             if (!bridgeState.liveSyncEnabled) return false;
+            var lp = getLivePlayer();
+            if (!lp || !lp.cls) return false;
             if (!force && !bridgeState.dirty) return true;
             if (runtime && !runtime.isEpochCurrent()) return false;
             callStampOffline();
@@ -221,6 +243,25 @@
             return { ok: true, synced: true, saved: saved, stats: getStats() };
         }
 
+        /**
+         * 討伐殿堂正式急襲門票安全扣款（驗證活躍寫入鎖與餘額，扣款後立刻落盤）
+         */
+        function deductGoldForTicket(amount, reason) {
+            var cost = Math.max(0, Math.floor(Number(amount) || 0));
+            if (cost <= 0) return { ok: true, spent: 0 };
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            var lp = gate.player;
+            var curGold = Math.max(0, Math.floor(Number(lp.gold) || 0));
+            if (curGold < cost) {
+                return { ok: false, reason: 'insufficient_gold', need: cost, have: curGold };
+            }
+            lp.gold = curGold - cost;
+            bridgeState.dirty = true;
+            flushToDisk(true);
+            return { ok: true, spent: cost, goldLeft: lp.gold, reason: reason || 'boss_hall_ticket' };
+        }
+
         function getStats() {
             return {
                 liveSyncEnabled: bridgeState.liveSyncEnabled,
@@ -238,6 +279,7 @@
             enableLiveSync: enableLiveSync,
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
+            deductGoldForTicket: deductGoldForTicket,
             syncVitalsFromRpg: syncVitalsFromRpg,
             flushToDisk: flushToDisk,
             syncBeforeExit: syncBeforeExit,

@@ -6,10 +6,14 @@
  * - 怪物資料與原版 DB.mobs 對應：orc（妖魔）、orc_archer（妖魔弓箭手）、stone_golem（石頭高崙）
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.MOD_MAPS = factory();
+    try {
+        var api = factory();
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root) root.MOD_MAPS = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[map-prototype] init error:', e);
     }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
     'use strict';
@@ -20,7 +24,8 @@
         ROAD: 1,
         SAFE: 2,
         WATER: 3,
-        STONE: 4
+        STONE: 4,
+        ALTAR: 5
     });
 
     // 障礙/裝飾類型（independent of ground）
@@ -172,7 +177,10 @@
             height: height,
             spawnPoint: { u: 5.5, v: 5.5 },
             portalPoint: { u: 3, v: 3 },
-            dungeonPortal: { u: 32, v: 6, targetMapId: 'talking_island_dungeon_1f', label: '🌀 說話之島地監 1F' },
+            dungeonPortal: { u: 32, v: 6, targetMapId: 'talking_island_dungeon_1f', spawnU: 5.5, spawnV: 5.5, label: '🌀 說話之島地監 1F' },
+            portals: [
+                { u: 32, v: 6, targetMapId: 'talking_island_dungeon_1f', spawnU: 5.5, spawnV: 5.5, label: '⬇️ 進入說話之島地監 1 樓' }
+            ],
             ground: ground,
             blocked: blocked,
             props: props,
@@ -322,6 +330,25 @@
             if (ground[si] === GROUND.WATER) ground[si] = GROUND.STONE;
         });
 
+        // 8. 東南深處往「說話之島地監 2 樓：巴風特祭壇」下樓傳送門 (34, 34)
+        for (var p2u = 32; p2u <= 36; p2u++) {
+            for (var p2v = 32; p2v <= 36; p2v++) {
+                var p2i = idx(p2u, p2v);
+                blocked[p2i] = 0;
+                if (ground[p2i] === GROUND.WATER) ground[p2i] = GROUND.STONE;
+                if (p2u >= 33 && p2u <= 35 && p2v >= 33 && p2v <= 35) {
+                    ground[p2i] = GROUND.ROAD;
+                    props[p2i] = PROP.NONE;
+                }
+            }
+        }
+        props[idx(34, 34)] = PROP.DUNGEON_PORTAL;
+
+        var d1Portals = [
+            { u: 3, v: 3, targetMapId: 'talking_island_outskirts', spawnU: 30.5, spawnV: 7.5, label: '🌀 返回說話之島村外' },
+            { u: 34, v: 34, targetMapId: 'talking_island_dungeon_2f', spawnU: 5.5, spawnV: 5.5, label: '⬇️ 前往地監 2F：巴風特祭壇' }
+        ];
+
         return {
             mapId: 'talking_island_dungeon_1f',
             sceneId: 'rpg_talking_island_dungeon_1f',
@@ -333,7 +360,487 @@
             height: height,
             spawnPoint: { u: 5.5, v: 5.5 },
             portalPoint: { u: 3, v: 3 },
-            dungeonPortal: { u: 3, v: 3, targetMapId: 'talking_island_outskirts', label: '🌀 返回說話之島村外' },
+            dungeonPortal: d1Portals[0],
+            portals: d1Portals,
+            ground: ground,
+            blocked: blocked,
+            props: props,
+            monsterSpawns: monsterSpawns,
+            isWalkable: function (u, v) {
+                if (!inB(u, v)) return false;
+                return blocked[idx(u, v)] === 0;
+            },
+            getGround: function (u, v) {
+                return inB(u, v) ? ground[idx(u, v)] : GROUND.STONE;
+            },
+            getProp: function (u, v) {
+                return inB(u, v) ? props[idx(u, v)] : PROP.WALL;
+            }
+        };
+    }
+
+    /**
+     * v1.5.0 第 3 張 40×40 經典獵場：說話之島地監 2 樓：巴風特祭壇
+     * 對齊原版 zone_14：人形殭屍、骷髏斧手、骷髏槍兵、史巴托與 BOSS 巴風特
+     */
+    function createTalkingIslandDungeon2F(seed) {
+        var width = 40;
+        var height = 40;
+        var rng = mulberry32((seed || 20261128) ^ 0xB4F0);
+
+        var ground = new Uint8Array(width * height);
+        var blocked = new Uint8Array(width * height);
+        var props = new Uint8Array(width * height);
+
+        function idx(u, v) { return v * width + u; }
+        function inB(u, v) { return u >= 0 && v >= 0 && u < width && v < height; }
+
+        ground.fill(GROUND.STONE);
+
+        // 1. 外圍深淵石壁
+        for (var u = 0; u < width; u++) {
+            for (var v = 0; v < height; v++) {
+                if (u <= 1 || v <= 1 || u >= width - 2 || v >= height - 2) {
+                    var wi = idx(u, v);
+                    blocked[wi] = 1;
+                    props[wi] = PROP.WALL;
+                }
+            }
+        }
+
+        // 2. 西北安全入口玄關 (2..7, 2..7)
+        for (var su = 2; su <= 7; su++) {
+            for (var sv = 2; sv <= 7; sv++) {
+                var si = idx(su, sv);
+                ground[si] = GROUND.SAFE;
+                blocked[si] = 0;
+                props[si] = PROP.NONE;
+            }
+        }
+        props[idx(3, 3)] = PROP.DUNGEON_PORTAL;
+
+        // 3. 雙廊道（北東幹線／西南幹線）與中央對角石橋，確保走位閃紅圈與 A* 連通性
+        for (var cu = 6; cu <= 33; cu++) {
+            for (var cv = 5; cv <= 7; cv++) ground[idx(cu, cv)] = GROUND.ROAD;
+            for (var cv2 = 31; cv2 <= 33; cv2++) ground[idx(cu, cv2)] = GROUND.ROAD;
+        }
+        for (var cv3 = 6; cv3 <= 33; cv3++) {
+            for (var cu2 = 5; cu2 <= 7; cu2++) ground[idx(cu2, cv3)] = GROUND.ROAD;
+            for (var cu3 = 31; cu3 <= 33; cu3++) ground[idx(cu3, cv3)] = GROUND.ROAD;
+        }
+        for (var du = 8; du <= 25; du++) {
+            for (var dv = Math.max(8, du - 1); dv <= Math.min(25, du + 1); dv++) {
+                ground[idx(du, dv)] = GROUND.ROAD;
+            }
+        }
+
+        // 4. 中央掩體隔間斷牆與雕花石柱（閃避紅圈戰術掩體）
+        var walls = [
+            [11, 10], [12, 10], [13, 10],
+            [10, 17], [10, 18], [10, 19],
+            [18, 12], [19, 12],
+            [14, 24], [15, 24], [16, 24],
+            [24, 15], [24, 16]
+        ];
+        walls.forEach(function (pt) {
+            var pi = idx(pt[0], pt[1]);
+            if (ground[pi] !== GROUND.STONE) return;
+            blocked[pi] = 1;
+            props[pi] = PROP.WALL;
+        });
+
+        var pillars = [
+            [9, 4], [15, 4], [22, 4], [28, 4],
+            [15, 11], [12, 15], [21, 13], [13, 21],
+            [19, 26], [26, 19], [11, 29], [29, 11],
+            [24, 24], [35, 24], [24, 35], [35, 35]
+        ];
+        pillars.forEach(function (pt) {
+            var pi = idx(pt[0], pt[1]);
+            if (ground[pi] === GROUND.SAFE) return;
+            blocked[pi] = 1;
+            props[pi] = PROP.PILLAR;
+        });
+
+        // 5. 東南側巴風特黑曜血祭壇 (25..34, 25..34)
+        for (var au = 24; au <= 35; au++) {
+            for (var av = 24; av <= 35; av++) {
+                if (Math.hypot(au - 29.5, av - 29.5) <= 6.2) {
+                    var ai = idx(au, av);
+                    ground[ai] = GROUND.ALTAR;
+                    if (!((au === 24 || au === 35) && (av === 24 || av === 35))) {
+                        blocked[ai] = 0;
+                        props[ai] = PROP.NONE;
+                    }
+                }
+            }
+        }
+
+        // 額外隨機斷柱（避開安全玄關、主要通道與巴風特祭壇）
+        for (var k = 0; k < 10; k++) {
+            var ku = 8 + Math.floor(rng() * 19);
+            var kv = 8 + Math.floor(rng() * 19);
+            var ki = idx(ku, kv);
+            if (blocked[ki] || ground[ki] !== GROUND.STONE) continue;
+            if (ku >= 22 && kv >= 22) continue;
+            blocked[ki] = 1;
+            props[ki] = PROP.PILLAR;
+        }
+
+        // 6. 地監 2 樓怪物刷怪點（12 隻，對齊 zone_14）
+        var monsterSpawns = [
+            { mobId: 'zombie', name: '人形殭屍', role: 'melee', u: 11, v: 8 },
+            { mobId: 'zombie', name: '人形殭屍', role: 'melee', u: 9, v: 14 },
+            { mobId: 'skel_axe', name: '骷髏斧手', role: 'melee', u: 17, v: 10 },
+            { mobId: 'skel_axe', name: '骷髏斧手', role: 'melee', u: 13, v: 21 },
+            { mobId: 'skel_axe', name: '骷髏斧手', role: 'melee', u: 22, v: 16 },
+            { mobId: 'skel_spear', name: '骷髏槍兵', role: 'ranged', u: 21, v: 9 },
+            { mobId: 'skel_spear', name: '骷髏槍兵', role: 'ranged', u: 11, v: 25 },
+            { mobId: 'skel_spear', name: '骷髏槍兵', role: 'ranged', u: 23, v: 21 },
+            { mobId: 'sparto', name: '史巴托', role: 'elite', u: 26, v: 14 },
+            { mobId: 'sparto', name: '史巴托', role: 'elite', u: 17, v: 29 },
+            { mobId: 'sparto', name: '史巴托', role: 'elite', u: 28, v: 22 },
+            { mobId: 'baphomet', name: '巴風特', role: 'boss', u: 30, v: 30, respawnSec: 25 }
+        ];
+
+        monsterSpawns.forEach(function (sp) {
+            if (!inB(sp.u, sp.v)) return;
+            var mi = idx(sp.u, sp.v);
+            blocked[mi] = 0;
+            if (props[mi] !== PROP.PORTAL && props[mi] !== PROP.DUNGEON_PORTAL) props[mi] = PROP.NONE;
+            if (ground[mi] === GROUND.WATER) ground[mi] = GROUND.STONE;
+        });
+
+        var d2Portals = [
+            { u: 3, v: 3, targetMapId: 'talking_island_dungeon_1f', spawnU: 32.5, spawnV: 32.5, label: '⬆️ 返回說話之島地監 1 樓' }
+        ];
+
+        return {
+            mapId: 'talking_island_dungeon_2f',
+            sceneId: 'rpg_talking_island_dungeon_2f',
+            upstreamMapId: 'zone_14',
+            theme: 'dungeon',
+            title: '說話之島地監 2 樓：巴風特祭壇',
+            shortTitle: '地監 2F：巴風特',
+            width: width,
+            height: height,
+            spawnPoint: { u: 5.5, v: 5.5 },
+            portalPoint: { u: 3, v: 3 },
+            dungeonPortal: d2Portals[0],
+            portals: d2Portals,
+            altarCenter: { u: 30, v: 30 },
+            ground: ground,
+            blocked: blocked,
+            props: props,
+            monsterSpawns: monsterSpawns,
+            isWalkable: function (u, v) {
+                if (!inB(u, v)) return false;
+                return blocked[idx(u, v)] === 0;
+            },
+            getGround: function (u, v) {
+                return inB(u, v) ? ground[idx(u, v)] : GROUND.STONE;
+            },
+            getProp: function (u, v) {
+                return inB(u, v) ? props[idx(u, v)] : PROP.WALL;
+            }
+        };
+    }
+
+    /**
+     * v2.4.1 BOSS 討伐殿堂：32×32 整幅 2:1 斜角實景大底圖 1:1 精準碰撞對位版
+     * - blackelder (`thunder_spire`): 龍之谷風暴遺跡高台（南側天然石橋＋入口高地）
+     * - baphomet (`blood_forge`): 深淵血獄熔岩遺跡（西南石階＋雙橋＋中央八角祭壇孤島）
+     * - dk (`undead_throne`): 古魯丁深層亡靈大殿（東南古墓拱門＋羅盤大廳＋東北骸骨王座）
+     */
+    function createBossHallArena(bossId, seed) {
+        var bId = bossId || 'blackelder';
+        var bossMeta = {
+            blackelder: { mobId: 'blackelder', name: '黑長者', title: '討伐殿堂：黑長者雷霆高台', shortTitle: '殿堂：黑長者' },
+            baphomet: { mobId: 'baphomet', name: '巴風特', title: '討伐殿堂：巴風特血獄祭壇', shortTitle: '殿堂：巴風特' },
+            dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' }
+        };
+        var meta = bossMeta[bId] || bossMeta.blackelder;
+        var width = 32;
+        var height = 32;
+        var ground = new Uint8Array(width * height);
+        var blocked = new Uint8Array(width * height);
+        var props = new Uint8Array(width * height);
+
+        function idx(u, v) { return v * width + u; }
+        function inB(u, v) { return u >= 0 && v >= 0 && u < width && v < height; }
+        function carveTile(u, v, gType) {
+            if (!inB(u, v) || u <= 0 || v <= 0 || u >= width - 1 || v >= height - 1) return;
+            var i = idx(u, v);
+            blocked[i] = 0;
+            props[i] = PROP.NONE;
+            ground[i] = gType;
+        }
+        function carveRect(u0, v0, u1, v1, gType) {
+            for (var u = u0; u <= u1; u++) {
+                for (var v = v0; v <= v1; v++) carveTile(u, v, gType);
+            }
+        }
+
+        var arenaTheme = 'thunder_spire';
+        var spawnPoint = { u: 27.5, v: 25.5 };
+        var portalPoint = { u: 28, v: 26 };
+        var altarCenter = { u: 14.5, v: 11.5 };
+        var coverPillars = [];
+        var decorProps = [];
+        var atmosphere = null;
+        var backdrop = null;
+
+        if (bId === 'baphomet') {
+            arenaTheme = 'blood_forge';
+            backdrop = {
+                key: 'arena_bg_baphomet',
+                urlKey: 'baphomet',
+                anchorU: 14.5,
+                anchorV: 12.0,
+                scale: 0.84
+            };
+            // 1. 外圍深淵熔岩裂谷
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 2. 中央玄武岩圓形血祭壇孤島（1:1 對齊 calib_baphomet.png 中央島）
+            for (var iu = 6; iu <= 22; iu++) {
+                for (var iv = 4; iv <= 20; iv++) {
+                    var dxB = Math.abs(iu - 14.2);
+                    var dyB = Math.abs(iv - 11.8);
+                    if (dxB <= 7.6 && dyB <= 7.6 && (dxB + dyB) <= 11.8) {
+                        var isInnerAltar = (dxB <= 4.8 && dyB <= 4.8 && (dxB + dyB) <= 7.2);
+                        carveTile(iu, iv, isInnerAltar ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+            // 確保測試相容點 (16, 20) 與 (16, 12) 可走
+            carveTile(16, 20, GROUND.STONE);
+            carveTile(16, 12, GROUND.ALTAR);
+
+            // 3. 西南石橋（u=10..15 往左下延伸至 v=27）＋ 左下入口石階平台（u:9..14, v:26..29）
+            for (var bv = 18; bv <= 27; bv++) {
+                var centerBu = 15.0 - (bv - 19) * 0.5;
+                for (var bu = Math.floor(centerBu - 1.5); bu <= Math.ceil(centerBu + 1.5); bu++) {
+                    carveTile(bu, bv, GROUND.ROAD);
+                }
+            }
+            carveRect(9, 26, 14, 29, GROUND.SAFE);
+            // 右上方對岸小石橋 (u:14..16, v:2..5)
+            carveRect(14, 2, 16, 5, GROUND.ROAD);
+
+            spawnPoint = { u: 11.5, v: 27.5 };
+            portalPoint = { u: 11, v: 28 };
+            altarCenter = { u: 14.5, v: 12.0 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 4. 原圖 4 座惡魔炭火火盆石柱（精準對應 calib_baphomet.png 底座座標）
+            coverPillars = [
+                { u: 6, v: 5, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
+                { u: 8, v: 14, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
+                { u: 19, v: 6, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
+                { u: 19, v: 16, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true }
+            ];
+            decorProps = [
+                { kind: 'blood_brazier', u: 6, v: 5 },
+                { kind: 'blood_brazier', u: 8, v: 14 },
+                { kind: 'blood_brazier', u: 19, v: 6 },
+                { kind: 'blood_brazier', u: 19, v: 16 }
+            ];
+            atmosphere = {
+                theme: 'blood_forge',
+                hazardKind: 'lava',
+                vignetteColor: 'rgba(18, 6, 4, 0.70)',
+                particleKind: 'ember',
+                bossAuraColor: 0xf97316,
+                lightPoints: [
+                    { u: 6.2, v: 4.5, color: 0xf97316, radius: 135, intensity: 0.34, phase: 0.2 },
+                    { u: 8.2, v: 14.0, color: 0xf97316, radius: 135, intensity: 0.34, phase: 1.4 },
+                    { u: 19.2, v: 6.0, color: 0xfb923c, radius: 135, intensity: 0.34, phase: 2.6 },
+                    { u: 19.2, v: 16.2, color: 0xfb923c, radius: 135, intensity: 0.34, phase: 3.8 },
+                    { u: 15.0, v: 22.0, color: 0xdc2626, radius: 150, intensity: 0.22, phase: 0.9 },
+                    { u: 22.5, v: 14.0, color: 0xdc2626, radius: 150, intensity: 0.20, phase: 2.3 },
+                    { u: 14.5, v: 12.0, color: 0xef4444, radius: 170, intensity: 0.18, phase: 4.5 }
+                ]
+            };
+        } else if (bId === 'dk') {
+            arenaTheme = 'undead_throne';
+            backdrop = {
+                key: 'arena_bg_dk',
+                urlKey: 'dk',
+                anchorU: 13.0,
+                anchorV: 14.5,
+                scale: 0.86
+            };
+            // 1. 古魯丁深層亡靈大殿（外圍牆體阻擋，內部平坦羅盤大廳）
+            ground.fill(GROUND.STONE);
+            blocked.fill(1);
+            props.fill(PROP.WALL);
+
+            // 主石磚大廳 (u: 6..22, v: 8..22)
+            carveRect(6, 8, 22, 22, GROUND.STONE);
+            // 中央古石刻羅盤圓環區 (u: 11..18, v: 11..18)
+            carveRect(11, 11, 18, 18, GROUND.ALTAR);
+            // 王座前階梯廣場延伸區 (u: 9..17, v: 7..9，王座本體在北側保留高台)
+            carveRect(9, 7, 17, 8, GROUND.STONE);
+            // 右下角（東南側）古墓拱門走廊與安全整備入口 (u: 22..28, v: 13..18)
+            carveRect(22, 13, 25, 17, GROUND.ROAD);
+            carveRect(24, 14, 28, 18, GROUND.SAFE);
+
+            spawnPoint = { u: 25.5, v: 16.0 };
+            portalPoint = { u: 26, v: 16 };
+            altarCenter = { u: 14.5, v: 14.5 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 2. 原圖大殿四周古石柱（精準對應 calib_dk.png 柱基位置）
+            coverPillars = [
+                { u: 6, v: 18, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 6, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 6, v: 9, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 16, v: 21, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 19, v: 17, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 22, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'undead_throne', u: 13, v: 5 },
+                { kind: 'undead_banner', u: 6, v: 13 },
+                { kind: 'undead_banner', u: 19, v: 17 },
+                { kind: 'undead_banner', u: 22, v: 13 }
+            ];
+            atmosphere = {
+                theme: 'undead_throne',
+                hazardKind: 'void',
+                vignetteColor: 'rgba(5, 8, 14, 0.72)',
+                particleKind: 'spirit_mist',
+                bossAuraColor: 0x2dd4bf,
+                lightPoints: [
+                    // 對準古墓牆面真實暖橘火把位置 + 王座淡淡幽青冥光
+                    { u: 5.0, v: 17.5, color: 0xf97316, radius: 115, intensity: 0.28, phase: 0.4 },
+                    { u: 5.0, v: 13.5, color: 0xf97316, radius: 115, intensity: 0.28, phase: 1.2 },
+                    { u: 5.0, v: 9.5, color: 0xf97316, radius: 115, intensity: 0.28, phase: 2.1 },
+                    { u: 8.5, v: 4.5, color: 0xf97316, radius: 120, intensity: 0.28, phase: 3.0 },
+                    { u: 11.5, v: 4.0, color: 0xf59e0b, radius: 120, intensity: 0.28, phase: 3.8 },
+                    { u: 15.5, v: 4.5, color: 0xf97316, radius: 120, intensity: 0.28, phase: 4.6 },
+                    { u: 19.5, v: 6.0, color: 0xf97316, radius: 115, intensity: 0.26, phase: 1.7 },
+                    { u: 26.5, v: 13.0, color: 0xf59e0b, radius: 115, intensity: 0.26, phase: 2.8 },
+                    { u: 13.5, v: 6.0, color: 0x2dd4bf, radius: 155, intensity: 0.24, phase: 0.0 }
+                ]
+            };
+        } else {
+            arenaTheme = 'thunder_spire';
+            backdrop = {
+                key: 'arena_bg_blackelder',
+                urlKey: 'blackelder',
+                anchorU: 14.5,
+                anchorV: 11.5,
+                scale: 0.88
+            };
+            // 1. 龍之谷萬丈裂谷深淵
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 2. 中央圓形荒原石板廣場（1:1 對齊 calib_blackelder.png，半徑 ~9.2 格）
+            for (var tu = 5; tu <= 24; tu++) {
+                for (var tv = 2; tv <= 21; tv++) {
+                    var dxT = tu - 14.3;
+                    var dyT = tv - 11.5;
+                    var distT = Math.hypot(dxT, dyT);
+                    if (distT <= 9.2) {
+                        carveTile(tu, tv, distT <= 5.8 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+            // 確保 (16, 20) 測試相容點可走
+            carveTile(16, 20, GROUND.STONE);
+
+            // 3. 正下方（南側）天然寬石橋 (u:19..26, v:18..25) ＋ 入口安全石台 (u:25..29, v:24..28)
+            for (var sb = 19; sb <= 25; sb++) {
+                carveRect(sb, sb - 2, sb + 1, sb, GROUND.ROAD);
+            }
+            carveRect(25, 24, 29, 28, GROUND.SAFE);
+
+            spawnPoint = { u: 27.5, v: 25.5 };
+            portalPoint = { u: 28, v: 26 };
+            altarCenter = { u: 14.5, v: 11.5 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 4. 外圍風化古石柱與雷紋石碑（1:1 對應 calib_blackelder.png 柱基）
+            coverPillars = [
+                { u: 5, v: 12, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
+                { u: 5, v: 7, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
+                { u: 11, v: 3, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
+                { u: 15, v: 4, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
+                { u: 20, v: 7, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
+                { u: 21, v: 13, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'thunder_obelisk', u: 11, v: 3 },
+                { kind: 'thunder_obelisk', u: 20, v: 7 },
+                { kind: 'thunder_coil', u: 5, v: 12 },
+                { kind: 'thunder_coil', u: 13, v: 19 }
+            ];
+            atmosphere = {
+                theme: 'thunder_spire',
+                hazardKind: 'abyss',
+                vignetteColor: 'rgba(6, 10, 18, 0.68)',
+                particleKind: 'lightning_spark',
+                bossAuraColor: 0x38bdf8,
+                skyFlash: true,
+                lightPoints: [
+                    { u: 11.0, v: 3.0, color: 0x38bdf8, radius: 125, intensity: 0.24, phase: 0.0 },
+                    { u: 20.0, v: 7.0, color: 0x38bdf8, radius: 125, intensity: 0.24, phase: 1.5 },
+                    { u: 5.0, v: 12.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 2.7 },
+                    { u: 13.0, v: 19.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 3.6 },
+                    { u: 14.5, v: 11.5, color: 0x38bdf8, radius: 170, intensity: 0.16, phase: 1.0 },
+                    { u: 27.5, v: 25.5, color: 0xfbbf24, radius: 115, intensity: 0.18, phase: 2.2 }
+                ]
+            };
+        }
+
+        // 寫入戰術掩體柱碰撞與道具標記
+        for (var pi = 0; pi < coverPillars.length; pi++) {
+            var cp = coverPillars[pi];
+            var pIdx = idx(cp.u, cp.v);
+            blocked[pIdx] = 1;
+            props[pIdx] = PROP.PILLAR;
+            // 巴風特惡魔火盆柱正北緊鄰格易與前景火焰產生視覺遮擋，一併標為不可站立
+            if (bId === 'baphomet' && inB(cp.u - 1, cp.v - 1)) {
+                blocked[idx(cp.u - 1, cp.v - 1)] = 1;
+            }
+        }
+
+        // 單一主王刷點（採通關結算制，不自動重生）
+        var monsterSpawns = [
+            { mobId: meta.mobId, name: meta.name, role: 'boss', u: 16, v: 12, respawnSec: 999999, bossId: bId }
+        ];
+
+        var portals = [
+            { u: portalPoint.u, v: portalPoint.v, targetMapId: 'talking_island_outskirts', spawnU: 5.5, spawnV: 5.5, label: '🌀 返回說話之島村外' }
+        ];
+
+        return {
+            mapId: 'boss_hall',
+            sceneId: 'rpg_boss_hall_' + bId,
+            upstreamMapId: 'boss_hall_' + bId,
+            isBossHall: true,
+            bossId: bId,
+            arenaTheme: arenaTheme,
+            backdrop: backdrop,
+            theme: 'dungeon',
+            title: meta.title,
+            shortTitle: meta.shortTitle,
+            width: width,
+            height: height,
+            spawnPoint: spawnPoint,
+            portalPoint: portalPoint,
+            dungeonPortal: portals[0],
+            portals: portals,
+            altarCenter: altarCenter,
+            coverPillars: coverPillars,
+            decorProps: decorProps,
+            atmosphere: atmosphere,
             ground: ground,
             blocked: blocked,
             props: props,
@@ -353,10 +860,14 @@
 
     var MAP_CATALOG = Object.freeze([
         { id: 'talking_island_outskirts', shortTitle: '說話之島村外', factory: createTalkingIslandOutskirts },
-        { id: 'talking_island_dungeon_1f', shortTitle: '說話之島地監 1F', factory: createTalkingIslandDungeon1F }
+        { id: 'talking_island_dungeon_1f', shortTitle: '說話之島地監 1F', factory: createTalkingIslandDungeon1F },
+        { id: 'talking_island_dungeon_2f', shortTitle: '地監 2F：巴風特', factory: createTalkingIslandDungeon2F }
     ]);
 
-    function createMapById(mapId, seed) {
+    function createMapById(mapId, seed, opts) {
+        if (mapId === 'boss_hall') {
+            return createBossHallArena(opts && opts.bossId ? opts.bossId : 'blackelder', seed);
+        }
         for (var i = 0; i < MAP_CATALOG.length; i++) {
             if (MAP_CATALOG[i].id === mapId) return MAP_CATALOG[i].factory(seed);
         }
@@ -370,6 +881,8 @@
         mulberry32: mulberry32,
         createTalkingIslandOutskirts: createTalkingIslandOutskirts,
         createTalkingIslandDungeon1F: createTalkingIslandDungeon1F,
+        createTalkingIslandDungeon2F: createTalkingIslandDungeon2F,
+        createBossHallArena: createBossHallArena,
         createMapById: createMapById
     };
 });

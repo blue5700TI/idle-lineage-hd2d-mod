@@ -132,8 +132,19 @@
         });
     }
 
+    function isSandboxActive() {
+        try {
+            var sb = root.MOD_SANDBOX_RULES;
+            if (!sb) return false;
+            if (typeof sb.isActive === 'function' && sb.isActive()) return true;
+            if (typeof sb.isSandboxActive === 'function' && typeof localStorage !== 'undefined' && sb.isSandboxActive(localStorage)) return true;
+        } catch (e) {}
+        return false;
+    }
+
     async function createSnapshot(label, opts) {
         opts = opts || {};
+        if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var db = await openDb();
         try {
             var ts = Date.now();
@@ -234,6 +245,7 @@
 
     async function restoreSnapshot(id, opts) {
         opts = opts || {};
+        if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var check = await verifySnapshot(id);
         if (!check.ok) return { ok: false, reason: check.reason };
 
@@ -313,13 +325,20 @@
         }
     }
 
-    root.MOD_SNAPSHOTS = {
-        fnv1aHex: fnv1aHex,
-        createSnapshot: createSnapshot,
-        listSnapshots: listSnapshots,
-        verifySnapshot: verifySnapshot,
-        restoreSnapshot: restoreSnapshot,
-        deleteSnapshot: deleteSnapshot,
-        setLocked: setLocked
-    };
+    try {
+        var api = {
+            fnv1aHex: fnv1aHex,
+            isSandboxActive: isSandboxActive,
+            createSnapshot: createSnapshot,
+            listSnapshots: listSnapshots,
+            verifySnapshot: verifySnapshot,
+            restoreSnapshot: restoreSnapshot,
+            deleteSnapshot: deleteSnapshot,
+            setLocked: setLocked
+        };
+        if (typeof module === 'object' && module.exports) module.exports = api;
+        root.MOD_SNAPSHOTS = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-snapshots] init error:', e);
+    }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

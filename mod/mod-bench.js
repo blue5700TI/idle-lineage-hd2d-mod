@@ -130,9 +130,15 @@
         };
     }
 
-    root.MOD_DIAG = {
-        measureStorage: measureStorage,
-        computePercentiles: computePercentiles,
-        collectReport: collectReport
-    };
+    try {
+        var api = {
+            measureStorage: measureStorage,
+            computePercentiles: computePercentiles,
+            collectReport: collectReport
+        };
+        if (typeof module === 'object' && module.exports) module.exports = api;
+        root.MOD_DIAG = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bench] init error:', e);
+    }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

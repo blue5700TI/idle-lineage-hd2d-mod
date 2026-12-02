@@ -166,7 +166,12 @@
   //   送給 SW 逐「怪」比對——某怪的幀被作者換過 → 該怪快取整包清掉、下次看到時 on-demand 抓新版。不下載整包。
   function reconcileAnim() {
     whenController(function (ctrl) {
+      var sKey = 'afk_sw_anim_reconciled_' + (ctrl.scriptURL || 'sw');
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(sKey) === '1') return;
+      } catch (e) {}
       withJson('anim-manifest.json', function (folders) {
+        try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(sKey, '1'); } catch (e) {}
         ctrl.postMessage({ type: 'reconcile-anim', folders: folders });
       });
     });
@@ -181,6 +186,15 @@
       for (var i = 0; i < scripts.length; i++) keep.push(scripts[i].src);
       var links = document.querySelectorAll('link[rel="stylesheet"][href]');
       for (var j = 0; j < links.length; j++) keep.push(links[j].href);
+      // 保留動態載入的 Phaser 與 RPG 預烘焙雙圖集，避免重新整理時被 SW 清出 CODE_CACHE
+      if (window.MOD_RPG && typeof window.MOD_RPG.getKeepUrls === 'function') {
+        var extra = window.MOD_RPG.getKeepUrls();
+        for (var k = 0; k < extra.length; k++) {
+          try { keep.push(new URL(extra[k], location.href).href); } catch (e) {}
+        }
+      } else {
+        try { keep.push(new URL('vendor/phaser.min.js?v=3.87.0', location.href).href); } catch (e) {}
+      }
       if (keep.length) ctrl.postMessage({ type: 'reconcile-code', keep: keep });
     });
   }

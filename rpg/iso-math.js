@@ -6,10 +6,14 @@
  * - 邏輯座標 (u, v) 與像素倍率/DPR/HD 材質完全解耦
  */
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.MOD_ISO = factory();
+    try {
+        var api = factory();
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root) root.MOD_ISO = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[iso-math] init error:', e);
     }
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
     'use strict';

@@ -33,7 +33,7 @@
         var panel = document.createElement('div');
         panel.id = 'mod-dev-console';
         panel.style.cssText = [
-            'position:fixed', 'right:10px', 'bottom:10px', 'z-index:200050',
+            'position:fixed', 'right:10px', 'bottom:86px', 'z-index:200050',
             'width:auto', 'max-height:80vh', 'overflow:auto',
             'background:rgba(10,14,24,0.88)', 'border:1px solid #38bdf8',
             'border-radius:10px', 'padding:6px 10px', 'color:#e2e8f0',

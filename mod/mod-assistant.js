@@ -1,0 +1,393 @@
+/**
+ * mod/mod-assistant.js — v2.3.0 (MOD-11) 規則式本地遊戲助手
+ *
+ * - 無 DOM 依賴純規則核心（UMD：Node 單元測試與瀏覽器共用）
+ * - 100% 本地演算，零外部 API 或網路請求
+ * - 涵蓋 5 大偵測規則：補給預警、清倉減負、推圖效益、討伐冷卻、儲存與快照健康
+ * - 嚴守繁體中文台灣在地用語與 AFK_TOGGLES 逃生門契約
+ */
+(function (root, factory) {
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root && typeof window !== 'undefined') {
+            root.MOD_ASSISTANT = api;
+        }
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-assistant] init error:', e);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+    'use strict';
+
+    var TOGGLE_ID = 'mod_assistant';
+
+    var ACTION_TARGETS = Object.freeze([
+        'workbench:bag',
+        'workbench:enhance',
+        'workbench:analytics',
+        'workbench:sim',
+        'workbench:smartafk',
+        'workbench:squad',
+        'workbench:sandbox',
+        'rpg:bosshall',
+        'vault'
+    ]);
+
+    var DEFAULT_ASSIST_CFG = Object.freeze({
+        minPotions: 50,
+        minArrows: 200,
+        junkThreshold: 15,
+        bagFullPct: 85,
+        improveRatio: 1.2,
+        storageWarnPct: 75,
+        storageCritPct: 90,
+        snapshotStaleHours: 24
+    });
+
+    var LEVEL_RANK = Object.freeze({ high: 0, medium: 1, low: 2 });
+
+    var FORBIDDEN_TERMS = Object.freeze(['坯子', '坯數', '單抽', '裸衝', '概率', '默認', '詞條', '拉滿', '信息', '界面']); // lint-allow-forbidden
+
+    function containsForbiddenTerm(text) {
+        var s = String(text == null ? '' : text);
+        for (var i = 0; i < FORBIDDEN_TERMS.length; i++) {
+            if (s.indexOf(FORBIDDEN_TERMS[i]) >= 0) return true;
+        }
+        return false;
+    }
+
+    function finiteOr(v, dft) {
+        var n = Number(v);
+        return Number.isFinite(n) ? n : dft;
+    }
+
+    function normalizeAssistCfg(c) {
+        var src = (c && typeof c === 'object') ? c : {};
+        return {
+            minPotions: Math.max(0, finiteOr(src.minPotions, DEFAULT_ASSIST_CFG.minPotions)),
+            minArrows: Math.max(0, finiteOr(src.minArrows, DEFAULT_ASSIST_CFG.minArrows)),
+            junkThreshold: Math.max(1, finiteOr(src.junkThreshold, DEFAULT_ASSIST_CFG.junkThreshold)),
+            bagFullPct: Math.max(10, Math.min(100, finiteOr(src.bagFullPct, DEFAULT_ASSIST_CFG.bagFullPct))),
+            improveRatio: Math.max(1.0, finiteOr(src.improveRatio, DEFAULT_ASSIST_CFG.improveRatio)),
+            storageWarnPct: Math.max(10, Math.min(100, finiteOr(src.storageWarnPct, DEFAULT_ASSIST_CFG.storageWarnPct))),
+            storageCritPct: Math.max(10, Math.min(100, finiteOr(src.storageCritPct, DEFAULT_ASSIST_CFG.storageCritPct))),
+            snapshotStaleHours: Math.max(1, finiteOr(src.snapshotStaleHours, DEFAULT_ASSIST_CFG.snapshotStaleHours))
+        };
+    }
+
+    function isEnabled() {
+        return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
+    }
+
+    /**
+     * 純規則產生建議陣列（依 high > medium > low 嚴格穩定排序）
+     */
+    function generateAdvice(ctx, cfg) {
+        if (!ctx || !ctx.player || !ctx.player.cls) return [];
+        var c = normalizeAssistCfg(cfg);
+        var items = [];
+
+        // 規則 1：藥水與箭矢補給預警
+        if (ctx.potions && ctx.potions.count !== undefined && ctx.potions.count !== null) {
+            var potCnt = Math.max(0, finiteOr(ctx.potions.count, 0));
+            if (potCnt < c.minPotions) {
+                items.push({
+                    id: 'supply_potion',
+                    level: 'high',
+                    title: '藥水存量偏低（剩餘 ' + potCnt + ' 瓶）',
+                    detail: '低於安全水位 ' + c.minPotions + ' 瓶，建議補貨以免掛機斷補。',
+                    actionLabel: '檢查背包補給',
+                    actionTarget: 'workbench:bag'
+                });
+            }
+        }
+        if (ctx.arrows && ctx.arrows.usesBow) {
+            var arrowCnt = Math.max(0, finiteOr(ctx.arrows.count, 0));
+            if (arrowCnt < c.minArrows) {
+                items.push({
+                    id: 'supply_arrow',
+                    level: 'high',
+                    title: '箭矢庫存偏低（剩餘 ' + arrowCnt + ' 支）',
+                    detail: '弓箭輸出職業建議保持 ' + c.minArrows + ' 支以上箭矢避免空手普攻。',
+                    actionLabel: '前往背包整理',
+                    actionTarget: 'workbench:bag'
+                });
+            }
+        }
+
+        // 規則 2：清倉減負建議
+        if (ctx.bag && typeof ctx.bag === 'object') {
+            var dispCnt = Math.max(0, Math.floor(finiteOr(ctx.bag.disposableCount, 0)));
+            var used = Math.max(0, finiteOr(ctx.bag.usedSlots, 0));
+            var cap = finiteOr(ctx.bag.capacity, 0);
+            var fullPct = cap > 0 ? Math.round((used / cap) * 100) : 0;
+            if (dispCnt >= c.junkThreshold || (cap > 0 && fullPct >= c.bagFullPct)) {
+                items.push({
+                    id: 'bag_cleanup',
+                    level: 'medium',
+                    title: '背包可清理多餘白裝（' + dispCnt + ' 件）',
+                    detail: cap > 0
+                        ? ('目前格數佔用 ' + fullPct + '%，建議執行安全清倉試跑。')
+                        : ('可安全處置超過 ' + c.junkThreshold + ' 件重複裝備，建議打開工作台試跑。'),
+                    actionLabel: '打開清倉試跑',
+                    actionTarget: 'workbench:bag'
+                });
+            }
+        }
+
+        // 規則 3：推圖效益提升機會
+        if (ctx.smartAfk && ctx.smartAfk.best && ctx.smartAfk.best.mapId) {
+            var best = ctx.smartAfk.best;
+            var curId = ctx.smartAfk.currentMapId ? String(ctx.smartAfk.currentMapId) : '';
+            var curScore = Math.max(0, finiteOr(ctx.smartAfk.currentScore, 0));
+            var bestScore = Math.max(0, finiteOr(best.score, 0));
+            var zeroDeaths = finiteOr(best.deaths, 0) === 0;
+            var significantlyBetter = curScore > 0 ? (bestScore >= curScore * c.improveRatio) : (bestScore > 0);
+            if (best.mapId !== curId && zeroDeaths && significantlyBetter) {
+                items.push({
+                    id: 'map_upgrade',
+                    level: 'medium',
+                    title: '推薦切換至更佳獵場：' + String(best.mapName || best.mapId),
+                    detail: '實測零死亡且單位時間效益較目前獵場顯著提升。',
+                    actionLabel: '查看智慧掛機',
+                    actionTarget: 'workbench:smartafk'
+                });
+            }
+        }
+
+        // 規則 4：討伐殿堂冷卻就緒
+        if (ctx.bossHall && Array.isArray(ctx.bossHall.readyBosses) && ctx.bossHall.readyBosses.length > 0 && ctx.bossHall.powerOk) {
+            var names = ctx.bossHall.readyBosses.slice(0, 3).map(function (b) { return String(b.bossName || b.bossId); }).join('、');
+            items.push({
+                id: 'boss_ready',
+                level: 'low',
+                title: '2D 討伐殿堂冷卻就緒（' + names + '）',
+                detail: '角色戰力已達門檻且正式挑戰冷卻完畢，可帶隊前往討伐。',
+                actionLabel: '開啟討伐殿堂',
+                actionTarget: 'rpg:bosshall'
+            });
+        }
+
+        // 規則 5：儲存配額與快照健康
+        if (ctx.storage && typeof ctx.storage === 'object') {
+            var usagePct = finiteOr(ctx.storage.usagePct, -1);
+            if (usagePct >= c.storageCritPct) {
+                items.push({
+                    id: 'storage_quota',
+                    level: 'high',
+                    title: '本機儲存空間接近上限（' + Math.round(usagePct) + '%）',
+                    detail: '建議立即開啟快照保險箱備份並透過診斷清理不必要資料。',
+                    actionLabel: '開啟快照診斷',
+                    actionTarget: 'vault'
+                });
+            } else if (usagePct >= c.storageWarnPct) {
+                items.push({
+                    id: 'storage_quota',
+                    level: 'medium',
+                    title: '本機儲存佔用率偏高（' + Math.round(usagePct) + '%）',
+                    detail: '建議定期檢查快照保險箱與儲存診斷，保留安全餘裕。',
+                    actionLabel: '開啟快照診斷',
+                    actionTarget: 'vault'
+                });
+            }
+
+            var staleHrs = ctx.storage.lastSnapshotAgeHours;
+            if (staleHrs === null || staleHrs === undefined || (Number.isFinite(Number(staleHrs)) && Number(staleHrs) >= c.snapshotStaleHours)) {
+                items.push({
+                    id: 'snapshot_stale',
+                    level: 'low',
+                    title: staleHrs == null ? '尚未建立安全備份' : ('距離上次備份已逾 ' + Math.floor(Number(staleHrs)) + ' 小時'),
+                    detail: '建議建立一份進度備份，確保隨時可以還原。',
+                    actionLabel: '前往建立快照',
+                    actionTarget: 'vault'
+                });
+            }
+        }
+
+        // 穩定排序：high > medium > low，同級保留規則順序
+        return items
+            .map(function (item, idx) { return { item: item, idx: idx }; })
+            .sort(function (a, b) {
+                var ra = LEVEL_RANK[a.item.level] != null ? LEVEL_RANK[a.item.level] : 9;
+                var rb = LEVEL_RANK[b.item.level] != null ? LEVEL_RANK[b.item.level] : 9;
+                if (ra !== rb) return ra - rb;
+                return a.idx - b.idx;
+            })
+            .map(function (x) { return x.item; });
+    }
+
+    // ── 瀏覽器即時資料蒐集與一鍵跳轉 ──────────────────────────────────
+    function estimateLocalStoragePct() {
+        try {
+            if (typeof localStorage === 'undefined') return 0;
+            var totalBytes = 0;
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (k == null) continue;
+                var v = localStorage.getItem(k) || '';
+                totalBytes += (String(k).length + String(v).length) * 2;
+            }
+            return +((totalBytes / 5242880) * 100).toFixed(1);
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    async function buildLiveContext() {
+        try {
+            if (typeof player === 'undefined' || !player || !player.cls) return null;
+            var db = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
+            var inv = Array.isArray(player.inv) ? player.inv : [];
+
+            // 1. 藥水與箭矢
+            var potSel = (typeof document !== 'undefined') ? document.getElementById('set-pot') : null;
+            var potId = (potSel && potSel.value) ? potSel.value : 'potion_heal';
+            var potCount = 0;
+            var arrowCount = 0;
+            for (var i = 0; i < inv.length; i++) {
+                var it = inv[i];
+                if (!it || !it.id) continue;
+                var cnt = Math.max(1, Math.floor(finiteOr(it.cnt, 1)));
+                if (it.id === potId) potCount += cnt;
+                var d = db[it.id];
+                if (d && d.isArrow) arrowCount += cnt;
+            }
+            var wpnId = player.eq && player.eq.wpn ? player.eq.wpn.id : '';
+            var wpnDef = wpnId ? db[wpnId] : null;
+            var usesBow = !!(wpnDef && wpnDef.isBow && !(wpnDef.shahaArrow));
+
+            // 2. 背包清理候選
+            var disposableCount = 0;
+            if (root.MOD_BAG_CORE && typeof root.MOD_BAG_CORE.evaluateDisposition === 'function') {
+                try {
+                    var deps = {
+                        itemsDb: db,
+                        checkCanEquip: typeof checkCanEquip === 'function' ? checkCanEquip : null,
+                        getSellPrice: typeof getSellPrice === 'function' ? function (item) { return getSellPrice(item); } : null,
+                        isCollected: typeof isEquipObtained === 'function' ? isEquipObtained : null
+                    };
+                    var dr = root.MOD_BAG_CORE.evaluateDisposition(inv, player.eq || {}, {}, deps);
+                    disposableCount = (dr && dr.summary && dr.summary.totalDisposeItems) || (dr && dr.totalDisposeItems) || 0;
+                } catch (e) {}
+            }
+
+            // 3. 智慧掛機推圖機會
+            var smartCtx = null;
+            if (root.MOD_SMART_AFK && typeof root.MOD_SMART_AFK.getRecommendations === 'function') {
+                try {
+                    var recs = root.MOD_SMART_AFK.getRecommendations('exp');
+                    var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : '';
+                    var curRow = recs.find(function (r) { return r.mapId === curMap; });
+                    if (recs.length) {
+                        smartCtx = {
+                            currentMapId: curMap,
+                            currentScore: curRow ? curRow.score : 0,
+                            best: recs[0]
+                        };
+                    }
+                } catch (e) {}
+            }
+
+            // 4. 討伐殿堂冷卻就緒
+            var readyBosses = [];
+            if (root.MOD_BOSS_HALL && typeof root.MOD_BOSS_HALL.createBossHallLedger === 'function') {
+                try {
+                    var ledger = root.MOD_BOSS_HALL.createBossHallLedger();
+                    var order = root.MOD_BOSS_HALL.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
+                    var catalog = root.MOD_BOSS_HALL.BOSS_CATALOG || {};
+                    var nowMs = Date.now();
+                    for (var bi = 0; bi < order.length; bi++) {
+                        var bid = order[bi];
+                        if (ledger.getCooldownLeftSec(bid, nowMs) === 0) {
+                            readyBosses.push({
+                                bossId: bid,
+                                bossName: (catalog[bid] && catalog[bid].displayName) || bid
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            // 5. 快照年齡與儲存佔用
+            var lastSnapAgeHours = null;
+            if (root.MOD_SNAPSHOTS && typeof root.MOD_SNAPSHOTS.listSnapshots === 'function') {
+                try {
+                    var snaps = await root.MOD_SNAPSHOTS.listSnapshots();
+                    if (Array.isArray(snaps) && snaps.length > 0 && snaps[0].createdAt) {
+                        lastSnapAgeHours = Math.max(0, (Date.now() - Number(snaps[0].createdAt)) / 3600000);
+                    }
+                } catch (e) {}
+            }
+
+            return {
+                player: { cls: player.cls, lv: Number(player.lv) || 1, gold: Number(player.gold) || 0 },
+                potions: { count: potCount },
+                arrows: { usesBow: usesBow, count: arrowCount },
+                bag: { disposableCount: disposableCount, usedSlots: inv.length, capacity: 0 },
+                smartAfk: smartCtx,
+                bossHall: { readyBosses: readyBosses, powerOk: (Number(player.lv) || 1) >= 45 },
+                storage: { usagePct: estimateLocalStoragePct(), lastSnapshotAgeHours: lastSnapAgeHours }
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function getLiveAdvice(cfg) {
+        if (!isEnabled()) return [];
+        var ctx = await buildLiveContext();
+        if (!ctx) return [];
+        return generateAdvice(ctx, cfg);
+    }
+
+    function runAction(target) {
+        if (!target || typeof target !== 'string') return false;
+        if (target.indexOf('workbench:') === 0) {
+            var tab = target.slice('workbench:'.length);
+            if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') {
+                root.MOD_WORKBENCH.open(tab);
+                return true;
+            }
+            return false;
+        }
+        if (target === 'rpg:bosshall') {
+            if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
+                root.MOD_RPG.open({ autoOpenBossHall: true });
+                return true;
+            }
+            return false;
+        }
+        if (target === 'vault') {
+            if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') {
+                root.MOD_PRIVATE_HUB.openVaultModal();
+                return true;
+            }
+            return false;
+        }
+        return false;
+    }
+
+    if (typeof window !== 'undefined' && root.AFK_TOGGLES && typeof root.AFK_TOGGLES.register === 'function') {
+        root.AFK_TOGGLES.register({
+            id: TOGGLE_ID,
+            name: '規則式本地遊戲助手',
+            desc: '依補給、背包、放置效益、討伐冷卻與儲存水位產出即時行動建議',
+            group: '遊戲玩法',
+            def: true
+        });
+    }
+
+    return {
+        ACTION_TARGETS: ACTION_TARGETS,
+        DEFAULT_ASSIST_CFG: DEFAULT_ASSIST_CFG,
+        FORBIDDEN_TERMS: FORBIDDEN_TERMS,
+        containsForbiddenTerm: containsForbiddenTerm,
+        generateAdvice: generateAdvice,
+        estimateLocalStoragePct: estimateLocalStoragePct,
+        buildLiveContext: buildLiveContext,
+        getLiveAdvice: getLiveAdvice,
+        runAction: runAction
+    };
+});
