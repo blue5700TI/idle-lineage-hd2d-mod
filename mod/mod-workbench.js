@@ -10,7 +10,54 @@
     'use strict';
 
     var modalEl = null;
-    var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics'
+    var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics' | 'sim' | 'smartafk' | 'squad' | 'sandbox'
+    var LAST_TAB_KEY = 'mod_wb_last_tab_v1';
+
+    var TACTIC_MODE_LABELS = {
+        assist: '協同圍攻',
+        guard: '前衛護衛',
+        hold: '原地待命',
+        standby: '原地待命'
+    };
+
+    var CLASS_LABELS = {
+        royal: '王族',
+        knight: '騎士',
+        elf: '妖精',
+        mage: '法師',
+        dark: '黑妖',
+        dragon: '龍騎士',
+        illusion: '幻術士',
+        warrior: '狂戰士'
+    };
+
+    function saveLastTab(tab) {
+        try {
+            if (typeof sessionStorage !== 'undefined' && VALID_TABS.indexOf(tab) >= 0) {
+                sessionStorage.setItem(LAST_TAB_KEY, tab);
+            }
+        } catch (e) {}
+    }
+
+    function loadLastTab() {
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                var saved = sessionStorage.getItem(LAST_TAB_KEY);
+                if (VALID_TABS.indexOf(saved) >= 0) return saved;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function scrollActiveTabIntoView() {
+        if (!modalEl) return;
+        try {
+            var actBtn = modalEl.querySelector('[data-wb-tab="' + activeTab + '"]');
+            if (actBtn && typeof actBtn.scrollIntoView === 'function') {
+                actBtn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+            }
+        } catch (e) {}
+    }
 
     var MOD_LAZY_MAP = {
         bag: { globalName: 'MOD_BAG_CORE', src: 'mod/mod-bag-core.js' },
@@ -60,10 +107,13 @@
         protectRelic: true,
         protectRemains: true,
         protectAttr: true,
-        dryRun: null
+        dryRun: null,
+        batchMsg: '',
+        batchMsgColor: '#86efac'
     };
 
     var enhState = {
+        filter: 'all', // 'all' | 'eq' | 'wpn' | 'arm' | 'acc'
         selectedUid: null,
         selectedIsEq: true,
         scrollKind: 'norm', // 'norm' | 'bless'
@@ -224,6 +274,10 @@
         var noStoreList = typeof WH_NO_STORE !== 'undefined' && Array.isArray(WH_NO_STORE) ? WH_NO_STORE : [];
         var whGoldVal = loaded ? getWhGold() : 0;
         var pGoldVal = loaded ? (Number(player.gold) || 0) : 0;
+        var depositable = invList.filter(function (it) {
+            return it && !it.lock && noStoreList.indexOf(it.id) < 0;
+        });
+        var canBatchDep = loaded && town && depositable.length > 0;
 
         var invRows = invList.slice(0, 140).map(function (it) {
             var cantStore = !loaded || !town || !!it.lock || noStoreList.indexOf(it.id) >= 0;
@@ -246,11 +300,15 @@
         }).join('');
 
         return [
+            bagState.batchMsg ? '<div id="mod-wb-batch-msg" style="background:#0b1220;border:1px solid #334155;border-radius:7px;padding:5px 10px;font-size:12px;color:' + esc(bagState.batchMsgColor || '#86efac') + '">' + esc(bagState.batchMsg) + '</div>' : '',
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;min-height:240px;flex:1">',
             '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">',
-            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b;font-size:12px;font-weight:700">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b;font-size:12px;font-weight:700">',
             '      <span style="color:#fde68a">🎒 背包 (' + invList.length + ' / ' + rawInv.length + ')</span>',
-            '      <span style="color:#fbbf24">金幣 ' + pGoldVal.toLocaleString() + '</span>',
+            '      <div style="display:flex;align-items:center;gap:8px">',
+            '        <button id="mod-wb-batch-dep" ' + (!canBatchDep ? 'disabled ' : '') + 'title="將目前篩選結果中未鎖定且可存倉的裝備一次存入倉庫" style="background:' + (canBatchDep ? '#0369a1' : '#1e293b') + ';color:' + (canBatchDep ? '#fff' : '#64748b') + ';border:1px solid ' + (canBatchDep ? '#38bdf8' : '#334155') + ';border-radius:5px;padding:2px 8px;cursor:' + (canBatchDep ? 'pointer' : 'not-allowed') + ';font-size:11px;font-weight:700">📦 批次存倉' + (canBatchDep ? ' (' + depositable.length + ')' : '') + '</button>',
+            '        <span style="color:#fbbf24">金幣 ' + pGoldVal.toLocaleString() + '</span>',
+            '      </div>',
             '    </div>',
             '    <div style="overflow-y:auto;max-height:290px;flex:1">' + (invRows || '<div style="padding:18px;text-align:center;color:#64748b;font-size:12px">無符合篩選之背包裝備</div>') + '</div>',
             '  </div>',
@@ -342,7 +400,14 @@
 
     function renderEnhanceTab() {
         var loaded = hasLoadedPlayer();
-        var gear = getEnhanceableItems();
+        var allGear = getEnhanceableItems();
+        var gear = allGear.filter(function (g) {
+            if (enhState.filter === 'eq') return !!g.isEq;
+            if (enhState.filter === 'wpn' || enhState.filter === 'arm' || enhState.filter === 'acc') {
+                return g.def && g.def.type === enhState.filter;
+            }
+            return true;
+        });
         var selected = null;
         for (var i = 0; i < gear.length; i++) {
             if (gear[i].item.uid === enhState.selectedUid && gear[i].isEq === enhState.selectedIsEq) {
@@ -355,6 +420,19 @@
             enhState.selectedUid = selected.item.uid;
             enhState.selectedIsEq = selected.isEq;
         }
+
+        var filterBarHtml = '<div style="display:flex;gap:4px;flex-wrap:wrap;padding:0 2px 4px">'
+            + [
+                { id: 'all', label: '全部' },
+                { id: 'eq', label: '身上' },
+                { id: 'wpn', label: '武器' },
+                { id: 'arm', label: '防具' },
+                { id: 'acc', label: '飾品' }
+            ].map(function (f) {
+                var act = enhState.filter === f.id;
+                return '<button data-enh-flt="' + f.id + '" style="padding:3px 8px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0369a1' : '#0f172a') + ';color:#fff">' + f.label + '</button>';
+            }).join('')
+            + '</div>';
 
         var gearListHtml = gear.map(function (g) {
             var active = selected && selected.item.uid === g.item.uid && selected.isEq === g.isEq;
@@ -380,11 +458,30 @@
             var canOne = !!chosenScroll && !blockedByLock;
             var canSafeAuto = !!normScroll && curEn < selected.safe;
 
+            var simApi = root.MOD_SIMULATOR;
+            var stepRate = (simApi && typeof simApi.enhanceStepRates === 'function')
+                ? simApi.enhanceStepRates(d.type, selected.safe, curEn, d)
+                : null;
+            var rateHtml = '';
+            if (stepRate && stepRate.ok) {
+                rateHtml = '<div style="background:#0f172a;border:1px solid #334155;border-radius:7px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px">'
+                    + '  <div>'
+                    + '    <span style="color:#94a3b8">下一步 (+' + curEn + ' → +' + (curEn + 1) + ')：</span>'
+                    + '    <strong style="color:#86efac">成功 ' + (stepRate.pOk * 100).toFixed(1) + '%</strong>'
+                    + '    <span style="color:#cbd5e1"> ／ 無事 ' + (stepRate.pNone * 100).toFixed(1) + '% ／ </span>'
+                    + '    <strong style="color:' + (stepRate.pBreak > 0 ? '#fca5a5' : '#94a3b8') + '">爆裝 ' + (stepRate.pBreak * 100).toFixed(1) + '%</strong>'
+                    + (stepRate.isSafe ? ' <span style="background:#14532d;color:#86efac;border-radius:4px;padding:1px 5px;font-size:10px">🛡️ 安定必過</span>' : '')
+                    + '  </div>'
+                    + '  <button id="mod-enh-to-calc" style="background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px;font-weight:700">⚖️ 帶入期望成本試算</button>'
+                    + '</div>';
+            }
+
             detailHtml = '<div style="display:grid;gap:10px">'
                 + '<div style="background:#111827;border:1px solid #334155;border-radius:8px;padding:10px">'
                 + '  <div style="font-size:15px;font-weight:700;color:#fde68a">' + esc(safeFullName(selected.item)) + '</div>'
                 + '  <div style="font-size:12px;color:#94a3b8;margin-top:4px">目前強化：<strong>+' + curEn + '</strong> ｜ 安定值：<strong>+' + selected.safe + '</strong> ｜ 上限：<strong>+' + selected.cap + '</strong></div>'
                 + '</div>'
+                + rateHtml
                 + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
                 + '  <button data-enh-sk="norm" style="flex:1;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ' + (enhState.scrollKind === 'norm' ? '#38bdf8' : '#334155') + ';background:' + (enhState.scrollKind === 'norm' ? '#0c4a6e' : '#0f172a') + ';color:#fff">一般卷軸 (' + (normScroll ? (normScroll.cnt || 1) : 0) + ')</button>'
                 + (blessId ? '<button data-enh-sk="bless" ' + (!blessScroll ? 'disabled ' : '') + 'style="flex:1;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:12px;border:1px solid ' + (enhState.scrollKind === 'bless' ? '#facc15' : '#334155') + ';background:' + (enhState.scrollKind === 'bless' ? '#713f12' : '#0f172a') + ';color:#fde68a">祝福卷軸 (' + (blessScroll ? (blessScroll.cnt || 1) : 0) + ')</button>' : '')
@@ -410,7 +507,8 @@
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;flex:1">',
             '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:8px;display:grid;gap:5px;align-content:start;max-height:420px;overflow-y:auto">',
             '    <div style="font-size:12px;font-weight:700;color:#cbd5e1;padding:2px 4px">選擇裝備（不關窗連衝）</div>',
-            gearListHtml || '<div style="color:#64748b;font-size:12px;padding:12px">無可用裝備</div>',
+            filterBarHtml,
+            gearListHtml || '<div style="color:#64748b;font-size:12px;padding:12px">無符合篩選之可強化裝備</div>',
             '  </div>',
             '  <div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:12px">' + detailHtml + '</div>',
             '</div>'
@@ -430,6 +528,9 @@
     function renderAnalyticsTab() {
         var api = root.MOD_ANALYTICS;
         if (!api) return '<div style="padding:20px;color:#fca5a5">效率統計功能尚未就緒，請稍後再試</div>';
+        if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_analytics')) {
+            return '<div style="padding:20px;color:#fbbf24">掛機效率分析中心已於外掛開關中停用，請開啟後再使用。</div>';
+        }
         var sum = api.summarize({ windowKey: anaState.windowKey, sourceMode: anaState.sourceMode });
         var tot = sum.totals;
 
@@ -944,8 +1045,9 @@
         var tplCards = api.TEMPLATE_ORDER.map(function (id) {
             var tpl = api.SQUAD_TEMPLATES[id];
             var act = id === curId;
+            var tacticLabel = TACTIC_MODE_LABELS[tpl.tacticMode] || tpl.tacticMode;
             return '<button data-sq-tpl="' + id + '" style="text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid ' + (act ? '#60a5fa' : '#334155') + ';background:' + (act ? '#1e3a8a' : '#0b1220') + ';color:#f8fafc">'
-                + '<div style="font-size:12px;font-weight:700">' + (act ? '✓ ' : '') + esc(tpl.label) + ' <span style="font-size:10px;color:#fde68a">[' + esc(tpl.tacticMode) + '｜補血<' + tpl.healThresholdPct + '%]</span></div>'
+                + '<div style="font-size:12px;font-weight:700">' + (act ? '✓ ' : '') + esc(tpl.label) + ' <span style="font-size:10px;color:#fde68a">[' + esc(tacticLabel) + '｜補血<' + tpl.healThresholdPct + '%]</span></div>'
                 + '<div style="font-size:11px;color:#cbd5e1;margin-top:2px">' + esc(tpl.desc) + '</div>'
                 + '</button>';
         }).join('');
@@ -968,7 +1070,8 @@
         var live = api.getLiveContext();
         var allyOpts = live.allies.length ? live.allies.map(function (a, idx) {
             var nm = a._allyName || a.name || ('傭兵#' + (idx + 1));
-            return '<option value="' + idx + '"' + (squadState.allyIdx === idx ? ' selected' : '') + '>' + esc(nm) + ' (' + esc(a.cls || '?') + ')</option>';
+            var clsLabel = CLASS_LABELS[a.cls] || a.cls || '未知職業';
+            return '<option value="' + idx + '"' + (squadState.allyIdx === idx ? ' selected' : '') + '>' + esc(nm) + ' (' + esc(clsLabel) + ')</option>';
         }).join('') : '<option value="">目前無出戰傭兵</option>';
 
         var gearOpts = live.gearInv.length ? live.gearInv.map(function (it) {
@@ -987,9 +1090,10 @@
                 + '</div>';
         }
 
+        var curTacticLabel = TACTIC_MODE_LABELS[curTpl.tacticMode] || curTpl.tacticMode;
         return [
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
-            '  <span style="font-size:12px;color:#93c5fd">目前模板：<strong>' + esc(curTpl.label) + '</strong>（進 2D 殿堂自動套用 ' + esc(curTpl.tacticMode) + '，建議補血門檻 &lt; ' + curTpl.healThresholdPct + '%）</span>',
+            '  <span style="font-size:12px;color:#93c5fd">目前模板：<strong>' + esc(curTpl.label) + '</strong>（進 2D 殿堂自動套用 ' + esc(curTacticLabel) + '，建議補血門檻 &lt; ' + curTpl.healThresholdPct + '%）</span>',
             '  <button id="mod-sq-reset" style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px">清空戰績帳本</button>',
             '</div>',
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px">' + tplCards + '</div>',
@@ -1027,8 +1131,7 @@
             { key: 'goldMult', label: '金幣掉落倍率', step: '0.1', unit: '×', note: '' },
             { key: 'dropMult', label: '物品掉落率倍率', step: '0.1', unit: '×', note: '' },
             { key: 'enhanceBonusPct', label: '強化額外成功加成', step: '1', unit: '%', note: '總機率上限 100%' },
-            { key: 'mobPowerMult', label: '怪物血量難度倍率', step: '0.1', unit: '×', note: '' },
-            { key: 'offlineCapHours', label: '離線時間上限', step: '1', unit: 'h', note: '尚未接入離線結算', disabled: true }
+            { key: 'mobPowerMult', label: '怪物血量難度倍率', step: '0.1', unit: '×', note: '' }
         ];
 
         var slidersHtml = fields.map(function (f) {
@@ -1151,6 +1254,7 @@
                 var it = player.inv.find(function (x) { return x.uid === u; });
                 if (!it) return;
                 whDeposit(u, it.cnt || 1);
+                bagState.batchMsg = '';
                 bagState.dryRun = null;
                 render();
             });
@@ -1163,9 +1267,85 @@
                 var it = wh.find(function (x) { return x.uid === u; });
                 if (!it) return;
                 whWithdraw(u, it.cnt || 1);
+                bagState.batchMsg = '';
                 render();
             });
         });
+        var batchDepBtn = scopeEl.querySelector('#mod-wb-batch-dep');
+        if (batchDepBtn) {
+            batchDepBtn.addEventListener('click', function () {
+                if (!hasLoadedPlayer() || !isInTown() || typeof whDeposit !== 'function') return;
+                var bagCore = root.MOD_BAG_CORE;
+                var deps = buildDeps();
+                var rawInv = Array.isArray(player.inv) ? player.inv : [];
+                var criteria = {
+                    search: bagState.search,
+                    category: bagState.category,
+                    quality: bagState.quality,
+                    minEn: bagState.minEn,
+                    lockState: bagState.lockState,
+                    wearableOnly: bagState.wearableOnly
+                };
+                var invList = bagCore ? bagCore.filterItems(rawInv, criteria, deps) : rawInv;
+                var noStoreList = typeof WH_NO_STORE !== 'undefined' && Array.isArray(WH_NO_STORE) ? WH_NO_STORE : [];
+                var candidates = invList.filter(function (it) {
+                    return it && !it.lock && noStoreList.indexOf(it.id) < 0;
+                });
+                if (!candidates.length) return;
+
+                var sumCount = function (arr) {
+                    return (Array.isArray(arr) ? arr : []).reduce(function (s, x) { return s + (Number(x && x.cnt) || 1); }, 0);
+                };
+                var totalBefore = sumCount(player.inv) + sumCount(getWhItems());
+                var targets = candidates.map(function (it) { return { uid: it.uid, cnt: Number(it.cnt) || 1 }; });
+
+                var origRenderTabs = window.renderTabs;
+                var origUpdateUI = window.updateUI;
+                var origRenderWhNpc = window.renderWarehouseNPC;
+                var movedStacks = 0;
+                var movedQty = 0;
+                window.renderTabs = function () {};
+                window.updateUI = function () {};
+                window.renderWarehouseNPC = function () {};
+                try {
+                    for (var bi = 0; bi < targets.length; bi++) {
+                        var t = targets[bi];
+                        var beforeItem = player.inv.find(function (x) { return x && x.uid === t.uid; });
+                        if (!beforeItem) continue;
+                        var beforeQty = Number(beforeItem.cnt) || 1;
+                        whDeposit(t.uid, t.cnt);
+                        var afterItem = player.inv.find(function (x) { return x && x.uid === t.uid; });
+                        var afterQty = afterItem ? (Number(afterItem.cnt) || 1) : 0;
+                        if (afterQty < beforeQty) {
+                            movedStacks++;
+                            movedQty += (beforeQty - afterQty);
+                        }
+                    }
+                } finally {
+                    window.renderTabs = origRenderTabs;
+                    window.updateUI = origUpdateUI;
+                    window.renderWarehouseNPC = origRenderWhNpc;
+                }
+                if (typeof saveGame === 'function') saveGame();
+                if (typeof renderTabs === 'function') renderTabs(true);
+                if (typeof updateUI === 'function') updateUI();
+
+                var totalAfter = sumCount(player.inv) + sumCount(getWhItems());
+                var conserved = totalAfter === totalBefore;
+                if (movedStacks > 0 && conserved) {
+                    bagState.batchMsg = '📦 已依篩選批次存倉 ' + movedStacks + ' 項（共 ' + movedQty + ' 件），背包＋倉庫總件數守恆（' + totalBefore + ' → ' + totalAfter + '）';
+                    bagState.batchMsgColor = '#86efac';
+                } else if (movedStacks > 0) {
+                    bagState.batchMsg = '⚠️ 批次存倉 ' + movedStacks + ' 項（共 ' + movedQty + ' 件），但總件數變動（' + totalBefore + ' → ' + totalAfter + '）';
+                    bagState.batchMsgColor = '#fbbf24';
+                } else {
+                    bagState.batchMsg = '⚠️ 未存入任何裝備（倉庫可能已滿或受儲存限制）';
+                    bagState.batchMsgColor = '#fca5a5';
+                }
+                bagState.dryRun = null;
+                render();
+            });
+        }
     }
 
     function updateBagListsOnly() {
@@ -1261,6 +1441,49 @@
                 });
             }
         } else if (activeTab === 'enhance') {
+            bodyEl.querySelectorAll('[data-enh-flt]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    enhState.filter = btn.getAttribute('data-enh-flt') || 'all';
+                    render();
+                });
+            });
+            var toCalcBtn = bodyEl.querySelector('#mod-enh-to-calc');
+            if (toCalcBtn) {
+                toCalcBtn.addEventListener('click', function () {
+                    if (!hasLoadedPlayer() || !root.MOD_SIMULATOR) return;
+                    var simApi = root.MOD_SIMULATOR;
+                    var gear = getEnhanceableItems();
+                    var sel = gear.find(function (g) { return g.item.uid === enhState.selectedUid && g.isEq === enhState.selectedIsEq; });
+                    if (!sel) return;
+                    var def = sel.def;
+                    var curEn = Number(sel.item.en) || 0;
+                    var cap = simApi.enhanceCap(def);
+                    var safe = Number(def.safe) || 0;
+                    var normPrice = (simApi.SCROLL_SHOP_PRICE && simApi.SCROLL_SHOP_PRICE[def.type]) || 22500;
+                    simState.calc.sourceKey = (sel.isEq ? 'eq:' : 'inv:') + sel.item.uid;
+                    simState.calc.type = def.type;
+                    simState.calc.safe = safe;
+                    simState.calc.maxEn = cap;
+                    simState.calc.noEnhance = !!def.noEnhance;
+                    simState.calc.relic = !!def.relic;
+                    simState.calc.startEn = curEn;
+                    simState.calc.goalEn = Math.min(cap, Math.max(curEn + 1, safe + 2));
+                    simState.calc.strategy = (enhState.scrollKind === 'bless' && def.type !== 'acc') ? 'smart_bless' : 'norm';
+                    simState.calc.basePieceGold = Number(def.p) || 20000;
+                    simState.calc.normScrollGold = normPrice;
+                    simState.calc.blessScrollGold = def.type === 'acc' ? normPrice : normPrice * 3;
+                    var owned = 0;
+                    if (Array.isArray(player.inv)) {
+                        owned += player.inv.filter(function (x) { return x && x.id === sel.item.id; }).reduce(function (s, x) { return s + (x.cnt || 1); }, 0);
+                    }
+                    if (sel.isEq) owned = Math.max(1, owned + 1);
+                    simState.calc.ownedCount = Math.max(1, owned);
+                    simState.subTab = 'calc';
+                    activeTab = 'sim';
+                    saveLastTab(activeTab);
+                    render();
+                });
+            }
             bodyEl.querySelectorAll('[data-enh-pick]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     enhState.selectedUid = btn.getAttribute('data-enh-pick');
@@ -1805,6 +2028,7 @@
         else if (activeTab === 'sandbox') bodyEl.innerHTML = renderSandboxTab();
         else bodyEl.innerHTML = renderAnalyticsTab();
         bindBodyEvents(bodyEl);
+        scrollActiveTabIntoView();
     }
 
     function ensureModal() {
@@ -1816,7 +2040,7 @@
             '<style>#mod-wb-tabs::-webkit-scrollbar{display:none;}</style>',
             '<div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(1060px,96vw);height:min(86vh,760px);display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 24px 60px rgba(0,0,0,0.85);overflow:hidden">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #1e293b;background:#0b1220">',
-            '    <div id="mod-wb-tabs" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px">',
+            '    <div id="mod-wb-tabs" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:1px;padding-right:22px;mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%);-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%)">',
             '      <strong style="font-size:15px;color:#fde68a;flex-shrink:0;white-space:nowrap;margin-right:4px">🧰 私人工作台</strong>',
             '      <button data-wb-tab="bag" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🎒 背包×倉庫並排</button>',
             '      <button data-wb-tab="enhance" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🔨 強化不關窗</button>',
@@ -1838,6 +2062,7 @@
         modalEl.querySelectorAll('[data-wb-tab]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 activeTab = btn.getAttribute('data-wb-tab') || 'bag';
+                saveLastTab(activeTab);
                 render();
             });
         });
@@ -1850,10 +2075,17 @@
     var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'sandbox'];
 
     function open(tabName) {
-        if (VALID_TABS.indexOf(tabName) >= 0) activeTab = tabName;
+        if (VALID_TABS.indexOf(tabName) >= 0) {
+            activeTab = tabName;
+            saveLastTab(activeTab);
+        } else {
+            var remembered = loadLastTab();
+            if (remembered) activeTab = remembered;
+        }
         var el = ensureModal();
         render();
         el.style.display = 'flex';
+        scrollActiveTabIntoView();
     }
 
     function close() {

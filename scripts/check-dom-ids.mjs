@@ -18,9 +18,17 @@ import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const ls = (dir, re) => fs.readdirSync(path.join(ROOT, dir)).filter(f => re.test(f)).map(f => (dir === '.' ? f : `${dir}/${f}`));
+const ls = (dir, re) => {
+  const full = path.join(ROOT, dir);
+  if (!fs.existsSync(full)) return [];
+  return fs.readdirSync(full).filter(f => re.test(f)).map(f => (dir === '.' ? f : `${dir}/${f}`));
+};
 
-const PLUGINS = ls('.', /^afk-.*\.js$/);
+const PLUGINS = [
+  ...ls('.', /^afk-.*\.js$/),
+  ...ls('mod', /\.js$/),
+  ...ls('rpg', /\.js$/),
+];
 const CORE_JS = ls('js', /\.js$/);
 const ALL_SOURCES = ['index.html', ...CORE_JS, ...PLUGINS];
 
@@ -59,10 +67,10 @@ for (const f of PLUGINS) {
 }
 
 const missing = [...refs.keys()].filter(id => !produced.has(id)).sort();
-// afk- 前綴＝外掛自建(命名慣例)。自建的 id 若經 helper 傳參建立(mk('afk-wh-allin',…)),本工具抓不到
+// afk-/mod-/rpg- 前綴＝外掛或擴充層自建(命名慣例)。自建的 id 若經 helper 傳參建立(mk('afk-wh-allin',…)),本工具抓不到
 //   產生端 → 只提醒不擋。會靜默失效的是「我方引用上游的 id」,那才是要擋的。
-const mine = missing.filter(id => /^afk-/.test(id));
-const upstream = missing.filter(id => !/^afk-/.test(id));
+const mine = missing.filter(id => /^(afk|mod|rpg)-/.test(id));
+const upstream = missing.filter(id => !/^(afk|mod|rpg)-/.test(id));
 
 console.log(`掃了 ${PLUGINS.length} 支外掛,引用到 ${refs.size} 個字面 DOM id。`);
 if (mine.length) {

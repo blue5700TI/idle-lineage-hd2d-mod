@@ -18,19 +18,26 @@
  *
  * 用法:node scripts/check-toggle-deadend.mjs   → exit 1 = 有死結
  * ========================================================================== */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+const ls = (dir, re) => (existsSync(join(ROOT, dir))
+  ? readdirSync(join(ROOT, dir)).filter((f) => re.test(f)).map((f) => (dir === '.' ? f : `${dir}/${f}`))
+  : []);
 
 const tog = read('afk-toggles.js');
 // 內建目錄那張表:{ id: 'xxx', name: … } 的字面值(register 的呼叫也長這樣,一起收進來無妨——
 // afk-toggles 自己的 register 就是拿這張表餵的)
 const catalogue = new Set([...tog.matchAll(/\{\s*id:\s*'([\w-]+)'/g)].map((m) => m[1]));
 
-const files = readdirSync(ROOT).filter((f) => /^afk-.*\.js$/.test(f) && f !== 'afk-toggles.js');
+const files = [
+  ...ls('.', /^afk-.*\.js$/).filter((f) => f !== 'afk-toggles.js'),
+  ...ls('mod', /\.js$/),
+  ...ls('rpg', /\.js$/),
+];
 const dead = [];
 for (const f of files) {
   const src = read(f);

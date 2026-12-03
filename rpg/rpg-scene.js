@@ -3,7 +3,7 @@
  *
  * 對應規格：MOD_PLAN.md §5 (RPG-01/02/03), §6 (HD-01/02/03), §9.2
  * - v0.4：整合 MOD_SAVE_BRIDGE（預設隔離測試副本；可明確開啟正式進度互通，寫回前自動建 IndexedDB 快照並推進離線游標）
- * - v0.5：整合雲端 AI HD 樣板套件（assets/hd/）與「省電 / 經典 / HD」三段即時熱切換、L0 混合程式動畫、缺檔自動回退經典素材
+ * - v0.5：整合雲端 AI HD 樣板套件（rpg/hd/）與「省電 / 經典 / HD」三段即時熱切換、L0 混合程式動畫、缺檔自動回退經典素材
  */
 (function (root) {
     'use strict';
@@ -69,12 +69,12 @@
             var bootPrefetch = [
                 BUNDLES.bootJson,
                 BUNDLES.bootPng,
-                'assets/hd/tiles/grass_hd.webp',
-                'assets/hd/tiles/cobble_hd.webp',
-                'assets/hd/tiles/water_hd.webp',
-                'assets/hd/tiles/oak_tree_hd.webp',
-                'assets/hd/tiles/ruin_pillar_hd.webp',
-                'assets/hd/tiles/stone_wall_hd.webp'
+                'rpg/hd/tiles/grass_hd.webp',
+                'rpg/hd/tiles/cobble_hd.webp',
+                'rpg/hd/tiles/water_hd.webp',
+                'rpg/hd/tiles/oak_tree_hd.webp',
+                'rpg/hd/tiles/ruin_pillar_hd.webp',
+                'rpg/hd/tiles/stone_wall_hd.webp'
             ];
             Promise.all(bootPrefetch.map(drainFetch)).then(function () {
                 if (activeSession) return null;
@@ -89,8 +89,8 @@
                     var extraPrefetch = [
                         BUNDLES.extraJson,
                         BUNDLES.extraPng,
-                        'assets/hd/tiles/dungeon_floor_hd.webp',
-                        'assets/hd/tiles/dungeon_pillar_hd.webp'
+                        'rpg/hd/tiles/dungeon_floor_hd.webp',
+                        'rpg/hd/tiles/dungeon_pillar_hd.webp'
                     ];
                     if (BUNDLES.arenaBackdrops) {
                         Object.keys(BUNDLES.arenaBackdrops).forEach(function (bk) {
@@ -123,6 +123,25 @@
                 if (BUNDLES.arenaBackdrops[bk]) urls.push(BUNDLES.arenaBackdrops[bk]);
             });
         }
+        var hdAssets = [
+            'rpg/hd/tiles/grass_hd.webp',
+            'rpg/hd/tiles/cobble_hd.webp',
+            'rpg/hd/tiles/water_hd.webp',
+            'rpg/hd/tiles/oak_tree_hd.webp',
+            'rpg/hd/tiles/ruin_pillar_hd.webp',
+            'rpg/hd/tiles/stone_wall_hd.webp',
+            'rpg/hd/tiles/dungeon_floor_hd.webp',
+            'rpg/hd/tiles/dungeon_pillar_hd.webp',
+            'rpg/hd/icons/act_attack_hd.webp',
+            'rpg/hd/icons/act_auto_hd.webp',
+            'rpg/hd/icons/item_home_scroll_hd.webp',
+            'rpg/hd/icons/item_red_pot_hd.webp',
+            'rpg/hd/icons/sk_fireball_hd.webp',
+            'rpg/hd/icons/sk_heal1_hd.webp',
+            'rpg/hd/icons/sk_lightarrow_hd.webp',
+            'rpg/hd/icons/sk_royal_precise_hd.webp'
+        ];
+        for (var hi = 0; hi < hdAssets.length; hi++) urls.push(hdAssets[hi]);
         return urls;
     }
 
@@ -1062,7 +1081,7 @@
                 return 'assets/icons/items/勇敢藥水.png';
             }
             if (ui.quality === 'hd2d' && HD_HOTBAR_ICON_IDS[skId]) {
-                return 'assets/hd/icons/' + skId + '_hd.webp';
+                return 'rpg/hd/icons/' + skId + '_hd.webp';
             }
             return CLASSIC_HOTBAR_ICONS[skId] || 'assets/icons/weapons/長劍.png';
         }
@@ -2306,18 +2325,18 @@
 
                 // 3. 僅載入「當前地圖」必要 HD 地磚與環境物件 WebP（其餘地圖地磚於進場後背景補齊）
                 if (mapData.theme === 'dungeon') {
-                    this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp');
-                    this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
-                    this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
-                    this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
+                    this.load.image('hd_tile_dungeon_floor', 'rpg/hd/tiles/dungeon_floor_hd.webp');
+                    this.load.image('hd_tile_water', 'rpg/hd/tiles/water_hd.webp');
+                    this.load.image('hd_prop_wall', 'rpg/hd/tiles/stone_wall_hd.webp');
+                    this.load.image('hd_prop_dungeon_pillar', 'rpg/hd/tiles/dungeon_pillar_hd.webp');
                     this._dungeonTilesQueued = true;
                 } else {
-                    this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
-                    this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
-                    this.load.image('hd_tile_water', 'assets/hd/tiles/water_hd.webp');
-                    this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp');
-                    this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp');
-                    this.load.image('hd_prop_wall', 'assets/hd/tiles/stone_wall_hd.webp');
+                    this.load.image('hd_tile_grass', 'rpg/hd/tiles/grass_hd.webp');
+                    this.load.image('hd_tile_cobble', 'rpg/hd/tiles/cobble_hd.webp');
+                    this.load.image('hd_tile_water', 'rpg/hd/tiles/water_hd.webp');
+                    this.load.image('hd_prop_tree', 'rpg/hd/tiles/oak_tree_hd.webp');
+                    this.load.image('hd_prop_pillar', 'rpg/hd/tiles/ruin_pillar_hd.webp');
+                    this.load.image('hd_prop_wall', 'rpg/hd/tiles/stone_wall_hd.webp');
                     this._outskirtsTilesQueued = true;
                 }
 
@@ -3837,15 +3856,15 @@
                 }
                 if (!this._dungeonTilesQueued) {
                     this._dungeonTilesQueued = true;
-                    if (!this.textures.exists('hd_tile_dungeon_floor')) { this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp'); added++; }
-                    if (!this.textures.exists('hd_prop_dungeon_pillar')) { this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_tile_dungeon_floor')) { this.load.image('hd_tile_dungeon_floor', 'rpg/hd/tiles/dungeon_floor_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_dungeon_pillar')) { this.load.image('hd_prop_dungeon_pillar', 'rpg/hd/tiles/dungeon_pillar_hd.webp'); added++; }
                 }
                 if (!this._outskirtsTilesQueued) {
                     this._outskirtsTilesQueued = true;
-                    if (!this.textures.exists('hd_tile_grass')) { this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp'); added++; }
-                    if (!this.textures.exists('hd_tile_cobble')) { this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp'); added++; }
-                    if (!this.textures.exists('hd_prop_tree')) { this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp'); added++; }
-                    if (!this.textures.exists('hd_prop_pillar')) { this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_tile_grass')) { this.load.image('hd_tile_grass', 'rpg/hd/tiles/grass_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_tile_cobble')) { this.load.image('hd_tile_cobble', 'rpg/hd/tiles/cobble_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_tree')) { this.load.image('hd_prop_tree', 'rpg/hd/tiles/oak_tree_hd.webp'); added++; }
+                    if (!this.textures.exists('hd_prop_pillar')) { this.load.image('hd_prop_pillar', 'rpg/hd/tiles/ruin_pillar_hd.webp'); added++; }
                 }
                 added += this.queueAppearanceAssets(ui.appearance, { criticalOnly: false });
                 added += this.queueMapMonsters(mapData, { criticalOnly: false });
@@ -3870,15 +3889,15 @@
                 if (mapData.theme === 'dungeon') {
                     if (!this._dungeonTilesQueued) {
                         this._dungeonTilesQueued = true;
-                        if (!this.textures.exists('hd_tile_dungeon_floor')) this.load.image('hd_tile_dungeon_floor', 'assets/hd/tiles/dungeon_floor_hd.webp');
-                        if (!this.textures.exists('hd_prop_dungeon_pillar')) this.load.image('hd_prop_dungeon_pillar', 'assets/hd/tiles/dungeon_pillar_hd.webp');
+                        if (!this.textures.exists('hd_tile_dungeon_floor')) this.load.image('hd_tile_dungeon_floor', 'rpg/hd/tiles/dungeon_floor_hd.webp');
+                        if (!this.textures.exists('hd_prop_dungeon_pillar')) this.load.image('hd_prop_dungeon_pillar', 'rpg/hd/tiles/dungeon_pillar_hd.webp');
                     }
                 } else if (!this._outskirtsTilesQueued) {
                     this._outskirtsTilesQueued = true;
-                    if (!this.textures.exists('hd_tile_grass')) this.load.image('hd_tile_grass', 'assets/hd/tiles/grass_hd.webp');
-                    if (!this.textures.exists('hd_tile_cobble')) this.load.image('hd_tile_cobble', 'assets/hd/tiles/cobble_hd.webp');
-                    if (!this.textures.exists('hd_prop_tree')) this.load.image('hd_prop_tree', 'assets/hd/tiles/oak_tree_hd.webp');
-                    if (!this.textures.exists('hd_prop_pillar')) this.load.image('hd_prop_pillar', 'assets/hd/tiles/ruin_pillar_hd.webp');
+                    if (!this.textures.exists('hd_tile_grass')) this.load.image('hd_tile_grass', 'rpg/hd/tiles/grass_hd.webp');
+                    if (!this.textures.exists('hd_tile_cobble')) this.load.image('hd_tile_cobble', 'rpg/hd/tiles/cobble_hd.webp');
+                    if (!this.textures.exists('hd_prop_tree')) this.load.image('hd_prop_tree', 'rpg/hd/tiles/oak_tree_hd.webp');
+                    if (!this.textures.exists('hd_prop_pillar')) this.load.image('hd_prop_pillar', 'rpg/hd/tiles/ruin_pillar_hd.webp');
                 }
                 this._arenaHdBakedSceneId = null;
                 var added = this.queueMapMonsters(mapData, { criticalOnly: false });

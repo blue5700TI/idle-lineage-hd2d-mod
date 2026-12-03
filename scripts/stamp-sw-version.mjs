@@ -36,8 +36,12 @@ function nowTaipeiFull() {
   return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}`;
 }
 
-export function stampSwVersion() {
-  if (!existsSync(SW_FILE)) { console.warn('[stamp] 找不到 sw.js，略過'); return null; }
+export function stampSwVersion(opts = {}) {
+  const checkOnly = opts.checkOnly ?? process.argv.includes('--check');
+  if (!existsSync(SW_FILE)) {
+    console.warn('[stamp] 找不到 sw.js，略過');
+    return checkOnly ? { ok: false, reason: 'missing_sw' } : null;
+  }
   // ⚠ 先把 CRLF 正規化成 LF 再雜湊(與 stamp-code-versions 同理):Windows autocrlf checkout 的工作樹
   //   是 CRLF、CI 是 LF,直接對位元組算會讓同一 commit 在兩邊得出不同 CODE_VERSION。
   const norm = (p) => Buffer.from(readFileSync(p, 'utf8').replace(/\r\n/g, '\n'));
@@ -54,8 +58,43 @@ export function stampSwVersion() {
 
   const sw = readFileSync(SW_FILE, 'utf8');
   const m = sw.match(/const CODE_VERSION = '([^']*)';/);
-  if (!m) { console.warn('[stamp] sw.js 找不到 CODE_VERSION 宣告，未能覆寫'); return null; }
+  if (!m) {
+    console.warn('[stamp] sw.js 找不到 CODE_VERSION 宣告，未能覆寫');
+    return checkOnly ? { ok: false, reason: 'missing_code_version' } : null;
+  }
   const codeChanged = m[1] !== version;
+  const swBuildMatch = sw.match(/const BUILD_ID\s*=\s*'([^']*)';/);
+  const swBuildId = swBuildMatch ? swBuildMatch[1] : '';
+
+  if (checkOnly) {
+    const errors = [];
+    if (codeChanged) {
+      errors.push(`sw.js CODE_VERSION 不一致：現為 ${m[1]}，應為 ${version}`);
+    }
+    if (!existsSync('version.json')) {
+      errors.push('缺少 version.json');
+    } else {
+      try {
+        const vj = JSON.parse(readFileSync('version.json', 'utf8'));
+        if (vj.code !== version) {
+          errors.push(`version.json code 不一致：現為 ${vj.code || '(空)'}，應為 ${version}`);
+        }
+        if (swBuildId && vj.build !== swBuildId) {
+          errors.push(`version.json build 不一致：現為 ${vj.build || '(空)'}，應為 ${swBuildId}`);
+        }
+      } catch (e) {
+        errors.push(`version.json JSON 解析失敗：${e && e.message}`);
+      }
+    }
+    if (errors.length) {
+      console.error('[stamp] 🚨 --check 失敗，以下項目需重新壓印：');
+      for (const err of errors) console.error('  - ' + err);
+      console.error('[stamp] 請執行 `node scripts/stamp-sw-version.mjs` 修正。');
+      return { ok: false, version, errors };
+    }
+    console.log('[stamp] --check 通過：sw.js 與 version.json 版本一致:', version);
+    return version;
+  }
 
   let next = sw.replace(m[0], `const CODE_VERSION = '${version}';`);
   // BUILD_ID 只在「程式真的變了」時才更新成現在時間,避免自動同步每小時都改 sw.js(內容沒變卻被當改版)。
@@ -91,4 +130,7 @@ export function stampSwVersion() {
   return version;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) stampSwVersion();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const r = stampSwVersion({ checkOnly: process.argv.includes('--check') });
+  if (r && typeof r === 'object' && r.ok === false) process.exit(1);
+}

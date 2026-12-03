@@ -5,7 +5,7 @@
   "fallbackPolicy": "classic_asset_or_procedural_placeholder",
   "assets": {
     "tile_grass": {
-      "path": "assets/hd/tiles/grass_hd.webp",
+      "path": "rpg/hd/tiles/grass_hd.webp",
       "logicalSize": [
         64,
         32
@@ -24,7 +24,7 @@
       "source": "hd_remaster_tile_grass_1795827417318.jpg"
     },
     "tile_cobble": {
-      "path": "assets/hd/tiles/cobble_hd.webp",
+      "path": "rpg/hd/tiles/cobble_hd.webp",
       "logicalSize": [
         64,
         32
@@ -43,7 +43,7 @@
       "source": "hd_remaster_tile_cobble_1795827417646.jpg"
     },
     "tile_water": {
-      "path": "assets/hd/tiles/water_hd.webp",
+      "path": "rpg/hd/tiles/water_hd.webp",
       "logicalSize": [
         64,
         32
@@ -62,7 +62,7 @@
       "source": "hd_remaster_tile_water_1795828770377.jpg"
     },
     "tile_dungeon_floor": {
-      "path": "assets/hd/tiles/dungeon_floor_hd.webp",
+      "path": "rpg/hd/tiles/dungeon_floor_hd.webp",
       "logicalSize": [
         64,
         32
@@ -81,7 +81,7 @@
       "source": "hd_remaster_tile_dungeon_floor_1795828774663.jpg"
     },
     "prop_tree": {
-      "path": "assets/hd/tiles/oak_tree_hd.webp",
+      "path": "rpg/hd/tiles/oak_tree_hd.webp",
       "logicalSize": [
         112,
         112
@@ -100,7 +100,7 @@
       "source": "hd_remaster_prop_tree_1795827422274.jpg"
     },
     "prop_pillar": {
-      "path": "assets/hd/tiles/ruin_pillar_hd.webp",
+      "path": "rpg/hd/tiles/ruin_pillar_hd.webp",
       "logicalSize": [
         68,
         92
@@ -119,7 +119,7 @@
       "source": "hd_remaster_prop_pillar_1795827425558.jpg"
     },
     "prop_wall": {
-      "path": "assets/hd/tiles/stone_wall_hd.webp",
+      "path": "rpg/hd/tiles/stone_wall_hd.webp",
       "logicalSize": [
         68,
         76
@@ -138,7 +138,7 @@
       "source": "hd_remaster_prop_wall_1795828772401.jpg"
     },
     "prop_dungeon_pillar": {
-      "path": "assets/hd/tiles/dungeon_pillar_hd.webp",
+      "path": "rpg/hd/tiles/dungeon_pillar_hd.webp",
       "logicalSize": [
         80,
         108
@@ -157,7 +157,7 @@
       "source": "hd_remaster_prop_dungeon_pillar_1795828773456.jpg"
     },
     "actor_royal": {
-      "path": "assets/hd/actors/royal_prince_hd.webp",
+      "path": "rpg/hd/actors/royal_prince_hd.webp",
       "animTier": "L1_multidir_atk",
       "logicalSize": [
         64,
@@ -177,7 +177,7 @@
       "source": "hd_remaster_royal_prince_1795827351015.jpg"
     },
     "actor_royal_ne": {
-      "path": "assets/hd/actors/royal_prince_ne_hd.webp",
+      "path": "rpg/hd/actors/royal_prince_ne_hd.webp",
       "animTier": "L1_multidir_atk",
       "logicalSize": [
         76,
@@ -197,7 +197,7 @@
       "source": "hd_remaster_royal_ne_idle_1795828693610.jpg"
     },
     "actor_royal_se_atk": {
-      "path": "assets/hd/actors/royal_prince_se_atk_hd.webp",
+      "path": "rpg/hd/actors/royal_prince_se_atk_hd.webp",
       "animTier": "L1_multidir_atk",
       "logicalSize": [
         96,
@@ -217,7 +217,7 @@
       "source": "hd_remaster_royal_se_atk_1795828696838.jpg"
     },
     "actor_royal_ne_atk": {
-      "path": "assets/hd/actors/royal_prince_ne_atk_hd.webp",
+      "path": "rpg/hd/actors/royal_prince_ne_atk_hd.webp",
       "animTier": "L1_multidir_atk",
       "logicalSize": [
         104,
@@ -237,7 +237,7 @@
       "source": "hd_remaster_royal_ne_atk_1795828845573.jpg"
     },
     "mob_妖魔": {
-      "path": "assets/hd/actors/orc_hd.webp",
+      "path": "rpg/hd/actors/orc_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         70,
@@ -257,7 +257,7 @@
       "source": "hd_remaster_mob_orc_1795827352136.jpg"
     },
     "mob_妖魔弓箭手": {
-      "path": "assets/hd/actors/orc_archer_hd.webp",
+      "path": "rpg/hd/actors/orc_archer_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         78,
@@ -277,7 +277,7 @@
       "source": "hd_remaster_mob_orc_archer_1795827352253.jpg"
     },
     "mob_石頭高崙": {
-      "path": "assets/hd/actors/stone_golem_hd.webp",
+      "path": "rpg/hd/actors/stone_golem_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         92,
@@ -297,7 +297,7 @@
       "source": "hd_remaster_mob_stone_golem_1795827353623.jpg"
     },
     "mob_骷髏": {
-      "path": "assets/hd/actors/skeleton_hd.webp",
+      "path": "rpg/hd/actors/skeleton_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         72,
@@ -317,7 +317,7 @@
       "source": "hd_remaster_mob_skeleton_1795828698264.jpg"
     },
     "mob_骷髏弓箭手": {
-      "path": "assets/hd/actors/skel_archer_hd.webp",
+      "path": "rpg/hd/actors/skel_archer_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         78,
@@ -337,7 +337,7 @@
       "source": "hd_remaster_mob_skel_archer_1795828771439.jpg"
     },
     "mob_夏洛伯": {
-      "path": "assets/hd/actors/spider_hd.webp",
+      "path": "rpg/hd/actors/spider_hd.webp",
       "animTier": "L0_procedural",
       "logicalSize": [
         96,
@@ -357,7 +357,7 @@
       "source": "hd_remaster_mob_spider_1795828703987.jpg"
     },
     "icon_act_attack": {
-      "path": "assets/hd/icons/act_attack_hd.webp",
+      "path": "rpg/hd/icons/act_attack_hd.webp",
       "logicalSize": [
         40,
         40
@@ -376,7 +376,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_sk_lightarrow": {
-      "path": "assets/hd/icons/sk_lightarrow_hd.webp",
+      "path": "rpg/hd/icons/sk_lightarrow_hd.webp",
       "logicalSize": [
         40,
         40
@@ -395,7 +395,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_sk_fireball": {
-      "path": "assets/hd/icons/sk_fireball_hd.webp",
+      "path": "rpg/hd/icons/sk_fireball_hd.webp",
       "logicalSize": [
         40,
         40
@@ -414,7 +414,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_sk_heal1": {
-      "path": "assets/hd/icons/sk_heal1_hd.webp",
+      "path": "rpg/hd/icons/sk_heal1_hd.webp",
       "logicalSize": [
         40,
         40
@@ -433,7 +433,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_sk_royal_precise": {
-      "path": "assets/hd/icons/sk_royal_precise_hd.webp",
+      "path": "rpg/hd/icons/sk_royal_precise_hd.webp",
       "logicalSize": [
         40,
         40
@@ -452,7 +452,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_item_red_pot": {
-      "path": "assets/hd/icons/item_red_pot_hd.webp",
+      "path": "rpg/hd/icons/item_red_pot_hd.webp",
       "logicalSize": [
         40,
         40
@@ -471,7 +471,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_item_home_scroll": {
-      "path": "assets/hd/icons/item_home_scroll_hd.webp",
+      "path": "rpg/hd/icons/item_home_scroll_hd.webp",
       "logicalSize": [
         40,
         40
@@ -490,7 +490,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_act_auto": {
-      "path": "assets/hd/icons/act_auto_hd.webp",
+      "path": "rpg/hd/icons/act_auto_hd.webp",
       "logicalSize": [
         40,
         40
@@ -509,7 +509,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_wpn_orc_dagger": {
-      "path": "assets/hd/icons/wpn_orc_dagger_hd.webp",
+      "path": "rpg/hd/icons/wpn_orc_dagger_hd.webp",
       "logicalSize": [
         40,
         40
@@ -528,7 +528,7 @@
       "source": "hd_remaster_icons_grid_1795827426227.jpg"
     },
     "icon_item_gold_coin": {
-      "path": "assets/hd/icons/item_gold_coin_hd.webp",
+      "path": "rpg/hd/icons/item_gold_coin_hd.webp",
       "logicalSize": [
         40,
         40
