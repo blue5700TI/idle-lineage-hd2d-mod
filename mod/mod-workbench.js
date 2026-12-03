@@ -11,6 +11,8 @@
 
     var modalEl = null;
     var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics' | 'sim' | 'smartafk' | 'squad' | 'sandbox'
+    var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'sandbox'];
+    var mountedHosts = []; // [{ hostEl, sectionKey, opts, pausedByModal }]
     var LAST_TAB_KEY = 'mod_wb_last_tab_v1';
 
     var TACTIC_MODE_LABELS = {
@@ -83,11 +85,11 @@
         sc.src = spec.src + '?retry=' + Date.now();
         sc.onload = function () {
             modLazyState[tabKey] = root[spec.globalName] ? 'loaded' : 'error';
-            render();
+            refreshAll();
         };
         sc.onerror = function () {
             modLazyState[tabKey] = 'error';
-            render();
+            refreshAll();
         };
         document.head.appendChild(sc);
         return false;
@@ -939,9 +941,20 @@
         ].join('');
     }
 
-    function renderSimTab() {
+    function renderSimTab(simOpts) {
         var api = root.MOD_SIMULATOR;
         if (!api) return '<div style="padding:20px;color:#fca5a5">配裝模擬功能尚未就緒，請稍後再試</div>';
+        if (simOpts && simOpts.subTab && (simOpts.subTab === 'ab' || simOpts.subTab === 'calc')) {
+            simState.subTab = simOpts.subTab;
+        }
+        if (simOpts && simOpts.hideSimSubTabs) {
+            return [
+                '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap">',
+                '  <span style="font-size:11px;color:#94a3b8">🔒 唯讀沙盒試算，對正式角色存檔零影響</span>',
+                '</div>',
+                simState.subTab === 'calc' ? renderSimCalcTab(api) : renderSimAbTab(api)
+            ].join('');
+        }
         var subBtns = [
             { id: 'ab', label: '⚖️ A/B 配裝比較與 2D 試打' },
             { id: 'calc', label: '💎 強化成本試算' }
@@ -1232,8 +1245,9 @@
         }
     }
 
-    function bindBagListActions(scopeEl) {
+    function bindBagListActions(scopeEl, rerenderFn) {
         if (!scopeEl) return;
+        var doRerender = typeof rerenderFn === 'function' ? rerenderFn : refreshAll;
         scopeEl.querySelectorAll('[data-wb-lock]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 if (!hasLoadedPlayer()) return;
@@ -1244,7 +1258,7 @@
                 if (it.lock) it.junk = false;
                 if (typeof saveGame === 'function') saveGame();
                 if (typeof renderTabs === 'function') renderTabs();
-                render();
+                doRerender();
             });
         });
         scopeEl.querySelectorAll('[data-wb-dep]').forEach(function (btn) {
@@ -1256,7 +1270,7 @@
                 whDeposit(u, it.cnt || 1);
                 bagState.batchMsg = '';
                 bagState.dryRun = null;
-                render();
+                doRerender();
             });
         });
         scopeEl.querySelectorAll('[data-wb-wd]').forEach(function (btn) {
@@ -1268,7 +1282,7 @@
                 if (!it) return;
                 whWithdraw(u, it.cnt || 1);
                 bagState.batchMsg = '';
-                render();
+                doRerender();
             });
         });
         var batchDepBtn = scopeEl.querySelector('#mod-wb-batch-dep');
@@ -1343,42 +1357,46 @@
                     bagState.batchMsgColor = '#fca5a5';
                 }
                 bagState.dryRun = null;
-                render();
+                doRerender();
             });
         }
     }
 
-    function updateBagListsOnly() {
-        if (!modalEl || activeTab !== 'bag') return;
-        var wrap = modalEl.querySelector('#mod-wb-bag-lists');
-        if (!wrap) { render(); return; }
+    function updateBagListsOnly(bodyEl, rerenderFn) {
+        var targetBody = bodyEl || (modalEl && activeTab === 'bag' ? modalEl.querySelector('#mod-wb-body') : null);
+        var doRerender = typeof rerenderFn === 'function' ? rerenderFn : refreshAll;
+        if (!targetBody) return;
+        var wrap = targetBody.querySelector('#mod-wb-bag-lists');
+        if (!wrap) { doRerender(); return; }
         wrap.innerHTML = renderBagListsHtml();
-        bindBagListActions(wrap);
+        bindBagListActions(wrap, doRerender);
     }
 
-    function bindBodyEvents(bodyEl) {
-        if (activeTab === 'bag') {
+    function bindBodyEvents(bodyEl, sectionKey, rerenderFn, opts) {
+        var tabKey = sectionKey || activeTab;
+        var doRerender = typeof rerenderFn === 'function' ? rerenderFn : refreshAll;
+        if (tabKey === 'bag') {
             var scheduleBagFilter = function () {
                 if (bagFilterTimer) clearTimeout(bagFilterTimer);
                 bagFilterTimer = setTimeout(function () {
                     bagFilterTimer = null;
-                    updateBagListsOnly();
+                    updateBagListsOnly(bodyEl, doRerender);
                 }, 150);
             };
             var sInp = bodyEl.querySelector('#mod-wb-search');
             if (sInp) sInp.addEventListener('input', function () { bagState.search = sInp.value; scheduleBagFilter(); });
             var cSel = bodyEl.querySelector('#mod-wb-cat');
-            if (cSel) cSel.addEventListener('change', function () { bagState.category = cSel.value; updateBagListsOnly(); });
+            if (cSel) cSel.addEventListener('change', function () { bagState.category = cSel.value; updateBagListsOnly(bodyEl, doRerender); });
             var qSel = bodyEl.querySelector('#mod-wb-qual');
-            if (qSel) qSel.addEventListener('change', function () { bagState.quality = qSel.value; updateBagListsOnly(); });
+            if (qSel) qSel.addEventListener('change', function () { bagState.quality = qSel.value; updateBagListsOnly(bodyEl, doRerender); });
             var eInp = bodyEl.querySelector('#mod-wb-minen');
             if (eInp) eInp.addEventListener('input', function () { bagState.minEn = eInp.value; scheduleBagFilter(); });
             var lSel = bodyEl.querySelector('#mod-wb-lock');
-            if (lSel) lSel.addEventListener('change', function () { bagState.lockState = lSel.value; updateBagListsOnly(); });
+            if (lSel) lSel.addEventListener('change', function () { bagState.lockState = lSel.value; updateBagListsOnly(bodyEl, doRerender); });
             var wChk = bodyEl.querySelector('#mod-wb-wear');
-            if (wChk) wChk.addEventListener('change', function () { bagState.wearableOnly = !!wChk.checked; updateBagListsOnly(); });
+            if (wChk) wChk.addEventListener('change', function () { bagState.wearableOnly = !!wChk.checked; updateBagListsOnly(bodyEl, doRerender); });
 
-            bindBagListActions(bodyEl.querySelector('#mod-wb-bag-lists') || bodyEl);
+            bindBagListActions(bodyEl.querySelector('#mod-wb-bag-lists') || bodyEl, doRerender);
 
             var keepInp = bodyEl.querySelector('#mod-wb-keep');
             if (keepInp) keepInp.addEventListener('change', function () { bagState.keepPerId = Math.max(0, Number(keepInp.value) || 0); });
@@ -1408,11 +1426,11 @@
                         protectAttr: bagState.protectAttr,
                         protectMinEn: bagState.maxCleanEn + 1
                     }, buildDeps());
-                    render();
+                    doRerender();
                 });
             }
             var cancelBtn = bodyEl.querySelector('#mod-wb-cancel-sell');
-            if (cancelBtn) cancelBtn.addEventListener('click', function () { bagState.dryRun = null; render(); });
+            if (cancelBtn) cancelBtn.addEventListener('click', function () { bagState.dryRun = null; doRerender(); });
             var confirmBtn = bodyEl.querySelector('#mod-wb-confirm-sell');
             if (confirmBtn) {
                 confirmBtn.addEventListener('click', async function () {
@@ -1437,14 +1455,14 @@
                     }
                     if (typeof saveGame === 'function') saveGame();
                     bagState.dryRun = null;
-                    render();
+                    doRerender();
                 });
             }
-        } else if (activeTab === 'enhance') {
+        } else if (tabKey === 'enhance') {
             bodyEl.querySelectorAll('[data-enh-flt]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     enhState.filter = btn.getAttribute('data-enh-flt') || 'all';
-                    render();
+                    doRerender();
                 });
             });
             var toCalcBtn = bodyEl.querySelector('#mod-enh-to-calc');
@@ -1479,26 +1497,30 @@
                     if (sel.isEq) owned = Math.max(1, owned + 1);
                     simState.calc.ownedCount = Math.max(1, owned);
                     simState.subTab = 'calc';
+                    if (opts && typeof opts.onNavigate === 'function') {
+                        opts.onNavigate('sim', { subTab: 'calc' });
+                        return;
+                    }
                     activeTab = 'sim';
                     saveLastTab(activeTab);
-                    render();
+                    doRerender();
                 });
             }
             bodyEl.querySelectorAll('[data-enh-pick]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     enhState.selectedUid = btn.getAttribute('data-enh-pick');
                     enhState.selectedIsEq = btn.getAttribute('data-enh-eq') === '1';
-                    render();
+                    doRerender();
                 });
             });
             bodyEl.querySelectorAll('[data-enh-sk]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     enhState.scrollKind = btn.getAttribute('data-enh-sk') || 'norm';
-                    render();
+                    doRerender();
                 });
             });
             var slChk = bodyEl.querySelector('#mod-enh-safelock');
-            if (slChk) slChk.addEventListener('change', function () { enhState.safeLock = !!slChk.checked; render(); });
+            if (slChk) slChk.addEventListener('change', function () { enhState.safeLock = !!slChk.checked; doRerender(); });
 
             var onceBtn = bodyEl.querySelector('#mod-enh-once');
             if (onceBtn) {
@@ -1514,7 +1536,7 @@
                     if (!sc) return;
                     if (enhState.safeLock && (Number(sel.item.en) || 0) >= sel.safe) return;
                     handleOneEnhance(sc, sel.item, sel.isEq);
-                    render();
+                    doRerender();
                 });
             }
             var autoBtn = bodyEl.querySelector('#mod-enh-autosafe');
@@ -1526,20 +1548,20 @@
                     if (!sel || (Number(sel.item.en) || 0) >= sel.safe) return;
                     var normId = sel.def.type === 'wpn' ? 'scroll_weapon' : (sel.def.type === 'arm' ? 'scroll_armor' : 'scroll_acc');
                     handleAutoSafeEnhance(sel.item, sel.isEq, normId, sel.safe);
-                    render();
+                    doRerender();
                 });
             }
-        } else if (activeTab === 'analytics') {
+        } else if (tabKey === 'analytics') {
             bodyEl.querySelectorAll('[data-ana-win]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     anaState.windowKey = btn.getAttribute('data-ana-win') || '24h';
-                    render();
+                    doRerender();
                 });
             });
             bodyEl.querySelectorAll('[data-ana-mode]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     anaState.sourceMode = btn.getAttribute('data-ana-mode') || 'all';
-                    render();
+                    doRerender();
                 });
             });
             var csvBtn = bodyEl.querySelector('#mod-ana-csv');
@@ -1590,11 +1612,11 @@
                                 ok = !!root.MOD_ANALYTICS.importState(parsed);
                             } catch (e) { ok = false; }
                             if (ok) {
-                                render();
-                                var mOk = modalEl ? modalEl.querySelector('#mod-ana-msg') : null;
+                                doRerender();
+                                var mOk = bodyEl.querySelector('#mod-ana-msg');
                                 if (mOk) { mOk.style.display = 'block'; mOk.style.color = '#86efac'; mOk.textContent = '✅ 已成功匯入效率統計紀錄。'; }
                             } else {
-                                var mErr = modalEl ? modalEl.querySelector('#mod-ana-msg') : null;
+                                var mErr = bodyEl.querySelector('#mod-ana-msg');
                                 if (mErr) { mErr.style.display = 'block'; mErr.style.color = '#fca5a5'; mErr.textContent = '❌ 匯入失敗：檔案格式不正確。'; }
                             }
                         };
@@ -1607,10 +1629,10 @@
             if (rstBtn && root.MOD_ANALYTICS) {
                 rstBtn.addEventListener('click', function () {
                     root.MOD_ANALYTICS.reset();
-                    render();
+                    doRerender();
                 });
             }
-        } else if (activeTab === 'sim') {
+        } else if (tabKey === 'sim') {
             var api = root.MOD_SIMULATOR;
             if (!api) return;
             var itemsDb = (typeof DB !== 'undefined' && DB.items) ? DB.items : {};
@@ -1618,7 +1640,7 @@
             bodyEl.querySelectorAll('[data-sim-sub]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     simState.subTab = btn.getAttribute('data-sim-sub') || 'ab';
-                    render();
+                    doRerender();
                 });
             });
 
@@ -1626,19 +1648,19 @@
                 bodyEl.querySelectorAll('[data-sim-tgt]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         simState.targetKey = btn.getAttribute('data-sim-tgt') || 'hall:blackelder';
-                        render();
+                        doRerender();
                     });
                 });
                 bodyEl.querySelectorAll('[data-sim-diff]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         simState.difficulty = btn.getAttribute('data-sim-diff') || 'practice';
-                        render();
+                        doRerender();
                     });
                 });
                 var mobSel = bodyEl.querySelector('#mod-sim-mob-sel');
                 if (mobSel) {
                     mobSel.addEventListener('change', function () {
-                        if (mobSel.value) { simState.targetKey = mobSel.value; render(); }
+                        if (mobSel.value) { simState.targetKey = mobSel.value; doRerender(); }
                     });
                 }
                 var loadLiveBtn = bodyEl.querySelector('#mod-sim-load-live');
@@ -1646,7 +1668,7 @@
                     loadLiveBtn.addEventListener('click', function () {
                         var snap = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
                         simState.eqA = Object.assign({}, snap.baseEq);
-                        render();
+                        doRerender();
                     });
                 }
                 var copyBtn = bodyEl.querySelector('#mod-sim-copy-ab');
@@ -1655,7 +1677,7 @@
                         var nextB = {};
                         Object.keys(simState.eqA).forEach(function (k) { nextB[k] = api.cloneItemRef(simState.eqA[k]); });
                         simState.eqB = nextB;
-                        render();
+                        doRerender();
                     });
                 }
                 var swapBtn = bodyEl.querySelector('#mod-sim-swap-ab');
@@ -1664,7 +1686,7 @@
                         var tmp = simState.eqA;
                         simState.eqA = simState.eqB;
                         simState.eqB = tmp;
-                        render();
+                        doRerender();
                     });
                 }
                 bodyEl.querySelectorAll('[data-sim-en]').forEach(function (inp) {
@@ -1675,7 +1697,7 @@
                         if (!it) return;
                         var cap = api.enhanceCap(itemsDb[it.id]);
                         it.en = Math.max(-1, Math.min(cap, Math.floor(Number(inp.value) || 0)));
-                        render();
+                        doRerender();
                     });
                 });
                 bodyEl.querySelectorAll('[data-sim-var]').forEach(function (sel) {
@@ -1687,7 +1709,7 @@
                         delete it.bless; delete it.anc;
                         if (sel.value === 'bless') it.bless = 'bless';
                         else if (sel.value === 'anc') it.anc = 'ancient';
-                        render();
+                        doRerender();
                     });
                 });
                 bodyEl.querySelectorAll('[data-sim-clear]').forEach(function (btn) {
@@ -1695,23 +1717,23 @@
                         var parts = btn.getAttribute('data-sim-clear').split(':');
                         var map = parts[0] === 'B' ? simState.eqB : simState.eqA;
                         delete map[parts[1]];
-                        render();
+                        doRerender();
                     });
                 });
                 bodyEl.querySelectorAll('[data-sim-open-pick]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         var parts = btn.getAttribute('data-sim-open-pick').split(':');
                         simState.picker = { side: parts[0], slotKey: parts[1], source: hasLoadedPlayer() ? 'inv' : 'dex', query: '' };
-                        render();
+                        doRerender();
                     });
                 });
                 var pickClose = bodyEl.querySelector('#mod-sim-pick-close');
-                if (pickClose) pickClose.addEventListener('click', function () { simState.picker = null; render(); });
+                if (pickClose) pickClose.addEventListener('click', function () { simState.picker = null; doRerender(); });
                 bodyEl.querySelectorAll('[data-sim-psrc]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         if (!simState.picker) return;
                         simState.picker.source = btn.getAttribute('data-sim-psrc') || 'dex';
-                        render();
+                        doRerender();
                     });
                 });
                 var bindPickerApply = function () {
@@ -1724,7 +1746,7 @@
                                 targetMap[simState.picker.slotKey] = ref;
                             } catch (e) {}
                             simState.picker = null;
-                            render();
+                            doRerender();
                         });
                     });
                 };
@@ -1781,7 +1803,7 @@
                             simState.calc.startEn = 0; simState.calc.goalEn = 3;
                             simState.calc.basePieceGold = 100000; simState.calc.normScrollGold = 50000; simState.calc.blessScrollGold = 50000;
                         }
-                        render();
+                        doRerender();
                     });
                 });
                 var bagSel = bodyEl.querySelector('#mod-calc-bag-sel');
@@ -1805,7 +1827,7 @@
                         simState.calc.normScrollGold = api.SCROLL_SHOP_PRICE[def.type] || 22500;
                         simState.calc.blessScrollGold = simState.calc.normScrollGold * 3;
                         simState.calc.ownedCount = player.inv.filter(function (x) { return x.id === it.id; }).reduce(function (s, x) { return s + (x.cnt || 1); }, 0);
-                        render();
+                        doRerender();
                     });
                 }
                 var bindCalcField = function (selId, fn) {
@@ -1824,7 +1846,7 @@
                         simState.calc.normScrollGold = api.SCROLL_SHOP_PRICE[t] || 22500;
                         simState.calc.blessScrollGold = t === 'acc' ? simState.calc.normScrollGold : simState.calc.normScrollGold * 3;
                         simState.calc.goalEn = Math.min(simState.calc.maxEn, Math.max(simState.calc.startEn + 1, simState.calc.goalEn));
-                        render();
+                        doRerender();
                     });
                 }
                 bindCalcField('#mod-calc-safe', function (el) { simState.calc.safe = Math.max(0, Number(el.value) || 0); });
@@ -1838,17 +1860,17 @@
                 bindCalcField('#mod-calc-budget', function (el) { simState.calc.budgetGold = Math.max(0, Number(el.value) || 0); });
                 bindCalcField('#mod-calc-keeplast', function (el) { simState.calc.keepLastOne = !!el.checked; });
             }
-        } else if (activeTab === 'smartafk') {
+        } else if (tabKey === 'smartafk') {
             var safk = root.MOD_SMART_AFK;
             if (!safk) return;
             bodyEl.querySelectorAll('[data-safk-goal]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     safk.setConfig({ goal: btn.getAttribute('data-safk-goal') || 'exp' });
-                    render();
+                    doRerender();
                 });
             });
             var autoChk = bodyEl.querySelector('#mod-safk-auto');
-            if (autoChk) autoChk.addEventListener('change', function () { safk.setConfig({ autoExecute: !!autoChk.checked }); render(); });
+            if (autoChk) autoChk.addEventListener('change', function () { safk.setConfig({ autoExecute: !!autoChk.checked }); doRerender(); });
             function bindSafkNum(sel, key) {
                 var el = bodyEl.querySelector(sel);
                 if (!el) return;
@@ -1856,7 +1878,7 @@
                     var patch = {};
                     patch[key] = Number(el.value);
                     safk.setConfig(patch);
-                    render();
+                    doRerender();
                 });
             }
             bindSafkNum('#mod-safk-minstay', 'minStaySec');
@@ -1865,13 +1887,13 @@
             bindSafkNum('#mod-safk-gold', 'minGoldReserve');
             bindSafkNum('#mod-safk-pot', 'minPotions');
             bindSafkNum('#mod-safk-death', 'deathThreshold');
-        } else if (activeTab === 'squad') {
+        } else if (tabKey === 'squad') {
             var sq = root.MOD_SQUAD_CMD;
             if (!sq) return;
             bodyEl.querySelectorAll('[data-sq-tpl]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     sq.setActiveTemplateId(btn.getAttribute('data-sq-tpl'));
-                    render();
+                    doRerender();
                 });
             });
             var sqReset = bodyEl.querySelector('#mod-sq-reset');
@@ -1880,7 +1902,7 @@
                     var ok = typeof confirm === 'function' ? confirm('確定要清空所有討伐戰績累計紀錄？') : true;
                     if (!ok) return;
                     sq.resetLedger();
-                    render();
+                    doRerender();
                 });
             }
             var allySel = bodyEl.querySelector('#mod-sq-ally');
@@ -1911,10 +1933,10 @@
                         { inv: (typeof player !== 'undefined' && player && player.inv) ? player.inv : [], mercEq: (merc && merc.eq) || {}, slot: slot },
                         { itemDb: live.itemDb, reqAllowsClassFn: reqFn, enhanceCapFn: capFn }
                     );
-                    render();
+                    doRerender();
                 });
             }
-        } else if (activeTab === 'sandbox') {
+        } else if (tabKey === 'sandbox') {
             var sb = root.MOD_SANDBOX_RULES;
             if (!sb) return;
             var msgEl = bodyEl.querySelector('#mod-sb-msg');
@@ -1945,14 +1967,14 @@
             if (resetBtn) {
                 resetBtn.addEventListener('click', function () {
                     sb.resetRules();
-                    render();
+                    doRerender();
                 });
             }
             var applyBtn = bodyEl.querySelector('#mod-sb-apply');
             if (applyBtn) {
                 applyBtn.addEventListener('click', function () {
                     sb.setRules(collectRulesFromUi());
-                    render();
+                    doRerender();
                     var m2 = bodyEl.querySelector('#mod-sb-msg');
                     if (m2) m2.textContent = '已儲存倍率設定。';
                 });
@@ -1981,6 +2003,147 @@
                 exitBtn.addEventListener('click', function () {
                     sb.exitSandboxInBrowser();
                 });
+            }
+        }
+    }
+
+    function renderTabHtml(tabKey, opts) {
+        if (tabKey === 'bag') return renderBagTab();
+        if (tabKey === 'enhance') return renderEnhanceTab();
+        if (tabKey === 'sim') return renderSimTab(opts);
+        if (tabKey === 'smartafk') return renderSmartAfkTab();
+        if (tabKey === 'squad') return renderSquadTab();
+        if (tabKey === 'sandbox') return renderSandboxTab();
+        return renderAnalyticsTab();
+    }
+
+    function ensureSectionBody(hostEl, sectionKey, opts) {
+        var wantExpand = !!(opts && opts.showExpandBtn);
+        var existingSlot = hostEl.querySelector ? hostEl.querySelector('.mod-wb-body-slot') : null;
+        var existingBar = hostEl.querySelector ? hostEl.querySelector('.mod-wb-host-bar') : null;
+        if (existingSlot && (!!existingBar === wantExpand) && hostEl.getAttribute && hostEl.getAttribute('data-wb-mounted') === sectionKey) {
+            return existingSlot;
+        }
+        if (hostEl.setAttribute) hostEl.setAttribute('data-wb-mounted', sectionKey);
+        var html = '';
+        if (wantExpand) {
+            html += '<div class="mod-wb-host-bar" style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:6px">'
+                + '<button type="button" class="mod-wb-expand-btn" data-wb-expand="' + esc(sectionKey) + '" title="在寬版獨立視窗檢視" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px;font-weight:700">⛶ 寬視窗</button>'
+                + '</div>';
+        }
+        html += '<div class="mod-wb-body-slot" style="display:flex;flex-direction:column;gap:8px"></div>';
+        hostEl.innerHTML = html;
+        if (hostEl.querySelector) {
+            var expBtn = hostEl.querySelector('[data-wb-expand]');
+            if (expBtn) {
+                expBtn.addEventListener('click', function () {
+                    open(sectionKey);
+                });
+            }
+            return hostEl.querySelector('.mod-wb-body-slot');
+        }
+        return hostEl;
+    }
+
+    function renderSectionInto(sectionKey, hostEl, opts) {
+        if (!hostEl) return false;
+        var key = VALID_TABS.indexOf(sectionKey) >= 0 ? sectionKey : 'bag';
+        if (hostEl.classList) {
+            hostEl.classList.add('mod-wb-host');
+            hostEl.classList.toggle('mod-wb-compact', !!(opts && opts.compact));
+        }
+        var bodySlot = ensureSectionBody(hostEl, key, opts);
+        if (!bodySlot) return false;
+
+        var modSpec = MOD_LAZY_MAP[key];
+        if (modSpec && !root[modSpec.globalName]) {
+            ensureTabModuleLoaded(key, false);
+            var st = modLazyState[key];
+            if (st === 'error') {
+                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] module load failed:', modSpec.src);
+                bodySlot.innerHTML = [
+                    '<div style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">',
+                    '  <div style="color:#fca5a5;font-size:13px">此分頁功能暫時無法載入，請點擊重新整理後再試。</div>',
+                    '  <button type="button" class="mod-wb-retry-load" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🔄 重新載入</button>',
+                    '</div>'
+                ].join('');
+                if (bodySlot.querySelector) {
+                    var retryBtn = bodySlot.querySelector('.mod-wb-retry-load');
+                    if (retryBtn) {
+                        retryBtn.addEventListener('click', function () {
+                            ensureTabModuleLoaded(key, true);
+                            refreshAll();
+                        });
+                    }
+                }
+            } else {
+                bodySlot.innerHTML = '<div style="padding:16px;color:#93c5fd;font-size:13px">正在準備此分頁功能，請稍候…</div>';
+            }
+            return true;
+        }
+        bodySlot.innerHTML = renderTabHtml(key, opts);
+        if (bodySlot.querySelectorAll) {
+            bindBodyEvents(bodySlot, key, refreshAll, opts);
+        }
+        return true;
+    }
+
+    function pruneMountedHosts() {
+        mountedHosts = mountedHosts.filter(function (entry) {
+            if (!entry || !entry.hostEl) return false;
+            if ('isConnected' in entry.hostEl && entry.hostEl.isConnected === false) return false;
+            return true;
+        });
+    }
+
+    function mountSection(sectionKey, hostEl, opts) {
+        if (!hostEl) return false;
+        var key = VALID_TABS.indexOf(sectionKey) >= 0 ? sectionKey : 'bag';
+        pruneMountedHosts();
+        var existing = null;
+        for (var i = 0; i < mountedHosts.length; i++) {
+            if (mountedHosts[i].hostEl === hostEl) {
+                existing = mountedHosts[i];
+                break;
+            }
+        }
+        var isModalOpen = !!(modalEl && modalEl.style && modalEl.style.display === 'flex');
+        if (existing) {
+            existing.sectionKey = key;
+            existing.opts = opts || null;
+            existing.pausedByModal = isModalOpen;
+        } else {
+            mountedHosts.push({
+                hostEl: hostEl,
+                sectionKey: key,
+                opts: opts || null,
+                pausedByModal: isModalOpen
+            });
+        }
+        if (isModalOpen) return true;
+        return renderSectionInto(key, hostEl, opts);
+    }
+
+    function unmountSection(hostEl) {
+        if (!hostEl) return false;
+        mountedHosts = mountedHosts.filter(function (entry) {
+            return entry && entry.hostEl !== hostEl;
+        });
+        if (hostEl.removeAttribute) hostEl.removeAttribute('data-wb-mounted');
+        if (hostEl.classList) hostEl.classList.remove('mod-wb-compact');
+        hostEl.innerHTML = '';
+        return true;
+    }
+
+    function refreshAll() {
+        if (modalEl && modalEl.style && modalEl.style.display === 'flex') {
+            render();
+        }
+        pruneMountedHosts();
+        for (var i = 0; i < mountedHosts.length; i++) {
+            var entry = mountedHosts[i];
+            if (!entry.pausedByModal) {
+                renderSectionInto(entry.sectionKey, entry.hostEl, entry.opts);
             }
         }
     }
@@ -2020,14 +2183,8 @@
             }
             return;
         }
-        if (activeTab === 'bag') bodyEl.innerHTML = renderBagTab();
-        else if (activeTab === 'enhance') bodyEl.innerHTML = renderEnhanceTab();
-        else if (activeTab === 'sim') bodyEl.innerHTML = renderSimTab();
-        else if (activeTab === 'smartafk') bodyEl.innerHTML = renderSmartAfkTab();
-        else if (activeTab === 'squad') bodyEl.innerHTML = renderSquadTab();
-        else if (activeTab === 'sandbox') bodyEl.innerHTML = renderSandboxTab();
-        else bodyEl.innerHTML = renderAnalyticsTab();
-        bindBodyEvents(bodyEl);
+        bodyEl.innerHTML = renderTabHtml(activeTab, null);
+        bindBodyEvents(bodyEl, activeTab, render, null);
         scrollActiveTabIntoView();
     }
 
@@ -2072,8 +2229,6 @@
         return modalEl;
     }
 
-    var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'sandbox'];
-
     function open(tabName) {
         if (VALID_TABS.indexOf(tabName) >= 0) {
             activeTab = tabName;
@@ -2081,6 +2236,14 @@
         } else {
             var remembered = loadLastTab();
             if (remembered) activeTab = remembered;
+        }
+        pruneMountedHosts();
+        for (var i = 0; i < mountedHosts.length; i++) {
+            mountedHosts[i].pausedByModal = true;
+            if (mountedHosts[i].hostEl) {
+                if (mountedHosts[i].hostEl.removeAttribute) mountedHosts[i].hostEl.removeAttribute('data-wb-mounted');
+                mountedHosts[i].hostEl.innerHTML = '';
+            }
         }
         var el = ensureModal();
         render();
@@ -2090,13 +2253,24 @@
 
     function close() {
         if (modalEl) modalEl.style.display = 'none';
+        pruneMountedHosts();
+        for (var i = 0; i < mountedHosts.length; i++) {
+            var entry = mountedHosts[i];
+            if (entry.pausedByModal) {
+                entry.pausedByModal = false;
+                renderSectionInto(entry.sectionKey, entry.hostEl, entry.opts);
+            }
+        }
     }
 
     try {
         var api = {
+            VALID_TABS: VALID_TABS,
             open: open,
             close: close,
-            refresh: render
+            refresh: refreshAll,
+            mountSection: mountSection,
+            unmountSection: unmountSection
         };
         if (typeof module === 'object' && module.exports) module.exports = api;
         root.MOD_WORKBENCH = api;

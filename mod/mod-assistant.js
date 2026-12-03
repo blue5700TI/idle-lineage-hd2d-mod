@@ -344,6 +344,10 @@
 
     function runAction(target) {
         if (!target || typeof target !== 'string') return false;
+        if (root.MOD_SHELL_INTEGRATE && typeof root.MOD_SHELL_INTEGRATE.isEnabled === 'function'
+            && root.MOD_SHELL_INTEGRATE.isEnabled() && typeof root.MOD_SHELL_INTEGRATE.navigate === 'function') {
+            if (root.MOD_SHELL_INTEGRATE.navigate(target)) return true;
+        }
         if (target.indexOf('workbench:') === 0) {
             var tab = target.slice('workbench:'.length);
             if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') {

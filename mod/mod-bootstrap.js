@@ -313,6 +313,8 @@
         }
 
         function injectFloatingBar() {
+            var integrated = !!(root.MOD_SHELL_INTEGRATE && typeof root.MOD_SHELL_INTEGRATE.isEnabled === 'function' && root.MOD_SHELL_INTEGRATE.isEnabled());
+            if (integrated) return;
             if (document.getElementById('mod-private-bar')) return;
             var bar = document.createElement('div');
             bar.id = 'mod-private-bar';
@@ -365,7 +367,8 @@
 
         var hubApi = {
             openVaultModal: openVaultModal,
-            openConsoleModal: openConsoleModal
+            openConsoleModal: openConsoleModal,
+            warmup: triggerRpgWarmupOnce
         };
         if (typeof module === 'object' && module.exports) module.exports = hubApi;
         root.MOD_PRIVATE_HUB = hubApi;

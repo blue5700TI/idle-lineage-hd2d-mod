@@ -44,9 +44,9 @@ test('v2.5.0: check-dom-ids and check-toggle-deadend scan mod/*.js and rpg/*.js 
     assert.match(togSrc, /ls\(['"]rpg['"]/);
 
     const domOut = execFileSync(process.execPath, ['scripts/check-dom-ids.mjs'], { cwd: ROOT, encoding: 'utf8' });
-    assert.match(domOut, /掃了\s+9\d+\s+支外掛/);
+    assert.match(domOut, /掃了\s+(?:9\d|\d{3,})\s+支外掛/);
     const togOut = execFileSync(process.execPath, ['scripts/check-toggle-deadend.mjs'], { cwd: ROOT, encoding: 'utf8' });
-    assert.match(togOut, /掃了\s+9\d+\s+支/);
+    assert.match(togOut, /掃了\s+(?:9\d|\d{3,})\s+支/);
 });
 
 test('v2.5.0: HD scenes migrated to rpg/hd/, no legacy asset path or python script remains', () => {
