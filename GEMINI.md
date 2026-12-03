@@ -1,12 +1,12 @@
 # 放置天堂（HD-2D 斜角 RPG 雙模式版）— 工作區規則
 
 ## 1. 環境與工具禁令
-- **嚴禁執行 `wsl git`**：本工作區位於 Windows `C:\lineage-hd2d` 且含數萬個小型素材檔，任何 `wsl git ...`（如 `wsl git status`、`wsl git diff`）跨 `/mnt/c` 掃描皆會嚴重卡死。靜態檢查、雜湊簽章與測試一律使用原生 Windows `node` 指令執行。
+- **原生 Windows Git 路徑與禁令（嚴禁 `wsl git`）**：本工作區位於 Windows `C:\lineage-hd2d` 且含數萬個小型素材檔，任何 `wsl git ...`（如 `wsl git status`、`wsl git diff`）跨 `/mnt/c` 掃描皆會嚴重卡死；若終端 `PATH` 未載入 `git`，須直接呼叫原生執行檔 `& 'C:\Program Files\Git\cmd\git.exe'` 做本地檢視或提交（暫存後必先確認排除 `js/`、`css/`、`.scratch/` 與真實存檔，且嚴禁未經要求執行 `git push`）。靜態檢查、雜湊簽章與測試一律使用原生 Windows `node` 指令執行。
 - **本機執行環境限制**：本機未安裝原生 `Python`（`python`/`py` 不可用）與 `Blender`；所有離線精靈處理、軟光柵渲染與圖集打包一律使用原生 `node` 搭配內建 `zlib`（若需將 `.jpg` 無損轉 `.png` 供 Node 解碼，於沙盒內使用 PowerShell `System.Drawing.Bitmap`）。
 - **PowerShell 指令、資產清單與 `/swarm` 工作區規範**：本機預設 Shell 為 Windows PowerShell（不可用 `&&` 串接，改用 `;`；多行 Node 臨時腳本一律採單引號 Here-String `@' ... '@ | node --input-type=module -` 避免 `$` 展開衝突）。維持 `assets/` 原版 21.4 萬散檔不另做 `.pak` 破壞上游鏡像與 SW 首訪直讀；盤點資產數量或檔案分布時一律讀取 `assets-manifest.json` 與 `js/anim-manifest.js`，**嚴禁**對 `assets/` 執行遞迴列舉或全目錄複製。啟動 `/swarm` 或多代理唯讀審查（如 `visual-review`、`health-audit`）時，一律採 `workspace: "inherit"` 共用現有工作區，**嚴禁**建立新的 `git worktree` 或 `branch`／`share` 複製工作區。
 - **上游核心檔案保護**：修改放置模式或外掛層（`afk-*.js`、`sw.js`）前，請先按需查閱根目錄 `CLAUDE.md` 的上游鏡像保護規範（勿直接手改上游核心 `js/NN-*.js`、`css/*` 或往 `assets/` 塞入會被同步清除的非原版獨有檔）。
 - **產品定位與原版資料源先行查證**：本專案核心定位為「**放置極致省心 × 2D 帶隊打王精華戰**」私人終極版（見 `MOD_PLAN.md`）。凡設計或新增職業技能、加速藥水、武器前綴與 `classanim` 精靈時，**必須**先讀取 `js/00-data.js`、`js/01-drops-config.js`（`skillReqLv`）與 `js/anim-manifest.js` 核對真實鍵值（例如法師實檔前綴為 `wand` 而非 `staff`），**嚴禁憑記憶猜測跨職技能或貼圖檔名**。
-- **原版資料唯讀隔離與試穿沙盒防護**：凡配裝比較、強化試算或數值分析功能，禁止暫改全域 `player.eq` 或直接呼叫會寫回全域狀態的 `recomputeStats()`，一律以純函式深拷貝快照＋增量計算；2D 試穿／練習沙盒進入戰鬥場景時須強制 `formalMode: false` 並隱藏會覆蓋試穿數值的等級切換鈕，確保對正式存檔零污染。
+- **原版資料唯讀隔離與試穿／魔改沙盒防護**：凡配裝比較、強化試算或數值分析功能，禁止暫改全域 `player.eq` 或直接呼叫會寫回全域狀態的 `recomputeStats()`，一律以純函式深拷貝快照＋增量計算；2D 試穿／練習沙盒進入戰鬥場景時須強制 `formalMode: false` 並隱藏會覆蓋試穿數值的等級切換鈕，確保對正式存檔零污染；獨立魔改沙盒（`MOD_SANDBOX_RULES.isActive()`）啟動期間，嚴禁建立或還原正式存檔快照（含清倉前自動備份）。
 - **擴充腳本成對同步、儲存攔截與精度規範**：凡新增 `mod/*.js` 或 `rpg/*.js` 掛入 `index.html`，規劃與白名單須成對納入 `scripts/afk-plugin-block.html`（否則下次 `sync-upstream` 重組會遺失引用）；實作瀏覽器儲存重導向時僅可單次包裝 `Storage.prototype`（嚴禁直接對 `localStorage.getItem` 賦值），機率小數加總須做精度捨入避免 IEEE 754 誤差。
 - **UMD 防呆掛載與 SW 快取交接**：`mod/*.js` 採 UMD 封裝時，瀏覽器端須**無條件雙寫 `window.MOD_*`**（不可與 `module.exports` 以 `else` 互斥）並以外層 `try/catch` 保護初始化；宿主面板（如 `mod/mod-workbench.js`）須具備缺失模組動態補載 `<script>` 與重試機制，防止快取混搭出現「尚未載入」。因 `sw.js` 刻意不 `skipWaiting`，修改 `mod/`、`rpg/`、`sw.js` 交付回覆時須提醒使用者先關閉所有舊 `127.0.0.1:8766` 分頁再開新分頁按 `Ctrl+F5`。
 
@@ -22,7 +22,7 @@
   - 擴充原版點陣介面圖（如 `load.png` 選角分頁條）時，禁止硬疊現代 CSS 圓鈕或不同字體，亦不可擅自改為折疊切換犧牲一覽性；須以原生 Node 搭配 PowerShell `System.Drawing` 切片原圖無縫拼貼並以匹配字體光柵化輸出至 `mod/`（或內嵌 Data URI），不修改 `public/` 與 `assets/` 原檔。
   - 多階強化或機率表格須呈現由上往下自然遞減的「**累積存活率**」（含祝福卷軸跳階以前向可達性 DP 計算，確保末列與總達標率一致），禁止呈現反直覺的「剩餘至目標機率」；可捲動表格之 `<thead>` 須設定 `position: sticky; top: 0` 固定置頂。
 - **2D RPG 主入口與三段畫質定案**：
-  - 2D 斜角 RPG 以 **🏛️ BOSS 討伐殿堂** 為主入口（點擊 `⚔️ 2D 斜角 RPG` 就緒後自動彈出選王視窗；`launchTrialBoss()` 試穿沙盒直進打王或顯式指定 `mapId` 除外）；頂部不設 `#rpg-btn-map` 循環切圖鈕與地監 1F/2F UI 入口，《說話之島村外》退居殿堂彈窗底部「🌿 自由試跑／變身展示」（底層 `rpg/map-prototype.js` 維持保留以確保 94 支單元測試相容）。
+  - 2D 斜角 RPG 以 **🏛️ BOSS 討伐殿堂** 為主入口（點擊 `⚔️ 2D 斜角 RPG` 就緒後自動彈出選王視窗；`launchTrialBoss()` 試穿沙盒直進打王或顯式指定 `mapId` 除外）；頂部不設 `#rpg-btn-map` 循環切圖鈕與地監 1F/2F UI 入口，《說話之島村外》退居殿堂彈窗底部「🌿 自由試跑／變身展示」（底層 `rpg/map-prototype.js` 維持保留以確保既有單元測試全數相容）。
   - 畫質模式永久精簡為 **三段**（`✨ HD-2D 原味`［預設］→ `🕹️ 純經典` → `🔋 省電`），已移除 `hd`（「全 HD 重製」）單張切腿／浮空角色分支，僅保留 `assets/hd/` 高清場景 WebP，嚴禁再加回 `hd` 角色精靈模式。
 - **討伐殿堂實景大底圖與 2026 特效融合鐵律（v2.4.1 定案）**：
   - 核心美學為「**保留 1998 原版角色與順砍攻速靈魂 × 疊加 2026 華麗光影（雙層附魔劍氣、物理火星池、爆擊星芒、動態點光源與三段紅圈預警）**」。
@@ -41,5 +41,5 @@
   1. `node scripts/stamp-code-versions.mjs` 與 `node scripts/stamp-sw-version.mjs`
   2. `node --check` 檢查所有變更之 `.js` / `.mjs`
   3. `node scripts/check-dom-ids.mjs`、`node scripts/stamp-code-versions.mjs --check`、`node scripts/stamp-sw-version.mjs --check`
-  4. `node --test tests/unit/boss-hall.test.mjs tests/unit/iso-math.test.mjs tests/unit/mode-lock.test.mjs tests/unit/rpg-combat.test.mjs tests/unit/save-bridge.test.mjs tests/unit/simulator-v190.test.mjs tests/unit/workbench-v180.test.mjs tests/unit/smart-afk-v200.test.mjs tests/unit/squad-cmd-v210.test.mjs tests/unit/sandbox-v220.test.mjs tests/unit/assistant-v230.test.mjs tests/unit/arena-v240.test.mjs`（確保全數單元測試 100% 通過，現行基準為 **94/94**）
+  4. `node --test tests/unit/boss-hall.test.mjs tests/unit/iso-math.test.mjs tests/unit/mode-lock.test.mjs tests/unit/rpg-combat.test.mjs tests/unit/save-bridge.test.mjs tests/unit/simulator-v190.test.mjs tests/unit/workbench-v180.test.mjs tests/unit/smart-afk-v200.test.mjs tests/unit/squad-cmd-v210.test.mjs tests/unit/sandbox-v220.test.mjs tests/unit/assistant-v230.test.mjs tests/unit/arena-v240.test.mjs tests/unit/audit-v241.test.mjs`（確保全數單元測試 100% 通過，現行基準為 **101/101**）
   5. 以原生 Node 腳本掃描所有新增／變更之 `mod/*.js`、`rpg/*.js` 與 `tests/unit/*.mjs`，確認台灣在地禁用詞為 0 筆命中（禁用詞清單定義本身須於**同行尾**標註 `// lint-allow-forbidden`）。
