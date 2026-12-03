@@ -132,11 +132,11 @@ test('v2.4.1 P1: flushToDisk refuses to save when live player is absent or unloa
     assert.equal(saveCalls, 0);
 });
 
-test('v2.4.1 P0: scripts/afk-plugin-block.html includes all 21 mod/ and rpg/ extension scripts from index.html', () => {
+test('v2.4.1 P0: scripts/afk-plugin-block.html includes all mod/ and rpg/ extension scripts from index.html', () => {
     const idxHtml = readFileSync('index.html', 'utf8');
     const blkHtml = readFileSync('scripts/afk-plugin-block.html', 'utf8');
     const modRpgScripts = [...idxHtml.matchAll(/<script src="((?:mod|rpg)\/[^"?]+\.js)(?:\?v=[^"]*)?"><\/script>/g)].map(m => m[1]);
-    assert.equal(modRpgScripts.length, 21);
+    assert.ok(modRpgScripts.length >= 23, `Expected >= 23 mod/rpg scripts, got ${modRpgScripts.length}`);
     for (const rel of modRpgScripts) {
         assert.ok(blkHtml.includes(`<script src="${rel}"></script>`), `scripts/afk-plugin-block.html missing ${rel}`);
     }
