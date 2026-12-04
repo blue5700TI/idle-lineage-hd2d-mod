@@ -153,3 +153,13 @@ test('v3.0-Phase1: new mod files follow UMD dual-mount and try/catch guard conve
         assert.ok(src.includes('try {') && src.includes('} catch (e)'), `${rel} missing outer try/catch guard`);
     }
 });
+
+test('v3.0: buildThemeCss clears modern overlays inside stone arches and skins #mod-load-slot-meta safely', () => {
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.ok(css.includes('#load-slot-grid .afk-trad-cb'), 'Must hide modern checkbox inside stone arches');
+    assert.ok(css.includes('#load-slot-grid .afk-card-slotinfo'), 'Must hide modern bottom pill inside stone arches');
+    assert.ok(css.includes('#load-select-panel { background: #030302 !important; }'), 'Must frame load screen in pure dark border');
+    assert.ok(css.includes('#mod-load-slot-meta'), 'Must style right-panel classical meta plaque');
+    assert.ok(css.includes('#mod-load-trad-btn'), 'Must style right-panel traditional toggle button');
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
+});

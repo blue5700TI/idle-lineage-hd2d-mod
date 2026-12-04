@@ -922,6 +922,118 @@
         }
     }
 
+    // ── ⑤-B 選角右側古典石刻銘牌（掛機地點 / 離線時間 / 傳統掉裝開關） ──────
+    function isLineageThemeActive() {
+        if (root.MOD_LINEAGE_THEME && typeof root.MOD_LINEAGE_THEME.isEnabled === 'function') {
+            return !!root.MOD_LINEAGE_THEME.isEnabled();
+        }
+        return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('l1-theme'));
+    }
+
+    function escapeHtmlInline(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function syncLoadSelectedMeta() {
+        if (typeof document === 'undefined') return false;
+        var actionPanel = document.getElementById('load-action-panel');
+        if (!actionPanel) return false;
+        var meta = document.getElementById('mod-load-slot-meta');
+        if (!isEnabled() || !isLineageThemeActive()) {
+            if (meta) meta.style.display = 'none';
+            return false;
+        }
+        if (!meta) {
+            meta = document.createElement('div');
+            meta.id = 'mod-load-slot-meta';
+            actionPanel.appendChild(meta);
+        }
+        var selectedCard = document.querySelector('#load-slot-grid .load-slot-card.selected');
+        var slot = selectedCard ? (parseInt(selectedCard.getAttribute('data-slot'), 10) || 0)
+            : ((typeof root._loadSelectedSlot === 'number' && root._loadSelectedSlot > 0) ? root._loadSelectedSlot : 0);
+        var isFilled = !!(selectedCard && selectedCard.classList && selectedCard.classList.contains('filled'));
+        if (!slot || !isFilled) {
+            meta.style.display = 'none';
+            return false;
+        }
+
+        var info = (root.AFK_SLOTINFO && typeof root.AFK_SLOTINFO.read === 'function') ? (root.AFK_SLOTINFO.read(slot) || {}) : {};
+        var tradEnabled = !!(root.AFK_TRAD && typeof root.AFK_TRAD.isOn === 'function'
+            && (!root.AFK_TOGGLES || typeof root.AFK_TOGGLES.enabled !== 'function' || root.AFK_TOGGLES.enabled('traditional')));
+
+        var lines = [];
+        if (info.sherine) {
+            var shTxt = info.sherine === 'mad' ? '狀態：瘋狂席琳' : '狀態：席琳世界';
+            lines.push('<div class="mod-lsm-line mod-lsm-sherine">' + escapeHtmlInline(shTxt) + '</div>');
+        }
+        if (info.mapName) {
+            lines.push('<div class="mod-lsm-line" title="' + escapeHtmlInline(info.mapName) + '">所在：' + escapeHtmlInline(info.mapName) + '</div>');
+        }
+        if (info.idleText) {
+            var cleanIdle = String(info.idleText).replace(/^⏱\s*已掛機\s*/, '').replace(/^⏱\s*/, '');
+            lines.push('<div class="mod-lsm-line mod-lsm-sub">離線：' + escapeHtmlInline(cleanIdle) + '</div>');
+        }
+
+        if (!lines.length && !tradEnabled) {
+            meta.style.display = 'none';
+            return false;
+        }
+
+        var tradHtml = '';
+        if (tradEnabled) {
+            var isTradOn = !!root.AFK_TRAD.isOn(slot);
+            tradHtml = '<button id="mod-load-trad-btn" type="button" class="' + (isTradOn ? 'is-on' : '') + '" '
+                + 'title="傳統模式(偽)：開啟的角色，打到／製作／潘朵拉來的裝備自帶隨機強化值（商店買的維持 +0）。隨時可改，只影響之後拿到的裝備。">'
+                + (isTradOn ? '◆ 傳統掉裝：開' : '◇ 傳統掉裝：關') + '</button>';
+        }
+
+        meta.innerHTML = lines.join('') + tradHtml;
+        meta.style.display = 'block';
+
+        if (tradEnabled) {
+            var tradBtn = document.getElementById('mod-load-trad-btn');
+            if (tradBtn) {
+                tradBtn.addEventListener('click', function (ev) {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    var next = !root.AFK_TRAD.isOn(slot);
+                    if (typeof root.AFK_TRAD.setOn === 'function') root.AFK_TRAD.setOn(slot, next);
+                    var hiddenCb = selectedCard ? selectedCard.querySelector('.afk-trad-cb input[type="checkbox"]') : null;
+                    if (hiddenCb) hiddenCb.checked = next;
+                    syncLoadSelectedMeta();
+                });
+            }
+        }
+        return true;
+    }
+
+    function initLoadSelectClassicMeta() {
+        if (typeof root.renderLoadSelect === 'function' && !root.renderLoadSelect.__modLoadMetaHooked) {
+            var origRender = root.renderLoadSelect;
+            var wrappedRender = function () {
+                var r = origRender.apply(this, arguments);
+                try { syncLoadSelectedMeta(); } catch (e) {}
+                return r;
+            };
+            wrappedRender.__modLoadMetaHooked = true;
+            root.renderLoadSelect = wrappedRender;
+        }
+        if (typeof root.updateLoadInfo === 'function' && !root.updateLoadInfo.__modLoadMetaHooked) {
+            var origInfo = root.updateLoadInfo;
+            var wrappedInfo = function () {
+                var r = origInfo.apply(this, arguments);
+                try { syncLoadSelectedMeta(); } catch (e) {}
+                return r;
+            };
+            wrappedInfo.__modLoadMetaHooked = true;
+            root.updateLoadInfo = wrappedInfo;
+        }
+        syncLoadSelectedMeta();
+    }
+
     // ── ⑥ 統一原生導覽 API ─────────────────────────────────────────────────
     function activateMainRightTab(tabId) {
         if (typeof document === 'undefined') return false;
@@ -1003,6 +1115,7 @@
         ensureRightPanelHosts();
         injectWarehouseShortcut();
         wrapSwitchTab();
+        initLoadSelectClassicMeta();
 
         if (!state.initialized) {
             state.initialized = true;
@@ -1062,6 +1175,7 @@
         setSubTab: setSubTab,
         refreshAssistBadge: refreshAssistBadge,
         openAssistPopover: openAssistPopover,
-        closeAssistPopover: closeAssistPopover
+        closeAssistPopover: closeAssistPopover,
+        syncLoadSelectedMeta: syncLoadSelectedMeta
     };
 });

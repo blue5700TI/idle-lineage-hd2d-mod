@@ -26,7 +26,8 @@
   - 畫質模式永久精簡為 **三段**（`✨ HD-2D 原味`［預設］→ `🕹️ 純經典` → `🔋 省電`），已移除 `hd`（「全 HD 重製」）單張切腿／浮空角色分支，僅保留 `rpg/hd/` 高清場景 WebP，嚴禁再加回 `hd` 角色精靈模式。
 - **討伐殿堂實景大底圖與 2026 特效融合鐵律（v2.4.1 定案）**：
   - 核心美學為「**保留 1998 原版角色與順砍攻速靈魂 × 疊加 2026 華麗光影（雙層附魔劍氣、物理火星池、爆擊星芒、動態點光源與三段紅圈預警）**」。
-  - `✨ HD-2D 原味` 討伐殿堂地表一律採用 `rpg/arenas/arena_*.jpg` 預渲染 `1920×1080` 真 `2:1` 斜角暗黑寫實大底圖（56px 邊緣深暗羽化，經 `.scratch/calib_*.png` 格網完成 1:1 碰撞、掩體柱與 `lightPoints` 對位），啟用時隱藏幾何方塊牆柱與黃色安全區格線並柔化傳點環，僅於 `🕹️ 純經典`／`🔋 省電` 回退幾何格網與障礙柱；**嚴禁**回退為拼貼方磚、程式條紋熔岩或黑色方塊牆，亦不得污染 `assets/`（大底圖置於 `rpg/arenas/` 並同步註冊於 `rpg/rpg-bundle-manifest.js` `arenaBackdrops` 與 `sw.js` `CODE_CACHE`）。
+  - `✨ HD-2D 原味` 討伐殿堂地表一律採用 `rpg/arenas/arena_*.jpg` 預渲染 `1920×1080` 真 `2:1` 斜角暗黑寫實大底圖（56px 邊緣深暗羽化，經 `.scratch/calib_*.png` 格網完成 1:1 碰撞、掩體柱與 `lightPoints` 對位），啟用時隱藏幾何方塊牆柱與黃色安全區格線並柔化傳點環，僅於 `🕹️ 純經典`／`🔋 省電` 回退幾何格網與障礙柱；**嚴禁**回退為拼貼方磚、程式條紋熔岩或黑色方塊牆，亦不得污染 `assets/`（大底圖與 UI 素材置於 `rpg/arenas/`、`rpg/ui/` 並同步註冊於 `sw.js` `CODE_CACHE`）。
+  - **討伐殿堂載入零位移紅線**：`centerCameraSafely()` 必須於第 0 毫秒直接以 `mapData.backdrop` 的確定幾何（`anchorU/V` 與 `1920×1080 × scale`）並納入動態底座重心偏移 `dockShiftY` 計算夾緊邊界，**嚴禁**等待非同步 `this.groundImgHd` 載入完才啟用夾緊；開局對焦 `computeOpeningCamFocus()` 須鎖定靜態 `mapData.altarCenter`（嚴禁追蹤活體 BOSS 座標），杜絕進場載入後畫面跳動或漂移。
 
 ## 3. 視覺步態與功能模組實機驗收（防「改 A 壞 B」、漂移與空畫面交差）
 凡修改精靈圖集、錨點（`originX` / `originY`）或移動步態，交付前**必須**完成以下兩項視覺檢查（不可只看單張靜態截圖）：
@@ -36,10 +37,7 @@
 
 ## 4. 極速載入架構與交付簽章守門
 - **維持預烘焙多 Atlas 懶載入與版本化實景底圖架構**：RPG 首屏、擴充變身、分區副本與同伴精靈一律經 `node scripts/build-rpg-bundle.mjs` 離線打包進 `rpg/rpg-{boot,extra,zone-*,companions}-bundle.{png,json}`（**每一張皆須 `<= 2048×2048`**）並預計算 `meta.metrics`，討伐殿堂實景大底圖透過 `node scripts/build-arena-backdrops.mjs` 產出至 `rpg/arenas/*.jpg` 並由 `arenaBackdrops` 與 `sw.js` `CODE_CACHE` 納管，禁止回退為執行期數百張零散 PNG 請求或逐張 `getImageData` 掃描。
-- **本機測試伺服器與資源預熱規範**：本機 Node 靜態伺服器須支援 `Accept-Ranges: bytes`（`206 Partial Content`）、`Content-Length` 與 `?v=` `immutable` 快取（`index.html`、`sw.js`、`version.json` 維持 `no-cache`）；`fetch()` 預熱靜態資源後必須完整消費 response body（如 `r.arrayBuffer()`），避免瀏覽器 `HttpCache` 寫入鎖造成載入停滯。
+- **本機測試伺服器與防網路驅動衝突規範**：凡供使用者本機外部瀏覽器直連之開發伺服器（如 `http://127.0.0.1:8766`），於 Windows 一律須以 **`BypassSandbox: true`** 於沙盒外啟動（嚴禁在沙盒內開埠供外部瀏覽器連線，避免跨沙盒連線重置撞擊系統多層防毒／廣告過濾驅動引發核心異常）；靜態伺服器須支援 `Accept-Ranges: bytes`（`206 Partial Content`）、`Content-Length`、`?v=` `immutable` 快取（`index.html`、`sw.js`、`version.json` 維持 `no-cache`），且串流回傳**必備** `res.on('close', () => stream.destroy())` 與 `stream.on('error')` 清理；`fetch()` 預熱靜態資源後必須完整消費 response body（如 `r.arrayBuffer()`）。
 - **必跑檢查與簽章指令**：修改 `rpg/`、`mod/`、`afk-*.js`、`sw.js` 後，交付前必須依序執行並全數通過：
   1. `node scripts/stamp-code-versions.mjs` 與 `node scripts/stamp-sw-version.mjs`
-  2. `node --check` 檢查所有變更之 `.js` / `.mjs`
-  3. `node scripts/check-dom-ids.mjs`、`node scripts/stamp-code-versions.mjs --check`、`node scripts/stamp-sw-version.mjs --check`
-  4. `node --test tests/unit/boss-hall.test.mjs tests/unit/iso-math.test.mjs tests/unit/mode-lock.test.mjs tests/unit/rpg-combat.test.mjs tests/unit/save-bridge.test.mjs tests/unit/simulator-v190.test.mjs tests/unit/workbench-v180.test.mjs tests/unit/smart-afk-v200.test.mjs tests/unit/squad-cmd-v210.test.mjs tests/unit/sandbox-v220.test.mjs tests/unit/assistant-v230.test.mjs tests/unit/arena-v240.test.mjs tests/unit/audit-v241.test.mjs`（確保全數單元測試 100% 通過，現行基準為 **101/101**）
-  5. 以原生 Node 腳本掃描所有新增／變更之 `mod/*.js`、`rpg/*.js` 與 `tests/unit/*.mjs`，確認台灣在地禁用詞為 0 筆命中（禁用詞清單定義本身須於**同行尾**標註 `// lint-allow-forbidden`）。
+  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 17 支單元測試現行基準 **122/122**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。

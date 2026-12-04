@@ -351,3 +351,116 @@ test('v3.0-Phase2: mod-shell-integrate follows UMD dual-mount, try/catch, and ze
         assert.equal(src.includes(w), false, `forbidden term "${w}" must not appear in mod-shell-integrate.js`);
     }
 });
+
+test('v3.0: syncLoadSelectedMeta renders emoji-free classical plaque, toggles AFK_TRAD and hides on empty slot', () => {
+    const shellSrc = readFileSync(join(ROOT, 'mod/mod-shell-integrate.js'), 'utf8');
+    const nodes = new Map();
+    let tradOn = false;
+    let hiddenCb = { checked: false };
+    let isSelectedFilled = true;
+    let selectedSlot = '1';
+
+    function makeNode(id, tag = 'DIV') {
+        const cls = new Set();
+        let htmlVal = '';
+        const listeners = {};
+        const el = {
+            id,
+            tagName: tag,
+            style: { display: '' },
+            classList: {
+                add: (c) => cls.add(c),
+                remove: (c) => cls.delete(c),
+                contains: (c) => cls.has(c)
+            },
+            children: [],
+            appendChild: (c) => {
+                el.children.push(c);
+                if (c && c.id) nodes.set(c.id, c);
+                return c;
+            },
+            addEventListener: (ev, fn) => { listeners[ev] = fn; },
+            trigger: (ev) => { if (listeners[ev]) listeners[ev]({ stopPropagation() {} }); },
+            querySelector: (sel) => {
+                if (sel === '.afk-trad-cb input[type="checkbox"]') return hiddenCb;
+                return null;
+            },
+            getAttribute: (k) => (k === 'data-slot' ? selectedSlot : ''),
+            contains: () => false
+        };
+        Object.defineProperty(el, 'innerHTML', {
+            get: () => htmlVal,
+            set: (v) => {
+                htmlVal = String(v);
+                if (htmlVal.includes('id="mod-load-trad-btn"')) {
+                    const btn = makeNode('mod-load-trad-btn', 'BUTTON');
+                    nodes.set('mod-load-trad-btn', btn);
+                } else {
+                    nodes.delete('mod-load-trad-btn');
+                }
+            }
+        });
+        if (id) nodes.set(id, el);
+        return el;
+    }
+
+    const actionPanel = makeNode('load-action-panel', 'DIV');
+    const selectedCard = {
+        getAttribute: (k) => (k === 'data-slot' ? selectedSlot : ''),
+        classList: { contains: (c) => c === 'filled' && isSelectedFilled },
+        querySelector: (sel) => (sel === '.afk-trad-cb input[type="checkbox"]' ? hiddenCb : null)
+    };
+
+    const doc = {
+        readyState: 'complete',
+        head: { appendChild: () => {} },
+        documentElement: { classList: { add: () => {}, remove: () => {}, contains: () => true } },
+        body: { classList: { contains: () => false } },
+        getElementById: (id) => nodes.get(id) || null,
+        querySelector: (sel) => {
+            if (sel === '#load-slot-grid .load-slot-card.selected') return selectedCard;
+            return null;
+        },
+        querySelectorAll: () => [],
+        createElement: (tag) => makeNode('', tag.toUpperCase()),
+        addEventListener: () => {}
+    };
+
+    const ctx = {
+        console,
+        setInterval: () => 0,
+        document: doc,
+        AFK_TOGGLES: { register: () => {}, enabled: () => true },
+        MOD_LINEAGE_THEME: { isEnabled: () => true },
+        AFK_SLOTINFO: {
+            read: () => ({ mapName: '說話之島村莊', idleText: '⏱ 已掛機 52 分鐘', sherine: '' })
+        },
+        AFK_TRAD: {
+            isOn: () => tradOn,
+            setOn: (_slot, val) => { tradOn = !!val; }
+        }
+    };
+    ctx.window = ctx;
+    ctx.globalThis = ctx;
+
+    vm.runInNewContext(shellSrc, ctx);
+    assert.ok(ctx.MOD_SHELL_INTEGRATE.syncLoadSelectedMeta() === true);
+    const meta = nodes.get('mod-load-slot-meta');
+    assert.ok(meta && meta.style.display === 'block');
+    assert.ok(meta.innerHTML.includes('所在：說話之島村莊'));
+    assert.ok(meta.innerHTML.includes('離線：52 分鐘'));
+    assert.equal(meta.innerHTML.includes('📍'), false, 'Must not contain pin emoji');
+    assert.equal(meta.innerHTML.includes('⏱'), false, 'Must not contain clock emoji');
+    assert.ok(meta.innerHTML.includes('◇ 傳統掉裝：關'));
+
+    // 點擊傳統開關應寫入 AFK_TRAD 並同步隱藏 checkbox 與文字
+    nodes.get('mod-load-trad-btn').trigger('click');
+    assert.equal(tradOn, true);
+    assert.equal(hiddenCb.checked, true);
+    assert.ok(meta.innerHTML.includes('◆ 傳統掉裝：開'));
+
+    // 切至空槽位時必須完全隱藏
+    isSelectedFilled = false;
+    assert.equal(ctx.MOD_SHELL_INTEGRATE.syncLoadSelectedMeta(), false);
+    assert.equal(meta.style.display, 'none');
+});

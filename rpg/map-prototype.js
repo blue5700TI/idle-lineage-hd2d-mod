@@ -582,9 +582,10 @@
         }
 
         var arenaTheme = 'thunder_spire';
-        var spawnPoint = { u: 27.5, v: 25.5 };
-        var portalPoint = { u: 28, v: 26 };
-        var altarCenter = { u: 14.5, v: 11.5 };
+        var spawnPoint = { u: 24.5, v: 23.5 };
+        var portalPoint = { u: 25, v: 24 };
+        var altarCenter = { u: 13.5, v: 10.0 };
+        var bossSpawn = { u: 13.5, v: 10.0 };
         var coverPillars = [];
         var decorProps = [];
         var atmosphere = null;
@@ -619,20 +620,21 @@
             carveTile(16, 20, GROUND.STONE);
             carveTile(16, 12, GROUND.ALTAR);
 
-            // 3. 西南石橋（u=10..15 往左下延伸至 v=27）＋ 左下入口石階平台（u:9..14, v:26..29）
+            // 3. 西南石橋（u=10..15 往左下延伸至 v=27）＋ 橋面正中安全石階平台（u:11..15, v:24..27）
             for (var bv = 18; bv <= 27; bv++) {
                 var centerBu = 15.0 - (bv - 19) * 0.5;
                 for (var bu = Math.floor(centerBu - 1.5); bu <= Math.ceil(centerBu + 1.5); bu++) {
                     carveTile(bu, bv, GROUND.ROAD);
                 }
             }
-            carveRect(9, 26, 14, 29, GROUND.SAFE);
+            carveRect(11, 24, 15, 27, GROUND.SAFE);
             // 右上方對岸小石橋 (u:14..16, v:2..5)
             carveRect(14, 2, 16, 5, GROUND.ROAD);
 
-            spawnPoint = { u: 11.5, v: 27.5 };
-            portalPoint = { u: 11, v: 28 };
-            altarCenter = { u: 14.5, v: 12.0 };
+            spawnPoint = { u: 13.5, v: 25.5 };
+            portalPoint = { u: 13, v: 26 };
+            altarCenter = { u: 13.5, v: 11.0 };
+            bossSpawn = { u: 13.5, v: 11.0 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
             // 4. 原圖 4 座惡魔炭火火盆石柱（精準對應 calib_baphomet.png 底座座標）
@@ -651,7 +653,7 @@
             atmosphere = {
                 theme: 'blood_forge',
                 hazardKind: 'lava',
-                vignetteColor: 'rgba(18, 6, 4, 0.70)',
+                vignetteColor: 'rgba(20, 7, 4, 0.62)',
                 particleKind: 'ember',
                 bossAuraColor: 0xf97316,
                 lightPoints: [
@@ -684,13 +686,14 @@
             carveRect(11, 11, 18, 18, GROUND.ALTAR);
             // 王座前階梯廣場延伸區 (u: 9..17, v: 7..9，王座本體在北側保留高台)
             carveRect(9, 7, 17, 8, GROUND.STONE);
-            // 右下角（東南側）古墓拱門走廊與安全整備入口 (u: 22..28, v: 13..18)
-            carveRect(22, 13, 25, 17, GROUND.ROAD);
-            carveRect(24, 14, 28, 18, GROUND.SAFE);
+            // 右下角（東南側）古墓拱門走廊與安全整備入口 (u: 21..26, v: 16..20)
+            carveRect(21, 16, 25, 19, GROUND.ROAD);
+            carveRect(23, 17, 26, 20, GROUND.SAFE);
 
-            spawnPoint = { u: 25.5, v: 16.0 };
-            portalPoint = { u: 26, v: 16 };
-            altarCenter = { u: 14.5, v: 14.5 };
+            spawnPoint = { u: 24.5, v: 18.5 };
+            portalPoint = { u: 25, v: 19 };
+            altarCenter = { u: 14.5, v: 15.5 };
+            bossSpawn = { u: 14.5, v: 15.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
             // 2. 原圖大殿四周古石柱（精準對應 calib_dk.png 柱基位置）
@@ -711,7 +714,7 @@
             atmosphere = {
                 theme: 'undead_throne',
                 hazardKind: 'void',
-                vignetteColor: 'rgba(5, 8, 14, 0.72)',
+                vignetteColor: 'rgba(10, 9, 8, 0.62)',
                 particleKind: 'spirit_mist',
                 bossAuraColor: 0x2dd4bf,
                 lightPoints: [
@@ -755,15 +758,16 @@
             // 確保 (16, 20) 測試相容點可走
             carveTile(16, 20, GROUND.STONE);
 
-            // 3. 正下方（南側）天然寬石橋 (u:19..26, v:18..25) ＋ 入口安全石台 (u:25..29, v:24..28)
+            // 3. 正下方（南側）天然寬石橋 (u:19..26, v:18..25) ＋ 橋面中段入口安全石台 (u:23..26, v:22..25)
             for (var sb = 19; sb <= 25; sb++) {
                 carveRect(sb, sb - 2, sb + 1, sb, GROUND.ROAD);
             }
-            carveRect(25, 24, 29, 28, GROUND.SAFE);
+            carveRect(23, 22, 26, 25, GROUND.SAFE);
 
-            spawnPoint = { u: 27.5, v: 25.5 };
-            portalPoint = { u: 28, v: 26 };
-            altarCenter = { u: 14.5, v: 11.5 };
+            spawnPoint = { u: 24.5, v: 23.5 };
+            portalPoint = { u: 25, v: 24 };
+            altarCenter = { u: 13.5, v: 10.0 };
+            bossSpawn = { u: 13.5, v: 10.0 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
             // 4. 外圍風化古石柱與雷紋石碑（1:1 對應 calib_blackelder.png 柱基）
@@ -784,7 +788,7 @@
             atmosphere = {
                 theme: 'thunder_spire',
                 hazardKind: 'abyss',
-                vignetteColor: 'rgba(6, 10, 18, 0.68)',
+                vignetteColor: 'rgba(10, 10, 12, 0.58)',
                 particleKind: 'lightning_spark',
                 bossAuraColor: 0x38bdf8,
                 skyFlash: true,
@@ -793,8 +797,8 @@
                     { u: 20.0, v: 7.0, color: 0x38bdf8, radius: 125, intensity: 0.24, phase: 1.5 },
                     { u: 5.0, v: 12.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 2.7 },
                     { u: 13.0, v: 19.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 3.6 },
-                    { u: 14.5, v: 11.5, color: 0x38bdf8, radius: 170, intensity: 0.16, phase: 1.0 },
-                    { u: 27.5, v: 25.5, color: 0xfbbf24, radius: 115, intensity: 0.18, phase: 2.2 }
+                    { u: 13.5, v: 10.0, color: 0x38bdf8, radius: 170, intensity: 0.16, phase: 1.0 },
+                    { u: 24.5, v: 23.5, color: 0xfbbf24, radius: 115, intensity: 0.18, phase: 2.2 }
                 ]
             };
         }
@@ -813,11 +817,11 @@
 
         // 單一主王刷點（採通關結算制，不自動重生）
         var monsterSpawns = [
-            { mobId: meta.mobId, name: meta.name, role: 'boss', u: 16, v: 12, respawnSec: 999999, bossId: bId }
+            { mobId: meta.mobId, name: meta.name, role: 'boss', u: bossSpawn.u, v: bossSpawn.v, respawnSec: 999999, bossId: bId }
         ];
 
         var portals = [
-            { u: portalPoint.u, v: portalPoint.v, targetMapId: 'talking_island_outskirts', spawnU: 5.5, spawnV: 5.5, label: '🌀 返回說話之島村外' }
+            { u: portalPoint.u, v: portalPoint.v, targetMapId: 'talking_island_outskirts', spawnU: 5.5, spawnV: 5.5, label: '返回說話之島村外' }
         ];
 
         return {
