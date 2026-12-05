@@ -358,3 +358,15 @@ test('v3.0-Tier1-HD: all 14 HD UI PNGs match exact dimensions, 9-slice 64/20 cut
     const shellSrc = readFileSync(join(ROOT, 'mod/mod-shell-integrate.js'), 'utf8');
     assert.ok(shellSrc.includes('rpg/ui/l1_menu_icons_hd.png?v=l1hd2'));
 });
+
+test('v3.0-classic-hud: boss-hall death skips #rpg-death-banner, defeat report owns revive and cannot be dismissed while dead', () => {
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    assert.ok(sceneSrc.includes("deathBannerEl.style.display = (p.dead && !(mapData && mapData.isBossHall)) ? 'block' : 'none';"));
+    assert.ok(sceneSrc.includes("(isWin ? '通關耗時' : '戰鬥耗時')"));
+    assert.ok(!sceneSrc.includes('">通關耗時 <strong'));
+    assert.ok(sceneSrc.includes('function isDeadInBossHall()'));
+    assert.ok(sceneSrc.includes("if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none';"));
+    assert.ok(sceneSrc.includes("if (!isDeadInBossHall()) battleReportModalEl.style.display = 'none';"));
+    assert.ok(sceneSrc.includes("bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead();"));
+    assert.ok(sceneSrc.includes("if (engine.player.dead) engine.dispatchCommand({ type: 'revive' });"));
+});

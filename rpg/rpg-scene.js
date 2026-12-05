@@ -2683,9 +2683,20 @@
             bossHallModalEl.style.display = 'flex';
         }
 
+        // 殿堂內陣亡不顯示 #rpg-death-banner，改由敗退報告三顆按鈕負責復活；
+        // 因此陣亡期間報告不可被關掉（Close/Esc），從「切換目標王」選單退出時要回到報告，否則會卡在死亡狀態無入口。
+        function isDeadInBossHall() {
+            return !!(engine && engine.player && engine.player.dead && mapData && mapData.isBossHall);
+        }
+        function reshowDefeatReportIfDead() {
+            if (isDeadInBossHall() && hallState.lastReport && battleReportModalEl) battleReportModalEl.style.display = 'flex';
+        }
+
         function showBattleReportModal(report, recInfo) {
             if (!battleReportModalEl || !battleReportBodyEl || !report) return;
             hallState.lastReport = report;
+            var repCloseEl = hudLayer.querySelector('#rpg-report-close');
+            if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
             var isWin = report.outcome === 'victory';
             if (battleReportTitleEl) {
                 battleReportTitleEl.textContent = (isWin ? '討伐成功｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
@@ -2694,7 +2705,7 @@
             var mvpHtml = report.mvp
                 ? '<div style="background:linear-gradient(90deg,rgba(202,138,4,0.22),rgba(15,23,42,0.85));border:1px solid #eab308;border-radius:0;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
                 + '  <div><span style="font-size:12px;color:#fde047;font-weight:700">' + report.mvp.title + '</span> <strong style="font-size:14px;color:#fff;margin-left:6px">' + report.mvp.name + '</strong></div>'
-                + '  <div style="font-size:12px;color:#cbd5e1">通關耗時 <strong style="color:#7dd3fc">' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong>'
+                + '  <div style="font-size:12px;color:#cbd5e1">' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong style="color:#7dd3fc">' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong>'
                 + (recInfo && recInfo.isNewRecord ? ' <span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:0;font-weight:700">新紀錄</span>' : '')
                 + ' ｜ 團隊 DPS <strong style="color:#4ade80">' + report.teamDps + '</strong></div>'
                 + '</div>'
@@ -2744,6 +2755,7 @@
             });
             battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
                 battleReportModalEl.style.display = 'none';
+                if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
                 switchMap('talking_island_outskirts');
             });
 
@@ -2757,9 +2769,9 @@
             });
         }
         var hallCloseBtn = hudLayer.querySelector('#rpg-hall-close');
-        if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; });
+        if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead(); });
         var repCloseBtn = hudLayer.querySelector('#rpg-report-close');
-        if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (battleReportModalEl) battleReportModalEl.style.display = 'none'; });
+        if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none'; });
 
         qualityBtnEl.addEventListener('click', function () {
             this.blur();
@@ -2989,7 +3001,7 @@
                 }
             });
 
-            deathBannerEl.style.display = p.dead ? 'block' : 'none';
+            deathBannerEl.style.display = (p.dead && !(mapData && mapData.isBossHall)) ? 'block' : 'none';
         }
 
         var IsoCombatScene = new PhaserLib.Class({
@@ -7153,8 +7165,9 @@
                             closeExitModal();
                         } else if (bossHallModalEl && bossHallModalEl.style.display === 'flex') {
                             bossHallModalEl.style.display = 'none';
+                            reshowDefeatReportIfDead();
                         } else if (battleReportModalEl && battleReportModalEl.style.display === 'flex') {
-                            battleReportModalEl.style.display = 'none';
+                            if (!isDeadInBossHall()) battleReportModalEl.style.display = 'none';
                         } else {
                             ui.mouseHoldMove = false;
                             engine.dispatchCommand({ type: 'cancel' });
