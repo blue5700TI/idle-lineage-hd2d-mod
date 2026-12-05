@@ -29,8 +29,8 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-d0305c2887cc';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1205-0317'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-dfd5816a268f';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1205-1525'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
@@ -380,6 +380,7 @@ self.addEventListener('fetch', (e) => {
     /\/rpg\/rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle\.(?:png|json)$/.test(url.pathname) ||
     /\/rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)$/.test(url.pathname) ||
     /\/rpg\/ui\/[a-z0-9_-]+\.(?:png|webp|jpg)$/.test(url.pathname) ||
+    /\/rpg\/ui\/fonts\/[A-Za-z0-9_-]+\.woff2$/.test(url.pathname) ||
     /\/rpg\/hd\/.+\.webp$/.test(url.pathname)
   );
   if (isCodePath || EXTERNAL_HOSTS.includes(url.hostname)) {

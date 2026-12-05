@@ -27,7 +27,7 @@
             mobId: 'blackelder',
             name: '黑長者',
             displayName: '雷霆 黑長者',
-            icon: '⚡',
+            icon: '',
             arenaTitle: '討伐殿堂：黑長者雷霆祭壇',
             shortTitle: '殿堂：黑長者',
             cooldownSec: 600,
@@ -49,7 +49,7 @@
             mobId: 'baphomet',
             name: '巴風特',
             displayName: '魔神 巴風特',
-            icon: '🐐',
+            icon: '',
             arenaTitle: '討伐殿堂：巴風特血色祭壇',
             shortTitle: '殿堂：巴風特',
             cooldownSec: 900,
@@ -71,7 +71,7 @@
             mobId: 'dk',
             name: '死亡騎士',
             displayName: '死亡騎士王',
-            icon: '💀',
+            icon: '',
             arenaTitle: '討伐殿堂：冥界死亡騎士王座',
             shortTitle: '殿堂：死亡騎士王',
             cooldownSec: 1200,
@@ -536,10 +536,10 @@
                 }
             }
             if (!best) return null;
-            var title = '🏆 輸出 MVP';
-            if (best.healingDone > best.damageDealt && best.healingDone > 0) title = '✝️ 守護神醫';
-            else if (best.interrupts >= 2 && best.damageDealt < rows[0].damageDealt * 0.5) title = '⚡ 斷招大師';
-            else if (best.damageTaken > best.damageDealt * 1.6 && best.damageTaken > 0) title = '🛡️ 鐵壁前鋒';
+            var title = '輸出 MVP';
+            if (best.healingDone > best.damageDealt && best.healingDone > 0) title = '守護神醫';
+            else if (best.interrupts >= 2 && best.damageDealt < rows[0].damageDealt * 0.5) title = '斷招大師';
+            else if (best.damageTaken > best.damageDealt * 1.6 && best.damageTaken > 0) title = '鐵壁前鋒';
             return {
                 uid: best.uid,
                 name: best.name,

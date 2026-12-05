@@ -48,49 +48,49 @@
 
     // 各職業正統技能／藥水定義表（嚴格對齊 js/00-data.js 與 js/01-drops-config.js skillReqLv）
     var SKILL_DEFS = Object.freeze({
-        act_attack: { id: 'act_attack', name: '普攻鎖定', type: 'toggle_attack', mp: 0, cdSec: 0, range: 1.65, icon: '⚔️' },
-        act_auto: { id: 'act_auto', name: '自動戰鬥', type: 'toggle_auto', mp: 0, cdSec: 0, icon: '🤖' },
-        item_red_pot: { id: 'item_red_pot', name: '紅色藥水', type: 'potion', mp: 0, cdSec: 0.5, healAmount: 35, icon: '🧪' },
-        item_home_scroll: { id: 'item_home_scroll', name: '回城卷軸', type: 'recall', mp: 0, cdSec: 2.0, icon: '🌀' },
-        sk_lightarrow: { id: 'sk_lightarrow', name: '光箭', type: 'magic_single', mp: 5, cdSec: 1.2, range: 6.0, ele: 'none', baseDice: [2, 8], tier: 1, icon: '✨' },
-        sk_hell_fang: { id: 'sk_hell_fang', name: '地獄之牙', type: 'magic_single', mp: 6, cdSec: 1.6, range: 5.5, ele: 'earth', baseDice: [2, 10], dmgBase: 10, tier: 2, fxId: 'fx_hell_fang', icon: '🪨' },
-        sk_fireball: { id: 'sk_fireball', name: '火球術', type: 'magic_aoe', mp: 15, cdSec: 3.5, range: 5.5, radius: 2.6, ele: 'fire', baseDice: [4, 10], tier: 3, icon: '🔥' },
-        sk_heal1: { id: 'sk_heal1', name: '初級治癒術', type: 'heal', mp: 8, cdSec: 1.5, range: 0, baseDice: 2, sides: 6, mult: 1, icon: '💚' },
-        sk_shield: { id: 'sk_shield', name: '保護罩', type: 'self_buff', mp: 6, cdSec: 1.0, durSec: 30, acDelta: -2, fxId: 'fx_shield_buff', shortLabel: '護盾', icon: '🛡️' },
-        sk_royal_precise: { id: 'sk_royal_precise', name: '精準目標', type: 'debuff', mp: 12, cdSec: 8.0, range: 6.0, durSec: 12.0, dmgAmp: 0.25, icon: '🎯' },
-        sk_royal_callally: { id: 'sk_royal_callally', name: '呼喚盟友', type: 'class_atk', mp: 30, cdSec: 5.5, range: 4.8, mult: 2.35, bonusDmg: 22, interruptBoss: true, stunSec: 2.0, ele: 'holy', fxId: 'fx_call_ally', icon: '📣' },
-        sk_royal_burnweapon: { id: 'sk_royal_burnweapon', name: '灼熱武器', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, extraDmg: 5, meleeHit: 5, fxId: 'fx_shield_buff', shortLabel: '🔥 灼熱', icon: '🔥' },
-        sk_royal_bravewill: { id: 'sk_royal_bravewill', name: '勇猛意志', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, braveProcChance: 0.15, braveMult: 1.5, fxId: 'fx_shield_buff', shortLabel: '💥 勇猛', icon: '💥' },
-        sk_royal_shield: { id: 'sk_royal_shield', name: '閃亮之盾', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, acDelta: -8, fxId: 'fx_shield_buff', shortLabel: '🛡️ 閃亮', icon: '🛡️' },
-        sk_shock_stun: { id: 'sk_shock_stun', name: '衝擊之暈', type: 'class_atk', mp: 12, cdSec: 6.0, range: 2.2, mult: 1.85, bonusDmg: 15, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '⚡' },
-        sk_reduction_armor: { id: 'sk_reduction_armor', name: '增幅防禦', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 4, fxId: 'fx_shield_buff', shortLabel: '🛡️ 增防', icon: '🛡️' },
-        sk_elf_triple: { id: 'sk_elf_triple', name: '三重矢', type: 'multi_ranged', mp: 15, cdSec: 2.5, range: 6.5, hits: 3, ele: 'arrow', icon: '🏹' },
-        sk_elf_stormshot: { id: 'sk_elf_stormshot', name: '暴風神射', type: 'self_buff', mp: 25, cdSec: 1.0, durSec: 30, extraDmg: 6, meleeHit: 3, fxId: 'fx_haste', shortLabel: '🌪️ 暴風', icon: '🌪️' },
-        sk_blaze: { id: 'sk_blaze', name: '烈炎術', type: 'magic_single', mp: 28, cdSec: 3.0, range: 6.0, ele: 'fire', baseDice: [8, 8], dmgBase: 35, tier: 6, fxId: 'fx_blaze', icon: '🔥' },
-        sk_str_up: { id: 'sk_str_up', name: '體魄強健術', type: 'self_buff', mp: 30, cdSec: 1.0, durSec: 30, extraDmg: 5, fxId: 'fx_shield_buff', shortLabel: '💪 體魄', icon: '💪' },
-        sk_dark_double: { id: 'sk_dark_double', name: '雙重破壞', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, doubleChance: 0.25, fxId: 'fx_shield_buff', shortLabel: '⚔️ 雙破', icon: '⚔️' },
-        sk_dark_crit: { id: 'sk_dark_crit', name: '會心一擊', type: 'class_atk', mp: 14, cdSec: 4.0, range: 2.2, mult: 2.1, bonusDmg: 16, interruptBoss: false, ele: 'dark', icon: '🗡️' },
-        sk_dark_walkhaste: { id: 'sk_dark_walkhaste', name: '行走加速', type: 'speed_potion', mp: 10, cdSec: 1.0, durSec: 30, speedMult: 1.28, atkIntervalMult: 0.85, fxId: 'fx_haste', shortLabel: '💨 行走', icon: '💨' },
-        sk_dragon_guardbreak: { id: 'sk_dragon_guardbreak', name: '護衛毀滅', type: 'class_atk', mp: 0, cdSec: 3.5, range: 2.4, mult: 1.7, bonusDmg: 14, ele: 'fire', icon: '🐉' },
-        sk_dragon_slaughter: { id: 'sk_dragon_slaughter', name: '屠宰者', type: 'class_atk', mp: 12, cdSec: 5.0, range: 2.4, mult: 2.25, hits: 3, bonusDmg: 20, interruptBoss: true, stunSec: 1.5, ele: 'fire', icon: '🔱' },
-        sk_dragon_armor: { id: 'sk_dragon_armor', name: '龍之護鎧', type: 'self_buff', mp: 0, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '🐲 龍鎧', icon: '🐲' },
-        sk_illu_confuse: { id: 'sk_illu_confuse', name: '混亂', type: 'magic_single', mp: 15, cdSec: 2.2, range: 5.5, ele: 'none', baseDice: [2, 11], dmgBase: 14, tier: 2, interruptBoss: true, stunSec: 1.5, icon: '🌀' },
-        sk_illu_mirror: { id: 'sk_illu_mirror', name: '鏡像', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, acDelta: -5, fxId: 'fx_shield_buff', shortLabel: '🪞 鏡像', icon: '🪞' },
-        sk_warrior_roar: { id: 'sk_warrior_roar', name: '咆哮', type: 'class_atk', mp: 8, cdSec: 5.0, range: 3.0, mult: 1.9, bonusDmg: 18, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '📢' },
-        sk_warrior_endurance: { id: 'sk_warrior_endurance', name: '體能強化', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '🛡️ 強化', icon: '🛡️' }
+        act_attack: { id: 'act_attack', name: '普攻鎖定', type: 'toggle_attack', mp: 0, cdSec: 0, range: 1.65, icon: '' },
+        act_auto: { id: 'act_auto', name: '自動戰鬥', type: 'toggle_auto', mp: 0, cdSec: 0, icon: '' },
+        item_red_pot: { id: 'item_red_pot', name: '紅色藥水', type: 'potion', mp: 0, cdSec: 0.5, healAmount: 35, icon: '' },
+        item_home_scroll: { id: 'item_home_scroll', name: '回城卷軸', type: 'recall', mp: 0, cdSec: 2.0, icon: '' },
+        sk_lightarrow: { id: 'sk_lightarrow', name: '光箭', type: 'magic_single', mp: 5, cdSec: 1.2, range: 6.0, ele: 'none', baseDice: [2, 8], tier: 1, icon: '' },
+        sk_hell_fang: { id: 'sk_hell_fang', name: '地獄之牙', type: 'magic_single', mp: 6, cdSec: 1.6, range: 5.5, ele: 'earth', baseDice: [2, 10], dmgBase: 10, tier: 2, fxId: 'fx_hell_fang', icon: '' },
+        sk_fireball: { id: 'sk_fireball', name: '火球術', type: 'magic_aoe', mp: 15, cdSec: 3.5, range: 5.5, radius: 2.6, ele: 'fire', baseDice: [4, 10], tier: 3, icon: '' },
+        sk_heal1: { id: 'sk_heal1', name: '初級治癒術', type: 'heal', mp: 8, cdSec: 1.5, range: 0, baseDice: 2, sides: 6, mult: 1, icon: '' },
+        sk_shield: { id: 'sk_shield', name: '保護罩', type: 'self_buff', mp: 6, cdSec: 1.0, durSec: 30, acDelta: -2, fxId: 'fx_shield_buff', shortLabel: '護盾', icon: '' },
+        sk_royal_precise: { id: 'sk_royal_precise', name: '精準目標', type: 'debuff', mp: 12, cdSec: 8.0, range: 6.0, durSec: 12.0, dmgAmp: 0.25, icon: '' },
+        sk_royal_callally: { id: 'sk_royal_callally', name: '呼喚盟友', type: 'class_atk', mp: 30, cdSec: 5.5, range: 4.8, mult: 2.35, bonusDmg: 22, interruptBoss: true, stunSec: 2.0, ele: 'holy', fxId: 'fx_call_ally', icon: '' },
+        sk_royal_burnweapon: { id: 'sk_royal_burnweapon', name: '灼熱武器', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, extraDmg: 5, meleeHit: 5, fxId: 'fx_shield_buff', shortLabel: '灼熱', icon: '' },
+        sk_royal_bravewill: { id: 'sk_royal_bravewill', name: '勇猛意志', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, braveProcChance: 0.15, braveMult: 1.5, fxId: 'fx_shield_buff', shortLabel: '勇猛', icon: '' },
+        sk_royal_shield: { id: 'sk_royal_shield', name: '閃亮之盾', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, acDelta: -8, fxId: 'fx_shield_buff', shortLabel: '閃亮', icon: '' },
+        sk_shock_stun: { id: 'sk_shock_stun', name: '衝擊之暈', type: 'class_atk', mp: 12, cdSec: 6.0, range: 2.2, mult: 1.85, bonusDmg: 15, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '' },
+        sk_reduction_armor: { id: 'sk_reduction_armor', name: '增幅防禦', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 4, fxId: 'fx_shield_buff', shortLabel: '增防', icon: '' },
+        sk_elf_triple: { id: 'sk_elf_triple', name: '三重矢', type: 'multi_ranged', mp: 15, cdSec: 2.5, range: 6.5, hits: 3, ele: 'arrow', icon: '' },
+        sk_elf_stormshot: { id: 'sk_elf_stormshot', name: '暴風神射', type: 'self_buff', mp: 25, cdSec: 1.0, durSec: 30, extraDmg: 6, meleeHit: 3, fxId: 'fx_haste', shortLabel: '暴風', icon: '' },
+        sk_blaze: { id: 'sk_blaze', name: '烈炎術', type: 'magic_single', mp: 28, cdSec: 3.0, range: 6.0, ele: 'fire', baseDice: [8, 8], dmgBase: 35, tier: 6, fxId: 'fx_blaze', icon: '' },
+        sk_str_up: { id: 'sk_str_up', name: '體魄強健術', type: 'self_buff', mp: 30, cdSec: 1.0, durSec: 30, extraDmg: 5, fxId: 'fx_shield_buff', shortLabel: '體魄', icon: '' },
+        sk_dark_double: { id: 'sk_dark_double', name: '雙重破壞', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, doubleChance: 0.25, fxId: 'fx_shield_buff', shortLabel: '雙破', icon: '' },
+        sk_dark_crit: { id: 'sk_dark_crit', name: '會心一擊', type: 'class_atk', mp: 14, cdSec: 4.0, range: 2.2, mult: 2.1, bonusDmg: 16, interruptBoss: false, ele: 'dark', icon: '' },
+        sk_dark_walkhaste: { id: 'sk_dark_walkhaste', name: '行走加速', type: 'speed_potion', mp: 10, cdSec: 1.0, durSec: 30, speedMult: 1.28, atkIntervalMult: 0.85, fxId: 'fx_haste', shortLabel: '行走', icon: '' },
+        sk_dragon_guardbreak: { id: 'sk_dragon_guardbreak', name: '護衛毀滅', type: 'class_atk', mp: 0, cdSec: 3.5, range: 2.4, mult: 1.7, bonusDmg: 14, ele: 'fire', icon: '' },
+        sk_dragon_slaughter: { id: 'sk_dragon_slaughter', name: '屠宰者', type: 'class_atk', mp: 12, cdSec: 5.0, range: 2.4, mult: 2.25, hits: 3, bonusDmg: 20, interruptBoss: true, stunSec: 1.5, ele: 'fire', icon: '' },
+        sk_dragon_armor: { id: 'sk_dragon_armor', name: '龍之護鎧', type: 'self_buff', mp: 0, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '龍鎧', icon: '' },
+        sk_illu_confuse: { id: 'sk_illu_confuse', name: '混亂', type: 'magic_single', mp: 15, cdSec: 2.2, range: 5.5, ele: 'none', baseDice: [2, 11], dmgBase: 14, tier: 2, interruptBoss: true, stunSec: 1.5, icon: '' },
+        sk_illu_mirror: { id: 'sk_illu_mirror', name: '鏡像', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, acDelta: -5, fxId: 'fx_shield_buff', shortLabel: '鏡像', icon: '' },
+        sk_warrior_roar: { id: 'sk_warrior_roar', name: '咆哮', type: 'class_atk', mp: 8, cdSec: 5.0, range: 3.0, mult: 1.9, bonusDmg: 18, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '' },
+        sk_warrior_endurance: { id: 'sk_warrior_endurance', name: '體能強化', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '強化', icon: '' }
     });
 
     function makeSpeedItemDef(cls) {
         if (cls === 'elf') {
-            return { id: 'item_speed_pot', name: '綠水＋精靈餅乾', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.32, atkIntervalMult: 0.68, fxId: 'fx_haste', icon: '🍪' };
+            return { id: 'item_speed_pot', name: '綠水＋精靈餅乾', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.32, atkIntervalMult: 0.68, fxId: 'fx_haste', icon: '' };
         }
         if (cls === 'mage' || cls === 'illusion') {
-            return { id: 'item_speed_pot', name: '綠水＋慎重藥水', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.28, atkIntervalMult: 0.85, extraMpRegen: 4, fxId: 'fx_haste', icon: '🧪' };
+            return { id: 'item_speed_pot', name: '綠水＋慎重藥水', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.28, atkIntervalMult: 0.85, extraMpRegen: 4, fxId: 'fx_haste', icon: '' };
         }
         if (cls === 'dark') {
-            return { id: 'item_speed_pot', name: '綠水＋行走加速', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.34, atkIntervalMult: 0.72, fxId: 'fx_haste', icon: '💨' };
+            return { id: 'item_speed_pot', name: '綠水＋行走加速', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.34, atkIntervalMult: 0.72, fxId: 'fx_haste', icon: '' };
         }
-        return { id: 'item_speed_pot', name: '綠水＋勇水', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.32, atkIntervalMult: 0.68, fxId: 'fx_haste', icon: '⚗️' };
+        return { id: 'item_speed_pot', name: '綠水＋勇水', type: 'speed_potion', mp: 0, cdSec: 1.0, durSec: 30, speedMult: 1.32, atkIntervalMult: 0.68, fxId: 'fx_haste', icon: '' };
     }
 
     function buildHotbarForClass(cls, mastery) {
@@ -438,19 +438,21 @@
 
         // 隔離測試副本角色（v0.3 預設不直接寫入正式存檔，可從現有角色唯讀快照初始化數值）
         var baseP = config.playerStats || {};
+        var initMhp = Math.max(1, Math.floor(Number(baseP.mhp) || 260));
+        var initMmp = Math.max(0, Math.floor(Number(baseP.mmp) || 95));
         var player = {
             name: baseP.name || '亞丁王族',
             avatar: baseP.avatar || '王子',
             cls: baseP.cls || 'royal',
             mastery: baseP.mastery || '',
             lv: baseP.lv || 10,
-            exp: baseP.exp || 0,
+            exp: Math.max(0, Math.floor(Number(baseP.exp) || 0)),
             nextExp: nextLevelExp(baseP.lv || 10),
-            gold: baseP.gold != null ? baseP.gold : 1000,
-            hp: baseP.mhp || 260,
-            mhp: baseP.mhp || 260,
-            mp: baseP.mmp || 95,
-            mmp: baseP.mmp || 95,
+            gold: Math.max(0, Math.floor(Number(baseP.gold != null ? baseP.gold : 1000) || 0)),
+            hp: initMhp,
+            mhp: initMhp,
+            mp: initMmp,
+            mmp: initMmp,
             ac: baseP.ac != null ? baseP.ac : 4,
             dr: baseP.dr || 2,
             mr: baseP.mr || 10,
@@ -1075,8 +1077,8 @@
                 var isRanged = sp.attackKind === 'ranged' || sp.wpnKey === 'bow' || (sp.atkRange && sp.atkRange >= 3.5);
                 var isMage = sp.attackKind === 'mage' || sp.wpnKey === 'wand' || !!sp.canHeal;
                 var attackKind = sp.attackKind || (isMage ? 'mage' : (isRanged ? 'ranged' : 'melee'));
-                var mhp = Math.max(40, Number(sp.mhp) || 140);
-                var hp = sp.hp != null ? Math.max(0, Math.min(mhp, Number(sp.hp))) : (old ? Math.min(mhp, old.hp) : mhp);
+                var mhp = Math.max(40, Math.floor(Number(sp.mhp) || 140));
+                var hp = sp.hp != null ? Math.max(0, Math.min(mhp, Math.floor(Number(sp.hp) || 0))) : (old ? Math.min(mhp, Math.floor(old.hp)) : mhp);
                 var startU = (old && old.u != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.u : (sp.u != null ? sp.u : spot.u);
                 var startV = (old && old.v != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.v : (sp.v != null ? sp.v : spot.v);
                 var downed = (sp.downed != null ? !!sp.downed : (old ? old.state === COMPANION_STATES.DOWNED : hp <= 0));

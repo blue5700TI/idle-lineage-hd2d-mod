@@ -18,9 +18,11 @@
 
     function detectMobile() {
         try {
-            return (matchMedia && matchMedia('(pointer:coarse)').matches) ||
-                /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
-                (window.innerWidth || 9999) <= 820;
+            var w = window.innerWidth || 9999;
+            var isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+            // 寬螢幕桌面視窗（>=1024px 且非行動裝置 UA）強制判定為桌機，避免瀏覽器偶發 coarse-pointer 殘留 m-mobile
+            if (w >= 1024 && !isMobileUa) return false;
+            return (matchMedia && matchMedia('(pointer:coarse)').matches) || isMobileUa || w <= 820;
         } catch (e) { return false; }
     }
 
@@ -163,6 +165,14 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
     else run();
     window.addEventListener('resize', function () { syncMobileClass(); fitLoadStage(); });
+    window.addEventListener('pageshow', syncMobileClass);
+    try {
+        if (typeof matchMedia === 'function') {
+            var _mql820 = matchMedia('(max-width: 820px)');
+            if (_mql820 && typeof _mql820.addEventListener === 'function') _mql820.addEventListener('change', syncMobileClass);
+        }
+    } catch (eMql) {}
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncMobileClass);
 
     // ── 底部導覽列 + 浮動日誌（手機外殼）─────────────────────────
     // 上游手機把三欄（#col-left 狀態/隊伍/技能、#col-center 戰鬥/地圖/日誌、#col-right 背包分頁）直向堆疊。

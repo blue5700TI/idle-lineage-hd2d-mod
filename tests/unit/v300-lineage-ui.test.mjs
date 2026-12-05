@@ -163,3 +163,37 @@ test('v3.0: buildThemeCss clears modern overlays inside stone arches and skins #
     assert.ok(css.includes('#mod-load-trad-btn'), 'Must style right-panel traditional toggle button');
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 });
+
+test('v3.0-PhaseC: unified bone-silver tokens, 9-slice border-image with solid fallback, classic HP/MP palette & toggle restore', () => {
+    const css = LINEAGE_THEME.buildThemeCss();
+    for (const token of [
+        '--l1-slate-hi',
+        '--l1-slate-mid',
+        '--l1-slate-lo',
+        '--l1-silver-hi',
+        '--l1-silver-mid',
+        '--l1-parchment',
+        '--l1-frame-9slice',
+        '--l1-scroll-spear',
+        '--l1-close-ear-bg'
+    ]) {
+        assert.ok(css.includes(token), `Missing unified bone-silver token ${token}`);
+    }
+    // 驗證 9-slice border-image 皆具備實色 border 安全回退與防舊快取版本號
+    assert.ok(css.includes('border: 5px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
+    assert.ok(css.includes('border: 6px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
+    // 驗證放置端血魔條統一採原廠深棗紅／復古灰紫藍漸層
+    assert.ok(css.includes('#a81e1a 0%, #72110f 55%, #3d0807 100%'));
+    assert.ok(css.includes('#585c87 0%, #393c62 55%, #20223d 100%'));
+    // 驗證 removeTheme 可完整還原（不殘留 class 與 style 標籤）
+    const removedIds = [];
+    const clsSet = new Set(['l1-theme']);
+    const fakeStyle = { id: LINEAGE_THEME.STYLE_ID, parentNode: { removeChild: (n) => removedIds.push(n.id) } };
+    const fakeDoc = {
+        documentElement: { classList: { remove: (c) => clsSet.delete(c) } },
+        getElementById: (id) => (id === LINEAGE_THEME.STYLE_ID ? fakeStyle : null)
+    };
+    assert.equal(LINEAGE_THEME.removeTheme(fakeDoc), true);
+    assert.equal(clsSet.has('l1-theme'), false);
+    assert.deepEqual(removedIds, [LINEAGE_THEME.STYLE_ID]);
+});

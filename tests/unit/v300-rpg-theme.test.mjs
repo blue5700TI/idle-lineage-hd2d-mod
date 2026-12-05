@@ -59,7 +59,8 @@ test('v3.0-Phase3: Phase 3 RPG rules stay scoped under html.l1-theme and never f
 
 test('v3.0-Phase3: rpg-scene.js responsive rules and v2.4.1 badge compatibility remain intact', () => {
     const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
-    assert.ok(sceneSrc.includes('@media (max-width:1099px)'));
+    assert.ok(sceneSrc.includes('@media (min-width:1320px)'));
+    assert.ok(sceneSrc.includes('@media (max-width:1199px)'));
     assert.ok(sceneSrc.includes('@media (max-width:768px)'));
     assert.ok(sceneSrc.includes('#mod-rpg-hud[data-mobile-open="1"]'));
     assert.ok(sceneSrc.includes('RPG v2.4.1 HD-2D'));
@@ -111,7 +112,249 @@ test('v3.0: boss halls align spawn/boss coordinates to arena altars with 1.25x c
     assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_stat_medallions.png')), true);
     assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_menu_icons.png')), true);
     assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_buff_icons.png')), true);
+    assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_window_frame_9slice.png')), true);
+    assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_scroll_spear.png')), true);
 
     const swSrc = readFileSync(join(ROOT, 'sw.js'), 'utf8');
     assert.ok(swSrc.includes('/\\/rpg\\/ui\\/[a-z0-9_-]+\\.(?:png|webp|jpg)$/'));
+});
+
+test('v3.0-PhaseA~D: authentic Sprite.pak 1998 UI assets, 9-slice frame, spear scrollbar, classic tooltip, 2x4 F1-F3 hotbar, parchment map, exit menu & zero cool-blue residue', () => {
+    // 驗證全套從原廠 Sprite.pak 無損解碼之 31 張 1998 真品 PNG 皆存在且為有效 PNG 標頭
+    const authenticUiFiles = [
+        'rpg/ui/l1_dragon_bar_frame.png',
+        'rpg/ui/l1_hp_bar.png',
+        'rpg/ui/l1_mp_bar.png',
+        'rpg/ui/l1_exp_bar.png',
+        'rpg/ui/l1_dock_left.png',
+        'rpg/ui/l1_dock_right_grid.png',
+        'rpg/ui/l1_slate_tile.png',
+        'rpg/ui/l1_chat_slate_tile.png',
+        'rpg/ui/l1_window_frame_9slice.png',
+        'rpg/ui/l1_window_frame_thin_9slice.png',
+        'rpg/ui/l1_close_ear.png',
+        'rpg/ui/l1_scroll_spear.png',
+        'rpg/ui/l1_scroll_spear_gold.png',
+        'rpg/ui/l1_stat_medallions.png',
+        'rpg/ui/l1_menu_icons.png',
+        'rpg/ui/l1_buff_icons.png',
+        'rpg/ui/l1_ime_zh.png',
+        'rpg/ui/l1_day_night.png',
+        'rpg/ui/l1_lawful_badge.png',
+        'rpg/ui/l1_parchment_bg.png',
+        'rpg/ui/l1_btn_restart.png',
+        'rpg/ui/l1_btn_quit.png',
+        'rpg/ui/l1_btn_cancel.png',
+        'rpg/ui/l1_chat_up.png',
+        'rpg/ui/l1_icon_autocombat.png',
+        'rpg/ui/l1_btn_9slice.png',
+        'rpg/ui/l1_btn_active_9slice.png',
+        'rpg/ui/l1_bag_cell.png',
+        'rpg/ui/l1_bag_shell.png',
+        'rpg/ui/l1_zone_safety.png',
+        'rpg/ui/l1_zone_combat.png'
+    ];
+    for (const rel of authenticUiFiles) {
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing authentic Sprite.pak UI asset: ${rel}`);
+        const buf = readFileSync(join(ROOT, rel));
+        assert.ok(buf.length > 128, `${rel} should be non-empty PNG`);
+        assert.equal(buf.subarray(0, 4).toString('hex'), '89504e47', `${rel} must have valid PNG magic bytes`);
+    }
+    // 驗證俐方體 11 號點陣字型與 OFL 授權檔存在且 wOF2 標頭有效
+    assert.equal(existsSync(join(ROOT, 'rpg/ui/fonts/Cubic_11.woff2')), true, 'Missing Cubic_11.woff2');
+    assert.equal(existsSync(join(ROOT, 'rpg/ui/fonts/OFL.txt')), true, 'Missing OFL.txt');
+    const woffBuf = readFileSync(join(ROOT, 'rpg/ui/fonts/Cubic_11.woff2'));
+    assert.equal(woffBuf.subarray(0, 4).toString('ascii'), 'wOF2', 'Cubic_11.woff2 must have valid wOF2 magic bytes');
+
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    // 原廠 Sprite.pak 真品資產掛載檢查（雙龍角血魔管、古銅編織 2x4 盤、斑駁石板、羊皮捲軸、星空條、Close 耳翼、石雕結束鈕與點陣字型）
+    for (const ref of [
+        'rpg/ui/l1_window_frame_9slice.png',
+        'rpg/ui/l1_window_frame_thin_9slice.png',
+        'rpg/ui/l1_scroll_spear.png',
+        'rpg/ui/l1_hp_bar.png',
+        'rpg/ui/l1_mp_bar.png',
+        'rpg/ui/l1_exp_bar.png',
+        'rpg/ui/l1_slate_tile.png',
+        'rpg/ui/l1_chat_slate_tile.png',
+        'rpg/ui/l1_dock_right_grid.png',
+        'rpg/ui/l1_day_night.png',
+        'rpg/ui/l1_lawful_badge.png',
+        'rpg/ui/l1_ime_zh.png',
+        'rpg/ui/l1_close_ear.png',
+        'rpg/ui/l1_parchment_bg.png',
+        'rpg/ui/l1_zone_safety.png',
+        'rpg/ui/l1_zone_combat.png',
+        'rpg/ui/l1_btn_restart.png',
+        'rpg/ui/l1_btn_quit.png',
+        'rpg/ui/l1_btn_cancel.png',
+        'rpg/ui/l1_icon_autocombat.png',
+        'rpg/ui/l1_btn_9slice.png',
+        'rpg/ui/l1_btn_active_9slice.png',
+        'rpg/ui/l1_bag_cell.png',
+        'rpg/ui/l1_bag_shell.png',
+        'rpg/ui/fonts/Cubic_11.woff2'
+    ]) {
+        assert.ok(sceneSrc.includes(ref), `rpg-scene.js must reference authentic asset: ${ref}`);
+    }
+    // 快捷列全面使用原廠圖示，不可殘留 AI 高清圖示或自製 SVG 自動戰鬥圖示
+    assert.equal(sceneSrc.includes('rpg/hd/icons/'), false, 'Must not reference AI HD hotbar icons');
+    assert.equal(sceneSrc.includes('AUTO_COMBAT_ICON_SVG'), false, 'Must not reference custom SVG auto-combat icon');
+    // 2D 討伐殿堂核心三檔零 Emoji
+    for (const rel of ['rpg/rpg-scene.js', 'rpg/rpg-combat.js', 'rpg/rpg-boss-hall.js']) {
+        const s = readFileSync(join(ROOT, rel), 'utf8');
+        assert.equal(/\p{Extended_Pictographic}/u.test(s), false, `${rel} must contain zero emoji`);
+    }
+    // sw.js 必須納管字型與 dev-console 預設隱藏（不再以 port === '8766' 強制掛出）
+    const swSrc = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+    assert.ok(swSrc.includes('/\\/rpg\\/ui\\/fonts\\/[A-Za-z0-9_-]+\\.woff2$/'), 'sw.js must cache rpg/ui/fonts/*.woff2');
+    const devSrc = readFileSync(join(ROOT, 'rpg/dev-console.js'), 'utf8');
+    assert.equal(devSrc.includes("port === '8766'"), false, 'dev-console must not force display by port === 8766');
+    assert.equal(/\p{Extended_Pictographic}/u.test(devSrc), false, 'dev-console must contain zero emoji');
+    assert.ok(sceneSrc.includes('id="rpg-chat-spear"'));
+    // 原廠黑底細白框懸停提示氣泡
+    assert.ok(sceneSrc.includes('id="rpg-l1-tooltip"'));
+    assert.ok(sceneSrc.includes('showClassicTooltipFor'));
+    // 原廠 2x4（F5~F12）與 F1/F2/F3 三頁快捷列實裝
+    assert.ok(sceneSrc.includes('grid-template-columns:repeat(4,1fr)'));
+    assert.ok(sceneSrc.includes("var FKEY_LABELS = ['F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']"));
+    assert.ok(sceneSrc.includes('function switchHotbarPage'));
+    assert.ok(sceneSrc.includes('function triggerHotbarFKey'));
+    // 原廠 3 項結束選單
+    assert.ok(sceneSrc.includes('id="rpg-exit-modal"'));
+    assert.ok(sceneSrc.includes('id="rpg-exit-retry"'));
+    assert.ok(sceneSrc.includes('id="rpg-exit-idle"'));
+    assert.ok(sceneSrc.includes('id="rpg-exit-cancel"'));
+    // 羊皮紙戰術地圖雙態切換
+    assert.ok(sceneSrc.includes('id="rpg-mm-mode"'));
+    assert.ok(sceneSrc.includes('is-parchment'));
+    assert.ok(sceneSrc.includes('function setMinimapMode'));
+    // 戰場正義藍白名與雙行復古傳點名牌
+    assert.ok(sceneSrc.includes("color: '#c2e3ff'"));
+    assert.ok(sceneSrc.includes('說話之島傳送陣\\n【返回村外】'));
+    assert.ok(sceneSrc.includes('說話之島安全區\\n【祝福傳送陣】'));
+    // 黑長者開局零位移靜態構圖權重
+    assert.ok(sceneSrc.includes("mapData.bossId === 'blackelder'"));
+    assert.ok(sceneSrc.includes('mapData.altarCenter.u'));
+
+    // 確認主題 CSS 套用原廠石板與金屬管、無現代冷藍灰背景色殘留且無 display !important
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false);
+    assert.equal(/:\s*#(?:292f39|555d6a)\b/i.test(css), false, 'Must not output modern cool blue-grey #292f39/#555d6a');
+    assert.ok(css.includes('#rpg-l1-tooltip'));
+    assert.ok(css.includes('#rpg-exit-card'));
+    assert.ok(css.includes('#rpg-minimap-box.is-parchment'));
+    assert.ok(css.includes('rpg/ui/l1_window_frame_9slice_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_slate_tile.png'));
+    assert.ok(css.includes('rpg/ui/l1_chat_slate_tile.png'));
+    assert.ok(css.includes('rpg/ui/l1_hp_bar.png'));
+    assert.ok(css.includes('rpg/ui/l1_mp_bar.png'));
+    assert.ok(css.includes('rpg/ui/l1_dock_right_grid_hd.png'));
+    assert.ok(css.includes('Cubic_11.woff2'));
+    assert.ok(css.includes('rpg/ui/l1_btn_9slice.png'));
+    assert.ok(css.includes('rpg/ui/l1_btn_active_9slice.png'));
+    assert.ok(css.includes('rpg/ui/l1_bag_shell_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_bag_cell_hd.png'));
+});
+
+test('v3.0-Phase1-fix: 2x lossless dragon bar 768x88, pixelated order without drop-shadow blur & integer HP/MP', () => {
+    const dragonPng = readFileSync(join(ROOT, 'rpg/ui/l1_dragon_bar_frame.png'));
+    assert.equal(dragonPng.readUInt32BE(16), 768, 'l1_dragon_bar_frame.png width must be lossless 2x 768');
+    assert.equal(dragonPng.readUInt32BE(20), 88, 'l1_dragon_bar_frame.png height must be lossless 2x 88');
+
+    assert.equal(existsSync(join(ROOT, 'rpg/ui/l1_dragon_bar_hd.png')), true, 'l1_dragon_bar_hd.png must exist');
+    const dragonHdPng = readFileSync(join(ROOT, 'rpg/ui/l1_dragon_bar_hd.png'));
+    assert.equal(dragonHdPng.subarray(0, 4).toString('hex'), '89504e47', 'l1_dragon_bar_hd.png must have valid PNG header');
+    assert.equal(dragonHdPng.readUInt32BE(16), 1536, 'l1_dragon_bar_hd.png width must be 1536 (2x Retina)');
+    assert.equal(dragonHdPng.readUInt32BE(20), 176, 'l1_dragon_bar_hd.png height must be 176 (2x Retina)');
+
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    assert.ok(sceneSrc.includes('rpg/ui/l1_dragon_bar_hd.png'), 'rpg-scene.js must reference l1_dragon_bar_hd.png');
+    assert.ok(
+        sceneSrc.includes('image-rendering:crisp-edges;image-rendering:pixelated;'),
+        'image-rendering must declare crisp-edges before pixelated so Chromium applies pixelated'
+    );
+    const dragonRuleMatch = sceneSrc.match(/#rpg-dragon-bar-img\{[^}]+\}/);
+    assert.ok(dragonRuleMatch, '#rpg-dragon-bar-img CSS rule must exist');
+    assert.ok(dragonRuleMatch[0].includes('image-rendering:auto'), '#rpg-dragon-bar-img must use image-rendering:auto for smooth 2x HD downsampling');
+    assert.equal(dragonRuleMatch[0].includes('drop-shadow'), false, '#rpg-dragon-bar-img must not use drop-shadow blur filter');
+    assert.equal(sceneSrc.includes('#rpg-vitals-bar.is-berserk #rpg-dragon-bar-img'), false, 'is-berserk must not apply drop-shadow blur filter to dragon image');
+
+    assert.ok(sceneSrc.includes("hpTxtEl.textContent = 'HP: ' + Math.floor(p.hp) + ' / ' + Math.floor(p.mhp);"));
+    assert.ok(sceneSrc.includes("mpTxtEl.textContent = 'MP: ' + Math.floor(p.mp) + ' / ' + Math.floor(p.mmp);"));
+
+    const ISO = require('../../rpg/iso-math.js');
+    const MAPS = require('../../rpg/map-prototype.js');
+    const COMBAT = require('../../rpg/rpg-combat.js');
+    const map = MAPS.createBossHallArena('blackelder', 20261205);
+    const engine = COMBAT.createCombatEngine({
+        map,
+        iso: ISO,
+        seed: 123456,
+        playerStats: { lv: 84, mhp: 1963.375, mmp: 306.625, exp: 1234.8, gold: 9876.5 }
+    });
+    engine.setCompanions([{ uid: 'c1', name: '血盟騎士', mhp: 1520.875, hp: 1410.625 }]);
+    assert.equal(engine.player.hp, 1963);
+    assert.equal(engine.player.mhp, 1963);
+    assert.equal(engine.player.mp, 306);
+    assert.equal(engine.player.mmp, 306);
+    assert.equal(engine.state.companions[0].mhp, 1520);
+    assert.equal(engine.state.companions[0].hp, 1410);
+});
+
+test('v3.0-Tier1-HD: all 14 HD UI PNGs match exact dimensions, 9-slice 64/20 cuts & auto smoothing across scene/theme/shell', () => {
+    const hdSpecs = [
+        ['rpg/ui/l1_dragon_bar_hd.png', 1536, 176],
+        ['rpg/ui/l1_dock_right_grid_hd.png', 580, 320],
+        ['rpg/ui/l1_stat_medallions_hd.png', 768, 512],
+        ['rpg/ui/l1_menu_icons_hd.png', 950, 420],
+        ['rpg/ui/l1_buff_icons_hd.png', 512, 512],
+        ['rpg/ui/l1_window_frame_9slice_hd.png', 512, 512],
+        ['rpg/ui/l1_window_frame_thin_9slice_hd.png', 256, 256],
+        ['rpg/ui/l1_close_ear_hd.png', 136, 116],
+        ['rpg/ui/l1_scroll_spear_hd.png', 56, 344],
+        ['rpg/ui/l1_scroll_spear_gold_hd.png', 68, 592],
+        ['rpg/ui/l1_day_night_hd.png', 444, 68],
+        ['rpg/ui/l1_parchment_bg_hd.png', 476, 686],
+        ['rpg/ui/l1_bag_cell_hd.png', 68, 68],
+        ['rpg/ui/l1_bag_shell_hd.png', 386, 564]
+    ];
+    for (const [rel, ew, eh] of hdSpecs) {
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing HD asset: ${rel}`);
+        const buf = readFileSync(join(ROOT, rel));
+        assert.equal(buf.subarray(0, 4).toString('hex'), '89504e47', `${rel} invalid PNG header`);
+        assert.equal(buf.readUInt32BE(16), ew, `${rel} expected width ${ew}`);
+        assert.equal(buf.readUInt32BE(20), eh, `${rel} expected height ${eh}`);
+    }
+
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    for (const ref of [
+        'rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2',
+        'rpg/ui/l1_stat_medallions_hd.png?v=l1hd2',
+        'rpg/ui/l1_menu_icons_hd.png?v=l1hd2',
+        'rpg/ui/l1_buff_icons_hd.png?v=l1hd2',
+        'rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2',
+        'rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2',
+        'rpg/ui/l1_close_ear_hd.png?v=l1hd2',
+        'rpg/ui/l1_scroll_spear_hd.png?v=l1hd2',
+        'rpg/ui/l1_day_night_hd.png?v=l1hd2',
+        'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2'
+    ]) {
+        assert.ok(sceneSrc.includes(ref), `rpg-scene.js must mount ${ref}`);
+    }
+    assert.ok(sceneSrc.includes('l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
+    assert.ok(sceneSrc.includes('l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 /'));
+
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.ok(css.includes('l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
+    assert.ok(css.includes('l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 /'));
+    assert.ok(css.includes('l1_bag_shell_hd.png?v=l1hd2'));
+    assert.ok(css.includes('l1_bag_cell_hd.png?v=l1hd2'));
+    assert.ok(css.includes('l1_menu_icons_hd.png?v=l1hd2'));
+    assert.ok(css.includes('l1_dock_right_grid_hd.png?v=l1hd2'));
+    assert.ok(css.includes('l1_close_ear_hd.png?v=l1hd2'));
+    assert.ok(css.includes('l1_scroll_spear_hd.png?v=l1hd2'));
+
+    const shellSrc = readFileSync(join(ROOT, 'mod/mod-shell-integrate.js'), 'utf8');
+    assert.ok(shellSrc.includes('rpg/ui/l1_menu_icons_hd.png?v=l1hd2'));
 });

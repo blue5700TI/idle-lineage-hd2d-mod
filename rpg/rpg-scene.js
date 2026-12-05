@@ -124,6 +124,33 @@
             });
         }
         var hdAssets = [
+            'rpg/ui/l1_dragon_bar_frame.png?v=l1pak1998b',
+            'rpg/ui/l1_dragon_bar_hd.png?v=l1hd1',
+            'rpg/ui/l1_hp_bar.png?v=l1pak1998',
+            'rpg/ui/l1_mp_bar.png?v=l1pak1998',
+            'rpg/ui/l1_exp_bar.png?v=l1pak1998',
+            'rpg/ui/l1_dock_left.png?v=l1pak1998',
+            'rpg/ui/l1_dock_right_grid.png?v=l1pak1998',
+            'rpg/ui/l1_slate_tile.png?v=l1pak1998',
+            'rpg/ui/l1_chat_slate_tile.png?v=l1pak1998',
+            'rpg/ui/l1_window_frame_9slice.png?v=l1pak1998',
+            'rpg/ui/l1_window_frame_thin_9slice.png?v=l1pak1998',
+            'rpg/ui/l1_close_ear.png?v=l1pak1998',
+            'rpg/ui/l1_scroll_spear.png?v=l1pak1998',
+            'rpg/ui/l1_scroll_spear_gold.png?v=l1pak1998',
+            'rpg/ui/l1_stat_medallions.png?v=l1pak1998',
+            'rpg/ui/l1_menu_icons.png?v=l1pak1998',
+            'rpg/ui/l1_buff_icons.png?v=l1pak1998',
+            'rpg/ui/l1_ime_zh.png?v=l1pak1998',
+            'rpg/ui/l1_day_night.png?v=l1pak1998',
+            'rpg/ui/l1_lawful_badge.png?v=l1pak1998',
+            'rpg/ui/l1_parchment_bg.png?v=l1pak1998',
+            'rpg/ui/l1_btn_restart.png?v=l1pak1998',
+            'rpg/ui/l1_btn_quit.png?v=l1pak1998',
+            'rpg/ui/l1_btn_cancel.png?v=l1pak1998',
+            'rpg/ui/l1_chat_up.png?v=l1pak1998',
+            'rpg/ui/l1_zone_safety.png?v=l1pak1998',
+            'rpg/ui/l1_zone_combat.png?v=l1pak1998',
             'rpg/hd/tiles/grass_hd.webp',
             'rpg/hd/tiles/cobble_hd.webp',
             'rpg/hd/tiles/water_hd.webp',
@@ -132,14 +159,25 @@
             'rpg/hd/tiles/stone_wall_hd.webp',
             'rpg/hd/tiles/dungeon_floor_hd.webp',
             'rpg/hd/tiles/dungeon_pillar_hd.webp',
-            'rpg/hd/icons/act_attack_hd.webp',
-            'rpg/hd/icons/act_auto_hd.webp',
-            'rpg/hd/icons/item_home_scroll_hd.webp',
-            'rpg/hd/icons/item_red_pot_hd.webp',
-            'rpg/hd/icons/sk_fireball_hd.webp',
-            'rpg/hd/icons/sk_heal1_hd.webp',
-            'rpg/hd/icons/sk_lightarrow_hd.webp',
-            'rpg/hd/icons/sk_royal_precise_hd.webp'
+            'rpg/ui/l1_icon_autocombat.png?v=l1pak1998',
+            'rpg/ui/l1_btn_9slice.png?v=l1pak1998',
+            'rpg/ui/l1_btn_active_9slice.png?v=l1pak1998',
+            'rpg/ui/l1_bag_cell.png?v=l1pak1998',
+            'rpg/ui/l1_bag_shell.png?v=l1pak1998',
+            'rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2',
+            'rpg/ui/l1_stat_medallions_hd.png?v=l1hd2',
+            'rpg/ui/l1_menu_icons_hd.png?v=l1hd2',
+            'rpg/ui/l1_buff_icons_hd.png?v=l1hd2',
+            'rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2',
+            'rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2',
+            'rpg/ui/l1_close_ear_hd.png?v=l1hd2',
+            'rpg/ui/l1_scroll_spear_hd.png?v=l1hd2',
+            'rpg/ui/l1_scroll_spear_gold_hd.png?v=l1hd2',
+            'rpg/ui/l1_day_night_hd.png?v=l1hd2',
+            'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2',
+            'rpg/ui/l1_bag_cell_hd.png?v=l1hd2',
+            'rpg/ui/l1_bag_shell_hd.png?v=l1hd2',
+            'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
         for (var hi = 0; hi < hdAssets.length; hi++) urls.push(hdAssets[hi]);
         return urls;
@@ -209,11 +247,11 @@
                     mastery: player.mastery || '',
                     wpnKey: wpnKey,
                     morph: morphName,
-                    lv: Math.max(1, player.lv || 10),
-                    exp: player.exp || 0,
-                    gold: player.gold != null ? player.gold : 1000,
-                    mhp: Math.max(180, player.mhp || 260),
-                    mmp: Math.max(80, player.mmp || 95),
+                    lv: Math.max(1, Math.floor(Number(player.lv) || 10)),
+                    exp: Math.max(0, Math.floor(Number(player.exp) || 0)),
+                    gold: Math.max(0, Math.floor(Number(player.gold != null ? player.gold : 1000) || 0)),
+                    mhp: Math.max(180, Math.floor(Number(player.mhp) || 260)),
+                    mmp: Math.max(80, Math.floor(Number(player.mmp) || 95)),
                     ac: d.ac != null ? d.ac : 4,
                     dr: d.dr || 2,
                     mr: d.mr || 10,
@@ -241,16 +279,16 @@
     // 沙盒離線試玩快速編隊預設（無存檔隊伍時預設為 royal_duo，依角色等級等比強化）
     var COMPANION_PRESET_ORDER = ['royal_duo', 'royal_squad', 'summon_pack', 'solo'];
     var COMPANION_PRESET_LABELS = {
-        live_party: '🔗 正式存檔隊伍',
-        royal_duo: '👥 隊伍：血盟騎士+杜賓狗',
-        royal_squad: '👑 隊伍：血盟滿編小隊(4)',
-        summon_pack: '🐻 隊伍：魔熊召喚隊(3)',
-        solo: '🧍 隊伍：單人獨行'
+        live_party: '正式存檔隊伍',
+        royal_duo: '隊伍：血盟騎士+杜賓狗',
+        royal_squad: '隊伍：血盟滿編小隊(4)',
+        summon_pack: '隊伍：魔熊召喚隊(3)',
+        solo: '隊伍：單人獨行'
     };
     var TACTIC_MODE_LABELS = {
-        assist: '⚔️ 圍攻',
-        guard: '🛡️ 護衛',
-        hold: '⏸️ 待命'
+        assist: '圍攻',
+        guard: '護衛',
+        hold: '待命'
     };
 
     function buildPresetCompanions(presetId, baseLv) {
@@ -324,9 +362,9 @@
                         formType: 'class',
                         wpnKey: wpnKey,
                         attackKind: isMage ? 'mage' : ((isElf || wpnKey === 'bow') ? 'ranged' : 'melee'),
-                        lv: Math.max(1, a.lv || 10),
-                        hp: Math.max(1, a.curHp != null ? a.curHp : (a.mhp || 180)),
-                        mhp: Math.max(80, a.mhp || 180),
+                        lv: Math.max(1, Math.floor(Number(a.lv) || 10)),
+                        hp: Math.max(1, Math.floor(Number(a.curHp != null ? a.curHp : (a.mhp || 180)) || 180)),
+                        mhp: Math.max(80, Math.floor(Number(a.mhp) || 180)),
                         ac: ad.ac != null ? ad.ac : (isMage ? 6 : 3),
                         dr: ad.dr != null ? ad.dr : 2,
                         mr: ad.mr != null ? ad.mr : 10,
@@ -354,9 +392,9 @@
                         form: pForm,
                         formType: 'anim',
                         attackKind: 'melee',
-                        lv: Math.max(1, pt.lv || 8),
-                        hp: Math.max(1, pt.hp != null ? pt.hp : (pt.mhp || 160)),
-                        mhp: Math.max(60, pt.mhp || 160),
+                        lv: Math.max(1, Math.floor(Number(pt.lv) || 8)),
+                        hp: Math.max(1, Math.floor(Number(pt.hp != null ? pt.hp : (pt.mhp || 160)) || 160)),
+                        mhp: Math.max(60, Math.floor(Number(pt.mhp) || 160)),
                         ac: pt.ac != null ? pt.ac : 4,
                         dr: pt.dr != null ? pt.dr : 2,
                         meleeHit: 11,
@@ -382,9 +420,9 @@
                         form: sForm,
                         formType: 'anim',
                         attackKind: 'melee',
-                        lv: Math.max(1, sm.lv || 15),
-                        hp: Math.max(1, sm.hp != null ? sm.hp : (sm.mhp || 260)),
-                        mhp: Math.max(100, sm.mhp || 260),
+                        lv: Math.max(1, Math.floor(Number(sm.lv) || 15)),
+                        hp: Math.max(1, Math.floor(Number(sm.hp != null ? sm.hp : (sm.mhp || 260)) || 260)),
+                        mhp: Math.max(100, Math.floor(Number(sm.mhp) || 260)),
                         ac: 2,
                         dr: 4,
                         meleeHit: 14,
@@ -402,20 +440,9 @@
 
     var QUALITY_ORDER = ['hd2d', 'classic', 'powersave'];
     var QUALITY_LABELS = {
-        hd2d: '✨ 畫質：HD-2D 原味',
-        classic: '🕹️ 畫質：純經典',
-        powersave: '🔋 畫質：省電'
-    };
-
-    var HD_HOTBAR_ICON_IDS = {
-        act_attack: true,
-        act_auto: true,
-        item_home_scroll: true,
-        item_red_pot: true,
-        sk_fireball: true,
-        sk_heal1: true,
-        sk_lightarrow: true,
-        sk_royal_precise: true
+        hd2d: '畫質：HD-2D 原味',
+        classic: '畫質：純經典',
+        powersave: '畫質：省電'
     };
 
     var CLASSIC_HOTBAR_ICONS = {
@@ -449,23 +476,8 @@
         item_red_pot: 'assets/icons/items/紅色藥水.png',
         item_home_scroll: 'assets/icons/items/瞬間移動卷軸.png',
         item_speed_pot: 'assets/icons/items/自我加速藥水.png',
-        act_auto: 'assets/icons/items/自我加速藥水.png'
+        act_auto: 'rpg/ui/l1_icon_autocombat.png?v=l1pak1998'
     };
-
-    // 專屬「自動戰鬥」高解析 SVG 徽章（雙劍交錯＋翡翠循環箭頭，取代原本誤用的綠水瓶）
-    var AUTO_COMBAT_ICON_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-        + '<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#d97706"/></linearGradient>'
-        + '<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#16a34a"/></linearGradient></defs>'
-        + '<path d="M16 14 A22 22 0 0 1 50 18" fill="none" stroke="url(#g2)" stroke-width="5" stroke-linecap="round"/>'
-        + '<polygon points="52,11 54,22 43,20" fill="#4ade80"/>'
-        + '<path d="M48 50 A22 22 0 0 1 14 46" fill="none" stroke="url(#g2)" stroke-width="5" stroke-linecap="round"/>'
-        + '<polygon points="12,53 10,42 21,44" fill="#4ade80"/>'
-        + '<path d="M21 43 L42 22 M37 22 L42 22 L42 27" stroke="url(#g1)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
-        + '<path d="M43 43 L22 22 M27 22 L22 22 L22 27" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
-        + '<path d="M19 39 L25 45 M45 39 L39 45" stroke="#b45309" stroke-width="3.5" stroke-linecap="round"/>'
-        + '</svg>'
-    );
 
     // 天堂風 SVG 自訂游標（攻擊寶劍 / 移動指標 / 傳送星芒）
     var CURSOR_SWORD_ATTACK = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -495,6 +507,25 @@
     ) + '") 14 14, pointer';
 
     // 爽快流暢的角色移動速度（格/秒），搭配與真實移速同步之踏實步頻（約 12.8~14.7 FPS，杜絕腳底打滑）
+    // 原廠點陣字感：俐方體 11 號（Cubic 11，OFL），缺字或未載入時回退微軟正黑體
+    var L1_PIXEL_FONT_URL = 'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500';
+    var L1_PIXEL_FONT_STACK = '"L1Pixel", "Microsoft JhengHei", serif';
+    var l1FontPromise = null;
+    function ensureL1PixelFont() {
+        if (l1FontPromise) return l1FontPromise;
+        if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') {
+            l1FontPromise = Promise.resolve(false);
+            return l1FontPromise;
+        }
+        var loadP = document.fonts.load('12px "L1Pixel"', '天堂Lv').then(function (list) {
+            return !!(list && list.length);
+        }).catch(function () { return false; });
+        // 最多等 1.5 秒，慢網路不擋開場（未載入則暫用回退字型）
+        var timeoutP = new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 1500); });
+        l1FontPromise = Promise.race([loadP, timeoutP]);
+        return l1FontPromise;
+    }
+
     var BASE_WALK_SPEED = 4.0;
     var MORPH_WALK_SPEED = 4.6;
     var PLAYER_WALK_FRAMES_PER_TILE = 3.2;
@@ -726,93 +757,111 @@
         canvasWrap.style.cssText = 'position:absolute;inset:0;';
         host.appendChild(canvasWrap);
 
-        // 正統 1998–2026《天堂：經典版》原廠級冷銀雙龍角橫樑（959x142 黃金 7:1 比例透明 PNG，含左右鏤空血魔槽）
-        var DRAGON_BAR_FRAME_HTML = '<img id="rpg-dragon-bar-img" src="rpg/ui/l1_dragon_bar_frame.png" alt="" draggable="false">';
+        // 高清 1536x176 忠實還原官方《天堂：經典版》雙龍角血魔橫樑（2x Retina，去背雙槽並保留垂墜金色龍鬚）
+        var DRAGON_BAR_FRAME_HTML = '<img id="rpg-dragon-bar-img" src="rpg/ui/l1_dragon_bar_hd.png?v=l1hd1" alt="" draggable="false">';
 
         var hudLayer = document.createElement('div');
         hudLayer.id = 'mod-rpg-hud';
         hudLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:10;';
         hudLayer.innerHTML = [
             '<style id="mod-rpg-responsive-style">',
+            '  @font-face{font-family:"L1Pixel";src:url("' + L1_PIXEL_FONT_URL + '") format("woff2");font-display:swap;}',
+            '  #mod-rpg-hud{font-family:' + L1_PIXEL_FONT_STACK.replace(/"/g, "'") + ';}',
+            '  #mod-rpg-hud button,#mod-rpg-hud input{font-family:inherit;}',
+            '  #mod-rpg-hud,#mod-rpg-hud *{font-synthesis:none;-webkit-font-smoothing:none;}',
             '  #rpg-boss-bar-wrap{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:340px;z-index:20;}',
             '  #rpg-mobile-drawer-btn{display:none;}',
             '  #rpg-top-tools::-webkit-scrollbar{display:none;}',
-            /* === 1:1 復刻原廠《天堂：經典版》中性深暖炭岩灰 × 象牙古銀骨框 × 暖羊皮金磚底座 === */
-            '  #rpg-classic-dock{position:absolute;left:0;right:0;bottom:0;z-index:16;pointer-events:none;display:grid;grid-template-columns:296px minmax(460px,1fr) 376px;align-items:end;background:transparent;padding:0;gap:0;box-sizing:border-box;}',
+            /* === 100% 原廠 1998《天堂 1》Sprite.pak (406/431/562/766/468/460/392-405/670) 原像素一體式控制座 === */
+            '  #rpg-classic-dock{position:absolute;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:100%;max-width:1280px;z-index:16;pointer-events:none;display:grid;grid-template-columns:228px 768px 284px;align-items:end;background:transparent;padding:0;gap:0;box-sizing:border-box;}',
             '  #rpg-dock-left,#rpg-dock-center,#rpg-dock-right{pointer-events:auto;position:relative;min-width:0;box-sizing:border-box;}',
+            '  #rpg-classic-dock img,.rpg-l1-med,.rpg-l1-buff-ico,.rpg-l1-sc-thumb,.rpg-l1-ime-tag,.rpg-l1-day-bar,.rpg-l1-lawful-img,.rpg-l1-chat-up,#rpg-zone-flag,#rpg-top-tools button.l1-ico-btn,#rpg-hotbar,#rpg-bar-hp,#rpg-bar-mp,#rpg-bar-exp{image-rendering:crisp-edges;image-rendering:pixelated;}',
 
-            /* 左側：無框浮動地圖名 + 深黑鐵緊密圓徽狀態座（象牙白骨古銀滾邊，零藍調） */
+            /* 左側：無框浮動地圖名 + 原廠 406.img 細金槽狀態座（原廠斑駁暗石板＋766.img 編織古銅金絲邊＋709.img 星空月徽條） */
             '  #rpg-dock-left{display:flex;flex-direction:column;justify-content:flex-end;}',
-            '  #rpg-loc-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 10px 3px 8px;background:linear-gradient(90deg,rgba(8,8,8,0.82) 0%,rgba(8,8,8,0.45) 75%,transparent 100%);pointer-events:none;}',
-            '  #rpg-map-title{font-size:13.5px;font-weight:700;color:#efeae0;letter-spacing:0.3px;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '  #rpg-loc-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 10px 3px 8px;background:linear-gradient(90deg,rgba(8,8,8,0.84) 0%,rgba(8,8,8,0.45) 75%,transparent 100%);pointer-events:none;}',
+            '  #rpg-map-title{font-size:12px;font-weight:700;color:#efeae0;letter-spacing:0.3px;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
             '  #rpg-badge-mode{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;}',
-            '  #rpg-status-card{position:relative;height:216px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:7px 8px 8px 8px;background:linear-gradient(180deg,#252321 0%,#141312 18%,#0d0c0b 100%);border:2px solid #8a8275;border-top-color:#cbc2b3;border-left-color:#b3aa9b;border-right-color:#2c2925;border-bottom-color:#0c0b0a;box-shadow:inset 0 0 0 1px #090808,inset 0 1px 0 rgba(255,248,232,0.22),0 -4px 16px rgba(0,0,0,0.9);color:#ece7dc;box-sizing:border-box;}',
-            '  .rpg-l1-lev-row{display:flex;align-items:center;justify-content:space-between;gap:6px;background:linear-gradient(180deg,#080808 0%,#161514 100%);border:1px solid #8c8477;border-top-color:#262320;border-left-color:#262320;border-radius:4px;padding:2px 9px;height:27px;box-sizing:border-box;box-shadow:inset 0 1px 4px #000;}',
-            '  .rpg-l1-exp-track{height:4px;background:#090808;border:1px solid #4c4740;overflow:hidden;margin-top:-2px;}',
-            '  .rpg-l1-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 6px;}',
-            '  .rpg-l1-cell{position:relative;display:flex;align-items:center;height:33px;padding-left:27px;box-sizing:border-box;}',
-            '  .rpg-l1-med{position:absolute;left:0;top:50%;transform:translateY(-50%);width:33px;height:33px;z-index:2;background-image:url("rpg/ui/l1_stat_medallions.png");background-repeat:no-repeat;background-size:300% 200%;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.95));flex-shrink:0;}',
+            '  #rpg-status-card{position:relative;height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:6px 7px 6px 6px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1c1b1d;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;box-shadow:inset 0 0 0 1px #080706,0 -4px 16px rgba(0,0,0,0.92);color:#ece7dc;box-sizing:border-box;}',
+            '  .rpg-l1-lev-row{display:flex;align-items:center;justify-content:space-between;gap:4px;background:linear-gradient(180deg,#08080a 0%,#141418 55%,#09090b 100%);border:1px solid #c69a5c;border-top-color:#694a24;border-left-color:#694a24;border-radius:0 7px 7px 0;padding:1px 8px;height:25px;box-sizing:border-box;box-shadow:inset 0 2px 4px #000,0 0 0 1px #19130b;}',
+            '  .rpg-l1-exp-track{height:6px;background:#070606;border:1px solid #6e5229;overflow:hidden;margin-top:-1px;box-shadow:inset 0 1px 2px #000;}',
+            '  #rpg-bar-exp{height:100%;background:url("rpg/ui/l1_exp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:0%;}',
+            '  .rpg-l1-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 5px;}',
+            '  .rpg-l1-cell{position:relative;display:flex;align-items:center;height:29px;padding-left:26px;box-sizing:border-box;}',
+            '  .rpg-l1-med{position:absolute;left:0;top:50%;transform:translateY(-50%);width:28px;height:28px;z-index:2;background-image:url("rpg/ui/l1_stat_medallions_hd.png?v=l1hd2");background-repeat:no-repeat;background-size:300% 200%;image-rendering:auto;flex-shrink:0;}',
             '  .rpg-l1-med.m-ac{background-position:0% 0%;}',
-            '  .rpg-l1-med.m-pot{background-position:50% 0%;}',
-            '  .rpg-l1-med.m-kill{background-position:100% 0%;}',
-            '  .rpg-l1-med.m-gold{background-position:0% 100%;}',
+            '  .rpg-l1-med.m-pot{background-position:0% 100%;}',
+            '  .rpg-l1-med.m-kill{background-position:50% 0%;}',
+            '  .rpg-l1-med.m-gold{background-position:100% 0%;}',
             '  .rpg-l1-med.m-law{background-position:50% 100%;}',
-            '  .rpg-l1-med.m-moon{background-position:100% 100%;width:28px;height:28px;}',
-            '  .rpg-l1-slot-box{flex:1;height:24px;display:flex;align-items:center;justify-content:flex-end;padding:0 8px 0 11px;background:linear-gradient(180deg,#080808 0%,#151413 100%);border:1px solid #8a8275;border-top-color:#24221f;border-left-color:#24221f;border-radius:0 4px 4px 0;box-shadow:inset 0 2px 4px #000;}',
-            '  .rpg-l1-slot-box.s-pot{background:linear-gradient(90deg,rgba(115,28,24,0.52) 0%,rgba(22,18,17,0.96) 72%);}',
-            '  .rpg-l1-slot-box.s-kill{background:linear-gradient(90deg,rgba(78,86,104,0.48) 0%,rgba(20,19,19,0.96) 62%);}',
-            '  .rpg-l1-slot-box.s-gold{background:linear-gradient(90deg,rgba(146,84,26,0.52) 0%,rgba(20,18,16,0.96) 66%);}',
-            '  .rpg-l1-cell-v{color:#f2ede2;font-weight:700;font-family:ui-monospace,Consolas,monospace;font-size:13.5px;text-shadow:0 1px 2px #000;}',
-            '  .rpg-l1-align-bar{position:relative;display:flex;align-items:center;height:31px;padding-left:27px;box-sizing:border-box;}',
-            '  .rpg-l1-align-well{flex:1;height:25px;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:0 6px 0 11px;background:linear-gradient(180deg,#2c4b7d 0%,#1b3054 55%,#12213b 100%);border:1px solid #90897c;border-top-color:#1e2636;border-left-color:#1e2636;border-radius:0 4px 4px 0;box-shadow:inset 0 1px 3px rgba(0,0,0,0.85);overflow:hidden;}',
-            '  .rpg-l1-day-wrap{position:relative;display:flex;align-items:center;height:28px;padding-left:25px;box-sizing:border-box;}',
-            '  .rpg-l1-day-bar{flex:1;height:19px;border:1px solid #8a8275;border-top-color:#22201d;border-left-color:#22201d;border-radius:0 4px 4px 0;background:radial-gradient(circle at 22% 45%,#fde68a 0 1.5px,transparent 2.3px),radial-gradient(circle at 38% 68%,#e2e8f0 0 1.1px,transparent 1.9px),radial-gradient(circle at 64% 35%,#fde68a 0 1.4px,transparent 2.2px),radial-gradient(circle at 79% 62%,#cbd5e1 0 1.1px,transparent 1.9px),linear-gradient(90deg,#0c1224 0%,#1a2846 32%,#2c3b5b 54%,#615037 74%,#151d32 100%);box-shadow:inset 0 2px 5px rgba(0,0,0,0.9);}',
+            '  .rpg-l1-med.m-moon{background-position:100% 100%;width:26px;height:26px;}',
+            '  .rpg-l1-slot-box{flex:1;height:21px;display:flex;align-items:center;justify-content:flex-end;padding:0 5px 0 6px;background:linear-gradient(180deg,#080809 0%,#16161a 52%,#0b0b0d 100%);border:1px solid #c69a5c;border-top-color:#5a3e1c;border-left-color:#5a3e1c;border-radius:0 7px 7px 0;box-shadow:inset 0 2px 4px #000,0 0 0 1px #140f08;}',
+            '  .rpg-l1-slot-box.s-pot{background:linear-gradient(90deg,rgba(110,24,18,0.58) 0%,rgba(16,14,15,0.96) 72%);}',
+            '  .rpg-l1-slot-box.s-kill{background:linear-gradient(90deg,rgba(72,76,92,0.52) 0%,rgba(16,16,18,0.96) 65%);}',
+            '  .rpg-l1-slot-box.s-gold{background:linear-gradient(90deg,rgba(136,80,22,0.56) 0%,rgba(16,14,12,0.96) 68%);}',
+            '  .rpg-l1-cell-v{color:#f4efe4;font-size:12px;text-shadow:0 1px 2px #000;}',
+            '  #rpg-stat-gold{font-size:11px;letter-spacing:-0.2px;}',
+            '  .rpg-l1-align-bar{position:relative;display:flex;align-items:center;height:26px;padding-left:26px;box-sizing:border-box;}',
+            '  .rpg-l1-align-well{flex:1;height:22px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 5px 0 4px;background:linear-gradient(180deg,#254270 0%,#162b4d 55%,#0e1d36 100%);border:1px solid #c69a5c;border-top-color:#4d3b22;border-left-color:#4d3b22;border-radius:0 7px 7px 0;box-shadow:inset 0 1px 3px rgba(0,0,0,0.85),0 0 0 1px #140f08;overflow:hidden;}',
+            '  .rpg-l1-lawful-img{display:inline-block;width:46px;height:16px;flex-shrink:0;background:url("rpg/ui/l1_lawful_badge.png?v=l1pak1998") left center / contain no-repeat;color:transparent;font-size:0;overflow:hidden;}',
+            '  .rpg-l1-day-wrap{position:relative;display:flex;align-items:center;height:24px;padding-left:0;box-sizing:border-box;}',
+            '  .rpg-l1-day-bar{width:100%;height:22px;border:0;border-radius:0;background:url("rpg/ui/l1_day_night_hd.png?v=l1hd2") left center / 100% 100% no-repeat;image-rendering:auto;}',
 
-            /* 中央：象牙白骨古銀雙龍角橫樑 + 中性深暖炭岩灰聊天視窗（象牙銀圓珠長矛捲軸） */
+            /* 中央：官方《天堂：經典版》高清雙龍角橫樑 (1536x176 -> 768x88) + 468/460 原廠金屬血魔管 + 431.img 斑駁冷灰石板聊天室 + 銀灰長矛捲軸 */
             '  #rpg-dock-center{display:flex;flex-direction:column;justify-content:flex-end;overflow:visible;}',
-            '  #rpg-vitals-bar{position:relative;width:calc(100% + 18px);margin-left:-9px;height:96px;margin-bottom:-24px;z-index:6;pointer-events:none;user-select:none;overflow:visible;}',
+            '  #rpg-vitals-bar{position:relative;width:768px;height:88px;margin:0 auto -11px auto;z-index:6;pointer-events:none;user-select:none;overflow:visible;}',
             '  #rpg-dragon-crest{position:absolute;inset:0;z-index:3;pointer-events:none;}',
-            '  #rpg-dragon-bar-img{display:block;width:100%;height:100%;object-fit:fill;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.95));transition:filter .16s;}',
-            '  #rpg-vitals-bar.is-berserk #rpg-dragon-bar-img{filter:drop-shadow(0 0 16px rgba(239,68,68,0.98)) drop-shadow(0 3px 6px rgba(0,0,0,0.95));}',
-            '  #rpg-dragon-pvp-btn{position:absolute;left:45.2%;top:14%;width:9.6%;height:84%;z-index:5;pointer-events:auto;background:transparent;border:0;cursor:pointer;padding:0;border-radius:50%;}',
+            '  #rpg-dragon-bar-img{display:block;width:100%;height:100%;object-fit:fill;image-rendering:auto;}',
+            '  #rpg-dragon-pvp-btn{position:absolute;left:44.5%;top:4%;width:11%;height:94%;z-index:5;pointer-events:auto;background:transparent;border:0;cursor:pointer;padding:0;border-radius:50%;}',
             '  #rpg-vitals-bar.is-berserk #rpg-dragon-pvp-btn{background:radial-gradient(circle at 50% 52%,rgba(255,70,48,0.82) 0%,rgba(220,28,28,0.46) 44%,rgba(185,16,16,0.12) 68%,transparent 80%);box-shadow:0 0 22px rgba(239,68,68,0.85);}',
-            '  .rpg-tube-slot{position:absolute;top:54.23%;height:21.13%;z-index:1;background:linear-gradient(180deg,#160b0b 0%,#241212 50%,#100707 100%);overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,0.95);}',
-            '  .rpg-tube-slot.hp-slot{left:3.65%;width:41.50%;}',
-            '  .rpg-tube-slot.mp-slot{left:54.64%;width:41.61%;background:linear-gradient(180deg,#11121e 0%,#1c1e30 50%,#0c0d16 100%);}',
-            '  .rpg-tube-slot::after{content:"";position:absolute;left:0;right:0;top:0;height:38%;background:linear-gradient(180deg,rgba(255,250,240,0.22) 0%,rgba(255,250,240,0.02) 100%);pointer-events:none;z-index:2;}',
-            '  #rpg-txt-hp,#rpg-txt-mp{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;letter-spacing:0.4px;color:#f7f2e8;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none;}',
-            '  #rpg-chat-shell{position:relative;height:184px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 35% 30%,rgba(66,64,63,0.32) 0%,transparent 68%),linear-gradient(180deg,rgba(46,45,46,0.93) 0%,rgba(34,33,34,0.96) 55%,rgba(24,23,24,0.98) 100%);border:2px solid #7f786c;border-top:3px solid #a89f90;border-left-color:#988f81;border-right-color:#2d2a27;border-bottom-color:#121110;box-shadow:inset 0 2px 10px rgba(0,0,0,0.82),0 -4px 18px rgba(0,0,0,0.88);box-sizing:border-box;z-index:2;}',
-            '  #rpg-chat-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 20px;}',
-            '  #rpg-combat-log{pointer-events:auto;height:100%;overflow-y:auto;padding:24px 12px 6px 12px;font-size:13.5px;line-height:1.48;color:#ede9df;background:transparent;border:0;box-sizing:border-box;text-shadow:0 1px 1px rgba(0,0,0,0.92);}',
+            '  .rpg-tube-slot{position:absolute;top:48.30%;height:39.20%;z-index:1;background:#070606;overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,0.98);}',
+            '  .rpg-tube-slot.hp-slot{left:4.56%;width:40.89%;}',
+            '  .rpg-tube-slot.mp-slot{left:54.56%;width:40.82%;background:#07070c;}',
+            '  #rpg-bar-hp{height:100%;background:url("rpg/ui/l1_hp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;}',
+            '  #rpg-bar-mp{height:100%;background:url("rpg/ui/l1_mp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;}',
+            '  #rpg-txt-hp,#rpg-txt-mp{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;letter-spacing:0.4px;color:#fff7e8;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,0 1px 3px #000;pointer-events:none;}',
+            '  #rpg-chat-shell{position:relative;height:143px;display:flex;flex-direction:column;padding-top:4px;background:url("rpg/ui/l1_chat_slate_tile.png?v=l1pak1998") repeat #3c3c44;border:1px solid #161518;border-top:1px solid #121114;border-bottom:2px solid #0e0d10;box-shadow:inset 0 2px 6px rgba(0,0,0,0.72),0 -2px 14px rgba(0,0,0,0.85);box-sizing:border-box;z-index:2;}',
+            '  #rpg-chat-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 24px;overflow:hidden;}',
+            '  #rpg-combat-log{pointer-events:auto;height:100%;overflow-y:auto;padding:2px 10px 5px 10px;font-size:12px;line-height:1.5;color:#f2efe8;background:transparent;border:0;box-sizing:border-box;text-shadow:1px 1px 0 rgba(0,0,0,0.95);}',
             '  #rpg-combat-log::-webkit-scrollbar{width:0;height:0;}',
-            '  .rpg-l1-scrollrail{display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#1a1918 0%,#2d2b29 50%,#171615 100%);border-left:1px solid #6b645a;padding:22px 2px 3px 2px;box-sizing:border-box;}',
-            '  .rpg-l1-sc-btn{width:15px;height:15px;padding:0;border-radius:50%;border:1px solid #cbc2b3;border-bottom-color:#2b2824;border-right-color:#2b2824;background:radial-gradient(circle at 35% 30%,#dad3c6 0%,#7b7469 58%,#2d2a26 100%);color:#141312;font-size:7.5px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px #000;}',
-            '  .rpg-l1-sc-thumb{width:8px;flex:1;margin:4px 0;background:linear-gradient(90deg,#5a544b 0%,#d8d0c2 45%,#4b463e 100%);border:1px solid #26231f;border-radius:4px;box-shadow:0 0 3px rgba(0,0,0,0.85);}',
-            '  #rpg-chat-input-bar{height:26px;display:flex;align-items:center;gap:7px;padding:0 8px 0 4px;background:linear-gradient(180deg,#1b1a1b 0%,#262526 100%);border-top:1px solid #6d665b;box-sizing:border-box;flex-shrink:0;}',
-            '  .rpg-l1-ime-tag{width:20px;height:19px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#a663e8 0%,#63349c 100%);border:1px solid #dec2ff;border-bottom-color:#2d154a;border-right-color:#2d154a;color:#fff;font-size:11.5px;font-weight:700;line-height:1;text-shadow:0 1px 1px #000;}',
-            '  #rpg-hud-target{flex:1;min-width:0;font-size:12.5px;color:#d6d2c9;background:transparent;border:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '  .rpg-l1-scrollrail{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:url("rpg/ui/l1_scroll_spear_hd.png?v=l1hd2") center / 100% 100% no-repeat #242328;border-left:1px solid #151418;padding:1px 0;box-sizing:border-box;image-rendering:auto;}',
+            '  .rpg-l1-sc-btn{width:22px;height:18px;padding:0;border:0;background:transparent;color:transparent;font-size:0;cursor:pointer;z-index:2;}',
+            '  .rpg-l1-sc-btn:hover{background:rgba(255,248,220,0.16);}',
+            '  .rpg-l1-sc-track{position:relative;width:18px;flex:1;margin:2px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;}',
+            '  .rpg-l1-sc-thumb{width:14px;height:44px;background:linear-gradient(90deg,rgba(60,58,66,0.5) 0%,rgba(220,218,228,0.82) 48%,rgba(44,42,48,0.6) 100%);border:1px solid rgba(255,255,255,0.4);box-shadow:0 1px 3px rgba(0,0,0,0.9);opacity:0.45;transition:transform .08s ease-out;}',
+            '  #rpg-chat-input-bar{height:24px;display:flex;align-items:center;gap:6px;padding:0 3px 0 3px;background:linear-gradient(180deg,#1a1a1f 0%,#282830 100%);border-top:2px solid #121216;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08);box-sizing:border-box;flex-shrink:0;}',
+            '  .rpg-l1-ime-tag{width:19px;height:19px;flex-shrink:0;display:inline-block;background:url("rpg/ui/l1_ime_zh.png?v=l1pak1998") center / 100% 100% no-repeat;color:transparent;font-size:0;overflow:hidden;border:0;}',
+            '  .rpg-l1-chat-up{width:19px;height:19px;flex-shrink:0;display:inline-block;background:url("rpg/ui/l1_chat_up.png?v=l1pak1998") center / 100% 100% no-repeat;border:0;}',
+            '  #rpg-hud-target{flex:1;min-width:0;font-size:12px;color:#e0dcd3;background:transparent;border:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;}',
 
-            /* 右側：Safety zone 浮印 + 象牙銀 [F1][F2][F3] 耳翼 + 純黑古金絲去藍字快捷鍵 + 暖羊皮金磚系統列 */
+            /* 右側：695/691.img Safety/Combat zone 原圖 + [F1][F2][F3] 頁籤 + 406.img 原廠 2x4 編織古銅快捷鍵盤 + 392-405.img 暖羊皮系統鈕 */
             '  #rpg-dock-right{display:flex;flex-direction:column;justify-content:flex-end;}',
-            '  .rpg-right-top-row{display:flex;align-items:flex-end;justify-content:space-between;padding:0 8px 0 8px;height:28px;pointer-events:none;}',
-            '  .rpg-l1-ftabs{display:flex;align-items:flex-end;gap:3px;pointer-events:auto;}',
-            '  .rpg-l1-ftab{padding:2px 9px;height:21px;font:700 11.5px Georgia,serif;color:#9f988c;background:linear-gradient(180deg,#3a3734 0%,#1c1a18 100%);border:1px solid #787064;border-bottom:0;border-radius:3px 3px 0 0;cursor:pointer;line-height:16px;}',
-            '  .rpg-l1-ftab.is-on{color:#f5ebd4;background:linear-gradient(180deg,#5d574e 0%,#2d2a26 100%);border-color:#cbc2b3;box-shadow:inset 0 1px 0 rgba(255,248,232,0.3);}',
-            '  #rpg-zone-flag{pointer-events:none;font:italic 700 17px Georgia,"Times New Roman",serif;color:#3cb4ff;text-shadow:0 1px 2px #000,0 0 8px rgba(56,189,248,0.55);letter-spacing:0.4px;white-space:nowrap;padding-bottom:2px;}',
-            '  #rpg-right-frame{height:216px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;padding:7px 8px 7px 8px;background:linear-gradient(180deg,#262422 0%,#141312 18%,#0d0c0b 100%);border:2px solid #8a8275;border-top-color:#cbc2b3;border-left-color:#b3aa9b;border-right-color:#2c2925;border-bottom-color:#0c0b0a;box-shadow:inset 0 0 0 1px #090808,inset 0 1px 0 rgba(255,248,232,0.22),0 -4px 16px rgba(0,0,0,0.9);box-sizing:border-box;}',
-            '  #rpg-hotbar{pointer-events:auto;flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);gap:3px;background:#070707;border:1px solid #807769;border-top-color:#26231f;border-left-color:#26231f;padding:3px;box-sizing:border-box;box-shadow:inset 0 2px 6px #000;}',
-            '  #rpg-hotbar .rpg-slot-btn{width:100% !important;min-width:0 !important;height:100% !important;min-height:60px !important;padding:2px !important;gap:0 !important;border-radius:1px !important;background:linear-gradient(180deg,#121110 0%,#080808 100%) !important;border:1px solid #5c4e38 !important;border-top-color:#2e261b !important;border-left-color:#2e261b !important;box-shadow:inset 0 2px 6px rgba(0,0,0,0.96) !important;}',
-            '  #rpg-hotbar .rpg-slot-btn:hover{border-color:#d4bc88 !important;filter:brightness(1.16);}',
-            '  #rpg-hotbar .rpg-slot-btn .rpg-slot-key{background:transparent !important;border:0 !important;color:rgba(168,156,136,0.52) !important;font:700 10px Georgia,serif !important;text-shadow:0 1px 1px #000;}',
+            '  .rpg-right-top-row{display:flex;align-items:flex-end;justify-content:space-between;padding:0 4px 0 4px;height:30px;pointer-events:none;}',
+            '  .rpg-l1-ftabs{display:flex;align-items:flex-end;gap:2px;pointer-events:auto;}',
+            '  .rpg-l1-ftab{padding:1px 8px;height:20px;font:12px "L1Pixel","Microsoft JhengHei",serif;color:#a89b84;background:linear-gradient(180deg,#3d352a 0%,#1a1612 100%);border:1px solid #967746;border-bottom:0;border-radius:2px 2px 0 0;cursor:pointer;line-height:16px;text-shadow:0 1px 1px #000;}',
+            '  .rpg-l1-ftab.is-on{color:#fff2ce;background:linear-gradient(180deg,#6e5430 0%,#302414 100%);border-color:#e8c98a;box-shadow:inset 0 1px 0 rgba(255,245,210,0.35);}',
+            '  #rpg-zone-flag{pointer-events:none;width:136px;height:30px;background:url("rpg/ui/l1_zone_safety.png?v=l1pak1998") right center / contain no-repeat;color:transparent;font-size:0;line-height:0;overflow:hidden;user-select:none;}',
+            '  #rpg-zone-flag[data-zone="combat"]{background-image:url("rpg/ui/l1_zone_combat.png?v=l1pak1998");}',
+            '  #rpg-right-frame{height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:0;background:#120f0c;border:0;box-shadow:0 -4px 16px rgba(0,0,0,0.92);box-sizing:border-box;}',
+            '  #rpg-hotbar{pointer-events:auto;flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2px;background:url("rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2") center / 100% 100% no-repeat #0b0908;border:0;padding:8px 8px 9px 8px;box-sizing:border-box;image-rendering:auto;}',
+            '  #rpg-hotbar .rpg-slot-btn{position:relative;width:100% !important;min-width:0 !important;height:100% !important;min-height:54px !important;padding:2px !important;gap:0 !important;border-radius:0 !important;background:transparent !important;border:1px solid transparent !important;box-shadow:none !important;}',
+            '  #rpg-hotbar .rpg-slot-btn:not(.is-empty){background:rgba(8,7,6,0.58) !important;}',
+            '  #rpg-hotbar .rpg-slot-btn:hover{border-color:#e6c47e !important;background:rgba(230,196,126,0.14) !important;}',
+            '  #rpg-hotbar .rpg-slot-btn.is-empty{cursor:default;}',
+            '  #rpg-hotbar .rpg-slot-btn.is-empty:hover{border-color:rgba(212,180,114,0.45) !important;background:transparent !important;}',
+            '  #rpg-hotbar .rpg-slot-btn .rpg-slot-fmark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px Georgia,"Times New Roman",serif;color:transparent;pointer-events:none;z-index:1;}',
+            '  #rpg-hotbar .rpg-slot-btn .rpg-slot-key{position:absolute;top:1px;left:3px;z-index:2;background:transparent !important;border:0 !important;padding:0 !important;color:rgba(232,216,180,0.72) !important;font:12px "L1Pixel","Microsoft JhengHei",serif !important;text-shadow:1px 1px 0 #000;line-height:11px;}',
+            '  #rpg-hotbar .rpg-slot-btn.is-empty .rpg-slot-key{display:none !important;}',
             '  #rpg-hotbar .rpg-slot-btn .rpg-slot-mp{display:none !important;}',
-            '  #rpg-hotbar .rpg-slot-icon-box{width:48px !important;height:48px !important;padding:1px !important;background:transparent !important;border:0 !important;border-radius:1px !important;}',
+            '  #rpg-hotbar .rpg-slot-icon-box{position:relative;z-index:2;width:44px !important;height:44px !important;padding:1px !important;background:transparent !important;border:0 !important;border-radius:0 !important;}',
             '  #rpg-hotbar .rpg-slot-name{display:none;}',
-            '  #rpg-top-tools{pointer-events:auto;flex-shrink:0;display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:2px;background:#141210;border:1px solid #8a7859;border-top-color:#2b2419;border-left-color:#2b2419;border-radius:1px;}',
-            '  #rpg-top-tools button.l1-ico-btn{position:relative;padding:0 !important;height:36px !important;min-width:0;border:1px solid #594121 !important;border-top-color:#ebd49c !important;border-left-color:#d4b572 !important;border-bottom-color:#382611 !important;border-right-color:#4a3317 !important;border-radius:1px !important;cursor:pointer;background-color:#d8bc7d !important;background-image:url("rpg/ui/l1_menu_icons.png") !important;background-repeat:no-repeat !important;background-size:500% 200% !important;box-shadow:inset 0 1px 0 rgba(255,248,220,0.42),0 1px 2px rgba(0,0,0,0.88) !important;transition:filter .1s,transform .06s;}',
-            '  #rpg-top-tools button.l1-ico-btn:hover{filter:brightness(1.14) contrast(1.05);}',
-            '  #rpg-top-tools button.l1-ico-btn:active{transform:translateY(1px);}',
-            '  #rpg-top-tools button.l1-ico-btn.is-active{box-shadow:inset 0 0 0 2px #ef4444,0 0 6px rgba(248,113,113,0.6) !important;filter:brightness(1.08);}',
-            '  #rpg-top-tools button.l1-ico-btn.is-muted{filter:grayscale(0.65) brightness(0.75);}',
+            '  #rpg-hotbar .rpg-slot-btn .rpg-slot-tag{position:absolute;right:2px;bottom:1px;z-index:3;font:12px "L1Pixel","Microsoft JhengHei",serif;color:#fff6dc;text-shadow:1px 1px 0 #000,0 0 3px #000;pointer-events:none;line-height:12px;}',
+            '  #rpg-top-tools{pointer-events:auto;flex-shrink:0;display:grid;grid-template-columns:repeat(10,1fr);gap:1px;padding:2px 3px 3px 3px;background:#100d0a;border-top:1px solid #6b522c;border-radius:0;}',
+            '  #rpg-top-tools button.l1-ico-btn{position:relative;padding:0 !important;height:34px !important;min-width:0;border:0 !important;border-radius:0 !important;cursor:pointer;background-color:#d8bc7d !important;background-image:url("rpg/ui/l1_menu_icons_hd.png?v=l1hd2") !important;background-repeat:no-repeat !important;background-size:500% 200% !important;image-rendering:auto;box-shadow:0 1px 2px rgba(0,0,0,0.92) !important;transition:filter .08s,transform .06s;}',
+            '  #rpg-top-tools button.l1-ico-btn:hover{filter:brightness(1.16) contrast(1.06);}',
+            '  #rpg-top-tools button.l1-ico-btn:active{transform:translateY(1px);filter:brightness(0.92);}',
+            '  #rpg-top-tools button.l1-ico-btn.is-active{box-shadow:inset 0 0 0 2px #ef4444,0 0 6px rgba(248,113,113,0.7) !important;filter:brightness(1.08);}',
+            '  #rpg-top-tools button.l1-ico-btn.is-muted{filter:grayscale(0.68) brightness(0.72);}',
             '  #rpg-top-tools button.l1-ico-btn.is-muted::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;background:#dc2626;transform:rotate(-35deg);box-shadow:0 0 2px #fff;pointer-events:none;}',
             '  #rpg-btn-boss-hall{background-position:0% 0% !important;}',
             '  #rpg-btn-recall{background-position:25% 0% !important;}',
@@ -825,86 +874,109 @@
             '  #rpg-btn-reset-cam{background-position:75% 100% !important;}',
             '  #rpg-btn-exit{background-position:100% 100% !important;}',
 
-            /* ⑧ 原廠右上角直排「方形發光魔法狀態圖示列」（冰藍聖盾／金白羽翼／烈焰武器／王者光環，零現代圓角文字膠囊） */
-            '  #rpg-buff-dock{position:absolute;top:10px;right:10px;z-index:18;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none;}',
-            '  #rpg-buff-strip{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;}',
-            '  .rpg-l1-buff-ico{position:relative;width:38px;height:38px;background-color:#0b0b0d;background-image:url("rpg/ui/l1_buff_icons.png");background-repeat:no-repeat;background-size:200% 200%;border:1px solid #d4cdc0;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.85),0 0 8px rgba(180,210,255,0.45),0 2px 6px rgba(0,0,0,0.92);border-radius:1px;box-sizing:border-box;cursor:help;}',
-            '  .rpg-l1-buff-ico.b-shield{background-position:0% 0%;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.85),0 0 9px rgba(96,180,255,0.58),0 2px 6px rgba(0,0,0,0.92);}',
-            '  .rpg-l1-buff-ico.b-wings{background-position:100% 0%;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.85),0 0 9px rgba(255,232,160,0.55),0 2px 6px rgba(0,0,0,0.92);}',
-            '  .rpg-l1-buff-ico.b-fire{background-position:0% 100%;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.85),0 0 9px rgba(255,120,48,0.6),0 2px 6px rgba(0,0,0,0.92);}',
-            '  .rpg-l1-buff-ico.b-aura{background-position:100% 100%;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.85),0 0 9px rgba(245,208,108,0.55),0 2px 6px rgba(0,0,0,0.92);}',
-            '  .rpg-l1-buff-sec{position:absolute;right:1px;bottom:0;padding:0 2px;background:rgba(8,8,8,0.82);color:#fff6dc;font:700 9.5px ui-monospace,Consolas,monospace;line-height:12px;text-shadow:0 1px 1px #000;pointer-events:none;}',
-            '  #rpg-buff-toggle{pointer-events:auto;width:22px;height:16px;background:linear-gradient(180deg,#3d3a36 0%,#1a1816 100%);border:1px solid #b5ada0;border-bottom-color:#2b2824;border-right-color:#2b2824;border-radius:1px;color:#efe6d4;font:700 10px Georgia,serif;line-height:1;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;opacity:0.86;}',
+            /* ⑧ 原廠右上角直排「方形發光魔法狀態圖示列」（Sprite.pak 783/738/880/882.tbt 原像素真品！） */
+            '  #rpg-buff-dock{position:absolute;top:10px;right:10px;z-index:18;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;}',
+            '  #rpg-buff-strip{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}',
+            '  .rpg-l1-buff-ico{position:relative;width:40px;height:40px;background-color:transparent;background-image:url("rpg/ui/l1_buff_icons_hd.png?v=l1hd2");background-repeat:no-repeat;background-size:200% 200%;border:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.95));border-radius:0;box-sizing:border-box;cursor:help;image-rendering:auto;}',
+            '  .rpg-l1-buff-ico.b-shield{background-position:0% 0%;}',
+            '  .rpg-l1-buff-ico.b-wings{background-position:100% 0%;}',
+            '  .rpg-l1-buff-ico.b-fire{background-position:0% 100%;}',
+            '  .rpg-l1-buff-ico.b-aura{background-position:100% 100%;}',
+            '  .rpg-l1-buff-sec{position:absolute;right:1px;bottom:0;padding:0 2px;background:rgba(6,6,8,0.85);color:#fff6dc;font:12px "L1Pixel","Microsoft JhengHei",serif;line-height:12px;text-shadow:1px 1px 0 #000;pointer-events:none;}',
+            '  #rpg-buff-toggle{pointer-events:auto;width:22px;height:16px;background:linear-gradient(180deg,#3d3a36 0%,#1a1816 100%);border:1px solid #b5ada0;border-bottom-color:#2b2824;border-right-color:#2b2824;border-radius:0;color:#efe6d4;font:700 10px Georgia,serif;line-height:1;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;opacity:0.86;}',
             '  #rpg-buff-toggle:hover{opacity:1;border-color:#fff;}',
 
-            /* 附屬浮窗與吐司（象牙古銀滾邊＋中性深炭岩灰石板底，對齊原圖左上設定視窗） */
-            '  #rpg-party-panel{position:absolute;left:10px;bottom:254px;z-index:17;pointer-events:auto;width:254px;max-height:220px;overflow-y:auto;background:rgba(32,31,33,0.95);border:2px solid #b5ada0;border-radius:2px;padding:7px 9px;color:#ece7dc;box-shadow:inset 0 0 0 1px #100f0e,0 8px 22px rgba(0,0,0,0.9);}',
-            '  #rpg-minimap-box{position:absolute;right:10px;bottom:254px;z-index:17;pointer-events:auto;width:176px;background:rgba(32,31,33,0.95);border:2px solid #b5ada0;border-radius:2px;padding:6px;box-shadow:inset 0 0 0 1px #100f0e,0 8px 22px rgba(0,0,0,0.9);}',
-            '  #rpg-toast{pointer-events:none;position:absolute;left:50%;bottom:272px;transform:translateX(-50%);background:rgba(24,23,25,0.96);border:1px solid #bfb7a8;border-radius:2px;padding:6px 16px;font-size:13px;font-weight:700;color:#f5ebd4;box-shadow:0 6px 18px rgba(0,0,0,0.9);opacity:0;transition:opacity .15s;white-space:nowrap;z-index:21;}',
+            /* 附屬浮窗、原廠 670.img 羊皮紙戰術圖、黑底細白框懸停氣泡與 562/766.img 石板視窗結束選單 */
+            '  #rpg-party-panel{position:absolute;left:10px;bottom:226px;z-index:17;pointer-events:auto;width:258px;max-height:224px;overflow-y:auto;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:6px 8px;color:#ece7dc;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;}',
+            '  #rpg-minimap-box{position:absolute;right:10px;bottom:226px;z-index:17;pointer-events:auto;width:196px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:4px 5px;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;transition:width .14s ease;}',
+            '  #rpg-minimap-box.is-parchment{width:256px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #26221c;}',
+            '  #rpg-minimap-box.is-parchment #rpg-minimap-canvas{width:218px !important;height:228px !important;border-color:#69502c !important;background:#c9b180 !important;}',
+            '  #rpg-mm-mode{background:linear-gradient(180deg,#4a3e2e 0%,#241d15 100%);color:#f3e5c2;border:1px solid #b89862;border-radius:0;padding:0 5px;cursor:pointer;font-size:9.5px;font-weight:700;line-height:16px;white-space:nowrap;}',
+            '  #rpg-mm-mode:hover{border-color:#fff;filter:brightness(1.14);}',
+            '  #rpg-mm-mode.is-on{background:linear-gradient(180deg,#7c5e2c 0%,#463216 100%);border-color:#f2d699;color:#fff7e0;}',
+            '  #rpg-l1-tooltip{display:none;position:absolute;left:0;top:0;z-index:45;pointer-events:none;background:rgba(6,6,8,0.96);border:1px solid #e0dad0;border-radius:0;padding:3px 8px;color:#f8f5ee;font:12px/1.4 "L1Pixel","Microsoft JhengHei",serif;letter-spacing:0.25px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.95);text-shadow:1px 1px 0 #000;}',
+            '  #rpg-exit-modal{display:none;pointer-events:auto;position:absolute;inset:0;z-index:26;background:rgba(4,4,4,0.74);align-items:center;justify-content:center;padding:16px;}',
+            '  #rpg-exit-card{position:relative;width:min(320px,90vw);background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #202026;border:16px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 16px repeat;padding:12px 14px 12px;color:#ece7dc;box-shadow:0 22px 54px rgba(0,0,0,0.96);box-sizing:border-box;}',
+            '  .rpg-l1-close-ear{position:relative;width:44px;height:30px;background:url("rpg/ui/l1_close_ear_hd.png?v=l1hd2") center / contain no-repeat !important;border:0 !important;border-radius:0 !important;color:transparent !important;font-size:0 !important;padding:0 !important;cursor:pointer;image-rendering:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.9));}',
+            '  .rpg-l1-close-ear:hover{filter:brightness(1.25) drop-shadow(0 2px 4px rgba(0,0,0,0.95));}',
+            '  .rpg-exit-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;text-align:left;font:12px "L1Pixel","Microsoft JhengHei",serif;letter-spacing:0.6px;color:#f2ede2;background:linear-gradient(180deg,#3b3a40 0%,#222227 55%,#131317 100%);border:1px solid #a8997c;border-top-color:#d4c4a2;border-bottom-color:#2a251d;border-right-color:#2a251d;border-radius:0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,248,232,0.16),0 2px 6px rgba(0,0,0,0.9);text-shadow:1px 1px 0 #000;}',
+            '  .rpg-exit-btn:hover{border-color:#f5ebd4;background:linear-gradient(180deg,#524c44 0%,#2c2824 100%);color:#fff7e0;}',
+            '  .rpg-exit-btn.is-primary{background:linear-gradient(180deg,#644f30 0%,#3a2c19 58%,#22190e 100%);border-color:#dec799;color:#fff4d6;}',
+            '  .rpg-exit-btn.is-danger{background:linear-gradient(180deg,#64241e 0%,#381310 58%,#210a08 100%);border-color:#c28773;color:#fde8df;}',
+            '  .rpg-exit-btn img{display:block;height:21px;width:auto;flex-shrink:0;image-rendering:pixelated;filter:drop-shadow(0 1px 2px #000);}',
+            '  #rpg-toast{pointer-events:none;position:absolute;left:50%;bottom:244px;transform:translateX(-50%);background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1d1c20;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;border-radius:0;padding:5px 15px;font-size:13px;font-weight:700;color:#f5ebd4;box-shadow:0 6px 18px rgba(0,0,0,0.92);opacity:0;transition:opacity .15s;white-space:nowrap;z-index:21;text-shadow:1px 1px 0 #000;}',
             '  #mod-dev-console{top:10px !important;left:10px !important;bottom:auto !important;right:auto !important;}',
 
-            /* 高螢幕／大螢幕（>=940px 高 或 >=1440px 寬且 >=860px 高）：自動放大為 246px 厚重原廠黃金佔比！ */
-            '  @media (min-width:1200px) and (min-height:940px), (min-width:1440px) and (min-height:860px){',
-            '    #rpg-classic-dock{grid-template-columns:332px minmax(500px,1fr) 422px;}',
-            '    #rpg-status-card,#rpg-right-frame{height:246px;}',
-            '    #rpg-chat-shell{height:210px;}',
-            '    #rpg-vitals-bar{height:108px;margin-bottom:-28px;}',
-            '    #rpg-txt-hp,#rpg-txt-mp{font-size:14px;}',
-            '    #rpg-combat-log{padding-top:28px;font-size:14.5px;}',
-            '    .rpg-l1-lev-row{height:31px;}',
-            '    .rpg-l1-cell{height:38px;padding-left:33px;}',
-            '    .rpg-l1-med{width:38px;height:38px;}',
-            '    .rpg-l1-med.m-moon{width:32px;height:32px;}',
-            '    .rpg-l1-slot-box{height:28px;}',
-            '    .rpg-l1-cell-v{font-size:15px;}',
-            '    .rpg-l1-align-bar{height:36px;padding-left:33px;}',
-            '    .rpg-l1-align-well{height:28px;}',
-            '    .rpg-l1-day-wrap{height:32px;padding-left:29px;}',
-            '    .rpg-l1-day-bar{height:21px;}',
-            '    #rpg-hotbar .rpg-slot-btn{min-height:70px !important;}',
-            '    #rpg-hotbar .rpg-slot-icon-box{width:56px !important;height:56px !important;}',
-            '    #rpg-top-tools button.l1-ico-btn{height:42px !important;}',
-            '    .rpg-l1-buff-ico{width:42px;height:42px;}',
-            '    #rpg-party-panel,#rpg-minimap-box{bottom:288px;}',
-            '    #rpg-toast{bottom:304px;}',
+            /* 寬螢幕（1320px 以上如 1440x900、1920x1080）：置中展開左右兩欄，中央雙龍橫樑嚴格維持 768x88 零拉扁 */
+            '  @media (min-width:1320px){',
+            '    #rpg-classic-dock{max-width:1320px;grid-template-columns:252px 768px 300px;}',
+            '    #rpg-stat-gold{font-size:12px;letter-spacing:0;}',
             '  }',
 
-            '  @media (max-width:1099px){',
-            '    #rpg-classic-dock{grid-template-columns:238px minmax(300px,1fr) 308px;}',
-            '    #rpg-status-card,#rpg-right-frame{height:186px;padding:6px;}',
-            '    #rpg-chat-shell{height:158px;}',
-            '    #rpg-vitals-bar{height:82px;margin-bottom:-20px;}',
-            '    .rpg-l1-cell{height:28px;padding-left:24px;}',
-            '    .rpg-l1-med{width:28px;height:28px;}',
-            '    .rpg-l1-med.m-moon{width:24px;height:24px;}',
-            '    #rpg-hotbar .rpg-slot-btn{min-height:50px !important;}',
-            '    #rpg-hotbar .rpg-slot-icon-box{width:38px !important;height:38px !important;}',
-            '    #rpg-top-tools button.l1-ico-btn{height:30px !important;}',
-            '    #rpg-party-panel,#rpg-minimap-box{bottom:222px;}',
+            /* 高螢幕／大螢幕（1280x1080 等 >=940px 高、1920x1080 等）：精確 2.0x 原廠 406.img (640x125 -> 1280x250) 整數像素黃金比例！ */
+            '  @media (min-width:1200px) and (min-height:940px), (min-width:1440px) and (min-height:860px){',
+            '    #rpg-status-card,#rpg-right-frame{height:206px;}',
+            '    #rpg-vitals-bar{height:88px;margin-bottom:-11px;}',
+            '    #rpg-chat-shell{height:162px;padding-top:4px;}',
+            '    #rpg-txt-hp,#rpg-txt-mp{font-size:12px;}',
+            '    #rpg-combat-log{padding-top:3px;font-size:12px;}',
+            '    .rpg-l1-lev-row{height:28px;}',
+            '    .rpg-l1-cell{height:32px;padding-left:29px;}',
+            '    .rpg-l1-med{width:32px;height:32px;}',
+            '    .rpg-l1-slot-box{height:23px;}',
+            '    .rpg-l1-cell-v{font-size:12px;}',
+            '    .rpg-l1-align-bar{height:29px;padding-left:29px;}',
+            '    .rpg-l1-align-well{height:24px;}',
+            '    .rpg-l1-day-wrap{height:26px;}',
+            '    .rpg-l1-day-bar{height:24px;}',
+            '    #rpg-hotbar{padding:9px 9px 10px 9px;}',
+            '    #rpg-hotbar .rpg-slot-btn{min-height:60px !important;}',
+            '    #rpg-hotbar .rpg-slot-icon-box{width:50px !important;height:50px !important;}',
+            '    #rpg-top-tools button.l1-ico-btn{height:38px !important;}',
+            '    .rpg-l1-buff-ico{width:44px;height:44px;}',
+            '    #rpg-party-panel,#rpg-minimap-box{bottom:248px;}',
+            '    #rpg-toast{bottom:266px;}',
+            '  }',
+
+            '  @media (max-width:1199px){',
+            '    #rpg-classic-dock{left:0;right:0;transform:none;max-width:none;grid-template-columns:210px minmax(300px,1fr) 280px;}',
+            '    #rpg-status-card,#rpg-right-frame{height:168px;padding:4px;}',
+            '    #rpg-vitals-bar{width:100%;height:auto;aspect-ratio:768 / 88;margin:0 0 -10px 0;}',
+            '    #rpg-chat-shell{height:132px;padding-top:3px;}',
+            '    .rpg-l1-cell{height:25px;padding-left:22px;}',
+            '    .rpg-l1-med{width:24px;height:24px;}',
+            '    #rpg-hotbar{padding:6px 6px 7px 6px;}',
+            '    #rpg-hotbar .rpg-slot-btn{min-height:46px !important;}',
+            '    #rpg-hotbar .rpg-slot-icon-box{width:36px !important;height:36px !important;}',
+            '    #rpg-top-tools button.l1-ico-btn{height:28px !important;}',
+            '    #rpg-party-panel,#rpg-minimap-box{bottom:206px;}',
             '    #rpg-boss-bar-wrap{top:10px !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;width:270px !important;}',
             '  }',
             '  @media (max-width:768px){',
-            '    #rpg-classic-dock{grid-template-columns:1fr !important;background:linear-gradient(180deg,#252321 0%,#121110 100%) !important;border-top:2px solid #b5ada0 !important;padding:4px 5px 5px !important;gap:4px !important;}',
+            '    #rpg-classic-dock{left:0 !important;right:0 !important;transform:none !important;max-width:none !important;grid-template-columns:1fr !important;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1c1b1d !important;border-top:4px solid #8a6a38 !important;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 4px 0 0 0 repeat !important;padding:4px 5px 5px !important;gap:4px !important;}',
             '    #rpg-dock-left{order:1 !important;}',
             '    #rpg-dock-center{order:2 !important;}',
             '    #rpg-dock-right{order:3 !important;}',
             '    #rpg-status-card{height:auto !important;padding:4px 6px !important;}',
             '    #rpg-status-card .rpg-l1-stat-grid,#rpg-status-card .rpg-l1-day-wrap{display:none !important;}',
-            '    #rpg-vitals-bar{width:100% !important;height:auto !important;aspect-ratio:959 / 142;margin-left:0 !important;margin-bottom:0 !important;}',
+            '    #rpg-vitals-bar{width:100% !important;height:auto !important;aspect-ratio:768 / 88;margin:0 !important;}',
             '    #rpg-txt-hp,#rpg-txt-mp{font-size:10px !important;}',
             '    #rpg-chat-shell{display:none !important;}',
-            '    #rpg-combat-log{display:none !important;position:fixed !important;left:8px !important;top:48px !important;bottom:auto !important;width:min(320px,calc(100vw - 16px)) !important;height:106px !important;background:rgba(32,31,33,0.96) !important;border:2px solid #b5ada0 !important;z-index:19 !important;padding:6px 8px !important;}',
+            '    #rpg-combat-log{display:none !important;position:fixed !important;left:8px !important;top:48px !important;bottom:auto !important;width:min(320px,calc(100vw - 16px)) !important;height:106px !important;background:url("rpg/ui/l1_chat_slate_tile.png?v=l1pak1998") repeat #36363e !important;border:5px solid #8a6a38 !important;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat !important;z-index:19 !important;padding:6px 8px !important;}',
             '    .rpg-right-top-row{display:none !important;}',
-            '    #rpg-right-frame{height:auto !important;padding:4px !important;}',
+            '    #rpg-right-frame{height:auto !important;padding:2px !important;}',
+            '    #rpg-hotbar{padding:6px !important;}',
             '    #rpg-top-tools{display:flex !important;justify-content:flex-start !important;gap:3px !important;overflow-x:auto !important;flex-wrap:nowrap !important;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 18px 2px 2px !important;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%);}',
-            '    #rpg-top-tools button.l1-ico-btn{width:28px !important;height:28px !important;flex-shrink:0 !important;}',
-            '    .rpg-l1-buff-ico{width:30px;height:30px;}',
-            '    #rpg-minimap-box{top:46px !important;bottom:auto !important;right:6px !important;width:136px !important;padding:4px 6px !important;}',
-            '    #rpg-minimap-canvas{width:124px !important;height:124px !important;}',
+            '    #rpg-top-tools button.l1-ico-btn{width:28px !important;height:30px !important;flex-shrink:0 !important;}',
+            '    .rpg-l1-buff-ico{width:32px;height:32px;}',
+            '    #rpg-minimap-box{top:124px !important;bottom:auto !important;right:6px !important;width:158px !important;padding:3px 4px !important;border-width:10px !important;border-image-width:10px !important;}',
+            '    #rpg-minimap-box.is-parchment{width:202px !important;}',
+            '    #rpg-minimap-canvas{width:130px !important;height:130px !important;}',
+            '    #rpg-minimap-box.is-parchment #rpg-minimap-canvas{width:172px !important;height:180px !important;}',
             '    #rpg-boss-bar-wrap{top:46px !important;width:calc(100vw - 24px) !important;max-width:300px !important;padding:5px 8px !important;}',
-            '    #rpg-mobile-drawer-btn{display:inline-flex !important;pointer-events:auto;position:absolute;left:8px;top:10px;bottom:auto;z-index:18;background:rgba(32,31,33,0.95);color:#f5ebd4;border:1px solid #b5ada0;border-radius:2px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}',
+            '    #rpg-mobile-drawer-btn{display:inline-flex !important;pointer-events:auto;position:absolute;left:8px;top:10px;bottom:auto;z-index:18;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;color:#f5ebd4;border:1px solid #c69a5c;border-radius:0;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}',
             '    #mod-dev-console{top:10px !important;left:108px !important;bottom:auto !important;right:auto !important;}',
-            '    #rpg-party-panel{display:none !important;left:8px !important;top:162px !important;bottom:auto !important;width:min(240px,calc(100vw - 16px)) !important;max-height:130px !important;}',
+            '    #rpg-party-panel{display:none !important;left:8px !important;top:162px !important;bottom:auto !important;width:min(240px,calc(100vw - 16px)) !important;max-height:130px !important;border-width:10px !important;border-image-width:10px !important;}',
             '    #mod-rpg-hud[data-mobile-open="1"] #rpg-party-panel{display:block !important;}',
             '    #mod-rpg-hud[data-mobile-open="1"] #rpg-combat-log{display:block !important;}',
             '    #rpg-hotbar .rpg-slot-btn{height:42px !important;min-height:42px !important;}',
@@ -924,7 +996,7 @@
             '    <span id="rpg-boss-hp-txt" style="position:absolute;inset:0;font-size:9px;line-height:11px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span>',
             '  </div>',
             '  <div id="rpg-boss-cast-wrap" style="display:none;margin-top:4px">',
-            '    <div id="rpg-boss-cast-label" style="font-size:10px;font-weight:700;color:#fca5a5;margin-bottom:2px">⚠️ 正在蓄力詠唱！請立即跑出紅圈閃避</div>',
+            '    <div id="rpg-boss-cast-label" style="font-size:10px;font-weight:700;color:#fca5a5;margin-bottom:2px">正在蓄力詠唱！請立即跑出紅圈閃避</div>',
             '    <div style="background:#3f1018;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-cast-bar" style="height:100%;background:linear-gradient(90deg,#f97316,#ef4444);width:0%"></div></div>',
             '  </div>',
             '</div>',
@@ -940,8 +1012,8 @@
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">',
             '    <span style="font-size:11px;font-weight:700;color:#edd6a0;white-space:nowrap">同行隊伍</span>',
             '    <div style="display:flex;gap:4px;align-items:center">',
-            '      <button id="rpg-btn-tactic" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">⚔️ 圍攻</button>',
-            '      <button id="rpg-btn-party" style="background:#0f172a;color:#bae6fd;border:1px solid #38bdf8;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">👥 換隊</button>',
+            '      <button id="rpg-btn-tactic" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">圍攻</button>',
+            '      <button id="rpg-btn-party" style="background:#0f172a;color:#bae6fd;border:1px solid #38bdf8;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">換隊</button>',
             '    </div>',
             '  </div>',
             '  <div id="rpg-party-list" style="display:grid;gap:4px;font-size:11px"></div>',
@@ -949,18 +1021,21 @@
 
             '<div id="rpg-minimap-box" style="display:none">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">',
-            '    <span style="font-size:11px;font-weight:700;color:#edd6a0;white-space:nowrap">雷達</span>',
-            '    <span id="rpg-mm-coord" style="font-size:10px;color:#d6c08f;font-family:ui-monospace,Consolas,monospace">5, 5</span>',
-            '    <button id="rpg-mm-toggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:2px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
+            '    <span id="rpg-mm-title" style="font-size:11px;font-weight:700;color:#edd6a0;white-space:nowrap">雷達</span>',
+            '    <span id="rpg-mm-coord" style="font-size:12px;color:#d6c08f">5, 5</span>',
+            '    <div style="display:flex;gap:3px;align-items:center">',
+            '      <button id="rpg-mm-mode" type="button" title="切換半透明雷達／經典古羊皮紙戰術圖">羊皮圖</button>',
+            '      <button id="rpg-mm-toggle" type="button" title="收合／展開地圖" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:2px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
+            '    </div>',
             '  </div>',
             '  <div id="rpg-mm-body">',
-            '    <canvas id="rpg-minimap-canvas" width="156" height="156" title="點擊雷達可直接導航移動" style="display:block;width:156px;height:156px;border-radius:2px;border:1px solid #334155;cursor:pointer;margin-top:4px;background:#020617"></canvas>',
-            '    <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-top:4px;white-space:nowrap">',
+            '    <canvas id="rpg-minimap-canvas" width="222" height="222" title="點擊地圖可直接導航移動" style="display:block;width:162px;height:162px;border-radius:1px;border:1px solid #756e64;cursor:pointer;margin-top:4px;background:#0d0c0d"></canvas>',
+            '    <div id="rpg-mm-legend" style="display:flex;justify-content:space-between;font-size:9px;color:#b8b0a3;margin-top:4px;white-space:nowrap">',
             '      <span><span style="color:#38bdf8">●</span>你</span>',
             '      <span><span style="color:#4ade80">●</span>隊</span>',
             '      <span><span style="color:#ef4444">●</span>怪</span>',
-            '      <span><span style="color:#facc15">●</span>菁英</span>',
-            '      <span><span style="color:#c084fc">●</span>傳送</span>',
+            '      <span><span style="color:#facc15">●</span>王位</span>',
+            '      <span><span style="color:#c084fc">●</span>傳點</span>',
             '    </div>',
             '  </div>',
             '</div>',
@@ -974,10 +1049,10 @@
             '    </div>',
             '    <div id="rpg-status-card">',
             '      <div class="rpg-l1-lev-row">',
-            '        <strong id="rpg-txt-lv" style="font-size:12.5px;color:#f5e5ba;font-family:ui-monospace,Consolas,monospace;letter-spacing:0.3px">LEV: 55</strong>',
-            '        <span id="rpg-txt-exp" style="color:#eef2f7;font-size:12px;font-family:ui-monospace,Consolas,monospace">0.0000%</span>',
+            '        <strong id="rpg-txt-lv" style="font-size:12px;color:#f5e5ba;letter-spacing:0.3px">LEV: 55</strong>',
+            '        <span id="rpg-txt-exp" style="color:#eef2f7;font-size:12px">0.0000%</span>',
             '      </div>',
-            '      <div class="rpg-l1-exp-track"><div id="rpg-bar-exp" style="height:100%;background:linear-gradient(90deg,#a77b24,#f2cd72);width:0%"></div></div>',
+            '      <div class="rpg-l1-exp-track"><div id="rpg-bar-exp"></div></div>',
             '      <div class="rpg-l1-stat-grid">',
             '        <div class="rpg-l1-cell" title="防禦力 AC"><span class="rpg-l1-med m-ac" aria-hidden="true"></span><span class="rpg-l1-slot-box"><span id="rpg-stat-ac" class="rpg-l1-cell-v">-10</span></span></div>',
             '        <div class="rpg-l1-cell" title="剩餘紅水"><span class="rpg-l1-med m-pot" aria-hidden="true"></span><span class="rpg-l1-slot-box s-pot"><span id="rpg-stat-pots" class="rpg-l1-cell-v">99</span></span></div>',
@@ -987,13 +1062,12 @@
             '      <div class="rpg-l1-align-bar" title="正義陣營與角色名稱">',
             '        <span class="rpg-l1-med m-law" aria-hidden="true"></span>',
             '        <div class="rpg-l1-align-well">',
-            '          <span style="font-size:11px;font-weight:700;color:#bae6fd;text-shadow:0 1px 2px #000;flex-shrink:0">Lawful</span>',
+            '          <span class="rpg-l1-lawful-img">Lawful</span>',
             '          <div id="rpg-hud-role" style="flex:1;min-width:0;text-align:right;font-size:11px;color:#e6f2ff;font-weight:600;text-shadow:0 1px 1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>',
             '          <button id="rpg-btn-sandbox-lv" title="切換測試副本體驗等級（僅隔離練習有效）" style="display:' + ((options.syncLive || hallState.trialLabel) ? 'none' : 'inline-block') + ';background:#1e3a8a;color:#dbeafe;border:1px solid #93c5fd;border-radius:1px;padding:0 4px;cursor:pointer;font-size:9.5px;font-weight:700;white-space:nowrap;line-height:15px">Lv.55↻</button>',
             '        </div>',
             '      </div>',
             '      <div class="rpg-l1-day-wrap" title="亞丁晝夜星象">',
-            '        <span class="rpg-l1-med m-moon" aria-hidden="true"></span>',
             '        <div class="rpg-l1-day-bar" aria-hidden="true"></div>',
             '      </div>',
             '      <div id="rpg-hud-stats" style="display:none"></div>',
@@ -1002,8 +1076,8 @@
 
             '  <div id="rpg-dock-center">',
             '    <div id="rpg-vitals-bar">',
-            '      <div class="rpg-tube-slot hp-slot"><div id="rpg-bar-hp" style="height:100%;background:linear-gradient(180deg,#a81e1a 0%,#72110f 55%,#3d0807 100%);width:100%;transition:width .1s"></div><span id="rpg-txt-hp"></span></div>',
-            '      <div class="rpg-tube-slot mp-slot"><div id="rpg-bar-mp" style="height:100%;background:linear-gradient(180deg,#585c87 0%,#393c62 55%,#20223d 100%);width:100%;transition:width .1s"></div><span id="rpg-txt-mp"></span></div>',
+            '      <div class="rpg-tube-slot hp-slot"><div id="rpg-bar-hp"></div><span id="rpg-txt-hp"></span></div>',
+            '      <div class="rpg-tube-slot mp-slot"><div id="rpg-bar-mp"></div><span id="rpg-txt-mp"></span></div>',
             '      <div id="rpg-dragon-crest">' + DRAGON_BAR_FRAME_HTML + '</div>',
             '      <button id="rpg-dragon-pvp-btn" type="button" title="點擊魔龍頭：切換強攻／自動鎖王模式（發紅光即啟動）" aria-label="切換魔龍頭強攻模式"></button>',
             '    </div>',
@@ -1012,13 +1086,14 @@
             '        <div id="rpg-combat-log"></div>',
             '        <div class="rpg-l1-scrollrail" aria-hidden="true">',
             '          <button id="rpg-chat-up" class="rpg-l1-sc-btn" type="button" tabindex="-1">&#9650;</button>',
-            '          <div class="rpg-l1-sc-thumb"></div>',
+            '          <div class="rpg-l1-sc-track"><div id="rpg-chat-spear" class="rpg-l1-sc-thumb"></div></div>',
             '          <button id="rpg-chat-dn" class="rpg-l1-sc-btn" type="button" tabindex="-1">&#9660;</button>',
             '        </div>',
             '      </div>',
             '      <div id="rpg-chat-input-bar">',
             '        <span class="rpg-l1-ime-tag" aria-hidden="true">中</span>',
             '        <div id="rpg-hud-target">目標：無（左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回安全區）</div>',
+            '        <span class="rpg-l1-chat-up" aria-hidden="true"></span>',
             '      </div>',
             '    </div>',
             '  </div>',
@@ -1026,11 +1101,11 @@
             '  <div id="rpg-dock-right">',
             '    <div class="rpg-right-top-row">',
             '      <div class="rpg-l1-ftabs">',
-            '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 1（主戰鬥）">F1</button>',
-            '        <button type="button" class="rpg-l1-ftab" data-ftab="2" title="快捷列 2（輔助）">F2</button>',
-            '        <button type="button" class="rpg-l1-ftab" data-ftab="3" title="快捷列 3（補給）">F3</button>',
+            '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 F1（主力戰鬥）">F1</button>',
+            '        <button type="button" class="rpg-l1-ftab" data-ftab="2" title="快捷列 F2（補給與自動強攻）">F2</button>',
+            '        <button type="button" class="rpg-l1-ftab" data-ftab="3" title="快捷列 F3（隊伍號令與變身）">F3</button>',
             '      </div>',
-            '      <div id="rpg-zone-flag">Safety zone</div>',
+            '      <div id="rpg-zone-flag" data-zone="safe">Safety zone</div>',
             '    </div>',
             '    <div id="rpg-right-frame">',
             '      <div id="rpg-hotbar"></div>',
@@ -1038,39 +1113,53 @@
             '        <button id="rpg-btn-boss-hall" class="l1-ico-btn" type="button" title="討伐殿堂（選王開戰）" aria-label="討伐殿堂"></button>',
             '        <button id="rpg-btn-recall" class="l1-ico-btn" type="button" title="回安全區 [H]" aria-label="回安全區"></button>',
             '        <button id="rpg-btn-morph" class="l1-ico-btn" type="button" title="切換變身外觀：' + (initialMorph || '本尊') + '" aria-label="切換變身外觀"></button>',
-            '        <button id="rpg-btn-toggle-party" class="l1-ico-btn" type="button" title="展開／收合同行隊伍面板" aria-label="同行隊伍"></button>',
-            '        <button id="rpg-btn-toggle-mm" class="l1-ico-btn" type="button" title="展開／收合雷達小地圖" aria-label="雷達小地圖"></button>',
+            '        <button id="rpg-btn-toggle-party" class="l1-ico-btn" type="button" title="同行隊伍面板" aria-label="同行隊伍"></button>',
+            '        <button id="rpg-btn-toggle-mm" class="l1-ico-btn" type="button" title="雷達地圖／羊皮紙戰術圖" aria-label="雷達地圖"></button>',
             '        <button id="rpg-btn-quality" class="l1-ico-btn" type="button" title="' + (QUALITY_LABELS[initialQuality] || QUALITY_LABELS.hd2d) + '" aria-label="切換畫質"></button>',
             '        <button id="rpg-btn-sync" class="l1-ico-btn" type="button" title="測試副本（點擊切換正式互通）" aria-label="切換正式互通"></button>',
             '        <button id="rpg-btn-sfx" class="l1-ico-btn is-muted" type="button" title="靜音（點擊開啟戰鬥音效）" aria-label="切換戰鬥音效"></button>',
             '        <button id="rpg-btn-reset-cam" class="l1-ico-btn" type="button" title="切換鏡頭倍率（' + ((mapData && mapData.isBossHall) ? 1.25 : 1.0).toFixed(2) + 'x）" aria-label="切換鏡頭倍率"></button>',
-            '        <button id="rpg-btn-exit" class="l1-ico-btn" type="button" title="切回經典放置模式" aria-label="切回經典放置模式"></button>',
+            '        <button id="rpg-btn-exit" class="l1-ico-btn" type="button" title="結束選單（重戰／返回放置）" aria-label="結束選單"></button>',
             '      </div>',
             '    </div>',
             '  </div>',
             '</div>',
 
-            '<button id="rpg-mobile-drawer-btn" title="展開／收合隊伍與戰鬥日誌">🛡️ 隊伍／日誌</button>',
+            '<div id="rpg-l1-tooltip" role="tooltip"></div>',
+            '<button id="rpg-mobile-drawer-btn" title="展開／收合隊伍與戰鬥日誌">隊伍／日誌</button>',
             '<div id="rpg-toast"></div>',
+            '<div id="rpg-exit-modal">',
+            '  <div id="rpg-exit-card">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #6b6459">',
+            '      <strong style="font-size:14px;color:#f3e5c2;letter-spacing:0.6px">離開／討伐選項</strong>',
+            '      <button id="rpg-exit-close" class="rpg-l1-close-ear" type="button">Close</button>',
+            '    </div>',
+            '    <div style="display:grid;gap:8px">',
+            '      <button id="rpg-exit-retry" class="rpg-exit-btn is-primary" type="button"><img src="rpg/ui/l1_btn_restart.png?v=l1pak1998" alt=""><span>重新挑戰本王</span></button>',
+            '      <button id="rpg-exit-idle" class="rpg-exit-btn is-danger" type="button"><img src="rpg/ui/l1_btn_quit.png?v=l1pak1998" alt=""><span>切回經典放置模式</span></button>',
+            '      <button id="rpg-exit-cancel" class="rpg-exit-btn" type="button"><img src="rpg/ui/l1_btn_cancel.png?v=l1pak1998" alt=""><span>取消返回戰場</span></button>',
+            '    </div>',
+            '  </div>',
+            '</div>',
             '<div id="rpg-death-banner" style="display:none;pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.95);border:2px solid #ef4444;border-radius:12px;padding:18px 28px;text-align:center;color:#fecaca;box-shadow:0 12px 36px rgba(0,0,0,0.8)">',
-            '  <div style="font-size:18px;font-weight:700;margin-bottom:8px">💀 角色陣亡</div>',
+            '  <div style="font-size:18px;font-weight:700;margin-bottom:8px">角色陣亡</div>',
             '  <div id="rpg-death-msg" style="font-size:12px;color:#cbd5e1;margin-bottom:14px"></div>',
             '  <button id="rpg-btn-revive" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:700">返回安全入口復活</button>',
             '</div>',
             '<div id="rpg-boss-hall-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:22;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
-            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(740px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8)">',
+            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:0;width:min(740px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8)">',
             '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
-            '      <strong style="font-size:15px;color:#fde68a">🏛️ BOSS 討伐殿堂</strong>',
-            '      <button id="rpg-hall-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',
+            '      <strong style="font-size:15px;color:#fde68a">BOSS 討伐殿堂</strong>',
+            '      <button id="rpg-hall-close" class="rpg-l1-close-ear" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:0;padding:4px 10px;cursor:pointer;font-size:12px">Close</button>',
             '    </div>',
             '    <div id="rpg-hall-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:12px"></div>',
             '  </div>',
             '</div>',
             '<div id="rpg-battle-report-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:24;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
-            '  <div style="background:#0f172a;border:1px solid #ca8a04;border-radius:14px;width:min(700px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 22px 54px rgba(0,0,0,0.85)">',
+            '  <div style="background:#0f172a;border:1px solid #ca8a04;border-radius:0;width:min(700px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 22px 54px rgba(0,0,0,0.85)">',
             '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
-            '      <strong id="rpg-report-title" style="font-size:15px;color:#fde047">⚔️ 討伐戰報結算</strong>',
-            '      <button id="rpg-report-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',
+            '      <strong id="rpg-report-title" style="font-size:15px;color:#fde047">討伐戰報結算</strong>',
+            '      <button id="rpg-report-close" class="rpg-l1-close-ear" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:0;padding:4px 10px;cursor:pointer;font-size:12px">Close</button>',
             '    </div>',
             '    <div id="rpg-report-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:10px"></div>',
             '  </div>',
@@ -1082,7 +1171,7 @@
         bootLoaderEl.id = 'rpg-boot-loader';
         bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(7,11,20,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f8fafc;transition:opacity .18s;pointer-events:auto;';
         bootLoaderEl.innerHTML = [
-            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">⚔️ 正在準備 2D 討伐殿堂…</div>',
+            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">正在準備 2D 討伐殿堂…</div>',
             '<div style="width:240px;height:10px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden">',
             '  <div id="rpg-boot-bar" style="width:8%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8,#facc15);transition:width .08s linear"></div>',
             '</div>',
@@ -1126,6 +1215,7 @@
 
         var PhaserLib;
         try {
+            await ensureL1PixelFont();
             PhaserLib = await ensurePhaserLoaded();
         } catch (err) {
             if (host && host.parentNode) host.parentNode.removeChild(host);
@@ -1219,17 +1309,96 @@
         var qualityBtnEl = hudLayer.querySelector('#rpg-btn-quality');
         var mmBoxEl = hudLayer.querySelector('#rpg-minimap-box');
         var mmBodyEl = hudLayer.querySelector('#rpg-mm-body');
+        var mmTitleEl = hudLayer.querySelector('#rpg-mm-title');
         var mmCoordEl = hudLayer.querySelector('#rpg-mm-coord');
+        var mmModeEl = hudLayer.querySelector('#rpg-mm-mode');
         var mmToggleEl = hudLayer.querySelector('#rpg-mm-toggle');
         var mmCanvas = hudLayer.querySelector('#rpg-minimap-canvas');
         var mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
+        var chatSpearEl = hudLayer.querySelector('#rpg-chat-spear');
+        var l1TooltipEl = hudLayer.querySelector('#rpg-l1-tooltip');
+        var exitModalEl = hudLayer.querySelector('#rpg-exit-modal');
+        var exitRetryBtnEl = hudLayer.querySelector('#rpg-exit-retry');
+        var exitIdleBtnEl = hudLayer.querySelector('#rpg-exit-idle');
+        var exitCancelBtnEl = hudLayer.querySelector('#rpg-exit-cancel');
+        var exitCloseBtnEl = hudLayer.querySelector('#rpg-exit-close');
+
+        // 原廠黑底細白框懸停提示氣泡（Classic Tooltip）統一代理，完全取代瀏覽器白底原生 title
+        var activeTipTarget = null;
+        function hideClassicTooltip() {
+            if (activeTipTarget) {
+                var savedNative = activeTipTarget.getAttribute('data-l1-native-title');
+                if (savedNative !== null && !activeTipTarget.getAttribute('title')) {
+                    activeTipTarget.setAttribute('title', savedNative);
+                }
+                activeTipTarget.removeAttribute('data-l1-native-title');
+                activeTipTarget = null;
+            }
+            if (l1TooltipEl) l1TooltipEl.style.display = 'none';
+        }
+        function showClassicTooltipFor(el) {
+            if (!l1TooltipEl || !el) return;
+            var tipText = el.getAttribute('data-l1-tip') || el.getAttribute('title') || el.getAttribute('data-l1-native-title') || '';
+            if (!tipText) { hideClassicTooltip(); return; }
+            if (activeTipTarget && activeTipTarget !== el) hideClassicTooltip();
+            activeTipTarget = el;
+            if (el.hasAttribute('title')) {
+                el.setAttribute('data-l1-native-title', el.getAttribute('title'));
+                el.removeAttribute('title');
+            }
+            l1TooltipEl.textContent = tipText;
+            l1TooltipEl.style.display = 'block';
+            var hRect = hudLayer.getBoundingClientRect();
+            var tRect = el.getBoundingClientRect();
+            var tipW = l1TooltipEl.offsetWidth || 90;
+            var tipH = l1TooltipEl.offsetHeight || 24;
+            var left = (tRect.left - hRect.left) + (tRect.width - tipW) * 0.5;
+            var top = (tRect.top - hRect.top) - tipH - 6;
+            if (top < 6) top = (tRect.bottom - hRect.top) + 6;
+            left = Math.max(6, Math.min(Math.max(6, hRect.width - tipW - 6), left));
+            l1TooltipEl.style.left = Math.round(left) + 'px';
+            l1TooltipEl.style.top = Math.round(top) + 'px';
+        }
+        var TIP_SELECTOR = '.rpg-slot-btn, #rpg-top-tools .l1-ico-btn, .rpg-l1-cell, .rpg-l1-align-bar, .rpg-l1-day-wrap, #rpg-dragon-pvp-btn, .rpg-l1-ftab, .rpg-l1-buff-ico, #rpg-buff-toggle, #rpg-mm-mode, #rpg-mm-toggle, #rpg-btn-sandbox-lv';
+        hudLayer.addEventListener('mouseover', function (ev) {
+            var tgt = ev.target && ev.target.closest ? ev.target.closest(TIP_SELECTOR) : null;
+            if (tgt) showClassicTooltipFor(tgt);
+            else if (activeTipTarget) hideClassicTooltip();
+        });
+        hudLayer.addEventListener('mouseout', function (ev) {
+            if (!activeTipTarget) return;
+            var rel = ev.relatedTarget;
+            if (rel && activeTipTarget.contains && activeTipTarget.contains(rel)) return;
+            hideClassicTooltip();
+        });
+        hudLayer.addEventListener('mousedown', function () {
+            hideClassicTooltip();
+        });
+
+        function syncChatSpear() {
+            if (!chatSpearEl || !logEl) return;
+            var maxScroll = Math.max(0, logEl.scrollHeight - logEl.clientHeight);
+            if (maxScroll <= 2) {
+                chatSpearEl.style.transform = 'translateY(0px)';
+                return;
+            }
+            var ratio = Math.max(0, Math.min(1, logEl.scrollTop / maxScroll));
+            var trackH = chatSpearEl.parentNode ? chatSpearEl.parentNode.clientHeight : 100;
+            var spearH = chatSpearEl.clientHeight || 80;
+            var travel = Math.max(0, trackH - spearH);
+            chatSpearEl.style.transform = 'translateY(' + Math.round((ratio - 0.5) * travel) + 'px)';
+        }
+        if (logEl) {
+            logEl.addEventListener('scroll', syncChatSpear, { passive: true });
+        }
+
         var mobileDrawerBtnEl = hudLayer.querySelector('#rpg-mobile-drawer-btn');
         if (mobileDrawerBtnEl) {
             mobileDrawerBtnEl.addEventListener('click', function () {
                 this.blur();
                 var opened = hudLayer.getAttribute('data-mobile-open') === '1';
                 hudLayer.setAttribute('data-mobile-open', opened ? '0' : '1');
-                mobileDrawerBtnEl.textContent = opened ? '🛡️ 隊伍／日誌' : '✕ 收合隊伍／日誌';
+                mobileDrawerBtnEl.textContent = opened ? '隊伍／日誌' : '收合隊伍／日誌';
             });
         }
         if (togglePartyBtnEl && partyPanelEl) {
@@ -1240,13 +1409,40 @@
                 togglePartyBtnEl.classList.toggle('is-active', show);
             });
         }
+        function setMinimapMode(nextMode) {
+            ui.minimapMode = nextMode === 'parchment' ? 'parchment' : 'radar';
+            var isParch = ui.minimapMode === 'parchment';
+            if (mmBoxEl) mmBoxEl.classList.toggle('is-parchment', isParch);
+            if (mmTitleEl) mmTitleEl.textContent = isParch ? '戰術羊皮圖' : '雷達';
+            if (mmModeEl) {
+                mmModeEl.textContent = isParch ? '雷達' : '羊皮圖';
+                mmModeEl.classList.toggle('is-on', isParch);
+                mmModeEl.setAttribute('title', isParch ? '切回半透明雷達' : '切換經典古羊皮紙副本戰術圖');
+            }
+            bakeMinimapBase();
+            renderMinimap();
+        }
         if (toggleMmBtnEl && mmBoxEl) {
             toggleMmBtnEl.addEventListener('click', function () {
                 this.blur();
-                var show = mmBoxEl.style.display === 'none';
-                mmBoxEl.style.display = show ? 'block' : 'none';
-                toggleMmBtnEl.classList.toggle('is-active', show);
-                if (show) renderMinimap();
+                if (mmBoxEl.style.display === 'none') {
+                    mmBoxEl.style.display = 'block';
+                    setMinimapMode('radar');
+                    toggleMmBtnEl.classList.add('is-active');
+                } else if (ui.minimapMode === 'radar') {
+                    setMinimapMode('parchment');
+                    toggleMmBtnEl.classList.add('is-active');
+                    showToast('已切換經典古羊皮紙副本戰術圖', '#f3e5c2');
+                } else {
+                    mmBoxEl.style.display = 'none';
+                    toggleMmBtnEl.classList.remove('is-active');
+                }
+            });
+        }
+        if (mmModeEl) {
+            mmModeEl.addEventListener('click', function () {
+                this.blur();
+                setMinimapMode(ui.minimapMode === 'parchment' ? 'radar' : 'parchment');
             });
         }
         if (buffToggleBtnEl && buffStripEl) {
@@ -1258,14 +1454,16 @@
             });
         }
         var mmBaseCanvas = document.createElement('canvas');
-        mmBaseCanvas.width = 156;
-        mmBaseCanvas.height = 156;
+        mmBaseCanvas.width = 222;
+        mmBaseCanvas.height = 222;
         var mmBaseCtx = mmBaseCanvas.getContext('2d');
 
         var ui = {
             quality: initialQuality, // 'hd2d' | 'classic' | 'powersave'
             appearance: { avatar: avatarName, wpnKey: initialWpnKey, morph: initialMorph },
             partyPreset: initialPartyPreset,
+            hotbarPage: 1, // 原廠三頁快捷列：1 (F1 主力戰鬥) | 2 (F2 補給與強攻) | 3 (F3 隊伍號令與變身)
+            minimapMode: 'radar', // 'radar' | 'parchment'
             zoom: (mapData && mapData.isBossHall) ? 1.25 : 1.0,
             manualZoomLocked: false,
             lockOpeningFocus: !!(mapData && mapData.isBossHall),
@@ -1317,7 +1515,8 @@
         }
 
         function resolveHotbarIconSrc(skId) {
-            if (skId === 'act_auto' && ui.quality !== 'powersave') return AUTO_COMBAT_ICON_SVG;
+            // 所有畫質模式一律使用原廠圖示（不再混用 AI 高清圖示與自製 SVG）
+            if (skId === 'act_auto') return 'rpg/ui/l1_icon_autocombat.png?v=l1pak1998';
             if (skId === 'item_speed_pot') {
                 var pCls = (engine && engine.player && engine.player.cls) || 'royal';
                 if (pCls === 'elf') return 'assets/icons/items/精靈餅乾.png';
@@ -1325,21 +1524,148 @@
                 if (pCls === 'dark') return 'assets/icons/skills/行走加速.png';
                 return 'assets/icons/items/勇敢藥水.png';
             }
-            if (ui.quality === 'hd2d' && HD_HOTBAR_ICON_IDS[skId]) {
-                return 'rpg/hd/icons/' + skId + '_hd.webp';
-            }
             return CLASSIC_HOTBAR_ICONS[skId] || 'assets/icons/weapons/長劍.png';
         }
 
         var hotbarBtns = {};
+        var hotbarFSlots = {}; // 'F5'..'F12' -> { btn, entry }
+        var FKEY_LABELS = ['F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
+        var ACTION_HOTBAR_ICONS = {
+            recall: 'assets/icons/items/瞬間移動卷軸.png',
+            cycle_tactic: 'assets/icons/skills/勇猛意志.png',
+            cycle_party: 'assets/icons/skills/呼喚盟友.png',
+            cycle_morph: 'assets/icons/items/變形卷軸.png',
+            open_hall: 'assets/icons/skills/衝擊之暈.png',
+            toggle_parchment: 'assets/icons/items/傲慢之塔傳送符(11F).png'
+        };
+
+        function resolveActionIconSrc(actionId) {
+            return ACTION_HOTBAR_ICONS[actionId] || 'assets/icons/weapons/長劍.png';
+        }
+
+        function getActiveHotbarPageEntries() {
+            var list = (engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS);
+            var bySlot = {};
+            for (var si = 0; si < list.length; si++) bySlot[list[si].slot] = list[si];
+            var pNum = ui.hotbarPage || 1;
+            var raw;
+            if (pNum === 2) {
+                // F2 頁：範圍法術、雙藥水、光環、回城、魔龍強攻 + 兩格原廠空槽（F11/F12 襯線浮水印）
+                raw = [
+                    { kind: 'skill', slot: 3 },
+                    { kind: 'skill', slot: 8 },
+                    { kind: 'skill', slot: 9 },
+                    { kind: 'skill', slot: 7 },
+                    { kind: 'action', actionId: 'recall', name: '回城卷軸', keyHint: 'H', icon: '卷' },
+                    { kind: 'skill', slot: 10 },
+                    { kind: 'empty' },
+                    { kind: 'empty' }
+                ];
+            } else if (pNum === 3) {
+                // F3 頁：隊伍戰術、編隊、變身、討伐殿堂、羊皮紙地圖、魔龍強攻 + 兩格原廠空槽
+                raw = [
+                    { kind: 'action', actionId: 'cycle_tactic', name: '切換隊伍戰術', keyHint: 'F5', icon: '陣' },
+                    { kind: 'action', actionId: 'cycle_party', name: '切換同行編隊', keyHint: 'F6', icon: '隊' },
+                    { kind: 'action', actionId: 'cycle_morph', name: '切換變身外觀', keyHint: 'F7', icon: '變' },
+                    { kind: 'action', actionId: 'open_hall', name: '討伐殿堂選王', keyHint: 'F8', icon: '殿' },
+                    { kind: 'action', actionId: 'toggle_parchment', name: '古羊皮紙戰術圖', keyHint: 'F9', icon: '圖' },
+                    { kind: 'skill', slot: 10 },
+                    { kind: 'empty' },
+                    { kind: 'empty' }
+                ];
+            } else {
+                // F1 頁（預設 2×4 主力戰鬥）：普攻、遠攻、治癒、精準/核心技、斷招必殺、職業光環、紅水、綠水＋勇水
+                raw = [
+                    { kind: 'skill', slot: 1 },
+                    { kind: 'skill', slot: 2 },
+                    { kind: 'skill', slot: 4 },
+                    { kind: 'skill', slot: 5 },
+                    { kind: 'skill', slot: 6 },
+                    { kind: 'skill', slot: 7 },
+                    { kind: 'skill', slot: 8 },
+                    { kind: 'skill', slot: 9 }
+                ];
+            }
+            return raw.map(function (ent, idx) {
+                var fKey = FKEY_LABELS[idx];
+                if (ent.kind === 'skill') {
+                    var sk = bySlot[ent.slot] || null;
+                    if (!sk) return { kind: 'empty', fKey: fKey };
+                    return { kind: 'skill', fKey: fKey, slot: sk.slot, skill: sk };
+                }
+                return Object.assign({ fKey: fKey }, ent);
+            });
+        }
+
+        function triggerHotbarAction(actionId) {
+            if (actionId === 'recall') return triggerRecallHome();
+            if (actionId === 'cycle_tactic') {
+                var tr = engine.dispatchCommand({ type: 'cycle_tactic' });
+                if (tr && tr.ok) {
+                    var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
+                    showToast('隊伍戰術：' + tLbl, '#fde68a');
+                    appendLog('隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
+                    syncHud();
+                }
+                return tr;
+            }
+            if (actionId === 'cycle_party') return applyCompanionPreset();
+            if (actionId === 'cycle_morph') {
+                var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
+                return setAppearance({ morph: MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length] });
+            }
+            if (actionId === 'open_hall') { openBossHallModal(); return { ok: true }; }
+            if (actionId === 'toggle_parchment') {
+                if (mmBoxEl) {
+                    if (mmBoxEl.style.display === 'none' || ui.minimapMode !== 'parchment') {
+                        mmBoxEl.style.display = 'block';
+                        setMinimapMode('parchment');
+                        if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
+                    } else {
+                        mmBoxEl.style.display = 'none';
+                        if (toggleMmBtnEl) toggleMmBtnEl.classList.remove('is-active');
+                    }
+                }
+                return { ok: true };
+            }
+            return { ok: false };
+        }
+
+        function triggerHotbarFKey(fKey) {
+            var item = hotbarFSlots[fKey];
+            if (!item || !item.entry) return { ok: false };
+            var ent = item.entry;
+            if (ent.kind === 'skill') return triggerHotbarSlot(ent.slot);
+            if (ent.kind === 'action') {
+                if (item.btn) {
+                    item.btn.style.transform = 'scale(0.94)';
+                    setTimeout(function () { if (item.btn) item.btn.style.transform = ''; }, 90);
+                }
+                return triggerHotbarAction(ent.actionId);
+            }
+            showToast('快捷槽 ' + fKey + ' 目前為空（可切換 F1／F2／F3 頁籤）', '#d6d0c4');
+            return { ok: false, reason: 'empty_slot' };
+        }
+
+        function switchHotbarPage(pageNum) {
+            var p = Number(pageNum) || 1;
+            if (p < 1 || p > 3) p = 1;
+            ui.hotbarPage = p;
+            var tabs = hudLayer.querySelectorAll('.rpg-l1-ftab');
+            for (var i = 0; i < tabs.length; i++) {
+                tabs[i].classList.toggle('is-on', Number(tabs[i].getAttribute('data-ftab')) === p);
+            }
+            rebuildHotbarButtons();
+            syncHud();
+        }
 
         function triggerRecallHome() {
             var r = engine.dispatchCommand({ type: 'use_skill', skillId: 'item_home_scroll' });
             if (r && r.ok) {
-                showToast('📜 使用回城卷軸返回安全入口', '#7dd3fc');
-                appendLog('📜 使用【回城卷軸】返回安全入口', '#7dd3fc');
+                showToast('使用回城卷軸返回安全入口', '#7dd3fc');
+                appendLog('使用【回城卷軸】返回安全入口', '#7dd3fc');
             } else if (r && r.reason === 'cooldown') {
-                showToast('⏳ 回城卷軸冷卻中（' + r.cdLeft + 's）', '#fde047');
+                showToast('回城卷軸冷卻中（' + r.cdLeft + 's）', '#fde047');
             }
             syncHud();
             return r;
@@ -1361,30 +1687,30 @@
             var r = engine.dispatchCommand({ type: 'use_hotbar', slot: slot, smartApproach: true });
             if (r.ok) {
                 if (r.queued) {
-                    showToast('🏃 接近目標並施放【' + r.skillName + '】', '#7dd3fc');
+                    showToast('接近目標並施放【' + r.skillName + '】', '#7dd3fc');
                 } else if (r.type === 'toggle_auto') {
-                    showToast(r.autoCombat ? '🤖 已開啟自動戰鬥' : '🛑 已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
-                    appendLog(r.autoCombat ? '🤖 已開啟自動戰鬥' : '🛑 已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
+                    showToast(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
+                    appendLog(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                 } else if (r.type === 'toggle_attack') {
-                    showToast(r.autoAttack ? '⚔️ 已開啟自動普攻' : '⏸️ 已暫停自動普攻', '#7dd3fc');
+                    showToast(r.autoAttack ? '已開啟自動普攻' : '已暫停自動普攻', '#7dd3fc');
                 } else if (r.buffName) {
-                    showToast('✨ 啟動【' + r.buffName + '】（' + r.durSec + 's）', '#fde047');
-                    appendLog('✨ 啟動增益【' + r.buffName + '】（' + r.durSec + ' 秒）', '#fde047');
+                    showToast('啟動【' + r.buffName + '】（' + r.durSec + 's）', '#fde047');
+                    appendLog('啟動增益【' + r.buffName + '】（' + r.durSec + ' 秒）', '#fde047');
                 }
             } else {
                 if (r.reason === 'no_target') {
-                    showToast('⚠ 附近沒有可施放目標', '#fbbf24');
-                    appendLog('⚠ 附近沒有可施放目標', '#fbbf24');
+                    showToast('附近沒有可施放目標', '#fbbf24');
+                    appendLog('附近沒有可施放目標', '#fbbf24');
                 } else if (r.reason === 'out_of_range') {
-                    showToast('⚠ 目標超出技能射程', '#fbbf24');
-                    appendLog('⚠ 目標超出技能射程', '#fbbf24');
+                    showToast('目標超出技能射程', '#fbbf24');
+                    appendLog('目標超出技能射程', '#fbbf24');
                 } else if (r.reason === 'insufficient_mp') {
-                    showToast('💧 MP 不足', '#60a5fa');
-                    appendLog('⚠ MP 不足', '#60a5fa');
+                    showToast('MP 不足', '#60a5fa');
+                    appendLog('MP 不足', '#60a5fa');
                 } else if (r.reason === 'cooldown') {
-                    showToast('⏳ 技能冷卻中（' + r.cdLeft + 's）', '#fde047');
+                    showToast('技能冷卻中（' + r.cdLeft + 's）', '#fde047');
                 } else if (r.reason === 'no_potions') {
-                    showToast('⚠ 紅色藥水已用完', '#f87171');
+                    showToast('紅色藥水已用完', '#f87171');
                 }
             }
             syncHud();
@@ -1394,25 +1720,67 @@
         function rebuildHotbarButtons() {
             hotbarEl.innerHTML = '';
             hotbarBtns = {};
-            var list = (engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS);
-            list.forEach(function (sk) {
-                var keyLbl = sk.keyLabel || (sk.slot === 10 ? '0' : String(sk.slot));
+            hotbarFSlots = {};
+            var entries = getActiveHotbarPageEntries();
+            var showImg = true;
+            entries.forEach(function (ent) {
                 var btn = document.createElement('button');
-                btn.className = 'rpg-slot-btn';
+                btn.type = 'button';
+                btn.className = 'rpg-slot-btn' + (ent.kind === 'empty' ? ' is-empty' : '');
+                btn.setAttribute('data-fkey', ent.fKey);
+                btn.style.cssText = 'position:relative;width:54px;height:62px;background:linear-gradient(180deg,#121110 0%,#080808 100%);border:1px solid #5c4e38;border-radius:1px;color:#ece7dc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px;font-size:10px;overflow:hidden;flex-shrink:0;transition:transform .08s,border-color .12s;';
+
+                if (ent.kind === 'empty') {
+                    btn.title = ent.fKey + ' 空白快捷槽（切換 F1／F2／F3 頁籤）';
+                    btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>';
+                    btn.addEventListener('click', function () {
+                        btn.blur();
+                        triggerHotbarFKey(ent.fKey);
+                    });
+                    hotbarEl.appendChild(btn);
+                    hotbarFSlots[ent.fKey] = { btn: btn, entry: ent };
+                    return;
+                }
+
+                if (ent.kind === 'action') {
+                    btn.setAttribute('data-action', ent.actionId);
+                    btn.title = ent.fKey + ' ' + ent.name + (ent.keyHint && ent.keyHint !== ent.fKey ? ' [' + ent.keyHint + ']' : '');
+                    btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>'
+                        + '<span class="rpg-slot-key">' + ent.fKey + '</span>'
+                        + '<div class="rpg-slot-icon-box" style="width:46px;height:46px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
+                        + '  <img class="rpg-hd-icon" src="' + resolveActionIconSrc(ent.actionId) + '" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:auto;display:' + (showImg ? 'block' : 'none') + '">'
+                        + '  <span class="rpg-emoji-icon" style="font-size:12px;color:#f3e5c2;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + ent.name.charAt(0) + '</span>'
+                        + '</div>'
+                        + '<span class="rpg-slot-name">' + ent.name.slice(0, 4) + '</span>'
+                        + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(8,8,8,0.78);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
+                    var aImg = btn.querySelector('.rpg-hd-icon');
+                    var aTxt = btn.querySelector('.rpg-emoji-icon');
+                    aImg.onerror = function () { aImg.style.display = 'none'; aTxt.style.display = 'block'; aImg.dataset.failed = '1'; };
+                    btn.addEventListener('click', function () {
+                        btn.blur();
+                        triggerHotbarFKey(ent.fKey);
+                    });
+                    hotbarEl.appendChild(btn);
+                    hotbarFSlots[ent.fKey] = { btn: btn, entry: ent, img: aImg, emoji: aTxt };
+                    return;
+                }
+
+                var sk = ent.skill;
+                var keyLbl = sk.keyLabel || (sk.slot === 10 ? '0' : String(sk.slot));
                 btn.setAttribute('data-slot', String(sk.slot));
-                btn.title = '[' + keyLbl + '] ' + sk.name + (sk.mp ? ' (MP ' + sk.mp + ')' : '');
-                btn.style.cssText = 'position:relative;width:54px;height:62px;background:linear-gradient(180deg,#151e31 0%,#0b101b 100%);border:1px solid #475569;border-radius:8px;color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;font-size:10px;overflow:hidden;flex-shrink:0;transition:transform .08s,border-color .12s;';
-                var showImg = ui.quality !== 'powersave';
+                btn.title = ent.fKey + ' / [' + keyLbl + '] ' + sk.name + (sk.mp ? '（MP ' + sk.mp + '）' : '');
                 var extraImgFilter = sk.id === 'act_attack' ? 'filter:brightness(1.22) contrast(1.08);' : '';
-                btn.innerHTML = '<span class="rpg-slot-key" style="position:absolute;top:2px;left:3px;z-index:2;background:rgba(2,6,23,0.85);padding:0 3px;border-radius:3px;font-size:9px;font-weight:700;color:#e2e8f0;line-height:12px">' + keyLbl + '</span>'
-                    + (sk.mp ? '<span class="rpg-slot-mp" style="position:absolute;top:2px;right:3px;z-index:2;font-size:9px;font-weight:700;color:#60a5fa;text-shadow:0 1px 2px #000">' + sk.mp + '</span>' : '')
-                    + '<div class="rpg-slot-icon-box" style="width:36px;height:36px;background:radial-gradient(circle at 50% 40%,#1e293b 0%,#090d16 100%);border:1px solid #334155;border-radius:6px;padding:2px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
-                    + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;border-radius:4px;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
-                    + '  <span class="rpg-emoji-icon" style="font-size:16px;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + sk.icon + '</span>'
+                btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>'
+                    + '<span class="rpg-slot-key">' + ent.fKey + '</span>'
+                    + (sk.mp ? '<span class="rpg-slot-mp">' + sk.mp + '</span>' : '')
+                    + '<div class="rpg-slot-icon-box" style="width:46px;height:46px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
+                    + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
+                    + '  <span class="rpg-emoji-icon" style="font-size:12px;color:#f3e5c2;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + String(sk.name || '').charAt(0) + '</span>'
                     + '</div>'
-                    + '<span class="rpg-slot-name" style="font-size:9px;color:#cbd5e1;white-space:nowrap;line-height:1.1">' + sk.name.slice(0, 4) + '</span>'
-                    + (sk.cycleGroup && sk.cycleGroup.length > 1 ? '<span class="rpg-aura-cycle" title="切換職業光環" style="position:absolute;bottom:14px;right:2px;z-index:4;width:14px;height:14px;border-radius:999px;background:#312e81;border:1px solid #818cf8;color:#e0e7ff;font-size:9px;line-height:13px;text-align:center;cursor:pointer">↻</span>' : '')
-                    + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(2,6,23,0.75);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
+                    + '<span class="rpg-slot-name">' + sk.name.slice(0, 4) + '</span>'
+                    + (sk.id === 'item_red_pot' ? '<span class="rpg-slot-tag" data-pot-qty="1"></span>' : '')
+                    + (sk.cycleGroup && sk.cycleGroup.length > 1 ? '<span class="rpg-aura-cycle" title="切換職業光環" style="position:absolute;bottom:2px;right:2px;z-index:4;width:15px;height:15px;border-radius:1px;background:#3a3630;border:1px solid #b5ada0;color:#f5ebd4;font-size:9px;line-height:13px;text-align:center;cursor:pointer">↻</span>' : '')
+                    + '<span class="rpg-cd-mask" style="display:none;position:absolute;inset:0;z-index:3;background:rgba(8,8,8,0.78);color:#fde047;font-weight:700;font-size:13px;align-items:center;justify-content:center"></span>';
 
                 var imgEl = btn.querySelector('.rpg-hd-icon');
                 var emojiEl = btn.querySelector('.rpg-emoji-icon');
@@ -1426,7 +1794,7 @@
                         var cr = engine.dispatchCommand({ type: 'cycle_aura_skill' });
                         if (cr && cr.ok) {
                             rebuildHotbarButtons();
-                            showToast('🔄 切換光環：【' + cr.skill.name + '】', '#c4b5fd');
+                            showToast('切換光環：【' + cr.skill.name + '】', '#f3e5c2');
                             syncHud();
                         }
                     });
@@ -1437,16 +1805,19 @@
                     triggerHotbarSlot(sk.slot);
                 });
                 hotbarEl.appendChild(btn);
-                hotbarBtns[sk.slot] = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk };
+                var rec = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk, potTag: btn.querySelector('[data-pot-qty]'), entry: ent };
+                hotbarBtns[sk.slot] = rec;
+                hotbarFSlots[ent.fKey] = rec;
             });
         }
         rebuildHotbarButtons();
 
         function syncHotbarIcons() {
-            var showImg = ui.quality !== 'powersave';
-            Object.keys(hotbarBtns).forEach(function (k) {
-                var it = hotbarBtns[k];
-                var targetSrc = resolveHotbarIconSrc(it.skill.id);
+            var showImg = true;
+            Object.keys(hotbarFSlots).forEach(function (fk) {
+                var it = hotbarFSlots[fk];
+                if (!it || !it.img || !it.entry || it.entry.kind === 'empty') return;
+                var targetSrc = it.entry.kind === 'skill' ? resolveHotbarIconSrc(it.skill.id) : resolveActionIconSrc(it.entry.actionId);
                 if (it.img.getAttribute('src') !== targetSrc) {
                     it.img.dataset.failed = '';
                     it.img.setAttribute('src', targetSrc);
@@ -1460,18 +1831,19 @@
 
         function appendLog(text, color) {
             var line = document.createElement('div');
-            line.style.color = color || '#cbd5e1';
+            line.style.color = color || '#ede9df';
             line.textContent = text;
             logEl.appendChild(line);
             while (logEl.childNodes.length > 40) logEl.removeChild(logEl.firstChild);
             logEl.scrollTop = logEl.scrollHeight;
+            syncChatSpear();
         }
-        appendLog('✨ 已進入 HD-2D 原味模式（高清場景＋原版全職業／變身／怪物與魔法特效，按 1-0 施放技能／H 回安全區）', '#7dd3fc');
+        appendLog('已進入 HD-2D 原味模式（F1-F3 切換快捷頁籤／F5-F12 或 1-0 施放技能／H 回安全區）', '#f3e5c2');
 
         hudLayer.querySelector('#rpg-btn-revive').addEventListener('click', function () {
             engine.dispatchCommand({ type: 'revive' });
             deathBannerEl.style.display = 'none';
-            appendLog('✨ 已在安全入口復活', '#86efac');
+            appendLog('已在安全入口復活', '#86efac');
             syncHud();
         });
 
@@ -1481,10 +1853,10 @@
             p.name = stObj.name || p.name;
             p.cls = stObj.cls || p.cls;
             p.mastery = stObj.mastery !== undefined ? stObj.mastery : p.mastery;
-            p.lv = Math.max(1, Number(stObj.lv) || p.lv);
-            p.mhp = Math.max(100, Number(stObj.mhp) || p.mhp);
+            p.lv = Math.max(1, Math.floor(Number(stObj.lv) || p.lv));
+            p.mhp = Math.max(100, Math.floor(Number(stObj.mhp) || p.mhp));
             p.hp = p.mhp;
-            p.mmp = Math.max(50, Number(stObj.mmp) || p.mmp);
+            p.mmp = Math.max(40, Math.floor(Number(stObj.mmp) || p.mmp));
             p.mp = p.mmp;
             p.ac = stObj.ac !== undefined ? stObj.ac : p.ac;
             p.dr = stObj.dr !== undefined ? stObj.dr : p.dr;
@@ -1517,7 +1889,7 @@
 
         function applySandboxPowerTier(tierId, silent) {
             if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
-                if (!silent) showToast('⚠ 正式互通中不可切換測試等級', '#fbbf24');
+                if (!silent) showToast('正式互通中不可切換測試等級', '#fbbf24');
                 return { ok: false, reason: 'live_sync_active' };
             }
             var targetTier = tierId || 'lv55';
@@ -1529,8 +1901,8 @@
                 var tierDesc = (bossHallApi && bossHallApi.SANDBOX_POWER_PRESETS && bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier])
                     ? bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier].label
                     : ('Lv.' + nextPreset.lv);
-                showToast('⚡ 測試戰力已切換為 ' + tierDesc, '#7dd3fc');
-                appendLog('⚡ 已切換測試副本戰力：【' + tierDesc + '】（玩家 Lv.' + nextPreset.lv + ' / HP ' + nextPreset.mhp + '，同行隊伍同步強化）', '#7dd3fc');
+                showToast('測試戰力已切換為 ' + tierDesc, '#7dd3fc');
+                appendLog('已切換測試副本戰力：【' + tierDesc + '】（玩家 Lv.' + nextPreset.lv + ' / HP ' + nextPreset.mhp + '，同行隊伍同步強化）', '#7dd3fc');
             }
             return { ok: true, tier: hallState.sandboxPowerTier, lv: nextPreset.lv };
         }
@@ -1548,8 +1920,8 @@
         syncBtnEl.addEventListener('click', async function () {
             if (!saveBridge) return;
             if (hallState.trialLabel) {
-                showToast('⚖️ 試穿沙盒模式固定隔離，無法切為正式互通', '#fbbf24');
-                appendLog('⚠ 試穿打王沙盒已強制隔離，絕不影響正式存檔。', '#fbbf24');
+                showToast('試穿沙盒模式固定隔離，無法切為正式互通', '#fbbf24');
+                appendLog('試穿打王沙盒已強制隔離，絕不影響正式存檔。', '#fbbf24');
                 return;
             }
             var cur = saveBridge.getStats();
@@ -1557,14 +1929,14 @@
                 saveBridge.disableLiveSync();
                 if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
                 applySandboxPowerTier(hallState.sandboxPowerTier || 'lv55', true);
-                appendLog('🔒 已切回隔離測試副本模式（後續戰鬥不寫正式存檔）', '#fde68a');
+                appendLog('已切回隔離測試副本模式（後續戰鬥不寫正式存檔）', '#fde68a');
             } else {
                 var res = await saveBridge.enableLiveSync();
                 if (res.ok) {
                     if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
                     var liveStat = readSandboxPlayerPreset();
                     applyPlayerStatsObj(liveStat);
-                    appendLog('🔗 已啟用正式進度雙模式互通（已自動建立快照 #' + (res.snapshotId || 'N/A') + '）', '#4ade80');
+                    appendLog('已啟用正式進度雙模式互通（已自動建立快照 #' + (res.snapshotId || 'N/A') + '）', '#4ade80');
                 } else {
                     if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-scene] enableLiveSync failed:', res && res.reason);
                     var syncErrMap = {
@@ -1572,7 +1944,7 @@
                         not_writer_lock: '其他分頁正持有寫入權，請關閉後再試',
                         snapshot_failed: '建立安全備份失敗，已保持測試副本模式'
                     };
-                    appendLog('⚠ 無法啟用正式互通：' + ((res && syncErrMap[res.reason]) || '請確認已載入角色並稍後再試'), '#fbbf24');
+                    appendLog('無法啟用正式互通：' + ((res && syncErrMap[res.reason]) || '請確認已載入角色並稍後再試'), '#fbbf24');
                 }
             }
             syncHud();
@@ -1675,8 +2047,21 @@
                     if (ui.sfxEnabled) rpgSfx.warmup();
                 } catch (e) {}
                 syncSfxButton();
-                showToast(ui.sfxEnabled ? '🔊 已開啟戰鬥音效' : '🔇 已切換為靜音', ui.sfxEnabled ? '#7dd3fc' : '#94a3b8');
+                showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#7dd3fc' : '#94a3b8');
             });
+        }
+
+        // 預載 1998 原廠 670.img 空白古羊皮捲軸底圖，載入完成若正開啟羊皮戰術圖即無縫重繪
+        var parchmentBgImg = null;
+        if (typeof Image === 'function') {
+            parchmentBgImg = new Image();
+            parchmentBgImg.onload = function () {
+                if (ui && ui.minimapMode === 'parchment') {
+                    bakeMinimapBase();
+                    renderMinimap();
+                }
+            };
+            parchmentBgImg.src = 'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2';
         }
 
         function bakeMinimapBase() {
@@ -1689,12 +2074,55 @@
             var P = maps.PROP;
             var isDungeon = mapData.theme === 'dungeon';
             var arenaTheme = mapData.isBossHall ? (mapData.arenaTheme || '') : '';
+            var isParch = ui.minimapMode === 'parchment';
             mmBaseCtx.clearRect(0, 0, cw, ch);
+            if (isParch) {
+                // 1998 原廠 Sprite.pak 670.img 空白古羊皮捲軸底圖＋淡墨格線（載入中先以暖羊皮底色回退）
+                if (parchmentBgImg && parchmentBgImg.complete && parchmentBgImg.naturalWidth > 0) {
+                    mmBaseCtx.imageSmoothingEnabled = false;
+                    mmBaseCtx.drawImage(parchmentBgImg, 0, 0, cw, ch);
+                    mmBaseCtx.imageSmoothingEnabled = true;
+                } else {
+                    var pg = mmBaseCtx.createRadialGradient(cw * 0.5, ch * 0.48, cw * 0.12, cw * 0.5, ch * 0.5, cw * 0.72);
+                    pg.addColorStop(0, '#dfd0ab');
+                    pg.addColorStop(0.68, '#ccb687');
+                    pg.addColorStop(1, '#9f8252');
+                    mmBaseCtx.fillStyle = pg;
+                    mmBaseCtx.fillRect(0, 0, cw, ch);
+                }
+                mmBaseCtx.strokeStyle = 'rgba(72,50,24,0.16)';
+                mmBaseCtx.lineWidth = 0.7;
+                for (var gl = 1; gl < 8; gl++) {
+                    var posG = Math.round((cw / 8) * gl) + 0.5;
+                    mmBaseCtx.beginPath(); mmBaseCtx.moveTo(posG, 0); mmBaseCtx.lineTo(posG, ch); mmBaseCtx.stroke();
+                    mmBaseCtx.beginPath(); mmBaseCtx.moveTo(0, posG); mmBaseCtx.lineTo(cw, posG); mmBaseCtx.stroke();
+                }
+            }
             for (var u = 0; u < mapData.width; u++) {
                 for (var v = 0; v < mapData.height; v++) {
                     var g = mapData.getGround(u, v);
                     var p = mapData.getProp(u, v);
                     var blocked = !mapData.isWalkable(u, v);
+                    if (isParch) {
+                        var pCol = null;
+                        if (g === G.WATER) pCol = 'rgba(72,52,32,0.28)';
+                        else if (p === P.PILLAR) pCol = '#4a351c';
+                        else if (blocked || p === P.WALL) pCol = 'rgba(62,44,24,0.44)';
+                        else if (g === G.SAFE) pCol = 'rgba(130,96,38,0.34)';
+                        else if (g === G.ALTAR) pCol = 'rgba(138,42,30,0.26)';
+                        else if (g === G.ROAD) pCol = 'rgba(150,118,68,0.32)';
+                        else if (g === G.STONE) pCol = 'rgba(116,92,56,0.14)';
+                        if (pCol) {
+                            mmBaseCtx.fillStyle = pCol;
+                            mmBaseCtx.fillRect(u * cellW, v * cellH, Math.ceil(cellW), Math.ceil(cellH));
+                        }
+                        if (p === P.PILLAR) {
+                            mmBaseCtx.strokeStyle = '#24170a';
+                            mmBaseCtx.lineWidth = 1;
+                            mmBaseCtx.strokeRect(u * cellW + 0.5, v * cellH + 0.5, Math.max(3, cellW - 1), Math.max(3, cellH - 1));
+                        }
+                        continue;
+                    }
                     var col = isDungeon ? '#292420' : '#1b3524';
                     if (arenaTheme === 'thunder_spire') {
                         col = '#1e293b';
@@ -1735,6 +2163,45 @@
                     mmBaseCtx.fillRect(u * cellW, v * cellH, Math.ceil(cellW), Math.ceil(cellH));
                 }
             }
+            if (isParch) {
+                // 羊皮紙副本戰術標註：祭壇王位、石柱掩體圈、古墨羅盤 N 與外框壓痕
+                if (mapData.altarCenter) {
+                    var ax = (mapData.altarCenter.u + 0.5) * cellW;
+                    var ay = (mapData.altarCenter.v + 0.5) * cellH;
+                    mmBaseCtx.strokeStyle = 'rgba(138,28,22,0.78)';
+                    mmBaseCtx.lineWidth = 1.4;
+                    mmBaseCtx.beginPath(); mmBaseCtx.arc(ax, ay, 14, 0, Math.PI * 2); mmBaseCtx.stroke();
+                    mmBaseCtx.font = '12px ' + L1_PIXEL_FONT_STACK;
+                    mmBaseCtx.fillStyle = '#5e1610';
+                    mmBaseCtx.textAlign = 'center';
+                    mmBaseCtx.fillText('王位', ax, Math.max(13, ay - 16));
+                }
+                if (Array.isArray(mapData.coverPillars) && mapData.coverPillars.length) {
+                    mmBaseCtx.fillStyle = '#332312';
+                    mmBaseCtx.strokeStyle = '#efe2c0';
+                    mmBaseCtx.lineWidth = 0.8;
+                    for (var cpi = 0; cpi < mapData.coverPillars.length; cpi++) {
+                        var cp = mapData.coverPillars[cpi];
+                        var cxP = (cp.u + 0.5) * cellW;
+                        var cyP = (cp.v + 0.5) * cellH;
+                        mmBaseCtx.fillRect(cxP - 3, cyP - 3, 6, 6);
+                        mmBaseCtx.strokeRect(cxP - 3, cyP - 3, 6, 6);
+                    }
+                }
+                // 古典羅盤指標（右上角）
+                mmBaseCtx.strokeStyle = '#473018';
+                mmBaseCtx.lineWidth = 1.1;
+                mmBaseCtx.beginPath(); mmBaseCtx.arc(cw - 18, 18, 11, 0, Math.PI * 2); mmBaseCtx.stroke();
+                mmBaseCtx.fillStyle = '#5e1610';
+                mmBaseCtx.beginPath(); mmBaseCtx.moveTo(cw - 18, 8); mmBaseCtx.lineTo(cw - 15, 18); mmBaseCtx.lineTo(cw - 21, 18); mmBaseCtx.closePath(); mmBaseCtx.fill();
+                mmBaseCtx.font = '12px ' + L1_PIXEL_FONT_STACK;
+                mmBaseCtx.fillStyle = '#2e1d0d';
+                mmBaseCtx.textAlign = 'center';
+                mmBaseCtx.fillText('N', cw - 18, 37);
+                mmBaseCtx.strokeStyle = 'rgba(66,44,20,0.65)';
+                mmBaseCtx.lineWidth = 2;
+                mmBaseCtx.strokeRect(1, 1, cw - 2, ch - 2);
+            }
         }
 
         function renderMinimap() {
@@ -1743,12 +2210,15 @@
             var ch = mmCanvas.height;
             var cellW = cw / mapData.width;
             var cellH = ch / mapData.height;
+            var isParch = ui.minimapMode === 'parchment';
             mmCtx.drawImage(mmBaseCanvas, 0, 0);
 
             if (mapData.portalPoint) {
-                mmCtx.fillStyle = '#38bdf8';
+                var ptx = (mapData.portalPoint.u + 0.5) * cellW;
+                var pty = (mapData.portalPoint.v + 0.5) * cellH;
+                mmCtx.fillStyle = isParch ? '#3b5998' : '#38bdf8';
                 mmCtx.beginPath();
-                mmCtx.arc((mapData.portalPoint.u + 0.5) * cellW, (mapData.portalPoint.v + 0.5) * cellH, 3.2, 0, Math.PI * 2);
+                mmCtx.arc(ptx, pty, isParch ? 4.2 : 3.4, 0, Math.PI * 2);
                 mmCtx.fill();
             }
             var portalList = Array.isArray(mapData.portals) && mapData.portals.length
@@ -1758,18 +2228,24 @@
                 var dpItem = portalList[dpli];
                 var dpx = (dpItem.u + 0.5) * cellW;
                 var dpy = (dpItem.v + 0.5) * cellH;
-                mmCtx.fillStyle = '#c084fc';
+                mmCtx.fillStyle = isParch ? '#6d28d9' : '#c084fc';
                 mmCtx.beginPath();
-                mmCtx.arc(dpx, dpy, 3.6, 0, Math.PI * 2);
+                mmCtx.arc(dpx, dpy, isParch ? 4.8 : 4.0, 0, Math.PI * 2);
                 mmCtx.fill();
-                mmCtx.strokeStyle = '#fde047';
-                mmCtx.lineWidth = 1;
+                mmCtx.strokeStyle = isParch ? '#fff4d6' : '#fde047';
+                mmCtx.lineWidth = 1.2;
                 mmCtx.stroke();
+                if (isParch) {
+                    mmCtx.font = '12px ' + L1_PIXEL_FONT_STACK;
+                    mmCtx.fillStyle = '#3b1566';
+                    mmCtx.textAlign = 'center';
+                    mmCtx.fillText('傳點', Math.max(16, Math.min(cw - 16, dpx)), Math.max(11, dpy - 7));
+                }
             }
 
             if (engine.state.path && engine.state.path.length > 0) {
-                mmCtx.strokeStyle = 'rgba(125,211,252,0.75)';
-                mmCtx.lineWidth = 1.4;
+                mmCtx.strokeStyle = isParch ? 'rgba(30,64,130,0.85)' : 'rgba(125,211,252,0.75)';
+                mmCtx.lineWidth = 1.6;
                 mmCtx.beginPath();
                 mmCtx.moveTo(engine.player.u * cellW, engine.player.v * cellH);
                 for (var pi = 0; pi < engine.state.path.length; pi++) {
@@ -1786,22 +2262,22 @@
                 if (mb.state === combatApi.MOB_STATES.DEAD) continue;
                 var mx = mb.u * cellW;
                 var my = mb.v * cellH;
-                mmCtx.fillStyle = mb.role === 'boss' ? '#facc15' : (mb.role === 'elite' ? '#facc15' : '#ef4444');
+                mmCtx.fillStyle = mb.role === 'boss' ? (isParch ? '#991b1b' : '#facc15') : (mb.role === 'elite' ? '#d97706' : '#dc2626');
                 mmCtx.beginPath();
-                mmCtx.arc(mx, my, mb.role === 'boss' ? 4.2 : (mb.role === 'elite' ? 3.1 : 2.3), 0, Math.PI * 2);
+                mmCtx.arc(mx, my, mb.role === 'boss' ? 5.2 : (mb.role === 'elite' ? 3.5 : 2.6), 0, Math.PI * 2);
                 mmCtx.fill();
                 if (mb.role === 'boss') {
-                    mmCtx.strokeStyle = '#ef4444';
-                    mmCtx.lineWidth = 1.6;
+                    mmCtx.strokeStyle = isParch ? '#fef08a' : '#ef4444';
+                    mmCtx.lineWidth = 1.8;
                     mmCtx.beginPath();
-                    mmCtx.arc(mx, my, 5.2, 0, Math.PI * 2);
+                    mmCtx.arc(mx, my, 6.4, 0, Math.PI * 2);
                     mmCtx.stroke();
                 }
                 if (engine.state.targetMobUid === mb.uid) {
                     mmCtx.strokeStyle = '#ffffff';
-                    mmCtx.lineWidth = 1.2;
+                    mmCtx.lineWidth = 1.4;
                     mmCtx.beginPath();
-                    mmCtx.arc(mx, my, 4.6, 0, Math.PI * 2);
+                    mmCtx.arc(mx, my, 5.4, 0, Math.PI * 2);
                     mmCtx.stroke();
                 }
             }
@@ -1811,19 +2287,19 @@
                 var cm = compListMm[cmi];
                 var cmx = cm.u * cellW;
                 var cmy = cm.v * cellH;
-                mmCtx.fillStyle = cm.state === 'DOWNED' ? '#64748b' : '#4ade80';
+                mmCtx.fillStyle = cm.state === 'DOWNED' ? '#64748b' : (isParch ? '#15803d' : '#4ade80');
                 mmCtx.beginPath();
-                mmCtx.arc(cmx, cmy, 2.4, 0, Math.PI * 2);
+                mmCtx.arc(cmx, cmy, 3.0, 0, Math.PI * 2);
                 mmCtx.fill();
             }
 
             var px = engine.player.u * cellW;
             var py = engine.player.v * cellH;
-            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.fillStyle = isParch ? '#1d4ed8' : '#38bdf8';
             mmCtx.strokeStyle = '#ffffff';
-            mmCtx.lineWidth = 1.3;
+            mmCtx.lineWidth = 1.5;
             mmCtx.beginPath();
-            mmCtx.arc(px, py, 3.6, 0, Math.PI * 2);
+            mmCtx.arc(px, py, 4.4, 0, Math.PI * 2);
             mmCtx.fill();
             mmCtx.stroke();
 
@@ -1854,7 +2330,7 @@
                 var tv = Math.floor(gv);
                 var mr = engine.dispatchCommand({ type: 'move_tile', u: tu, v: tv, exactU: gu, exactV: gv, cancelAuto: true });
                 if (mr && mr.ok) {
-                    showToast('🧭 雷達導航至 (' + tu + ', ' + tv + ')', '#7dd3fc');
+                    showToast('雷達導航至 (' + tu + ', ' + tv + ')', '#7dd3fc');
                 }
                 renderMinimap();
                 syncHud();
@@ -1877,7 +2353,7 @@
             }
             var desc = nextQuality === 'hd2d' ? 'HD-2D 原味混搭（高清場景＋原版精靈）'
                 : (nextQuality === 'classic' ? '純經典模式' : '省電模式');
-            appendLog('🎨 畫質已切換為【' + desc + '】', '#c4b5fd');
+            appendLog('畫質已切換為【' + desc + '】', '#c4b5fd');
             return true;
         }
 
@@ -1904,7 +2380,7 @@
                 }
                 rpgSfx.playSpell('傳送術');
             }
-            appendLog('🎭 外觀已切換為【' + (ui.appearance.morph ? ('變身：' + ui.appearance.morph) : (ui.appearance.avatar + ' / ' + ui.appearance.wpnKey)) + '】', '#fde68a');
+            appendLog('外觀已切換為【' + (ui.appearance.morph ? ('變身：' + ui.appearance.morph) : (ui.appearance.avatar + ' / ' + ui.appearance.wpnKey)) + '】', '#fde68a');
             return Object.assign({}, ui.appearance);
         }
 
@@ -1930,17 +2406,28 @@
             }
             var lbl = COMPANION_PRESET_LABELS[nextId] || nextId;
             showToast(lbl, '#86efac');
-            appendLog('🛡️ 切換同行編隊：【' + lbl + '】', '#86efac');
+            appendLog('切換同行編隊：【' + lbl + '】', '#86efac');
             renderMinimap();
             syncHud();
             return nextId;
+        }
+
+        function resolveOpeningZoom(mData) {
+            if (!mData || !mData.isBossHall) return 1.0;
+            // 黑長者雷霆高台跨距較長：在標準桌機矮螢幕（<880px，如 1280x800）採 1.06x 讓頭目全身落於 BOSS 血條下、主角隊伍站穩石橋；高螢幕維持 1.25x
+            if (mData.bossId === 'blackelder' && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880) {
+                return 1.06;
+            }
+            return 1.25;
         }
 
         function computeOpeningCamFocus(pu, pv) {
             var w = ui.lockOpeningFocus ? 1 : Math.max(0, ui.openingCamBlend || 0);
             if (w > 0.001 && mapData && mapData.isBossHall && mapData.altarCenter) {
                 // 鎖定靜態祭壇圓心（不追蹤會晃動的 BOSS 活體座標），兼顧王的完整身影與石橋主角，並杜絕載入漂移
-                var bw = 0.58 * w;
+                var isShortBlackElder = (mapData.bossId === 'blackelder' && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880);
+                var baseWeight = isShortBlackElder ? 0.65 : (mapData.bossId === 'blackelder' ? 0.54 : 0.58);
+                var bw = baseWeight * w;
                 return iso.gridToWorld(
                     pu * (1 - bw) + mapData.altarCenter.u * bw,
                     pv * (1 - bw) + mapData.altarCenter.v * bw,
@@ -1980,7 +2467,7 @@
             ui.lockOpeningFocus = !!(mapData && mapData.isBossHall);
             ui.openingCamBlend = (mapData && mapData.isBossHall) ? 1.0 : 0;
             if (!ui.manualZoomLocked) {
-                ui.zoom = (mapData && mapData.isBossHall) ? 1.25 : 1.0;
+                ui.zoom = resolveOpeningZoom(mapData);
                 var zBtn = hudLayer.querySelector('#rpg-btn-reset-cam');
                 if (zBtn) {
                     zBtn.title = '切換鏡頭倍率（目前 ' + ui.zoom.toFixed(2) + 'x）';
@@ -1993,7 +2480,7 @@
             bakeMinimapBase();
             renderMinimap();
             rpgSfx.playSpell('傳送術');
-            appendLog('🌀 已傳送至【' + mapData.title + '】', '#c084fc');
+            appendLog('已傳送至【' + mapData.title + '】', '#c084fc');
             syncHud();
             return true;
         }
@@ -2009,19 +2496,19 @@
             var diff = difficulty || hallState.selectedDifficulty || 'practice';
             var wantFormal = !!formalMode;
             if (wantFormal && hallState.trialLabel) {
-                showToast('⚖️ 試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
+                showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
                 return { ok: false, reason: 'trial_mode_isolated' };
             }
             if (wantFormal) {
                 if (diff === 'practice') {
-                    showToast('⚠ 體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
+                    showToast('體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
                     return { ok: false, reason: 'practice_tier_no_formal_loot' };
                 }
                 if (!saveBridge || !saveBridge.getStats().liveSyncEnabled) {
                     if (saveBridge) {
                         var enRes = await saveBridge.enableLiveSync();
                         if (!enRes.ok) {
-                            showToast('⚠ 請先於經典模式載入角色才可正式討伐', '#fbbf24');
+                            showToast('請先於經典模式載入角色才可正式討伐', '#fbbf24');
                             return enRes;
                         }
                         if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
@@ -2034,15 +2521,15 @@
                     var gate = bossHallLedger.canEnterFormal(bId, diff, Date.now(), lpGold);
                     if (!gate.ok && gate.reason === 'cooldown_active') {
                         if (!payTicket) {
-                            showToast('⏳ 冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付門票急襲或免費練習）', '#fbbf24');
+                            showToast('冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付門票急襲或免費練習）', '#fbbf24');
                             return gate;
                         }
                         var ded = saveBridge ? saveBridge.deductGoldForTicket(gate.ticketGold, 'boss_hall_' + bId) : { ok: false, reason: 'no_bridge' };
                         if (!ded.ok) {
-                            showToast('⚠ 金幣不足（需 ' + gate.ticketGold.toLocaleString() + ' 金幣）', '#f87171');
+                            showToast('金幣不足（需 ' + gate.ticketGold.toLocaleString() + ' 金幣）', '#f87171');
                             return ded;
                         }
-                        appendLog('🎫 已支付 ' + gate.ticketGold.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
+                        appendLog('已支付 ' + gate.ticketGold.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
                     }
                 }
             }
@@ -2057,7 +2544,7 @@
                     if (orderT.indexOf(hallState.sandboxPowerTier || 'lv55') < orderT.indexOf(recTier)) {
                         applySandboxPowerTier(recTier, true);
                         var rPreset = bossHallApi.SANDBOX_POWER_PRESETS[recTier];
-                        if (rPreset) showToast('⚡ 已自動調整測試戰力至 ' + rPreset.label, '#7dd3fc');
+                        if (rPreset) showToast('已自動調整測試戰力至 ' + rPreset.label, '#7dd3fc');
                     }
                 }
                 if (engine.player.dead || engine.player.hp < engine.player.mhp * 0.6) {
@@ -2077,7 +2564,7 @@
                     if (squadTpl && engine && typeof engine.dispatchCommand === 'function') {
                         var tacRes = engine.dispatchCommand({ type: 'set_tactic', mode: squadTpl.tacticMode });
                         if (tacRes && tacRes.ok) {
-                            appendLog('🎖️ 已套用隊伍戰術：' + squadTpl.label + '（' + (TACTIC_MODE_LABELS[squadTpl.tacticMode] || squadTpl.tacticMode) + '）', '#fde68a');
+                            appendLog('已套用隊伍戰術：' + squadTpl.label + '（' + (TACTIC_MODE_LABELS[squadTpl.tacticMode] || squadTpl.tacticMode) + '）', '#fde68a');
                         }
                     }
                 }
@@ -2097,24 +2584,24 @@
             var curTier = hallState.sandboxPowerTier || 'lv55';
 
             var powerBarHtml = liveSyncOn
-                ? '<div style="font-size:11px;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:8px;padding:6px 10px">🔗 目前套用正式存檔角色（Lv.' + engine.player.lv + '）與真實掉落</div>'
+                ? '<div style="font-size:11px;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:0;padding:6px 10px">目前套用正式存檔角色（Lv.' + engine.player.lv + '）與真實掉落</div>'
                 : (hallState.trialLabel
-                    ? '<div style="font-size:11px;color:#ddd6fe;background:#2e1065;border:1px solid #8b5cf6;border-radius:8px;padding:6px 10px">⚖️ 試穿配裝隔離演習中（套用選定配裝能力）</div>'
-                    : ('<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:6px 10px">'
-                        + '<span style="font-size:11px;color:#cbd5e1;font-weight:700">⚡ 測試戰力</span>'
+                    ? '<div style="font-size:11px;color:#ddd6fe;background:#2e1065;border:1px solid #8b5cf6;border-radius:0;padding:6px 10px">試穿配裝隔離演習中（套用選定配裝能力）</div>'
+                    : ('<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0b1220;border:1px solid #334155;border-radius:0;padding:6px 10px">'
+                        + '<span style="font-size:11px;color:#cbd5e1;font-weight:700">測試戰力</span>'
                         + '<div style="display:flex;gap:6px">'
                         + tierOrder.map(function (tid) {
                             var tp = tierPresets[tid];
                             if (!tp) return '';
                             var act = curTier === tid;
-                            return '<button data-sandbox-tier="' + tid + '" style="padding:4px 9px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#1d4ed8' : '#1e293b') + ';color:' + (act ? '#fff' : '#cbd5e1') + '">' + tp.label + '</button>';
+                            return '<button data-sandbox-tier="' + tid + '" style="padding:4px 9px;border-radius:0;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#1d4ed8' : '#1e293b') + ';color:' + (act ? '#fff' : '#cbd5e1') + '">' + tp.label + '</button>';
                         }).join('')
                         + '</div></div>'));
 
             var diffBtnsHtml = diffs.map(function (did) {
                 var td = bossHallApi.DIFFICULTY_TIERS[did];
                 var active = curDiff === did;
-                return '<button data-hall-diff="' + did + '" style="flex:1;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (active ? '#facc15' : '#334155') + ';background:' + (active ? td.badgeColor : '#1e293b') + ';color:#fff">'
+                return '<button data-hall-diff="' + did + '" style="flex:1;padding:7px 10px;border-radius:0;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (active ? '#facc15' : '#334155') + ';background:' + (active ? td.badgeColor : '#1e293b') + ';color:#fff">'
                     + td.label + (td.allowFormalLoot ? '（可領真掉寶）' : '（僅練習）')
                     + '</button>';
             }).join('');
@@ -2125,20 +2612,20 @@
                 var bestSec = rec.bestClearSec && rec.bestClearSec[curDiff] != null ? (rec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
                 var cdLeft = bossHallLedger ? bossHallLedger.getCooldownLeftSec(bid, Date.now()) : 0;
                 var tierProf = bossHallApi.resolveBossCombatProfile(bid, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[sp.mobId] : null);
-                var cdTxt = cdLeft > 0 ? ('⏳ 冷卻 ' + formatSecLabel(cdLeft)) : '✅ 可正式討伐';
+                var cdTxt = cdLeft > 0 ? ('冷卻 ' + formatSecLabel(cdLeft)) : '可正式討伐';
                 var formalDisabled = curDiff === 'practice';
                 var needTicket = cdLeft > 0 && !formalDisabled;
-                return '<div style="background:#0b1220;border:1px solid #334155;border-radius:10px;padding:12px;display:grid;gap:8px">'
+                return '<div style="background:#0b1220;border:1px solid #334155;border-radius:0;padding:12px;display:grid;gap:8px">'
                     + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-                    + '  <div><strong style="font-size:14px;color:#fde68a">' + sp.icon + ' ' + sp.displayName + '</strong> <span style="font-size:11px;color:#94a3b8">Lv.' + tierProf.lv + '｜HP ' + tierProf.hp.toLocaleString() + '</span></div>'
+                    + '  <div><strong style="font-size:14px;color:#fde68a">' + sp.displayName + '</strong> <span style="font-size:11px;color:#94a3b8">Lv.' + tierProf.lv + '｜HP ' + tierProf.hp.toLocaleString() + '</span></div>'
                     + '  <div style="font-size:11px;color:#7dd3fc">最快紀錄：<strong>' + bestSec + '</strong>｜' + cdTxt + '</div>'
                     + '</div>'
                     + '<div style="font-size:11px;color:#cbd5e1">' + sp.summary + '</div>'
                     + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-                    + '  <button data-hall-go="' + bid + '" data-formal="0" style="flex:1;min-width:140px;background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">🔒 免費練習</button>'
+                    + '  <button data-hall-go="' + bid + '" data-formal="0" style="flex:1;min-width:140px;background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">免費練習</button>'
                     + (needTicket
-                        ? '<button data-hall-go="' + bid + '" data-formal="1" data-ticket="1" style="flex:1;min-width:160px;background:#7c2d12;color:#ffedd5;border:1px solid #fb923c;border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">🎫 付 ' + sp.ticketGold.toLocaleString() + ' 金急襲</button>'
-                        : '<button data-hall-go="' + bid + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'style="flex:1;min-width:160px;background:' + (formalDisabled ? '#1e293b' : '#14532d') + ';color:' + (formalDisabled ? '#64748b' : '#dcfce7') + ';border:1px solid ' + (formalDisabled ? '#334155' : '#22c55e') + ';border-radius:8px;padding:7px 10px;cursor:' + (formalDisabled ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700">🔗 正式討伐</button>')
+                        ? '<button data-hall-go="' + bid + '" data-formal="1" data-ticket="1" style="flex:1;min-width:160px;background:#7c2d12;color:#ffedd5;border:1px solid #fb923c;border-radius:0;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">付 ' + sp.ticketGold.toLocaleString() + ' 金急襲</button>'
+                        : '<button data-hall-go="' + bid + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'style="flex:1;min-width:160px;background:' + (formalDisabled ? '#1e293b' : '#14532d') + ';color:' + (formalDisabled ? '#64748b' : '#dcfce7') + ';border:1px solid ' + (formalDisabled ? '#334155' : '#22c55e') + ';border-radius:0;padding:7px 10px;cursor:' + (formalDisabled ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700">正式討伐</button>')
                     + '</div>'
                     + '</div>';
             }).join('');
@@ -2152,7 +2639,7 @@
                 + '<div style="display:grid;gap:10px">' + cardsHtml + '</div>'
                 + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #1e293b">'
                 + '  <span style="font-size:11px;color:#94a3b8">想散步、測試變身外觀或技能特效？</span>'
-                + '  <button id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🌿 自由試跑／變身展示（說話之島村外）</button>'
+                + '  <button id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
                 + '</div>';
 
             bossHallBodyEl.querySelectorAll('[data-sandbox-tier]').forEach(function (btn) {
@@ -2182,7 +2669,7 @@
                 freeRoamBtn.addEventListener('click', function () {
                     if (mapData && mapData.mapId === 'talking_island_outskirts') {
                         if (bossHallModalEl) bossHallModalEl.style.display = 'none';
-                        showToast('🌿 已進入自由試跑／變身展示（說話之島村外）', '#86efac');
+                        showToast('已進入自由試跑／變身展示（說話之島村外）', '#86efac');
                     } else {
                         switchMap('talking_island_outskirts');
                     }
@@ -2201,27 +2688,26 @@
             hallState.lastReport = report;
             var isWin = report.outcome === 'victory';
             if (battleReportTitleEl) {
-                battleReportTitleEl.textContent = (isWin ? '🏆 討伐成功｜' : '💀 討伐敗退｜') + (report.bossIcon || '⚔️') + ' ' + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                battleReportTitleEl.textContent = (isWin ? '討伐成功｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
                 battleReportTitleEl.style.color = isWin ? '#fde047' : '#fca5a5';
             }
             var mvpHtml = report.mvp
-                ? '<div style="background:linear-gradient(90deg,rgba(202,138,4,0.22),rgba(15,23,42,0.85));border:1px solid #eab308;border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
+                ? '<div style="background:linear-gradient(90deg,rgba(202,138,4,0.22),rgba(15,23,42,0.85));border:1px solid #eab308;border-radius:0;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
                 + '  <div><span style="font-size:12px;color:#fde047;font-weight:700">' + report.mvp.title + '</span> <strong style="font-size:14px;color:#fff;margin-left:6px">' + report.mvp.name + '</strong></div>'
                 + '  <div style="font-size:12px;color:#cbd5e1">通關耗時 <strong style="color:#7dd3fc">' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong>'
-                + (recInfo && recInfo.isNewRecord ? ' <span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700">🔥 新紀錄</span>' : '')
+                + (recInfo && recInfo.isNewRecord ? ' <span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:0;font-weight:700">新紀錄</span>' : '')
                 + ' ｜ 團隊 DPS <strong style="color:#4ade80">' + report.teamDps + '</strong></div>'
                 + '</div>'
                 : '';
 
             var rows = (report.members || []).map(function (m) {
                 var isMvp = report.mvp && report.mvp.uid === m.uid;
-                var icon = m.isPlayer ? '👑' : (m.kind === 'pet' ? '🐾' : (m.kind === 'summon' ? '🐻' : '⚔️'));
-                return '<div style="background:#0b1220;border:1px solid ' + (isMvp ? '#eab308' : '#334155') + ';border-radius:8px;padding:7px 10px;display:grid;gap:4px">'
+                return '<div style="background:#0b1220;border:1px solid ' + (isMvp ? '#eab308' : '#334155') + ';border-radius:0;padding:7px 10px;display:grid;gap:4px">'
                     + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">'
-                    + '  <strong style="color:' + (isMvp ? '#fde047' : '#e2e8f0') + '">' + icon + ' ' + m.name + (isMvp ? ' ★' : '') + '</strong>'
+                    + '  <strong style="color:' + (isMvp ? '#fde047' : '#e2e8f0') + '">' + m.name + (isMvp ? ' ★' : '') + '</strong>'
                     + '  <span style="color:#93c5fd;font-family:ui-monospace,Consolas,monospace">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
                     + '</div>'
-                    + '<div style="background:#1e293b;border-radius:4px;height:5px;overflow:hidden"><div style="height:100%;background:' + (isMvp ? '#facc15' : '#38bdf8') + ';width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
+                    + '<div style="background:#1e293b;border-radius:0;height:5px;overflow:hidden"><div style="height:100%;background:' + (isMvp ? '#facc15' : '#38bdf8') + ';width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
                     + '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8">'
                     + '  <span>承傷 ' + m.damageTaken.toLocaleString() + '</span>'
                     + '  <span>治療 ' + m.healingDone.toLocaleString() + '</span>'
@@ -2234,8 +2720,8 @@
 
             var loot = report.loot || { exp: 0, gold: 0, drops: [] };
             var dropsStr = (loot.drops && loot.drops.length) ? loot.drops.map(function (d) { return d.name; }).join('、') : '無';
-            var lootHtml = '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:12px;color:#cbd5e1">'
-                + '<strong>戰利品（' + (report.formalMode ? '🔗 已寫入正式存檔' : '🔒 測試練習模擬') + '）：</strong>'
+            var lootHtml = '<div style="background:#0b1220;border:1px solid #334155;border-radius:0;padding:8px 10px;font-size:12px;color:#cbd5e1">'
+                + '<strong>戰利品（' + (report.formalMode ? '已寫入正式存檔' : '測試練習模擬') + '）：</strong>'
                 + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span style="color:#fde047">' + dropsStr + '</span>'
                 + '</div>';
 
@@ -2243,9 +2729,9 @@
                 + '<div style="display:grid;gap:6px;max-height:42vh;overflow-y:auto">' + rows + '</div>'
                 + lootHtml
                 + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">'
-                + '  <button id="rpg-rep-retry" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🔄 再戰一場</button>'
-                + '  <button id="rpg-rep-hall" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🏛️ 切換目標王</button>'
-                + '  <button id="rpg-rep-home" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🌿 自由試跑（村外）</button>'
+                + '  <button id="rpg-rep-retry" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">再戰一場</button>'
+                + '  <button id="rpg-rep-hall" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">切換目標王</button>'
+                + '  <button id="rpg-rep-home" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑（村外）</button>'
                 + '</div>';
 
             battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', function () {
@@ -2296,8 +2782,8 @@
                 var tr = engine.dispatchCommand({ type: 'cycle_tactic' });
                 if (tr && tr.ok) {
                     var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
-                    showToast('🛡️ 隊伍戰術：【' + tLbl + '】', '#fde68a');
-                    appendLog('🛡️ 隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
+                    showToast('隊伍戰術：【' + tLbl + '】', '#fde68a');
+                    appendLog('隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
                     syncHud();
                 }
             });
@@ -2310,12 +2796,23 @@
             });
         }
 
+        var lastBuffHtml = '';
+        function resolveBuffIconClass(bf) {
+            if (!bf) return 'b-aura';
+            var id = String(bf.id || '');
+            var nm = String(bf.name || '');
+            if (id === 'item_speed_pot' || id === 'sk_dark_walkhaste' || /加速|綠水|勇水|餅乾|慎重|行走/.test(nm)) return 'b-wings';
+            if (id === 'sk_royal_burnweapon' || id === 'sk_elf_stormshot' || id === 'sk_str_up' || id === 'sk_dark_double' || /灼熱|武器|烈焰|暴風|體魄|雙重|破壞/.test(nm)) return 'b-fire';
+            if (id === 'sk_shield' || id === 'sk_royal_shield' || id === 'sk_reduction_armor' || id === 'sk_dragon_armor' || id === 'sk_illu_mirror' || id === 'sk_warrior_endurance' || /護盾|保護|閃亮|防禦|護鎧|鏡像|強化/.test(nm)) return 'b-shield';
+            return 'b-aura';
+        }
+
         function syncHud() {
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
             if (badgeModeEl) {
                 if (hallState.trialLabel && !liveOn) {
-                    badgeModeEl.textContent = '⚖️ 試穿沙盒';
+                    badgeModeEl.textContent = '試穿沙盒';
                     badgeModeEl.style.background = '#7c3aed';
                 } else {
                     badgeModeEl.textContent = 'RPG v2.4.1 HD-2D';
@@ -2335,32 +2832,32 @@
             var mpPct = Math.max(0, Math.min(100, (p.mp / Math.max(1, p.mmp)) * 100));
             var expPct = Math.max(0, Math.min(100, (p.exp / Math.max(1, p.nextExp)) * 100));
             hpBarEl.style.width = hpPct.toFixed(1) + '%';
-            hpTxtEl.textContent = 'HP: ' + p.hp + ' / ' + p.mhp;
+            hpTxtEl.textContent = 'HP: ' + Math.floor(p.hp) + ' / ' + Math.floor(p.mhp);
             mpBarEl.style.width = mpPct.toFixed(1) + '%';
-            mpTxtEl.textContent = 'MP: ' + p.mp + ' / ' + p.mmp;
+            mpTxtEl.textContent = 'MP: ' + Math.floor(p.mp) + ' / ' + Math.floor(p.mmp);
             expBarEl.style.width = expPct.toFixed(1) + '%';
-            if (lvTxtEl) lvTxtEl.textContent = 'LEV: ' + p.lv;
+            if (lvTxtEl) lvTxtEl.textContent = 'LEV: ' + Math.floor(p.lv);
             if (expTxtEl) expTxtEl.textContent = expPct.toFixed(4) + '%';
             if (statAcEl) statAcEl.textContent = String(p.ac != null ? p.ac : -10);
             if (statPotsEl) statPotsEl.textContent = String(p.potions != null ? p.potions : 0);
             if (statKillsEl) statKillsEl.textContent = String(p.kills != null ? p.kills : 0);
-            if (statGoldEl) statGoldEl.textContent = Number(p.gold || 0).toLocaleString();
+            if (statGoldEl) statGoldEl.textContent = Math.floor(Number(p.gold || 0)).toLocaleString();
             if (zoneFlagEl && mapData && mapData.getGround) {
                 var curGround = mapData.getGround(Math.floor(p.u), Math.floor(p.v));
                 var inSafeZone = curGround === maps.GROUND.SAFE;
                 zoneFlagEl.textContent = inSafeZone ? 'Safety zone' : 'Combat zone';
-                zoneFlagEl.style.color = inSafeZone ? '#4db8ff' : '#f87171';
+                zoneFlagEl.setAttribute('data-zone', inSafeZone ? 'safe' : 'combat');
             }
             var vitalsBarEl = hudLayer.querySelector('#rpg-vitals-bar');
             if (vitalsBarEl) vitalsBarEl.classList.toggle('is-berserk', !!(engine.state && engine.state.autoCombat));
-            statsEl.textContent = '金幣 ' + p.gold + '｜擊殺 ' + p.kills + '｜掉寶 ' + p.totalLootCount + '｜紅水 ' + p.potions + '｜EXP ' + p.exp + '/' + p.nextExp;
+            statsEl.textContent = '金幣 ' + Math.floor(Number(p.gold || 0)) + '｜擊殺 ' + p.kills + '｜掉寶 ' + p.totalLootCount + '｜紅水 ' + p.potions + '｜EXP ' + Math.floor(Number(p.exp || 0)) + '/' + Math.floor(Number(p.nextExp || 1));
 
             var tgt = null;
             for (var i = 0; i < engine.state.mobs.length; i++) {
                 if (engine.state.mobs[i].uid === engine.state.targetMobUid) { tgt = engine.state.mobs[i]; break; }
             }
             if (tgt && tgt.state !== combatApi.MOB_STATES.DEAD) {
-                targetEl.textContent = '🎯 目標：' + tgt.name + ' Lv.' + tgt.lv + '｜HP ' + tgt.hp + '/' + tgt.maxHp + '｜狀態 ' + tgt.state + (tgt.preciseUntil > 0 ? ' [精準目標+25%]' : '');
+                targetEl.textContent = '目標：' + tgt.name + ' Lv.' + tgt.lv + '｜HP ' + Math.floor(tgt.hp) + '/' + Math.floor(tgt.maxHp) + '｜狀態 ' + tgt.state + (tgt.preciseUntil > 0 ? ' [精準目標+25%]' : '');
             } else {
                 targetEl.textContent = '目標：無（按住左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回村）';
             }
@@ -2369,57 +2866,61 @@
                 var bKeys = p.buffs ? Object.keys(p.buffs) : [];
                 var tiles = [];
                 // 原廠右上角經典常駐守護方格（冰藍聖盾：亞丁戰場守護／防禦狀態）
-                tiles.push('<div class="rpg-l1-buff-ico b-shield" title="亞丁守護祝福：防禦 AC ' + (p.ac != null ? p.ac : -10) + '（常駐守護）"></div>');
+                tiles.push('<div class="rpg-l1-buff-ico b-shield" data-l1-tip="亞丁守護祝福：防禦 AC ' + (p.ac != null ? p.ac : -10) + '（常駐）"></div>');
                 var hasSpeedBuff = false;
                 for (var bi = 0; bi < bKeys.length; bi++) {
                     var bf = p.buffs[bKeys[bi]];
                     if (!bf || bf.remainingSec <= 0) continue;
                     var sec = Math.ceil(bf.remainingSec);
-                    var cls = 'b-aura';
-                    if (bf.id === 'item_speed_pot' || /加速|綠水|勇水/.test(bf.name || '')) {
-                        cls = 'b-wings';
-                        hasSpeedBuff = true;
-                    } else if (/灼熱|武器|烈焰|火/.test(bf.name || '')) {
-                        cls = 'b-fire';
-                    }
-                    tiles.push('<div class="rpg-l1-buff-ico ' + cls + '" title="' + (bf.name || bf.shortLabel || '增益狀態') + '（剩餘 ' + sec + ' 秒）"><span class="rpg-l1-buff-sec">' + sec + '</span></div>');
+                    var cls = resolveBuffIconClass(bf);
+                    if (cls === 'b-wings') hasSpeedBuff = true;
+                    tiles.push('<div class="rpg-l1-buff-ico ' + cls + '" data-l1-tip="' + (bf.name || bf.shortLabel || '增益狀態') + '（剩餘 ' + sec + ' 秒）"><span class="rpg-l1-buff-sec">' + sec + '</span></div>');
                 }
-                // 若未喝加速水但已變身或同行隊伍出戰，補上對應古典狀態方格（金白加速羽翼／王者隊伍光環）
+                // 若藥水正處冷卻期，補顯示冷卻計時方格
+                var potCd = (p.skillCds && p.skillCds.item_red_pot) ? p.skillCds.item_red_pot : 0;
+                if (potCd > 0.05) {
+                    tiles.push('<div class="rpg-l1-buff-ico b-fire" data-l1-tip="紅色藥水冷卻中（' + potCd.toFixed(1) + ' 秒）"><span class="rpg-l1-buff-sec">' + Math.ceil(potCd) + '</span></div>');
+                }
+                // 若未喝加速水但已變身，補上變身疾走方格（金白羽翼）
                 if (!hasSpeedBuff && ui.appearance && ui.appearance.morph) {
-                    tiles.push('<div class="rpg-l1-buff-ico b-wings" title="變身疾走：' + ui.appearance.morph + '（攻速與移速強化）"></div>');
+                    tiles.push('<div class="rpg-l1-buff-ico b-wings" data-l1-tip="變身疾走：' + ui.appearance.morph + '（攻速與移速強化）"></div>');
                 }
                 var activeCompCnt = (engine.state && engine.state.companions) ? engine.state.companions.length : 0;
                 if (activeCompCnt > 0) {
-                    tiles.push('<div class="rpg-l1-buff-ico b-aura" title="同行血盟光環：' + activeCompCnt + ' 位夥伴共同討伐"><span class="rpg-l1-buff-sec">' + activeCompCnt + '</span></div>');
+                    tiles.push('<div class="rpg-l1-buff-ico b-aura" data-l1-tip="同行血盟光環：' + activeCompCnt + ' 位夥伴協同作戰"><span class="rpg-l1-buff-sec">' + activeCompCnt + '</span></div>');
                 }
-                buffStripEl.innerHTML = tiles.join('');
+                var nextBuffHtml = tiles.join('');
+                if (nextBuffHtml !== lastBuffHtml) {
+                    lastBuffHtml = nextBuffHtml;
+                    buffStripEl.innerHTML = nextBuffHtml;
+                }
             }
 
             if (tacticBtnEl) {
                 var curTac = (engine.state && engine.state.tacticMode) || 'assist';
-                tacticBtnEl.textContent = TACTIC_MODE_LABELS[curTac] || '⚔️ 圍攻';
+                tacticBtnEl.textContent = TACTIC_MODE_LABELS[curTac] || '圍攻';
             }
             if (partyBtnEl) {
                 var compsCount = (engine.state && engine.state.companions) ? engine.state.companions.length : 0;
-                partyBtnEl.textContent = '👥 ' + (compsCount > 0 ? (compsCount + '員') : '單人');
+                partyBtnEl.textContent = '' + (compsCount > 0 ? (compsCount + '員') : '單人');
             }
             if (partyListEl) {
                 var compRows = engine.state.companions || [];
                 if (!compRows.length) {
-                    partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「👥 單人」切換編隊）</div>';
+                    partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「單人」切換編隊）</div>';
                 } else {
                     var rowsHtml = [];
                     for (var pci = 0; pci < compRows.length; pci++) {
                         var compItem = compRows[pci];
                         var cRatio = Math.max(0, Math.min(100, (compItem.hp / Math.max(1, compItem.mhp)) * 100));
-                        var roleIcon = compItem.kind === 'pet' ? '🐾' : (compItem.kind === 'summon' ? '🐻' : (compItem.canHeal ? '✝️' : (compItem.attackKind === 'ranged' ? '🏹' : '⚔️')));
+                        var roleIcon = compItem.kind === 'pet' ? '［寵］' : (compItem.kind === 'summon' ? '［召］' : (compItem.canHeal ? '［醫］' : (compItem.attackKind === 'ranged' ? '［弓］' : '［戰］')));
                         var isDown = compItem.state === 'DOWNED';
                         var barColor = isDown ? '#64748b' : (compItem.canHeal ? '#38bdf8' : (compItem.kind === 'summon' ? '#c084fc' : '#22c55e'));
-                        var stTag = isDown ? ('💫 ' + Math.ceil(compItem.downedTimer || 0) + 's') : (compItem.hp + '/' + compItem.mhp);
+                        var stTag = isDown ? ('' + Math.ceil(compItem.downedTimer || 0) + 's') : (Math.floor(compItem.hp) + '/' + Math.floor(compItem.mhp));
                         rowsHtml.push(
                             '<div style="background:rgba(15,23,42,0.78);border:1px solid ' + (isDown ? '#475569' : '#334155') + ';border-radius:6px;padding:3px 6px;opacity:' + (isDown ? '0.68' : '1') + '">'
                             + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px">'
-                            + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + ' ' + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
+                            + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
                             + '<span style="color:' + (isDown ? '#fca5a5' : '#86efac') + ';font-size:10px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + stTag + '</span>'
                             + '</div>'
                             + '<div style="margin-top:2px;background:#1e293b;border-radius:3px;height:4px;overflow:hidden"><div style="height:100%;background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
@@ -2438,8 +2939,7 @@
                 var showBoss = !!(bossMob && bossMob.state !== combatApi.MOB_STATES.DEAD && (bossMob.state !== combatApi.MOB_STATES.IDLE || bossMob.hp < bossMob.maxHp || Math.hypot(bossMob.u - p.u, bossMob.v - p.v) < 11));
                 if (showBoss) {
                     bossBarWrapEl.style.display = 'block';
-                    var bIcon = bossMob.mobId === 'blackelder' ? '⚡' : (bossMob.mobId === 'dk' ? '💀' : '🐐');
-                    bossNameEl.textContent = bIcon + ' ' + bossMob.name + ' Lv.' + bossMob.lv;
+                        bossNameEl.textContent = bossMob.name + ' Lv.' + bossMob.lv;
                     var tagTxt = bossMob.difficultyTag === 'heroic' ? '英雄強化' : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
                     bossTagEl.textContent = tagTxt;
                     bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? '#b91c1c' : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
@@ -2454,8 +2954,8 @@
                             ? combatApi.getInterruptSlotForClass(engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS)
                             : null;
                         bossCastLabelEl.textContent = intrSlot
-                            ? ('⚠️ 蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
-                            : ('⚠️ 蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
+                            ? ('蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
+                            : ('蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
                     } else {
                         bossCastWrapEl.style.display = 'none';
                     }
@@ -2474,15 +2974,18 @@
                 } else {
                     item.mask.style.display = 'none';
                 }
+                if (item.potTag) {
+                    item.potTag.textContent = String(p.potions != null ? p.potions : 0);
+                }
                 if (sk.id === 'act_attack') {
-                    item.btn.style.borderColor = engine.state.autoAttack ? '#38bdf8' : '#475569';
+                    item.btn.style.borderColor = engine.state.autoAttack ? '#d4bc88' : '#5c4e38';
                 } else if (sk.id === 'act_auto') {
-                    item.btn.style.borderColor = engine.state.autoCombat ? '#22c55e' : '#475569';
-                    item.btn.style.background = engine.state.autoCombat ? '#14532d' : '#0f172a';
+                    item.btn.style.borderColor = engine.state.autoCombat ? '#ef4444' : '#5c4e38';
+                    item.btn.style.background = engine.state.autoCombat ? 'linear-gradient(180deg,#3d1311 0%,#1d0807 100%)' : 'linear-gradient(180deg,#121110 0%,#080808 100%)';
                 } else if (p.buffs && p.buffs[sk.id] && p.buffs[sk.id].remainingSec > 0) {
-                    item.btn.style.borderColor = '#facc15';
+                    item.btn.style.borderColor = '#e6cc8a';
                 } else {
-                    item.btn.style.borderColor = '#475569';
+                    item.btn.style.borderColor = '#5c4e38';
                 }
             });
 
@@ -3937,10 +4440,10 @@
                     .setBlendMode(PhaserLib.BlendModes.ADD)
                     .setVisible(false);
                 this.playerLabel = this.add.text(0, 0, ui.appearance.morph ? String(ui.appearance.morph) : String(ui.appearance.avatar), {
-                    font: 'bold 12px Georgia, "Microsoft JhengHei", serif',
-                    color: '#f5e6be',
-                    stroke: '#070605',
-                    strokeThickness: 3
+                    font: '12px ' + L1_PIXEL_FONT_STACK,
+                    color: '#c2e3ff',
+                    stroke: '#050505',
+                    strokeThickness: 2.5
                 }).setOrigin(0.5, 1);
 
                 this.mobVisuals = new Map();
@@ -3956,6 +4459,7 @@
                 this.syncPlayerVisual(0, 1);
                 this.syncCompanionVisuals(0, 0, 1);
                 var camFocus = computeOpeningCamFocus(engine.player.u, engine.player.v);
+                if (!ui.manualZoomLocked) ui.zoom = resolveOpeningZoom(mapData);
                 this.cameras.main.setZoom(ui.zoom);
                 this.centerCameraSafely(camFocus.x, camFocus.y);
                 syncHud();
@@ -4025,7 +4529,7 @@
                             type: 'move_tile', u: tile.u, v: tile.v,
                             exactU: gPos.u, exactV: gPos.v, cancelAuto: true
                         });
-                        if (mr && mr.autoCombatDisabled) showToast('🛑 已切換為手動移動', '#fbbf24');
+                        if (mr && mr.autoCombatDisabled) showToast('已切換為手動移動', '#fbbf24');
                         if (mr.ok && mr.pathResult) {
                             var clickWorld = mr.pathResult.found
                                 ? wp
@@ -4056,6 +4560,17 @@
                     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
                     if (isTypingElement(document.activeElement)) return;
                     var k = ev.key;
+                    if (k === 'F1' || k === 'F2' || k === 'F3') {
+                        ev.preventDefault();
+                        switchHotbarPage(Number(k.slice(1)));
+                        showToast('快捷列切換至 ' + k, '#f3e5c2');
+                        return;
+                    }
+                    if (/^F(?:[5-9]|1[0-2])$/.test(k)) {
+                        ev.preventDefault();
+                        triggerHotbarFKey(k);
+                        return;
+                    }
                     if (k >= '1' && k <= '9') {
                         triggerHotbarSlot(Number(k));
                     } else if (k === '0') {
@@ -4680,8 +5195,13 @@
                             drawDiamond(gfx, c.x, c.y, W * 0.78, H * 0.78, 0x38bdf8, 0.28, 0x7dd3fc, 0.92);
                             gfx.lineStyle(2, 0xbae6fd, 0.75);
                             gfx.strokeEllipse(c.x, c.y, 34, 17);
-                            var txtP = this.add.text(c.x, c.y + 18, '🌀 安全區', {
-                                font: 'bold 11px system-ui', color: '#7dd3fc', stroke: '#020617', strokeThickness: 3
+                            var txtP = this.add.text(c.x, c.y + 18, '說話之島安全區\n【祝福傳送陣】', {
+                                font: '12px ' + L1_PIXEL_FONT_STACK,
+                                color: '#e6eef8',
+                                stroke: '#050505',
+                                strokeThickness: 2.5,
+                                align: 'center',
+                                lineSpacing: 1
                             }).setOrigin(0.5, 0).setDepth(dKey + 1);
                             this.propObjs.push(gfx, txtP);
                         } else if (prop === P.DUNGEON_PORTAL) {
@@ -4705,12 +5225,17 @@
                                 }
                             }
                             var isLegacyDungeonPortal = portalMeta && (portalMeta.targetMapId === 'talking_island_dungeon_1f' || portalMeta.targetMapId === 'talking_island_dungeon_2f');
-                            var labelTxt = isLegacyDungeonPortal ? '往討伐殿堂' : (portalMeta ? portalMeta.label : '往討伐殿堂');
+                            var rawLabel = isLegacyDungeonPortal ? '往討伐殿堂' : (portalMeta ? portalMeta.label : '往討伐殿堂');
+                            var labelTxt = rawLabel === '返回說話之島村外'
+                                ? '說話之島傳送陣\n【返回村外】'
+                                : (rawLabel === '往討伐殿堂' ? '討伐殿堂傳送師\n【挑戰魔頭】' : (rawLabel + '\n【傳送陣】'));
                             var txtD = this.add.text(c.x, c.y + 18, labelTxt, {
-                                font: 'bold 11px Georgia, "Microsoft JhengHei", serif',
-                                color: mapData.isBossHall ? '#dec58e' : '#e8d8b0',
-                                stroke: '#070605',
-                                strokeThickness: 3
+                                font: '12px ' + L1_PIXEL_FONT_STACK,
+                                color: '#ece9e2',
+                                stroke: '#050505',
+                                strokeThickness: 2.5,
+                                align: 'center',
+                                lineSpacing: 1
                             }).setOrigin(0.5, 0).setDepth(dKey + 1);
                             this.propObjs.push(dgfx, txtD);
                             if (this.portalLabels) this.portalLabels.push({ u: u + 0.5, v: v + 0.5, obj: txtD });
@@ -5141,7 +5666,7 @@
                 var hpBg = this.add.rectangle(0, 0, isBossMob ? 56 : 42, 5, 0x080706, 0.92).setStrokeStyle(1, 0x6b5031, 0.95);
                 var hpFill = this.add.rectangle(0, 0, isBossMob ? 54 : 40, 3, isBossMob ? 0xc82820 : (m.role === 'elite' ? 0xc9922b : 0xb82e26), 1).setOrigin(0, 0.5);
                 var label = this.add.text(0, 0, m.name + ' Lv.' + m.lv, {
-                    font: (isBossMob ? 'bold ' : '') + '11px Georgia, "Microsoft JhengHei", serif',
+                    font: '12px ' + L1_PIXEL_FONT_STACK,
                     color: isBossMob ? '#f4d58d' : (m.isSummonAdd ? '#f0b3a8' : (m.role === 'elite' ? '#e8c978' : '#f0b3a8')),
                     stroke: '#070605', strokeThickness: 3
                 }).setOrigin(0.5, 1);
@@ -5216,7 +5741,7 @@
                     var hpBg = this.add.rectangle(0, 0, 38, 4, 0x080706, 0.9).setStrokeStyle(1, 0x5c4428, 0.92);
                     var hpFill = this.add.rectangle(0, 0, 36, 2.5, hpCol, 1).setOrigin(0, 0.5);
                     var label = this.add.text(0, 0, c.name, {
-                        font: '11px Georgia, "Microsoft JhengHei", serif',
+                        font: '12px ' + L1_PIXEL_FONT_STACK,
                         color: c.canHeal ? '#cfe3f5' : (c.kind === 'summon' ? '#dfd0f2' : '#cfe8c7'),
                         stroke: '#070605', strokeThickness: 3
                     }).setOrigin(0.5, 1);
@@ -5536,7 +6061,7 @@
                                 this.spawnDynamicLight(t0.x, t0.y - 12, 0xfacc15, 115, 0.45, { intensity: 0.42 });
                             }
                         }
-                        appendLog('✨ 施放【' + ev.skillName + '】', '#93c5fd');
+                        appendLog('施放【' + ev.skillName + '】', '#93c5fd');
                     } else if (ev.type === 'buff_applied') {
                         ui.playerSkillAnimDur = 0.38;
                         ui.playerSkillAnimTtl = 0.38;
@@ -5562,7 +6087,7 @@
                             }
                         }
                         if (ev.teamShared && engine && engine.state && engine.state.companions && engine.state.companions.length > 0) {
-                            appendLog('🔥 團隊光環【' + ev.skillName + '】已共享給全體同行夥伴！', '#fde047');
+                            appendLog('團隊光環【' + ev.skillName + '】已共享給全體同行夥伴！', '#fde047');
                         }
                     } else if (ev.type === 'companion_attack') {
                         var atkCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
@@ -5596,8 +6121,8 @@
                         }
                     } else if (ev.type === 'companion_rally') {
                         var rpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(rpPos.x, rpPos.y - 76, '📣 盟友合擊 x' + (ev.count || 1) + '！', '#fde047', 16);
-                        appendLog('📣 發號施令！' + (ev.count || 1) + ' 名同行夥伴對【' + (ev.mobName || '目標') + '】發動協戰合擊！', '#fde047');
+                        this.spawnFloatingText(rpPos.x, rpPos.y - 76, '盟友合擊 x' + (ev.count || 1) + '！', '#fde047', 16);
+                        appendLog('發號施令！' + (ev.count || 1) + ' 名同行夥伴對【' + (ev.mobName || '目標') + '】發動協戰合擊！', '#fde047');
                     } else if (ev.type === 'companion_heal') {
                         var healCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
                         if (healCvis) {
@@ -5612,25 +6137,25 @@
                         if (ev.targetType !== 'player') {
                             this.spawnFloatingText(chPos.x, chPos.y - 50, '+' + ev.amount, '#4ade80', 14);
                         }
-                        appendLog('✝️ ' + ev.compName + ' 對【' + ev.targetName + '】施放治癒術 +' + ev.amount + ' HP', '#86efac');
+                        appendLog('' + ev.compName + ' 對【' + ev.targetName + '】施放治癒術 +' + ev.amount + ' HP', '#86efac');
                     } else if (ev.type === 'companion_downed') {
                         var cdPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(cdPos.x, cdPos.y - 54, '💫 重傷休養！', '#fca5a5', 14);
-                        appendLog('💫 同伴【' + ev.name + '】重傷暫退（回安全區或 12 秒後自動重返戰線）', '#fbbf24');
+                        this.spawnFloatingText(cdPos.x, cdPos.y - 54, '重傷休養！', '#fca5a5', 14);
+                        appendLog('同伴【' + ev.name + '】重傷暫退（回安全區或 12 秒後自動重返戰線）', '#fbbf24');
                     } else if (ev.type === 'companion_revive') {
                         var crPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(crPos.x, crPos.y - 54, '✨ 重返戰線！', '#86efac', 14);
+                        this.spawnFloatingText(crPos.x, crPos.y - 54, '重返戰線！', '#86efac', 14);
                         if (allowVfx && this.hasTex('fx_heal_0')) {
                             this.spawnSpriteFx('fx_heal', 11, crPos.x, crPos.y - 18, { duration: 0.52, fps: 16, scale: 1.0 });
                         }
-                        appendLog('✨ 同伴【' + ev.name + '】已恢復並重新歸隊！', '#4ade80');
+                        appendLog('同伴【' + ev.name + '】已恢復並重新歸隊！', '#4ade80');
                     } else if (ev.type === 'boss_cast_start') {
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '⚠️ ' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
-                        appendLog('⚠️ ' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
+                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
+                        appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
                     } else if (ev.type === 'boss_summon_adds') {
                         var bsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(bsPos.x, bsPos.y - 84, '🛡️ 召喚黑騎士護衛！', '#fb923c', 16);
+                        this.spawnFloatingText(bsPos.x, bsPos.y - 84, '召喚黑騎士護衛！', '#fb923c', 16);
                         if (allowVfx) {
                             if (this.hasTex('fx_call_ally_0')) {
                                 this.spawnSpriteFx('fx_call_ally', 7, bsPos.x, bsPos.y - 18, { duration: 0.6, fps: 12, scale: 1.25 });
@@ -5650,10 +6175,10 @@
                                 }
                             }
                         }
-                        appendLog('⚔️ ' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【黑騎士】護衛包夾！', '#fb923c');
+                        appendLog('' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【黑騎士】護衛包夾！', '#fb923c');
                     } else if (ev.type === 'boss_cast_interrupted') {
                         var biPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(biPos.x, biPos.y - 82, '⚡ 斷招成功！', '#fde047', 18);
+                        this.spawnFloatingText(biPos.x, biPos.y - 82, '斷招成功！', '#fde047', 18);
                         if (allowVfx) {
                             if (this.hasTex('fx_stun_0')) {
                                 this.spawnSpriteFx('fx_stun', 4, biPos.x, biPos.y - 52, { duration: 0.65, fps: 8, scale: 1.5 });
@@ -5664,7 +6189,7 @@
                             this.spawnDynamicLight(biPos.x, biPos.y - 16, 0xfacc15, 190, 0.55, { intensity: 0.64 });
                             if (this.cameras && this.cameras.main) this.cameras.main.shake(80, 0.0022);
                         }
-                        appendLog('⚡ 以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！', '#fde047');
+                        appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！', '#fde047');
                     } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
                         var isHitEv = ev.type === 'boss_cast_hit';
                         var zList = (Array.isArray(ev.zones) && ev.zones.length > 0)
@@ -5672,7 +6197,7 @@
                             : [{ u: ev.castU, v: ev.castV, fxKey: ev.fxKey }];
                         if (!isHitEv) {
                             var bdPos = iso.gridToWorld(zList[0].u, zList[0].v, originX, originY);
-                            this.spawnFloatingText(bdPos.x, bdPos.y - 44, '💨 閃避成功！', '#4ade80', 15);
+                            this.spawnFloatingText(bdPos.x, bdPos.y - 44, '閃避成功！', '#4ade80', 15);
                         }
                         if (allowVfx) {
                             for (var zfi = 0; zfi < zList.length; zfi++) {
@@ -5708,7 +6233,7 @@
                             }
                         }
                         if (isHitEv) {
-                            appendLog('💥 遭到 ' + ev.mobName + ' 的【' + ev.skn + '】重創 -' + ev.dmg + ' HP！', '#f87171');
+                            appendLog('遭到 ' + ev.mobName + ' 的【' + ev.skn + '】重創 -' + ev.dmg + ' HP！', '#f87171');
                         }
                     } else if (ev.type === 'player_heal') {
                         if (ev.source !== '紅色藥水') {
@@ -5833,10 +6358,10 @@
                             }
                         }
                         if (ev.noLoot) {
-                            appendLog('⚔️ 擊退護衛 ' + ev.mobName, '#94a3b8');
+                            appendLog('擊退護衛 ' + ev.mobName, '#94a3b8');
                         } else {
                             var dropStr = ev.drops.map(function (d) { return d.name; }).join('、');
-                            appendLog('💀 擊敗 ' + ev.mobName + '（+' + ev.exp + ' EXP, +' + ev.gold + ' 金幣' + (dropStr ? '｜掉落：' + dropStr : '') + '）', dropStr ? '#fde047' : '#cbd5e1');
+                            appendLog('擊敗 ' + ev.mobName + '（+' + ev.exp + ' EXP, +' + ev.gold + ' 金幣' + (dropStr ? '｜掉落：' + dropStr : '') + '）', dropStr ? '#fde047' : '#cbd5e1');
                             if (ev.drops.length > 0) {
                                 var topRarity = ev.drops.some(function (d) { return d.rarity === 'epic'; }) ? 'epic'
                                     : (ev.drops.some(function (d) { return d.rarity === 'rare'; }) ? 'rare' : 'uncommon');
@@ -5852,21 +6377,21 @@
                             var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                             this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
                         }
-                        appendLog('🏆 討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
+                        appendLog('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
                         showBattleReportModal(ev.report, recRes);
                     } else if (ev.type === 'boss_hall_failed') {
-                        appendLog('💀 討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
+                        appendLog('討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         showBattleReportModal(ev.report, null);
                     } else if (ev.type === 'level_up') {
                         rpgSfx.playLevelUp();
                         var lp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         if (allowVfx) this.activeVfx.push({ kind: 'pillar', x: lp.x, y: lp.y, color: 0xfde047, ttl: 1.8, maxTtl: 1.8 });
-                        this.spawnFloatingText(lp.x, lp.y - 78, '⬆ LEVEL UP! Lv.' + ev.lv, '#fde047', 18);
-                        appendLog('🎉 升級！目前等級 Lv.' + ev.lv + '（HP/MP 全滿）', '#fde047');
+                        this.spawnFloatingText(lp.x, lp.y - 78, 'LEVEL UP! Lv.' + ev.lv, '#fde047', 18);
+                        appendLog('升級！目前等級 Lv.' + ev.lv + '（HP/MP 全滿）', '#fde047');
                     } else if (ev.type === 'player_death') {
                         deathMsgEl.textContent = '被 ' + (ev.killer || '怪物') + ' 擊敗，已停止所有戰鬥動作。';
-                        appendLog('☠️ 角色陣亡（被 ' + (ev.killer || '怪物') + ' 擊敗）', '#f87171');
+                        appendLog('角色陣亡（被 ' + (ev.killer || '怪物') + ' 擊敗）', '#f87171');
                     }
                 }
                 syncHud();
@@ -6624,20 +7149,28 @@
 
                 if (!typing) {
                     if (PhaserLib.Input.Keyboard.JustDown(this.keys.ESC)) {
-                        ui.mouseHoldMove = false;
-                        engine.dispatchCommand({ type: 'cancel' });
-                        syncHud();
+                        if (exitModalEl && exitModalEl.style.display === 'flex') {
+                            closeExitModal();
+                        } else if (bossHallModalEl && bossHallModalEl.style.display === 'flex') {
+                            bossHallModalEl.style.display = 'none';
+                        } else if (battleReportModalEl && battleReportModalEl.style.display === 'flex') {
+                            battleReportModalEl.style.display = 'none';
+                        } else {
+                            ui.mouseHoldMove = false;
+                            engine.dispatchCommand({ type: 'cancel' });
+                            syncHud();
+                        }
                     }
                     if (PhaserLib.Input.Keyboard.JustDown(this.keys.TAB)) {
                         var cyc = engine.dispatchCommand({ type: 'cycle_target' });
-                        if (cyc.ok) showToast('🎯 鎖定：' + cyc.mobName, '#fca5a5');
-                        else showToast('⚠ 附近沒有可鎖定怪物', '#fbbf24');
+                        if (cyc.ok) showToast('鎖定：' + cyc.mobName, '#fca5a5');
+                        else showToast('附近沒有可鎖定怪物', '#fbbf24');
                         syncHud();
                     }
                     if (PhaserLib.Input.Keyboard.JustDown(this.keys.SPACE) && !engine.player.dead) {
                         if (!engine.state.targetMobUid) {
                             var cyc2 = engine.dispatchCommand({ type: 'cycle_target', maxDist: 12 });
-                            if (!cyc2.ok) showToast('⚠ 附近沒有可攻擊怪物', '#fbbf24');
+                            if (!cyc2.ok) showToast('附近沒有可攻擊怪物', '#fbbf24');
                         }
                         if (engine.state.targetMobUid) {
                             if (!engine.state.autoAttack) engine.dispatchCommand({ type: 'use_hotbar', slot: 1 });
@@ -6655,7 +7188,7 @@
                     if (vecKey !== ui.lastKbVecKey) {
                         ui.lastKbVecKey = vecKey;
                         var mvRes = engine.dispatchCommand({ type: 'set_move_vec', dx: kbDx, dy: kbDy });
-                        if (mvRes && mvRes.autoCombatDisabled) showToast('🛑 已切換為手動走位', '#fbbf24');
+                        if (mvRes && mvRes.autoCombatDisabled) showToast('已切換為手動走位', '#fbbf24');
                     }
                     if (kbDx !== 0 || kbDy !== 0) ui.mouseHoldMove = false;
                 } else if (ui.lastKbVecKey !== '0,0') {
@@ -6704,7 +7237,7 @@
                                 engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
                                 if (engine.state && Array.isArray(engine.state.path)) engine.state.path.length = 0;
                                 openBossHallModal();
-                                showToast('🏛️ 傳送門已導向 BOSS 討伐殿堂！', '#fde68a');
+                                showToast('傳送門已導向 BOSS 討伐殿堂！', '#fde68a');
                                 return;
                             }
                             switchMap(dpInfo.targetMapId, null, dpInfo.spawnU, dpInfo.spawnV);
@@ -7081,9 +7614,49 @@
             showToast('鏡頭倍率：' + ui.zoom.toFixed(2) + 'x', '#edd6a0');
         });
 
+        function openExitModal() {
+            if (!exitModalEl) { closeRpgScene(); return; }
+            if (exitRetryBtnEl) {
+                var retryLbl = exitRetryBtnEl.querySelector('span');
+                var retryTxt = (mapData && mapData.isBossHall) ? '重新挑戰本王' : '前往 BOSS 討伐殿堂';
+                if (retryLbl) retryLbl.textContent = retryTxt;
+                else exitRetryBtnEl.textContent = retryTxt;
+            }
+            exitModalEl.style.display = 'flex';
+        }
+        function closeExitModal() {
+            if (exitModalEl) exitModalEl.style.display = 'none';
+        }
         hudLayer.querySelector('#rpg-btn-exit').addEventListener('click', function () {
-            closeRpgScene();
+            this.blur();
+            if (exitModalEl && exitModalEl.style.display === 'flex') closeExitModal();
+            else openExitModal();
         });
+        if (exitRetryBtnEl) {
+            exitRetryBtnEl.addEventListener('click', function () {
+                this.blur();
+                closeExitModal();
+                if (mapData && mapData.isBossHall) {
+                    enterBossHall(hallState.selectedBossId, hallState.selectedDifficulty, hallState.formalEntry, false);
+                } else {
+                    openBossHallModal();
+                }
+            });
+        }
+        if (exitIdleBtnEl) {
+            exitIdleBtnEl.addEventListener('click', function () {
+                this.blur();
+                closeExitModal();
+                closeRpgScene();
+            });
+        }
+        if (exitCancelBtnEl) exitCancelBtnEl.addEventListener('click', function () { this.blur(); closeExitModal(); });
+        if (exitCloseBtnEl) exitCloseBtnEl.addEventListener('click', function () { this.blur(); closeExitModal(); });
+        if (exitModalEl) {
+            exitModalEl.addEventListener('click', function (ev) {
+                if (ev.target === exitModalEl) closeExitModal();
+            });
+        }
 
         var dragonPvpBtnEl = hudLayer.querySelector('#rpg-dragon-pvp-btn');
         if (dragonPvpBtnEl) {
@@ -7094,15 +7667,16 @@
         }
         var chatUpBtn = hudLayer.querySelector('#rpg-chat-up');
         var chatDnBtn = hudLayer.querySelector('#rpg-chat-dn');
-        if (chatUpBtn && logEl) chatUpBtn.addEventListener('click', function () { logEl.scrollTop = Math.max(0, logEl.scrollTop - 42); });
-        if (chatDnBtn && logEl) chatDnBtn.addEventListener('click', function () { logEl.scrollTop = logEl.scrollTop + 42; });
+        if (chatUpBtn && logEl) chatUpBtn.addEventListener('click', function () { logEl.scrollTop = Math.max(0, logEl.scrollTop - 42); syncChatSpear(); });
+        if (chatDnBtn && logEl) chatDnBtn.addEventListener('click', function () { logEl.scrollTop = logEl.scrollTop + 42; syncChatSpear(); });
         var fTabBtns = hudLayer.querySelectorAll('.rpg-l1-ftab');
         for (var fti = 0; fti < fTabBtns.length; fti++) {
             fTabBtns[fti].addEventListener('click', function () {
                 this.blur();
-                for (var j = 0; j < fTabBtns.length; j++) fTabBtns[j].classList.remove('is-on');
-                this.classList.add('is-on');
-                showToast('已選擇快捷列 F' + (this.getAttribute('data-ftab') || '1'), '#e6eaf0');
+                var pIdx = Number(this.getAttribute('data-ftab') || '1');
+                switchHotbarPage(pIdx);
+                var pageNames = { 1: 'F1 主力戰鬥', 2: 'F2 補給與強攻', 3: 'F3 隊伍號令與變身' };
+                showToast('已切換快捷列 ' + (pageNames[pIdx] || ('F' + pIdx)), '#f3e5c2');
             });
         }
 
@@ -7200,6 +7774,8 @@
             open: true,
             ready: activeSession.ui.ready,
             quality: activeSession.ui.quality,
+            hotbarPage: activeSession.ui.hotbarPage || 1,
+            minimapMode: activeSession.ui.minimapMode || 'radar',
             appearance: Object.assign({}, activeSession.ui.appearance),
             mapId: curMap ? curMap.mapId : 'talking_island_outskirts',
             sceneId: curMap ? curMap.sceneId : 'rpg_talking_island_outskirts',

@@ -2,7 +2,7 @@
  * rpg/dev-console.js — v0.2 DEV-01 開發者除錯控制台（非 MOD-11 玩家功能）
  *
  * 安全門檻（MOD_PLAN.md §9.2）：
- * - 僅在「localhost/127.0.0.1 開發來源」且「網址帶 ?dev=1 或連接埠為 8766」時啟用
+ * - 僅在「localhost/127.0.0.1 開發來源」且「網址帶 ?dev=1」時啟用（預設隱藏不佔畫面）
  * - 絕不修改正式玩家存檔、不開啟任何正式作弊入口
  * - 支援：格網/碰撞/路徑/腳底錨點疊層、俯視邏輯小地圖、即時 FPS/p50/p95、傳送、20/50 怪壓測與故障注入
  */
@@ -15,7 +15,7 @@
         var port = String(window.location.port || '');
         var search = window.location.search || '';
         var isLocal = host === '127.0.0.1' || host === 'localhost';
-        var hasDevFlag = /[?&]dev=1(?:&|$)/.test(search) || port === '8766';
+        var hasDevFlag = /[?&]dev=1(?:&|$)/.test(search);
         return isLocal && hasDevFlag;
     }
 
@@ -43,7 +43,7 @@
 
         panel.innerHTML = [
             '<div id="dev-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px">',
-            '  <strong style="color:#38bdf8;white-space:nowrap">🛠 DEV-01</strong>',
+            '  <strong style="color:#38bdf8;white-space:nowrap">DEV-01</strong>',
             '  <button id="dev-collapse-btn" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:1px 6px;cursor:pointer;white-space:nowrap">展開</button>',
             '</div>',
             '<div id="dev-body" style="display:none;margin-top:6px;border-top:1px solid #1e293b;padding-top:6px">',

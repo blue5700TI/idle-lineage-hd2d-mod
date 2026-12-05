@@ -48,36 +48,36 @@
 
     var SUBBAR_GROUPS = {
         equip: [
-            { id: 'native', label: '🛡️ 角色裝備' },
-            { id: 'sim_ab', label: '⚖️ 配裝比較', section: 'sim', opts: { compact: true, subTab: 'ab', hideSimSubTabs: true, showExpandBtn: true } },
-            { id: 'sim_calc', label: '💎 強化試算', section: 'sim', opts: { compact: true, subTab: 'calc', hideSimSubTabs: true, showExpandBtn: true } }
+            { id: 'native', label: '角色裝備' },
+            { id: 'sim_ab', label: '配裝比較', section: 'sim', opts: { compact: true, subTab: 'ab', hideSimSubTabs: true, showExpandBtn: true } },
+            { id: 'sim_calc', label: '強化試算', section: 'sim', opts: { compact: true, subTab: 'calc', hideSimSubTabs: true, showExpandBtn: true } }
         ],
         weapons: [
-            { id: 'native', label: '📦 背包清單' },
-            { id: 'enhance', label: '🔨 連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '🧹 清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
+            { id: 'native', label: '背包清單' },
+            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
+            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
         ],
         armors: [
-            { id: 'native', label: '📦 背包清單' },
-            { id: 'enhance', label: '🔨 連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '🧹 清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
+            { id: 'native', label: '背包清單' },
+            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
+            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
         ],
         items: [
-            { id: 'native', label: '📦 背包清單' },
-            { id: 'enhance', label: '🔨 連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '🧹 清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
+            { id: 'native', label: '背包清單' },
+            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
+            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
         ],
         audit: [
-            { id: 'native', label: '📊 本圖統計' },
-            { id: 'analytics', label: '📈 掛機總覽', section: 'analytics', opts: { compact: true, showExpandBtn: true } },
-            { id: 'history', label: '⏱️ 離線紀錄', custom: 'history' },
-            { id: 'vault', label: '💾 存檔備份', custom: 'vault' }
+            { id: 'native', label: '本圖統計' },
+            { id: 'analytics', label: '掛機總覽', section: 'analytics', opts: { compact: true, showExpandBtn: true } },
+            { id: 'history', label: '離線紀錄', custom: 'history' },
+            { id: 'vault', label: '存檔備份', custom: 'vault' }
         ],
         automation: [
-            { id: 'native', label: '⚙️ 掛機設定' },
-            { id: 'smartafk', label: '🤖 智慧掛機', section: 'smartafk', opts: { compact: true, showExpandBtn: true } },
-            { id: 'sandbox', label: '🧪 魔改沙盒', section: 'sandbox', opts: { compact: true, showExpandBtn: true } },
-            { id: 'plugins', label: '🔌 系統與外掛', custom: 'plugins' }
+            { id: 'native', label: '掛機設定' },
+            { id: 'smartafk', label: '智慧掛機', section: 'smartafk', opts: { compact: true, showExpandBtn: true } },
+            { id: 'sandbox', label: '魔改沙盒', section: 'sandbox', opts: { compact: true, showExpandBtn: true } },
+            { id: 'plugins', label: '系統與外掛', custom: 'plugins' }
         ]
     };
 
@@ -191,7 +191,7 @@
             btn.type = 'button';
             btn.id = 'mod-inline-rpg-btn';
             btn.title = '進入 2D 斜角 RPG 討伐殿堂';
-            btn.innerHTML = '<span class="mod-rpg-lbl-full">🏛️ 討伐殿堂</span><span class="mod-rpg-lbl-short">🏛️ 討伐</span>';
+            btn.innerHTML = '<span class="mod-rpg-lbl-full">討伐殿堂</span><span class="mod-rpg-lbl-short">討伐</span>';
             btn.addEventListener('pointerenter', triggerRpgWarmup, { once: true });
             btn.addEventListener('focus', triggerRpgWarmup, { once: true });
             btn.addEventListener('click', function () {
@@ -212,7 +212,7 @@
             lBtn.type = 'button';
             lBtn.id = 'mod-login-rpg-btn';
             lBtn.className = 'btn';
-            lBtn.textContent = '⚔️ 2D 討伐殿堂';
+            lBtn.textContent = '2D 討伐殿堂';
             lBtn.addEventListener('pointerenter', triggerRpgWarmup, { once: true });
             lBtn.addEventListener('focus', triggerRpgWarmup, { once: true });
             lBtn.addEventListener('click', function () {
@@ -248,7 +248,7 @@
             b.id = 'mod-assist-badge';
             b.title = '本地遊戲助手與系統狀態';
             b.setAttribute('data-level', 'none');
-            b.innerHTML = '🕯️<span id="mod-assist-cnt"></span>';
+            b.innerHTML = '<span class="mod-assist-ico" aria-hidden="true" style="display:inline-block;width:14px;height:15px;vertical-align:-3px;margin-right:2px;background:url(rpg/ui/l1_menu_icons_hd.png?v=l1hd2) 25% 100% / 500% 200% no-repeat;image-rendering:auto"></span><span id="mod-assist-cnt"></span>';
             b.addEventListener('click', function (ev) {
                 ev.stopPropagation();
                 toggleAssistPopover(b);
@@ -265,7 +265,7 @@
             bm.id = 'mod-assist-badge-m';
             bm.title = '本地遊戲助手與系統狀態';
             bm.setAttribute('data-level', 'none');
-            bm.innerHTML = '🕯️<span id="mod-assist-cnt-m"></span>';
+            bm.innerHTML = '<span class="mod-assist-ico" aria-hidden="true" style="display:inline-block;width:14px;height:15px;vertical-align:-3px;margin-right:2px;background:url(rpg/ui/l1_menu_icons_hd.png?v=l1hd2) 25% 100% / 500% 200% no-repeat;image-rendering:auto"></span><span id="mod-assist-cnt-m"></span>';
             bm.addEventListener('click', function (ev) {
                 ev.stopPropagation();
                 toggleAssistPopover(bm);
@@ -909,7 +909,7 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'mod-wh-sidebyside-btn';
-        btn.textContent = '🔄 並排整理';
+        btn.textContent = '並排整理';
         btn.title = '開啟背包×倉庫並排整理與批次存倉';
         btn.addEventListener('click', function () {
             if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open('bag');
