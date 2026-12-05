@@ -67,9 +67,14 @@ const seen = (list) => list.every((n) => logs.some((l) => l.includes(n) && l.inc
 //   ⚠️ 用了它就是這一輪沒驗到 SW 那條路,判讀時要自己記得。真正的解是重開機。
 const SMOKE_CTX = process.env.SMOKE_NO_SW === '1' ? { serviceWorkers: 'block' } : {};
 
+// [private-mod] mod/mod-ui-preset.js 首次開遊戲會把 statlist/eqlist 預設關掉(還原原廠圖框)→ 兩支不 hook、smoke 假紅。
+//   先把「預設已套用」旗標寫進去,讓它們照常載入受檢。同步上游覆寫本檔時要保留這段。
+const skipUiPreset = (pg) => pg.addInitScript(() => { try { localStorage.setItem('mod_classic_ui_preset_v1', '1'); } catch (e) {} });
+
 // --- 第一輪:桌機視窗,驗桌機面向的 12 支外掛 + 地圖翻譯 ---
 const page = await browser.newPage(SMOKE_CTX);
 watch(page);
+await skipUiPreset(page);
 await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 const _deadline = Date.now() + 20000;   // 最多等 20 秒讓全部外掛初始化(CI 較慢)
 while (Date.now() < _deadline && !seen(need)) await page.waitForTimeout(200);
@@ -180,6 +185,7 @@ const bmProblems = await page.evaluate(() => {
 const mctx = await browser.newContext({ ...devices['iPhone 13'], ...SMOKE_CTX });
 const mpage = await mctx.newPage();
 watch(mpage);
+await skipUiPreset(mpage);
 await mpage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 const _mDeadline = Date.now() + 20000;
 while (Date.now() < _mDeadline && !seen(needMobileOnly)) await mpage.waitForTimeout(200);
@@ -192,6 +198,7 @@ while (Date.now() < _mDeadline && !seen(needMobileOnly)) await mpage.waitForTime
 const octx = await browser.newContext({ ...devices['iPhone 13'], ...SMOKE_CTX });
 const opage = await octx.newPage();
 watch(opage);
+await skipUiPreset(opage);
 await opage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await opage.evaluate(() => localStorage.setItem('afk_toggle_mobile', '0'));
 await opage.reload({ waitUntil: 'domcontentloaded' });
@@ -250,6 +257,7 @@ const tctx = await browser.newContext({
 });
 const tpage = await tctx.newPage();
 watch(tpage);
+await skipUiPreset(tpage);
 await tpage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await tpage.waitForTimeout(3000);
 const tabletProblems = await tpage.evaluate(() => {

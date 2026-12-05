@@ -204,6 +204,9 @@
             '  text-shadow: 1px 1px 0 #000 !important;',
             '  box-shadow: 0 2px 5px rgba(0,0,0,0.85) !important;',
             '}',
+            /* 9-slice 邊框 4px 比原皮厚；#afk-plugin-panel 是貼底往上長，按鈕變高會頂到首頁標題 → 收上下內距抵消 */
+            'html.l1-theme #afk-plugin-panel .m-dex-entry-main, html.l1-theme #afk-plugin-panel .m-wiki-entry-main { padding-top: .16em !important; padding-bottom: .16em !important; }',
+            'html.l1-theme #afk-plugin-panel #afk-stg-gear { padding-top: .1em !important; padding-bottom: .1em !important; }',
             'html.l1-theme #main-menu > #btn-start-menu, html.l1-theme #load-btn-enter, html.l1-theme #btn-start {',
             '  ' + BTN_9SLICE_ACTIVE,
             '  color: #fff4d6 !important;',
