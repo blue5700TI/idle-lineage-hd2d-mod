@@ -20,7 +20,7 @@
 
     var LEDGER_STORAGE_KEY = 'mod_boss_hall_ledger_v1';
 
-    // 經典三王規格表（數值基準嚴格核對 js/00-data.js DB.mobs）
+    // 討伐殿堂四王規格表（數值基準嚴格核對 js/00-data.js DB.mobs）
     var BOSS_CATALOG = Object.freeze({
         blackelder: Object.freeze({
             id: 'blackelder',
@@ -87,10 +87,36 @@
                 lv: 30, hp: 1250, ac: -22, mr: 40, dr: 4, exp: 1050,
                 goldMin: 280, goldMax: 780, atkSpd: 1.15, dmg: [3, 18], db: 10, hit: 18
             })
+        }),
+        // 第 4 王：長老（DB.mobs.elder 原本只是 Lv.21 / HP 250 的一般怪 → 殿堂首領化：攻防對齊 DB、HP ×8）
+        elder: Object.freeze({
+            id: 'elder',
+            mobId: 'elder',
+            name: '長老',
+            displayName: '雷電 長老',
+            icon: '',
+            arenaTitle: '討伐殿堂：長老議會高台',
+            shortTitle: '殿堂：長老',
+            cooldownSec: 300,
+            ticketGold: 5000,
+            summary: '雷電能量蓄力可斷招 ／ 半血召喚長老幻影',
+            authenticHpMult: 8,
+            castDmgScale: 0.55,
+            recommendedTiers: Object.freeze({ practice: 'lv35', authentic: 'lv35', heroic: 'lv55' }),
+            fallbackDb: Object.freeze({
+                n: '長老', lv: 21, s: 'S',
+                hp: 250, ac: -5, mr: 30, exp: 442,
+                goldMin: 80, goldMax: 140, atkSpd: 2.0,
+                dmg: [2, 18], db: 9, hit: 0
+            }),
+            practiceStats: Object.freeze({
+                lv: 20, hp: 700, ac: -10, mr: 25, dr: 1, exp: 520,
+                goldMin: 120, goldMax: 360, atkSpd: 2.0, dmg: [2, 12], db: 4, hit: 10
+            })
         })
     });
 
-    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk']);
+    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder']);
 
     var DIFFICULTY_TIERS = Object.freeze({
         practice: Object.freeze({
@@ -177,7 +203,9 @@
         };
     }
 
-    function recommendedSandboxTier(difficulty) {
+    function recommendedSandboxTier(difficulty, bossId) {
+        var bSpec = bossId ? BOSS_CATALOG[bossId] : null;
+        if (bSpec && bSpec.recommendedTiers && bSpec.recommendedTiers[difficulty]) return bSpec.recommendedTiers[difficulty];
         if (difficulty === 'heroic') return 'lv75';
         if (difficulty === 'authentic') return 'lv55';
         return 'lv35';
@@ -216,6 +244,7 @@
                 hit: ps.hit,
                 hard: true,
                 cdMult: 1,
+                castDmgScale: spec.castDmgScale || 1,
                 difficultyTag: 'practice',
                 difficultyLabel: tier.label
             };
@@ -229,7 +258,7 @@
             name: (src && src.n) || spec.name,
             displayName: spec.displayName,
             lv: (src && src.lv) || spec.fallbackDb.lv,
-            hp: Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult)),
+            hp: Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult * (spec.authenticHpMult || 1))),
             ac: (src && src.ac != null) ? src.ac : spec.fallbackDb.ac,
             mr: (src && src.mr != null) ? src.mr : spec.fallbackDb.mr,
             dr: (isHeroic ? 11 : 8),
@@ -242,6 +271,7 @@
             hit: ((src && src.hit != null) ? src.hit : spec.fallbackDb.hit) + (isHeroic ? 8 : 0),
             hard: true,
             cdMult: tier.cdMult,
+            castDmgScale: spec.castDmgScale || 1,
             difficultyTag: tier.id,
             difficultyLabel: tier.label
         };
@@ -422,6 +452,9 @@
         var memberOrder = [];
         var engagedAtSec = null;
         var finalized = false;
+        // 王專屬機制統計（長老：雷電能量斷招／蓄滿、幻影擊破；其他王的召喚護衛也一併計入）
+        var mech = { channels: 0, channelInterrupts: 0, channelReleased: 0, addsSummoned: 0, addsKilled: 0 };
+        var addUidSet = {};
         var battleId = String(opts.battleId || (bossSpec.id + '_' + Date.now().toString(36) + '_' + (++battleSeq)));
 
         function ensureMember(uid, info) {
@@ -502,6 +535,7 @@
                 }
             } else if (ev.type === 'boss_cast_interrupted') {
                 markEngaged(t);
+                if (ev.skn === '雷電能量') mech.channelInterrupts += 1;
                 ensureMember(ev.sourceUid || 'player').interrupts += 1;
             } else if (ev.type === 'boss_cast_dodged') {
                 markEngaged(t);
@@ -520,6 +554,22 @@
                 ensureMember('player').downedCount += 1;
             } else if (ev.type === 'boss_cast_start' || ev.type === 'boss_summon_adds') {
                 markEngaged(t);
+                if (ev.type === 'boss_cast_start' && ev.skn === '雷電能量' && !ev.isAdd) mech.channels += 1;
+                if (ev.type === 'boss_summon_adds' && Array.isArray(ev.addUids)) {
+                    for (var ai = 0; ai < ev.addUids.length; ai++) {
+                        if (!addUidSet[ev.addUids[ai]]) {
+                            addUidSet[ev.addUids[ai]] = true;
+                            mech.addsSummoned += 1;
+                        }
+                    }
+                }
+            } else if (ev.type === 'boss_channel_released') {
+                mech.channelReleased += 1;
+            } else if (ev.type === 'mob_killed') {
+                if (ev.mobUid && addUidSet[ev.mobUid] === true) {
+                    addUidSet[ev.mobUid] = 'dead';
+                    mech.addsKilled += 1;
+                }
             }
         }
 
@@ -592,6 +642,7 @@
                 totalTaken: totalTaken,
                 mvp: mvp,
                 members: rows,
+                mechanics: Object.assign({}, mech),
                 loot: lootInfo || { exp: 0, gold: 0, drops: [] }
             };
         }

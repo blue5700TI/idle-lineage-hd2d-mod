@@ -544,13 +544,16 @@
         '巴風特': { prefix: 'bapho8', idle: 2, walk: 4, atk: 5, sk: 5, skTag: 'sk', hurt: 1, death: 0 },
         '思克巴': { prefix: 'succ8', idle: 2, walk: 4, atk: 5, sk: 5, skTag: 'sk', hurt: 1, death: 0 },
         '黑騎士': { prefix: 'darkk8', idle: 2, walk: 4, atk: 5, sk: 4, skTag: 'sk', hurt: 1, death: 5, deathBundle: 'zoneBoss' },
-        '黑長者': { prefix: 'blackelder8', idle: 3, walk: 4, atk: 6, sk: 5, skTag: 'sk', hurt: 0, death: 7, deathSharedDir: true, deathBundle: 'zoneBoss' }
+        '黑長者': { prefix: 'blackelder8', idle: 3, walk: 4, atk: 6, sk: 5, skTag: 'sk', hurt: 0, death: 7, deathSharedDir: true, deathBundle: 'zoneBoss' },
+        '長老': { prefix: 'elder8', idle: 2, walk: 4, atk: 4, sk: 5, skTag: 'sk', hurt: 0, death: 4, bundle: 'zoneBoss' }
     };
     if (BUNDLES && BUNDLES.sprUnits) {
         Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
             if (BUNDLES.sprUnits[uName]) AUTHENTIC_SPR_8DIR_DEFS[uName] = BUNDLES.sprUnits[uName];
         });
     }
+    // 長老幻影（殿堂第 4 王半血召喚）共用 #32 長老精靈，渲染時另上淡青半透明
+    if (AUTHENTIC_SPR_8DIR_DEFS['長老']) AUTHENTIC_SPR_8DIR_DEFS['長老幻影'] = AUTHENTIC_SPR_8DIR_DEFS['長老'];
     var AUTHENTIC_DK_8DIR_MORPHS = AUTHENTIC_SPR_8DIR_DEFS;
     var EXTRA_BUNDLE_OWNED = {
         '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,
@@ -565,7 +568,8 @@
         '史巴托': true
     };
     var ZONE_BOSS_OWNED = {
-        '黑長者': true
+        '黑長者': true,
+        '長老': true
     };
     if (BUNDLES && BUNDLES.sprUnits) {
         Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
@@ -579,6 +583,7 @@
             else delete ZONE_BOSS_OWNED[uName];
         });
     }
+    if (ZONE_BOSS_OWNED['長老']) ZONE_BOSS_OWNED['長老幻影'] = true;
     var KNIGHT_LEG_MORPHS = {
         '白金騎士': 'silver',
         '黃金騎士': 'gold',
@@ -2415,7 +2420,7 @@
         function resolveOpeningZoom(mData) {
             if (!mData || !mData.isBossHall) return 1.0;
             // 黑長者雷霆高台跨距較長：在標準桌機矮螢幕（<880px，如 1280x800）採 1.06x 讓頭目全身落於 BOSS 血條下、主角隊伍站穩石橋；高螢幕維持 1.25x
-            if (mData.bossId === 'blackelder' && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880) {
+            if ((mData.bossId === 'blackelder' || mData.bossId === 'elder') && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880) {
                 return 1.06;
             }
             return 1.25;
@@ -2425,8 +2430,9 @@
             var w = ui.lockOpeningFocus ? 1 : Math.max(0, ui.openingCamBlend || 0);
             if (w > 0.001 && mapData && mapData.isBossHall && mapData.altarCenter) {
                 // 鎖定靜態祭壇圓心（不追蹤會晃動的 BOSS 活體座標），兼顧王的完整身影與石橋主角，並杜絕載入漂移
-                var isShortBlackElder = (mapData.bossId === 'blackelder' && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880);
-                var baseWeight = isShortBlackElder ? 0.65 : (mapData.bossId === 'blackelder' ? 0.54 : 0.58);
+                var isThunderSpire = (mapData.bossId === 'blackelder' || mapData.bossId === 'elder');
+                var isShortBlackElder = (isThunderSpire && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880);
+                var baseWeight = isShortBlackElder ? 0.65 : (isThunderSpire ? 0.54 : 0.58);
                 var bw = baseWeight * w;
                 return iso.gridToWorld(
                     pu * (1 - bw) + mapData.altarCenter.u * bw,
@@ -2540,7 +2546,7 @@
             if (!wantFormal && !liveNow) {
                 if (bossHallApi && bossHallApi.recommendedSandboxTier && bossHallApi.SANDBOX_POWER_ORDER) {
                     var orderT = bossHallApi.SANDBOX_POWER_ORDER;
-                    var recTier = bossHallApi.recommendedSandboxTier(diff);
+                    var recTier = bossHallApi.recommendedSandboxTier(diff, bId);
                     if (orderT.indexOf(hallState.sandboxPowerTier || 'lv55') < orderT.indexOf(recTier)) {
                         applySandboxPowerTier(recTier, true);
                         var rPreset = bossHallApi.SANDBOX_POWER_PRESETS[recTier];
@@ -2736,7 +2742,15 @@
                 + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span style="color:#fde047">' + dropsStr + '</span>'
                 + '</div>';
 
+            var mech = report.mechanics;
+            var mechHtml = (report.bossId === 'elder' && mech)
+                ? '<div id="rpg-rep-mech" style="background:#0b1220;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;font-size:12px;color:#fde68a">'
+                + '雷電能量 斷招 <strong>' + (mech.channelInterrupts || 0) + '</strong>／蓄滿 <strong>' + (mech.channelReleased || 0) + '</strong>'
+                + ' ｜ 幻影擊破 <strong>' + (mech.addsKilled || 0) + '/' + (mech.addsSummoned || 0) + '</strong>'
+                + '</div>'
+                : '';
             battleReportBodyEl.innerHTML = mvpHtml
+                + mechHtml
                 + '<div style="display:grid;gap:6px;max-height:42vh;overflow-y:auto">' + rows + '</div>'
                 + lootHtml
                 + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">'
@@ -3294,7 +3308,7 @@
                     }
                 }
                 var defaults = (targetMap && targetMap.isBossHall)
-                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ['巴風特']))
+                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ['巴風特'])))
                     : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
                         ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
                         : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
@@ -6006,7 +6020,10 @@
                             if (Math.abs(mtAll.x - ms.x) > 1) mv.lastWantRight = (mtAll.x > ms.x);
                         }
                         rpgSfx.playMobAttack(atkMobName);
-                        if (allowVfx && ev.role === 'ranged') {
+                        if (allowVfx && ev.isPhantom) {
+                            // 長老幻影：杖端放出淡青法球（不是箭）
+                            this.activeVfx.push({ kind: 'projectile', sx: ms.x, sy: ms.y - 40, tx: mtAll.x, ty: mtAll.y - 24, color: 0x7dd3fc, ttl: 0.24, maxTtl: 0.24 });
+                        } else if (allowVfx && ev.role === 'ranged') {
                             var arrowSx = ms.x, arrowSy = ms.y - 26;
                             var arrowTx = mtAll.x, arrowTy = mtAll.y - 24;
                             var arrowDir = iso.screenVecToDir8(arrowTx - arrowSx, arrowTy - arrowSy);
@@ -6167,7 +6184,7 @@
                         appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
                     } else if (ev.type === 'boss_summon_adds') {
                         var bsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(bsPos.x, bsPos.y - 84, '召喚黑騎士護衛！', '#fb923c', 16);
+                        this.spawnFloatingText(bsPos.x, bsPos.y - 84, '召喚' + (ev.addName || '黑騎士') + '！', '#fb923c', 16);
                         if (allowVfx) {
                             if (this.hasTex('fx_call_ally_0')) {
                                 this.spawnSpriteFx('fx_call_ally', 7, bsPos.x, bsPos.y - 18, { duration: 0.6, fps: 12, scale: 1.25 });
@@ -6187,10 +6204,10 @@
                                 }
                             }
                         }
-                        appendLog('' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【黑騎士】護衛包夾！', '#fb923c');
+                        appendLog('' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【' + (ev.addName || '黑騎士') + '】' + (ev.addName === '長老幻影' ? '，幻影存活時長老受到的傷害降低，先打幻影！' : '護衛包夾！'), '#fb923c');
                     } else if (ev.type === 'boss_cast_interrupted') {
                         var biPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(biPos.x, biPos.y - 82, '斷招成功！', '#fde047', 18);
+                        this.spawnFloatingText(biPos.x, biPos.y - 82, ev.staggerSec > 0 ? '斷招！破綻' : '斷招成功！', '#fde047', 18);
                         if (allowVfx) {
                             if (this.hasTex('fx_stun_0')) {
                                 this.spawnSpriteFx('fx_stun', 4, biPos.x, biPos.y - 52, { duration: 0.65, fps: 8, scale: 1.5 });
@@ -6201,7 +6218,7 @@
                             this.spawnDynamicLight(biPos.x, biPos.y - 16, 0xfacc15, 190, 0.55, { intensity: 0.64 });
                             if (this.cameras && this.cameras.main) this.cameras.main.shake(80, 0.0022);
                         }
-                        appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！', '#fde047');
+                        appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！' + (ev.staggerSec > 0 ? ' ' + ev.mobName + ' 露出破綻 ' + ev.staggerSec + 's，受到傷害提高！' : ''), '#fde047');
                     } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
                         var isHitEv = ev.type === 'boss_cast_hit';
                         var zList = (Array.isArray(ev.zones) && ev.zones.length > 0)
@@ -7113,11 +7130,14 @@
                             headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
-                            if (mHurtRatio > 0.72) vis.sprite.setTint(0xffffff);
+                            if (m.isPhantom) vis.sprite.setTint(mHurtRatio > 0.45 ? 0xe0f7ff : 0x9be7ff); // 長老幻影受擊時仍保持淡青
+                            else if (mHurtRatio > 0.72) vis.sprite.setTint(0xffffff);
                             else if (mHurtRatio > 0.45) vis.sprite.setTint(0xffd8d8);
+                            else if (m.staggerUntil > engine.state.simTimeSec) vis.sprite.setTint(0xfde68a); // 長老破綻
                             else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
                         }
+                        if (m.isPhantom && vis.sprite.setAlpha) vis.sprite.setAlpha(0.72);
                     }
 
                     vis.lastHeadOffset = headOffset;

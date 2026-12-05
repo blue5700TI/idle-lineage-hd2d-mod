@@ -551,13 +551,15 @@
      * - blackelder (`thunder_spire`): 龍之谷風暴遺跡高台（南側天然石橋＋入口高地）
      * - baphomet (`blood_forge`): 深淵血獄熔岩遺跡（西南石階＋雙橋＋中央八角祭壇孤島）
      * - dk (`undead_throne`): 古魯丁深層亡靈大殿（東南古墓拱門＋羅盤大廳＋東北骸骨王座）
+     * - elder：沿用黑長者雷霆高台底圖與碰撞，只把王的光環與中央光點改成金色
      */
     function createBossHallArena(bossId, seed) {
         var bId = bossId || 'blackelder';
         var bossMeta = {
             blackelder: { mobId: 'blackelder', name: '黑長者', title: '討伐殿堂：黑長者雷霆高台', shortTitle: '殿堂：黑長者' },
             baphomet: { mobId: 'baphomet', name: '巴風特', title: '討伐殿堂：巴風特血獄祭壇', shortTitle: '殿堂：巴風特' },
-            dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' }
+            dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' },
+            elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -801,6 +803,15 @@
                     { u: 24.5, v: 23.5, color: 0xfbbf24, radius: 115, intensity: 0.18, phase: 2.2 }
                 ]
             };
+        }
+
+        if (bId === 'elder' && atmosphere) {
+            atmosphere = Object.assign({}, atmosphere, {
+                bossAuraColor: 0xfacc15,
+                lightPoints: (atmosphere.lightPoints || []).map(function (lp) {
+                    return (lp.u === altarCenter.u && lp.v === altarCenter.v) ? Object.assign({}, lp, { color: 0xfacc15 }) : lp;
+                })
+            });
         }
 
         // 寫入戰術掩體柱碰撞與道具標記

@@ -137,7 +137,7 @@
 
     var simState = {
         subTab: 'ab', // 'ab' | 'calc'
-        targetKey: 'hall:blackelder', // 'hall:blackelder' | 'hall:baphomet' | 'hall:dk' | 'mob:<id>'
+        targetKey: 'hall:blackelder', // 'hall:blackelder' | 'hall:baphomet' | 'hall:dk' | 'hall:elder' | 'mob:<id>'
         difficulty: 'practice', // 'practice' | 'authentic' | 'heroic'
         customMobId: 'orc',
         eqA: {},
@@ -719,6 +719,7 @@
         var tk = simState.targetKey || 'hall:blackelder';
         if (tk === 'hall:baphomet') return '巴風特';
         if (tk === 'hall:dk') return '死亡騎士王';
+        if (tk === 'hall:elder') return '長老';
         return '黑長者';
     }
 
@@ -779,7 +780,8 @@
         var bossBtns = [
             { k: 'hall:blackelder', label: '⚡ 黑長者' },
             { k: 'hall:baphomet', label: '🐐 巴風特' },
-            { k: 'hall:dk', label: '💀 死亡騎士王' }
+            { k: 'hall:dk', label: '💀 死亡騎士王' },
+            { k: 'hall:elder', label: '🧙 長老' }
         ].map(function (b) {
             var act = simState.targetKey === b.k;
             return '<button data-sim-tgt="' + b.k + '" style="padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#713f12' : '#0f172a') + ';color:#fff">' + b.label + '</button>';

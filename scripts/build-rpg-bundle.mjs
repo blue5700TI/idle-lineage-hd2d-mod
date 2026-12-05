@@ -6,7 +6,7 @@
  *   2. rpg/rpg-extra-bundle.png + rpg/rpg-extra-bundle.json （背景擴充包：原廠天堂 8向烈焰死騎 fdk8、巴風特、思克巴、黑騎士、真夏納男騎士、骷髏召喚物、食人妖精）
  *   3. rpg/rpg-zone-ti2f-bundle.png + rpg/rpg-zone-ti2f-bundle.json （說話之島地監 2F 懶載入）
  *   4. rpg/rpg-companions-bundle.png + rpg/rpg-companions-bundle.json （同伴協戰懶載入）
- *   5. rpg/rpg-zone-boss-bundle.png + rpg/rpg-zone-boss-bundle.json （v1.7.0 BOSS 討伐殿堂懶載入：#183+#184 黑長者全 8 向、死騎/黑騎士 8 向倒地幀、落雷/雷霆風暴/熾焰地裂/龍捲風 FX）
+ *   5. rpg/rpg-zone-boss-bundle.png + rpg/rpg-zone-boss-bundle.json （v1.7.0 BOSS 討伐殿堂懶載入：#183+#184 黑長者全 8 向、#32 長老全 8 向（含 8 向倒地）、死騎/黑騎士 8 向倒地幀、落雷/雷霆風暴/熾焰地裂/龍捲風 FX）
  *   6. rpg/rpg-bundle-manifest.js （帶 sha1 ?v= 版本號與原廠天堂 8 向精靈動作規格常數）
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -954,6 +954,18 @@ const SPR_UNIT_SPECS = {
             { base: 24, tag: 'sk',   count: 5, walkMode: false }
         ],
         runtimeSpec: { prefix: 'blackelder8', idle: 3, walk: 4, atk: 6, sk: 5, skTag: 'sk', hurt: 0, death: 7, deathSharedDir: true, deathBundle: 'zoneBoss' }
+    },
+    '長老': {
+        prefix: 'elder8', sprId: 32, useMaxBot: false, bundle: 'zoneBoss',
+        role: 'mob',
+        acts: [
+            { base: 24, tag: 'idle', indices: [0, 2], walkMode: false },
+            { base: 0,  tag: 'walk', count: 4, walkMode: true },
+            { base: 32, tag: 'atk',  count: 4, walkMode: false },
+            { base: 8,  tag: 'sk',   count: 5, walkMode: false },
+            { base: 16, tag: 'death', indices: [0, 2, 4, 5], walkMode: false }
+        ],
+        runtimeSpec: { prefix: 'elder8', idle: 2, walk: 4, atk: 4, sk: 5, skTag: 'sk', hurt: 0, death: 4 }
     },
     '骷髏斧手': {
         prefix: 'skelaxe8', sprId: 1104, useMaxBot: false, bundle: 'zoneTi2f',

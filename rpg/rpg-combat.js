@@ -167,6 +167,15 @@
         return list;
     }
 
+    // 討伐殿堂第 4 王「長老」專屬機制常數
+    var ELDER_CHANNEL_RADIUS = 4.2;
+    var ELDER_CHANNEL_DMG_MULT = 1.6;
+    var ELDER_STAGGER_SEC = 3.0;
+    var ELDER_STAGGER_DMG_MULT = 1.3;
+    var ELDER_PHANTOM_SHIELD_MULT = 0.75;
+    var ELDER_PHANTOM_CAST_CD = 6.0;
+    var ELDER_PHANTOM_NAME = '長老幻影';
+
     function getInterruptSlotForClass(hotbarSkills) {
         if (!Array.isArray(hotbarSkills)) return null;
         for (var i = 0; i < hotbarSkills.length; i++) {
@@ -610,6 +619,9 @@
                 isSummonAdd: isSummonAdd,
                 noLoot: noLoot,
                 cdMult: bossStats ? (bossStats.cdMult || 1) : 1,
+                castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
+                isPhantom: !!sp.isPhantom,
+                staggerUntil: 0,
                 difficultyTag: bossStats ? bossStats.difficultyTag : 'normal',
                 hp: maxHp,
                 maxHp: maxHp,
@@ -868,6 +880,7 @@
                         sm.state = MOB_STATES.DEAD;
                         sm.hp = 0;
                         sm.castState = null;
+                        sm.respawnTimer = sm.respawnSec; // 不設的話 respawnTimer=0 會在下一幀原地復活
                     }
                 }
                 var report = hallTracker
@@ -882,6 +895,13 @@
         function damageMob(mob, dmg, meta) {
             if (!mob || mob.state === MOB_STATES.DEAD) return false;
             meta = meta || {};
+            if (dmg > 0) {
+                var dmgMod = 1;
+                // 長老：雷電能量被斷招後的「破綻」受傷 +30%；長老幻影存活時本體受傷 -25%
+                if (mob.staggerUntil > state.simTimeSec) dmgMod *= ELDER_STAGGER_DMG_MULT;
+                if (mob.role === 'boss' && mob.mobId === 'elder' && hasAlivePhantoms()) dmgMod *= ELDER_PHANTOM_SHIELD_MULT;
+                if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
+            }
             mob.hp = Math.max(0, mob.hp - dmg);
             mob.hurtFlash = 0.18;
 
@@ -1484,6 +1504,18 @@
             return best;
         }
 
+        function pickRandomPartyTarget(mob, maxDist) {
+            var pool = [];
+            if (!player.dead && !isInSafeZone(player.u, player.v) && dist2D(mob.u, mob.v, player.u, player.v) <= maxDist) pool.push(player);
+            for (var i = 0; i < state.companions.length; i++) {
+                var c = state.companions[i];
+                if (c.state === COMPANION_STATES.DOWNED || isInSafeZone(c.u, c.v)) continue;
+                if (dist2D(mob.u, mob.v, c.u, c.v) <= maxDist) pool.push(c);
+            }
+            if (!pool.length) return null;
+            return pool[Math.floor(rng() * pool.length)];
+        }
+
         function executePlayerBasicAttack(mob) {
             if (!mob || mob.state === MOB_STATES.DEAD || player.dead) return false;
             if (player.attackCd > 0) return false;
@@ -1778,7 +1810,12 @@
                         var bSkn = targetMob.castState.skn;
                         var bU = targetMob.castState.castU;
                         var bV = targetMob.castState.castV;
+                        var bChannel = !!targetMob.castState.channel;
                         targetMob.castState = null;
+                        if (bChannel) {
+                            // 長老「雷電能量」被斷 → 破綻：暈眩期間之後仍持續受傷 +30%
+                            targetMob.staggerUntil = state.simTimeSec + Math.max(stunDur, ELDER_STAGGER_SEC);
+                        }
                         emit({
                             type: 'boss_cast_interrupted',
                             sourceUid: 'player',
@@ -1790,7 +1827,8 @@
                             v: targetMob.v,
                             castU: bU,
                             castV: bV,
-                            stunSec: stunDur
+                            stunSec: stunDur,
+                            staggerSec: bChannel ? Math.max(stunDur, ELDER_STAGGER_SEC) : 0
                         });
                         return true;
                     }
@@ -1916,6 +1954,96 @@
             return best;
         }
 
+        function hasAlivePhantoms() {
+            for (var i = 0; i < state.mobs.length; i++) {
+                var pm = state.mobs[i];
+                if (pm && pm.isPhantom && pm.state !== MOB_STATES.DEAD) return true;
+            }
+            return false;
+        }
+
+        // 長老半血「長老議會」：召喚 2 名長老幻影（無掉落、遠距、每 6s 對隨機隊員放小落雷）
+        function spawnElderPhantoms(boss) {
+            if (!boss || boss.summonedAdds) return [];
+            boss.summonedAdds = true;
+            var offsets = [
+                { du: -1.8, dv: 1.0 },
+                { du: 1.8, dv: -1.0 }
+            ];
+            var diff = boss.difficultyTag || 'practice';
+            var addHp = diff === 'heroic' ? 700 : (diff === 'authentic' ? 400 : 120);
+            var addLv = diff === 'heroic' ? 24 : (diff === 'authentic' ? 21 : 18);
+            var addDmg = diff === 'heroic' ? [2, 14] : (diff === 'authentic' ? [2, 10] : [1, 6]);
+            var addDb = diff === 'heroic' ? 6 : (diff === 'authentic' ? 4 : 2);
+            var spawned = [];
+            for (var gi = 0; gi < offsets.length; gi++) {
+                var gx = boss.u + offsets[gi].du;
+                var gy = boss.v + offsets[gi].dv;
+                if (map && !canWalkPoint(gx, gy)) {
+                    gx = boss.u;
+                    gy = boss.v;
+                }
+                var addMob = createMobInstance({
+                    uid: 'add_ep_' + (state.mobs.length + 1) + '_' + gi,
+                    mobId: 'elder_phantom',
+                    name: ELDER_PHANTOM_NAME,
+                    role: 'ranged',
+                    isSummonAdd: true,
+                    isPhantom: true,
+                    noLoot: true,
+                    u: Math.floor(gx),
+                    v: Math.floor(gy),
+                    hpOverride: addHp,
+                    lvOverride: addLv,
+                    acOverride: diff === 'practice' ? 0 : -10,
+                    dmgOverride: addDmg,
+                    dbOverride: addDb,
+                    hitOverride: diff === 'practice' ? 6 : 14,
+                    respawnSec: 999999
+                }, state.mobs.length);
+                addMob.u = gx;
+                addMob.v = gy;
+                addMob.prevU = gx;
+                addMob.prevV = gy;
+                addMob.difficultyTag = boss.difficultyTag;
+                addMob.castDmgScale = (boss.castDmgScale || 1) * 0.5;
+                addMob.cdMult = boss.cdMult || 1;
+                addMob.castCd = 2.5 + gi * 1.5;
+                state.mobs.push(addMob);
+                spawned.push(addMob);
+            }
+            emit({
+                type: 'boss_summon_adds',
+                mobUid: boss.uid,
+                mobName: boss.name,
+                addName: ELDER_PHANTOM_NAME,
+                count: spawned.length,
+                addUids: spawned.map(function (a) { return a.uid; }),
+                u: boss.u,
+                v: boss.v
+            });
+            return spawned;
+        }
+
+        function startPhantomCast(mob, targetEnt) {
+            if (!mob || !targetEnt) return false;
+            var dur = 1.2;
+            var zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 1.5, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
+            mob.castCd = ELDER_PHANTOM_CAST_CD * (mob.cdMult || 1);
+            mob.castState = {
+                skn: '極道落雷', castU: targetEnt.u, castV: targetEnt.v, radius: 1.5,
+                fxKey: 'fx_lightning_strike', colorKind: 'lightning', vampHeal: false,
+                zones: zones, elapsed: 0, duration: dur, enraged: false, isAdd: true
+            };
+            if (iso && iso.gridVecToDir8) mob.dir8 = iso.gridVecToDir8(targetEnt.u - mob.u, targetEnt.v - mob.v);
+            emit({
+                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name, skn: '極道落雷',
+                u: mob.u, v: mob.v, castU: targetEnt.u, castV: targetEnt.v, radius: 1.5,
+                zones: zones, colorKind: 'lightning', duration: dur, enraged: false, isAdd: true
+            });
+            return true;
+        }
+
         function spawnBossAddGuards(boss) {
             if (!boss || boss.summonedAdds) return [];
             boss.summonedAdds = true;
@@ -2002,6 +2130,8 @@
             var zones = [];
             var colorKind = 'fire';
             var vampHeal = false;
+            var channel = false;
+            var castDmgMult = 1;
 
             if (mob.mobId === 'dk') {
                 if (enraged && !mob.summonedAdds) {
@@ -2022,6 +2152,26 @@
                     colorKind = 'fire';
                     mob.castCd = (enraged ? 4.2 : 5.8) * cdMult;
                     zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.0, fxKey: 'fx_flame_quake', colorKind: colorKind }];
+                }
+            } else if (mob.mobId === 'elder') {
+                colorKind = 'lightning';
+                if (enraged && !mob.summonedAdds) {
+                    spawnElderPhantoms(mob);
+                }
+                var elCycle = mob.castCycle % 3;
+                mob.castCycle += 1;
+                if (elCycle === 2) {
+                    skn = '雷電能量';
+                    dur = mob.difficultyTag === 'heroic' ? 2.0 : 2.4;
+                    channel = true;
+                    castDmgMult = ELDER_CHANNEL_DMG_MULT;
+                    mob.castCd = 5.6 * cdMult;
+                    zones = [{ u: mob.u, v: mob.v, radius: ELDER_CHANNEL_RADIUS, fxKey: 'fx_thunder_storm', colorKind: 'lightning' }];
+                } else {
+                    skn = '極道落雷';
+                    dur = 1.2;
+                    mob.castCd = (enraged ? 4.2 : 5.0) * cdMult;
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
                 }
             } else if (mob.mobId === 'blackelder') {
                 colorKind = 'lightning';
@@ -2078,6 +2228,8 @@
                 fxKey: mainZ.fxKey,
                 colorKind: colorKind,
                 vampHeal: vampHeal,
+                channel: channel,
+                dmgMult: castDmgMult,
                 zones: zones,
                 elapsed: 0,
                 duration: dur,
@@ -2097,6 +2249,7 @@
                 zones: zones,
                 colorKind: colorKind,
                 duration: dur,
+                channel: channel,
                 enraged: enraged
             });
             return true;
@@ -2131,6 +2284,7 @@
                         m.waveQueue = 0;
                         m.waveDelayTimer = 0;
                         m.stunUntil = 0;
+                        m.staggerUntil = 0;
                         m.stateTimer = 1.5;
                         emit({ type: 'mob_respawn', mobUid: m.uid, u: m.u, v: m.v });
                     }
@@ -2178,6 +2332,10 @@
                             ? rollRange(rng, 110, 195)
                             : rollRange(rng, 32, 58);
                         if (m.difficultyTag === 'heroic') baseCastRoll = Math.round(baseCastRoll * 1.25);
+                        baseCastRoll = Math.max(1, Math.round(baseCastRoll * (m.castDmgScale || 1) * (cs.dmgMult || 1)));
+                        if (cs.channel) {
+                            emit({ type: 'boss_channel_released', mobUid: m.uid, mobName: m.name, skn: cs.skn, u: m.u, v: m.v, radius: cs.radius });
+                        }
 
                         var hitZoneFor = function (eu, ev) {
                             for (var zi = 0; zi < zones.length; zi++) {
@@ -2257,6 +2415,16 @@
                 // 死亡騎士王半血即時召喚檢核 + 黑長者三波雷霆風暴追擊
                 if (m.role === 'boss' && m.mobId === 'dk' && !m.summonedAdds && m.hp <= m.maxHp * 0.5) {
                     spawnBossAddGuards(m);
+                }
+                if (m.role === 'boss' && m.mobId === 'elder' && !m.summonedAdds && m.hp <= m.maxHp * 0.5) {
+                    spawnElderPhantoms(m);
+                }
+                if (m.isPhantom && m.castCd <= 0 && (m.state === MOB_STATES.CHASE || m.state === MOB_STATES.ATTACK)) {
+                    var phTgt = pickRandomPartyTarget(m, 8.5);
+                    if (phTgt) {
+                        startPhantomCast(m, phTgt);
+                        continue;
+                    }
                 }
                 if (m.role === 'boss' && m.waveQueue > 0 && m.waveDelayTimer <= 0) {
                     var wTgt = pickMobTarget(m, m.leashRange);
@@ -2360,6 +2528,7 @@
                             type: 'mob_attack',
                             mobUid: m.uid,
                             role: m.role,
+                            isPhantom: !!m.isPhantom,
                             targetType: atkTgt.isCompanion ? 'companion' : 'player',
                             targetUid: atkTgt.isCompanion ? aEnt.uid : 'player',
                             u: m.u,
@@ -2676,6 +2845,7 @@
             advance: advance,
             drainEvents: drainEvents,
             settleMobKill: settleMobKill,
+            damageMob: damageMob,
             getSnapshot: getSnapshot,
             getInterpAlpha: function () { return Math.max(0, Math.min(1, state.accumMs / FIXED_DT_MS)); }
         };
@@ -2690,6 +2860,14 @@
         SKILL_DEFS: SKILL_DEFS,
         buildHotbarForClass: buildHotbarForClass,
         getInterruptSlotForClass: getInterruptSlotForClass,
+        ELDER_MECHANICS: {
+            channelRadius: ELDER_CHANNEL_RADIUS,
+            channelDmgMult: ELDER_CHANNEL_DMG_MULT,
+            staggerSec: ELDER_STAGGER_SEC,
+            staggerDmgMult: ELDER_STAGGER_DMG_MULT,
+            phantomShieldMult: ELDER_PHANTOM_SHIELD_MULT,
+            phantomName: ELDER_PHANTOM_NAME
+        },
         createRng: createRng,
         stretchedHitExpectedValue: stretchedHitExpectedValue,
         classicHealMagicBonus: classicHealMagicBonus,
