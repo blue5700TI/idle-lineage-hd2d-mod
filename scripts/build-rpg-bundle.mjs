@@ -6,7 +6,7 @@
  *   2. rpg/rpg-extra-bundle.png + rpg/rpg-extra-bundle.json （背景擴充包：原廠天堂 8向烈焰死騎 fdk8、巴風特、思克巴、黑騎士、真夏納男騎士、骷髏召喚物、食人妖精）
  *   3. rpg/rpg-zone-ti2f-bundle.png + rpg/rpg-zone-ti2f-bundle.json （說話之島地監 2F 懶載入）
  *   4. rpg/rpg-companions-bundle.png + rpg/rpg-companions-bundle.json （同伴協戰懶載入）
- *   5. rpg/rpg-zone-boss-bundle.png + rpg/rpg-zone-boss-bundle.json （v1.7.0 BOSS 討伐殿堂懶載入：#183+#184 黑長者全 8 向、#32 長老全 8 向（含 8 向倒地）、死騎/黑騎士 8 向倒地幀、落雷/雷霆風暴/熾焰地裂/龍捲風 FX）
+ *   5. rpg/rpg-zone-boss-bundle.png + rpg/rpg-zone-boss-bundle.json （v1.7.0 BOSS 討伐殿堂懶載入：#183+#184 黑長者全 8 向、#32 長老、#111 克特全 8 向（含 8 向倒地）、死騎/黑騎士 8 向倒地幀、落雷/雷霆風暴/熾焰地裂/龍捲風/審判落雷 FX）
  *   6. rpg/rpg-bundle-manifest.js （帶 sha1 ?v= 版本號與原廠天堂 8 向精靈動作規格常數）
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -967,6 +967,19 @@ const SPR_UNIT_SPECS = {
         ],
         runtimeSpec: { prefix: 'elder8', idle: 2, walk: 4, atk: 4, sk: 5, skTag: 'sk', hurt: 0, death: 4 }
     },
+    '克特': {
+        prefix: 'kurt8', sprId: 111, useMaxBot: false, bundle: 'zoneBoss',
+        role: 'mob',
+        acts: [
+            { base: 8,  tag: 'idle', indices: [0, 2], walkMode: false },
+            { base: 40, tag: 'walk', count: 4, walkMode: true },
+            { base: 32, tag: 'atk',  count: 4, walkMode: false },
+            { base: 0,  tag: 'sk',   count: 6, walkMode: false },
+            { base: 16, tag: 'hurt', count: 1, walkMode: false },
+            { base: 24, tag: 'death', indices: [0, 1, 2, 4], walkMode: false }
+        ],
+        runtimeSpec: { prefix: 'kurt8', idle: 2, walk: 4, atk: 4, sk: 6, skTag: 'sk', hurt: 1, death: 4 }
+    },
     '骷髏斧手': {
         prefix: 'skelaxe8', sprId: 1104, useMaxBot: false, bundle: 'zoneTi2f',
         role: 'mob',
@@ -1107,6 +1120,11 @@ add8DirAnimMob(companionsItems, '魔熊', { walk: 4, idle: 16, atk: 6, skill: 8,
     [0, 2, 4, 6, 8, 10, 12, 15].forEach((raw, idx) => {
         const f = loadPngFrameScaled(`assets/fx/龍捲風/758-0_${raw}.png`, 0.65);
         if (f) zoneBossItems.push(makeItem(`fx_tornado_${idx}`, f));
+    });
+    // 克特半血「審判落雷」
+    [0, 2, 3, 5, 6, 8, 9, 11].forEach((raw, idx) => {
+        const f = loadPngFrameScaled(`assets/fx/審判落雷/jl_${raw}.png`, 0.6);
+        if (f) zoneBossItems.push(makeItem(`fx_judgment_${idx}`, f));
     });
 }
 

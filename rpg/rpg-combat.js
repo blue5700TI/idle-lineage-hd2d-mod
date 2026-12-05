@@ -176,6 +176,20 @@
     var ELDER_PHANTOM_CAST_CD = 6.0;
     var ELDER_PHANTOM_NAME = '長老幻影';
 
+    // 討伐殿堂第 5 王「克特」專屬機制常數
+    var KURT_BASH_RANGE = 2.6;
+    var KURT_BASH_RADIUS = 1.6;
+    var KURT_BASH_STUN_SEC = 1.2;
+    var KURT_BASH_DMG_MULT = 0.6;
+    var KURT_STANCE_SEC = 3.0;
+    var KURT_STANCE_DMG_MULT = 0.25;
+    var KURT_STANCE_REFLECT = 0.25;
+    var KURT_JUDGMENT_RADIUS = 2.4;
+    var KURT_JUDGMENT_FOLLOW_SEC = 2.5;
+    var KURT_JUDGMENT_DUR = 3.0;
+    var KURT_JUDGMENT_DMG_MULT = 1.4;
+    var KURT_JUDGMENT_PARALYZE_SEC = 1.5;
+
     function getInterruptSlotForClass(hotbarSkills) {
         if (!Array.isArray(hotbarSkills)) return null;
         for (var i = 0; i < hotbarSkills.length; i++) {
@@ -492,7 +506,8 @@
             attackCd: 0,
             regenAccum: 0,
             skillCds: {},
-            buffs: {}
+            buffs: {},
+            stunUntil: 0 // 暈眩／麻痺（克特盾擊、審判落雷）：期間不能移動、普攻、放技能（藥水仍可用）
         };
 
         var hotbarSkills = buildHotbarForClass(player.cls, player.mastery);
@@ -622,6 +637,8 @@
                 castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
                 isPhantom: !!sp.isPhantom,
                 staggerUntil: 0,
+                guardUntil: 0,
+                judgmentToggle: false,
                 difficultyTag: bossStats ? bossStats.difficultyTag : 'normal',
                 hp: maxHp,
                 maxHp: maxHp,
@@ -900,7 +917,23 @@
                 // 長老：雷電能量被斷招後的「破綻」受傷 +30%；長老幻影存活時本體受傷 -25%
                 if (mob.staggerUntil > state.simTimeSec) dmgMod *= ELDER_STAGGER_DMG_MULT;
                 if (mob.role === 'boss' && mob.mobId === 'elder' && hasAlivePhantoms()) dmgMod *= ELDER_PHANTOM_SHIELD_MULT;
+                // 克特之盾・架勢：受傷 -75%，近戰命中反彈 25%（以減傷前的傷害計）
+                var stanceOn = mob.guardUntil > state.simTimeSec;
+                var rawForReflect = dmg;
+                if (stanceOn) dmgMod *= KURT_STANCE_DMG_MULT;
                 if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
+                if (stanceOn && meta.melee) {
+                    var reflectDmg = Math.max(1, Math.round(rawForReflect * KURT_STANCE_REFLECT));
+                    var srcUidR = meta.sourceUid || 'player';
+                    if (srcUidR === 'player') {
+                        damagePlayer(reflectDmg, mob);
+                    } else {
+                        for (var rci = 0; rci < state.companions.length; rci++) {
+                            if (state.companions[rci].uid === srcUidR) { damageCompanion(state.companions[rci], reflectDmg, mob); break; }
+                        }
+                    }
+                    emit({ type: 'boss_stance_reflect', mobUid: mob.uid, mobName: mob.name, sourceUid: srcUidR, dmg: reflectDmg, u: mob.u, v: mob.v });
+                }
             }
             mob.hp = Math.max(0, mob.hp - dmg);
             mob.hurtFlash = 0.18;
@@ -955,6 +988,7 @@
 
         function revivePlayer() {
             player.dead = false;
+            player.stunUntil = 0;
             player.hp = player.mhp;
             player.mp = player.mmp;
             recallToSafeZone('revive');
@@ -1263,6 +1297,7 @@
             if (res.hit) {
                 damageMob(tgt, res.dmg, {
                     sourceUid: comp.uid,
+                    melee: comp.attackKind === 'melee' || comp.kind === 'pet',
                     hit: true,
                     heavy: !!res.heavy,
                     crit: !!res.crit,
@@ -1358,6 +1393,10 @@
                     if (playerSafe || c.downedTimer <= 0) {
                         reviveCompanionInstance(c, playerSafe ? 'safe_zone' : 'timer');
                     }
+                    continue;
+                }
+                if (c.stunUntil > state.simTimeSec) {
+                    c.moving = false;
                     continue;
                 }
 
@@ -1542,7 +1581,7 @@
                 brave: !!res.brave
             });
             if (res.hit) {
-                damageMob(mob, res.dmg, res);
+                damageMob(mob, res.dmg, Object.assign({}, res, { melee: player.attackRange <= 2.6 }));
             } else {
                 emit({ type: 'damage_number', target: 'mob', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, hit: false, ele: 'miss' });
             }
@@ -1703,6 +1742,7 @@
                     return { ok: true, type: sk.type, autoCombat: state.autoCombat };
                 }
 
+                if (isPlayerStunned() && sk.type !== 'potion') return { ok: false, reason: 'stunned' };
                 var cdLeft = player.skillCds[sk.id] || 0;
                 if (cdLeft > 0) return { ok: false, reason: 'cooldown', cdLeft: +cdLeft.toFixed(2) };
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
@@ -1954,6 +1994,35 @@
             return best;
         }
 
+        function isPlayerStunned() {
+            return !player.dead && player.stunUntil > state.simTimeSec;
+        }
+
+        // 讓玩家或同伴暈眩／麻痺（取較長者，不疊加）
+        function stunPartyMember(ent, isPlayerEnt, sec, kind, mob) {
+            if (!ent || !(sec > 0)) return;
+            var until = state.simTimeSec + sec;
+            if ((ent.stunUntil || 0) >= until) return;
+            ent.stunUntil = until;
+            if (isPlayerEnt) {
+                state.pendingSkillSlot = null;
+                player.moving = false;
+            } else {
+                ent.moving = false;
+            }
+            emit({
+                type: 'party_stunned',
+                targetType: isPlayerEnt ? 'player' : 'companion',
+                compUid: isPlayerEnt ? null : ent.uid,
+                name: isPlayerEnt ? (player.name || '主角') : ent.name,
+                kind: kind || 'stun',
+                sec: sec,
+                mobName: mob ? mob.name : '',
+                u: ent.u,
+                v: ent.v
+            });
+        }
+
         function hasAlivePhantoms() {
             for (var i = 0; i < state.mobs.length; i++) {
                 var pm = state.mobs[i];
@@ -2132,6 +2201,10 @@
             var vampHeal = false;
             var channel = false;
             var castDmgMult = 1;
+            var stunOnHit = 0;
+            var stunKind = 'stun';
+            var followEnt = null;
+            var followLockAt = 0;
 
             if (mob.mobId === 'dk') {
                 if (enraged && !mob.summonedAdds) {
@@ -2152,6 +2225,46 @@
                     colorKind = 'fire';
                     mob.castCd = (enraged ? 4.2 : 5.8) * cdMult;
                     zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.0, fxKey: 'fx_flame_quake', colorKind: colorKind }];
+                }
+            } else if (mob.mobId === 'kurt') {
+                var kCycle = mob.castCycle % 3;
+                mob.castCycle += 1;
+                if (kCycle === 2) {
+                    // 克特之盾・架勢：不是蓄力技，直接舉盾 3 秒
+                    mob.guardUntil = state.simTimeSec + KURT_STANCE_SEC;
+                    mob.castCd = 5.0 * cdMult;
+                    emit({ type: 'boss_stance_start', mobUid: mob.uid, mobName: mob.name, duration: KURT_STANCE_SEC, u: mob.u, v: mob.v });
+                    return true;
+                }
+                var dToTgt = dist2D(mob.u, mob.v, targetEnt.u, targetEnt.v);
+                if (kCycle === 0 && dToTgt <= KURT_BASH_RANGE) {
+                    skn = '盾擊';
+                    dur = 0.8;
+                    colorKind = 'shield';
+                    stunOnHit = KURT_BASH_STUN_SEC;
+                    stunKind = 'stun';
+                    castDmgMult = KURT_BASH_DMG_MULT;
+                    mob.castCd = 4.5 * cdMult;
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: KURT_BASH_RADIUS, fxKey: 'fx_stun', colorKind: 'shield' }];
+                } else if (enraged && (mob.judgmentToggle = !mob.judgmentToggle)) {
+                    var jPick = pickRandomPartyTarget(mob, 11) || targetEnt;
+                    skn = '審判落雷';
+                    dur = KURT_JUDGMENT_DUR;
+                    colorKind = 'lightning';
+                    stunOnHit = KURT_JUDGMENT_PARALYZE_SEC;
+                    stunKind = 'paralyze';
+                    castDmgMult = KURT_JUDGMENT_DMG_MULT;
+                    followEnt = jPick;
+                    followLockAt = KURT_JUDGMENT_FOLLOW_SEC;
+                    mob.castCd = 4.0 * cdMult;
+                    zones = [{ u: jPick.u, v: jPick.v, radius: KURT_JUDGMENT_RADIUS, fxKey: 'fx_judgment', colorKind: 'lightning' }];
+                } else {
+                    var lPick = pickRandomPartyTarget(mob, 11) || targetEnt;
+                    skn = '極道落雷';
+                    dur = 1.2;
+                    colorKind = 'lightning';
+                    mob.castCd = (enraged ? 4.0 : 5.0) * cdMult;
+                    zones = [{ u: lPick.u, v: lPick.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
                 }
             } else if (mob.mobId === 'elder') {
                 colorKind = 'lightning';
@@ -2230,6 +2343,11 @@
                 vampHeal: vampHeal,
                 channel: channel,
                 dmgMult: castDmgMult,
+                stunOnHit: stunOnHit,
+                stunKind: stunKind,
+                followEnt: followEnt,
+                followLockAt: followLockAt,
+                targetedPlayer: targetEnt === player,
                 zones: zones,
                 elapsed: 0,
                 duration: dur,
@@ -2250,6 +2368,8 @@
                 colorKind: colorKind,
                 duration: dur,
                 channel: channel,
+                followUid: followEnt ? (followEnt === player ? 'player' : followEnt.uid) : null,
+                followName: followEnt ? (followEnt === player ? (player.name || '主角') : followEnt.name) : null,
                 enraged: enraged
             });
             return true;
@@ -2285,6 +2405,7 @@
                         m.waveDelayTimer = 0;
                         m.stunUntil = 0;
                         m.staggerUntil = 0;
+                        m.guardUntil = 0;
                         m.stateTimer = 1.5;
                         emit({ type: 'mob_respawn', mobUid: m.uid, u: m.u, v: m.v });
                     }
@@ -2322,6 +2443,17 @@
                         continue;
                     }
                     m.castState.elapsed += dtSec;
+                    var fcs = m.castState;
+                    if (fcs.followEnt && fcs.elapsed < fcs.followLockAt && fcs.zones && fcs.zones[0]) {
+                        // 審判落雷：紅圈跟著被點名者跑，最後 0.5 秒定住
+                        var fe = fcs.followEnt;
+                        if (fe === player ? !player.dead : fe.state !== COMPANION_STATES.DOWNED) {
+                            fcs.zones[0].u = fe.u;
+                            fcs.zones[0].v = fe.v;
+                            fcs.castU = fe.u;
+                            fcs.castV = fe.v;
+                        }
+                    }
                     if (m.castState.elapsed >= m.castState.duration) {
                         var cs = m.castState;
                         m.castState = null;
@@ -2367,7 +2499,9 @@
                                 enraged: !!cs.enraged
                             });
                             damagePlayer(castDmg, m);
+                            if (cs.stunOnHit > 0) stunPartyMember(player, true, cs.stunOnHit, cs.stunKind, m);
                         }
+                        var castVictims = playerZone ? 1 : 0;
 
                         var dodgedUids = (!playerSafe && !playerZone && dist2D(player.u, player.v, m.u, m.v) <= 13.5) ? ['player'] : [];
                         // 紅圈同時波及圈內非陣亡同伴（依規格承受 0.55x 減傷防全滅）
@@ -2380,6 +2514,8 @@
                                 var compCastDmg = Math.max(6, Math.floor(baseCastRoll * compMrMit * 0.55));
                                 totalVampDrain += compCastDmg;
                                 damageCompanion(comp, compCastDmg, m);
+                                castVictims += 1;
+                                if (cs.stunOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
                             } else if (dist2D(comp.u, comp.v, m.u, m.v) <= 13.5) {
                                 dodgedUids.push(comp.uid);
                             }
@@ -2395,6 +2531,7 @@
                                 colorKind: cs.colorKind,
                                 zones: zones,
                                 dodgedUids: dodgedUids,
+                                targetedPlayer: !!cs.targetedPlayer,
                                 u: m.u,
                                 v: m.v,
                                 castU: cs.castU,
@@ -2402,6 +2539,10 @@
                                 radius: cs.radius,
                                 enraged: !!cs.enraged
                             });
+                        }
+
+                        if (cs.skn === '審判落雷') {
+                            emit({ type: 'boss_judgment_strike', mobUid: m.uid, mobName: m.name, victims: castVictims, u: cs.castU, v: cs.castV, radius: cs.radius });
                         }
 
                         if (cs.vampHeal && totalVampDrain > 0 && m.state !== MOB_STATES.DEAD) {
@@ -2664,7 +2805,9 @@
 
             // 鍵盤／滑鼠長按手動連續移動（2:1 螢幕等速 + 貼牆滑動，僅在真實位移時才播放走路步態）
             var isManualMoving = false;
-            if (!player.dead && state.manualMoveVec) {
+            var pStunned = isPlayerStunned();
+            if (pStunned) player.moving = false;
+            if (!player.dead && !pStunned && state.manualMoveVec) {
                 var mdx = state.manualMoveVec.dx;
                 var mdy = state.manualMoveVec.dy;
                 var lenS = Math.hypot(mdx, mdy);
@@ -2691,7 +2834,7 @@
 
             // 玩家路徑移動 / 智慧施法 / 追擊鎖定目標
             var tgt = findMob(state.targetMobUid);
-            if (!isManualMoving) {
+            if (!isManualMoving && !pStunned) {
                 // 若有待施放的智慧技能，進入射程立即施放
                 if (!player.dead && state.pendingSkillSlot && tgt && tgt.state !== MOB_STATES.DEAD) {
                     var pendSk = hotbarSkills.find(function (s) { return s.slot === state.pendingSkillSlot; });
@@ -2867,6 +3010,18 @@
             staggerDmgMult: ELDER_STAGGER_DMG_MULT,
             phantomShieldMult: ELDER_PHANTOM_SHIELD_MULT,
             phantomName: ELDER_PHANTOM_NAME
+        },
+        KURT_MECHANICS: {
+            bashRange: KURT_BASH_RANGE,
+            bashRadius: KURT_BASH_RADIUS,
+            bashStunSec: KURT_BASH_STUN_SEC,
+            stanceSec: KURT_STANCE_SEC,
+            stanceDmgMult: KURT_STANCE_DMG_MULT,
+            stanceReflect: KURT_STANCE_REFLECT,
+            judgmentRadius: KURT_JUDGMENT_RADIUS,
+            judgmentFollowSec: KURT_JUDGMENT_FOLLOW_SEC,
+            judgmentDur: KURT_JUDGMENT_DUR,
+            judgmentParalyzeSec: KURT_JUDGMENT_PARALYZE_SEC
         },
         createRng: createRng,
         stretchedHitExpectedValue: stretchedHitExpectedValue,

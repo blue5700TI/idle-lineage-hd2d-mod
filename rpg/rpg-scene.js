@@ -545,7 +545,8 @@
         '思克巴': { prefix: 'succ8', idle: 2, walk: 4, atk: 5, sk: 5, skTag: 'sk', hurt: 1, death: 0 },
         '黑騎士': { prefix: 'darkk8', idle: 2, walk: 4, atk: 5, sk: 4, skTag: 'sk', hurt: 1, death: 5, deathBundle: 'zoneBoss' },
         '黑長者': { prefix: 'blackelder8', idle: 3, walk: 4, atk: 6, sk: 5, skTag: 'sk', hurt: 0, death: 7, deathSharedDir: true, deathBundle: 'zoneBoss' },
-        '長老': { prefix: 'elder8', idle: 2, walk: 4, atk: 4, sk: 5, skTag: 'sk', hurt: 0, death: 4, bundle: 'zoneBoss' }
+        '長老': { prefix: 'elder8', idle: 2, walk: 4, atk: 4, sk: 5, skTag: 'sk', hurt: 0, death: 4, bundle: 'zoneBoss' },
+        '克特': { prefix: 'kurt8', idle: 2, walk: 4, atk: 4, sk: 6, skTag: 'sk', hurt: 1, death: 4, bundle: 'zoneBoss' }
     };
     if (BUNDLES && BUNDLES.sprUnits) {
         Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
@@ -569,7 +570,8 @@
     };
     var ZONE_BOSS_OWNED = {
         '黑長者': true,
-        '長老': true
+        '長老': true,
+        '克特': true
     };
     if (BUNDLES && BUNDLES.sprUnits) {
         Object.keys(BUNDLES.sprUnits).forEach(function (uName) {
@@ -1716,6 +1718,8 @@
                     showToast('技能冷卻中（' + r.cdLeft + 's）', '#fde047');
                 } else if (r.reason === 'no_potions') {
                     showToast('紅色藥水已用完', '#f87171');
+                } else if (r.reason === 'stunned') {
+                    showToast('暈眩中，只能喝藥水', '#a5b4fc');
                 }
             }
             syncHud();
@@ -2743,11 +2747,17 @@
                 + '</div>';
 
             var mech = report.mechanics;
-            var mechHtml = (report.bossId === 'elder' && mech)
-                ? '<div id="rpg-rep-mech" style="background:#0b1220;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;font-size:12px;color:#fde68a">'
-                + '雷電能量 斷招 <strong>' + (mech.channelInterrupts || 0) + '</strong>／蓄滿 <strong>' + (mech.channelReleased || 0) + '</strong>'
-                + ' ｜ 幻影擊破 <strong>' + (mech.addsKilled || 0) + '/' + (mech.addsSummoned || 0) + '</strong>'
-                + '</div>'
+            var mechInner = '';
+            if (mech && report.bossId === 'elder') {
+                mechInner = '雷電能量 斷招 <strong>' + (mech.channelInterrupts || 0) + '</strong>／蓄滿 <strong>' + (mech.channelReleased || 0) + '</strong>'
+                    + ' ｜ 幻影擊破 <strong>' + (mech.addsKilled || 0) + '/' + (mech.addsSummoned || 0) + '</strong>';
+            } else if (mech && report.bossId === 'kurt') {
+                mechInner = '盾擊 命中 <strong>' + (mech.shieldBashHits || 0) + '</strong>／閃開 <strong>' + (mech.shieldBashDodged || 0) + '</strong>'
+                    + ' ｜ 架勢反彈 <strong>' + (mech.stanceReflectDmg || 0).toLocaleString() + '</strong>'
+                    + ' ｜ 審判落雷 波及 <strong>' + (mech.judgmentVictims || 0) + '</strong> 人次';
+            }
+            var mechHtml = mechInner
+                ? '<div id="rpg-rep-mech" style="background:#0b1220;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;font-size:12px;color:#fde68a">' + mechInner + '</div>'
                 : '';
             battleReportBodyEl.innerHTML = mvpHtml
                 + mechHtml
@@ -3308,7 +3318,7 @@
                     }
                 }
                 var defaults = (targetMap && targetMap.isBossHall)
-                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ['巴風特'])))
+                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ((targetMap.bossId === 'kurt') ? ['克特'] : ['巴風特']))))
                     : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
                         ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
                         : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
@@ -6181,7 +6191,26 @@
                     } else if (ev.type === 'boss_cast_start') {
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
-                        appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
+                        if (ev.skn === '審判落雷' && ev.followName) {
+                            appendLog(ev.mobName + ' 用【審判落雷】點名 ' + ev.followName + '！紅圈會跟著他，快離開隊友！', '#fca5a5');
+                        } else if (ev.skn === '盾擊') {
+                            appendLog(ev.mobName + ' 舉盾衝撞【盾擊】！往後退閃開，被打中會暈眩！', '#e2e8f0');
+                        } else {
+                            appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
+                        }
+                    } else if (ev.type === 'boss_stance_start') {
+                        var stPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(stPos.x, stPos.y - 84, '架勢！', '#e2e8f0', 17);
+                        if (allowVfx) this.activeVfx.push({ kind: 'shock_ring', x: stPos.x, y: stPos.y, radiusPx: 70, color: 0xe2e8f0, ttl: 0.5, maxTtl: 0.5 });
+                        appendLog(ev.mobName + ' 舉盾架勢 ' + ev.duration + ' 秒：近戰會被反彈，先停手或改用法術！', '#e2e8f0');
+                    } else if (ev.type === 'party_stunned') {
+                        var psW = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var psLbl = ev.kind === 'paralyze' ? '麻痺！' : '暈眩！';
+                        this.spawnFloatingText(psW.x, psW.y - 70, psLbl, '#a5b4fc', 16);
+                        if (allowVfx && this.hasTex('fx_stun_0')) {
+                            this.spawnSpriteFx('fx_stun', 4, psW.x, psW.y - 52, { duration: Math.min(1.2, ev.sec), fps: 8, scale: 1.2 });
+                        }
+                        if (ev.targetType === 'player') appendLog('你' + (ev.kind === 'paralyze' ? '被麻痺' : '被暈眩') + ' ' + ev.sec + ' 秒，暫時無法行動（藥水仍可使用）', '#a5b4fc');
                     } else if (ev.type === 'boss_summon_adds') {
                         var bsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(bsPos.x, bsPos.y - 84, '召喚' + (ev.addName || '黑騎士') + '！', '#fb923c', 16);
@@ -6232,7 +6261,9 @@
                             for (var zfi = 0; zfi < zList.length; zfi++) {
                                 var zp = iso.gridToWorld(zList[zfi].u, zList[zfi].v, originX, originY);
                                 var fxKeyZ = zList[zfi].fxKey || ev.fxKey || (ev.enraged ? 'fx_quake_burst' : 'fx_earthquake');
-                                var fxMeta = fxKeyZ === 'fx_lightning_strike' ? { cnt: 6, scale: 1.15, dur: 0.55 }
+                                var fxMeta = fxKeyZ === 'fx_judgment' ? { cnt: 8, scale: 1.25, dur: 0.66 }
+                                    : fxKeyZ === 'fx_stun' ? { cnt: 4, scale: 1.4, dur: 0.5 }
+                                    : fxKeyZ === 'fx_lightning_strike' ? { cnt: 6, scale: 1.15, dur: 0.55 }
                                     : (fxKeyZ === 'fx_thunder_storm' ? { cnt: 7, scale: 1.2, dur: 0.62 }
                                         : (fxKeyZ === 'fx_flame_quake' ? { cnt: 8, scale: 1.45, dur: 0.62 }
                                             : (fxKeyZ === 'fx_tornado' ? { cnt: 8, scale: 1.15, dur: 0.65 }
@@ -6823,6 +6854,7 @@
                 }
 
                 this.playerSprite.setPosition(pos.x + lungeX + pRecoilX, pos.y + bobY + pRecoilY).setDepth(depth).setAlpha(p.dead ? 0.35 : 1);
+                if (!p.dead && p.stunUntil > engine.state.simTimeSec && this.playerSprite.setTint) this.playerSprite.setTint(0xa5b4fc); // 暈眩／麻痺
                 if (this.playerWeaponSprite) {
                     if (weaponTexKey && this.hasTex(weaponTexKey)) {
                         this.setSpriteTex(this.playerWeaponSprite, weaponTexKey);
@@ -7134,6 +7166,7 @@
                             else if (mHurtRatio > 0.72) vis.sprite.setTint(0xffffff);
                             else if (mHurtRatio > 0.45) vis.sprite.setTint(0xffd8d8);
                             else if (m.staggerUntil > engine.state.simTimeSec) vis.sprite.setTint(0xfde68a); // 長老破綻
+                            else if (m.guardUntil > engine.state.simTimeSec) vis.sprite.setTint(0xbfdbfe); // 克特架勢
                             else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
                         }
@@ -7363,8 +7396,8 @@
                         var cKind = zd.colorKind || cs.colorKind;
                         var pulse = 0.6 + 0.4 * Math.sin(nowMs * 0.012 + zdi);
                         var isDkFire = (bm.mobId === 'dk' && cKind === 'fire');
-                        var fillCol = cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (isDkFire ? 0xf97316 : 0xdc2626));
-                        var innerStrokeCol = cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (isDkFire ? 0xfdba74 : 0xfca5a5));
+                        var fillCol = cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626)));
+                        var innerStrokeCol = cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5)));
                         var runeCol = cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a);
 
                         // 1. 全範圍淡紅警戒底＋隨蓄力擴張的各王主題色內圈

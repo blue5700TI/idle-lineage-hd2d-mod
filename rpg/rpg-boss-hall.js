@@ -113,10 +113,34 @@
                 lv: 20, hp: 700, ac: -10, mr: 25, dr: 1, exp: 520,
                 goldMin: 120, goldMax: 360, atkSpd: 2.0, dmg: [2, 12], db: 4, hit: 10
             })
+        }),
+        // 第 5 王：克特（DB.mobs.kurt 本身就是王，原版真身照 DB 不放大）
+        kurt: Object.freeze({
+            id: 'kurt',
+            mobId: 'kurt',
+            name: '克特',
+            displayName: '風洞之主 克特',
+            icon: '',
+            arenaTitle: '討伐殿堂：克特王座大廳',
+            shortTitle: '殿堂：克特',
+            cooldownSec: 1050,
+            ticketGold: 20000,
+            summary: '盾擊暈眩 ／ 架勢反彈要停手 ／ 半血審判落雷要散開',
+            recommendedTiers: Object.freeze({ practice: 'lv35', authentic: 'lv55', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '克特', lv: 65, s: 'S', hard: true,
+                hp: 4500, ac: -67, mr: 65, exp: 5185,
+                goldMin: 426, goldMax: 2155, atkSpd: 1.0,
+                dmg: [3, 75], db: 23, hit: 74
+            }),
+            practiceStats: Object.freeze({
+                lv: 29, hp: 1150, ac: -20, mr: 35, dr: 3, exp: 950,
+                goldMin: 250, goldMax: 700, atkSpd: 1.3, dmg: [3, 16], db: 8, hit: 16
+            })
         })
     });
 
-    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder']);
+    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt']);
 
     var DIFFICULTY_TIERS = Object.freeze({
         practice: Object.freeze({
@@ -453,7 +477,11 @@
         var engagedAtSec = null;
         var finalized = false;
         // 王專屬機制統計（長老：雷電能量斷招／蓄滿、幻影擊破；其他王的召喚護衛也一併計入）
-        var mech = { channels: 0, channelInterrupts: 0, channelReleased: 0, addsSummoned: 0, addsKilled: 0 };
+        var mech = {
+            channels: 0, channelInterrupts: 0, channelReleased: 0, addsSummoned: 0, addsKilled: 0,
+            // 克特：盾擊命中／閃開、架勢反彈總量、審判落雷波及人次
+            shieldBashHits: 0, shieldBashDodged: 0, stanceReflectDmg: 0, judgmentVictims: 0
+        };
         var addUidSet = {};
         var battleId = String(opts.battleId || (bossSpec.id + '_' + Date.now().toString(36) + '_' + (++battleSeq)));
 
@@ -539,6 +567,7 @@
                 ensureMember(ev.sourceUid || 'player').interrupts += 1;
             } else if (ev.type === 'boss_cast_dodged') {
                 markEngaged(t);
+                if (ev.skn === '盾擊' && ev.targetedPlayer && Array.isArray(ev.dodgedUids) && ev.dodgedUids.indexOf('player') >= 0) mech.shieldBashDodged += 1;
                 if (Array.isArray(ev.dodgedUids) && ev.dodgedUids.length > 0) {
                     for (var i = 0; i < ev.dodgedUids.length; i++) {
                         ensureMember(ev.dodgedUids[i]).dodges += 1;
@@ -565,6 +594,12 @@
                 }
             } else if (ev.type === 'boss_channel_released') {
                 mech.channelReleased += 1;
+            } else if (ev.type === 'boss_cast_hit' && ev.skn === '盾擊') {
+                mech.shieldBashHits += 1;
+            } else if (ev.type === 'boss_stance_reflect' && ev.dmg > 0) {
+                mech.stanceReflectDmg += Math.floor(ev.dmg);
+            } else if (ev.type === 'boss_judgment_strike') {
+                mech.judgmentVictims += Math.max(0, Number(ev.victims) || 0);
             } else if (ev.type === 'mob_killed') {
                 if (ev.mobUid && addUidSet[ev.mobUid] === true) {
                     addUidSet[ev.mobUid] = 'dead';

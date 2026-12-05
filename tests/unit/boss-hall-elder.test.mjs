@@ -41,7 +41,7 @@ function runUntil(engine, pred, maxSteps) {
 }
 
 test('Elder is the 4th Boss Hall boss: catalog, 3 tiers (authentic HP x8 of DB), cheapest ticket & per-boss sandbox tier', () => {
-    assert.deepEqual(BOSS_HALL.BOSS_ORDER, ['blackelder', 'baphomet', 'dk', 'elder']);
+    assert.deepEqual(BOSS_HALL.BOSS_ORDER.slice(0, 4), ['blackelder', 'baphomet', 'dk', 'elder']);
     const spec = BOSS_HALL.getBossSpec('elder');
     assert.equal(spec.mobId, 'elder');
     assert.equal(BOSS_HALL.getBossSpec('長老').id, 'elder');

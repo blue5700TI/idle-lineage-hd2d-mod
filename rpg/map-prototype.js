@@ -552,6 +552,7 @@
      * - baphomet (`blood_forge`): 深淵血獄熔岩遺跡（西南石階＋雙橋＋中央八角祭壇孤島）
      * - dk (`undead_throne`): 古魯丁深層亡靈大殿（東南古墓拱門＋羅盤大廳＋東北骸骨王座）
      * - elder：沿用黑長者雷霆高台底圖與碰撞，只把王的光環與中央光點改成金色
+     * - kurt：沿用死亡騎士王座大廳底圖與碰撞，王的光環改銀白
      */
     function createBossHallArena(bossId, seed) {
         var bId = bossId || 'blackelder';
@@ -559,7 +560,8 @@
             blackelder: { mobId: 'blackelder', name: '黑長者', title: '討伐殿堂：黑長者雷霆高台', shortTitle: '殿堂：黑長者' },
             baphomet: { mobId: 'baphomet', name: '巴風特', title: '討伐殿堂：巴風特血獄祭壇', shortTitle: '殿堂：巴風特' },
             dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' },
-            elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' }
+            elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' },
+            kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：克特王座大廳', shortTitle: '殿堂：克特' }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -668,7 +670,7 @@
                     { u: 14.5, v: 12.0, color: 0xef4444, radius: 170, intensity: 0.18, phase: 4.5 }
                 ]
             };
-        } else if (bId === 'dk') {
+        } else if (bId === 'dk' || bId === 'kurt') {
             arenaTheme = 'undead_throne';
             backdrop = {
                 key: 'arena_bg_dk',
@@ -805,6 +807,9 @@
             };
         }
 
+        if (bId === 'kurt' && atmosphere) {
+            atmosphere = Object.assign({}, atmosphere, { bossAuraColor: 0xe2e8f0 });
+        }
         if (bId === 'elder' && atmosphere) {
             atmosphere = Object.assign({}, atmosphere, {
                 bossAuraColor: 0xfacc15,
