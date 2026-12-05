@@ -1,5 +1,9 @@
 # 放置天堂（HD-2D 斜角 RPG 雙模式版）— 工作區規則
 
+## 0. 交接（與 Claude Code 共用同一份 repo）
+- **開工先讀根目錄 `HANDOFF.md`；收工前更新它（做到哪、使用者的決定、下一步），跟該次改動一起 commit。** 使用者會在 Gemini 與 Claude Code 之間換手，對話不互通，只有 repo 檔案互通。
+- **`git push` 一定要使用者親口同意才能執行**；`.claude/hooks/` 的 push 守門與核心檔保護只在 Claude Code 生效，在這裡要自己守。
+
 ## 1. 環境與工具禁令
 - **原生 Windows Git 路徑與禁令（嚴禁 `wsl git`）**：本工作區位於 Windows `C:\lineage-hd2d` 且含數萬個小型素材檔，任何 `wsl git ...`（如 `wsl git status`、`wsl git diff`）跨 `/mnt/c` 掃描皆會嚴重卡死；若終端 `PATH` 未載入 `git`，須直接呼叫原生執行檔 `& 'C:\Program Files\Git\cmd\git.exe'` 做本地檢視或提交（暫存後必先確認排除 `js/`、`css/`、`.scratch/` 與真實存檔，且嚴禁未經要求執行 `git push`）。靜態檢查、雜湊簽章與測試一律使用原生 Windows `node` 指令執行。
 - **本機執行環境限制**：本機已安裝 `Python 3.15`（一律以 `py` 執行；`python`/`python3` 指令會被導向 Windows 應用程式執行別名空殼而報錯），未安裝 `Blender`；專案既有的離線精靈處理、軟光柵渲染與圖集打包仍維持原生 `node` 搭配內建 `zlib`（若需將 `.jpg` 無損轉 `.png` 供 Node 解碼，於沙盒內使用 PowerShell `System.Drawing.Bitmap`）。
@@ -41,4 +45,4 @@
 - **本機測試伺服器與防網路驅動衝突規範**：凡供使用者本機外部瀏覽器直連之開發伺服器（如 `http://127.0.0.1:8766`），於 Windows 一律須以 **`BypassSandbox: true`** 於沙盒外啟動（嚴禁在沙盒內開埠供外部瀏覽器連線，避免跨沙盒連線重置撞擊系統多層防毒／廣告過濾驅動引發核心異常）；靜態伺服器須支援 `Accept-Ranges: bytes`（`206 Partial Content`）、`Content-Length`、`?v=` `immutable` 快取（`index.html`、`sw.js`、`version.json` 維持 `no-cache`），且串流回傳**必備** `res.on('close', () => stream.destroy())` 與 `stream.on('error')` 清理；`fetch()` 預熱靜態資源後必須完整消費 response body（如 `r.arrayBuffer()`）。
 - **必跑檢查與簽章指令**：修改 `rpg/`、`mod/`、`afk-*.js`、`sw.js` 後，交付前必須依序執行並全數通過：
   1. `node scripts/stamp-code-versions.mjs` 與 `node scripts/stamp-sw-version.mjs`
-  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 17 支單元測試現行基準 **126/126**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
+  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 19 支單元測試現行基準 **142/142**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
