@@ -84,7 +84,8 @@ try {
   if (existsSync(resolve(ROOT, 'index.html'))) parts.push(norm(resolve(ROOT, 'index.html')));
   if (existsSync(resolve(ROOT, 'manifest.webmanifest'))) parts.push(norm(resolve(ROOT, 'manifest.webmanifest')));
   for (const f of readdirSync(ROOT).filter((n) => /^afk-.*\.js$/.test(n)).sort()) parts.push(norm(resolve(ROOT, f)));
-  for (const dir of ['js', 'css']) {
+  // [private-mod] 與 scripts/stamp-sw-version.mjs 一致：擴充層 mod/、rpg/ 也納入雜湊
+  for (const dir of ['js', 'css', 'mod', 'rpg']) {
     const d = resolve(ROOT, dir);
     if (existsSync(d)) for (const f of readdirSync(d).filter((n) => /\.(js|css)$/.test(n)).sort()) parts.push(norm(resolve(d, f)));
   }
