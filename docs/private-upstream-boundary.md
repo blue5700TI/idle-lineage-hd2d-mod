@@ -5,7 +5,7 @@
 ```text
 原作者上游 shines871/idle-lineage-class (v3.9)
    └── 加掛版上游 pp771007/idle-lineage-class (origin/main)
-          └── 私人魔改分支 private-mod (mod/、rpg/ 與 5 支共名強化檔)
+          └── 私人魔改分支 private-mod (mod/、rpg/ 與 7 支共名強化檔)
 ```
 
 ---
@@ -25,9 +25,9 @@
 
 ---
 
-## 二、與加掛版上游（`origin/main`）共名之 5 支檔案差異清單
+## 二、與加掛版上游（`origin/main`）共名之 7 支檔案差異清單
 
-同步上游時，若下列 5 支檔案被 `origin/main` 覆寫或產生合併衝突，必須逐一檢查並保留對應的私有增強片段：
+同步上游時，若下列 7 支檔案被 `origin/main` 覆寫或產生合併衝突，必須逐一檢查並保留對應的私有增強片段：
 
 | 檔案 | 私有差異與錨點 | 遺失後果 |
 |---|---|---|
@@ -36,13 +36,15 @@
 | [sw.js](file:///c:/lineage-hd2d/sw.js) | 單例 `openNamedCache`、`_hasLegacyBuckets` 旗標、每 250 筆讓出迴圈之 `reconcileImages`、`reconcileCode` 與 `fetch` 納管 `rpg-(?:boot\|extra\|companions\|zone-[a-z0-9-]+)-bundle`、`/rpg/arenas/`、`/rpg/hd/` 與 `vendor/phaser.min.js` | RPG 大型圖集與高清貼圖無法進 `CODE_CACHE`，甚至於對帳時遭誤刪 |
 | [scripts/stamp-code-versions.mjs](file:///c:/lineage-hd2d/scripts/stamp-code-versions.mjs) | regex 納入 `mod/` 與 `rpg/`（補齊 `?v=0` 並改寫為內容 SHA-1 前 10 碼） | 修改 `mod/` 或 `rpg/` 後瀏覽器沿用舊版快取導致新舊混搭 |
 | [scripts/stamp-sw-version.mjs](file:///c:/lineage-hd2d/scripts/stamp-sw-version.mjs) | 雜湊來源納入 `mod/` 與 `rpg/` 目錄下的 `.js`/`.css`，並支援 `--check` 唯讀一致性驗證 | 修改 `mod/` 或 `rpg/` 後 `CODE_VERSION` 未連動更新，PWA 無法偵測改版 |
+| [scripts/smoke-hooks.mjs](file:///c:/lineage-hd2d/scripts/smoke-hooks.mjs) | `skipUiPreset()`：每輪開頁前 `addInitScript` 寫入 `mod_classic_ui_preset_v1=1` | `mod/mod-ui-preset.js` 預設關掉 statlist/eqlist → 兩支不 hook，冒煙測試誤報失敗、擋住 push |
+| [.claude/hooks/prepush-guard.mjs](file:///c:/lineage-hd2d/.claude/hooks/prepush-guard.mjs) | 第 3 項 `CODE_VERSION` 雜湊目錄為 `['js', 'css', 'mod', 'rpg']`（與 `stamp-sw-version.mjs` 同算法） | 兩邊算出的版本永遠對不上，stamp 後仍判「CODE_VERSION 過時」，push 一律被擋 |
 
 ---
 
 ## 三、同步上游後的合併還原與守門流程
 
-1. 依 `docs/sync-upstream.md` 完成上游核心鏡像與 `node scripts/sync-upstream.mjs`（若不希望遠端 CI 覆蓋共名檔，同步前先比對 `git diff main -- afk-loadslots.js afk-pwa.js sw.js scripts/stamp-code-versions.mjs scripts/stamp-sw-version.mjs`）。
-2. 若上述 5 支共名檔遭上游改動，透過 `git checkout -p` 或手動三方合併保留各自私有錨點（`BAR_DATA_URI`、`MOD_RPG.getKeepUrls`、`rpg-*-bundle` / `/rpg/arenas/` / `/rpg/hd/`、`mod|rpg` 雜湊規則）。
+1. 依 `docs/sync-upstream.md` 完成上游核心鏡像與 `node scripts/sync-upstream.mjs`（若不希望遠端 CI 覆蓋共名檔，同步前先比對 `git diff main -- afk-loadslots.js afk-pwa.js sw.js scripts/stamp-code-versions.mjs scripts/stamp-sw-version.mjs scripts/smoke-hooks.mjs .claude/hooks/prepush-guard.mjs`）。
+2. 若上述 7 支共名檔遭上游改動，透過 `git checkout -p` 或手動三方合併保留各自私有錨點（`BAR_DATA_URI`、`MOD_RPG.getKeepUrls`、`rpg-*-bundle` / `/rpg/arenas/` / `/rpg/hd/`、`mod|rpg` 雜湊規則、`mod_classic_ui_preset_v1` 旗標）。
 3. 確認 `scripts/afk-plugin-block.html` 包含全數 `mod/*.js` 與 `rpg/*.js`。
 4. 執行雙簽章與全專案一鍵守門腳本：
    ```powershell
