@@ -38,6 +38,15 @@ description: >-
   5. **複合容器程序精準合成**：須 0px 對齊 HTML 道具格之容器（如 4×6 格狀背包 `l1_bag_shell_hd.png` `386×564`）禁止交由 AI 猜測格線，應取高清石紋做水平鏡像無縫平鋪，再依原版 2.0x 座標嵌合高清編織邊框與黃金長矛。
 - **強制先審後上**：寫入 `rpg/ui/` 前必須先在 `scratch/` 產出「原廠 vs HD 對比預覽表」，並以 `read_file` 親眼確認拼字（`F5~F12`、`Close`、`QUIT`）、切格與邊緣純淨後方可上線。
 
+### 3.1 原廠鎖定 HD 頭目／角色舞台圖重製與選幀防撞管線
+為既定 BOSS 或經典角色製作 `640×360`（16:9）選王舞台大圖時，一律走「原廠造型 100% 鎖定 × 2026 HD 精細化（HD Remaster）」流程：
+1. **切幀與剪影去重**：從 `rpg/rpg-*-bundle.{png,json}` 列出候選方向與動作後，拼表以 `read_file` 挑幀。同組多位頭目嚴禁重複選用同類動作（例如全部挑選 `d5_sk_2` 正面雙舉）；更換單角姿勢時，必須切換顯著不同的輪廓類型（例：舉劍劈斬 → 低身橫劍備戰 `idle` 或垂劍施法 `sk`），不可僅微調跨步角度。
+2. **雙圖鎖定參考組**：同時產出兩張參考圖餵給 `image-generator`：
+   - **實景構圖底稿（`640×360`）**：實景大底圖中心裁切＋左 58% 深色暗幕（預留右側 1/3 放角色、左側 55% 保持暗部潔淨供疊字）＋ `3x` 原廠幀置於石板地面且**雙腳與長武器須避開前景石柱／火盆不穿模**；
+   - **造型特寫圖（`6x NearestNeighbor`）**：將單幀放大於均勻中灰 `#3a3a40` 底色，並在提示詞寫死正面特徵與禁令（例：巴風特**無翅膀、空心圓環杖非骷髏火杖**；死騎**無紅披風、無巨角、硬挺銀白戰裙側甲非布斗篷**；長老**樸實細長木杖非晶球**；克特**銀框長方騎士盾非圓盾**）。
+3. **GDI+ 漸層邊緣黑線防呆**：於 PowerShell 使用 `System.Drawing.Drawing2D.LinearGradientBrush` 鋪設漸層暗幕時，必須設定 `WrapMode.TileFlipXY` 且將繪製矩形與起點左偏（如 `-8px`），杜絕邊界色帶回捲產生 1px 垂直黑線。
+4. **雙表先審後上**：寫入 `rpg/ui/` 前，須以 `read_file` 同時親眼審查「原廠 3x vs HD 並排對照圖」與「全組 5 王總覽圖」，確認外觀配件零走樣、無多餘披風翅膀且動作剪影 100% 互不重複。
+
 ## 4. 雙層樣式防衝突與多解析度零切底驗收
 - **雙層樣式檢查**：同時修改 `rpg/rpg-scene.js` 內嵌 `<style>` 與 `mod/mod-theme-lineage.js` 時，必須逐條確認 `mod/mod-theme-lineage.js` 的 `background: ... !important` 不會覆蓋掉按鈕的 `background-image` Sprite Sheet，且 `mod/mod-theme-lineage.js` 嚴禁寫入 `display: ... !important`。
 - **9-Slice 切片、渲染順暢與寬螢幕鎖比例紅線**：
@@ -46,3 +55,5 @@ description: >-
   - 桌面 `>= 1200px` 雙龍橫樑鎖死 `768×88`（`>= 1320px` 置中展開左右兩欄），絕不用 `1fr` 拉寬；`<= 1199px` 改用 `aspect-ratio: 768 / 88` 等比縮放。
 - **狀態欄位先行查證**：連動戰鬥狀態（如 `engine.state.autoCombat`、`autoAttack`）前必先查證 `rpg/rpg-combat.js` 與 `rpg/rpg-scene.js` 真實鍵名。
 - **必測三斷點零切底**：實機瀏覽器截圖不可只看 `1280×800`，必須同時檢查 **`1280×800`（標準桌機）**、**`1280×1080`（高螢幕自動升檔，底座佔比須維持 ~22%–25% 且零底緣裁切、聊天第一行無橫樑遮字）**與 **`390×844`（手機收摺無重疊）**，並以 `read_file` 親眼確認每張截圖。
+- **寬型 9-Slice 去條紋**：寬版或非等比古銅按鈕／牌匾（如 `l1_btn_*_hd.png`）須使用 `border-image-slice: 16 fill; border-image-width: 5px; border-image-repeat: stretch;`，避免預設 `repeat` 導致中段拼貼豎紋。
+- **可逆式 DOM 與城鎮底圖覆寫**：對上游文字進行 Emoji 清理或置換核心城鎮 HD-2D 大底圖（`rpg/arenas/town_*_hd.jpg`）時，必須以 `data-*` 暫存原始文字／原始 `backgroundImage` 並搭配 `MutationObserver` 同步，關閉 `html.l1-theme` 時確保 100% 無損還原。

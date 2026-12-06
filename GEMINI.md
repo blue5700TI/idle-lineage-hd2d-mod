@@ -23,6 +23,7 @@
      - **先審後上**：自製角色在寫入正式遊戲圖集前，**必須**先在暫存區產出 `2.0x` 定裝照與動態預覽供使用者簽核外型，嚴禁直接覆蓋正式遊戲檔或拿風格不符的第三方現成模型頂替。
      - **混用禁區**：**嚴禁**在同一段連續動作的不同幀混用不同路線，亦**嚴禁**對單張成品 2D 圖硬切雙腿；進 `build-rpg-bundle.mjs` 前須統一左上 45° 主光源、1px 外輪廓深色收邊與 `soft_ground_shadow`。
 - **死亡騎士視覺規範**：`死亡騎士` 與 `烈焰的死亡騎士`／`真死亡騎士 冥皇丹特斯` 地面渲染柔和放射漸層陰影（`soft_ground_shadow`），施放光箭、火球等法術必須觸發對應施法動作（`sk` 序列）；討伐殿堂 BOSS 可配置專屬威壓符文光環，但不得遮蔽紅圈預警辨識度。
+- **原廠頭目／角色舞台圖嚴禁憑空魔改**：為《天堂 1》既定 BOSS 或角色繪製高解析選王圖、立繪時，嚴禁脫離原廠 `Sprite.pak` 外觀自創（如擅加翅膀、紅披風、牛角或更換武器），須啟用 `lineage-classic-ui` 技能執行「原廠單幀＋6x 特寫雙圖鎖定 HD Remaster」管線。
 - **原版點陣 UI 擴充與數據表格直覺原則**：
   - 擴充原版點陣介面圖（如 `load.png` 選角分頁條）時，禁止硬疊現代 CSS 圓鈕或不同字體，亦不可擅自改為折疊切換犧牲一覽性；須以原生 Node 搭配 PowerShell `System.Drawing` 切片原圖無縫拼貼並以匹配字體光柵化輸出至 `mod/`（或內嵌 Data URI），不修改 `public/` 與 `assets/` 原檔。
   - 多階強化或機率表格須呈現由上往下自然遞減的「**累積存活率**」（含祝福卷軸跳階以前向可達性 DP 計算，確保末列與總達標率一致），禁止呈現反直覺的「剩餘至目標機率」；可捲動表格之 `<thead>` 須設定 `position: sticky; top: 0` 固定置頂。
@@ -39,10 +40,11 @@
 1. **離線十字錨點驗證表**：輸出含紅藍十字踩地基準線之 8 向／連續動作合成圖，以 `read_file` 確認各向朝向正確、走路各幀雙腳交替踩實基準點不漂移、發光疊層無半透明霧框。
 2. **實機 `2.0x` 連續動作連拍**：透過 `browser` 子代理於 `1280×800`、`鏡頭 2.0x` 下擷取移動中連續影格（約 `90ms` 間隔）及揮砍／施法瞬間，並以 `read_file` 親眼確認畫面自然、右上角維持 `🔇 靜音` 且 RPG 期間 `0` 筆 `HTTP >= 400` 與 `0` `console.error`；實機測試完畢須立即關閉所有測試分頁；本機 `8766` 開發伺服器於工作階段維持運行供使用者隨時 `Ctrl+F5` 檢視，僅於使用者要求或換埠時重啟。若子代理回報 `Could not find DevToolsActivePort`，停下來直接以白話請使用者開啟本機 Chrome 並前往 `chrome://inspect/#remote-debugging` 啟用遠端除錯後再續測（嚴禁嘗試繞過）；此外新增同伴或 NPC 等非怪物戰鬥單位時，`damage_number` 等通用事件**必須**依 `ev.target` 顯式分流（`'player'` / `'companion'` / `'mob'`），禁止讓非怪物對象落入 `else` 分支。
 3. **功能模組真實存檔實機驗收（嚴禁空畫面交差與無意義重複上傳）**：新增或修改 `mod/`、`afk-*.js` 功能模組時，實機測試禁止僅於主選單空角色、空樣本或按鈕停用狀態截圖即宣稱通過；委派 `browser` 子代理（`webview_browser`）時**嚴禁使用 `page.evaluate` 或直接讀寫 `localStorage`**。純測 2D 斜角 RPG／討伐殿堂（不涉放置端正式互通或工作台）時**嚴禁觸發檔案上傳**，應直接點擊 `#mod-btn-open-rpg` 以內建測試勇者達成 `0` 次 `Allow upload` 彈窗；測放置端或工作台模組則依 `mod-real-e2e-verify` 優先沿用瀏覽器既有測試角色與複用原分頁，僅於缺少存檔時透過純 UI 上傳夾具（`#m-fsv-imp`／`#mod-ana-import-json`）實際觸發每一條核心路徑並抽測 `AFK_TOGGLES` 回退；凡未在實機觸發之項目，須於報告明確標記為「未實機驗證」。
+4. **瀏覽器 `Preview` 側邊欄防打擾分級規則**：僅於涉及「版面結構排版、互動流程或 JS／CSS 行為改動」時才派發 `browser` 子代理（並於單次作業集中拍齊所需頁面，避免反覆彈出無法自動收合之右側 `Preview` 側邊欄）；若僅為「同尺寸靜態美術資產替換、版本號（`?v=`）升版或單一動作幀微調」，改以離線並排對照／總覽合成圖配合 `read_file` 人工審查與 `verify-all.mjs` 全過驗證，**不主動開啟 `browser` 側邊欄**，並於交付回覆註明未另開內建瀏覽器重拍及提醒關閉所有舊分頁再開新分頁按 `Ctrl+F5`。
 
 ## 4. 極速載入架構與交付簽章守門
 - **維持預烘焙多 Atlas 懶載入與版本化實景底圖架構**：RPG 首屏、擴充變身、分區副本與同伴精靈一律經 `node scripts/build-rpg-bundle.mjs` 離線打包進 `rpg/rpg-{boot,extra,zone-*,companions}-bundle.{png,json}`（**每一張皆須 `<= 2048×2048`**）並預計算 `meta.metrics`，討伐殿堂實景大底圖透過 `node scripts/build-arena-backdrops.mjs` 產出至 `rpg/arenas/*.jpg` 並由 `arenaBackdrops` 與 `sw.js` `CODE_CACHE` 納管，禁止回退為執行期數百張零散 PNG 請求或逐張 `getImageData` 掃描。
 - **本機測試伺服器與防網路驅動衝突規範**：凡供使用者本機外部瀏覽器直連之開發伺服器（如 `http://127.0.0.1:8766`），於 Windows 一律須以 **`BypassSandbox: true`** 於沙盒外啟動（嚴禁在沙盒內開埠供外部瀏覽器連線，避免跨沙盒連線重置撞擊系統多層防毒／廣告過濾驅動引發核心異常）；靜態伺服器須支援 `Accept-Ranges: bytes`（`206 Partial Content`）、`Content-Length`、`?v=` `immutable` 快取（`index.html`、`sw.js`、`version.json` 維持 `no-cache`），且串流回傳**必備** `res.on('close', () => stream.destroy())` 與 `stream.on('error')` 清理；`fetch()` 預熱靜態資源後必須完整消費 response body（如 `r.arrayBuffer()`）。
 - **必跑檢查與簽章指令**：修改 `rpg/`、`mod/`、`afk-*.js`、`sw.js` 後，交付前必須依序執行並全數通過：
   1. `node scripts/stamp-code-versions.mjs` 與 `node scripts/stamp-sw-version.mjs`
-  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 19 支單元測試現行基準 **142/142**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
+  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 19 支單元測試現行基準 **145/145**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
