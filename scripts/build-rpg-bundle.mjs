@@ -1143,7 +1143,8 @@ const sha10 = (buf) => createHash('sha1').update(buf).digest('hex').slice(0, 10)
 const arenaBackdropDefs = {
     blackelder: 'rpg/arenas/arena_blackelder.jpg',
     baphomet: 'rpg/arenas/arena_baphomet.jpg',
-    dk: 'rpg/arenas/arena_dk.jpg'
+    dk: 'rpg/arenas/arena_dk.jpg',
+    kurt: 'rpg/arenas/arena_kurt.jpg'
 };
 const arenaBackdrops = {};
 for (const [k, fPath] of Object.entries(arenaBackdropDefs)) {

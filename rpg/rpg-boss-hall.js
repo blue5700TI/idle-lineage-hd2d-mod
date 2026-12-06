@@ -121,7 +121,7 @@
             name: '克特',
             displayName: '風洞之主 克特',
             icon: '',
-            arenaTitle: '討伐殿堂：克特王座大廳',
+            arenaTitle: '討伐殿堂：風洞騎士審判殿堂',
             shortTitle: '殿堂：克特',
             cooldownSec: 1050,
             ticketGold: 20000,

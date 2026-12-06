@@ -66,7 +66,7 @@
             tr + ' calc(100% - 2px) 2px / 14px 14px no-repeat padding-box',
             bl + ' 2px calc(100% - 2px) / 14px 14px no-repeat padding-box',
             br + ' calc(100% - 2px) calc(100% - 2px) / 14px 14px no-repeat padding-box',
-            (innerBg || 'url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat') + ' padding-box',
+            (innerBg || 'url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat') + ' padding-box',
             'linear-gradient(180deg, #242328 0%, #18171c 100%) padding-box'
         ];
         return layers.join(', ');
@@ -75,12 +75,12 @@
     var FRAME_9SLICE_PANEL = 'border: 5px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 9px / 2px repeat !important; border-radius: 0 !important;';
     var FRAME_9SLICE_MODAL = 'border: 6px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 12px / 3px repeat !important; border-radius: 0 !important;';
     var FRAME_9SLICE_THIN = 'border: 5px solid #8a6a38 !important; border-image: url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat !important; border-radius: 0 !important;';
-    var BTN_9SLICE_NORM = 'border: 4px solid #6e675d !important; border-image: url("rpg/ui/l1_btn_9slice.png?v=l1pak1998") 4 fill / 4px repeat !important; background-color: #262529 !important; border-radius: 0 !important; image-rendering: pixelated;';
-    var BTN_9SLICE_ACTIVE = 'border: 4px solid #b5945c !important; border-image: url("rpg/ui/l1_btn_active_9slice.png?v=l1pak1998") 4 fill / 4px repeat !important; background-color: #46331b !important; border-radius: 0 !important; image-rendering: pixelated;';
+    var BTN_9SLICE_NORM = 'border: 5px solid #6e675d !important; border-image: url("rpg/ui/l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch !important; background-color: #262529 !important; border-radius: 0 !important; image-rendering: auto;';
+    var BTN_9SLICE_ACTIVE = 'border: 5px solid #b5945c !important; border-image: url("rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch !important; background-color: #46331b !important; border-radius: 0 !important; image-rendering: auto;';
 
     function buildThemeCss() {
-        var panelBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat');
-        var modalBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat');
+        var panelBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat');
+        var modalBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat');
         var closeBtnSel = [
             'html.l1-theme #town-interaction-close',
             'html.l1-theme #warehouse-window-close',
@@ -187,32 +187,92 @@
             'html.l1-theme .cdd-opt:hover { background: #302e2c; }',
             'html.l1-theme .cdd-opt.cdd-sel { background: #544228; color: var(--l1-gold-bright); }',
 
-            /* 登入畫面與首頁外掛面板統一象牙古銀鍛鐵皮 */
-            'html.l1-theme #afk-toggles-entry {',
-            '  background: var(--l1-iron-btn) !important; border: 1px solid var(--l1-silver-mid) !important;',
-            '  border-top-color: var(--l1-silver-hi) !important; border-radius: 1px !important; color: var(--l1-gold-bright) !important;',
-            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.16), 0 2px 6px rgba(0,0,0,0.85) !important;',
+            /* 登入畫面高清古銅雙牌匾主選單、左側巴洛克金框融框按鈕、低調古銅章與選角／創角按鈕 */
+            'html.l1-theme #login-art-stage {',
+            '  border: 1px solid rgba(168,132,74,0.48) !important;',
+            '  box-shadow: 0 0 0 1px rgba(10,8,5,0.96), 0 0 42px rgba(0,0,0,0.96), 0 0 20px rgba(154,116,58,0.18) !important;',
             '}',
-            'html.l1-theme #afk-toggles-entry:hover { border-color: var(--l1-gold-bright) !important; }',
+            'html.l1-theme #afk-toggles-entry {',
+            '  background: linear-gradient(180deg, rgba(44,34,22,0.92) 0%, rgba(22,17,11,0.96) 100%) !important;',
+            '  border: 1px solid #8f6f3e !important; border-top-color: #cca86c !important; border-radius: 1px !important;',
+            '  color: #ebd39a !important; font-size: 12px !important; padding: 4px 10px !important; opacity: 0.9;',
+            '  box-shadow: inset 0 1px 0 rgba(255,235,185,0.18), 0 2px 8px rgba(0,0,0,0.88) !important;',
+            '  letter-spacing: 0.4px;',
+            '}',
+            'html.l1-theme #afk-toggles-entry:hover { opacity: 1; border-color: var(--l1-gold-bright) !important; color: #fff4d6 !important; }',
+            'html.l1-theme #main-menu {',
+            '  left: 44.5% !important; top: 61.5% !important; width: 39.5% !important;',
+            '  display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;',
+            '  gap: clamp(7px, 0.9vw, 12px) clamp(8px, 1vw, 14px) !important;',
+            '}',
             'html.l1-theme #main-menu > button, html.l1-theme #main-menu .m-dex-entry-row button,',
             'html.l1-theme #main-menu .m-wiki-entry-row button, html.l1-theme #main-menu #afk-stg-gear,',
-            'html.l1-theme #afk-plugin-panel .m-dex-entry-row button, html.l1-theme #afk-plugin-panel .m-wiki-entry-row button,',
-            'html.l1-theme #afk-plugin-panel #afk-stg-gear,',
             'html.l1-theme #load-action-panel button, html.l1-theme #creation-back-button, html.l1-theme #btn-start {',
             '  ' + BTN_9SLICE_NORM,
             '  color: var(--l1-gold-bright) !important;',
             '  text-shadow: 1px 1px 0 #000 !important;',
             '  box-shadow: 0 2px 5px rgba(0,0,0,0.85) !important;',
             '}',
-            /* 9-slice 邊框 4px 比原皮厚；#afk-plugin-panel 是貼底往上長，按鈕變高會頂到首頁標題 → 收上下內距抵消 */
-            'html.l1-theme #afk-plugin-panel .m-dex-entry-main, html.l1-theme #afk-plugin-panel .m-wiki-entry-main { padding-top: .16em !important; padding-bottom: .16em !important; }',
-            'html.l1-theme #afk-plugin-panel #afk-stg-gear { padding-top: .1em !important; padding-bottom: .1em !important; }',
-            'html.l1-theme #main-menu > #btn-start-menu, html.l1-theme #load-btn-enter, html.l1-theme #btn-start {',
+            'html.l1-theme #main-menu > #btn-start-menu {',
+            '  background: url("rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;',
+            '  border: 0 !important; border-image: none !important; box-shadow: none !important;',
+            '  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));',
+            '  min-height: clamp(36px, 3.9vw, 48px) !important; padding: 0 12px !important;',
+            '  color: #fff2cf !important; font-size: clamp(12px, 1.18vw, 17px) !important; letter-spacing: 1px;',
+            '  image-rendering: auto;',
+            '}',
+            'html.l1-theme #main-menu > #mod-login-rpg-btn {',
+            '  margin-top: 0 !important;',
+            '  background: url("rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;',
+            '  border: 0 !important; border-image: none !important; box-shadow: none !important;',
+            '  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));',
+            '  min-height: clamp(36px, 3.9vw, 48px) !important; padding: 0 12px !important;',
+            '  color: #efe4cc !important; font-size: clamp(12px, 1.15vw, 16px) !important; letter-spacing: 0.8px;',
+            '  image-rendering: auto;',
+            '}',
+            'html.l1-theme #main-menu > #btn-start-menu:hover, html.l1-theme #main-menu > #mod-login-rpg-btn:hover {',
+            '  filter: brightness(1.14) drop-shadow(0 0 8px rgba(242,202,110,0.45)); color: #fff9e6 !important;',
+            '}',
+            'html.l1-theme #main-menu > #btn-vfx-toggle, html.l1-theme #main-menu > #btn-vfxnum-toggle {',
+            '  min-height: clamp(26px, 2.6vw, 33px) !important; padding: 2px 6px !important;',
+            '  font-size: clamp(10.5px, 0.9vw, 13px) !important; color: #e8dcc0 !important;',
+            '}',
+            'html.l1-theme #main-menu > p {',
+            '  grid-column: 1 / -1; width: 100% !important; margin: 2px 0 0 0 !important;',
+            '  padding: 6px 12px !important; box-sizing: border-box;',
+            '  background: rgba(16,12,8,0.78) !important;',
+            '  border: 1px solid rgba(182,142,76,0.55) !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,232,167,0.12), 0 3px 10px rgba(0,0,0,0.88) !important;',
+            '  color: #e6d8b8 !important; font-size: clamp(9.5px, 0.78vw, 12px) !important; line-height: 1.48 !important;',
+            '  text-align: center; text-shadow: 0 1px 2px #000 !important;',
+            '}',
+            'html.l1-theme #main-menu > div {',
+            '  grid-column: 1 / -1; width: 100%;',
+            '}',
+            'html.l1-theme #afk-plugin-panel .m-dex-entry-row button, html.l1-theme #afk-plugin-panel .m-wiki-entry-row button,',
+            'html.l1-theme #afk-plugin-panel #afk-stg-gear {',
+            '  background: linear-gradient(180deg, rgba(44,31,18,0.86) 0%, rgba(22,15,9,0.92) 100%) !important;',
+            '  border: 1px solid rgba(186,144,74,0.68) !important; border-image: none !important; border-radius: 1px !important;',
+            '  color: #f2dfb2 !important; text-shadow: 0 1px 2px #000 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,232,170,0.14), 0 2px 5px rgba(0,0,0,0.75) !important;',
+            '}',
+            'html.l1-theme #afk-plugin-panel .m-dex-entry-main, html.l1-theme #afk-plugin-panel .m-wiki-entry-main { padding-top: .2em !important; padding-bottom: .2em !important; }',
+            'html.l1-theme #afk-plugin-panel #afk-stg-gear { padding-top: .16em !important; padding-bottom: .16em !important; }',
+            'html.l1-theme #load-btn-enter, html.l1-theme #btn-start {',
             '  ' + BTN_9SLICE_ACTIVE,
             '  color: #fff4d6 !important;',
             '}',
             'html.l1-theme #main-menu button:hover, html.l1-theme #afk-plugin-panel button:hover, html.l1-theme #load-action-panel button:hover {',
             '  border-color: var(--l1-gold-bright) !important; filter: brightness(1.12);',
+            '}',
+            '@media (max-width: 600px) and (orientation: portrait) {',
+            '  html.l1-theme #main-menu {',
+            '    left: 8% !important; top: 31% !important; width: 84% !important;',
+            '    gap: 8px !important;',
+            '  }',
+            '  html.l1-theme #main-menu > #btn-start-menu, html.l1-theme #main-menu > #mod-login-rpg-btn {',
+            '    min-height: 44px !important; font-size: 14px !important;',
+            '  }',
             '}',
             'html.l1-theme #afk-stg-menu {',
             '  background: linear-gradient(180deg, #2a292a 0%, #191819 100%) !important; ' + FRAME_9SLICE_PANEL,
@@ -276,12 +336,16 @@
             '  box-shadow: inset 0 0 0 1px rgba(9,8,8,0.92), 0 10px 24px rgba(0,0,0,0.82);',
             '}',
             'html.l1-theme #game-screen .panel-header {',
-            '  background: linear-gradient(180deg, #323032 0%, #212022 52%, #171618 100%) !important;',
-            '  border-bottom: 1px solid #6e675d !important;',
+            '  background: linear-gradient(180deg, rgba(46,42,38,0.68) 0%, rgba(22,20,18,0.84) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a18 !important;',
+            '  border-bottom: 1px solid #8a6a38 !important;',
             '  border-top-left-radius: 0 !important; border-top-right-radius: 0 !important;',
             '  color: var(--l1-gold-bright) !important;',
             '  text-shadow: 0 1px 2px #000 !important;',
-            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.14), inset 0 -1px 0 #090808 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.16), inset 0 -1px 0 #090808 !important;',
+            '}',
+            'html.l1-theme #map-view-panel > .panel-header {',
+            '  background: linear-gradient(180deg, rgba(42,36,30,0.62) 0%, rgba(18,16,14,0.86) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1a1816 !important;',
+            '  border-bottom: 1px solid #96723c !important;',
             '}',
             'html.l1-theme #status-panel > .panel-header {',
             '  background: linear-gradient(180deg, rgba(46,45,46,0.78) 0%, rgba(22,21,22,0.42) 100%) !important;',
@@ -298,14 +362,14 @@
             '  box-shadow: inset 0 1px 3px #000, 0 0 0 1px rgba(9,8,8,0.88) !important;',
             '}',
             'html.l1-theme #bar-hp, html.l1-theme #mv-hp-fill, html.l1-theme #ms-hp-bar {',
-            '  background: url("rpg/ui/l1_hp_bar.png?v=l1pak1998") left center / auto 100% repeat-x, linear-gradient(180deg, #a81e1a 0%, #72110f 55%, #3d0807 100%) !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_hp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x, linear-gradient(180deg, #a81e1a 0%, #72110f 55%, #3d0807 100%) !important;',
+            '  image-rendering: auto;',
             '}',
             'html.l1-theme #bar-mp, html.l1-theme #mv-mp-fill, html.l1-theme #ms-mp-bar {',
-            '  background: url("rpg/ui/l1_mp_bar.png?v=l1pak1998") left center / auto 100% repeat-x, linear-gradient(180deg, #585c87 0%, #393c62 55%, #20223d 100%) !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_mp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x, linear-gradient(180deg, #585c87 0%, #393c62 55%, #20223d 100%) !important;',
+            '  image-rendering: auto;',
             '}',
-            'html.l1-theme #bar-exp, html.l1-theme #ms-exp-bar { background: url("rpg/ui/l1_exp_bar.png?v=l1pak1998") left center / auto 100% repeat-x, linear-gradient(90deg, #8b6a28 0%, #d9b563 100%) !important; image-rendering: pixelated; }',
+            'html.l1-theme #bar-exp, html.l1-theme #ms-exp-bar { background: url("rpg/ui/l1_exp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x, linear-gradient(90deg, #8b6a28 0%, #d9b563 100%) !important; image-rendering: auto; }',
             'html.l1-theme #mobile-vitals, html.l1-theme #m-stat-bar { background: #141314 !important; border-bottom: 1px solid var(--l1-silver-mid) !important; }',
             'html.l1-theme #m-stat-card { background: ' + modalBg + ' !important; ' + FRAME_9SLICE_PANEL + ' }',
             'html.l1-theme #m-stat-close, html.l1-theme #m-log-sheet .m-log-sw {',
@@ -381,7 +445,7 @@
 
             /* 中欄日誌與世界頻道：原廠 431.img 斑駁冷灰石板聊天窗（疊淡暗石濾罩維持文字高對比） */
             'html.l1-theme .log-bg {',
-            '  background: linear-gradient(180deg, rgba(16,16,22,0.44) 0%, rgba(12,12,18,0.54) 100%), url("rpg/ui/l1_chat_slate_tile.png?v=l1pak1998") repeat #282830 !important;',
+            '  background: linear-gradient(180deg, rgba(16,16,22,0.44) 0%, rgba(12,12,18,0.54) 100%), url("rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #282830 !important;',
             '  border-radius: 0 !important;',
             '  border-color: #6b645a !important;',
             '  text-shadow: 1px 1px 0 rgba(0,0,0,0.95);',
@@ -411,6 +475,31 @@
             'html.l1-theme #town-npc-container, html.l1-theme #town-interaction-container {',
             '  background: rgba(26,25,26,0.94) !important; border: 1px solid #696258 !important; border-radius: 1px !important;',
             '}',
+            'html.l1-theme #town-npc-map, html.l1-theme #battle-view.has-bg {',
+            '  border-radius: 0 !important; border: 1px solid #7d6237 !important;',
+            '  box-shadow: inset 0 0 0 1px rgba(10,8,5,0.96), inset 0 0 42px rgba(6,4,2,0.74) !important;',
+            '}',
+            'html.l1-theme .town-npc .tn-label {',
+            '  border-radius: 1px !important; padding: 2px 7px !important;',
+            '  background: linear-gradient(180deg, rgba(24,18,12,0.88) 0%, rgba(12,9,6,0.94) 100%) !important;',
+            '  border: 1px solid rgba(178,142,84,0.8) !important;',
+            '  border-top-color: rgba(224,190,122,0.82) !important;',
+            '  border-bottom-color: rgba(68,50,26,0.92) !important; border-right-color: rgba(68,50,26,0.92) !important;',
+            '  box-shadow: 0 2px 6px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,236,184,0.14) !important;',
+            '}',
+            'html.l1-theme .town-npc:hover .tn-label {',
+            '  border-color: #f3cf7a !important;',
+            '  background: linear-gradient(180deg, rgba(38,28,17,0.94) 0%, rgba(18,13,8,0.97) 100%) !important;',
+            '}',
+            'html.l1-theme .town-npc .tn-label .tn-name { color: #fce8b2 !important; text-shadow: 1px 1px 0 #000, 0 0 3px #000 !important; }',
+            'html.l1-theme .town-npc .tn-label .tn-title { color: #c7b89a !important; text-shadow: 1px 1px 0 #000 !important; }',
+            'html.l1-theme .town-npc.wandering-player .tn-label {',
+            '  border-color: #8f6b9e !important; border-top-color: #c29fd4 !important;',
+            '  background: linear-gradient(180deg, rgba(32,20,38,0.92) 0%, rgba(18,11,22,0.96) 100%) !important;',
+            '  box-shadow: 0 2px 8px rgba(0,0,0,0.92), inset 0 1px 0 rgba(235,204,255,0.16) !important;',
+            '}',
+            'html.l1-theme .town-npc.wandering-player .tn-label .tn-name { color: #eed6ff !important; text-shadow: 1px 1px 0 #000 !important; }',
+            'html.l1-theme .town-npc.wandering-player .tn-label .tn-title { color: #c7b5dc !important; text-shadow: 1px 1px 0 #000 !important; }',
             'html.l1-theme #town-interaction-header { border-bottom-color: #787065 !important; }',
             'html.l1-theme #interaction-npc-name { color: var(--l1-gold-bright) !important; }',
             'html.l1-theme #afk-npclist .afk-npcl-row {',
@@ -469,7 +558,7 @@
 
             /* 經典 4x6 格狀背包：換裝原廠 538.img 斑駁石板編織外殼＋黃金長矛與原廠暗金格線（保留套裝／遺物／鎖定邊框光暈） */
             'html.l1-theme body:not(.afk-invlist) .classic-inventory-tab { background: #0c0b0e !important; }',
-            'html.l1-theme body:not(.afk-invlist) .classic-list-toolbar { background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1c1b20 !important; border-bottom: 1px solid #8a6a38 !important; }',
+            'html.l1-theme body:not(.afk-invlist) .classic-list-toolbar { background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b20 !important; border-bottom: 1px solid #8a6a38 !important; }',
             'html.l1-theme body:not(.afk-invlist) .classic-inventory-shell { background-image: url("rpg/ui/l1_bag_shell_hd.png?v=l1hd2") !important; image-rendering: auto !important; }',
             'html.l1-theme body:not(.afk-invlist) .classic-inventory-viewport { background: #08080a !important; }',
             'html.l1-theme body:not(.afk-invlist) .classic-inventory-viewport > .classic-grid-empty {',
@@ -706,7 +795,7 @@
             'html.l1-theme #rpg-boot-pct { color: var(--l1-ink-muted) !important; }',
 
             'html.l1-theme #rpg-status-card {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1c1b1d !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b1d !important;',
             '  ' + FRAME_9SLICE_THIN,
             '  color: #ece7dc !important;',
             '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
@@ -724,21 +813,21 @@
             '}',
             'html.l1-theme #rpg-btn-sandbox-lv:hover { filter: brightness(1.18); border-color: #fff !important; }',
             'html.l1-theme #rpg-bar-hp {',
-            '  background: url("rpg/ui/l1_hp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_hp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;',
+            '  image-rendering: auto;',
             '}',
             'html.l1-theme #rpg-bar-mp {',
-            '  background: url("rpg/ui/l1_mp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_mp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;',
+            '  image-rendering: auto;',
             '}',
             'html.l1-theme #rpg-bar-exp {',
-            '  background: url("rpg/ui/l1_exp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_exp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;',
+            '  image-rendering: auto;',
             '}',
 
             /* 原圖左上「設定」視窗同款：原廠 562.img 斑駁暗石板＋編織古銅雕花 9-slice 浮窗 */
             'html.l1-theme #rpg-party-panel {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126 !important;',
             '  ' + FRAME_9SLICE_PANEL,
             '  color: #ece7dc !important;',
             '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
@@ -757,7 +846,7 @@
 
             /* BOSS 威壓血條與詠唱預警：原廠斑駁暗石板＋編織古銅框配 468.img 暗紅金屬血管 */
             'html.l1-theme #rpg-boss-bar-wrap {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #201c1d !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #201c1d !important;',
             '  ' + FRAME_9SLICE_THIN,
             '  color: #f5ebd4 !important;',
             '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
@@ -772,8 +861,8 @@
             '  background: #0a0909 !important; border: 1px solid #756b5e !important; border-radius: 0 !important;',
             '}',
             'html.l1-theme #rpg-boss-hp {',
-            '  background: url("rpg/ui/l1_hp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;',
-            '  image-rendering: pixelated;',
+            '  background: url("rpg/ui/l1_hp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;',
+            '  image-rendering: auto;',
             '}',
             'html.l1-theme #rpg-boss-cast-wrap {',
             '  border-radius: 0 !important; border: 1px solid #b88438 !important;',
@@ -803,13 +892,13 @@
             '  border: 0 !important;',
             '}',
             'html.l1-theme #rpg-minimap-box {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126 !important;',
             '  ' + FRAME_9SLICE_PANEL,
             '  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;',
             '  box-shadow: 0 10px 26px rgba(0,0,0,0.94) !important;',
             '}',
             'html.l1-theme #rpg-minimap-box.is-parchment {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #26221c !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #26221c !important;',
             '}',
             'html.l1-theme #rpg-minimap-box [style*="#94a3b8"] { color: #b8b0a3 !important; }',
             'html.l1-theme #rpg-mm-coord { color: #f5ebd4 !important; }',
@@ -831,12 +920,12 @@
             '  box-shadow: none !important;',
             '}',
             'html.l1-theme #rpg-toast {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1d1c20 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1d1c20 !important;',
             '  ' + FRAME_9SLICE_THIN,
             '  color: #f5ebd4 !important; box-shadow: 0 8px 24px rgba(0,0,0,0.92) !important;',
             '}',
             'html.l1-theme #rpg-mobile-drawer-btn {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126 !important; border: 1px solid #c69a5c !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126 !important; border: 1px solid #c69a5c !important;',
             '  border-radius: 0 !important; color: #f5ebd4 !important;',
             '  box-shadow: 0 4px 12px rgba(0,0,0,0.88) !important;',
             '}',
@@ -883,7 +972,7 @@
 
             /* 陣亡橫幅、BOSS 討伐殿堂選王彈窗、MVP 結算戰報與原廠 3 項結束選單（562.img 斑駁石板＋編織古銅 9-slice 外框） */
             'html.l1-theme #rpg-death-banner {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #221e20 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #221e20 !important;',
             '  ' + FRAME_9SLICE_MODAL,
             '  color: #f5d3c8 !important;',
             '  box-shadow: 0 18px 46px rgba(0,0,0,0.95) !important;',
@@ -894,7 +983,7 @@
             '}',
             'html.l1-theme #rpg-boss-hall-modal, html.l1-theme #rpg-battle-report-modal, html.l1-theme #rpg-exit-modal { background: rgba(4,4,4,0.8) !important; }',
             'html.l1-theme #rpg-boss-hall-modal > div, html.l1-theme #rpg-battle-report-modal > div, html.l1-theme #rpg-exit-card {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #202026 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #202026 !important;',
             '  ' + FRAME_9SLICE_MODAL,
             '  color: #ece7dc !important;',
             '  box-shadow: 0 22px 54px rgba(0,0,0,0.96) !important;',
@@ -908,7 +997,7 @@
             '}',
             'html.l1-theme #rpg-boss-hall-modal [style*="#0b1220"], html.l1-theme #rpg-boss-hall-modal [style*="#0f172a"], html.l1-theme #rpg-boss-hall-modal [style*="#111827"],',
             'html.l1-theme #rpg-battle-report-modal [style*="#0b1220"], html.l1-theme #rpg-battle-report-modal [style*="#0f172a"], html.l1-theme #rpg-battle-report-modal [style*="#111827"] {',
-            '  background: url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #171617 !important; border-color: #6b5d47 !important; border-radius: 0 !important;',
+            '  background: url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #171617 !important; border-color: #6b5d47 !important; border-radius: 0 !important;',
             '}',
             'html.l1-theme #rpg-boss-hall-modal [style*="border-top:1px solid #1e293b"] { border-top-color: #5b554d !important; }',
             'html.l1-theme #rpg-battle-report-modal div[style*="background:#1e293b"] {',
@@ -919,18 +1008,34 @@
             '  ' + BTN_9SLICE_NORM,
             '  color: #ece7dc !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
-            'html.l1-theme #rpg-boss-hall-modal [data-sandbox-tier][style*="#1d4ed8"],',
-            'html.l1-theme #rpg-boss-hall-modal [data-hall-diff][style*="#facc15"],',
-            'html.l1-theme #rpg-boss-hall-modal [data-hall-go]:not([disabled]), html.l1-theme #rpg-rep-retry {',
+            'html.l1-theme #rpg-boss-hall-modal [data-sandbox-tier].is-on,',
+            'html.l1-theme #rpg-boss-hall-modal [data-hall-diff].is-on,',
+            'html.l1-theme #rpg-rep-retry {',
             '  ' + BTN_9SLICE_ACTIVE,
-            '  color: #f7ebd2 !important; text-shadow: 1px 1px 0 #000 !important;',
+            '  color: #fff2cf !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
-            'html.l1-theme #rpg-boss-hall-modal [data-hall-go][disabled] {',
-            '  background: #161515 !important; border: 1px solid #413d38 !important;',
-            '  border-radius: 0 !important; color: var(--l1-ink-dim) !important;',
+            'html.l1-theme #rpg-boss-hall-modal .rpg-hall-act-primary:not([disabled]) {',
+            '  background: url("rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;',
+            '  border: 0 !important; border-image: none !important; box-shadow: none !important;',
+            '  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.92));',
+            '  color: #fff2cf !important;',
+            '}',
+            'html.l1-theme #rpg-boss-hall-modal .rpg-hall-act-secondary:not([disabled]) {',
+            '  background: url("rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;',
+            '  border: 0 !important; border-image: none !important; box-shadow: none !important;',
+            '  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.92));',
+            '  color: #efe4cc !important;',
+            '}',
+            'html.l1-theme #rpg-boss-hall-modal .rpg-hall-act-primary:not([disabled]):hover, html.l1-theme #rpg-boss-hall-modal .rpg-hall-act-secondary:not([disabled]):hover {',
+            '  filter: brightness(1.14) drop-shadow(0 0 8px rgba(242,202,110,0.42)); color: #fff9e6 !important;',
+            '}',
+            'html.l1-theme #rpg-boss-hall-modal .rpg-hall-act-primary[disabled] {',
+            '  background: url("rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;',
+            '  border: 0 !important; border-image: none !important; filter: grayscale(0.75) brightness(0.68);',
+            '  color: var(--l1-ink-dim) !important;',
             '}',
             'html.l1-theme #rpg-boss-hall-modal [data-sandbox-tier]:hover, html.l1-theme #rpg-boss-hall-modal [data-hall-diff]:hover,',
-            'html.l1-theme #rpg-boss-hall-modal [data-hall-go]:not([disabled]):hover, html.l1-theme #rpg-hall-free-roam:hover,',
+            'html.l1-theme #rpg-hall-free-roam:hover,',
             'html.l1-theme #rpg-rep-retry:hover, html.l1-theme #rpg-rep-hall:hover, html.l1-theme #rpg-rep-home:hover {',
             '  border-color: #f5ebd4 !important; filter: brightness(1.12);',
             '}',
@@ -976,6 +1081,199 @@
         ].join('\n');
     }
 
+    var EMOJI_LEAD_RE = /^(?:[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF][\uFE0F\u20E3\u200D]*|\uFE0F)+\s*/;
+    var EMOJI_CLEAN_TEXT_SEL = [
+        '#afk-toggles-entry',
+        '#btn-vfx-toggle',
+        '#btn-vfxnum-toggle',
+        '#afk-plugin-panel .m-dex-entry-main',
+        '#afk-plugin-panel .m-wiki-entry-main',
+        '#afk-plugin-panel #afk-stg-gear',
+        '#main-menu .m-dex-entry-main',
+        '#main-menu .m-wiki-entry-main',
+        '#main-menu #afk-stg-gear',
+        '.classic-list-toolbar button',
+        '[onclick*="toggleQuickJunk"]'
+    ].join(', ');
+    var EMOJI_CLEAN_INPUT_SEL = '#afk-isearch input, #m-isearch-input, input[placeholder*="搜尋"]';
+    var emojiObserver = null;
+    var isCleaningEmojis = false;
+
+    function stripLeadingEmoji(str) {
+        if (typeof str !== 'string') return '';
+        return str.replace(EMOJI_LEAD_RE, '');
+    }
+
+    function findFirstTextNode(el) {
+        if (!el || !el.childNodes) return null;
+        for (var i = 0; i < el.childNodes.length; i++) {
+            var n = el.childNodes[i];
+            if (n && n.nodeType === 3 && /\S/.test(n.nodeValue || '')) return n;
+        }
+        return null;
+    }
+
+    function cleanUiEmojis(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.querySelectorAll !== 'function') return 0;
+        var changed = 0;
+        var els = d.querySelectorAll(EMOJI_CLEAN_TEXT_SEL);
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            if (!el) continue;
+            var tn = findFirstTextNode(el);
+            if (tn) {
+                var raw = tn.nodeValue || '';
+                var stripped = stripLeadingEmoji(raw);
+                if (stripped !== raw) {
+                    if (typeof el.setAttribute === 'function') el.setAttribute('data-l1-orig-text', raw);
+                    else el._l1OrigText = raw;
+                    tn.nodeValue = stripped;
+                    changed++;
+                }
+            } else if (!el.children || el.children.length === 0) {
+                var txt = el.textContent || '';
+                var strippedTxt = stripLeadingEmoji(txt);
+                if (strippedTxt !== txt) {
+                    if (typeof el.setAttribute === 'function') el.setAttribute('data-l1-orig-text', txt);
+                    else el._l1OrigText = txt;
+                    el.textContent = strippedTxt;
+                    changed++;
+                }
+            }
+        }
+        var inputs = d.querySelectorAll(EMOJI_CLEAN_INPUT_SEL);
+        for (var j = 0; j < inputs.length; j++) {
+            var inp = inputs[j];
+            if (!inp || typeof inp.placeholder !== 'string') continue;
+            var ph = inp.placeholder;
+            var strippedPh = stripLeadingEmoji(ph);
+            if (strippedPh !== ph) {
+                if (typeof inp.setAttribute === 'function') inp.setAttribute('data-l1-orig-ph', ph);
+                else inp._l1OrigPh = ph;
+                inp.placeholder = strippedPh;
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    function restoreUiEmojis(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.querySelectorAll !== 'function') return 0;
+        var restored = 0;
+        var els = d.querySelectorAll('[data-l1-orig-text]');
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            var orig = el.getAttribute('data-l1-orig-text');
+            if (orig != null) {
+                var tn = findFirstTextNode(el);
+                if (tn) tn.nodeValue = orig;
+                else el.textContent = orig;
+                el.removeAttribute('data-l1-orig-text');
+                restored++;
+            }
+        }
+        var inputs = d.querySelectorAll('[data-l1-orig-ph]');
+        for (var j = 0; j < inputs.length; j++) {
+            var inp = inputs[j];
+            var origPh = inp.getAttribute('data-l1-orig-ph');
+            if (origPh != null) {
+                inp.placeholder = origPh;
+                inp.removeAttribute('data-l1-orig-ph');
+                restored++;
+            }
+        }
+        return restored;
+    }
+
+    var TOWN_HD_BACKDROPS = {
+        '說話之島村莊.jpg': 'rpg/arenas/town_talking_hd.jpg?v=l1town1',
+        '奇岩城鎮.jpg': 'rpg/arenas/town_giran_hd.jpg?v=l1town1',
+        '古魯丁村莊.jpg': 'rpg/arenas/town_gludin_hd.jpg?v=l1town1',
+        '亞丁城鎮.jpg': 'rpg/arenas/town_aden_hd.jpg?v=l1town1',
+        '銀騎士村莊.jpg': 'rpg/arenas/town_silver_knight_hd.jpg?v=l1town1',
+        '妖精森林村莊.jpg': 'rpg/arenas/town_elf_hd.jpg?v=l1town1'
+    };
+
+    function syncTownMapBackdrop(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return false;
+        var map = d.getElementById('town-npc-map');
+        if (!map || !map.style) return false;
+        var bg = String(map.style.backgroundImage || '');
+        if (!bg) return false;
+        if (bg.indexOf('rpg/arenas/town_') >= 0) return false;
+        var decoded = bg;
+        try { decoded = decodeURIComponent(bg); } catch (e) {}
+        var matchedHd = null;
+        for (var fname in TOWN_HD_BACKDROPS) {
+            if (Object.prototype.hasOwnProperty.call(TOWN_HD_BACKDROPS, fname) && decoded.indexOf(fname) >= 0) {
+                matchedHd = TOWN_HD_BACKDROPS[fname];
+                break;
+            }
+        }
+        if (matchedHd) {
+            if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
+            else map._l1OrigBg = bg;
+            map.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.08), rgba(10, 8, 6, 0.24)), url("' + matchedHd + '")';
+            return true;
+        }
+        var warmed = bg.replace(/rgba\(\s*15\s*,\s*23\s*,\s*42\s*,\s*([\d.]+)\s*\)/g, 'rgba(12, 9, 6, $1)');
+        if (warmed !== bg) {
+            if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
+            else map._l1OrigBg = bg;
+            map.style.backgroundImage = warmed;
+            return true;
+        }
+        return false;
+    }
+
+    function restoreTownMapBackdrop(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return false;
+        var map = d.getElementById('town-npc-map');
+        if (!map || !map.style) return false;
+        var orig = (typeof map.getAttribute === 'function') ? map.getAttribute('data-l1-orig-bg') : map._l1OrigBg;
+        if (orig != null) {
+            map.style.backgroundImage = orig;
+            if (typeof map.removeAttribute === 'function') map.removeAttribute('data-l1-orig-bg');
+            else delete map._l1OrigBg;
+            return true;
+        }
+        return false;
+    }
+
+    function startEmojiObserver(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || !d.body || typeof MutationObserver !== 'function') return;
+        if (emojiObserver) return;
+        emojiObserver = new MutationObserver(function () {
+            if (isCleaningEmojis) return;
+            isCleaningEmojis = true;
+            try {
+                cleanUiEmojis(d);
+                syncTownMapBackdrop(d);
+            } finally {
+                isCleaningEmojis = false;
+            }
+        });
+        emojiObserver.observe(d.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['placeholder', 'style']
+        });
+    }
+
+    function stopEmojiObserver() {
+        if (emojiObserver) {
+            try { emojiObserver.disconnect(); } catch (e) {}
+            emojiObserver = null;
+        }
+    }
+
     function applyTheme(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (!d || !d.documentElement) return false;
@@ -987,12 +1285,18 @@
             (d.head || d.documentElement).appendChild(st);
         }
         st.textContent = buildThemeCss();
+        cleanUiEmojis(d);
+        syncTownMapBackdrop(d);
+        startEmojiObserver(d);
         return true;
     }
 
     function removeTheme(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (!d || !d.documentElement) return false;
+        stopEmojiObserver();
+        restoreUiEmojis(d);
+        restoreTownMapBackdrop(d);
         d.documentElement.classList.remove(ROOT_CLASS);
         var st = d.getElementById(STYLE_ID);
         if (st && st.parentNode) st.parentNode.removeChild(st);
@@ -1000,10 +1304,13 @@
     }
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-        if (isEnabled()) {
-            applyTheme(document);
-        } else {
-            removeTheme(document);
+        var syncTheme = function () {
+            if (isEnabled()) applyTheme(document);
+            else removeTheme(document);
+        };
+        syncTheme();
+        if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+            document.addEventListener('DOMContentLoaded', syncTheme, { once: true });
         }
     }
 
@@ -1011,9 +1318,15 @@
         TOGGLE_ID: TOGGLE_ID,
         STYLE_ID: STYLE_ID,
         ROOT_CLASS: ROOT_CLASS,
+        TOWN_HD_BACKDROPS: TOWN_HD_BACKDROPS,
         isEnabled: isEnabled,
         buildThemeCss: buildThemeCss,
         applyTheme: applyTheme,
-        removeTheme: removeTheme
+        removeTheme: removeTheme,
+        stripLeadingEmoji: stripLeadingEmoji,
+        cleanUiEmojis: cleanUiEmojis,
+        restoreUiEmojis: restoreUiEmojis,
+        syncTownMapBackdrop: syncTownMapBackdrop,
+        restoreTownMapBackdrop: restoreTownMapBackdrop
     };
 });

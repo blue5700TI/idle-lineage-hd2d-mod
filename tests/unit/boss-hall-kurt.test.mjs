@@ -66,13 +66,15 @@ test('Kurt is the 5th Boss Hall boss: authentic aligns DB.mobs.kurt without HP s
     assert.equal(BOSS_HALL.recommendedSandboxTier('heroic', 'kurt'), 'lv75');
 });
 
-test('Kurt arena reuses the Death Knight throne hall with a silver aura', () => {
+test('Kurt uses an independent wind_citadel arena with arena_bg_kurt and silver aura', () => {
     const arena = MAPS.createBossHallArena('kurt', 1);
     const dkArena = MAPS.createBossHallArena('dk', 1);
     assert.equal(arena.bossId, 'kurt');
-    assert.equal(arena.backdrop.key, 'arena_bg_dk');
+    assert.equal(arena.arenaTheme, 'wind_citadel');
+    assert.equal(arena.backdrop.key, 'arena_bg_kurt');
     assert.equal(arena.atmosphere.bossAuraColor, 0xe2e8f0);
-    assert.deepEqual(arena.spawnPoint, dkArena.spawnPoint);
+    assert.notEqual(arena.backdrop.key, dkArena.backdrop.key);
+    assert.notDeepEqual(arena.spawnPoint, dkArena.spawnPoint);
     assert.equal(arena.monsterSpawns[0].mobId, 'kurt');
     assert.equal(dkArena.atmosphere.bossAuraColor !== 0xe2e8f0, true);
 });

@@ -22,7 +22,8 @@
         arenaBackdrops: {
             blackelder: 'rpg/arenas/arena_blackelder.jpg',
             baphomet: 'rpg/arenas/arena_baphomet.jpg',
-            dk: 'rpg/arenas/arena_dk.jpg'
+            dk: 'rpg/arenas/arena_dk.jpg',
+            kurt: 'rpg/arenas/arena_kurt.jpg'
         },
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
@@ -177,6 +178,27 @@
             'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2',
             'rpg/ui/l1_bag_cell_hd.png?v=l1hd2',
             'rpg/ui/l1_bag_shell_hd.png?v=l1hd2',
+            'rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3',
+            'rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_9slice_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3',
+            'rpg/ui/l1_slate_tile_hd.png?v=l1hd3',
+            'rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3',
+            'rpg/ui/l1_hp_bar_hd.png?v=l1hd3',
+            'rpg/ui/l1_mp_bar_hd.png?v=l1hd3',
+            'rpg/ui/l1_exp_bar_hd.png?v=l1hd3',
+            'rpg/ui/l1_zone_safety_hd.png?v=l1hd3',
+            'rpg/ui/l1_zone_combat_hd.png?v=l1hd3',
+            'rpg/ui/l1_lawful_badge_hd.png?v=l1hd3',
+            'rpg/ui/l1_ime_zh_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_restart_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_quit_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_cancel_hd.png?v=l1hd3',
+            'rpg/ui/l1_boss_blackelder_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_baphomet_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_dk_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_elder_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8',
             'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
         for (var hi = 0; hi < hdAssets.length; hi++) urls.push(hdAssets[hi]);
@@ -782,17 +804,17 @@
             /* === 100% 原廠 1998《天堂 1》Sprite.pak (406/431/562/766/468/460/392-405/670) 原像素一體式控制座 === */
             '  #rpg-classic-dock{position:absolute;left:50%;right:auto;bottom:0;transform:translateX(-50%);width:100%;max-width:1280px;z-index:16;pointer-events:none;display:grid;grid-template-columns:228px 768px 284px;align-items:end;background:transparent;padding:0;gap:0;box-sizing:border-box;}',
             '  #rpg-dock-left,#rpg-dock-center,#rpg-dock-right{pointer-events:auto;position:relative;min-width:0;box-sizing:border-box;}',
-            '  #rpg-classic-dock img,.rpg-l1-med,.rpg-l1-buff-ico,.rpg-l1-sc-thumb,.rpg-l1-ime-tag,.rpg-l1-day-bar,.rpg-l1-lawful-img,.rpg-l1-chat-up,#rpg-zone-flag,#rpg-top-tools button.l1-ico-btn,#rpg-hotbar,#rpg-bar-hp,#rpg-bar-mp,#rpg-bar-exp{image-rendering:crisp-edges;image-rendering:pixelated;}',
+            '  #rpg-classic-dock img,.rpg-l1-sc-thumb,.rpg-l1-chat-up{image-rendering:crisp-edges;image-rendering:pixelated;}',
 
             /* 左側：無框浮動地圖名 + 原廠 406.img 細金槽狀態座（原廠斑駁暗石板＋766.img 編織古銅金絲邊＋709.img 星空月徽條） */
             '  #rpg-dock-left{display:flex;flex-direction:column;justify-content:flex-end;}',
             '  #rpg-loc-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 10px 3px 8px;background:linear-gradient(90deg,rgba(8,8,8,0.84) 0%,rgba(8,8,8,0.45) 75%,transparent 100%);pointer-events:none;}',
             '  #rpg-map-title{font-size:12px;font-weight:700;color:#efeae0;letter-spacing:0.3px;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
             '  #rpg-badge-mode{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;}',
-            '  #rpg-status-card{position:relative;height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:6px 7px 6px 6px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1c1b1d;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;box-shadow:inset 0 0 0 1px #080706,0 -4px 16px rgba(0,0,0,0.92);color:#ece7dc;box-sizing:border-box;}',
+            '  #rpg-status-card{position:relative;height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:6px 7px 6px 6px;background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b1d;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;box-shadow:inset 0 0 0 1px #080706,0 -4px 16px rgba(0,0,0,0.92);color:#ece7dc;box-sizing:border-box;}',
             '  .rpg-l1-lev-row{display:flex;align-items:center;justify-content:space-between;gap:4px;background:linear-gradient(180deg,#08080a 0%,#141418 55%,#09090b 100%);border:1px solid #c69a5c;border-top-color:#694a24;border-left-color:#694a24;border-radius:0 7px 7px 0;padding:1px 8px;height:25px;box-sizing:border-box;box-shadow:inset 0 2px 4px #000,0 0 0 1px #19130b;}',
             '  .rpg-l1-exp-track{height:6px;background:#070606;border:1px solid #6e5229;overflow:hidden;margin-top:-1px;box-shadow:inset 0 1px 2px #000;}',
-            '  #rpg-bar-exp{height:100%;background:url("rpg/ui/l1_exp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:0%;}',
+            '  #rpg-bar-exp{height:100%;background:url("rpg/ui/l1_exp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;width:0%;image-rendering:auto;}',
             '  .rpg-l1-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 5px;}',
             '  .rpg-l1-cell{position:relative;display:flex;align-items:center;height:29px;padding-left:26px;box-sizing:border-box;}',
             '  .rpg-l1-med{position:absolute;left:0;top:50%;transform:translateY(-50%);width:28px;height:28px;z-index:2;background-image:url("rpg/ui/l1_stat_medallions_hd.png?v=l1hd2");background-repeat:no-repeat;background-size:300% 200%;image-rendering:auto;flex-shrink:0;}',
@@ -810,7 +832,7 @@
             '  #rpg-stat-gold{font-size:11px;letter-spacing:-0.2px;}',
             '  .rpg-l1-align-bar{position:relative;display:flex;align-items:center;height:26px;padding-left:26px;box-sizing:border-box;}',
             '  .rpg-l1-align-well{flex:1;height:22px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 5px 0 4px;background:linear-gradient(180deg,#254270 0%,#162b4d 55%,#0e1d36 100%);border:1px solid #c69a5c;border-top-color:#4d3b22;border-left-color:#4d3b22;border-radius:0 7px 7px 0;box-shadow:inset 0 1px 3px rgba(0,0,0,0.85),0 0 0 1px #140f08;overflow:hidden;}',
-            '  .rpg-l1-lawful-img{display:inline-block;width:46px;height:16px;flex-shrink:0;background:url("rpg/ui/l1_lawful_badge.png?v=l1pak1998") left center / contain no-repeat;color:transparent;font-size:0;overflow:hidden;}',
+            '  .rpg-l1-lawful-img{display:inline-block;width:46px;height:16px;flex-shrink:0;background:url("rpg/ui/l1_lawful_badge_hd.png?v=l1hd3") left center / contain no-repeat;color:transparent;font-size:0;overflow:hidden;image-rendering:auto;}',
             '  .rpg-l1-day-wrap{position:relative;display:flex;align-items:center;height:24px;padding-left:0;box-sizing:border-box;}',
             '  .rpg-l1-day-bar{width:100%;height:22px;border:0;border-radius:0;background:url("rpg/ui/l1_day_night_hd.png?v=l1hd2") left center / 100% 100% no-repeat;image-rendering:auto;}',
 
@@ -824,10 +846,10 @@
             '  .rpg-tube-slot{position:absolute;top:48.30%;height:39.20%;z-index:1;background:#070606;overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,0.98);}',
             '  .rpg-tube-slot.hp-slot{left:4.56%;width:40.89%;}',
             '  .rpg-tube-slot.mp-slot{left:54.56%;width:40.82%;background:#07070c;}',
-            '  #rpg-bar-hp{height:100%;background:url("rpg/ui/l1_hp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;}',
-            '  #rpg-bar-mp{height:100%;background:url("rpg/ui/l1_mp_bar.png?v=l1pak1998") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;}',
+            '  #rpg-bar-hp{height:100%;background:url("rpg/ui/l1_hp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;image-rendering:auto;}',
+            '  #rpg-bar-mp{height:100%;background:url("rpg/ui/l1_mp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x !important;width:100%;transition:width .1s;image-rendering:auto;}',
             '  #rpg-txt-hp,#rpg-txt-mp{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;letter-spacing:0.4px;color:#fff7e8;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,0 1px 3px #000;pointer-events:none;}',
-            '  #rpg-chat-shell{position:relative;height:143px;display:flex;flex-direction:column;padding-top:4px;background:url("rpg/ui/l1_chat_slate_tile.png?v=l1pak1998") repeat #3c3c44;border:1px solid #161518;border-top:1px solid #121114;border-bottom:2px solid #0e0d10;box-shadow:inset 0 2px 6px rgba(0,0,0,0.72),0 -2px 14px rgba(0,0,0,0.85);box-sizing:border-box;z-index:2;}',
+            '  #rpg-chat-shell{position:relative;height:143px;display:flex;flex-direction:column;padding-top:4px;background:url("rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #3c3c44;border:1px solid #161518;border-top:1px solid #121114;border-bottom:2px solid #0e0d10;box-shadow:inset 0 2px 6px rgba(0,0,0,0.72),0 -2px 14px rgba(0,0,0,0.85);box-sizing:border-box;z-index:2;}',
             '  #rpg-chat-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 24px;overflow:hidden;}',
             '  #rpg-combat-log{pointer-events:auto;height:100%;overflow-y:auto;padding:2px 10px 5px 10px;font-size:12px;line-height:1.5;color:#f2efe8;background:transparent;border:0;box-sizing:border-box;text-shadow:1px 1px 0 rgba(0,0,0,0.95);}',
             '  #rpg-combat-log::-webkit-scrollbar{width:0;height:0;}',
@@ -837,7 +859,7 @@
             '  .rpg-l1-sc-track{position:relative;width:18px;flex:1;margin:2px 0;display:flex;align-items:center;justify-content:center;overflow:hidden;}',
             '  .rpg-l1-sc-thumb{width:14px;height:44px;background:linear-gradient(90deg,rgba(60,58,66,0.5) 0%,rgba(220,218,228,0.82) 48%,rgba(44,42,48,0.6) 100%);border:1px solid rgba(255,255,255,0.4);box-shadow:0 1px 3px rgba(0,0,0,0.9);opacity:0.45;transition:transform .08s ease-out;}',
             '  #rpg-chat-input-bar{height:24px;display:flex;align-items:center;gap:6px;padding:0 3px 0 3px;background:linear-gradient(180deg,#1a1a1f 0%,#282830 100%);border-top:2px solid #121216;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08);box-sizing:border-box;flex-shrink:0;}',
-            '  .rpg-l1-ime-tag{width:19px;height:19px;flex-shrink:0;display:inline-block;background:url("rpg/ui/l1_ime_zh.png?v=l1pak1998") center / 100% 100% no-repeat;color:transparent;font-size:0;overflow:hidden;border:0;}',
+            '  .rpg-l1-ime-tag{width:19px;height:19px;flex-shrink:0;display:inline-block;background:url("rpg/ui/l1_ime_zh_hd.png?v=l1hd3") center / 100% 100% no-repeat;color:transparent;font-size:0;overflow:hidden;border:0;image-rendering:auto;}',
             '  .rpg-l1-chat-up{width:19px;height:19px;flex-shrink:0;display:inline-block;background:url("rpg/ui/l1_chat_up.png?v=l1pak1998") center / 100% 100% no-repeat;border:0;}',
             '  #rpg-hud-target{flex:1;min-width:0;font-size:12px;color:#e0dcd3;background:transparent;border:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;}',
 
@@ -847,8 +869,8 @@
             '  .rpg-l1-ftabs{display:flex;align-items:flex-end;gap:2px;pointer-events:auto;}',
             '  .rpg-l1-ftab{padding:1px 8px;height:20px;font:12px "L1Pixel","Microsoft JhengHei",serif;color:#a89b84;background:linear-gradient(180deg,#3d352a 0%,#1a1612 100%);border:1px solid #967746;border-bottom:0;border-radius:2px 2px 0 0;cursor:pointer;line-height:16px;text-shadow:0 1px 1px #000;}',
             '  .rpg-l1-ftab.is-on{color:#fff2ce;background:linear-gradient(180deg,#6e5430 0%,#302414 100%);border-color:#e8c98a;box-shadow:inset 0 1px 0 rgba(255,245,210,0.35);}',
-            '  #rpg-zone-flag{pointer-events:none;width:136px;height:30px;background:url("rpg/ui/l1_zone_safety.png?v=l1pak1998") right center / contain no-repeat;color:transparent;font-size:0;line-height:0;overflow:hidden;user-select:none;}',
-            '  #rpg-zone-flag[data-zone="combat"]{background-image:url("rpg/ui/l1_zone_combat.png?v=l1pak1998");}',
+            '  #rpg-zone-flag{pointer-events:none;width:136px;height:30px;background:url("rpg/ui/l1_zone_safety_hd.png?v=l1hd3") right center / contain no-repeat;color:transparent;font-size:0;line-height:0;overflow:hidden;user-select:none;image-rendering:auto;}',
+            '  #rpg-zone-flag[data-zone="combat"]{background-image:url("rpg/ui/l1_zone_combat_hd.png?v=l1hd3");}',
             '  #rpg-right-frame{height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:0;background:#120f0c;border:0;box-shadow:0 -4px 16px rgba(0,0,0,0.92);box-sizing:border-box;}',
             '  #rpg-hotbar{pointer-events:auto;flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2px;background:url("rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2") center / 100% 100% no-repeat #0b0908;border:0;padding:8px 8px 9px 8px;box-sizing:border-box;image-rendering:auto;}',
             '  #rpg-hotbar .rpg-slot-btn{position:relative;width:100% !important;min-width:0 !important;height:100% !important;min-height:54px !important;padding:2px !important;gap:0 !important;border-radius:0 !important;background:transparent !important;border:1px solid transparent !important;box-shadow:none !important;}',
@@ -894,25 +916,77 @@
             '  #rpg-buff-toggle:hover{opacity:1;border-color:#fff;}',
 
             /* 附屬浮窗、原廠 670.img 羊皮紙戰術圖、黑底細白框懸停氣泡與 562/766.img 石板視窗結束選單 */
-            '  #rpg-party-panel{position:absolute;left:10px;bottom:226px;z-index:17;pointer-events:auto;width:258px;max-height:224px;overflow-y:auto;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:6px 8px;color:#ece7dc;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;}',
-            '  #rpg-minimap-box{position:absolute;right:10px;bottom:226px;z-index:17;pointer-events:auto;width:196px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:4px 5px;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;transition:width .14s ease;}',
-            '  #rpg-minimap-box.is-parchment{width:256px;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #26221c;}',
+            '  #rpg-party-panel{position:absolute;left:10px;bottom:226px;z-index:17;pointer-events:auto;width:258px;max-height:224px;overflow-y:auto;background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:6px 8px;color:#ece7dc;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;}',
+            '  #rpg-minimap-box{position:absolute;right:10px;bottom:226px;z-index:17;pointer-events:auto;width:196px;background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126;border:14px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 14px repeat;border-radius:0;padding:4px 5px;box-shadow:0 10px 26px rgba(0,0,0,0.94);box-sizing:border-box;transition:width .14s ease;}',
+            '  #rpg-minimap-box.is-parchment{width:256px;background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #26221c;}',
             '  #rpg-minimap-box.is-parchment #rpg-minimap-canvas{width:218px !important;height:228px !important;border-color:#69502c !important;background:#c9b180 !important;}',
             '  #rpg-mm-mode{background:linear-gradient(180deg,#4a3e2e 0%,#241d15 100%);color:#f3e5c2;border:1px solid #b89862;border-radius:0;padding:0 5px;cursor:pointer;font-size:9.5px;font-weight:700;line-height:16px;white-space:nowrap;}',
             '  #rpg-mm-mode:hover{border-color:#fff;filter:brightness(1.14);}',
             '  #rpg-mm-mode.is-on{background:linear-gradient(180deg,#7c5e2c 0%,#463216 100%);border-color:#f2d699;color:#fff7e0;}',
             '  #rpg-l1-tooltip{display:none;position:absolute;left:0;top:0;z-index:45;pointer-events:none;background:rgba(6,6,8,0.96);border:1px solid #e0dad0;border-radius:0;padding:3px 8px;color:#f8f5ee;font:12px/1.4 "L1Pixel","Microsoft JhengHei",serif;letter-spacing:0.25px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.95);text-shadow:1px 1px 0 #000;}',
             '  #rpg-exit-modal{display:none;pointer-events:auto;position:absolute;inset:0;z-index:26;background:rgba(4,4,4,0.74);align-items:center;justify-content:center;padding:16px;}',
-            '  #rpg-exit-card{position:relative;width:min(320px,90vw);background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #202026;border:16px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 16px repeat;padding:12px 14px 12px;color:#ece7dc;box-shadow:0 22px 54px rgba(0,0,0,0.96);box-sizing:border-box;}',
+            '  #rpg-exit-card{position:relative;width:min(320px,90vw);background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #202026;border:16px solid #7d643d;border-image:url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 16px repeat;padding:12px 14px 12px;color:#ece7dc;box-shadow:0 22px 54px rgba(0,0,0,0.96);box-sizing:border-box;}',
             '  .rpg-l1-close-ear{position:relative;width:44px;height:30px;background:url("rpg/ui/l1_close_ear_hd.png?v=l1hd2") center / contain no-repeat !important;border:0 !important;border-radius:0 !important;color:transparent !important;font-size:0 !important;padding:0 !important;cursor:pointer;image-rendering:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.9));}',
             '  .rpg-l1-close-ear:hover{filter:brightness(1.25) drop-shadow(0 2px 4px rgba(0,0,0,0.95));}',
             '  .rpg-exit-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;text-align:left;font:12px "L1Pixel","Microsoft JhengHei",serif;letter-spacing:0.6px;color:#f2ede2;background:linear-gradient(180deg,#3b3a40 0%,#222227 55%,#131317 100%);border:1px solid #a8997c;border-top-color:#d4c4a2;border-bottom-color:#2a251d;border-right-color:#2a251d;border-radius:0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,248,232,0.16),0 2px 6px rgba(0,0,0,0.9);text-shadow:1px 1px 0 #000;}',
             '  .rpg-exit-btn:hover{border-color:#f5ebd4;background:linear-gradient(180deg,#524c44 0%,#2c2824 100%);color:#fff7e0;}',
             '  .rpg-exit-btn.is-primary{background:linear-gradient(180deg,#644f30 0%,#3a2c19 58%,#22190e 100%);border-color:#dec799;color:#fff4d6;}',
             '  .rpg-exit-btn.is-danger{background:linear-gradient(180deg,#64241e 0%,#381310 58%,#210a08 100%);border-color:#c28773;color:#fde8df;}',
-            '  .rpg-exit-btn img{display:block;height:21px;width:auto;flex-shrink:0;image-rendering:pixelated;filter:drop-shadow(0 1px 2px #000);}',
-            '  #rpg-toast{pointer-events:none;position:absolute;left:50%;bottom:244px;transform:translateX(-50%);background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #1d1c20;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;border-radius:0;padding:5px 15px;font-size:13px;font-weight:700;color:#f5ebd4;box-shadow:0 6px 18px rgba(0,0,0,0.92);opacity:0;transition:opacity .15s;white-space:nowrap;z-index:21;text-shadow:1px 1px 0 #000;}',
+            '  .rpg-exit-btn img{display:block;height:21px;width:auto;flex-shrink:0;image-rendering:auto;filter:drop-shadow(0 1px 2px #000);}',
+            '  #rpg-toast{pointer-events:none;position:absolute;left:50%;bottom:244px;transform:translateX(-50%);background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1d1c20;border:5px solid #8a6a38;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;border-radius:0;padding:5px 15px;font-size:13px;font-weight:700;color:#f5ebd4;box-shadow:0 6px 18px rgba(0,0,0,0.92);opacity:0;transition:opacity .15s;white-space:nowrap;z-index:21;text-shadow:1px 1px 0 #000;}',
             '  #mod-dev-console{top:10px !important;left:10px !important;bottom:auto !important;right:auto !important;}',
+
+            /* BOSS 討伐殿堂：雙欄選王大舞台（左欄名錄 + 右欄 HD 頭目立繪與雙牌匾行動區） */
+            '  .rpg-hall-topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#b8ad96;}',
+            '  .rpg-hall-gold-pill{padding:3px 10px;background:rgba(18,14,10,0.88);border:1px solid #7d6338;color:#f5dda0;font-weight:700;font-size:12px;}',
+            '  .rpg-hall-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 9px;background:rgba(12,11,10,0.78);border:1px solid #594b36;}',
+            '  .rpg-hall-diffs{display:flex;gap:6px;flex:1.4 1 450px;}',
+            '  .rpg-hall-diffs > button{flex:1;padding:6px 6px;cursor:pointer;font-size:11.5px;font-weight:700;white-space:nowrap;color:#d6cebe;background:#1c1a18;border:1px solid #5c5347;}',
+            '  .rpg-hall-diffs > button.is-on{background:#1d4ed8;border-color:#facc15;color:#fff;}',
+            '  .rpg-hall-power{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+            '  .rpg-hall-power-lbl{font-size:11px;color:#c7bba4;font-weight:700;}',
+            '  .rpg-hall-power button{padding:5px 9px;cursor:pointer;font-size:11px;font-weight:700;color:#d6cebe;background:#1c1a18;border:1px solid #5c5347;}',
+            '  .rpg-hall-power button.is-on{background:#1d4ed8;border-color:#38bdf8;color:#fff;}',
+            '  .rpg-hall-stage{display:grid;grid-template-columns:minmax(208px,248px) 1fr;gap:10px;align-items:stretch;}',
+            '  .rpg-hall-roster{display:flex;flex-direction:column;gap:5px;}',
+            '  .rpg-hall-roster-item{position:relative;display:flex;align-items:center;gap:9px;padding:6px 8px 6px 10px;text-align:left;cursor:pointer;background:linear-gradient(180deg,rgba(30,27,25,0.92) 0%,rgba(16,14,13,0.96) 100%);border:1px solid #4c4336;color:#dcd5c6;transition:border-color .12s,transform .08s,background .12s;}',
+            '  .rpg-hall-roster-item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--boss-accent,#b8924e);opacity:0.65;}',
+            '  .rpg-hall-roster-item:hover{border-color:#b89758;background:linear-gradient(180deg,rgba(44,36,28,0.94) 0%,rgba(22,18,14,0.98) 100%);}',
+            '  .rpg-hall-roster-item.is-selected{border-color:#eab962;background:linear-gradient(90deg,rgba(82,58,28,0.68) 0%,rgba(28,22,16,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,232,168,0.22),0 0 12px rgba(212,162,72,0.24);color:#fff4d6;}',
+            '  .rpg-hall-roster-item.is-selected::before{width:4px;opacity:1;}',
+            '  .rpg-hall-thumb{width:68px;height:44px;flex-shrink:0;background-size:185%;background-position:86% 48%;border:1px solid #6b5b42;box-shadow:inset 0 0 8px rgba(0,0,0,0.65);}',
+            '  .rpg-hall-rinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}',
+            '  .rpg-hall-rname{font-size:13px;font-weight:700;color:#f5e4b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '  .rpg-hall-rstats{font-size:11px;color:#b2a793;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+            '  .rpg-hall-rmeta{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;color:#8cc8e6;}',
+            '  .rpg-hall-hero{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(20,18,16,0.95) 0%,rgba(12,11,10,0.98) 100%);border:1px solid #725d3c;box-shadow:inset 0 0 0 1px #090807,0 10px 26px rgba(0,0,0,0.8);overflow:hidden;}',
+            '  .rpg-hall-hero-art{position:relative;height:clamp(184px,27vh,224px);background-size:cover;background-position:center center;border-bottom:1px solid #6e5938;display:flex;flex-direction:column;justify-content:space-between;padding:12px 16px;box-sizing:border-box;}',
+            '  .rpg-hall-hero-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,8,7,0.95) 0%,rgba(10,8,7,0.72) 44%,rgba(10,8,7,0.14) 76%,rgba(10,8,7,0.28) 100%),linear-gradient(180deg,rgba(8,7,6,0.32) 0%,transparent 42%,rgba(9,8,7,0.94) 100%);pointer-events:none;}',
+            '  .rpg-hall-hero-top{position:relative;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;}',
+            '  .rpg-hall-hero-pill{padding:2px 8px;background:rgba(12,10,8,0.84);border:1px solid #7c6744;font-size:11px;color:#efe3c4;text-shadow:0 1px 2px #000;}',
+            '  .rpg-hall-hero-pill.is-cd{border-color:#b45309;color:#fed7aa;background:rgba(67,20,7,0.88);}',
+            '  .rpg-hall-hero-head{position:relative;z-index:2;max-width:64%;display:flex;flex-direction:column;gap:4px;}',
+            '  .rpg-hall-hero-arena{font-size:11px;color:#d6c39a;letter-spacing:0.5px;text-shadow:0 1px 3px #000;}',
+            '  .rpg-hall-hero-title{font-size:21px;font-weight:700;color:#ffeab0;line-height:1.15;text-shadow:0 2px 6px #000,0 0 10px rgba(0,0,0,0.95);}',
+            '  .rpg-hall-hero-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;}',
+            '  .rpg-hall-hero-badges span{padding:2px 8px;background:rgba(14,12,10,0.86);border:1px solid rgba(196,158,86,0.58);font-size:11.5px;color:#f3e5c0;}',
+            '  .rpg-hall-hero-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1;justify-content:space-between;}',
+            '  .rpg-hall-mech-title{font-size:11px;color:#b8aa90;letter-spacing:0.4px;}',
+            '  .rpg-hall-mech-list{display:flex;flex-wrap:wrap;gap:6px;}',
+            '  .rpg-hall-mech-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;background:rgba(28,22,16,0.9);border:1px solid #6b583a;font-size:12px;color:#efe5cf;}',
+            '  .rpg-hall-mech-chip::before{content:"◆";font-size:9px;color:#e5b963;}',
+            '  .rpg-hall-rule-note{font-size:11px;color:#a89b84;line-height:1.45;}',
+            '  .rpg-hall-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px;align-items:center;}',
+            '  .rpg-hall-act-primary,.rpg-hall-act-secondary{min-height:44px;width:100%;max-width:276px;justify-self:center;padding:6px 12px;cursor:pointer;font-size:13.5px;font-weight:700;letter-spacing:0.8px;color:#fff4d6;text-shadow:0 1px 2px #000;}',
+            '  .rpg-hall-act-primary[disabled]{cursor:not-allowed;opacity:0.58;}',
+            '  .rpg-hall-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #493e2e;}',
+            '  @media (max-width:640px){',
+            '    .rpg-hall-stage{grid-template-columns:1fr;}',
+            '    .rpg-hall-roster{flex-direction:row;overflow-x:auto;padding-bottom:4px;}',
+            '    .rpg-hall-roster-item{min-width:176px;}',
+            '    .rpg-hall-hero-art{height:176px;}',
+            '    .rpg-hall-hero-head{max-width:84%;}',
+            '  }',
 
             /* 寬螢幕（1320px 以上如 1440x900、1920x1080）：置中展開左右兩欄，中央雙龍橫樑嚴格維持 768x88 零拉扁 */
             '  @media (min-width:1320px){',
@@ -969,7 +1043,7 @@
             '    #rpg-vitals-bar{width:100% !important;height:auto !important;aspect-ratio:768 / 88;margin:0 !important;}',
             '    #rpg-txt-hp,#rpg-txt-mp{font-size:10px !important;}',
             '    #rpg-chat-shell{display:none !important;}',
-            '    #rpg-combat-log{display:none !important;position:fixed !important;left:8px !important;top:48px !important;bottom:auto !important;width:min(320px,calc(100vw - 16px)) !important;height:106px !important;background:url("rpg/ui/l1_chat_slate_tile.png?v=l1pak1998") repeat #36363e !important;border:5px solid #8a6a38 !important;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat !important;z-index:19 !important;padding:6px 8px !important;}',
+            '    #rpg-combat-log{display:none !important;position:fixed !important;left:8px !important;top:48px !important;bottom:auto !important;width:min(320px,calc(100vw - 16px)) !important;height:106px !important;background:url("rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #36363e !important;border:5px solid #8a6a38 !important;border-image:url("rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat !important;z-index:19 !important;padding:6px 8px !important;}',
             '    .rpg-right-top-row{display:none !important;}',
             '    #rpg-right-frame{height:auto !important;padding:2px !important;}',
             '    #rpg-hotbar{padding:6px !important;}',
@@ -981,7 +1055,7 @@
             '    #rpg-minimap-canvas{width:130px !important;height:130px !important;}',
             '    #rpg-minimap-box.is-parchment #rpg-minimap-canvas{width:172px !important;height:180px !important;}',
             '    #rpg-boss-bar-wrap{top:46px !important;width:calc(100vw - 24px) !important;max-width:300px !important;padding:5px 8px !important;}',
-            '    #rpg-mobile-drawer-btn{display:inline-flex !important;pointer-events:auto;position:absolute;left:8px;top:10px;bottom:auto;z-index:18;background:url("rpg/ui/l1_slate_tile.png?v=l1pak1998") repeat #222126;color:#f5ebd4;border:1px solid #c69a5c;border-radius:0;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}',
+            '    #rpg-mobile-drawer-btn{display:inline-flex !important;pointer-events:auto;position:absolute;left:8px;top:10px;bottom:auto;z-index:18;background:url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #222126;color:#f5ebd4;border:1px solid #c69a5c;border-radius:0;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}',
             '    #mod-dev-console{top:10px !important;left:108px !important;bottom:auto !important;right:auto !important;}',
             '    #rpg-party-panel{display:none !important;left:8px !important;top:162px !important;bottom:auto !important;width:min(240px,calc(100vw - 16px)) !important;max-height:130px !important;border-width:10px !important;border-image-width:10px !important;}',
             '    #mod-rpg-hud[data-mobile-open="1"] #rpg-party-panel{display:block !important;}',
@@ -1142,9 +1216,9 @@
             '      <button id="rpg-exit-close" class="rpg-l1-close-ear" type="button">Close</button>',
             '    </div>',
             '    <div style="display:grid;gap:8px">',
-            '      <button id="rpg-exit-retry" class="rpg-exit-btn is-primary" type="button"><img src="rpg/ui/l1_btn_restart.png?v=l1pak1998" alt=""><span>重新挑戰本王</span></button>',
-            '      <button id="rpg-exit-idle" class="rpg-exit-btn is-danger" type="button"><img src="rpg/ui/l1_btn_quit.png?v=l1pak1998" alt=""><span>切回經典放置模式</span></button>',
-            '      <button id="rpg-exit-cancel" class="rpg-exit-btn" type="button"><img src="rpg/ui/l1_btn_cancel.png?v=l1pak1998" alt=""><span>取消返回戰場</span></button>',
+            '      <button id="rpg-exit-retry" class="rpg-exit-btn is-primary" type="button"><img src="rpg/ui/l1_btn_restart_hd.png?v=l1hd3" alt=""><span>重新挑戰本王</span></button>',
+            '      <button id="rpg-exit-idle" class="rpg-exit-btn is-danger" type="button"><img src="rpg/ui/l1_btn_quit_hd.png?v=l1hd3" alt=""><span>切回經典放置模式</span></button>',
+            '      <button id="rpg-exit-cancel" class="rpg-exit-btn" type="button"><img src="rpg/ui/l1_btn_cancel_hd.png?v=l1hd3" alt=""><span>取消返回戰場</span></button>',
             '    </div>',
             '  </div>',
             '</div>',
@@ -1153,13 +1227,13 @@
             '  <div id="rpg-death-msg" style="font-size:12px;color:#cbd5e1;margin-bottom:14px"></div>',
             '  <button id="rpg-btn-revive" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:700">返回安全入口復活</button>',
             '</div>',
-            '<div id="rpg-boss-hall-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:22;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
-            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:0;width:min(740px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8)">',
-            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
-            '      <strong style="font-size:15px;color:#fde68a">BOSS 討伐殿堂</strong>',
+            '<div id="rpg-boss-hall-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:22;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:12px">',
+            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:0;width:min(920px,95vw);max-height:90vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8)">',
+            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #1e293b">',
+            '      <strong style="font-size:16px;color:#fde68a;letter-spacing:0.8px">BOSS 討伐殿堂</strong>',
             '      <button id="rpg-hall-close" class="rpg-l1-close-ear" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:0;padding:4px 10px;cursor:pointer;font-size:12px">Close</button>',
             '    </div>',
-            '    <div id="rpg-hall-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:12px"></div>',
+            '    <div id="rpg-hall-body" style="padding:12px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>',
             '  </div>',
             '</div>',
             '<div id="rpg-battle-report-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:24;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">',
@@ -2160,6 +2234,15 @@
                         else if (g === G.ROAD) col = '#6b2128';
                         else if (g === G.ALTAR) col = '#1e3f49';
                         else if (g === G.STONE) col = '#2c3746';
+                    } else if (arenaTheme === 'wind_citadel') {
+                        col = '#1c2633';
+                        if (g === G.WATER) col = '#060d18';
+                        else if (p === P.PILLAR) col = '#e2e8f0';
+                        else if (blocked || p === P.WALL) col = '#182230';
+                        else if (g === G.SAFE) col = '#854d0e';
+                        else if (g === G.ROAD) col = '#3d4f66';
+                        else if (g === G.ALTAR) col = '#1b384d';
+                        else if (g === G.STONE) col = '#263242';
                     } else {
                         if (g === G.WATER) col = '#0c4a6e';
                         else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
@@ -2582,75 +2665,139 @@
             return { ok: true, bossId: bId, difficulty: diff, formalMode: wantFormal };
         }
 
+        var BOSS_ACCENTS = {
+            blackelder: '#a855f7',
+            baphomet: '#ef4444',
+            dk: '#f97316',
+            elder: '#38bdf8',
+            kurt: '#cbd5e1'
+        };
+
         function renderBossHallModal() {
             if (!bossHallBodyEl || !bossHallApi) return;
             var order = bossHallApi.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
             var diffs = bossHallApi.DIFFICULTY_ORDER || ['practice', 'authentic', 'heroic'];
             var curDiff = hallState.selectedDifficulty || 'practice';
+            var curBoss = (hallState.selectedBossId && bossHallApi.BOSS_CATALOG[hallState.selectedBossId]) ? hallState.selectedBossId : order[0];
+            hallState.selectedBossId = curBoss;
             var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : null;
             var liveSyncOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
             var tierOrder = bossHallApi.SANDBOX_POWER_ORDER || ['lv35', 'lv55', 'lv75'];
             var tierPresets = bossHallApi.SANDBOX_POWER_PRESETS || {};
             var curTier = hallState.sandboxPowerTier || 'lv55';
 
-            var powerBarHtml = liveSyncOn
-                ? '<div style="font-size:11px;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:0;padding:6px 10px">目前套用正式存檔角色（Lv.' + engine.player.lv + '）與真實掉落</div>'
+            var powerHtml = liveSyncOn
+                ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">已套用正式存檔（Lv.' + engine.player.lv + '）與真實掉落</span></div>'
                 : (hallState.trialLabel
-                    ? '<div style="font-size:11px;color:#ddd6fe;background:#2e1065;border:1px solid #8b5cf6;border-radius:0;padding:6px 10px">試穿配裝隔離演習中（套用選定配裝能力）</div>'
-                    : ('<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0b1220;border:1px solid #334155;border-radius:0;padding:6px 10px">'
-                        + '<span style="font-size:11px;color:#cbd5e1;font-weight:700">測試戰力</span>'
-                        + '<div style="display:flex;gap:6px">'
+                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
+                    : ('<div class="rpg-hall-power">'
+                        + '<span class="rpg-hall-power-lbl">測試戰力</span>'
                         + tierOrder.map(function (tid) {
                             var tp = tierPresets[tid];
                             if (!tp) return '';
                             var act = curTier === tid;
-                            return '<button data-sandbox-tier="' + tid + '" style="padding:4px 9px;border-radius:0;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#1d4ed8' : '#1e293b') + ';color:' + (act ? '#fff' : '#cbd5e1') + '">' + tp.label + '</button>';
+                            return '<button type="button" data-sandbox-tier="' + tid + '" class="' + (act ? 'is-on' : '') + '">' + tp.label + '</button>';
                         }).join('')
-                        + '</div></div>'));
+                        + '</div>'));
 
-            var diffBtnsHtml = diffs.map(function (did) {
+            var diffBtnsHtml = '<div class="rpg-hall-diffs">' + diffs.map(function (did) {
                 var td = bossHallApi.DIFFICULTY_TIERS[did];
                 var active = curDiff === did;
-                return '<button data-hall-diff="' + did + '" style="flex:1;padding:7px 10px;border-radius:0;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + (active ? '#facc15' : '#334155') + ';background:' + (active ? td.badgeColor : '#1e293b') + ';color:#fff">'
+                return '<button type="button" data-hall-diff="' + did + '" class="' + (active ? 'is-on' : '') + '">'
                     + td.label + (td.allowFormalLoot ? '（可領真掉寶）' : '（僅練習）')
                     + '</button>';
-            }).join('');
+            }).join('') + '</div>';
 
-            var cardsHtml = order.map(function (bid) {
+            var rosterHtml = order.map(function (bid) {
                 var sp = bossHallApi.BOSS_CATALOG[bid];
                 var rec = bossHallLedger ? bossHallLedger.getBossRecord(bid) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
                 var bestSec = rec.bestClearSec && rec.bestClearSec[curDiff] != null ? (rec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
                 var cdLeft = bossHallLedger ? bossHallLedger.getCooldownLeftSec(bid, Date.now()) : 0;
                 var tierProf = bossHallApi.resolveBossCombatProfile(bid, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[sp.mobId] : null);
                 var cdTxt = cdLeft > 0 ? ('冷卻 ' + formatSecLabel(cdLeft)) : '可正式討伐';
-                var formalDisabled = curDiff === 'practice';
-                var needTicket = cdLeft > 0 && !formalDisabled;
-                return '<div style="background:#0b1220;border:1px solid #334155;border-radius:0;padding:12px;display:grid;gap:8px">'
-                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-                    + '  <div><strong style="font-size:14px;color:#fde68a">' + sp.displayName + '</strong> <span style="font-size:11px;color:#94a3b8">Lv.' + tierProf.lv + '｜HP ' + tierProf.hp.toLocaleString() + '</span></div>'
-                    + '  <div style="font-size:11px;color:#7dd3fc">最快紀錄：<strong>' + bestSec + '</strong>｜' + cdTxt + '</div>'
+                var isSel = bid === curBoss;
+                var artUrl = 'rpg/ui/l1_boss_' + bid + '_hd.jpg?v=l1boss8';
+                var accent = BOSS_ACCENTS[bid] || '#d9a441';
+                return '<button type="button" data-hall-select="' + bid + '" class="rpg-hall-roster-item' + (isSel ? ' is-selected' : '') + '" style="--boss-accent:' + accent + '">'
+                    + '<div class="rpg-hall-thumb" style="background-image:url(\'' + artUrl + '\')"></div>'
+                    + '<div class="rpg-hall-rinfo">'
+                    + '  <div class="rpg-hall-rname">' + sp.displayName + '</div>'
+                    + '  <div class="rpg-hall-rstats">Lv.' + tierProf.lv + ' · HP ' + tierProf.hp.toLocaleString() + '</div>'
+                    + '  <div class="rpg-hall-rmeta"><span>最快 ' + bestSec + '</span><span style="color:' + (cdLeft > 0 ? '#fbbf24' : '#86efac') + '">' + cdTxt + '</span></div>'
                     + '</div>'
-                    + '<div style="font-size:11px;color:#cbd5e1">' + sp.summary + '</div>'
-                    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-                    + '  <button data-hall-go="' + bid + '" data-formal="0" style="flex:1;min-width:140px;background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">免費練習</button>'
-                    + (needTicket
-                        ? '<button data-hall-go="' + bid + '" data-formal="1" data-ticket="1" style="flex:1;min-width:160px;background:#7c2d12;color:#ffedd5;border:1px solid #fb923c;border-radius:0;padding:7px 10px;cursor:pointer;font-size:12px;font-weight:700">付 ' + sp.ticketGold.toLocaleString() + ' 金急襲</button>'
-                        : '<button data-hall-go="' + bid + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'style="flex:1;min-width:160px;background:' + (formalDisabled ? '#1e293b' : '#14532d') + ';color:' + (formalDisabled ? '#64748b' : '#dcfce7') + ';border:1px solid ' + (formalDisabled ? '#334155' : '#22c55e') + ';border-radius:0;padding:7px 10px;cursor:' + (formalDisabled ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700">正式討伐</button>')
-                    + '</div>'
-                    + '</div>';
+                    + '</button>';
             }).join('');
 
-            bossHallBodyEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8">'
-                + '<span>選擇目標王與難度立即開戰</span>'
-                + '<span>' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                + '</div>'
-                + powerBarHtml
-                + '<div style="display:flex;gap:8px">' + diffBtnsHtml + '</div>'
-                + '<div style="display:grid;gap:10px">' + cardsHtml + '</div>'
-                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #1e293b">'
-                + '  <span style="font-size:11px;color:#94a3b8">想散步、測試變身外觀或技能特效？</span>'
-                + '  <button id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+            var selSp = bossHallApi.BOSS_CATALOG[curBoss];
+            var selRec = bossHallLedger ? bossHallLedger.getBossRecord(curBoss) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
+            var selBest = selRec.bestClearSec && selRec.bestClearSec[curDiff] != null ? (selRec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
+            var selCd = bossHallLedger ? bossHallLedger.getCooldownLeftSec(curBoss, Date.now()) : 0;
+            var selProf = bossHallApi.resolveBossCombatProfile(curBoss, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[selSp.mobId] : null);
+            var selCdTxt = selCd > 0 ? ('冷卻剩餘 ' + formatSecLabel(selCd)) : '可正式討伐';
+            var selDiffObj = bossHallApi.DIFFICULTY_TIERS[curDiff];
+            var formalDisabled = curDiff === 'practice';
+            var needTicket = selCd > 0 && !formalDisabled;
+            var selArtUrl = 'rpg/ui/l1_boss_' + curBoss + '_hd.jpg?v=l1boss8';
+            var mechs = String(selSp.summary || '').split(/\s*[／/]\s*/).filter(Boolean);
+            var mechHtml = mechs.map(function (m) {
+                return '<span class="rpg-hall-mech-chip">' + m + '</span>';
+            }).join('');
+            var ruleNote = formalDisabled
+                ? '目前為【' + selDiffObj.label + '】：無消耗、不計入冷卻，適合作戰機制演練；切換至「原版真身」或「英雄強化」即可挑戰真實掉寶。'
+                : ('目前為【' + selDiffObj.label + '】：通關可結算正式掉寶並觸發 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分鐘王戰冷卻（冷卻中可付 ' + (selSp.ticketGold || 10000).toLocaleString() + ' 金幣急襲挑戰）。');
+
+            var heroHtml = '<div class="rpg-hall-hero">'
+                + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selArtUrl + '\')">'
+                + '    <div class="rpg-hall-hero-scrim"></div>'
+                + '    <div class="rpg-hall-hero-top">'
+                + '      <span class="rpg-hall-hero-pill">最快通關：<strong>' + selBest + '</strong></span>'
+                + '      <span class="rpg-hall-hero-pill' + (selCd > 0 ? ' is-cd' : '') + '">' + selCdTxt + '</span>'
+                + '    </div>'
+                + '    <div class="rpg-hall-hero-head">'
+                + '      <div class="rpg-hall-hero-arena">' + (selSp.arenaTitle || '') + '</div>'
+                + '      <div class="rpg-hall-hero-title">' + selSp.displayName + '</div>'
+                + '      <div class="rpg-hall-hero-badges">'
+                + '        <span>Lv.' + selProf.lv + '</span>'
+                + '        <span>HP ' + selProf.hp.toLocaleString() + '</span>'
+                + '        <span>' + selDiffObj.label + '</span>'
+                + '      </div>'
+                + '    </div>'
+                + '  </div>'
+                + '  <div class="rpg-hall-hero-body">'
+                + '    <div style="display:flex;flex-direction:column;gap:6px">'
+                + '      <div class="rpg-hall-mech-title">頭目核心機制與警戒</div>'
+                + '      <div class="rpg-hall-mech-list">' + mechHtml + '</div>'
+                + '      <div class="rpg-hall-rule-note">' + ruleNote + '</div>'
+                + '    </div>'
+                + '    <div class="rpg-hall-actions">'
+                + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">免費練習</button>'
+                + (needTicket
+                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selSp.ticketGold.toLocaleString() + ' 金急襲</button>'
+                    : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐') + '</button>')
+                + '    </div>'
+                + '  </div>'
                 + '</div>';
+
+            bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
+                + '  <span>點選左側首領切換殿堂焦點，設定難度與戰力後立即開戰</span>'
+                + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
+                + '</div>'
+                + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
+                + '<div class="rpg-hall-stage">'
+                + '  <div class="rpg-hall-roster">' + rosterHtml + '</div>'
+                +    heroHtml
+                + '</div>'
+                + '<div class="rpg-hall-footer">'
+                + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
+                + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+                + '</div>';
+
+            bossHallBodyEl.querySelectorAll('[data-hall-select]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    hallState.selectedBossId = btn.getAttribute('data-hall-select') || order[0];
+                    renderBossHallModal();
+                });
+            });
 
             bossHallBodyEl.querySelectorAll('[data-sandbox-tier]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
@@ -4739,7 +4886,7 @@
                 added += this.queueAppearanceAssets(ui.appearance, { criticalOnly: false });
                 added += this.queueMapMonsters(mapData, { criticalOnly: false });
                 if (BUNDLES.arenaBackdrops) {
-                    var abKeys = ['blackelder', 'baphomet', 'dk'];
+                    var abKeys = ['blackelder', 'baphomet', 'dk', 'kurt'];
                     for (var abi = 0; abi < abKeys.length; abi++) {
                         var abk = abKeys[abi];
                         var texKey = 'arena_bg_' + abk;
@@ -4841,6 +4988,12 @@
                             else if (gt === G.ROAD) { fill = checker ? '#4c1922' : '#40141c'; stroke = 'rgba(251,191,36,0.32)'; }
                             else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
                             else { fill = checker ? '#25303d' : '#1f2834'; stroke = 'rgba(100,116,139,0.38)'; }
+                        } else if (aTheme === 'wind_citadel') {
+                            if (gt === G.WATER) { fill = checker ? '#060c16' : '#08101c'; stroke = 'rgba(148,163,184,0.10)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#192b3b' : '#142331'; stroke = 'rgba(226,232,240,0.34)'; }
+                            else if (gt === G.ROAD) { fill = checker ? '#2d3b4d' : '#263242'; stroke = 'rgba(186,230,253,0.32)'; }
+                            else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
+                            else { fill = checker ? '#212b38' : '#1b2430'; stroke = 'rgba(148,163,184,0.34)'; }
                         } else {
                             if (gt === G.ROAD) { fill = isDungeon ? (checker ? '#443e37' : '#3d3730') : (checker ? '#57534e' : '#4e4a46'); stroke = 'rgba(107,101,95,0.45)'; }
                             else if (gt === G.SAFE) { fill = isDungeon ? (checker ? '#3b3328' : '#332b22') : (checker ? '#2d4a3e' : '#264136'); stroke = 'rgba(217,119,6,0.55)'; }
@@ -5038,14 +5191,18 @@
                                     } else {
                                         hctx.fillStyle = 'rgba(255,244,214,0.07)';
                                         hctx.fill();
-                                        hctx.strokeStyle = atmos.theme === 'thunder_spire' ? 'rgba(125,211,252,0.20)' : 'rgba(251,146,60,0.18)';
+                                        hctx.strokeStyle = atmos.theme === 'thunder_spire'
+                                            ? 'rgba(125,211,252,0.20)'
+                                            : (atmos.theme === 'wind_citadel' ? 'rgba(226,232,240,0.24)' : 'rgba(251,146,60,0.18)');
                                         hctx.lineWidth = 1;
                                         hctx.stroke();
                                     }
                                 } else if (hgt === G.ALTAR) {
                                     hctx.fillStyle = atmos.theme === 'thunder_spire'
                                         ? 'rgba(14, 116, 144, 0.12)'
-                                        : (atmos.theme === 'blood_forge' ? 'rgba(127, 29, 29, 0.16)' : 'rgba(20, 83, 95, 0.15)');
+                                        : (atmos.theme === 'blood_forge'
+                                            ? 'rgba(127, 29, 29, 0.16)'
+                                            : (atmos.theme === 'wind_citadel' ? 'rgba(148, 163, 184, 0.13)' : 'rgba(20, 83, 95, 0.15)'));
                                     hctx.fill();
                                 } else {
                                     hctx.fillStyle = 'rgba(5,8,14,0.16)';
@@ -5146,6 +5303,17 @@
                         hctx.strokeStyle = 'rgba(217, 179, 108, 0.18)';
                         hctx.lineWidth = 1.5;
                         hctx.strokeRect(-92, -92, 184, 184);
+                    } else if (atmos.theme === 'wind_citadel') {
+                        hctx.strokeStyle = 'rgba(226, 232, 240, 0.24)';
+                        hctx.lineWidth = 2.2;
+                        hctx.beginPath(); hctx.arc(0, 0, 144, 0, Math.PI * 2); hctx.stroke();
+                        hctx.strokeStyle = 'rgba(125, 211, 252, 0.18)';
+                        hctx.lineWidth = 1.4;
+                        hctx.strokeRect(-96, -96, 192, 192);
+                        hctx.save();
+                        hctx.rotate(Math.PI / 4);
+                        hctx.strokeRect(-96, -96, 192, 192);
+                        hctx.restore();
                     }
                     hctx.restore();
                 }
@@ -5515,6 +5683,12 @@
                                 pt.maxLife = 0.7 + Math.random() * 0.8;
                                 pt.size = 1.4 + Math.random() * 1.2;
                                 pt.color = (pi % 2 === 0) ? 0x7dd3fc : 0xbae6fd;
+                            } else if (atmos.particleKind === 'wind_gale') {
+                                pt.vx = -28 - Math.random() * 22;
+                                pt.vy = 8 + (Math.random() - 0.5) * 10;
+                                pt.maxLife = 1.5 + Math.random() * 1.2;
+                                pt.size = 1.3 + Math.random() * 1.4;
+                                pt.color = (pi % 3 === 0) ? 0xe2e8f0 : 0xbae6fd;
                             } else {
                                 pt.vx = (Math.random() - 0.5) * 14;
                                 pt.vy = -9 - Math.random() * 14;

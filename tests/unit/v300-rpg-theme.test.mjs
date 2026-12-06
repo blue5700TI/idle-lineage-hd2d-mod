@@ -245,14 +245,14 @@ test('v3.0-PhaseA~D: authentic Sprite.pak 1998 UI assets, 9-slice frame, spear s
     assert.ok(css.includes('#rpg-exit-card'));
     assert.ok(css.includes('#rpg-minimap-box.is-parchment'));
     assert.ok(css.includes('rpg/ui/l1_window_frame_9slice_hd.png'));
-    assert.ok(css.includes('rpg/ui/l1_slate_tile.png'));
-    assert.ok(css.includes('rpg/ui/l1_chat_slate_tile.png'));
-    assert.ok(css.includes('rpg/ui/l1_hp_bar.png'));
-    assert.ok(css.includes('rpg/ui/l1_mp_bar.png'));
+    assert.ok(css.includes('rpg/ui/l1_slate_tile_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_chat_slate_tile_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_hp_bar_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_mp_bar_hd.png'));
     assert.ok(css.includes('rpg/ui/l1_dock_right_grid_hd.png'));
     assert.ok(css.includes('Cubic_11.woff2'));
-    assert.ok(css.includes('rpg/ui/l1_btn_9slice.png'));
-    assert.ok(css.includes('rpg/ui/l1_btn_active_9slice.png'));
+    assert.ok(css.includes('rpg/ui/l1_btn_9slice_hd.png'));
+    assert.ok(css.includes('rpg/ui/l1_btn_active_9slice_hd.png'));
     assert.ok(css.includes('rpg/ui/l1_bag_shell_hd.png'));
     assert.ok(css.includes('rpg/ui/l1_bag_cell_hd.png'));
 });
@@ -369,4 +369,246 @@ test('v3.0-classic-hud: boss-hall death skips #rpg-death-banner, defeat report o
     assert.ok(sceneSrc.includes("if (!isDeadInBossHall()) battleReportModalEl.style.display = 'none';"));
     assert.ok(sceneSrc.includes("bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead();"));
     assert.ok(sceneSrc.includes("if (engine.player.dead) engine.dispatchCommand({ type: 'revive' });"));
+});
+
+test('v3.0-Tier2-Login-HD: all 16 Tier-2 HD UI PNGs match dimensions, login plaques & reversible emoji cleaning work cleanly', () => {
+    const tier2Specs = [
+        ['rpg/ui/l1_login_plaque_primary_hd.png', 576, 112],
+        ['rpg/ui/l1_login_plaque_secondary_hd.png', 576, 112],
+        ['rpg/ui/l1_btn_9slice_hd.png', 192, 96],
+        ['rpg/ui/l1_btn_active_9slice_hd.png', 192, 96],
+        ['rpg/ui/l1_slate_tile_hd.png', 336, 512],
+        ['rpg/ui/l1_chat_slate_tile_hd.png', 632, 132],
+        ['rpg/ui/l1_hp_bar_hd.png', 282, 40],
+        ['rpg/ui/l1_mp_bar_hd.png', 272, 40],
+        ['rpg/ui/l1_exp_bar_hd.png', 282, 40],
+        ['rpg/ui/l1_zone_safety_hd.png', 436, 96],
+        ['rpg/ui/l1_zone_combat_hd.png', 436, 96],
+        ['rpg/ui/l1_lawful_badge_hd.png', 192, 68],
+        ['rpg/ui/l1_ime_zh_hd.png', 48, 48],
+        ['rpg/ui/l1_btn_restart_hd.png', 232, 84],
+        ['rpg/ui/l1_btn_quit_hd.png', 136, 84],
+        ['rpg/ui/l1_btn_cancel_hd.png', 116, 60]
+    ];
+    for (const [rel, ew, eh] of tier2Specs) {
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing Tier-2 HD asset: ${rel}`);
+        const buf = readFileSync(join(ROOT, rel));
+        assert.equal(buf.subarray(0, 4).toString('hex'), '89504e47', `${rel} invalid PNG header`);
+        assert.equal(buf.readUInt32BE(16), ew, `${rel} expected width ${ew}`);
+        assert.equal(buf.readUInt32BE(20), eh, `${rel} expected height ${eh}`);
+    }
+
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.ok(css.includes('l1_login_plaque_primary_hd.png?v=l1hd3'));
+    assert.ok(css.includes('l1_login_plaque_secondary_hd.png?v=l1hd3'));
+    assert.ok(css.includes('l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch'));
+    assert.ok(css.includes('l1_btn_active_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch'));
+    assert.ok(css.includes('grid-template-columns: 1fr 1fr'));
+    assert.ok(css.includes('html.l1-theme #login-art-stage'));
+    assert.ok(css.includes('html.l1-theme #afk-plugin-panel .m-dex-entry-row button'));
+    assert.ok(css.includes('html.l1-theme #main-menu > p'));
+
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    for (const ref of [
+        'rpg/ui/l1_zone_safety_hd.png?v=l1hd3',
+        'rpg/ui/l1_zone_combat_hd.png?v=l1hd3',
+        'rpg/ui/l1_lawful_badge_hd.png?v=l1hd3',
+        'rpg/ui/l1_ime_zh_hd.png?v=l1hd3',
+        'rpg/ui/l1_btn_restart_hd.png?v=l1hd3',
+        'rpg/ui/l1_btn_quit_hd.png?v=l1hd3',
+        'rpg/ui/l1_btn_cancel_hd.png?v=l1hd3',
+        'rpg/ui/l1_slate_tile_hd.png?v=l1hd3',
+        'rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3',
+        'rpg/ui/l1_hp_bar_hd.png?v=l1hd3',
+        'rpg/ui/l1_mp_bar_hd.png?v=l1hd3',
+        'rpg/ui/l1_exp_bar_hd.png?v=l1hd3'
+    ]) {
+        assert.ok(sceneSrc.includes(ref), `rpg-scene.js must reference ${ref}`);
+    }
+
+    const shellSrc = readFileSync(join(ROOT, 'mod/mod-shell-integrate.js'), 'utf8');
+    assert.ok(shellSrc.includes("menu.insertBefore(lBtn, startBtn.nextSibling)"), 'Login RPG plaque button must be placed right after #btn-start-menu');
+    assert.equal(shellSrc.includes('📖 怪物/掉落查詢'), false, 'extraTools dex label must not contain emoji');
+    assert.equal(shellSrc.includes('📚 遊戲小百科'), false, 'extraTools wiki label must not contain emoji');
+
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('✨ 戰鬥特效：開啟'), '戰鬥特效：開啟');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('🔢 傷害數字：關閉'), '傷害數字：關閉');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('⚙️ 其他功能'), '其他功能');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('🔍 搜尋名稱…(武/防/道具共用)'), '搜尋名稱…(武/防/道具共用)');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('🗑️ 快速廢品'), '快速廢品');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('2D 討伐殿堂'), '2D 討伐殿堂');
+    assert.equal(LINEAGE_THEME.stripLeadingEmoji('+9 歐西里斯雙手劍'), '+9 歐西里斯雙手劍');
+
+    // Mock DOM 可逆 Emoji 清理與還原驗證
+    const makeMockBtn = (txt) => {
+        const attrs = {};
+        const tn = { nodeType: 3, nodeValue: txt };
+        return {
+            childNodes: [tn],
+            getAttribute: (k) => (k in attrs ? attrs[k] : null),
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            removeAttribute: (k) => { delete attrs[k]; },
+            get text() { return tn.nodeValue; }
+        };
+    };
+    const b1 = makeMockBtn('✨ 戰鬥特效：開啟');
+    const b2 = makeMockBtn('🔌 外掛');
+    const inp = {
+        placeholder: '🔍 搜尋名稱…',
+        _attrs: {},
+        getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; },
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        removeAttribute(k) { delete this._attrs[k]; }
+    };
+    const mockDoc = {
+        querySelectorAll(sel) {
+            if (sel.includes('data-l1-orig-text')) return [b1, b2].filter((x) => x.getAttribute('data-l1-orig-text') !== null);
+            if (sel.includes('data-l1-orig-ph')) return inp.getAttribute('data-l1-orig-ph') !== null ? [inp] : [];
+            if (sel.includes('#afk-toggles-entry')) return [b1, b2];
+            if (sel.includes('placeholder')) return [inp];
+            return [];
+        }
+    };
+    const cleaned = LINEAGE_THEME.cleanUiEmojis(mockDoc);
+    assert.equal(cleaned, 3);
+    assert.equal(b1.text, '戰鬥特效：開啟');
+    assert.equal(b2.text, '外掛');
+    assert.equal(inp.placeholder, '搜尋名稱…');
+    const restored = LINEAGE_THEME.restoreUiEmojis(mockDoc);
+    assert.equal(restored, 3);
+    assert.equal(b1.text, '✨ 戰鬥特效：開啟');
+    assert.equal(b2.text, '🔌 外掛');
+    assert.equal(inp.placeholder, '🔍 搜尋名稱…');
+});
+
+test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC labels, slate headers & reversible map override', () => {
+    function readJpegSize(buf) {
+        assert.equal(buf[0], 0xff);
+        assert.equal(buf[1], 0xd8);
+        let pos = 2;
+        while (pos + 9 < buf.length) {
+            if (buf[pos] !== 0xff) { pos++; continue; }
+            const marker = buf[pos + 1];
+            if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+                return { height: buf.readUInt16BE(pos + 5), width: buf.readUInt16BE(pos + 7) };
+            }
+            if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+                pos += 2; continue;
+            }
+            const segLen = buf.readUInt16BE(pos + 2);
+            pos += 2 + segLen;
+        }
+        throw new Error('SOF marker not found');
+    }
+
+    const expectedTowns = [
+        'rpg/arenas/town_talking_hd.jpg',
+        'rpg/arenas/town_giran_hd.jpg',
+        'rpg/arenas/town_gludin_hd.jpg',
+        'rpg/arenas/town_aden_hd.jpg',
+        'rpg/arenas/town_silver_knight_hd.jpg',
+        'rpg/arenas/town_elf_hd.jpg'
+    ];
+    for (const rel of expectedTowns) {
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing HD town backdrop: ${rel}`);
+        const buf = readFileSync(join(ROOT, rel));
+        const sz = readJpegSize(buf);
+        assert.equal(sz.width, 1600, `${rel} expected width 1600`);
+        assert.equal(sz.height, 900, `${rel} expected height 900`);
+    }
+
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.ok(css.includes('html.l1-theme #map-view-panel > .panel-header'), 'Must style map panel header with slate');
+    assert.ok(css.includes('html.l1-theme #town-npc-map, html.l1-theme #battle-view.has-bg'), 'Must frame map viewport with bronze border');
+    assert.ok(css.includes('html.l1-theme .town-npc .tn-label'), 'Must style classical NPC nameplates');
+    assert.ok(css.includes('html.l1-theme .town-npc.wandering-player .tn-label'), 'Must style wandering player nameplates');
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
+
+    // Test unencoded, URL-encoded, idempotent & fallback warm-overlay behavior + full restore
+    function makeMockMapDoc(initialBg) {
+        const attrs = {};
+        const mapEl = {
+            style: { backgroundImage: initialBg },
+            getAttribute: (k) => (k in attrs ? attrs[k] : null),
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            removeAttribute: (k) => { delete attrs[k]; }
+        };
+        return {
+            mapEl,
+            getElementById: (id) => (id === 'town-npc-map' ? mapEl : null)
+        };
+    }
+
+    const rawBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/說話之島村莊.jpg")';
+    const d1 = makeMockMapDoc(rawBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d1), true);
+    assert.ok(d1.mapEl.style.backgroundImage.includes('rpg/arenas/town_talking_hd.jpg?v=l1town1'));
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d1), false, 'Idempotent repeated sync should return false');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(d1), true);
+    assert.equal(d1.mapEl.style.backgroundImage, rawBg);
+
+    const encBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/%E5%A5%87%E5%B2%A9%E5%9F%8E%E9%8E%AE.jpg")';
+    const d2 = makeMockMapDoc(encBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d2), true);
+    assert.ok(d2.mapEl.style.backgroundImage.includes('rpg/arenas/town_giran_hd.jpg?v=l1town1'));
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(d2), true);
+    assert.equal(d2.mapEl.style.backgroundImage, encBg);
+
+    const otherBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/海音城鎮.jpg")';
+    const d3 = makeMockMapDoc(otherBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d3), true);
+    assert.ok(d3.mapEl.style.backgroundImage.includes('rgba(12, 9, 6,'));
+    assert.equal(d3.mapEl.style.backgroundImage.includes('15,23,42'), false);
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(d3), true);
+    assert.equal(d3.mapEl.style.backgroundImage, otherBg);
+});
+
+test('v3.0-BossHall-Redesign: 5 HD 640x360 boss portraits, dual-column hall stage, dual plaques & stretch 9-slice buttons', () => {
+    function readJpegSize(buf) {
+        assert.equal(buf[0], 0xff);
+        assert.equal(buf[1], 0xd8);
+        let pos = 2;
+        while (pos + 9 < buf.length) {
+            if (buf[pos] !== 0xff) { pos++; continue; }
+            const marker = buf[pos + 1];
+            if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+                return { height: buf.readUInt16BE(pos + 5), width: buf.readUInt16BE(pos + 7) };
+            }
+            if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+                pos += 2; continue;
+            }
+            const segLen = buf.readUInt16BE(pos + 2);
+            pos += 2 + segLen;
+        }
+        throw new Error('SOF marker not found');
+    }
+
+    for (const bid of ['blackelder', 'baphomet', 'dk', 'elder', 'kurt']) {
+        const rel = `rpg/ui/l1_boss_${bid}_hd.jpg`;
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing boss HD art: ${rel}`);
+        const sz = readJpegSize(readFileSync(join(ROOT, rel)));
+        assert.equal(sz.width, 640, `${rel} expected width 640`);
+        assert.equal(sz.height, 360, `${rel} expected height 360`);
+    }
+
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    for (const marker of [
+        '.rpg-hall-stage',
+        '.rpg-hall-roster',
+        '.rpg-hall-hero',
+        '.rpg-hall-mech-chip',
+        'data-hall-select',
+        'rpg-hall-act-primary',
+        'rpg-hall-act-secondary',
+        'rpg/ui/l1_boss_dk_hd.jpg?v=l1boss8'
+    ]) {
+        assert.ok(sceneSrc.includes(marker), `rpg-scene.js missing ${marker}`);
+    }
+
+    const css = LINEAGE_THEME.buildThemeCss();
+    assert.ok(css.includes('.rpg-hall-act-primary:not([disabled])'));
+    assert.ok(css.includes('.rpg-hall-act-secondary:not([disabled])'));
+    assert.ok(css.includes('[data-sandbox-tier].is-on'));
+    assert.ok(css.includes('[data-hall-diff].is-on'));
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 });

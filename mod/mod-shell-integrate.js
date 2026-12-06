@@ -219,8 +219,11 @@
                 triggerRpgWarmup();
                 if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') root.MOD_RPG.open();
             });
+            var startBtn = document.getElementById('btn-start-menu');
             var stgWrap = document.getElementById('afk-stg-wrap');
-            if (stgWrap && stgWrap.parentNode === menu) {
+            if (startBtn && startBtn.parentNode === menu) {
+                menu.insertBefore(lBtn, startBtn.nextSibling);
+            } else if (stgWrap && stgWrap.parentNode === menu) {
                 menu.insertBefore(lBtn, stgWrap);
             } else {
                 menu.appendChild(lBtn);
@@ -704,10 +707,10 @@
 
         var extraTools = [];
         if (root.AFK_DEX_API && typeof root.AFK_DEX_API.open === 'function') {
-            extraTools.push({ id: 'dex', label: '📖 怪物/掉落查詢', fn: function () { root.AFK_DEX_API.open(); } });
+            extraTools.push({ id: 'dex', label: '怪物/掉落查詢', fn: function () { root.AFK_DEX_API.open(); } });
         }
         if (root.AFK_WIKI_API && typeof root.AFK_WIKI_API.open === 'function') {
-            extraTools.push({ id: 'wiki', label: '📚 遊戲小百科', fn: function () { root.AFK_WIKI_API.open(); } });
+            extraTools.push({ id: 'wiki', label: '遊戲小百科', fn: function () { root.AFK_WIKI_API.open(); } });
         }
         [
             { id: 'm-afk-nav-train', label: '🥊 木人場' },

@@ -35,21 +35,25 @@ test('v2.4.1 Boss Hall arenas have distinct themes, 1:1 calibrated backdrops, sp
     const elder = MAPS.createBossHallArena('blackelder', 20261202);
     const bapho = MAPS.createBossHallArena('baphomet', 20261202);
     const dk = MAPS.createBossHallArena('dk', 20261202);
+    const kurt = MAPS.createBossHallArena('kurt', 20261202);
 
     assert.equal(elder.arenaTheme, 'thunder_spire');
     assert.equal(bapho.arenaTheme, 'blood_forge');
     assert.equal(dk.arenaTheme, 'undead_throne');
+    assert.equal(kurt.arenaTheme, 'wind_citadel');
 
-    // 三張殿堂實景進場方位各自獨立（黑長者正南石橋／巴風特西南石階／死騎王右側古墓拱門）
+    // 四張殿堂實景進場方位各自獨立（黑長者正南石橋／巴風特西南石階／死騎王右側古墓拱門／克特東南石橋）
     assert.ok(elder.spawnPoint.u >= 24 && elder.spawnPoint.v >= 23, `blackelder spawn should be on south bridge: ${JSON.stringify(elder.spawnPoint)}`);
     assert.ok(bapho.spawnPoint.u <= 15 && bapho.spawnPoint.v >= 25, `baphomet spawn should be on south-west steps: ${JSON.stringify(bapho.spawnPoint)}`);
     assert.ok(dk.spawnPoint.u >= 24 && dk.spawnPoint.v >= 14 && dk.spawnPoint.v < 23, `dk spawn should be on tomb arch steps: ${JSON.stringify(dk.spawnPoint)}`);
+    assert.ok(kurt.spawnPoint.u >= 25 && kurt.spawnPoint.v >= 19 && kurt.spawnPoint.v <= 22, `kurt spawn should be on south-east wind bridge: ${JSON.stringify(kurt.spawnPoint)}`);
 
     assert.equal(elder.coverPillars.length, 6);
     assert.equal(bapho.coverPillars.length, 4);
     assert.equal(dk.coverPillars.length, 6);
+    assert.equal(kurt.coverPillars.length, 6);
 
-    for (const arena of [elder, bapho, dk]) {
+    for (const arena of [elder, bapho, dk, kurt]) {
         assert.equal(arena.width, 32);
         assert.equal(arena.height, 32);
         assert.equal(arena.isBossHall, true);
@@ -64,12 +68,16 @@ test('v2.4.1 Boss Hall arenas have distinct themes, 1:1 calibrated backdrops, sp
         assert.equal(pRes.found, true, `${arena.arenaTheme} must keep A* path from spawn to boss`);
     }
 
+    const kurtBossPath = ISO.findPath(kurt, kurt.spawnPoint.u, kurt.spawnPoint.v, kurt.monsterSpawns[0].u, kurt.monsterSpawns[0].v);
+    assert.equal(kurtBossPath.found, true, 'wind_citadel must keep A* path to kurt bossSpawn');
+
     assert.equal(elder.isWalkable(16, 20), true);
     assert.equal(dk.isWalkable(16, 13), true);
+    assert.equal(kurt.isWalkable(14, 15), true);
 });
 
 test('v2.4.1 pre-rendered 1920x1080 arena backdrops exist and match valid JPEG dimensions', () => {
-    for (const id of ['blackelder', 'baphomet', 'dk']) {
+    for (const id of ['blackelder', 'baphomet', 'dk', 'kurt']) {
         const jpgPath = `rpg/arenas/arena_${id}.jpg`;
         assert.equal(existsSync(jpgPath), true, `Missing backdrop file ${jpgPath}`);
         const dim = readJpegDimensions(readFileSync(jpgPath));
@@ -84,6 +92,7 @@ test('v2.4.1 bundle manifest, rpg-scene.js, and sw.js register arenaBackdrops fo
     assert.match(manifestSrc, /arena_blackelder\.jpg\?v=[0-9a-f]{10}/);
     assert.match(manifestSrc, /arena_baphomet\.jpg\?v=[0-9a-f]{10}/);
     assert.match(manifestSrc, /arena_dk\.jpg\?v=[0-9a-f]{10}/);
+    assert.match(manifestSrc, /arena_kurt\.jpg\?v=[0-9a-f]{10}/);
     assert.doesNotMatch(manifestSrc, /zoneArenaHdPng/);
 
     const sceneSrc = readFileSync('rpg/rpg-scene.js', 'utf8');

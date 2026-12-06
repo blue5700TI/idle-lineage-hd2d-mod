@@ -552,7 +552,7 @@
      * - baphomet (`blood_forge`): 深淵血獄熔岩遺跡（西南石階＋雙橋＋中央八角祭壇孤島）
      * - dk (`undead_throne`): 古魯丁深層亡靈大殿（東南古墓拱門＋羅盤大廳＋東北骸骨王座）
      * - elder：沿用黑長者雷霆高台底圖與碰撞，只把王的光環與中央光點改成金色
-     * - kurt：沿用死亡騎士王座大廳底圖與碰撞，王的光環改銀白
+     * - kurt (`wind_citadel`): 風洞石窟・銀騎士團審判殿堂（東南寬石橋＋中央八芒星圓陣＋六座冰藍火盆石柱＋北側銀石王座）
      */
     function createBossHallArena(bossId, seed) {
         var bId = bossId || 'blackelder';
@@ -561,7 +561,7 @@
             baphomet: { mobId: 'baphomet', name: '巴風特', title: '討伐殿堂：巴風特血獄祭壇', shortTitle: '殿堂：巴風特' },
             dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' },
             elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' },
-            kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：克特王座大廳', shortTitle: '殿堂：克特' }
+            kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：風洞騎士審判殿堂', shortTitle: '殿堂：克特' }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -670,7 +670,7 @@
                     { u: 14.5, v: 12.0, color: 0xef4444, radius: 170, intensity: 0.18, phase: 4.5 }
                 ]
             };
-        } else if (bId === 'dk' || bId === 'kurt') {
+        } else if (bId === 'dk') {
             arenaTheme = 'undead_throne';
             backdrop = {
                 key: 'arena_bg_dk',
@@ -732,6 +732,70 @@
                     { u: 19.5, v: 6.0, color: 0xf97316, radius: 115, intensity: 0.26, phase: 1.7 },
                     { u: 26.5, v: 13.0, color: 0xf59e0b, radius: 115, intensity: 0.26, phase: 2.8 },
                     { u: 13.5, v: 6.0, color: 0x2dd4bf, radius: 155, intensity: 0.24, phase: 0.0 }
+                ]
+            };
+        } else if (bId === 'kurt') {
+            arenaTheme = 'wind_citadel';
+            backdrop = {
+                key: 'arena_bg_kurt',
+                urlKey: 'kurt',
+                anchorU: 13.5,
+                anchorV: 14.0,
+                scale: 0.86
+            };
+            // 1. 萬丈寒霧風洞裂谷深淵
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 主殿寬闊玄武岩石板廣場 (u: 5..23, v: 10..23) + 西北牆角平地 (u: 6..10, v: 8..9)
+            carveRect(5, 10, 23, 23, GROUND.STONE);
+            carveRect(6, 8, 10, 9, GROUND.STONE);
+            // 中央騎士團八芒星審判圓陣區 (u: 11..18, v: 13..19)，含相容測試點 (16, 12)
+            carveRect(11, 13, 18, 19, GROUND.ALTAR);
+            carveTile(16, 12, GROUND.ALTAR);
+            // 東南寬闊石橋走廊與安全整備平台 (u: 23..28, v: 18..20)
+            carveRect(23, 18, 25, 20, GROUND.ROAD);
+            carveRect(25, 18, 28, 20, GROUND.SAFE);
+
+            spawnPoint = { u: 26.0, v: 19.0 };
+            portalPoint = { u: 27, v: 19 };
+            altarCenter = { u: 14.2, v: 15.8 };
+            bossSpawn = { u: 14.2, v: 15.8 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 2. 周邊 6 座八角銀石冷焰火盆石柱（精準對應 calib_kurt.png 柱基座標）
+            coverPillars = [
+                { u: 4, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
+                { u: 4, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
+                { u: 7, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
+                { u: 15, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
+                { u: 21, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
+                { u: 21, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'wind_throne', u: 14, v: 5 },
+                { kind: 'wind_banner', u: 11, v: 4 },
+                { kind: 'wind_banner', u: 16, v: 5 },
+                { kind: 'wind_brazier', u: 4, v: 10 },
+                { kind: 'wind_brazier', u: 21, v: 10 }
+            ];
+            atmosphere = {
+                theme: 'wind_citadel',
+                hazardKind: 'abyss',
+                vignetteColor: 'rgba(8, 13, 20, 0.58)',
+                particleKind: 'wind_gale',
+                bossAuraColor: 0xe2e8f0,
+                lightPoints: [
+                    // 對齊 6 座銀藍魔法火盆火光 + 中央圓陣 + 騎士指揮王座冷銀光輝
+                    { u: 0.5, v: 6.0, color: 0x38bdf8, radius: 135, intensity: 0.30, phase: 0.2 },
+                    { u: 0.5, v: 14.0, color: 0x7dd3fc, radius: 135, intensity: 0.30, phase: 1.1 },
+                    { u: 3.5, v: 19.0, color: 0x38bdf8, radius: 135, intensity: 0.30, phase: 2.0 },
+                    { u: 14.0, v: 20.5, color: 0x7dd3fc, radius: 135, intensity: 0.30, phase: 2.9 },
+                    { u: 19.5, v: 14.5, color: 0x38bdf8, radius: 135, intensity: 0.30, phase: 3.8 },
+                    { u: 19.5, v: 7.5, color: 0x7dd3fc, radius: 135, intensity: 0.30, phase: 4.7 },
+                    { u: 14.2, v: 15.8, color: 0xe2e8f0, radius: 170, intensity: 0.18, phase: 0.6 },
+                    { u: 12.0, v: 4.0, color: 0x94a3b8, radius: 145, intensity: 0.20, phase: 1.8 }
                 ]
             };
         } else {
@@ -807,9 +871,6 @@
             };
         }
 
-        if (bId === 'kurt' && atmosphere) {
-            atmosphere = Object.assign({}, atmosphere, { bossAuraColor: 0xe2e8f0 });
-        }
         if (bId === 'elder' && atmosphere) {
             atmosphere = Object.assign({}, atmosphere, {
                 bossAuraColor: 0xfacc15,

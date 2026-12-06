@@ -7,8 +7,9 @@
  *   1. rpg/arenas/arena_blackelder.jpg
  *   2. rpg/arenas/arena_baphomet.jpg
  *   3. rpg/arenas/arena_dk.jpg
- *   4. .scratch/calib_{blackelder,baphomet,dk}.png（2:1 32x32 網格座標校準圖）
- *   5. 更新 rpg/rpg-bundle-manifest.js 中的 arenaBackdrops 含 SHA-1 ?v= 版號
+ *   4. rpg/arenas/arena_kurt.jpg
+ *   5. .scratch/calib_{blackelder,baphomet,dk,kurt}.png（2:1 32x32 網格座標校準圖）
+ *   6. 更新 rpg/rpg-bundle-manifest.js 中的 arenaBackdrops 含 SHA-1 ?v= 版號
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -25,7 +26,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 const BACKDROP_SPECS = [
     { id: 'blackelder', anchorU: 14.5, anchorV: 11.5, scale: 0.88 },
     { id: 'baphomet', anchorU: 14.5, anchorV: 12.0, scale: 0.84 },
-    { id: 'dk', anchorU: 13.0, anchorV: 14.5, scale: 0.86 }
+    { id: 'dk', anchorU: 13.0, anchorV: 14.5, scale: 0.86 },
+    { id: 'kurt', anchorU: 13.5, anchorV: 14.0, scale: 0.86 }
 ];
 
 const psScript = `
@@ -38,7 +40,8 @@ $GridH = 32
 $specs = @(
   @{ id='blackelder'; au=14.5; av=11.5; scale=0.88 },
   @{ id='baphomet';   au=14.5; av=12.0; scale=0.84 },
-  @{ id='dk';         au=13.0; av=14.5; scale=0.86 }
+  @{ id='dk';         au=13.0; av=14.5; scale=0.86 },
+  @{ id='kurt';       au=13.5; av=14.0; scale=0.86 }
 )
 
 $jpegCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
