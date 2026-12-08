@@ -481,7 +481,7 @@ test('v3.0-Tier2-Login-HD: all 16 Tier-2 HD UI PNGs match dimensions, login plaq
     assert.equal(inp.placeholder, '🔍 搜尋名稱…');
 });
 
-test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC labels, slate headers & reversible map override', () => {
+test('v3.0-Town-HD-Backdrop: all 23 safe-zone HD-2D 1600x900 backdrops, castle/town disambiguation, fullwidth URL encoding & reversible map override', () => {
     function readJpegSize(buf) {
         assert.equal(buf[0], 0xff);
         assert.equal(buf[1], 0xd8);
@@ -507,7 +507,24 @@ test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC
         'rpg/arenas/town_gludin_hd.jpg',
         'rpg/arenas/town_aden_hd.jpg',
         'rpg/arenas/town_silver_knight_hd.jpg',
-        'rpg/arenas/town_elf_hd.jpg'
+        'rpg/arenas/town_elf_hd.jpg',
+        'rpg/arenas/town_heine_hd.jpg',
+        'rpg/arenas/town_oren_hd.jpg',
+        'rpg/arenas/town_witon_hd.jpg',
+        'rpg/arenas/town_ivory_tower_hd.jpg',
+        'rpg/arenas/town_gludio_hd.jpg',
+        'rpg/arenas/town_pirate_village_hd.jpg',
+        'rpg/arenas/town_silent_hd.jpg',
+        'rpg/arenas/town_hyperia_hd.jpg',
+        'rpg/arenas/town_behemoth_hd.jpg',
+        'rpg/arenas/town_kent_castle_hd.jpg',
+        'rpg/arenas/town_windwood_castle_hd.jpg',
+        'rpg/arenas/town_heine_castle_hd.jpg',
+        'rpg/arenas/town_sherine_hd.jpg',
+        'rpg/arenas/town_flame_audience_hd.jpg',
+        'rpg/arenas/town_pride_hd.jpg',
+        'rpg/arenas/town_rift_hd.jpg',
+        'rpg/arenas/town_elder_council_hd.jpg'
     ];
     for (const rel of expectedTowns) {
         assert.equal(existsSync(join(ROOT, rel)), true, `Missing HD town backdrop: ${rel}`);
@@ -524,7 +541,7 @@ test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC
     assert.ok(css.includes('html.l1-theme .town-npc.wandering-player .tn-label'), 'Must style wandering player nameplates');
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 
-    // Test unencoded, URL-encoded, idempotent & fallback warm-overlay behavior + full restore
+    // Test unencoded, URL-encoded (including fullwidth parentheses), silentcave alias, castle vs town disambiguation & fallback warm-overlay + full restore
     function makeMockMapDoc(initialBg) {
         const attrs = {};
         const mapEl = {
@@ -542,7 +559,7 @@ test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC
     const rawBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/說話之島村莊.jpg")';
     const d1 = makeMockMapDoc(rawBg);
     assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d1), true);
-    assert.ok(d1.mapEl.style.backgroundImage.includes('rpg/arenas/town_talking_hd.jpg?v=l1town1'));
+    assert.ok(d1.mapEl.style.backgroundImage.includes('rpg/arenas/town_talking_hd.jpg?v=l1town2'));
     assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d1), false, 'Idempotent repeated sync should return false');
     assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(d1), true);
     assert.equal(d1.mapEl.style.backgroundImage, rawBg);
@@ -550,11 +567,36 @@ test('v3.0-Town-HD-Backdrop: 6 core town HD-2D 1600x900 backdrops, classical NPC
     const encBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/%E5%A5%87%E5%B2%A9%E5%9F%8E%E9%8E%AE.jpg")';
     const d2 = makeMockMapDoc(encBg);
     assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d2), true);
-    assert.ok(d2.mapEl.style.backgroundImage.includes('rpg/arenas/town_giran_hd.jpg?v=l1town1'));
+    assert.ok(d2.mapEl.style.backgroundImage.includes('rpg/arenas/town_giran_hd.jpg?v=l1town2'));
     assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(d2), true);
     assert.equal(d2.mapEl.style.backgroundImage, encBg);
 
-    const otherBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/海音城鎮.jpg")';
+    const encIvoryBg = `linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/${encodeURIComponent('象牙塔（1~3樓）.jpg')}")`;
+    const dIvory = makeMockMapDoc(encIvoryBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(dIvory), true);
+    assert.ok(dIvory.mapEl.style.backgroundImage.includes('rpg/arenas/town_ivory_tower_hd.jpg?v=l1town2'));
+    assert.equal(dIvory.mapEl.getAttribute('data-l1-town'), 'town_ivory_tower');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(dIvory), true);
+    assert.equal(dIvory.mapEl.style.backgroundImage, encIvoryBg);
+
+    const silentAliasBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/bg/towns/silentcave.png")';
+    const dSilent = makeMockMapDoc(silentAliasBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(dSilent), true);
+    assert.ok(dSilent.mapEl.style.backgroundImage.includes('rpg/arenas/town_silent_hd.jpg?v=l1town2'));
+    assert.equal(dSilent.mapEl.getAttribute('data-l1-town'), 'town_silent');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(dSilent), true);
+    assert.equal(dSilent.mapEl.style.backgroundImage, silentAliasBg);
+
+    // 海音城（攻城城堡）與海音城鎮必須精確區分
+    const heineCastleBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/海音城.jpg")';
+    const dHeineC = makeMockMapDoc(heineCastleBg);
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(dHeineC), true);
+    assert.ok(dHeineC.mapEl.style.backgroundImage.includes('rpg/arenas/town_heine_castle_hd.jpg?v=l1town2'));
+    assert.equal(dHeineC.mapEl.getAttribute('data-l1-town'), 'town_heine_castle');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(dHeineC), true);
+    assert.equal(dHeineC.mapEl.style.backgroundImage, heineCastleBg);
+
+    const otherBg = 'linear-gradient(rgba(15,23,42,.12), rgba(15,23,42,.30)), url("assets/area/1920x1080/未收錄安全區.jpg")';
     const d3 = makeMockMapDoc(otherBg);
     assert.equal(LINEAGE_THEME.syncTownMapBackdrop(d3), true);
     assert.ok(d3.mapEl.style.backgroundImage.includes('rgba(12, 9, 6,'));
@@ -611,4 +653,258 @@ test('v3.0-BossHall-Redesign: 5 HD 640x360 boss portraits, dual-column hall stag
     assert.ok(css.includes('[data-sandbox-tier].is-on'));
     assert.ok(css.includes('[data-hall-diff].is-on'));
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
+});
+
+test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe bounds/spacing, castle throne & dynamic clan fallback & restore cleanly', () => {
+    const spotsMap = LINEAGE_THEME.TOWN_HD_NPC_SPOTS;
+    const buyersMap = LINEAGE_THEME.TOWN_HD_BUYER_SPOTS;
+    assert.ok(spotsMap && buyersMap);
+
+    const expectedCounts = {
+        town_talking: 12,
+        town_giran: 11,
+        town_gludin: 5,
+        town_aden: 7,
+        town_silver_knight: 8,
+        town_elf: 15,
+        town_heine: 7,
+        town_oren: 6,
+        town_witon: 10,
+        town_ivory_tower: 9,
+        town_gludio: 2,
+        town_pirate_village: 4,
+        town_silent: 9,
+        town_hyperia: 5,
+        town_behemoth: 5,
+        town_kent_castle: 8,
+        town_windwood_castle: 6,
+        town_heine_castle: 6,
+        town_sherine: 3,
+        town_flame_audience: 5,
+        town_pride: 4,
+        town_rift: 2,
+        town_elder_council: 3
+    };
+
+    for (const [tid, count] of Object.entries(expectedCounts)) {
+        const entries = Object.entries(spotsMap[tid] || {});
+        assert.equal(entries.length, count, `${tid} expected ${count} NPCs`);
+        for (let i = 0; i < entries.length; i++) {
+            const [name, [x, y]] = entries[i];
+            assert.ok(x >= 10 && x <= 92 && y >= 20 && y <= 92, `${tid} ${name} out of bounds: [${x}, ${y}]`);
+            for (let j = i + 1; j < entries.length; j++) {
+                const [name2, [x2, y2]] = entries[j];
+                const dist = Math.hypot(x - x2, y - y2);
+                assert.ok(dist >= 8.5, `${tid} ${name} vs ${name2} too close (${dist.toFixed(1)}%)`);
+            }
+        }
+        assert.ok(Array.isArray(buyersMap[tid]) && buyersMap[tid].length === 2);
+    }
+
+    function makeNpcNode(name, left, top, isWanderer, title) {
+        const attrs = {};
+        return {
+            className: isWanderer ? 'town-npc wandering-player' : 'town-npc',
+            style: { left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)) },
+            querySelector(sel) {
+                if (sel === '.tn-name') return { textContent: name };
+                if (sel === '.tn-title') return { textContent: title || '' };
+                return null;
+            },
+            setAttribute(k, v) { attrs[k] = String(v); },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+            removeAttribute(k) { delete attrs[k]; }
+        };
+    }
+
+    const nBasin = makeNpcNode('巴辛', 48, 40, false, '妖魔商人');
+    const nPandora = makeNpcNode('潘朵拉', 51, 82, false, '黑市');
+    const nBuyer = makeNpcNode('大盤商', 57.5, 55, true, '玩家收購'); // 故意撞到新版巴辛 (57.5, 55)
+    const mapAttrs = {};
+    const mapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/bg/towns/說話之島村莊.jpg")' },
+        setAttribute(k, v) { mapAttrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(mapAttrs, k) ? mapAttrs[k] : null; },
+        removeAttribute(k) { delete mapAttrs[k]; },
+        querySelectorAll(sel) {
+            return sel === '.town-npc' ? [nBasin, nPandora, nBuyer] : [];
+        }
+    };
+    const fakeDoc = {
+        getElementById(id) { return id === 'town-npc-map' ? mapEl : null; }
+    };
+
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeDoc), true);
+    assert.equal(mapEl.getAttribute('data-l1-town'), 'town_talking');
+    assert.equal(nBasin.style.left, '57.5%');
+    assert.equal(nBasin.style.top, '55%');
+    assert.equal(nBasin.style.zIndex, '550');
+    assert.equal(nBasin.getAttribute('data-l1-role'), 'shop');
+    assert.equal(nPandora.style.left, '56%');
+    assert.equal(nPandora.style.top, '78%');
+    assert.equal(nPandora.getAttribute('data-l1-role'), 'blackmarket');
+    assert.equal(nBuyer.getAttribute('data-l1-role'), null, 'Wandering player should keep its own purple style');
+    // 收購玩家與新版巴辛距離 < 10%，應移至 town_talking 安全預留點 [46, 65]
+    assert.equal(nBuyer.style.left, '46%');
+    assert.equal(nBuyer.style.top, '65%');
+    // 已套用下再同步不會產生無謂改寫
+    assert.equal(LINEAGE_THEME.syncTownNpcSpots(fakeDoc, 'town_talking'), 0);
+
+    // 關閉主題應 100% 無損還原底圖、NPC 原始座標與角色徽點屬性
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeDoc), true);
+    assert.equal(mapEl.getAttribute('data-l1-town'), null);
+    assert.equal(nBasin.style.left, '48%');
+    assert.equal(nBasin.style.top, '40%');
+    assert.equal(nBasin.getAttribute('data-l1-orig-left'), null);
+    assert.equal(nBasin.getAttribute('data-l1-role'), null);
+    assert.equal(nPandora.getAttribute('data-l1-role'), null);
+    assert.equal(nBuyer.style.left, '57.5%');
+    assert.equal(nBuyer.style.top, '55%');
+
+    // 驗證海音／歐瑞「血盟」動態改為盟主名稱時仍可正確對位並無損還原
+    const nHeineClan = makeNpcNode('王者盟主', 50, 50, false, '血盟');
+    const heineAttrs = {};
+    const heineMapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/海音城鎮.jpg")' },
+        setAttribute(k, v) { heineAttrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(heineAttrs, k) ? heineAttrs[k] : null; },
+        removeAttribute(k) { delete heineAttrs[k]; },
+        querySelectorAll(sel) { return sel === '.town-npc' ? [nHeineClan] : []; }
+    };
+    const fakeHeineDoc = { getElementById(id) { return id === 'town-npc-map' ? heineMapEl : null; } };
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeHeineDoc), true);
+    assert.equal(nHeineClan.style.left, '79%');
+    assert.equal(nHeineClan.style.top, '46%');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeHeineDoc), true);
+    assert.equal(nHeineClan.style.left, '50%');
+    assert.equal(nHeineClan.style.top, '50%');
+
+    const nOrenClan = makeNpcNode('雪山盟主', 22, 72, false, '血盟');
+    const orenAttrs = {};
+    const orenMapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/歐瑞村莊.jpg")' },
+        setAttribute(k, v) { orenAttrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(orenAttrs, k) ? orenAttrs[k] : null; },
+        removeAttribute(k) { delete orenAttrs[k]; },
+        querySelectorAll(sel) { return sel === '.town-npc' ? [nOrenClan] : []; }
+    };
+    const fakeOrenDoc = { getElementById(id) { return id === 'town-npc-map' ? orenMapEl : null; } };
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeOrenDoc), true);
+    assert.equal(nOrenClan.style.left, '40.5%');
+    assert.equal(nOrenClan.style.top, '84%');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeOrenDoc), true);
+    assert.equal(nOrenClan.style.left, '22%');
+    assert.equal(nOrenClan.style.top, '72%');
+
+    // 驗證攻城城堡（肯特城）王座血盟 NPC 無論顯示依詩蒂／特羅斯／盟主名皆對位至王座點，並可無損還原
+    const nKentLord = makeNpcNode('依詩蒂', 50, 35, false, '血盟');
+    const nKentGuard = makeNpcNode('肯特守衛隊長', 61, 61, false, '城堡護衛');
+    const kentAttrs = {};
+    const kentMapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/肯特城.jpg")' },
+        setAttribute(k, v) { kentAttrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(kentAttrs, k) ? kentAttrs[k] : null; },
+        removeAttribute(k) { delete kentAttrs[k]; },
+        querySelectorAll(sel) { return sel === '.town-npc' ? [nKentLord, nKentGuard] : []; }
+    };
+    const fakeKentDoc = { getElementById(id) { return id === 'town-npc-map' ? kentMapEl : null; } };
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeKentDoc), true);
+    assert.equal(nKentLord.style.left, '54.2%');
+    assert.equal(nKentLord.style.top, '30.5%');
+    assert.equal(nKentGuard.style.left, '83.5%');
+    assert.equal(nKentGuard.style.top, '54%');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeKentDoc), true);
+    assert.equal(nKentLord.style.left, '50%');
+    assert.equal(nKentGuard.style.left, '61%');
+
+    // 驗證長老會議廳「真．冥皇丹特斯」（含中點/全形句點容錯）對位
+    const nDantes = makeNpcNode('真‧冥皇丹特斯', 50, 38, false, '聖地引路人');
+    const elderAttrs = {};
+    const elderMapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/長老會議廳.jpg")' },
+        setAttribute(k, v) { elderAttrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(elderAttrs, k) ? elderAttrs[k] : null; },
+        removeAttribute(k) { delete elderAttrs[k]; },
+        querySelectorAll(sel) { return sel === '.town-npc' ? [nDantes] : []; }
+    };
+    const fakeElderDoc = { getElementById(id) { return id === 'town-npc-map' ? elderMapEl : null; } };
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeElderDoc), true);
+    assert.equal(nDantes.style.left, '50%');
+    assert.equal(nDantes.style.top, '35.5%');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeElderDoc), true);
+    assert.equal(nDantes.style.top, '38%');
+
+    // 驗證 2D 限定防飛離名牌整隊器（會左右讓位而非飛到頂端，且結束可清乾淨）
+    function makeLabel(left, top, w, h, hasCrown) {
+        const lAttrs = {};
+        return {
+            style: { marginBottom: '120px', transform: '' },
+            parentElement: { className: hasCrown ? 'town-npc has-castle-crown' : 'town-npc' },
+            getBoundingClientRect() {
+                return { left, top, right: left + w, bottom: top + h, width: w, height: h };
+            },
+            setAttribute(k, v) { lAttrs[k] = String(v); },
+            getAttribute(k) { return Object.prototype.hasOwnProperty.call(lAttrs, k) ? lAttrs[k] : null; },
+            removeAttribute(k) { delete lAttrs[k]; }
+        };
+    }
+    const lblA = makeLabel(300, 120, 60, 16, false);
+    const lblB = makeLabel(302, 122, 60, 16, false); // 與 A 嚴重重疊
+    const lblMapEl = {
+        className: 'show-labels',
+        offsetWidth: 800,
+        style: {},
+        getBoundingClientRect() { return { left: 0, top: 0, right: 448, bottom: 252, width: 448, height: 252 }; },
+        querySelectorAll(sel) {
+            if (sel === '.town-npc .tn-label') return [lblA, lblB];
+            return [];
+        },
+        removeAttribute() {}
+    };
+    const fakeLabelDoc = {
+        documentElement: { className: 'l1-theme' },
+        getElementById(id) { return id === 'town-npc-map' ? lblMapEl : null; }
+    };
+    const adjustedCount = LINEAGE_THEME.rebalanceTownLabels(fakeLabelDoc);
+    assert.equal(adjustedCount, 1);
+    assert.equal(lblB.getAttribute('data-l1-label-adj'), '1');
+    const mbB = parseFloat(lblB.style.marginBottom || '3');
+    assert.ok(mbB <= 30, `marginBottom should be capped cleanly near head, got ${mbB}`);
+    assert.ok(lblB.style.transform.includes('translateX') || mbB > 3);
+    LINEAGE_THEME.restoreTownNpcSpots(fakeLabelDoc);
+    assert.equal(lblB.getAttribute('data-l1-label-adj'), null);
+    assert.equal(lblB.style.marginBottom, '');
+    assert.equal(lblB.style.transform, '');
+});
+
+test('v3.0-MainUI-Overhaul: custom bronze selects, role-coded NPC nameplates, 9-slice NPC modal & full 3-column classic polish', () => {
+    assert.equal(LINEAGE_THEME.classifyNpcRole('魔法傳授者', '吉倫'), 'magic');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('倉庫', '朵琳'), 'warehouse');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('製作', '萊恩'), 'craft');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('黑市', '潘朵拉'), 'blackmarket');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('妖魔商人', '巴辛'), 'shop');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('兌換', '尤麗婭'), 'shop');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('試煉', '甘特'), 'quest');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('協力', '傭兵公會'), 'ally');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('寵物保管', '奧斯丁'), 'pet');
+    assert.equal(LINEAGE_THEME.classifyNpcRole('祈禱', '席琳'), 'magic');
+
+    const css = LINEAGE_THEME.buildThemeCss();
+    for (const marker of [
+        'appearance: none !important;',
+        'html.l1-theme #map-view-panel > .panel-header > span::before',
+        'html.l1-theme #map-view-panel > .panel-header select',
+        'html.l1-theme #status-panel .status-compact-body',
+        'html.l1-theme #combat-log-panel .cf-pill',
+        'html.l1-theme #town-interaction-container#town-interaction-container',
+        'html.l1-theme .town-npc[data-l1-role="magic"]',
+        'html.l1-theme .town-npc[data-l1-role="craft"]',
+        'html.l1-theme .town-npc[data-l1-role="blackmarket"]',
+        'html.l1-theme #tab-content-panel [class*="bg-slate-"]',
+        'html.l1-theme .game-tooltip'
+    ]) {
+        assert.ok(css.includes(marker), `Theme CSS missing overhaul marker: ${marker}`);
+    }
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never use display !important');
+    assert.equal(/:\s*#(?:292f39|555d6a)\b/i.test(css), false, 'Theme CSS must not regress to modern cool blue-grey');
 });

@@ -56,6 +56,15 @@
         return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
     }
 
+    function selectArrowSvgDataUri() {
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">'
+            + '<line x1="1" y1="3" x2="1" y2="17" stroke="#6c5633" stroke-width="1" opacity="0.78"/>'
+            + '<polygon points="6,7 15,7 10.5,13.2" fill="#e6cc91" stroke="#24190c" stroke-width="1"/>'
+            + '<line x1="7.2" y1="7.8" x2="13.8" y2="7.8" stroke="#fff4d6" stroke-width="0.7" opacity="0.75"/>'
+            + '</svg>';
+        return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+    }
+
     function buildBronzeFrameBg(innerBg) {
         var tl = cornerSvgDataUri(false, false);
         var tr = cornerSvgDataUri(true, false);
@@ -81,6 +90,7 @@
     function buildThemeCss() {
         var panelBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat');
         var modalBg = buildBronzeFrameBg('url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat');
+        var selectArrow = selectArrowSvgDataUri();
         var closeBtnSel = [
             'html.l1-theme #town-interaction-close',
             'html.l1-theme #warehouse-window-close',
@@ -168,24 +178,78 @@
             'html.l1-theme ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #5e574e 0%, #cfc6b7 48%, #4d4740 100%); border: 1px solid #221f1c; border-radius: 1px; }',
             'html.l1-theme ::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #756d61 0%, #e4dccd 48%, #5e574e 100%); }',
 
-            /* 表單控制項：深暖黑岩凹槽 + 象牙古銀細邊 */
+            /* 表單控制項：深暖黑岩凹槽 + 象牙古銀／古銅客製下拉選單（全面拔除原生黑框白箭頭） */
             'html.l1-theme #game-screen input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),',
-            'html.l1-theme #game-screen select, html.l1-theme #game-screen textarea,',
+            'html.l1-theme #game-screen textarea,',
             'html.l1-theme #mod-workbench-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),',
-            'html.l1-theme #mod-workbench-modal select,',
+            'html.l1-theme #town-interaction-container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),',
             'html.l1-theme #m-dex-input, html.l1-theme #m-wiki-input, html.l1-theme #afk-tg-search, html.l1-theme #m-junk-search, html.l1-theme #rb-search {',
-            '  background: var(--l1-bg-inset) !important;',
-            '  border: 1px solid #787065 !important;',
+            '  background: linear-gradient(180deg, #0d0b0a 0%, #171412 100%) !important;',
+            '  border: 1px solid #7d6746 !important;',
+            '  border-top-color: #463a28 !important; border-left-color: #463a28 !important;',
             '  border-radius: 1px !important;',
             '  color: var(--l1-ink) !important;',
-            '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.88) !important;',
+            '  box-shadow: inset 0 1px 4px rgba(0,0,0,0.92), 0 1px 0 rgba(255,235,190,0.08) !important;',
             '}',
-            'html.l1-theme select option, html.l1-theme select optgroup { background-color: #181718; color: #ece7dc; }',
-            'html.l1-theme select option:checked { background-color: #544228; color: #fff5dc; }',
-            'html.l1-theme .cdd-pop { background: #1d1c1d; border: 1px solid var(--l1-silver-mid); border-radius: 1px; box-shadow: 0 12px 28px rgba(0,0,0,0.92); }',
+            'html.l1-theme #game-screen input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,',
+            'html.l1-theme #game-screen textarea:focus, html.l1-theme #world-input:focus {',
+            '  border-color: #d7b26d !important; outline: none !important;',
+            '  box-shadow: inset 0 1px 4px rgba(0,0,0,0.92), 0 0 0 1px rgba(215,178,109,0.34) !important;',
+            '}',
+            'html.l1-theme #game-screen select, html.l1-theme #mod-workbench-modal select, html.l1-theme #town-interaction-container select {',
+            '  -webkit-appearance: none !important; -moz-appearance: none !important; appearance: none !important;',
+            '  background-color: #161310 !important;',
+            '  background-image: ' + selectArrow + ', linear-gradient(180deg, #2a241d 0%, #181410 56%, #0f0d0a 100%) !important;',
+            '  background-position: right 4px center, 0 0 !important;',
+            '  background-size: 18px 18px, 100% 100% !important;',
+            '  background-repeat: no-repeat !important;',
+            '  padding-right: 26px !important;',
+            '  border: 1px solid #8f7245 !important;',
+            '  border-top-color: #cbb07a !important; border-left-color: #9e8150 !important;',
+            '  border-bottom-color: #3f2f18 !important; border-right-color: #4c391e !important;',
+            '  border-radius: 1px !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,238,194,0.16), inset 0 -1px 2px rgba(0,0,0,0.85), 0 2px 5px rgba(0,0,0,0.84) !important;',
+            '  text-shadow: 0 1px 1px #000;',
+            '  cursor: pointer;',
+            '}',
+            'html.l1-theme #game-screen select::picker-icon, html.l1-theme #mod-workbench-modal select::picker-icon, html.l1-theme #town-interaction-container select::picker-icon {',
+            '  content: "" !important; opacity: 0 !important; width: 0 !important; font-size: 0 !important;',
+            '}',
+            'html.l1-theme #game-screen select::-ms-expand { width: 0; opacity: 0; }',
+            'html.l1-theme #game-screen select:not(#set-pot):not(#sel-atk-skill):not(#sel-heal-skill):not(#sel-convert-skill),',
+            'html.l1-theme #mod-workbench-modal select, html.l1-theme #town-interaction-container select {',
+            '  color: #f3e4c2 !important;',
+            '}',
+            'html.l1-theme #game-screen select:hover, html.l1-theme #mod-workbench-modal select:hover, html.l1-theme #town-interaction-container select:hover {',
+            '  border-color: #e4c279 !important;',
+            '  background-image: ' + selectArrow + ', linear-gradient(180deg, #362e23 0%, #201a14 56%, #14100c 100%) !important;',
+            '}',
+            'html.l1-theme #game-screen select:focus, html.l1-theme #mod-workbench-modal select:focus {',
+            '  border-color: #f3d796 !important; outline: none !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,210,0.22), 0 0 6px rgba(226,188,108,0.34) !important;',
+            '}',
+            'html.l1-theme select option, html.l1-theme select optgroup { background-color: #191613; color: #efe5cf; }',
+            'html.l1-theme select option:checked { background-color: #543e21; color: #fff5dc; }',
+            'html.l1-theme #game-screen input[type="checkbox"], html.l1-theme #game-screen input[type="radio"] { accent-color: #c89f54; cursor: pointer; }',
+            'html.l1-theme #game-screen input[type="range"] {',
+            '  -webkit-appearance: none; appearance: none; height: 6px; border-radius: 1px;',
+            '  background: linear-gradient(180deg, #0d0b09 0%, #241e17 100%) !important;',
+            '  border: 1px solid #6e593a !important; box-shadow: inset 0 1px 2px #000;',
+            '}',
+            'html.l1-theme #game-screen input[type="range"]::-webkit-slider-thumb {',
+            '  -webkit-appearance: none; appearance: none; width: 13px; height: 15px; border-radius: 1px; cursor: pointer;',
+            '  background: linear-gradient(180deg, #ebd29b 0%, #a57d3e 62%, #59411d 100%);',
+            '  border: 1px solid #22170a; box-shadow: 0 1px 3px rgba(0,0,0,0.9);',
+            '}',
+            'html.l1-theme .cdd-pop { background: #1d1a17; border: 1px solid #a08352; border-radius: 1px; box-shadow: 0 12px 28px rgba(0,0,0,0.94); }',
             'html.l1-theme .cdd-opt { color: var(--l1-ink); border-radius: 1px; }',
-            'html.l1-theme .cdd-opt:hover { background: #302e2c; }',
-            'html.l1-theme .cdd-opt.cdd-sel { background: #544228; color: var(--l1-gold-bright); }',
+            'html.l1-theme .cdd-opt:hover { background: #302a22; }',
+            'html.l1-theme .cdd-opt.cdd-sel { background: #543e21; color: var(--l1-gold-bright); }',
+            'html.l1-theme .game-tooltip {',
+            '  background: rgba(11,10,9,0.97) !important; border: 1px solid #b5a68e !important;',
+            '  border-radius: 1px !important; color: #f2ece0 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,218,0.12), 0 10px 28px rgba(0,0,0,0.94) !important;',
+            '}',
 
             /* 登入畫面高清古銅雙牌匾主選單、左側巴洛克金框融框按鈕、低調古銅章與選角／創角按鈕 */
             'html.l1-theme #login-art-stage {',
@@ -336,23 +400,93 @@
             '  box-shadow: inset 0 0 0 1px rgba(9,8,8,0.92), 0 10px 24px rgba(0,0,0,0.82);',
             '}',
             'html.l1-theme #game-screen .panel-header {',
-            '  background: linear-gradient(180deg, rgba(46,42,38,0.68) 0%, rgba(22,20,18,0.84) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a18 !important;',
+            '  background: linear-gradient(180deg, rgba(48,42,36,0.74) 0%, rgba(22,19,16,0.9) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a18 !important;',
             '  border-bottom: 1px solid #8a6a38 !important;',
             '  border-top-left-radius: 0 !important; border-top-right-radius: 0 !important;',
             '  color: var(--l1-gold-bright) !important;',
             '  text-shadow: 0 1px 2px #000 !important;',
-            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.16), inset 0 -1px 0 #090808 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,214,0.16), inset 0 -1px 0 #090808 !important;',
             '}',
+
+            /* 冒險地圖精雕頂欄：桌機完美雙排對齊（第一排 標題＋四動作鈕，第二排 地區＋地圖雙古銅下拉槽），手機無干擾退回兩排 */
             'html.l1-theme #map-view-panel > .panel-header {',
-            '  background: linear-gradient(180deg, rgba(42,36,30,0.62) 0%, rgba(18,16,14,0.86) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1a1816 !important;',
-            '  border-bottom: 1px solid #96723c !important;',
+            '  padding: 6px 10px !important; gap: 6px 5px !important; min-height: 40px;',
+            '  background: linear-gradient(180deg, rgba(50,41,31,0.78) 0%, rgba(21,17,13,0.94) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #191613 !important;',
+            '  border-bottom: 1px solid #a88246 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,238,194,0.2), inset 0 -2px 0 rgba(7,5,3,0.94), 0 3px 10px rgba(0,0,0,0.72) !important;',
             '}',
+            '@media (min-width: 769px) {',
+            '  html.l1-theme #map-view-panel > .panel-header > span {',
+            '    font-size: 14.5px !important; letter-spacing: 0.8px; gap: 6px !important; margin-right: auto;',
+            '    color: #f6e3b4 !important; text-shadow: 0 1px 2px #000, 0 0 8px rgba(196,150,74,0.28) !important;',
+            '  }',
+            '  html.l1-theme #map-view-panel > .panel-header > span::before {',
+            '    content: ""; width: 7px; height: 7px; flex-shrink: 0; transform: rotate(45deg);',
+            '    background: linear-gradient(135deg, #fff0c2 0%, #c89a4d 55%, #66491d 100%);',
+            '    border: 1px solid #2b1d0b; box-shadow: 0 0 5px rgba(235,194,108,0.55);',
+            '  }',
+            '  html.l1-theme #map-view-panel > .panel-header > div { display: contents; }',
+            '  html.l1-theme #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace) {',
+            '    height: 28px !important; min-height: 28px !important; line-height: 1 !important;',
+            '    padding: 0 8px !important; font-size: 12px !important; letter-spacing: 0.35px;',
+            '    box-sizing: border-box !important; vertical-align: middle;',
+            '  }',
+            '  html.l1-theme #map-view-panel > .panel-header select {',
+            '    height: 28px !important; min-height: 28px !important; line-height: 24px !important;',
+            '    padding: 0 26px 0 9px !important; font-size: 12.5px !important;',
+            '    font-family: var(--l1-pixel-font) !important; box-sizing: border-box !important;',
+            '  }',
+            '  html.l1-theme #map-view-panel > .panel-header #map-category { flex: 1 1 38%; max-width: none !important; min-width: 110px; }',
+            '  html.l1-theme #map-view-panel > .panel-header #map-select { flex: 1 1 56%; max-width: none !important; min-width: 148px; }',
+            '}',
+            '@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {',
+            '  html.l1-theme #map-view-panel > .panel-header > span { font-size: 0 !important; line-height: 0 !important; }',
+            '  html.l1-theme #map-view-panel > .panel-header > div { gap: 5px !important; align-items: center; }',
+            '  html.l1-theme #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace) {',
+            '    height: 36px !important; min-height: 36px !important; padding: 0 6px !important; font-size: 12px !important;',
+            '  }',
+            '  html.l1-theme #map-view-panel > .panel-header select {',
+            '    height: 36px !important; min-height: 36px !important; line-height: 32px !important;',
+            '    padding: 0 26px 0 9px !important; max-width: none !important; font-size: 13px !important;',
+            '    font-family: var(--l1-pixel-font) !important; box-sizing: border-box !important;',
+            '  }',
+            '}',
+
+            /* 左欄角色狀態卡：古典石刻數值槽＋古銅分隔線＋暖金名稱牌 */
+            'html.l1-theme #status-panel { background-color: rgba(18,16,15,0.96) !important; }',
             'html.l1-theme #status-panel > .panel-header {',
-            '  background: linear-gradient(180deg, rgba(46,45,46,0.78) 0%, rgba(22,21,22,0.42) 100%) !important;',
-            '  border-bottom: 1px solid rgba(138,130,117,0.48) !important;',
+            '  padding: 7px 12px !important;',
+            '  background: linear-gradient(180deg, rgba(50,43,35,0.82) 0%, rgba(22,19,16,0.68) 100%) !important;',
+            '  border-bottom: 1px solid rgba(168,132,72,0.58) !important;',
             '  color: var(--l1-gold-bright) !important;',
             '}',
-            'html.l1-theme #status-panel { background-color: rgba(20,19,20,0.96) !important; }',
+            'html.l1-theme #st-classname { color: #ebd29a !important; letter-spacing: 0.6px; }',
+            'html.l1-theme #st-class {',
+            '  color: #fff3d6 !important; border: 1px solid rgba(176,144,88,0.34); border-radius: 1px !important;',
+            '  background: rgba(12,10,8,0.48); padding: 1px 8px !important;',
+            '  text-shadow: 0 1px 2px #000;',
+            '}',
+            'html.l1-theme #st-class:hover { background: rgba(88,66,34,0.62) !important; border-color: #e4c17a !important; }',
+            'html.l1-theme #status-panel .status-compact-body {',
+            '  padding: 9px 12px 11px !important; gap: 6px !important;',
+            '  background: linear-gradient(180deg, rgba(16,14,12,0.45) 0%, rgba(10,9,8,0.72) 100%);',
+            '}',
+            'html.l1-theme #status-panel .status-level-row,',
+            'html.l1-theme #status-panel .status-gold-row {',
+            '  padding: 4px 8px; background: rgba(10,9,8,0.62);',
+            '  border: 1px solid rgba(120,104,80,0.42); border-radius: 1px;',
+            '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8); color: #b9ae9a !important;',
+            '}',
+            'html.l1-theme #status-panel .status-defense-row {',
+            '  flex-direction: row !important; gap: 6px !important; color: #b9ae9a !important;',
+            '}',
+            'html.l1-theme #status-panel .status-stat {',
+            '  flex: 1; padding: 4px 8px; background: rgba(10,9,8,0.62);',
+            '  border: 1px solid rgba(120,104,80,0.42); border-radius: 1px;',
+            '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);',
+            '}',
+            'html.l1-theme #status-panel .status-stat strong, html.l1-theme #st-lv { color: #f6ead0 !important; text-shadow: 0 1px 2px #000; }',
+            'html.l1-theme #st-gold { color: #f5cd6a !important; text-shadow: 0 1px 2px #000; }',
 
             /* 血條／魔條／經驗條：全面改用原廠 Sprite.pak 468/460/470.img 雙高光金屬管原像素（含深棗紅／灰紫藍安全回退） */
             'html.l1-theme .bar-bg, html.l1-theme #mobile-vitals .mv-bar, html.l1-theme #m-stat-bar [style*="background:#15151b"] {',
@@ -378,8 +512,11 @@
             'html.l1-theme #tab-stats.ability-window-tab { align-items: center !important; background: #0c0b0c !important; }',
             'html.l1-theme #tab-stats:not(.afk-sl) .ability-window-shell { margin: 0 auto !important; }',
 
-            /* 右欄 3x4 主導覽鈕：全面切換為原廠 562/484 石雕浮雕與 920 古銅浮雕 9-Slice */
-            'html.l1-theme #game-screen #col-right .tab-bar { padding: 6px !important; gap: 5px !important; }',
+            /* 右欄 3x4 主導覽鈕：清除行內五彩漸層，全面統一為原廠石雕浮雕與暖古銅金 9-Slice */
+            'html.l1-theme #game-screen #col-right .tab-bar {',
+            '  padding: 6px !important; gap: 5px !important;',
+            '  background: linear-gradient(180deg, rgba(30,27,24,0.9) 0%, rgba(18,16,15,0.96) 100%), url("rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a18 !important;',
+            '}',
             'html.l1-theme #game-screen #col-right .tab-bar .btn,',
             'html.l1-theme #game-screen #col-right .tab-bar #btn-collection,',
             'html.l1-theme #game-screen #col-right .tab-bar #btn-autosell,',
@@ -387,42 +524,49 @@
             'html.l1-theme #game-screen #col-right .tab-bar #btn-clan,',
             'html.l1-theme #game-screen #col-right .tab-bar #btn-automation {',
             '  ' + BTN_9SLICE_NORM,
-            '  color: var(--l1-ink) !important;',
+            '  background-image: none !important;',
+            '  color: #e6dcc8 !important;',
             '  text-shadow: 1px 1px 0 #000 !important;',
-            '  box-shadow: 0 1px 3px rgba(0,0,0,0.85) !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,245,220,0.08), 0 1px 3px rgba(0,0,0,0.88) !important;',
+            '  letter-spacing: 0.4px;',
             '}',
             'html.l1-theme #game-screen #col-right .tab-bar .btn:hover:not(:disabled) {',
-            '  filter: brightness(1.16); color: var(--l1-gold-bright) !important;',
+            '  filter: brightness(1.18); color: #fff4d6 !important;',
             '}',
             'html.l1-theme #game-screen #col-right .tab-bar .btn.active {',
             '  ' + BTN_9SLICE_ACTIVE,
-            '  color: #fff4d6 !important; box-shadow: 0 0 6px rgba(242,229,198,0.28) !important;',
+            '  background-image: none !important;',
+            '  color: #fff6dc !important; box-shadow: 0 0 8px rgba(235,194,108,0.34) !important;',
             '}',
-            'html.l1-theme #game-screen #col-right .tab-bar #btn-collection { box-shadow: inset 0 2px 0 rgba(201,167,92,0.75), 0 1px 3px rgba(0,0,0,0.85) !important; }',
-            'html.l1-theme #game-screen #col-right .tab-bar #btn-autosell { box-shadow: inset 0 2px 0 rgba(158,93,72,0.75), 0 1px 3px rgba(0,0,0,0.85) !important; }',
-            'html.l1-theme #game-screen #col-right .tab-bar #btn-clan { box-shadow: inset 0 2px 0 rgba(156,73,77,0.75), 0 1px 3px rgba(0,0,0,0.85) !important; }',
-            'html.l1-theme #game-screen #col-right .tab-bar #btn-automation { box-shadow: inset 0 2px 0 rgba(108,150,142,0.75), 0 1px 3px rgba(0,0,0,0.85) !important; }',
+            'html.l1-theme #game-screen #col-right .tab-bar #btn-collection { box-shadow: inset 0 2px 0 rgba(214,175,92,0.72), 0 1px 3px rgba(0,0,0,0.88) !important; }',
+            'html.l1-theme #game-screen #col-right .tab-bar #btn-autosell { box-shadow: inset 0 2px 0 rgba(176,120,96,0.68), 0 1px 3px rgba(0,0,0,0.88) !important; }',
+            'html.l1-theme #game-screen #col-right .tab-bar #btn-clan { box-shadow: inset 0 2px 0 rgba(174,82,82,0.72), 0 1px 3px rgba(0,0,0,0.88) !important; }',
+            'html.l1-theme #game-screen #col-right .tab-bar #btn-automation { box-shadow: inset 0 2px 0 rgba(118,158,150,0.7), 0 1px 3px rgba(0,0,0,0.88) !important; }',
 
             /* 主畫面通用 .btn 與冒險地圖列 */
             'html.l1-theme #game-screen .btn {',
-            '  background: var(--l1-iron-btn); border: 1px solid #756e64; border-radius: 0; color: var(--l1-ink);',
-            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.1), 0 1px 3px rgba(0,0,0,0.8);',
+            '  background: var(--l1-iron-btn); border: 1px solid #786a56; border-radius: 1px; color: var(--l1-ink);',
+            '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.12), 0 1px 3px rgba(0,0,0,0.82);',
             '}',
-            'html.l1-theme #game-screen .btn:hover:not(:disabled) { background: var(--l1-iron-btn-hover); border-color: var(--l1-silver-hi); }',
+            'html.l1-theme #game-screen .btn:hover:not(:disabled) { background: var(--l1-iron-btn-hover); border-color: #d6bc84; color: #fff4d6; }',
             'html.l1-theme #btn-pandora-shortcut, html.l1-theme #btn-teleport, html.l1-theme #btn-return-town {',
             '  ' + BTN_9SLICE_NORM,
-            '  color: var(--l1-gold-bright) !important; text-shadow: 1px 1px 0 #000 !important;',
+            '  background-image: none !important;',
+            '  color: #f3e4c2 !important; text-shadow: 1px 1px 0 #000 !important;',
+            '  box-shadow: 0 2px 5px rgba(0,0,0,0.86) !important;',
             '}',
             'html.l1-theme #btn-pandora-shortcut:hover, html.l1-theme #btn-teleport:hover, html.l1-theme #btn-return-town:hover {',
-            '  filter: brightness(1.16);',
+            '  filter: brightness(1.18); color: #fff7df !important;',
             '}',
             'html.l1-theme #btn-revive, html.l1-theme #btn-revive-inplace {',
-            '  background: var(--l1-crimson-btn) !important; border: 1px solid var(--l1-silver-hi) !important; border-radius: 0 !important;',
+            '  background: var(--l1-crimson-btn) !important; border: 1px solid #d4a66a !important; border-radius: 1px !important;',
+            '  color: #fff2d8 !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
 
-            /* 左欄隊伍面板（支援瀏覽器 rgb() 序列化，全面換用原廠浮雕 9-Slice） */
+            /* 左欄隊伍面板（支援瀏覽器 rgb() 序列化，全面換用原廠浮雕 9-Slice 與深暖炭岩槽） */
             'html.l1-theme #squad-tab-btn-team, html.l1-theme #squad-tab-btn-skill, html.l1-theme #squad-tab-btn-cmd {',
             '  ' + BTN_9SLICE_NORM,
+            '  background-image: none !important;',
             '  font-weight: 700 !important; color: var(--l1-ink-muted) !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
             'html.l1-theme #squad-tab-btn-team:hover, html.l1-theme #squad-tab-btn-skill:hover, html.l1-theme #squad-tab-btn-cmd:hover {',
@@ -432,82 +576,209 @@
             'html.l1-theme #squad-tab-btn-team[style*="180, 83, 9"], html.l1-theme #squad-tab-btn-skill[style*="180, 83, 9"], html.l1-theme #squad-tab-btn-cmd[style*="180, 83, 9"],',
             'html.l1-theme #squad-tab-btn-team[style*="217, 119, 6"], html.l1-theme #squad-tab-btn-skill[style*="217, 119, 6"], html.l1-theme #squad-tab-btn-cmd[style*="217, 119, 6"] {',
             '  ' + BTN_9SLICE_ACTIVE,
+            '  background-image: none !important;',
             '  color: #fff4d6 !important; box-shadow: 0 0 6px rgba(242,229,198,0.24) !important;',
             '}',
             'html.l1-theme #squad-tab-btn-team[style*="#334155"], html.l1-theme #squad-tab-btn-skill[style*="#334155"], html.l1-theme #squad-tab-btn-cmd[style*="#334155"],',
             'html.l1-theme #squad-tab-btn-team[style*="51, 65, 85"], html.l1-theme #squad-tab-btn-skill[style*="51, 65, 85"], html.l1-theme #squad-tab-btn-cmd[style*="51, 65, 85"] {',
             '  ' + BTN_9SLICE_NORM,
+            '  background-image: none !important;',
             '  color: var(--l1-ink-muted) !important;',
             '}',
-            'html.l1-theme #squad-body [class*="bg-slate-"], html.l1-theme #squad-body [class*="border-slate-"] {',
-            '  background: rgba(24,23,24,0.92) !important; border-color: #5a544c !important; border-radius: 1px !important;',
+            'html.l1-theme #squad-body [class*="bg-slate-"]:not(select):not(input):not(textarea):not(button), html.l1-theme #squad-body [class*="bg-gray-"]:not(select):not(input):not(textarea):not(button), html.l1-theme #squad-body [class*="border-slate-"]:not(select):not(input):not(textarea):not(button) {',
+            '  background: rgba(21,19,17,0.92) !important; border-color: #635542 !important; border-radius: 1px !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,218,0.06) !important;',
             '}',
 
-            /* 中欄日誌與世界頻道：原廠 431.img 斑駁冷灰石板聊天窗（疊淡暗石濾罩維持文字高對比） */
+            /* 中欄日誌與世界頻道：清除 9999px 膠囊圓角，統一為原廠斑駁石板窗與方角石刻分頁／過濾牌 */
+            'html.l1-theme #combat-log-panel > .panel-header, html.l1-theme #syslog-panel > .panel-header {',
+            '  padding: 6px 10px !important; border-bottom: 1px solid #8a6a38 !important;',
+            '}',
             'html.l1-theme .log-bg {',
-            '  background: linear-gradient(180deg, rgba(16,16,22,0.44) 0%, rgba(12,12,18,0.54) 100%), url("rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #282830 !important;',
+            '  background: linear-gradient(180deg, rgba(16,15,18,0.48) 0%, rgba(11,10,13,0.62) 100%), url("rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #222126 !important;',
             '  border-radius: 0 !important;',
-            '  border-color: #6b645a !important;',
+            '  border-color: #6b604e !important;',
             '  text-shadow: 1px 1px 0 rgba(0,0,0,0.95);',
             '}',
-            'html.l1-theme .logtab-btn, html.l1-theme .cf-pill {',
+            'html.l1-theme .logtab-btn {',
             '  ' + BTN_9SLICE_NORM,
-            '  color: var(--l1-ink-muted) !important;',
+            '  background-image: none !important; border-radius: 1px !important;',
+            '  padding: 3px 9px !important; font-size: 12.5px !important; color: var(--l1-ink-muted) !important;',
+            '  text-shadow: 1px 1px 0 #000 !important;',
             '}',
-            'html.l1-theme .logtab-btn.logtab-on { ' + BTN_9SLICE_ACTIVE + ' color: var(--l1-gold-bright) !important; }',
+            'html.l1-theme .logtab-btn:hover { color: #f6e7c2 !important; filter: brightness(1.16); }',
+            'html.l1-theme .logtab-btn.logtab-on {',
+            '  ' + BTN_9SLICE_ACTIVE,
+            '  background-image: none !important; color: #fff3d4 !important;',
+            '  box-shadow: 0 0 6px rgba(235,194,108,0.26) !important;',
+            '}',
+            'html.l1-theme #combat-log-panel .cf-pill {',
+            '  border-radius: 1px !important; border-image: none !important;',
+            '  padding: 3px 6px !important; font-size: 11px !important; line-height: 1.1 !important;',
+            '  background: linear-gradient(180deg, #2d2924 0%, #191613 100%) !important;',
+            '  border: 1px solid #6b5d49 !important; border-top-width: 2px !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,218,0.08), 0 1px 2px rgba(0,0,0,0.85) !important;',
+            '  filter: none !important; text-shadow: 1px 1px 0 #000 !important;',
+            '}',
+            'html.l1-theme #combat-log-panel .cf-pill:hover { border-color: #c8a86e !important; filter: brightness(1.16) !important; }',
+            'html.l1-theme #combat-log-panel .cf-pill.cf-off { opacity: 0.38 !important; filter: grayscale(0.85) !important; }',
+            'html.l1-theme #cf-btn-hp { border-top-color: #c9564e !important; }',
+            'html.l1-theme #cf-btn-status { border-top-color: #cbb996 !important; }',
+            'html.l1-theme #cf-btn-enemy { border-top-color: #d1483f !important; }',
+            'html.l1-theme #cf-btn-player { border-top-color: #79a9df !important; }',
+            'html.l1-theme #cf-btn-mercenary { border-top-color: #67b88d !important; }',
+            'html.l1-theme #cf-btn-summon { border-top-color: #b58ce0 !important; }',
+            'html.l1-theme #cf-btn-pet { border-top-color: #db9453 !important; }',
+            'html.l1-theme #combat-log-unlock, html.l1-theme #sys-log-unlock, html.l1-theme #world-log-unlock {',
+            '  border-radius: 1px !important;',
+            '  background: linear-gradient(180deg, #5e4422 0%, #312311 100%) !important;',
+            '  border: 1px solid #d4af63 !important; color: #fff2cf !important;',
+            '  text-shadow: 1px 1px 0 #000 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.92) !important;',
+            '}',
+            'html.l1-theme #sys-log-pins {',
+            '  background: linear-gradient(180deg, rgba(44,34,20,0.86) 0%, rgba(24,18,11,0.92) 100%) !important;',
+            '  border-bottom: 1px solid #7d6237 !important; color: #efe3c6 !important;',
+            '}',
             'html.l1-theme #world-input-row {',
-            '  background: #1a191a !important; border-top: 1px solid #6b645a !important;',
-            '  border-radius: 0 !important;',
+            '  background: linear-gradient(180deg, #221e1a 0%, #151311 100%) !important;',
+            '  border-top: 1px solid #7d6237 !important; border-radius: 0 !important; padding: 6px 8px !important;',
             '}',
+            'html.l1-theme #world-input {',
+            '  background: #0d0b0a !important; border: 1px solid #756144 !important; border-radius: 1px !important;',
+            '  color: #efe7d8 !important; font-size: 13px !important;',
+            '}',
+            'html.l1-theme #world-input::placeholder { color: #8c7f6c !important; }',
             'html.l1-theme #world-send {',
-            '  background: var(--l1-iron-btn) !important; border: 1px solid var(--l1-silver-mid) !important;',
-            '  border-radius: 1px !important; color: var(--l1-gold-bright) !important;',
+            '  ' + BTN_9SLICE_NORM,
+            '  background-image: none !important; padding: 3px 12px !important;',
+            '  color: #f3e4c2 !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
+            'html.l1-theme #world-send:hover { filter: brightness(1.18); color: #fff6dc !important; }',
 
-            /* 戰鬥區無背景時之怪物框、村莊互動與原版內層 Tailwind 卡片（全面清除冷藍灰 slate） */
-            'html.l1-theme #battle-view:not(.has-bg) .mob-target { background: #1c1b1c; border: 1px solid #696258; border-radius: 1px; }',
-            'html.l1-theme #battle-view:not(.has-bg) .mob-target.active { background: #3b1310; border-color: #c95244; }',
-            'html.l1-theme #tab-automation .bg-slate-800, html.l1-theme #tab-automation .bg-slate-900,',
-            'html.l1-theme #tab-audit .bg-slate-800, html.l1-theme #tab-audit .bg-slate-900,',
-            'html.l1-theme #tab-pvp .bg-slate-800, html.l1-theme #tab-clan .bg-slate-800,',
-            'html.l1-theme #tab-equip .bg-slate-800, html.l1-theme #tab-weapons .bg-slate-800,',
-            'html.l1-theme #tab-armors .bg-slate-800, html.l1-theme #tab-items .bg-slate-800,',
-            'html.l1-theme #town-npc-container, html.l1-theme #town-interaction-container {',
-            '  background: rgba(26,25,26,0.94) !important; border: 1px solid #696258 !important; border-radius: 1px !important;',
+            /* 戰鬥區、城鎮場景雕花畫框、依功能分色之古典 NPC 名牌、NPC 互動大視窗與右欄全分頁古典化 */
+            'html.l1-theme #battle-view:not(.has-bg) .mob-target { background: #1c1a18; border: 1px solid #70604a; border-radius: 1px; }',
+            'html.l1-theme #battle-view:not(.has-bg) .mob-target.active { background: #3b1310; border-color: #d45b4a; box-shadow: 0 0 8px rgba(212,91,74,0.34); }',
+            'html.l1-theme #town-view {',
+            '  padding: 10px 12px 12px !important; gap: 8px !important;',
+            '  background: linear-gradient(180deg, rgba(16,14,12,0.52) 0%, rgba(10,9,8,0.74) 100%) !important;',
+            '}',
+            'html.l1-theme #town-npc-container {',
+            '  background: rgba(22,20,18,0.94) !important; border: 1px solid #70604a !important; border-radius: 1px !important;',
             '}',
             'html.l1-theme #town-npc-map, html.l1-theme #battle-view.has-bg {',
-            '  border-radius: 0 !important; border: 1px solid #7d6237 !important;',
-            '  box-shadow: inset 0 0 0 1px rgba(10,8,5,0.96), inset 0 0 42px rgba(6,4,2,0.74) !important;',
+            '  ' + FRAME_9SLICE_THIN,
+            '  box-shadow: 0 0 0 1px rgba(8,6,4,0.96), 0 8px 22px rgba(0,0,0,0.88), inset 0 0 38px rgba(6,4,2,0.7) !important;',
             '}',
+
+            /* NPC 場上古典通透暗金絲銘牌（依 data-l1-role 自動渲染 8 類機能微光菱徽＋呼應職稱色系） */
             'html.l1-theme .town-npc .tn-label {',
-            '  border-radius: 1px !important; padding: 2px 7px !important;',
-            '  background: linear-gradient(180deg, rgba(24,18,12,0.88) 0%, rgba(12,9,6,0.94) 100%) !important;',
-            '  border: 1px solid rgba(178,142,84,0.8) !important;',
-            '  border-top-color: rgba(224,190,122,0.82) !important;',
-            '  border-bottom-color: rgba(68,50,26,0.92) !important; border-right-color: rgba(68,50,26,0.92) !important;',
-            '  box-shadow: 0 2px 6px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,236,184,0.14) !important;',
+            '  border-radius: 1px !important; padding: 1px 5px 1.5px 5px !important; line-height: 1.12 !important; margin-bottom: 3px;',
+            '  background: linear-gradient(180deg, rgba(22,17,12,0.8) 0%, rgba(10,8,5,0.9) 100%) !important;',
+            '  border: 1px solid rgba(176,140,82,0.62) !important;',
+            '  border-top-color: rgba(232,198,128,0.72) !important;',
+            '  border-bottom-color: var(--l1-role-accent, rgba(140,108,56,0.84)) !important;',
+            '  border-right-color: rgba(66,49,25,0.88) !important;',
+            '  box-shadow: 0 2px 7px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,238,190,0.14) !important;',
+            '  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;',
             '}',
+            'html.l1-theme .town-npc:not(.wandering-player) .tn-label::before {',
+            '  content: ""; display: inline-block; width: 4.5px; height: 4.5px; margin-right: 3.5px;',
+            '  vertical-align: middle; transform: translateY(-0.5px) rotate(45deg);',
+            '  background: var(--l1-role-dot, #e4c17a);',
+            '  box-shadow: 0 0 4px var(--l1-role-glow, rgba(228,193,122,0.58));',
+            '}',
+            'html.l1-theme .town-npc[data-l1-role="magic"] { --l1-role-dot: #7ec8f2; --l1-role-glow: rgba(126,200,242,0.7); --l1-role-accent: rgba(110,174,218,0.84); --l1-role-title: #a8d8f5; }',
+            'html.l1-theme .town-npc[data-l1-role="warehouse"] { --l1-role-dot: #f2c15a; --l1-role-glow: rgba(242,193,90,0.72); --l1-role-accent: rgba(212,164,68,0.88); --l1-role-title: #ebd08c; }',
+            'html.l1-theme .town-npc[data-l1-role="craft"] { --l1-role-dot: #e58b4e; --l1-role-glow: rgba(229,139,78,0.7); --l1-role-accent: rgba(204,116,58,0.85); --l1-role-title: #e9b58e; }',
+            'html.l1-theme .town-npc[data-l1-role="blackmarket"] { --l1-role-dot: #c588f7; --l1-role-glow: rgba(197,136,247,0.72); --l1-role-accent: rgba(164,104,212,0.86); --l1-role-title: #d8b5fa; }',
+            'html.l1-theme .town-npc[data-l1-role="shop"] { --l1-role-dot: #70cf9c; --l1-role-glow: rgba(112,207,156,0.68); --l1-role-accent: rgba(88,176,128,0.84); --l1-role-title: #a6dbb9; }',
+            'html.l1-theme .town-npc[data-l1-role="quest"] { --l1-role-dot: #e86c60; --l1-role-glow: rgba(232,108,96,0.7); --l1-role-accent: rgba(196,84,74,0.86); --l1-role-title: #ebb3aa; }',
+            'html.l1-theme .town-npc[data-l1-role="ally"] { --l1-role-dot: #dfd3ba; --l1-role-glow: rgba(223,211,186,0.65); --l1-role-accent: rgba(182,168,142,0.84); --l1-role-title: #d4c8ae; }',
+            'html.l1-theme .town-npc[data-l1-role="pet"] { --l1-role-dot: #e0ab6c; --l1-role-glow: rgba(224,171,108,0.68); --l1-role-accent: rgba(196,144,82,0.84); --l1-role-title: #e6c398; }',
+            'html.l1-theme .town-npc.has-castle-crown .tn-label { margin-bottom: 14px; }',
             'html.l1-theme .town-npc:hover .tn-label {',
-            '  border-color: #f3cf7a !important;',
-            '  background: linear-gradient(180deg, rgba(38,28,17,0.94) 0%, rgba(18,13,8,0.97) 100%) !important;',
+            '  border-color: #f6d586 !important;',
+            '  background: linear-gradient(180deg, rgba(44,32,18,0.95) 0%, rgba(20,14,8,0.98) 100%) !important;',
+            '  box-shadow: 0 2px 10px rgba(0,0,0,0.96), 0 0 8px rgba(242,202,110,0.34), inset 0 1px 0 rgba(255,244,210,0.22) !important;',
             '}',
-            'html.l1-theme .town-npc .tn-label .tn-name { color: #fce8b2 !important; text-shadow: 1px 1px 0 #000, 0 0 3px #000 !important; }',
-            'html.l1-theme .town-npc .tn-label .tn-title { color: #c7b89a !important; text-shadow: 1px 1px 0 #000 !important; }',
+            'html.l1-theme .town-npc .tn-label .tn-name { font-size: 11px !important; color: #fce8b2 !important; text-shadow: 1px 1px 0 #000, 0 0 3px #000 !important; }',
+            'html.l1-theme .town-npc .tn-label .tn-title { font-size: 9px !important; margin-left: 2.5px !important; color: var(--l1-role-title, #c7b89a) !important; text-shadow: 1px 1px 0 #000 !important; }',
             'html.l1-theme .town-npc.wandering-player .tn-label {',
-            '  border-color: #8f6b9e !important; border-top-color: #c29fd4 !important;',
-            '  background: linear-gradient(180deg, rgba(32,20,38,0.92) 0%, rgba(18,11,22,0.96) 100%) !important;',
+            '  border-color: #9b73ad !important; border-top-color: #cda6e0 !important;',
+            '  background: linear-gradient(180deg, rgba(32,20,38,0.9) 0%, rgba(18,11,22,0.95) 100%) !important;',
             '  box-shadow: 0 2px 8px rgba(0,0,0,0.92), inset 0 1px 0 rgba(235,204,255,0.16) !important;',
             '}',
             'html.l1-theme .town-npc.wandering-player .tn-label .tn-name { color: #eed6ff !important; text-shadow: 1px 1px 0 #000 !important; }',
             'html.l1-theme .town-npc.wandering-player .tn-label .tn-title { color: #c7b5dc !important; text-shadow: 1px 1px 0 #000 !important; }',
-            'html.l1-theme #town-interaction-header { border-bottom-color: #787065 !important; }',
-            'html.l1-theme #interaction-npc-name { color: var(--l1-gold-bright) !important; }',
+
+            /* NPC 互動浮動大視窗：升級完整原廠 9-Slice 雕花石板大框＋古銅卡片與操作鈕 */
+            'html.l1-theme #town-interaction-container#town-interaction-container {',
+            '  background: ' + modalBg + ' !important;',
+            '  ' + FRAME_9SLICE_MODAL,
+            '  color: var(--l1-ink) !important;',
+            '  box-shadow: 0 20px 54px rgba(0,0,0,0.96) !important;',
+            '  padding: 0 !important;',
+            '}',
+            'html.l1-theme #town-interaction-header {',
+            '  padding: 10px 14px !important; margin-bottom: 0 !important;',
+            '  background: linear-gradient(180deg, rgba(50,42,33,0.88) 0%, rgba(23,19,16,0.96) 100%) !important;',
+            '  border-bottom: 1px solid #96723c !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,210,0.16) !important;',
+            '}',
+            'html.l1-theme #interaction-npc-name {',
+            '  font-family: var(--l1-pixel-font) !important; font-size: 18px !important;',
+            '  color: #f6e1ad !important; text-shadow: 0 1px 2px #000 !important;',
+            '}',
+            'html.l1-theme #interaction-npc-title { color: #c5b494 !important; margin-left: 8px !important; font-size: 13px !important; }',
+            'html.l1-theme #interaction-content { padding: 14px !important; }',
+            'html.l1-theme #interaction-content [class*="bg-slate-"]:not(select):not(input):not(textarea):not(button), html.l1-theme #interaction-content [class*="bg-gray-"]:not(select):not(input):not(textarea):not(button), html.l1-theme #interaction-content [class*="bg-zinc-"]:not(select):not(input):not(textarea):not(button) {',
+            '  background: rgba(21,19,17,0.92) !important; border-color: #635542 !important; border-radius: 1px !important;',
+            '}',
+            'html.l1-theme #interaction-content [class*="border-slate-"]:not(select):not(input):not(textarea):not(button), html.l1-theme #interaction-content [class*="border-gray-"]:not(select):not(input):not(textarea):not(button) { border-color: #635542 !important; }',
+            'html.l1-theme #interaction-content [class*="rounded-"] { border-radius: 1px !important; }',
+            'html.l1-theme #interaction-content button:not(#town-interaction-close):not([disabled]) {',
+            '  border-radius: 1px !important; text-shadow: 1px 1px 0 #000;',
+            '}',
+            'html.l1-theme #interaction-content button[class*="bg-blue-"], html.l1-theme #interaction-content button[class*="bg-sky-"],',
+            'html.l1-theme #interaction-content button[class*="bg-emerald-"], html.l1-theme #interaction-content button[class*="bg-amber-"] {',
+            '  background: var(--l1-active-btn) !important; border: 1px solid #c6a15e !important; color: #fff4d6 !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,210,0.16), 0 1px 4px rgba(0,0,0,0.85) !important;',
+            '}',
+            'html.l1-theme #interaction-content button[class*="bg-blue-"]:hover, html.l1-theme #interaction-content button[class*="bg-sky-"]:hover,',
+            'html.l1-theme #interaction-content button[class*="bg-emerald-"]:hover, html.l1-theme #interaction-content button[class*="bg-amber-"]:hover {',
+            '  filter: brightness(1.16); border-color: #f3d796 !important;',
+            '}',
+            'html.l1-theme #interaction-content button[class*="bg-slate-"] {',
+            '  background: var(--l1-iron-btn) !important; border: 1px solid #7a6d59 !important; color: #ece3d0 !important;',
+            '}',
+
+            /* 右欄 9 大分頁內容區（#tab-content-panel）：全面暖化深炭岩古銀卡，零冷藍灰殘留（排除表單控制項以保留古銅下拉槽，並保留不可穿紅底與稀有度光暈） */
+            'html.l1-theme #tab-content-panel [class*="bg-slate-"]:not(select):not(input):not(textarea):not(button):not(label), html.l1-theme #tab-content-panel [class*="bg-gray-"]:not(select):not(input):not(textarea):not(button):not(label), html.l1-theme #tab-content-panel [class*="bg-zinc-"]:not(select):not(input):not(textarea):not(button):not(label) {',
+            '  background: rgba(22,20,18,0.92) !important; border-color: #605444 !important; border-radius: 1px !important;',
+            '  box-shadow: inset 0 1px 0 rgba(255,244,218,0.05) !important;',
+            '}',
+            'html.l1-theme #tab-content-panel [class*="border-slate-"]:not(select):not(input):not(textarea):not(button):not(label), html.l1-theme #tab-content-panel [class*="border-gray-"]:not(select):not(input):not(textarea):not(button):not(label) { border-color: #605444 !important; }',
+            'html.l1-theme #tab-content-panel .rounded-lg, html.l1-theme #tab-content-panel .rounded-xl, html.l1-theme #tab-content-panel .rounded-md { border-radius: 1px !important; }',
+            'html.l1-theme #tab-automation > div + div { margin-top: 8px; }',
+            'html.l1-theme #tab-content-panel button[class*="bg-slate-"], html.l1-theme #tab-content-panel label.btn[class*="bg-slate-"] {',
+            '  background: var(--l1-iron-btn) !important; border: 1px solid #786a56 !important; color: #ece4d2 !important; border-radius: 1px !important;',
+            '}',
+            'html.l1-theme #tab-content-panel button[class*="bg-slate-"]:hover, html.l1-theme #tab-content-panel label.btn[class*="bg-slate-"]:hover {',
+            '  background: var(--l1-iron-btn-hover) !important; border-color: #d6bc84 !important; color: #fff4d6 !important;',
+            '}',
+            'html.l1-theme #tab-content-panel button[class*="bg-blue-"]:not([disabled]), html.l1-theme #tab-content-panel button[class*="bg-sky-"]:not([disabled]),',
+            'html.l1-theme #tab-content-panel button[class*="bg-emerald-"]:not([disabled]), html.l1-theme #tab-content-panel button[class*="bg-amber-"]:not([disabled]) {',
+            '  background: var(--l1-active-btn) !important; border: 1px solid #b59254 !important; color: #fff4d6 !important; border-radius: 1px !important;',
+            '}',
+            'html.l1-theme #tab-content-panel button[class*="bg-red-"]:not([disabled]) {',
+            '  background: var(--l1-crimson-btn) !important; border: 1px solid #b66a58 !important; color: #fde8d8 !important; border-radius: 1px !important;',
+            '}',
             'html.l1-theme #afk-npclist .afk-npcl-row {',
-            '  background: rgba(26,25,26,0.94) !important; border: 1px solid #635c53 !important; border-radius: 1px !important;',
+            '  background: rgba(24,22,19,0.94) !important; border: 1px solid #665846 !important; border-radius: 1px !important;',
             '  box-shadow: inset 0 1px 0 rgba(255,248,232,0.06) !important;',
             '}',
             'html.l1-theme #afk-npclist .afk-npcl-row:hover {',
-            '  background: #302d2b !important; border-color: var(--l1-silver-hi) !important;',
+            '  background: #302b24 !important; border-color: #d6bc84 !important;',
             '}',
 
             /* 物品彈窗、倉庫浮動窗、四大收集冊與上游全螢幕彈窗（雙 ID 特異性穩壓 style.css :is()，謹守不可強制 display） */
@@ -717,8 +988,9 @@
             /* Phase 2：原版脈絡整合元件（冒險地圖討伐鈕、登入討伐鈕、助手徽章、次導覽列、倉庫捷徑） */
             'html.l1-theme #mod-inline-rpg-btn, html.l1-theme #mod-login-rpg-btn {',
             '  ' + BTN_9SLICE_ACTIVE,
-            '  color: var(--l1-gold-bright) !important; text-shadow: 1px 1px 0 #000 !important;',
-            '  box-shadow: 0 2px 6px rgba(0,0,0,0.85) !important;',
+            '  background-image: none !important;',
+            '  color: #fff4d6 !important; text-shadow: 1px 1px 0 #000 !important;',
+            '  box-shadow: 0 2px 6px rgba(0,0,0,0.88), 0 0 8px rgba(212,164,74,0.2) !important;',
             '}',
             'html.l1-theme #mod-inline-rpg-btn:hover, html.l1-theme #mod-login-rpg-btn:hover {',
             '  filter: brightness(1.18); color: #fff6db !important;',
@@ -1093,7 +1365,11 @@
         '#main-menu .m-wiki-entry-main',
         '#main-menu #afk-stg-gear',
         '.classic-list-toolbar button',
-        '[onclick*="toggleQuickJunk"]'
+        '[onclick*="toggleQuickJunk"]',
+        '#tab-automation label span',
+        '#combat-log-unlock',
+        '#sys-log-unlock',
+        '#world-log-unlock'
     ].join(', ');
     var EMOJI_CLEAN_INPUT_SEL = '#afk-isearch input, #m-isearch-input, input[placeholder*="搜尋"]';
     var emojiObserver = null;
@@ -1188,13 +1464,754 @@
     }
 
     var TOWN_HD_BACKDROPS = {
-        '說話之島村莊.jpg': 'rpg/arenas/town_talking_hd.jpg?v=l1town1',
-        '奇岩城鎮.jpg': 'rpg/arenas/town_giran_hd.jpg?v=l1town1',
-        '古魯丁村莊.jpg': 'rpg/arenas/town_gludin_hd.jpg?v=l1town1',
-        '亞丁城鎮.jpg': 'rpg/arenas/town_aden_hd.jpg?v=l1town1',
-        '銀騎士村莊.jpg': 'rpg/arenas/town_silver_knight_hd.jpg?v=l1town1',
-        '妖精森林村莊.jpg': 'rpg/arenas/town_elf_hd.jpg?v=l1town1'
+        '說話之島村莊.jpg': 'rpg/arenas/town_talking_hd.jpg?v=l1town2',
+        '奇岩城鎮.jpg': 'rpg/arenas/town_giran_hd.jpg?v=l1town2',
+        '古魯丁村莊.jpg': 'rpg/arenas/town_gludin_hd.jpg?v=l1town2',
+        '亞丁城鎮.jpg': 'rpg/arenas/town_aden_hd.jpg?v=l1town2',
+        '銀騎士村莊.jpg': 'rpg/arenas/town_silver_knight_hd.jpg?v=l1town2',
+        '妖精森林村莊.jpg': 'rpg/arenas/town_elf_hd.jpg?v=l1town2',
+        '海音城鎮.jpg': 'rpg/arenas/town_heine_hd.jpg?v=l1town2',
+        '歐瑞村莊.jpg': 'rpg/arenas/town_oren_hd.jpg?v=l1town2',
+        '威頓村莊.jpg': 'rpg/arenas/town_witon_hd.jpg?v=l1town2',
+        '象牙塔（1~3樓）.jpg': 'rpg/arenas/town_ivory_tower_hd.jpg?v=l1town2',
+        '燃柳村莊.jpg': 'rpg/arenas/town_gludio_hd.jpg?v=l1town2',
+        '海賊島村莊.jpg': 'rpg/arenas/town_pirate_village_hd.jpg?v=l1town2',
+        '沉默洞穴.jpg': 'rpg/arenas/town_silent_hd.jpg?v=l1town2',
+        'silentcave.png': 'rpg/arenas/town_silent_hd.jpg?v=l1town2',
+        '希培利亞.jpg': 'rpg/arenas/town_hyperia_hd.jpg?v=l1town2',
+        '貝希摩斯.jpg': 'rpg/arenas/town_behemoth_hd.jpg?v=l1town2',
+        '肯特城.jpg': 'rpg/arenas/town_kent_castle_hd.jpg?v=l1town2',
+        '風木城.jpg': 'rpg/arenas/town_windwood_castle_hd.jpg?v=l1town2',
+        '海音城.jpg': 'rpg/arenas/town_heine_castle_hd.jpg?v=l1town2',
+        '席琳神殿.jpg': 'rpg/arenas/town_sherine_hd.jpg?v=l1town2',
+        '炎魔謁見所.jpg': 'rpg/arenas/town_flame_audience_hd.jpg?v=l1town2',
+        '傲慢之塔1樓.jpg': 'rpg/arenas/town_pride_hd.jpg?v=l1town2',
+        '時空裂痕入口.jpg': 'rpg/arenas/town_rift_hd.jpg?v=l1town2',
+        '長老會議廳.jpg': 'rpg/arenas/town_elder_council_hd.jpg?v=l1town2'
     };
+
+    var TOWN_FILE_TO_KEY = {
+        '說話之島村莊.jpg': 'town_talking',
+        '奇岩城鎮.jpg': 'town_giran',
+        '古魯丁村莊.jpg': 'town_gludin',
+        '亞丁城鎮.jpg': 'town_aden',
+        '銀騎士村莊.jpg': 'town_silver_knight',
+        '妖精森林村莊.jpg': 'town_elf',
+        '海音城鎮.jpg': 'town_heine',
+        '歐瑞村莊.jpg': 'town_oren',
+        '威頓村莊.jpg': 'town_witon',
+        '象牙塔（1~3樓）.jpg': 'town_ivory_tower',
+        '燃柳村莊.jpg': 'town_gludio',
+        '海賊島村莊.jpg': 'town_pirate_village',
+        '沉默洞穴.jpg': 'town_silent',
+        'silentcave.png': 'town_silent',
+        '希培利亞.jpg': 'town_hyperia',
+        '貝希摩斯.jpg': 'town_behemoth',
+        '肯特城.jpg': 'town_kent_castle',
+        '風木城.jpg': 'town_windwood_castle',
+        '海音城.jpg': 'town_heine_castle',
+        '席琳神殿.jpg': 'town_sherine',
+        '炎魔謁見所.jpg': 'town_flame_audience',
+        '傲慢之塔1樓.jpg': 'town_pride',
+        '時空裂痕入口.jpg': 'town_rift',
+        '長老會議廳.jpg': 'town_elder_council'
+    };
+
+    var TOWN_HD_URL_TO_KEY = {
+        'town_talking_hd.jpg': 'town_talking',
+        'town_giran_hd.jpg': 'town_giran',
+        'town_gludin_hd.jpg': 'town_gludin',
+        'town_aden_hd.jpg': 'town_aden',
+        'town_silver_knight_hd.jpg': 'town_silver_knight',
+        'town_elf_hd.jpg': 'town_elf',
+        'town_heine_hd.jpg': 'town_heine',
+        'town_oren_hd.jpg': 'town_oren',
+        'town_witon_hd.jpg': 'town_witon',
+        'town_ivory_tower_hd.jpg': 'town_ivory_tower',
+        'town_gludio_hd.jpg': 'town_gludio',
+        'town_pirate_village_hd.jpg': 'town_pirate_village',
+        'town_silent_hd.jpg': 'town_silent',
+        'town_hyperia_hd.jpg': 'town_hyperia',
+        'town_behemoth_hd.jpg': 'town_behemoth',
+        'town_kent_castle_hd.jpg': 'town_kent_castle',
+        'town_windwood_castle_hd.jpg': 'town_windwood_castle',
+        'town_heine_castle_hd.jpg': 'town_heine_castle',
+        'town_sherine_hd.jpg': 'town_sherine',
+        'town_flame_audience_hd.jpg': 'town_flame_audience',
+        'town_pride_hd.jpg': 'town_pride',
+        'town_rift_hd.jpg': 'town_rift',
+        'town_elder_council_hd.jpg': 'town_elder_council'
+    };
+
+    // 全 23 座安全區（15 城鎮村莊＋3 大攻城城堡＋5 大高階地城／樞紐安全區）HD-2D 實景地標對位表（%座標＝腳點）
+    var TOWN_HD_NPC_SPOTS = {
+        town_talking: {
+            '吉倫': [28, 44],
+            '巴辛': [57.5, 55],
+            '朵琳': [16, 68],
+            '傭兵公會': [43.5, 55.5],
+            '詹姆': [21.5, 85.5],
+            '甘特': [35.5, 84.5],
+            '潘朵拉': [56, 78],
+            '尤麗婭': [72.5, 88.5],
+            '拉比安尼': [90, 91.5],
+            '萊恩': [54.5, 33],
+            '法林': [70, 35.5],
+            '拉達爾': [82.5, 44.5]
+        },
+        town_giran: {
+            '倫提斯': [22.5, 43.5],
+            '蘇瑞耳': [28, 79.5],
+            '莫麗雅': [32, 62],
+            '海克特': [58.5, 61.5],
+            '賽巴斯': [43, 27],
+            '哈巴特': [60, 38],
+            '傭兵公會': [78, 51],
+            '溫諾': [87, 63],
+            '愛弗特': [46, 85],
+            '邁爾': [63, 80],
+            '范吉爾': [82, 90]
+        },
+        town_gludin: {
+            '凱倫': [27, 42],
+            '奧斯丁': [55, 44],
+            '巴魯特': [51, 64],
+            '傭兵公會': [72, 54],
+            '露西': [28, 82.5]
+        },
+        town_aden: {
+            '聖使阿卡塔': [43.5, 36.5],
+            '拉溫': [28, 56],
+            '諾斯': [40, 74],
+            '傭兵公會': [51.5, 81],
+            '烏普尼': [62, 57],
+            '恬金': [82, 41],
+            '包武': [65, 76]
+        },
+        town_silver_knight: {
+            '格林': [25.5, 52],
+            '芬': [25.5, 81],
+            '茉莉': [43.5, 85],
+            '雷德': [37, 43.5],
+            '喬爾': [53.5, 40],
+            '瑞奇': [70, 44],
+            '高特': [81, 61],
+            '傭兵公會': [61, 79]
+        },
+        town_elf: {
+            '埃爾頻': [26, 46],
+            '艾爾': [44, 38],
+            '琳達': [58.5, 34],
+            '艾利溫': [72, 37.5],
+            '安特': [88, 52],
+            '那翰': [20.5, 67],
+            '羅賓孫': [24, 90.5],
+            '芮克妮': [33.5, 73],
+            '精靈': [44, 81],
+            '精靈女皇': [39.5, 59],
+            '潘': [63.5, 87.5],
+            '迷幻森林之母': [65, 60],
+            '娜魯帕': [77, 57],
+            '傭兵公會': [75, 77],
+            '布拉伯': [86, 89]
+        },
+        town_heine: {
+            '琉米埃爾': [27.5, 46.5],
+            '哈金': [44, 36.5],
+            '傭兵公會': [68, 34.5],
+            '多文': [57.5, 55],
+            '依詩蒂': [79, 46],
+            '比特': [26.5, 81.5],
+            '依斯巴': [40, 77.5]
+        },
+        town_oren: {
+            '伊貝爾賓': [31.5, 56],
+            '希林': [51, 38],
+            '畢伍德': [63, 55],
+            '傭兵公會': [50.5, 62],
+            '大衛': [64, 72],
+            '特羅斯': [40.5, 84]
+        },
+        town_witon: {
+            '客盧亞': [37, 42],
+            '米米': [26, 61],
+            '宙斯之熔岩高崙': [18.5, 81],
+            '漢': [48, 36],
+            '馬沙': [64.5, 36.5],
+            '艾斯倫': [80.5, 51],
+            '萊利的輔佐官': [90, 40],
+            '傭兵公會': [65, 62],
+            '多魯嘉貝爾': [38.5, 84],
+            '魔法娃娃商人': [63, 86.5]
+        },
+        town_ivory_tower: {
+            '帕羅': [26, 61],
+            '塔拉斯': [38.5, 31],
+            '塔斯': [43, 48],
+            '迪嘉勒廷': [57, 32],
+            '碧恩': [85, 29],
+            '巴耶斯': [74.5, 55],
+            '迪泰特': [57, 68],
+            '神秘的魔法師': [87, 81],
+            '傭兵公會': [47, 79]
+        },
+        town_gludio: {
+            '歐斯': [40, 48],
+            '傭兵公會': [64, 59]
+        },
+        town_pirate_village: {
+            '波尼': [57.5, 43],
+            '庫得': [39.5, 43],
+            '希米哲': [71.5, 55],
+            '傭兵公會': [48.5, 67]
+        },
+        town_silent: {
+            '史克瓦提': [31.5, 51],
+            '雷亞斯': [31.5, 29.5],
+            '賽帝亞': [59, 36.5],
+            '庫普': [70, 48],
+            '可羅蘭斯': [78, 66],
+            '康': [26.5, 66],
+            '倫得': [45.5, 77],
+            '布魯迪卡': [50, 54],
+            '傭兵公會': [61, 71.5]
+        },
+        town_hyperia: {
+            '倉庫保管員': [31.5, 36.5],
+            '史菲爾': [52.5, 33],
+            '巴特爾': [66.5, 49.5],
+            '希蓮恩': [48, 53],
+            '傭兵公會': [79.5, 88]
+        },
+        town_behemoth: {
+            '倉庫保管員': [38.5, 43.5],
+            '森帕爾': [66, 33],
+            '皮爾': [31.5, 66.5],
+            '普洛凱爾': [48.5, 54.5],
+            '傭兵公會': [68, 59]
+        },
+        town_kent_castle: {
+            '血盟': [54.2, 30.5],
+            '巴歐': [43, 47.5],
+            '尼奇': [66.5, 47.5],
+            '伊賽馬利': [33.5, 66.5],
+            '肯特守衛隊長': [83.5, 54],
+            '潘朵拉': [16, 91.5],
+            '奧貝勒': [47, 73],
+            '傭兵公會': [75.5, 83.5]
+        },
+        town_windwood_castle: {
+            '血盟': [48.5, 39],
+            '寶金': [37.5, 43.5],
+            '藍迪西': [61.5, 43.5],
+            '風木傭兵隊長': [66.5, 58],
+            '赫特': [27, 75],
+            '傭兵公會': [55, 83]
+        },
+        town_heine_castle: {
+            '血盟': [31.5, 27],
+            '哈金': [57.5, 29.5],
+            '海音神官隊長': [74.5, 59.5],
+            '須凡': [57.5, 58.5],
+            '帝倫': [14.5, 55.5],
+            '傭兵公會': [76.5, 83]
+        },
+        town_sherine: {
+            '席琳': [68.5, 44.5],
+            '伊奧': [42.5, 65.5],
+            '傭兵公會': [22, 42]
+        },
+        town_flame_audience: {
+            '炎魔之影': [52.5, 59.5],
+            '小惡魔': [22, 67],
+            '炎魔鐵匠': [36.5, 45.5],
+            '炎魔的輔佐官': [72.5, 45.5],
+            '傭兵公會': [61, 75]
+        },
+        town_pride: {
+            '雜貨商人': [28.5, 42],
+            '巴姆特': [83.5, 56],
+            '傲慢之塔': [50.5, 55.5],
+            '傭兵公會': [23, 88.5]
+        },
+        town_rift: {
+            '時空裂痕': [49, 53],
+            '傭兵公會': [72, 60]
+        },
+        town_elder_council: {
+            '真．冥皇丹特斯': [50, 35.5],
+            '亞提利歐': [29.5, 52.5],
+            '傭兵公會': [72, 47.5]
+        }
+    };
+
+    var TOWN_HD_BUYER_SPOTS = {
+        town_talking: [46, 65],
+        town_giran: [44, 70],
+        town_gludin: [63, 68],
+        town_aden: [46, 54],
+        town_silver_knight: [49, 57],
+        town_elf: [53, 48],
+        town_heine: [43, 52],
+        town_oren: [48, 76],
+        town_witon: [49, 64],
+        town_ivory_tower: [53, 51],
+        town_gludio: [51, 66],
+        town_pirate_village: [63, 71],
+        town_silent: [43, 38.5],
+        town_hyperia: [38, 67],
+        town_behemoth: [55, 74],
+        town_kent_castle: [55, 55],
+        town_windwood_castle: [39, 60],
+        town_heine_castle: [48, 44],
+        town_sherine: [54, 71],
+        town_flame_audience: [41, 74],
+        town_pride: [62, 74],
+        town_rift: [32, 54],
+        town_elder_council: [51, 74]
+    };
+
+    function classifyNpcRole(title, name) {
+        var t = String(title || '').trim();
+        var n = String(name || '').trim();
+        if (!t && !n) return 'ally';
+        if (/黑市/.test(t) || n === '潘朵拉') return 'blackmarket';
+        if (/倉庫/.test(t)) return 'warehouse';
+        if (/寵物保管/.test(t)) return 'pet';
+        if (/魔法|精靈|屬性|經驗買回|裝備贖回|賦予|封印|魔杖|祈禱/.test(t)) return 'magic';
+        if (/製作|加工|合成/.test(t)) return 'craft';
+        if (/試煉|任務|引路|副本|精通/.test(t)) return 'quest';
+        if (/商人|兌換|交換|追蹤/.test(t)) return 'shop';
+        if (/協力|血盟|護衛|鬥技場|港口|入口/.test(t) || n === '傭兵公會') return 'ally';
+        return 'ally';
+    }
+
+    function readNpcTitle(el) {
+        if (!el || typeof el.querySelector !== 'function') return '';
+        var titleEl = el.querySelector('.tn-title');
+        return titleEl ? String(titleEl.textContent || '').trim() : '';
+    }
+
+    function decorateTownNpcRoles(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map || typeof map.querySelectorAll !== 'function') return 0;
+        var nodes = map.querySelectorAll('.town-npc');
+        if (!nodes || !nodes.length) return 0;
+        var tagged = 0;
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (!el || hasCssClass(el, 'wandering-player')) continue;
+            var role = classifyNpcRole(readNpcTitle(el), readNpcName(el));
+            var cur = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-role') : el._l1Role;
+            if (cur === role) continue;
+            if (typeof el.setAttribute === 'function') el.setAttribute('data-l1-role', role);
+            else el._l1Role = role;
+            tagged++;
+        }
+        return tagged;
+    }
+
+    function clearTownNpcRoles(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map || typeof map.querySelectorAll !== 'function') return 0;
+        var nodes = map.querySelectorAll('.town-npc');
+        var cleared = 0;
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (!el) continue;
+            var cur = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-role') : el._l1Role;
+            if (cur != null) {
+                if (typeof el.removeAttribute === 'function') el.removeAttribute('data-l1-role');
+                else delete el._l1Role;
+                cleared++;
+            }
+        }
+        return cleared;
+    }
+
+    function hasCssClass(el, cls) {
+        if (!el) return false;
+        if (el.classList && typeof el.classList.contains === 'function') return el.classList.contains(cls);
+        var cn = ' ' + String(el.className || '') + ' ';
+        return cn.indexOf(' ' + cls + ' ') >= 0;
+    }
+
+    function readNpcName(el) {
+        if (!el || typeof el.querySelector !== 'function') return '';
+        var nameEl = el.querySelector('.tn-name');
+        return nameEl ? String(nameEl.textContent || '').trim() : '';
+    }
+
+    var origResolveTownLabels = null;
+
+    function resetLabelAdjustments(map) {
+        if (!map || typeof map.querySelectorAll !== 'function') return 0;
+        var labels = map.querySelectorAll('.town-npc .tn-label');
+        var cnt = 0;
+        for (var i = 0; i < labels.length; i++) {
+            var lbl = labels[i];
+            if (!lbl || !lbl.style) continue;
+            if (typeof lbl.getAttribute === 'function' && lbl.getAttribute('data-l1-label-adj') != null) {
+                lbl.removeAttribute('data-l1-label-adj');
+                cnt++;
+            }
+            if (lbl.style.marginBottom) lbl.style.marginBottom = '';
+            if (lbl.style.transform) lbl.style.transform = '';
+        }
+        return cnt;
+    }
+
+    // 2D 限定防飛離名牌整隊器：優先左右微移、上抬封頂 26px（邏輯像素），杜絕下游名牌飛天蓋住上排 NPC
+    function rebalanceTownLabels(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || !d.documentElement || !hasCssClass(d.documentElement, ROOT_CLASS)) return 0;
+        if (typeof d.getElementById !== 'function') return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map || hasCssClass(map, 'hidden') || !hasCssClass(map, 'show-labels')) return 0;
+        if (typeof map.getBoundingClientRect !== 'function' || typeof map.querySelectorAll !== 'function') return 0;
+
+        var prevGuard = isCleaningEmojis;
+        isCleaningEmojis = true;
+        try {
+            resetLabelAdjustments(map);
+            var mapRect = map.getBoundingClientRect();
+            if (!mapRect || mapRect.width <= 0) return 0;
+            var scale = (mapRect.width / (map.offsetWidth || 800)) || 1;
+            var labels = map.querySelectorAll('.town-npc .tn-label');
+            if (!labels || !labels.length) return 0;
+
+            var entries = [];
+            for (var i = 0; i < labels.length; i++) {
+                var lbl = labels[i];
+                if (!lbl || typeof lbl.getBoundingClientRect !== 'function') continue;
+                var r = lbl.getBoundingClientRect();
+                if (!r || r.width <= 0 || r.height <= 0) continue;
+                var baseMargin = (lbl.parentElement && hasCssClass(lbl.parentElement, 'has-castle-crown')) ? 14 : 3;
+                entries.push({
+                    lbl: lbl,
+                    left: r.left,
+                    right: r.right,
+                    top: r.top,
+                    bottom: r.bottom,
+                    w: r.width,
+                    h: r.height,
+                    baseMargin: baseMargin
+                });
+            }
+            if (!entries.length) return 0;
+
+            entries.sort(function (a, b) {
+                if (Math.abs(a.top - b.top) > 1) return a.top - b.top;
+                return a.left - b.left;
+            });
+
+            var CANDIDATES = [
+                [0, 0], [-18, 0], [18, 0], [0, 18],
+                [-28, 0], [28, 0], [-18, 18], [18, 18],
+                [-40, 0], [40, 0], [-28, 18], [28, 18],
+                [0, 24], [-40, 18], [40, 18], [-18, 24], [18, 24]
+            ];
+            var effScale = Math.max(0.92, Math.min(1.15, scale));
+            var placed = [];
+            var adjusted = 0;
+
+            for (var j = 0; j < entries.length; j++) {
+                var e = entries[j];
+                var bestDx = 0;
+                var bestLift = 0;
+                var bestScore = Infinity;
+                var bestBox = null;
+
+                for (var ci = 0; ci < CANDIDATES.length; ci++) {
+                    var dxCss = CANDIDATES[ci][0];
+                    var liftCss = CANDIDATES[ci][1];
+                    var dx = dxCss * effScale;
+                    var dy = -liftCss * effScale;
+
+                    var cLeft = e.left + dx;
+                    var cRight = e.right + dx;
+                    var cTop = e.top + dy;
+                    var cBottom = e.bottom + dy;
+
+                    // 盡量不超出地圖左右與上邊界
+                    if (cLeft < mapRect.left + 2) {
+                        var pushR = (mapRect.left + 2) - cLeft;
+                        dx += pushR;
+                        dxCss = dx / effScale;
+                        cLeft += pushR;
+                        cRight += pushR;
+                    } else if (cRight > mapRect.right - 2) {
+                        var pushL = cRight - (mapRect.right - 2);
+                        dx -= pushL;
+                        dxCss = dx / effScale;
+                        cLeft -= pushL;
+                        cRight -= pushL;
+                    }
+                    if (cTop < mapRect.top + 2) {
+                        var pushD = (mapRect.top + 2) - cTop;
+                        cTop += pushD;
+                        cBottom += pushD;
+                        liftCss = Math.max(0, (e.top - cTop) / effScale);
+                    }
+
+                    var overlap = 0;
+                    for (var pi = 0; pi < placed.length; pi++) {
+                        var p = placed[pi];
+                        var ox = Math.min(cRight + 1, p.right) - Math.max(cLeft - 1, p.left);
+                        var oy = Math.min(cBottom + 1, p.bottom) - Math.max(cTop - 1, p.top);
+                        if (ox > 0 && oy > 0) overlap += ox * oy;
+                    }
+
+                    var distCost = Math.abs(dxCss) * 0.25 + liftCss * 0.45;
+                    var score = overlap * 100 + distCost;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestDx = dxCss;
+                        bestLift = liftCss;
+                        bestBox = { left: cLeft, right: cRight, top: cTop, bottom: cBottom };
+                        if (overlap === 0 && ci === 0) break;
+                        if (overlap === 0 && bestScore < 6) break;
+                    }
+                }
+
+                placed.push(bestBox || { left: e.left, right: e.right, top: e.top, bottom: e.bottom });
+                var didMove = false;
+                if (Math.abs(bestDx) > 0.5) {
+                    e.lbl.style.transform = 'translateX(calc(-50% + ' + bestDx.toFixed(1) + 'px))';
+                    didMove = true;
+                }
+                if (bestLift > 0.5) {
+                    e.lbl.style.marginBottom = (e.baseMargin + bestLift).toFixed(1) + 'px';
+                    didMove = true;
+                }
+                if (didMove) {
+                    if (typeof e.lbl.setAttribute === 'function') e.lbl.setAttribute('data-l1-label-adj', '1');
+                    adjusted++;
+                }
+            }
+            return adjusted;
+        } finally {
+            isCleaningEmojis = prevGuard;
+        }
+    }
+
+    function hookTownLabelResolve(doc) {
+        var r = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+        if (!r || typeof r._resolveTownLabelOverlap !== 'function') return;
+        if (r._resolveTownLabelOverlap._l1Wrapped) return;
+        origResolveTownLabels = r._resolveTownLabelOverlap;
+        var wrapped = function () {
+            if (!isEnabled()) return origResolveTownLabels.apply(this, arguments);
+            return rebalanceTownLabels(doc);
+        };
+        wrapped._l1Wrapped = true;
+        r._resolveTownLabelOverlap = wrapped;
+    }
+
+    function unhookTownLabelResolve() {
+        var r = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+        if (r && origResolveTownLabels && r._resolveTownLabelOverlap && r._resolveTownLabelOverlap._l1Wrapped) {
+            r._resolveTownLabelOverlap = origResolveTownLabels;
+        }
+        origResolveTownLabels = null;
+    }
+
+    function triggerLabelResolve(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        var r = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+        hookTownLabelResolve(d);
+        if (r && typeof r._scheduleTownLabelResolve === 'function') {
+            try { r._scheduleTownLabelResolve(); } catch (e) {}
+        }
+        if (typeof setTimeout === 'function') {
+            setTimeout(function () {
+                try { rebalanceTownLabels(d); } catch (e2) {}
+            }, 95);
+        }
+    }
+
+    function syncTownNpcSpots(doc, townKey) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return 0;
+        var spots = TOWN_HD_NPC_SPOTS[townKey];
+        if (!spots) return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map || typeof map.querySelectorAll !== 'function') return 0;
+        var nodes = map.querySelectorAll('.town-npc');
+        if (!nodes || !nodes.length) return 0;
+
+        var changed = 0;
+        var occupied = [];
+        var wanderers = [];
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (!el || !el.style) continue;
+            if (hasCssClass(el, 'wandering-player')) {
+                wanderers.push(el);
+                continue;
+            }
+            var npcName = readNpcName(el);
+            var target = spots[npcName];
+            if (!target && /血盟/.test(readNpcTitle(el))) {
+                target = spots['血盟'] || spots['依詩蒂'] || spots['特羅斯'] || null;
+            }
+            if (!target && npcName.indexOf('冥皇丹特斯') >= 0) {
+                target = spots['真．冥皇丹特斯'] || null;
+            }
+            if (!target) {
+                var curFx = parseFloat(el.style.left);
+                var curFy = parseFloat(el.style.top);
+                if (isFinite(curFx) && isFinite(curFy)) occupied.push([curFx, curFy]);
+                continue;
+            }
+            var nextLeft = target[0] + '%';
+            var nextTop = target[1] + '%';
+            var nextZ = String(Math.round(target[1] * 10));
+            occupied.push([target[0], target[1]]);
+            if (el.style.left === nextLeft && el.style.top === nextTop && String(el.style.zIndex || '') === nextZ) {
+                continue;
+            }
+            if (typeof el.getAttribute === 'function') {
+                if (el.getAttribute('data-l1-orig-left') == null) {
+                    el.setAttribute('data-l1-orig-left', String(el.style.left || ''));
+                    el.setAttribute('data-l1-orig-top', String(el.style.top || ''));
+                    el.setAttribute('data-l1-orig-z', String(el.style.zIndex || ''));
+                }
+            } else if (el._l1OrigLeft == null) {
+                el._l1OrigLeft = String(el.style.left || '');
+                el._l1OrigTop = String(el.style.top || '');
+                el._l1OrigZ = String(el.style.zIndex || '');
+            }
+            el.style.left = nextLeft;
+            el.style.top = nextTop;
+            el.style.zIndex = nextZ;
+            changed++;
+        }
+
+        if (wanderers.length && TOWN_HD_BUYER_SPOTS[townKey]) {
+            var baseB = TOWN_HD_BUYER_SPOTS[townKey];
+            var offsets = [[0, 0], [-10, 6], [10, 6], [0, 10], [-10, -6], [10, -6]];
+            for (var wi = 0; wi < wanderers.length; wi++) {
+                var wel = wanderers[wi];
+                var wx = parseFloat(wel.style.left);
+                var wy = parseFloat(wel.style.top);
+                var tooClose = !isFinite(wx) || !isFinite(wy);
+                if (!tooClose) {
+                    for (var oi = 0; oi < occupied.length; oi++) {
+                        if (Math.hypot(wx - occupied[oi][0], wy - occupied[oi][1]) < 10) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                }
+                if (tooClose) {
+                    var best = [baseB[0], baseB[1]];
+                    for (var ki = 0; ki < offsets.length; ki++) {
+                        var cx = Math.max(12, Math.min(90, baseB[0] + offsets[ki][0]));
+                        var cy = Math.max(22, Math.min(89, baseB[1] + offsets[ki][1]));
+                        var ok = true;
+                        for (var oi2 = 0; oi2 < occupied.length; oi2++) {
+                            if (Math.hypot(cx - occupied[oi2][0], cy - occupied[oi2][1]) < 10) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if (ok) { best = [cx, cy]; break; }
+                    }
+                    occupied.push(best);
+                    var bLeft = best[0] + '%';
+                    var bTop = best[1] + '%';
+                    var bZ = String(Math.round(best[1] * 10));
+                    if (wel.style.left !== bLeft || wel.style.top !== bTop) {
+                        if (typeof wel.getAttribute === 'function') {
+                            if (wel.getAttribute('data-l1-orig-left') == null) {
+                                wel.setAttribute('data-l1-orig-left', String(wel.style.left || ''));
+                                wel.setAttribute('data-l1-orig-top', String(wel.style.top || ''));
+                                wel.setAttribute('data-l1-orig-z', String(wel.style.zIndex || ''));
+                            }
+                        } else if (wel._l1OrigLeft == null) {
+                            wel._l1OrigLeft = String(wel.style.left || '');
+                            wel._l1OrigTop = String(wel.style.top || '');
+                            wel._l1OrigZ = String(wel.style.zIndex || '');
+                        }
+                        wel.style.left = bLeft;
+                        wel.style.top = bTop;
+                        wel.style.zIndex = bZ;
+                        changed++;
+                    }
+                } else {
+                    occupied.push([wx, wy]);
+                }
+            }
+        }
+
+        if (changed > 0) triggerLabelResolve(d);
+        else hookTownLabelResolve(d);
+        decorateTownNpcRoles(d);
+        return changed;
+    }
+
+    function restoreTownNpcSpots(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map) return 0;
+        if (typeof map.removeAttribute === 'function') map.removeAttribute('data-l1-town');
+        else delete map._l1TownKey;
+        clearTownNpcRoles(d);
+        if (typeof map.querySelectorAll !== 'function') return 0;
+        var nodes = map.querySelectorAll('.town-npc');
+        var restored = 0;
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (!el || !el.style) continue;
+            var origL = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-orig-left') : el._l1OrigLeft;
+            if (origL != null) {
+                var origT = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-orig-top') : el._l1OrigTop;
+                var origZ = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-orig-z') : el._l1OrigZ;
+                el.style.left = origL;
+                el.style.top = origT != null ? origT : '';
+                el.style.zIndex = origZ != null ? origZ : '';
+                if (typeof el.removeAttribute === 'function') {
+                    el.removeAttribute('data-l1-orig-left');
+                    el.removeAttribute('data-l1-orig-top');
+                    el.removeAttribute('data-l1-orig-z');
+                } else {
+                    delete el._l1OrigLeft;
+                    delete el._l1OrigTop;
+                    delete el._l1OrigZ;
+                }
+                restored++;
+            }
+        }
+        var adjReset = resetLabelAdjustments(map);
+        unhookTownLabelResolve();
+        if (restored > 0 || adjReset > 0) {
+            var r = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+            if (r && typeof r._scheduleTownLabelResolve === 'function') {
+                try { r._scheduleTownLabelResolve(); } catch (e) {}
+            }
+        }
+        return restored;
+    }
+
+    function detectTownKey(decodedBg) {
+        for (var fname in TOWN_FILE_TO_KEY) {
+            if (Object.prototype.hasOwnProperty.call(TOWN_FILE_TO_KEY, fname) && decodedBg.indexOf(fname) >= 0) {
+                return { key: TOWN_FILE_TO_KEY[fname], hdUrl: TOWN_HD_BACKDROPS[fname], needsReplace: true };
+            }
+        }
+        for (var hdFile in TOWN_HD_URL_TO_KEY) {
+            if (Object.prototype.hasOwnProperty.call(TOWN_HD_URL_TO_KEY, hdFile) && decodedBg.indexOf(hdFile) >= 0) {
+                return { key: TOWN_HD_URL_TO_KEY[hdFile], hdUrl: null, needsReplace: false };
+            }
+        }
+        return null;
+    }
 
     function syncTownMapBackdrop(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
@@ -1203,22 +2220,25 @@
         if (!map || !map.style) return false;
         var bg = String(map.style.backgroundImage || '');
         if (!bg) return false;
-        if (bg.indexOf('rpg/arenas/town_') >= 0) return false;
         var decoded = bg;
         try { decoded = decodeURIComponent(bg); } catch (e) {}
-        var matchedHd = null;
-        for (var fname in TOWN_HD_BACKDROPS) {
-            if (Object.prototype.hasOwnProperty.call(TOWN_HD_BACKDROPS, fname) && decoded.indexOf(fname) >= 0) {
-                matchedHd = TOWN_HD_BACKDROPS[fname];
-                break;
+        var matched = detectTownKey(decoded);
+        if (matched) {
+            if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-town', matched.key);
+            else map._l1TownKey = matched.key;
+            var didWork = false;
+            if (matched.needsReplace && matched.hdUrl) {
+                if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
+                else map._l1OrigBg = bg;
+                map.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.08), rgba(10, 8, 6, 0.24)), url("' + matched.hdUrl + '")';
+                didWork = true;
             }
+            if (syncTownNpcSpots(d, matched.key) > 0) didWork = true;
+            return didWork;
         }
-        if (matchedHd) {
-            if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
-            else map._l1OrigBg = bg;
-            map.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.08), rgba(10, 8, 6, 0.24)), url("' + matchedHd + '")';
-            return true;
-        }
+        if (typeof map.removeAttribute === 'function') map.removeAttribute('data-l1-town');
+        else delete map._l1TownKey;
+        decorateTownNpcRoles(d);
         var warmed = bg.replace(/rgba\(\s*15\s*,\s*23\s*,\s*42\s*,\s*([\d.]+)\s*\)/g, 'rgba(12, 9, 6, $1)');
         if (warmed !== bg) {
             if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
@@ -1232,8 +2252,9 @@
     function restoreTownMapBackdrop(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (!d || typeof d.getElementById !== 'function') return false;
+        var spotsRestored = restoreTownNpcSpots(d) > 0;
         var map = d.getElementById('town-npc-map');
-        if (!map || !map.style) return false;
+        if (!map || !map.style) return spotsRestored;
         var orig = (typeof map.getAttribute === 'function') ? map.getAttribute('data-l1-orig-bg') : map._l1OrigBg;
         if (orig != null) {
             map.style.backgroundImage = orig;
@@ -1241,7 +2262,7 @@
             else delete map._l1OrigBg;
             return true;
         }
-        return false;
+        return spotsRestored;
     }
 
     function startEmojiObserver(doc) {
@@ -1287,6 +2308,9 @@
         st.textContent = buildThemeCss();
         cleanUiEmojis(d);
         syncTownMapBackdrop(d);
+        decorateTownNpcRoles(d);
+        hookTownLabelResolve(d);
+        rebalanceTownLabels(d);
         startEmojiObserver(d);
         return true;
     }
@@ -1319,6 +2343,8 @@
         STYLE_ID: STYLE_ID,
         ROOT_CLASS: ROOT_CLASS,
         TOWN_HD_BACKDROPS: TOWN_HD_BACKDROPS,
+        TOWN_HD_NPC_SPOTS: TOWN_HD_NPC_SPOTS,
+        TOWN_HD_BUYER_SPOTS: TOWN_HD_BUYER_SPOTS,
         isEnabled: isEnabled,
         buildThemeCss: buildThemeCss,
         applyTheme: applyTheme,
@@ -1327,6 +2353,11 @@
         cleanUiEmojis: cleanUiEmojis,
         restoreUiEmojis: restoreUiEmojis,
         syncTownMapBackdrop: syncTownMapBackdrop,
-        restoreTownMapBackdrop: restoreTownMapBackdrop
+        restoreTownMapBackdrop: restoreTownMapBackdrop,
+        syncTownNpcSpots: syncTownNpcSpots,
+        restoreTownNpcSpots: restoreTownNpcSpots,
+        classifyNpcRole: classifyNpcRole,
+        decorateTownNpcRoles: decorateTownNpcRoles,
+        rebalanceTownLabels: rebalanceTownLabels
     };
 });

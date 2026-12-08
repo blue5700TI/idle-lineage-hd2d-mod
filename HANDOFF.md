@@ -4,12 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-06 · Gemini）
+## 目前狀態（2026-12-08 · Gemini）
 
-- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；已完成最近階段 commit 並同步 push 至 `mod/private-mod`。
-- 單元測試基準：19 支檔案、145/145（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過。
+- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`c08b663ae` 以前皆已 push；本次「全遊戲 23/23 座安全區功能地景 HD-2D 大滿貫（152 位 NPC 精準對位）× 全放置主畫面三欄古典 UI 全面翻新」已完成本地 commit，待使用者確認是否 push。
+- 單元測試基準：19 支檔案、147/147（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-fed1ec43b67a`）。
 
 ## 最近完成
+
+- **（本地已提交 · Gemini）全遊戲 23/23 座安全區「功能地景呼應版」HD-2D 100% 大滿貫（152 位 NPC 精準對位）× 全放置主畫面三欄古典 UI 全面翻新**：
+  - **23 座安全區功能地景大底圖（全部 `1600×900`，版號 `?v=l1town2`，每座均經離線真實原廠精靈合成對位圖人工審查）**：
+    - **6 大核心城鎮（58 位 NPC）**：說話之島（`town_talking_hd.jpg`，12）、奇岩城鎮（`town_giran_hd.jpg`，11）、古魯丁村莊（`town_gludin_hd.jpg`，5）、亞丁城鎮（`town_aden_hd.jpg`，7）、銀騎士村莊（`town_silver_knight_hd.jpg`，8）、妖精森林村莊（`town_elf_hd.jpg`，15）。
+    - **5 座主大陸村莊（34 位 NPC）**：海音城鎮（`town_heine_hd.jpg`，7）、歐瑞村莊（`town_oren_hd.jpg`，6）、威頓村莊（`town_witon_hd.jpg`，10）、象牙塔（`town_ivory_tower_hd.jpg`，9，支援全形檔名 `象牙塔（1~3樓）.jpg`）、燃柳村莊（`town_gludio_hd.jpg`，2）。
+    - **4 座離島／職業出生村（23 位 NPC）**：海賊島村莊（`town_pirate_village_hd.jpg`，4）、沉默洞穴（`town_silent_hd.jpg`，9，並支援 `silentcave.png` 後備別名）、希培利亞村莊（`town_hyperia_hd.jpg`，5）、貝希摩斯（`town_behemoth_hd.jpg`，5）。
+    - **3 大攻城城堡（20 個同時顯示點位）**：肯特城（`town_kent_castle_hd.jpg`，8）、風木城（`town_windwood_castle_hd.jpg`，6）、海音城（`town_heine_castle_hd.jpg`，6，與 `海音城鎮.jpg` 精確區分）；三城堡王座血盟 NPC 無論顯示依詩蒂／特羅斯／動態盟主名稱皆透過 `/血盟/.test(title)` 穩定對位。
+    - **5 大高階地城／樞紐安全區（17 位 NPC）**：席琳神殿（`town_sherine_hd.jpg`，3）、炎魔謁見所（`town_flame_audience_hd.jpg`，5）、傲慢之塔 1 樓（`town_pride_hd.jpg`，4）、時空裂痕入口（`town_rift_hd.jpg`，2）、長老會議廳（`town_elder_council_hd.jpg`，3，含真．冥皇丹特斯骸骨王座高台與點號容錯）。
+    - 全部 23 處 152 位 NPC 皆寫入 `mod/mod-theme-lineage.js` 可逆對位表（每區兩兩最小間距皆 `>= 11%`），並附收購玩家自動避撞與 2D 限定防飛離名牌整隊器 `rebalanceTownLabels()`（優先左右閃避、上抬封頂 26px），關閉主題 100% 無損還原。
+  - **冒險地圖＋全主畫面三欄 UI 翻新（`mod/mod-theme-lineage.js`）**：
+    - 全站 `<select>` 以 `appearance: none`＋`::picker-icon` 歸零＋客製古銅雕紋 SVG 箭頭取代原生黑框白箭頭；
+    - 冒險地圖頂欄桌機以 `display: contents` 重排為對稱 2 排（第 1 排 `◆ 冒險地圖`＋4 顆等高 9-Slice 按鈕，第 2 排雙古銅下拉並排填滿），手機版完整相容 `afk-mapbar.js` 兩排壓縮；
+    - 城鎮舞台鑲上 9-Slice 細古銅雕花畫框；新增可逆 `classifyNpcRole`/`decorateTownNpcRoles`（8 類機能微光菱徽＋呼應職稱色系，含席琳 `祈禱` → `magic`）；
+    - NPC 互動浮窗（`#town-interaction-container`）升級完整 `FRAME_9SLICE_MODAL` 雕花石板大框；左欄狀態卡凹槽化、中欄日誌清除 `9999px` 膠囊改方角石刻過濾牌、右欄 3×4 主導覽鈕清淨行內五彩漸層並暖化 9 大分頁卡片與 `.game-tooltip`（已於 `1280×800` 與 `390×844` 完成實機雙輪驗收，`0` console error）。
+  - 補齊 `tests/unit/v300-rpg-theme.test.mjs`（涵蓋全 23 處 `1600×900` JPEG、152 位 NPC 邊界與間距、城堡／城鎮檔名區分、全形括號編碼、`silentcave.png` 別名、王座血盟／動態改名／冥皇點號容錯與無損還原），完成雙簽章與 `verify-all.mjs` 7/7 關（147/147）。
 
 - **`590f2c4fb`（Gemini）第 5 王「風洞之主 克特」專屬實景討伐場地大底圖（`wind_citadel`）× 1:1 格網校準 × 選王舞台同步**：
   - 打造克特專屬 `1920×1080` 真 `2:1` 斜角實景大底圖 `rpg/arenas/arena_kurt.jpg?v=7fe520a25f`（冷冽玄武岩風洞石窟＋八芒星騎士團審判圓陣＋北側五階銀石指揮王座＋6 座冷銀藍魔法火盆石柱＋東南寬闊石橋安全區），徹底解除原借用死騎王座之現況。
@@ -32,6 +47,7 @@
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
+- 全遊戲 23/23 座安全區（15 城鎮村莊＋3 大攻城城堡＋5 大高階地城／樞紐安全區）皆已完成功能地景 HD-2D 大底圖與真實精靈對位。
 - 克特盾擊要「真的暈眩」，不是擊退。
 - 原版真身難度：克特實際 HP 30000（執行期 DB 值，非 `js/00-data.js` 的 4500），實測介於巴風特與死騎之間，**不調**。
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
@@ -39,6 +55,7 @@
 
 ## 下一步候選（使用者尚未選）
 
+- 待使用者確認後推送本批次本地提交至遠端 `mod`。
 - SPR-02 下一批王（從原檔 Sprite.pak 解碼，流程照長老／克特）。
 - MOD-10 原創頭目擴充包（要先討論設計）。
 
