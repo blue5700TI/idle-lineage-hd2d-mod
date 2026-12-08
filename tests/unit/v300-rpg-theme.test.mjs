@@ -655,10 +655,11 @@ test('v3.0-BossHall-Redesign: 5 HD 640x360 boss portraits, dual-column hall stag
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 });
 
-test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe bounds/spacing, castle throne & dynamic clan fallback & restore cleanly', () => {
+test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe bounds/spacing, dual buyer spots, anti-overlap hitbox & restore cleanly', () => {
     const spotsMap = LINEAGE_THEME.TOWN_HD_NPC_SPOTS;
     const buyersMap = LINEAGE_THEME.TOWN_HD_BUYER_SPOTS;
-    assert.ok(spotsMap && buyersMap);
+    const buyersAltMap = LINEAGE_THEME.TOWN_HD_BUYER_SPOTS_ALT;
+    assert.ok(spotsMap && buyersMap && buyersAltMap);
 
     const expectedCounts = {
         town_talking: 12,
@@ -699,6 +700,16 @@ test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe boun
             }
         }
         assert.ok(Array.isArray(buyersMap[tid]) && buyersMap[tid].length === 2);
+        assert.ok(Array.isArray(buyersAltMap[tid]) && buyersAltMap[tid].length === 2);
+        const [bx1, by1] = buyersMap[tid];
+        const [bx2, by2] = buyersAltMap[tid];
+        assert.ok(bx1 >= 12 && bx1 <= 90 && by1 >= 24 && by1 <= 90, `${tid} B1 out of bounds: [${bx1}, ${by1}]`);
+        assert.ok(bx2 >= 12 && bx2 <= 90 && by2 >= 24 && by2 <= 90, `${tid} B2 out of bounds: [${bx2}, ${by2}]`);
+        assert.ok(Math.hypot(bx1 - bx2, by1 - by2) >= 12.5, `${tid} B1 vs B2 too close`);
+        for (const [name, [nx, ny]] of entries) {
+            assert.ok(Math.hypot(bx1 - nx, by1 - ny) >= 11.5, `${tid} B1 too close to ${name}`);
+            assert.ok(Math.hypot(bx2 - nx, by2 - ny) >= 10.5, `${tid} B2 too close to ${name}`);
+        }
     }
 
     function makeNpcNode(name, left, top, isWanderer, title) {
@@ -744,11 +755,84 @@ test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe boun
     assert.equal(nPandora.style.top, '78%');
     assert.equal(nPandora.getAttribute('data-l1-role'), 'blackmarket');
     assert.equal(nBuyer.getAttribute('data-l1-role'), null, 'Wandering player should keep its own purple style');
-    // 收購玩家與新版巴辛距離 < 10%，應移至 town_talking 安全預留點 [46, 65]
+    // 收購玩家無條件搬移至 town_talking 安全預留點 [46, 68]，並驗證貼身熱區/名牌降落/貼地及無損還原
     assert.equal(nBuyer.style.left, '46%');
-    assert.equal(nBuyer.style.top, '65%');
+    assert.equal(nBuyer.style.top, '68%');
     // 已套用下再同步不會產生無謂改寫
     assert.equal(LINEAGE_THEME.syncTownNpcSpots(fakeDoc, 'town_talking'), 0);
+
+    // 驗證雙收購玩家（含希培利亞情境）：強制移至 B1/B2、建立 .l1-buyer-hit 貼身熱區、拉回名牌與貼地並 100% 無損還原
+    function makeBuyerNode(name, title, left, top, imgSrc) {
+        const attrs = {}, lblAttrs = {}, bodyAttrs = {};
+        const lbl = {
+            style: { bottom: '', marginBottom: '', transform: '' },
+            getAttribute: (k) => (k in lblAttrs ? lblAttrs[k] : null),
+            setAttribute: (k, v) => { lblAttrs[k] = String(v); },
+            removeAttribute: (k) => { delete lblAttrs[k]; }
+        };
+        const body = {
+            src: imgSrc, complete: true, style: { transform: '' },
+            getAttribute: (k) => (k in bodyAttrs ? bodyAttrs[k] : null),
+            setAttribute: (k, v) => { bodyAttrs[k] = String(v); },
+            removeAttribute: (k) => { delete bodyAttrs[k]; }
+        };
+        let hit = null;
+        const el = {
+            className: 'town-npc wandering-player',
+            style: { left: `${left}%`, top: `${top}%`, zIndex: String(Math.round(top * 10)) },
+            getAttribute: (k) => (k in attrs ? attrs[k] : null),
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            removeAttribute: (k) => { delete attrs[k]; },
+            appendChild(c) { c.parentNode = el; if (c.className === 'l1-buyer-hit') hit = c; },
+            removeChild(c) { if (c === hit) hit = null; },
+            querySelector(sel) {
+                if (sel === '.tn-name') return { textContent: name };
+                if (sel === '.tn-title') return { textContent: title };
+                if (sel === '.tn-label') return lbl;
+                if (sel === '.tn-body') return body;
+                if (sel === '.l1-buyer-hit') return hit;
+                return null;
+            }
+        };
+        return el;
+    }
+    const hShenien = makeNpcNode('希蓮恩', 46, 60, false, '試煉');
+    const hBartel = makeNpcNode('巴特爾', 72, 54, false, '製作');
+    const hBuyerGold = makeBuyerNode('回卷', '[金幣收購]', 56, 59, 'assets/classanim/男騎士/unarmed_idle_0.png');
+    const hBuyerDia = makeBuyerNode('大盤商', '[龍鑽收購]', 57, 60, 'assets/classanim/真夏納男法師/unarmed_idle_0.png');
+    const hypAttrs = {};
+    const hypMapEl = {
+        style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/希培利亞.jpg")' },
+        setAttribute: (k, v) => { hypAttrs[k] = String(v); },
+        getAttribute: (k) => (k in hypAttrs ? hypAttrs[k] : null),
+        removeAttribute: (k) => { delete hypAttrs[k]; },
+        querySelectorAll(sel) {
+            if (sel === '.town-npc') return [hShenien, hBartel, hBuyerGold, hBuyerDia];
+            if (sel === '.town-npc.wandering-player') return [hBuyerGold, hBuyerDia];
+            return [];
+        }
+    };
+    const fakeHypDoc = {
+        getElementById: (id) => (id === 'town-npc-map' ? hypMapEl : null),
+        createElement: (tag) => ({ tagName: tag.toUpperCase(), className: '', style: {}, setAttribute() {} })
+    };
+    assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeHypDoc), true);
+    // 即使原座標 [56, 59] 距希蓮恩剛好 >= 10%，仍必須無條件移至希培利亞專屬安全雙點 [34, 67] 與 [62, 66]
+    assert.equal(hBuyerGold.style.left, '34%');
+    assert.equal(hBuyerGold.style.top, '67%');
+    assert.equal(hBuyerDia.style.left, '62%');
+    assert.equal(hBuyerDia.style.top, '66%');
+    assert.ok(hBuyerGold.querySelector('.l1-buyer-hit'), 'Buyer 1 must receive compact .l1-buyer-hit hitbox');
+    assert.ok(parseFloat(hBuyerGold.querySelector('.l1-buyer-hit').style.width) <= 52, 'Buyer hitbox width must stay compact');
+    assert.ok(parseFloat(hBuyerDia.querySelector('.l1-buyer-hit').style.height) <= 64, 'Buyer hitbox height must stay capped');
+    assert.ok(hBuyerGold.querySelector('.tn-label').style.bottom.endsWith('%'), 'Buyer label bottom must drop onto real head');
+    assert.ok(hBuyerGold.querySelector('.tn-body').style.transform.includes('translateY('), 'Buyer body must ground-align');
+    assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeHypDoc), true);
+    assert.equal(hBuyerGold.style.left, '56%');
+    assert.equal(hBuyerGold.style.top, '59%');
+    assert.equal(hBuyerGold.querySelector('.l1-buyer-hit'), null);
+    assert.equal(hBuyerGold.querySelector('.tn-label').style.bottom, '');
+    assert.equal(hBuyerGold.querySelector('.tn-body').style.transform, '');
 
     // 關閉主題應 100% 無損還原底圖、NPC 原始座標與角色徽點屬性
     assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeDoc), true);
@@ -761,23 +845,44 @@ test('v3.0-Town-NPC-Spots: all 23 safe-zone HD landmark spots maintain safe boun
     assert.equal(nBuyer.style.left, '57.5%');
     assert.equal(nBuyer.style.top, '55%');
 
-    // 驗證海音／歐瑞「血盟」動態改為盟主名稱時仍可正確對位並無損還原
+    // 驗證海音／歐瑞「血盟」動態改為盟主名稱時仍可正確對位、多文位於東側河畔演武坪（不擋橋口）且雙收購皆無損還原
     const nHeineClan = makeNpcNode('王者盟主', 50, 50, false, '血盟');
+    const nHeineDoven = makeNpcNode('多文', 57.5, 55, false, '試煉');
+    const nHeineB1 = makeBuyerNode('回卷', '[金幣收購]', 58, 56, 'assets/classanim/男騎士/unarmed_idle_0.png');
+    const nHeineB2 = makeBuyerNode('大盤商', '[龍鑽收購]', 84, 62, 'assets/classanim/真夏納男法師/unarmed_idle_0.png');
     const heineAttrs = {};
     const heineMapEl = {
         style: { backgroundImage: 'linear-gradient(rgba(15,23,42,0.12), rgba(15,23,42,0.28)), url("assets/area/1920x1080/海音城鎮.jpg")' },
         setAttribute(k, v) { heineAttrs[k] = String(v); },
         getAttribute(k) { return Object.prototype.hasOwnProperty.call(heineAttrs, k) ? heineAttrs[k] : null; },
         removeAttribute(k) { delete heineAttrs[k]; },
-        querySelectorAll(sel) { return sel === '.town-npc' ? [nHeineClan] : []; }
+        querySelectorAll(sel) {
+            if (sel === '.town-npc') return [nHeineClan, nHeineDoven, nHeineB1, nHeineB2];
+            if (sel === '.town-npc.wandering-player') return [nHeineB1, nHeineB2];
+            return [];
+        }
     };
-    const fakeHeineDoc = { getElementById(id) { return id === 'town-npc-map' ? heineMapEl : null; } };
+    const fakeHeineDoc = {
+        getElementById(id) { return id === 'town-npc-map' ? heineMapEl : null; },
+        createElement: (tag) => ({ tagName: tag.toUpperCase(), className: '', style: {}, setAttribute() {} })
+    };
     assert.equal(LINEAGE_THEME.syncTownMapBackdrop(fakeHeineDoc), true);
+    assert.ok(heineMapEl.style.backgroundImage.includes('rpg/arenas/town_heine_hd.jpg?v=l1town3'));
     assert.equal(nHeineClan.style.left, '79%');
     assert.equal(nHeineClan.style.top, '46%');
+    assert.equal(nHeineDoven.style.left, '86.5%');
+    assert.equal(nHeineDoven.style.top, '63%');
+    assert.equal(nHeineB1.style.left, '40%');
+    assert.equal(nHeineB1.style.top, '60%');
+    assert.equal(nHeineB2.style.left, '55%');
+    assert.equal(nHeineB2.style.top, '49%');
     assert.equal(LINEAGE_THEME.restoreTownMapBackdrop(fakeHeineDoc), true);
     assert.equal(nHeineClan.style.left, '50%');
     assert.equal(nHeineClan.style.top, '50%');
+    assert.equal(nHeineDoven.style.left, '57.5%');
+    assert.equal(nHeineDoven.style.top, '55%');
+    assert.equal(nHeineB1.style.left, '58%');
+    assert.equal(nHeineB2.style.left, '84%');
 
     const nOrenClan = makeNpcNode('雪山盟主', 22, 72, false, '血盟');
     const orenAttrs = {};
@@ -893,7 +998,9 @@ test('v3.0-MainUI-Overhaul: custom bronze selects, role-coded NPC nameplates, 9-
     for (const marker of [
         'appearance: none !important;',
         'html.l1-theme #map-view-panel > .panel-header > span::before',
+        'html.l1-theme #map-view-panel > .panel-header::after',
         'html.l1-theme #map-view-panel > .panel-header select',
+        'html.l1-theme .town-npc.wandering-player .l1-buyer-hit',
         'html.l1-theme #status-panel .status-compact-body',
         'html.l1-theme #combat-log-panel .cf-pill',
         'html.l1-theme #town-interaction-container#town-interaction-container',

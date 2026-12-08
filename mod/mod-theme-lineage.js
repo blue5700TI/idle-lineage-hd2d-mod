@@ -417,6 +417,7 @@
             '}',
             '@media (min-width: 769px) {',
             '  html.l1-theme #map-view-panel > .panel-header > span {',
+            '    order: 1;',
             '    font-size: 14.5px !important; letter-spacing: 0.8px; gap: 6px !important; margin-right: auto;',
             '    color: #f6e3b4 !important; text-shadow: 0 1px 2px #000, 0 0 8px rgba(196,150,74,0.28) !important;',
             '  }',
@@ -426,12 +427,15 @@
             '    border: 1px solid #2b1d0b; box-shadow: 0 0 5px rgba(235,194,108,0.55);',
             '  }',
             '  html.l1-theme #map-view-panel > .panel-header > div { display: contents; }',
+            '  html.l1-theme #map-view-panel > .panel-header > div > button { order: 2; }',
+            '  html.l1-theme #map-view-panel > .panel-header::after { content: ""; order: 3; flex-basis: 100%; height: 0; margin-top: -6px; }',
             '  html.l1-theme #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace) {',
             '    height: 28px !important; min-height: 28px !important; line-height: 1 !important;',
             '    padding: 0 8px !important; font-size: 12px !important; letter-spacing: 0.35px;',
             '    box-sizing: border-box !important; vertical-align: middle;',
             '  }',
             '  html.l1-theme #map-view-panel > .panel-header select {',
+            '    order: 4;',
             '    height: 28px !important; min-height: 28px !important; line-height: 24px !important;',
             '    padding: 0 26px 0 9px !important; font-size: 12.5px !important;',
             '    font-family: var(--l1-pixel-font) !important; box-sizing: border-box !important;',
@@ -703,10 +707,30 @@
             '}',
             'html.l1-theme .town-npc .tn-label .tn-name { font-size: 11px !important; color: #fce8b2 !important; text-shadow: 1px 1px 0 #000, 0 0 3px #000 !important; }',
             'html.l1-theme .town-npc .tn-label .tn-title { font-size: 9px !important; margin-left: 2.5px !important; color: var(--l1-role-title, #c7b89a) !important; text-shadow: 1px 1px 0 #000 !important; }',
+            'html.l1-theme .town-npc.wandering-player {',
+            '  pointer-events: none !important;',
+            '}',
+            'html.l1-theme .town-npc.wandering-player .tn-body,',
+            'html.l1-theme .town-npc.wandering-player .tn-shadow,',
+            'html.l1-theme .town-npc.wandering-player .tn-castle-crown {',
+            '  pointer-events: none !important;',
+            '}',
+            'html.l1-theme .town-npc.wandering-player .l1-buyer-hit {',
+            '  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);',
+            '  pointer-events: auto !important; cursor: pointer; z-index: 5; background: transparent;',
+            '}',
             'html.l1-theme .town-npc.wandering-player .tn-label {',
+            '  pointer-events: auto !important; cursor: pointer;',
             '  border-color: #9b73ad !important; border-top-color: #cda6e0 !important;',
             '  background: linear-gradient(180deg, rgba(32,20,38,0.9) 0%, rgba(18,11,22,0.95) 100%) !important;',
             '  box-shadow: 0 2px 8px rgba(0,0,0,0.92), inset 0 1px 0 rgba(235,204,255,0.16) !important;',
+            '}',
+            'html.l1-theme .town-npc.wandering-player:hover {',
+            '  filter: none; transform: translate(-50%, -100%);',
+            '}',
+            'html.l1-theme .town-npc.wandering-player:has(.l1-buyer-hit:hover, .tn-label:hover) {',
+            '  filter: brightness(1.16) drop-shadow(0 0 7px rgba(196,154,255,0.72));',
+            '  transform: translate(-50%, -100%) scale(1.06); z-index: 999 !important;',
             '}',
             'html.l1-theme .town-npc.wandering-player .tn-label .tn-name { color: #eed6ff !important; text-shadow: 1px 1px 0 #000 !important; }',
             'html.l1-theme .town-npc.wandering-player .tn-label .tn-title { color: #c7b5dc !important; text-shadow: 1px 1px 0 #000 !important; }',
@@ -1470,7 +1494,7 @@
         '亞丁城鎮.jpg': 'rpg/arenas/town_aden_hd.jpg?v=l1town2',
         '銀騎士村莊.jpg': 'rpg/arenas/town_silver_knight_hd.jpg?v=l1town2',
         '妖精森林村莊.jpg': 'rpg/arenas/town_elf_hd.jpg?v=l1town2',
-        '海音城鎮.jpg': 'rpg/arenas/town_heine_hd.jpg?v=l1town2',
+        '海音城鎮.jpg': 'rpg/arenas/town_heine_hd.jpg?v=l1town3',
         '歐瑞村莊.jpg': 'rpg/arenas/town_oren_hd.jpg?v=l1town2',
         '威頓村莊.jpg': 'rpg/arenas/town_witon_hd.jpg?v=l1town2',
         '象牙塔（1~3樓）.jpg': 'rpg/arenas/town_ivory_tower_hd.jpg?v=l1town2',
@@ -1619,7 +1643,7 @@
             '琉米埃爾': [27.5, 46.5],
             '哈金': [44, 36.5],
             '傭兵公會': [68, 34.5],
-            '多文': [57.5, 55],
+            '多文': [86.5, 63],
             '依詩蒂': [79, 46],
             '比特': [26.5, 81.5],
             '依斯巴': [40, 77.5]
@@ -1746,30 +1770,212 @@
     };
 
     var TOWN_HD_BUYER_SPOTS = {
-        town_talking: [46, 65],
-        town_giran: [44, 70],
-        town_gludin: [63, 68],
-        town_aden: [46, 54],
-        town_silver_knight: [49, 57],
-        town_elf: [53, 48],
-        town_heine: [43, 52],
-        town_oren: [48, 76],
-        town_witon: [49, 64],
-        town_ivory_tower: [53, 51],
-        town_gludio: [51, 66],
-        town_pirate_village: [63, 71],
-        town_silent: [43, 38.5],
-        town_hyperia: [38, 67],
-        town_behemoth: [55, 74],
-        town_kent_castle: [55, 55],
-        town_windwood_castle: [39, 60],
-        town_heine_castle: [48, 44],
+        town_talking: [46, 68],
+        town_giran: [73, 68],
+        town_gludin: [24, 59],
+        town_aden: [49, 57],
+        town_silver_knight: [46, 64],
+        town_elf: [54, 71],
+        town_heine: [40, 60],
+        town_oren: [52, 79],
+        town_witon: [44, 65],
+        town_ivory_tower: [69, 78],
+        town_gludio: [49, 66],
+        town_pirate_village: [60, 71],
+        town_silent: [42, 39],
+        town_hyperia: [34, 67],
+        town_behemoth: [59, 68],
+        town_kent_castle: [55, 57],
+        town_windwood_castle: [38, 64],
+        town_heine_castle: [47, 43],
         town_sherine: [54, 71],
-        town_flame_audience: [41, 74],
-        town_pride: [62, 74],
-        town_rift: [32, 54],
+        town_flame_audience: [40, 76],
+        town_pride: [62, 75],
+        town_rift: [31, 55],
         town_elder_council: [51, 74]
     };
+
+    // 第 2 位收購玩家（龍鑽／金幣雙收購同時在場）專屬獨立安全平地點，徹底避免與首位及鄰近 NPC 互擋
+    var TOWN_HD_BUYER_SPOTS_ALT = {
+        town_talking: [31, 63],
+        town_giran: [37, 47],
+        town_gludin: [61, 74],
+        town_aden: [79, 58],
+        town_silver_knight: [64, 55],
+        town_elf: [53, 51],
+        town_heine: [55, 49],
+        town_oren: [40, 45],
+        town_witon: [58, 49],
+        town_ivory_tower: [37, 68],
+        town_gludio: [29, 57],
+        town_pirate_village: [55, 56],
+        town_silent: [38, 64],
+        town_hyperia: [62, 66],
+        town_behemoth: [43, 76],
+        town_kent_castle: [39, 85],
+        town_windwood_castle: [51, 62],
+        town_heine_castle: [67, 74],
+        town_sherine: [31, 76],
+        town_flame_audience: [74, 62],
+        town_pride: [38, 69],
+        town_rift: [52, 74],
+        town_elder_council: [67, 70]
+    };
+
+    // 離線實測 classanim 站立精靈透明留白比例 [topPadRatio, botPadRatio, visW, visH]，免執行期逐像素掃描
+    var BUYER_SPRITE_METRICS = {
+        '公主': [0.394, 0.251, 18, 55],
+        '女妖精': [0.383, 0.261, 19, 53],
+        '女幻術士': [0.23, 0.264, 28, 54],
+        '女戰士': [0.291, 0.348, 39, 60],
+        '女法師': [0.353, 0.304, 17, 59],
+        '女騎士': [0.314, 0.281, 27, 55],
+        '女黑暗妖精': [0.267, 0.272, 23, 60],
+        '女龍騎士': [0.363, 0.281, 23, 53],
+        '王子': [0.421, 0.233, 20, 57],
+        '男妖精': [0.205, 0.361, 26, 58],
+        '男幻術士': [0.223, 0.321, 23, 61],
+        '男戰士': [0.358, 0.241, 34, 66],
+        '男法師': [0.35, 0.29, 22, 60],
+        '男騎士': [0.313, 0.275, 29, 60],
+        '男黑暗妖精': [0.285, 0.253, 28, 58],
+        '男龍騎士': [0.435, 0.218, 29, 61],
+        '真夏納公主': [0.397, 0.241, 45, 56],
+        '真夏納女妖精': [0.296, 0.351, 43, 55],
+        '真夏納女幻術士': [0.308, 0.327, 67, 81],
+        '真夏納女戰士': [0.267, 0.358, 69, 65],
+        '真夏納女法師': [0.323, 0.35, 55, 79],
+        '真夏納女騎士': [0.205, 0.309, 69, 66],
+        '真夏納女黑暗妖精': [0.205, 0.343, 58, 80],
+        '真夏納女龍騎士': [0.394, 0.274, 44, 64],
+        '真夏納王子': [0.346, 0.304, 52, 64],
+        '真夏納男妖精': [0.246, 0.342, 51, 68],
+        '真夏納男幻術士': [0.288, 0.325, 56, 82],
+        '真夏納男戰士': [0.264, 0.271, 73, 96],
+        '真夏納男法師': [0.172, 0.306, 46, 99],
+        '真夏納男騎士': [0.258, 0.322, 34, 62],
+        '真夏納男黑暗妖精': [0.316, 0.31, 52, 73],
+        '真夏納男龍騎士': [0.342, 0.374, 52, 65]
+    };
+
+    function resolveBuyerSpriteMetric(src) {
+        var s = String(src || '');
+        try { s = decodeURIComponent(s); } catch (e) {}
+        var m = s.match(/classanim\/([^\/?#]+)/i);
+        if (m && m[1]) {
+            var base = m[1].replace(/(?:d[3-7]|[2F])$/, '');
+            if (BUYER_SPRITE_METRICS[base]) return BUYER_SPRITE_METRICS[base];
+        }
+        return [0.31, 0.28, 30, 58];
+    }
+
+    // 收購玩家精靈貼地、名牌降落真實頭頂並建立貼身點擊熱區（徹底消除 284x200 透明大牆吃點擊與名牌飛天壓鄰居）
+    function fitWanderingBuyerLayout(el, doc) {
+        if (!el || !hasCssClass(el, 'wandering-player') || typeof el.querySelector !== 'function') return false;
+        var d = doc || (el.ownerDocument || (typeof document !== 'undefined' ? document : null));
+        var bodyImg = el.querySelector('.tn-body');
+        var shadowImg = el.querySelector('.tn-shadow');
+        var lbl = el.querySelector('.tn-label');
+        var crown = el.querySelector('.tn-castle-crown');
+        var src = bodyImg ? (bodyImg.src || (typeof bodyImg.getAttribute === 'function' ? bodyImg.getAttribute('src') : '')) : '';
+        var met = resolveBuyerSpriteMetric(src);
+        var topR = met[0], botR = met[1], visW = met[2], visH = met[3];
+        var visRatio = Math.max(0.28, Math.min(0.72, 1 - topR - botR));
+        var shiftY = 'translateY(' + (botR * 100).toFixed(1) + '%)';
+        var headBottom = (visRatio * 100).toFixed(1) + '%';
+        var changed = false;
+
+        if (bodyImg && bodyImg.style && bodyImg.style.transform !== shiftY) {
+            if (typeof bodyImg.getAttribute === 'function' && bodyImg.getAttribute('data-l1-orig-tr') == null) {
+                bodyImg.setAttribute('data-l1-orig-tr', String(bodyImg.style.transform || ''));
+            }
+            bodyImg.style.transform = shiftY;
+            changed = true;
+        }
+        if (shadowImg && shadowImg.style && shadowImg.style.transform !== shiftY) {
+            if (typeof shadowImg.getAttribute === 'function' && shadowImg.getAttribute('data-l1-orig-tr') == null) {
+                shadowImg.setAttribute('data-l1-orig-tr', String(shadowImg.style.transform || ''));
+            }
+            shadowImg.style.transform = shiftY;
+            changed = true;
+        }
+        if (lbl && lbl.style && lbl.style.bottom !== headBottom) {
+            if (typeof lbl.getAttribute === 'function' && lbl.getAttribute('data-l1-orig-bottom') == null) {
+                lbl.setAttribute('data-l1-orig-bottom', String(lbl.style.bottom || ''));
+            }
+            lbl.style.bottom = headBottom;
+            changed = true;
+        }
+        if (crown && crown.style && crown.style.bottom !== headBottom) {
+            if (typeof crown.getAttribute === 'function' && crown.getAttribute('data-l1-orig-bottom') == null) {
+                crown.setAttribute('data-l1-orig-bottom', String(crown.style.bottom || ''));
+            }
+            crown.style.bottom = headBottom;
+            changed = true;
+        }
+        var hit = el.querySelector('.l1-buyer-hit');
+        if (!hit && d && typeof d.createElement === 'function' && typeof el.appendChild === 'function') {
+            hit = d.createElement('span');
+            hit.className = 'l1-buyer-hit';
+            if (typeof hit.setAttribute === 'function') hit.setAttribute('aria-hidden', 'true');
+            el.appendChild(hit);
+            changed = true;
+        }
+        if (hit && hit.style) {
+            var hitW = Math.max(34, Math.min(52, Math.round(visW + 10))) + 'px';
+            var hitH = Math.max(48, Math.min(64, Math.round(visH))) + 'px';
+            if (hit.style.width !== hitW) { hit.style.width = hitW; changed = true; }
+            if (hit.style.height !== hitH) { hit.style.height = hitH; changed = true; }
+            if (hit.style.minHeight) { hit.style.minHeight = ''; changed = true; }
+        }
+        return changed;
+    }
+
+    function restoreWanderingBuyerLayout(el) {
+        if (!el || typeof el.querySelector !== 'function') return 0;
+        var restored = 0;
+        var imgs = [el.querySelector('.tn-body'), el.querySelector('.tn-shadow')];
+        for (var i = 0; i < imgs.length; i++) {
+            var img = imgs[i];
+            if (!img || !img.style) continue;
+            var origTr = (typeof img.getAttribute === 'function') ? img.getAttribute('data-l1-orig-tr') : null;
+            if (origTr != null) {
+                img.style.transform = origTr;
+                img.removeAttribute('data-l1-orig-tr');
+                restored++;
+            }
+        }
+        var tops = [el.querySelector('.tn-label'), el.querySelector('.tn-castle-crown')];
+        for (var j = 0; j < tops.length; j++) {
+            var tp = tops[j];
+            if (!tp || !tp.style) continue;
+            var origB = (typeof tp.getAttribute === 'function') ? tp.getAttribute('data-l1-orig-bottom') : null;
+            if (origB != null) {
+                tp.style.bottom = origB;
+                tp.removeAttribute('data-l1-orig-bottom');
+                restored++;
+            }
+        }
+        var hit = el.querySelector('.l1-buyer-hit');
+        if (hit && hit.parentNode && typeof hit.parentNode.removeChild === 'function') {
+            hit.parentNode.removeChild(hit);
+            restored++;
+        }
+        return restored;
+    }
+
+    function fitAllWanderingBuyers(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return 0;
+        var map = d.getElementById('town-npc-map');
+        if (!map || typeof map.querySelectorAll !== 'function') return 0;
+        var list = map.querySelectorAll('.town-npc.wandering-player');
+        var cnt = 0;
+        for (var i = 0; i < list.length; i++) {
+            if (fitWanderingBuyerLayout(list[i], d)) cnt++;
+        }
+        return cnt;
+    }
 
     function classifyNpcRole(title, name) {
         var t = String(title || '').trim();
@@ -1911,9 +2117,10 @@
 
             var CANDIDATES = [
                 [0, 0], [-18, 0], [18, 0], [0, 18],
-                [-28, 0], [28, 0], [-18, 18], [18, 18],
-                [-40, 0], [40, 0], [-28, 18], [28, 18],
-                [0, 24], [-40, 18], [40, 18], [-18, 24], [18, 24]
+                [-30, 0], [30, 0], [-18, 18], [18, 18],
+                [-44, 0], [44, 0], [-30, 18], [30, 18],
+                [0, 24], [-44, 18], [44, 18], [-18, 24], [18, 24],
+                [-58, 0], [58, 0], [-58, 18], [58, 18], [-70, 0], [70, 0]
             ];
             var effScale = Math.max(0.92, Math.min(1.15, scale));
             var placed = [];
@@ -1955,7 +2162,7 @@
                         var pushD = (mapRect.top + 2) - cTop;
                         cTop += pushD;
                         cBottom += pushD;
-                        liftCss = Math.max(0, (e.top - cTop) / effScale);
+                        liftCss = Math.max(-16, (e.top - cTop) / effScale);
                     }
 
                     var overlap = 0;
@@ -1984,7 +2191,7 @@
                     e.lbl.style.transform = 'translateX(calc(-50% + ' + bestDx.toFixed(1) + 'px))';
                     didMove = true;
                 }
-                if (bestLift > 0.5) {
+                if (Math.abs(bestLift) > 0.5) {
                     e.lbl.style.marginBottom = (e.baseMargin + bestLift).toFixed(1) + 'px';
                     didMove = true;
                 }
@@ -2093,59 +2300,73 @@
         }
 
         if (wanderers.length && TOWN_HD_BUYER_SPOTS[townKey]) {
-            var baseB = TOWN_HD_BUYER_SPOTS[townKey];
-            var offsets = [[0, 0], [-10, 6], [10, 6], [0, 10], [-10, -6], [10, -6]];
+            // 無條件將收購玩家配置至新版 HD-2D 預選獨立開闊雙站位（徹底取代舊圖座標，並套用貼地／去透明牆／名牌拉回）
+            var primaryB = TOWN_HD_BUYER_SPOTS[townKey];
+            var altB = TOWN_HD_BUYER_SPOTS_ALT[townKey] || null;
+            var extraOffsets = [[-14, 0], [14, 0], [0, 14], [-14, 10], [14, 10], [0, -14]];
             for (var wi = 0; wi < wanderers.length; wi++) {
                 var wel = wanderers[wi];
-                var wx = parseFloat(wel.style.left);
-                var wy = parseFloat(wel.style.top);
-                var tooClose = !isFinite(wx) || !isFinite(wy);
-                if (!tooClose) {
-                    for (var oi = 0; oi < occupied.length; oi++) {
-                        if (Math.hypot(wx - occupied[oi][0], wy - occupied[oi][1]) < 10) {
-                            tooClose = true;
-                            break;
-                        }
-                    }
-                }
-                if (tooClose) {
-                    var best = [baseB[0], baseB[1]];
-                    for (var ki = 0; ki < offsets.length; ki++) {
-                        var cx = Math.max(12, Math.min(90, baseB[0] + offsets[ki][0]));
-                        var cy = Math.max(22, Math.min(89, baseB[1] + offsets[ki][1]));
-                        var ok = true;
-                        for (var oi2 = 0; oi2 < occupied.length; oi2++) {
-                            if (Math.hypot(cx - occupied[oi2][0], cy - occupied[oi2][1]) < 10) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                        if (ok) { best = [cx, cy]; break; }
-                    }
-                    occupied.push(best);
-                    var bLeft = best[0] + '%';
-                    var bTop = best[1] + '%';
-                    var bZ = String(Math.round(best[1] * 10));
-                    if (wel.style.left !== bLeft || wel.style.top !== bTop) {
-                        if (typeof wel.getAttribute === 'function') {
-                            if (wel.getAttribute('data-l1-orig-left') == null) {
-                                wel.setAttribute('data-l1-orig-left', String(wel.style.left || ''));
-                                wel.setAttribute('data-l1-orig-top', String(wel.style.top || ''));
-                                wel.setAttribute('data-l1-orig-z', String(wel.style.zIndex || ''));
-                            }
-                        } else if (wel._l1OrigLeft == null) {
-                            wel._l1OrigLeft = String(wel.style.left || '');
-                            wel._l1OrigTop = String(wel.style.top || '');
-                            wel._l1OrigZ = String(wel.style.zIndex || '');
-                        }
-                        wel.style.left = bLeft;
-                        wel.style.top = bTop;
-                        wel.style.zIndex = bZ;
-                        changed++;
-                    }
+                var best = null;
+                if (wi === 0) {
+                    best = [primaryB[0], primaryB[1]];
+                } else if (wi === 1 && altB) {
+                    best = [altB[0], altB[1]];
                 } else {
-                    occupied.push([wx, wy]);
+                    var anchorB = altB || primaryB;
+                    best = [anchorB[0], anchorB[1]];
+                    var bestMinD = -1;
+                    for (var ki = 0; ki < extraOffsets.length; ki++) {
+                        var cx = Math.max(12, Math.min(88, anchorB[0] + extraOffsets[ki][0]));
+                        var cy = Math.max(26, Math.min(89, anchorB[1] + extraOffsets[ki][1]));
+                        var minD = Infinity;
+                        for (var oi2 = 0; oi2 < occupied.length; oi2++) {
+                            var dist2 = Math.hypot(cx - occupied[oi2][0], cy - occupied[oi2][1]);
+                            if (dist2 < minD) minD = dist2;
+                        }
+                        if (minD > bestMinD) { bestMinD = minD; best = [cx, cy]; }
+                    }
                 }
+                occupied.push(best);
+                var bLeft = best[0] + '%';
+                var bTop = best[1] + '%';
+                var bZ = String(Math.round(best[1] * 10));
+                if (wel.style.left !== bLeft || wel.style.top !== bTop || String(wel.style.zIndex || '') !== bZ) {
+                    if (typeof wel.getAttribute === 'function') {
+                        if (wel.getAttribute('data-l1-orig-left') == null) {
+                            wel.setAttribute('data-l1-orig-left', String(wel.style.left || ''));
+                            wel.setAttribute('data-l1-orig-top', String(wel.style.top || ''));
+                            wel.setAttribute('data-l1-orig-z', String(wel.style.zIndex || ''));
+                        }
+                    } else if (wel._l1OrigLeft == null) {
+                        wel._l1OrigLeft = String(wel.style.left || '');
+                        wel._l1OrigTop = String(wel.style.top || '');
+                        wel._l1OrigZ = String(wel.style.zIndex || '');
+                    }
+                    wel.style.left = bLeft;
+                    wel.style.top = bTop;
+                    wel.style.zIndex = bZ;
+                    changed++;
+                }
+                if (fitWanderingBuyerLayout(wel, d)) changed++;
+            }
+        }
+
+        // 監聽尚未載入完成的 NPC／收購玩家精靈圖，待取得真實高度後自動補排避免漏排
+        for (var li = 0; li < nodes.length; li++) {
+            var nel = nodes[li];
+            if (!nel || typeof nel.querySelector !== 'function') continue;
+            var imgEl = nel.querySelector('.tn-body');
+            if (imgEl && !imgEl.complete && typeof imgEl.addEventListener === 'function' && typeof imgEl.getAttribute === 'function' && !imgEl.getAttribute('data-l1-load-hook')) {
+                imgEl.setAttribute('data-l1-load-hook', '1');
+                (function (targetNode) {
+                    imgEl.addEventListener('load', function () {
+                        if (!isEnabled()) return;
+                        try {
+                            if (hasCssClass(targetNode, 'wandering-player')) fitWanderingBuyerLayout(targetNode, d);
+                            rebalanceTownLabels(d);
+                        } catch (e) {}
+                    }, { once: true });
+                })(nel);
             }
         }
 
@@ -2169,6 +2390,9 @@
         for (var i = 0; i < nodes.length; i++) {
             var el = nodes[i];
             if (!el || !el.style) continue;
+            if (hasCssClass(el, 'wandering-player')) {
+                restored += restoreWanderingBuyerLayout(el);
+            }
             var origL = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-orig-left') : el._l1OrigLeft;
             if (origL != null) {
                 var origT = (typeof el.getAttribute === 'function') ? el.getAttribute('data-l1-orig-top') : el._l1OrigTop;
@@ -2239,6 +2463,7 @@
         if (typeof map.removeAttribute === 'function') map.removeAttribute('data-l1-town');
         else delete map._l1TownKey;
         decorateTownNpcRoles(d);
+        fitAllWanderingBuyers(d);
         var warmed = bg.replace(/rgba\(\s*15\s*,\s*23\s*,\s*42\s*,\s*([\d.]+)\s*\)/g, 'rgba(12, 9, 6, $1)');
         if (warmed !== bg) {
             if (typeof map.setAttribute === 'function') map.setAttribute('data-l1-orig-bg', bg);
@@ -2345,6 +2570,8 @@
         TOWN_HD_BACKDROPS: TOWN_HD_BACKDROPS,
         TOWN_HD_NPC_SPOTS: TOWN_HD_NPC_SPOTS,
         TOWN_HD_BUYER_SPOTS: TOWN_HD_BUYER_SPOTS,
+        TOWN_HD_BUYER_SPOTS_ALT: TOWN_HD_BUYER_SPOTS_ALT,
+        BUYER_SPRITE_METRICS: BUYER_SPRITE_METRICS,
         isEnabled: isEnabled,
         buildThemeCss: buildThemeCss,
         applyTheme: applyTheme,
@@ -2356,6 +2583,9 @@
         restoreTownMapBackdrop: restoreTownMapBackdrop,
         syncTownNpcSpots: syncTownNpcSpots,
         restoreTownNpcSpots: restoreTownNpcSpots,
+        fitWanderingBuyerLayout: fitWanderingBuyerLayout,
+        restoreWanderingBuyerLayout: restoreWanderingBuyerLayout,
+        resolveBuyerSpriteMetric: resolveBuyerSpriteMetric,
         classifyNpcRole: classifyNpcRole,
         decorateTownNpcRoles: decorateTownNpcRoles,
         rebalanceTownLabels: rebalanceTownLabels
