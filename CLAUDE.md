@@ -20,24 +20,17 @@
 | 改小百科 / 掉落查詢內容 | 跑 `/update-wiki`(內容準則與版面預算都在那支 skill 裡) |
 | 準備 push | 跑 `/prepush`;發版跑 `/release` |
 
-## 專案性質與架構（2026-07-19 起・純上游鏡像＋外掛層）
+## 專案性質與架構（v4.0 `v4-unified` 起・獨立一體化 HD-2D 雙模式版）
 
-- 網頁放置遊戲。遊戲本體由原作者(巴哈姆特 秋玥)製作,原版:**https://shines871.github.io/idle-lineage-class/**;本站(加掛版):https://pp771007.github.io/idle-lineage-class/。
-- **架構=「上游原版鏡像＋外掛層」**:核心(`js/NN-*.js`、`css/*`、`index.html`、`assets/`、`public/`)永遠是上游原文/原檔的位元組級鏡像;我們的所有功能都在**外掛層**——根目錄 `afk-*.js`(73 支)＋`sw.js`(PWA,上游沒有)＋極少量**錨點式核心補丁**(`scripts/apply-core-patches.mjs`)。
-- 上游本機 clone:`D:/otherPersonRepos/idle-lineage-class`。**引用上游做任何判斷前先 `git -C <clone> fetch`**——舊 clone 會讓「上游也是這樣」的結論整個相反(踩過)。
-- 同步狀態記在 `upstream-checkpoint.json`(`syncedUpstreamCommit`=目前鏡像的上游 commit)。
-- ⚠️ **`assets/`、`public/` 下不可放我方獨有檔案**——CI 同步用 `rsync --delete` 鏡像,會被刪掉。外掛需要圖優先引用上游既有檔。
+- 原作由巴哈姆特 秋玥（`shines871`）製作、基底源自 `pp771007` 加掛版（同步至 `v3.9` `fa19358ce` / `5dda7e9d1`）。自 `v4-unified` 分支（`v3.0-stable` 標籤之後）起，**本專案已正式脫鉤上游鏡像同步機制**，轉型為獨立一體化專案（全螢幕經典 PC《天堂》HD-2D 客戶端）。
+- **`js/`、`css/`、`index.html` 已解除唯讀鎖定**：可直接原生重構、整併外掛與建立 `styles/`、`data/`、`core/`、`ui/`、`audio/`；舊 `scripts/sync-upstream.mjs` 僅作歷史參考，不再自動覆蓋核心。
+- ⚠️ **`assets/`、`public/` 仍維持唯讀邊界**（保留 21.4 萬原版圖檔與 SW 圖桶對帳純淨，自製／重製資源一律置於 `rpg/`、`styles/`、`ui/`），且**既有 `SIG1` 正式存檔必須 100% 無痛相容**。
 
-## ⭐ 修改原則(鐵則)
+## ⭐ 修改原則（v4.0 一體化原則）
 
-**🚨 絕不直接手改核心檔(`js/NN-*.js`/`css/*`/`index.html`)——下次同步上游會整包覆蓋,改了就丟。** 要動遊戲行為,依序考慮:
-
-1. **外掛 monkey-patch(首選)**:核心函式都是全域,外掛包裝(`var _orig = fn; fn = function(){...}`)能解決絕大多數需求。afk-offline 連整套離線結算都是這樣掛的。
-2. **錨點式核心補丁(最後手段)**:只有「外掛包不住」的才用——要抽函式、改函式簽名、改寫死的字面值、或改核心的熱點寫法。加進 `scripts/apply-core-patches.mjs`:靠「上游原文特徵字串」定位、冪等、**錨點找不到就 exit 1 大聲失敗**(不會默默壞)。補丁越少越好,現有 13 組(表在 `docs/plugins.md`)。
-3. **index.html 不手改**:它=上游 index＋`scripts/afk-plugin-block.html` 注入到 `</body>` 前(sync 時自動重組)。**新增外掛 → 改 `afk-plugin-block.html`**(載入順序也在那裡管:afk-toggles 最先、afk-skin 最後),再把它的 `<script>` 行同步補進現行 index.html(或重跑 sync),有 DOM 掛點的加進 `scripts/smoke-hooks.mjs` 的 `need`。
-4. **CSS 覆寫**寫在外掛注入的 `<style>` 裡(如 afk-mobile),不改 `css/*.css`。
-
-> 此規則已有 hook 強制:PreToolUse(Edit/Write/MultiEdit)的 `.claude/hooks/core-file-guard.mjs` 會擋下對 `js/*.js`、`css/*.css`、`index.html`、`assets/`、`public/` 的直接編輯(腳本經 node 寫檔不受影響)。被擋到就改走外掛/補丁,不要繞過。
+1. **優先原生寫法，告別外掛覆寫稅**：能直接修改 `index.html`、`styles/`、`core/`、`ui/` 的功能，直接原生實作，避免新增 `!important` 與無謂的 `MutationObserver`／monkey-patch。
+2. **存檔與數值安全不退讓**：任何涉及 `lineage_idle_save_*`、`SIG1` 簽章與倉庫／裝備搬移的改動，必須通過 `tests/unit/v400-save-compat.test.mjs` 與 `verify-all.mjs`。
+3. **資產目錄守門**：`.claude/hooks/core-file-guard.mjs` 僅保留對 `assets/`、`public/` 的防誤改守門；`git push` 仍由 `.claude/hooks/prepush-guard.mjs` 硬性要求使用者親口同意（`#user-approved`）。
 
 **外掛開關(afk-toggles.js,載入順序第一)**:每支外掛可被玩家單獨關掉——某支壞掉時玩家關掉它就能用原版繼續玩(逃生門)。契約:
 - 純新增型外掛檔頭 `if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('<id>')) return;`;包核心函式型在 wrapper 內每次先問 `enabled()`,關掉就透明放行原函式。

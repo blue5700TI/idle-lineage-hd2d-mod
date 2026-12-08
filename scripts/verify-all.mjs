@@ -49,6 +49,10 @@ try {
   // 4. 語法檢查
   console.log('\n▶ 4/7 執行 node --check 語法檢查');
   const syntaxTargets = [
+    ...listFiles('data', /\.js$/),
+    ...listFiles('core', /\.js$/),
+    ...listFiles('ui', /\.js$/),
+    ...listFiles('audio', /\.js$/),
     ...listFiles('mod', /\.js$/),
     ...listFiles('rpg', /\.js$/),
     'afk-loadslots.js',
@@ -69,6 +73,9 @@ try {
   console.log('\n▶ 6/7 台灣在地禁用詞掃描');
   const FORBIDDEN = ['坯子', '單抽', '裸衝', '概率', '默認', '詞條', '拉滿', '信息', '界面']; // lint-allow-forbidden
   const scanTargets = [
+    ...listFiles('core', /\.js$/),
+    ...listFiles('ui', /\.js$/),
+    ...listFiles('audio', /\.js$/),
     ...listFiles('mod', /\.js$/),
     ...listFiles('rpg', /\.js$/),
     ...listFiles('tests/unit', /\.mjs$/),
@@ -100,8 +107,8 @@ try {
     { file: 'sw.js', test: (s) => s.includes('\\/rpg\\/arenas\\/'), desc: '/rpg/arenas/ 實景大底圖快取規則' },
     { file: 'sw.js', test: (s) => s.includes('rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle'), desc: 'rpg-*-bundle 預烘焙圖集快取規則' },
     { file: 'sw.js', test: (s) => s.includes('\\/rpg\\/hd\\/'), desc: '/rpg/hd/ 高清場景貼圖快取規則' },
-    { file: 'scripts/stamp-sw-version.mjs', test: (s) => s.includes("['js', 'css', 'mod', 'rpg']"), desc: 'CODE_VERSION 雜湊納入 mod/、rpg/' },
-    { file: '.claude/hooks/prepush-guard.mjs', test: (s) => s.includes("['js', 'css', 'mod', 'rpg']"), desc: 'CODE_VERSION 雜湊納入 mod/、rpg/（與 stamp-sw-version 一致）' },
+    { file: 'scripts/stamp-sw-version.mjs', test: (s) => s.includes("['js', 'css', 'styles', 'data', 'core', 'ui', 'audio', 'mod', 'rpg']"), desc: 'CODE_VERSION 雜湊納入 v4 全目錄與 mod/、rpg/' },
+    { file: '.claude/hooks/prepush-guard.mjs', test: (s) => s.includes("['js', 'css', 'styles', 'data', 'core', 'ui', 'audio', 'mod', 'rpg']"), desc: 'CODE_VERSION 雜湊納入 v4 全目錄與 mod/、rpg/（與 stamp-sw-version 一致）' },
     { file: 'scripts/smoke-hooks.mjs', test: (s) => s.includes('mod_classic_ui_preset_v1'), desc: '預先標記原廠圖框預設已套用（statlist/eqlist 受檢）' },
   ];
   for (const a of anchors) {

@@ -49,8 +49,8 @@ export function stampSwVersion(opts = {}) {
   if (existsSync('index.html')) parts.push(norm('index.html'));
   if (existsSync('manifest.webmanifest')) parts.push(norm('manifest.webmanifest'));
   for (const f of readdirSync('.').filter((n) => /^afk-.*\.js$/.test(n)).sort()) parts.push(norm(f));
-  // 作者外部遊戲程式碼/樣式 js/*.js、css/*.css 與擴充層 mod/*.js、rpg/*.js 也納入:改任何一支 → hash 變 → CODE_VERSION 變 → PWA 偵測得到更新
-  for (const dir of ['js', 'css', 'mod', 'rpg']) {
+  // 全部原生與擴充程式碼/樣式目錄納入雜湊:改任何一支 → hash 變 → CODE_VERSION 變 → PWA 偵測得到更新
+  for (const dir of ['js', 'css', 'styles', 'data', 'core', 'ui', 'audio', 'mod', 'rpg']) {
     if (existsSync(dir)) for (const f of readdirSync(dir).filter((n) => /\.(js|css)$/.test(n)).sort()) parts.push(norm(dir + '/' + f));
   }
   const hash = createHash('sha1').update(Buffer.concat(parts)).digest('hex').slice(0, 12);
