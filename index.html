@@ -17,6 +17,10 @@
     <link rel="stylesheet" href="css/style.css?v=803e4e99ff.9-login-layout">
     <link rel="stylesheet" href="css/floating-ui.css?v=f9232e9e67.5.100-audit-tail">
     <link rel="stylesheet" href="css/tailwind-built.css?v=c0926cfba4"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
+    <!-- v4.0 全螢幕經典《天堂》客戶端原生樣式 -->
+    <link rel="stylesheet" href="styles/tokens.css?v=cbec654bc0">
+    <link rel="stylesheet" href="styles/client-shell.css?v=3de5c9baa6">
+    <link rel="stylesheet" href="styles/windows.css?v=06498cd9d9">
 </head>
 <body class="h-screen w-screen overflow-hidden">
 
@@ -744,5 +748,9 @@
     <script src="mod/mod-shell-integrate.js?v=340bc9aa5a"></script>
     <script src="mod/mod-bootstrap.js?v=7d6592b8e4"></script>
     <!-- ═══════════ 私人雙模式 RPG 擴充層 END ═══════════ -->
+    <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
+    <script src="ui/l1-window-manager.js?v=6cf79f488d"></script>
+    <script src="ui/l1-dock.js?v=2f2c8f380c"></script>
+    <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>
 </html>

@@ -1,0 +1,1085 @@
+/* ============================================================================
+ * styles/client-shell.css — v4.0 全螢幕經典 PC《天堂》客戶端主殼與共用雙龍 HUD
+ *
+ * 僅於桌機 >= 769px 且 html.l1-v4-client 啟用時生效；
+ * 手機直式（<= 768px）自動退回既有精簡收菜相容版面。
+ * ========================================================================== */
+
+@media (min-width: 769px) {
+  html.l1-v4-client,
+  html.l1-v4-client body {
+    background: var(--v4-void);
+    overflow: hidden;
+  }
+
+  /* 全螢幕主殼：取代舊三欄 16px 邊距 flex 容器 */
+  html.l1-v4-client #game-screen:not(.hidden) {
+    position: fixed;
+    inset: 0;
+    display: block;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #181514 0%, #090809 78%, #040304 100%);
+  }
+
+  /* 隱藏舊三欄外殼與三欄拖曳把（內容皆已動態掛接至底部雙龍 HUD 與可拖曳多視窗） */
+  html.l1-v4-client #col-left,
+  html.l1-v4-client #col-right,
+  html.l1-v4-client #log-row,
+  html.l1-v4-client #mod-split-left,
+  html.l1-v4-client #mod-split-right,
+  html.l1-v4-client #mod-private-bar,
+  html.l1-v4-client #mobile-vitals {
+    display: none !important;
+  }
+
+  /* 滿版主舞台容器（預留底部雙龍底座高度，讓雙龍角優雅探出舞台底緣） */
+  html.l1-v4-client #col-center {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: var(--v4-dock-stage-clear);
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    z-index: 1;
+  }
+
+  html.l1-v4-client #map-view-panel,
+  html.l1-theme.l1-v4-client #game-screen #map-view-panel {
+    position: relative;
+    flex: 1 1 auto !important;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0 !important;
+    border-image: none !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── 浮動精簡頂部地圖與模式導航條（M1 過渡期以雙 class 權重壓過舊三欄折行規則，M3 移除舊樣式） ── */
+  html.l1-v4-client #map-view-panel > .panel-header,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 22;
+    width: max-content;
+    max-width: calc(100vw - 260px);
+    min-height: 36px;
+    padding: 4px 10px !important;
+    display: flex;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px !important;
+    background: linear-gradient(180deg, rgba(28, 25, 23, 0.92) 0%, rgba(15, 13, 12, 0.94) 100%) !important;
+    border: 1px solid var(--v4-gold-mid) !important;
+    border-top-color: var(--v4-bone-main) !important;
+    border-bottom-color: #2b2116 !important;
+    border-radius: 2px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 240, 200, 0.14) !important;
+    backdrop-filter: blur(2px);
+  }
+
+  /* 取消 v3.0 舊三欄強制換行偽元素，保持單排緊湊 */
+  html.l1-v4-client #map-view-panel > .panel-header::after,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header > span,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px !important;
+    font-size: 13px !important;
+    font-weight: 700;
+    color: var(--v4-gold-hi) !important;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    margin-right: 4px;
+    order: 0;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header > div,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > div {
+    display: inline-flex !important;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header button,
+  html.l1-v4-client #map-view-panel > .panel-header select,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace),
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header select {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+    line-height: 24px !important;
+    border-radius: 2px;
+    flex: 0 0 auto !important;
+    order: 0 !important;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header #map-category,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header #map-category {
+    min-width: 72px !important;
+    max-width: 96px !important;
+    padding: 0 22px 0 8px !important;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header #map-select,
+  html.l1-theme.l1-v4-client #map-view-panel > .panel-header #map-select {
+    min-width: 152px !important;
+    max-width: 240px !important;
+    padding: 0 24px 0 8px !important;
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header #mod-sh-open-rpg {
+    background: linear-gradient(180deg, #6e4e24 0%, #3d2a12 58%, #24180a 100%);
+    border: 1px solid #dfb974;
+    color: #fff3d1;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.35), 0 1px 4px rgba(0, 0, 0, 0.85);
+  }
+
+  html.l1-v4-client #map-view-panel > .panel-header #mod-sh-open-rpg:hover {
+    filter: brightness(1.16);
+    border-color: #f8dfa3;
+  }
+
+  /* ── 滿版城鎮安全區（16:9 精準撐滿保零走位） ── */
+  html.l1-v4-client #town-view:not(.hidden),
+  html.l1-theme.l1-v4-client #town-view:not(.hidden) {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0 !important;
+    margin: 0;
+    gap: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 50%, #171412 0%, #090808 74%, #040304 100%) !important;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #town-npc-map,
+  html.l1-theme.l1-v4-client #town-npc-map {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    width: min(100vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9));
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0 auto;
+    border: 0 !important;
+    border-image: none !important;
+    border-radius: 0;
+    box-shadow: 0 0 64px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  /* ── 滿版野外放置戰場 ── */
+  html.l1-v4-client #battle-view:not(.hidden),
+  html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden) {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 46px 24px 48px 24px;
+    border: 0 !important;
+    border-image: none !important;
+    border-radius: 0;
+    background-size: cover;
+    background-position: center 46%;
+    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.52) !important;
+  }
+
+  html.l1-v4-client #battle-view.area-fit:not(.hidden) {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  html.l1-v4-client #battle-view.area-fit #mob-list {
+    width: min(1160px, 94%);
+    height: clamp(248px, 38vh, 330px);
+    margin: 0 auto;
+  }
+
+  /* 放置端右上直排古典 Buff 狀態列（對齊 2D 殿堂 #rpg-buff-dock） */
+  html.l1-v4-client #battle-view #status-icon-bar:not(:empty),
+  html.l1-theme.l1-v4-client #battle-view #status-icon-bar:not(:empty) {
+    position: fixed;
+    top: 52px;
+    right: 12px;
+    left: auto;
+    bottom: auto;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    max-height: calc(100vh - var(--v4-dock-stage-clear) - 70px);
+    overflow-y: auto;
+    padding: 5px !important;
+    background: rgba(12, 11, 10, 0.72) !important;
+    border: 1px solid rgba(198, 154, 92, 0.55) !important;
+    border-radius: 2px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  /* ==========================================================================
+   * 共用底部原廠雙龍 HUD 底座 (#l1-shared-dock)
+   * 1:1 對齊 rpg/rpg-scene.js 1998/經典版 HD 視覺規格（228 | 768 | 284 = 1280px）
+   * ========================================================================== */
+  html.l1-v4-client #l1-dock-backdrop {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--v4-dock-h);
+    z-index: 24;
+    background:
+      linear-gradient(180deg, rgba(16, 14, 13, 0.96) 0%, #0b0a0a 100%),
+      url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat;
+    border-top: 2px solid #5c4627;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(232, 206, 154, 0.22);
+    pointer-events: auto;
+  }
+
+  html.l1-v4-client #l1-shared-dock {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 1280px;
+    max-width: 100vw;
+    z-index: 26;
+    pointer-events: none;
+    display: grid;
+    grid-template-columns: 228px 768px 284px;
+    align-items: end;
+    gap: 0;
+    font-family: var(--v4-font-pixel);
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client #l1-dock-left,
+  html.l1-v4-client #l1-dock-center,
+  html.l1-v4-client #l1-dock-right {
+    pointer-events: auto;
+    position: relative;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  /* ── 左側狀態座（228px） ── */
+  html.l1-v4-client #l1-dock-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  html.l1-v4-client #l1-loc-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 2px 10px 3px 8px;
+    background: linear-gradient(90deg, rgba(8, 8, 8, 0.88) 0%, rgba(8, 8, 8, 0.5) 78%, transparent 100%);
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #l1-dock-map-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #efeae0;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 2px #000, 0 0 4px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client #l1-status-card {
+    position: relative;
+    height: var(--v4-dock-h);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 6px 7px 6px 6px;
+    background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b1d;
+    border: 5px solid #8a6a38;
+    border-image: url("../rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;
+    box-shadow: inset 0 0 0 1px #080706, 0 -4px 16px rgba(0, 0, 0, 0.92);
+    color: #ece7dc;
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client .l1-lev-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    background: linear-gradient(180deg, #08080a 0%, #141418 55%, #09090b 100%);
+    border: 1px solid #c69a5c;
+    border-top-color: #694a24;
+    border-left-color: #694a24;
+    border-radius: 0 7px 7px 0;
+    padding: 1px 8px;
+    height: 25px;
+    box-sizing: border-box;
+    box-shadow: inset 0 2px 4px #000, 0 0 0 1px #19130b;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-exp-track {
+    height: 6px;
+    background: #070606;
+    border: 1px solid #6e5229;
+    overflow: hidden;
+    margin-top: -1px;
+    box-shadow: inset 0 1px 2px #000;
+  }
+
+  html.l1-v4-client #l1-bar-exp {
+    height: 100%;
+    width: 0%;
+    background: url("../rpg/ui/l1_exp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x;
+    image-rendering: auto;
+    transition: width 0.2s ease-out;
+  }
+
+  html.l1-v4-client .l1-stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 5px;
+  }
+
+  html.l1-v4-client .l1-stat-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding-left: 25px;
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client .l1-med {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 27px;
+    height: 27px;
+    z-index: 2;
+    background-image: url("../rpg/ui/l1_stat_medallions_hd.png?v=l1hd2");
+    background-repeat: no-repeat;
+    background-size: 300% 200%;
+    image-rendering: auto;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-med.m-ac   { background-position: 0% 0%; }
+  html.l1-v4-client .l1-med.m-pot  { background-position: 0% 100%; }
+  html.l1-v4-client .l1-med.m-mr   { background-position: 50% 0%; }
+  html.l1-v4-client .l1-med.m-gold { background-position: 100% 0%; }
+  html.l1-v4-client .l1-med.m-law  { background-position: 50% 100%; }
+
+  html.l1-v4-client .l1-slot-box {
+    flex: 1;
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 5px 0 6px;
+    background: linear-gradient(180deg, #080809 0%, #16161a 52%, #0b0b0d 100%);
+    border: 1px solid #c69a5c;
+    border-top-color: #5a3e1c;
+    border-left-color: #5a3e1c;
+    border-radius: 0 7px 7px 0;
+    box-shadow: inset 0 2px 4px #000, 0 0 0 1px #140f08;
+    min-width: 0;
+  }
+
+  html.l1-v4-client .l1-slot-box.s-pot  { background: linear-gradient(90deg, rgba(110, 24, 18, 0.58) 0%, rgba(16, 14, 15, 0.96) 72%); }
+  html.l1-v4-client .l1-slot-box.s-mr   { background: linear-gradient(90deg, rgba(60, 68, 96, 0.52) 0%, rgba(16, 16, 18, 0.96) 65%); }
+  html.l1-v4-client .l1-slot-box.s-gold { background: linear-gradient(90deg, rgba(136, 80, 22, 0.56) 0%, rgba(16, 14, 12, 0.96) 68%); }
+
+  html.l1-v4-client .l1-cell-val {
+    color: #f4efe4;
+    font-size: 11.5px;
+    text-shadow: 0 1px 2px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-align-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 26px;
+    padding-left: 25px;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-align-well {
+    flex: 1;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 0 6px 0 4px;
+    background: linear-gradient(180deg, #254270 0%, #162b4d 55%, #0e1d36 100%);
+    border: 1px solid #c69a5c;
+    border-top-color: #4d3b22;
+    border-left-color: #4d3b22;
+    border-radius: 0 7px 7px 0;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 0 1px #140f08;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client .l1-lawful-img {
+    display: inline-block;
+    width: 44px;
+    height: 15px;
+    flex-shrink: 0;
+    background: url("../rpg/ui/l1_lawful_badge_hd.png?v=l1hd3") left center / contain no-repeat;
+    color: transparent;
+    font-size: 0;
+    overflow: hidden;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-dock-role {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 11px;
+    color: #e6f2ff;
+    font-weight: 700;
+    text-shadow: 0 1px 1px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-day-audio-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+  }
+
+  html.l1-v4-client .l1-day-bar {
+    flex: 1;
+    height: 20px;
+    background: url("../rpg/ui/l1_day_night_hd.png?v=l1hd2") left center / 100% 100% no-repeat;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client .l1-mini-aud-btn {
+    height: 20px;
+    padding: 0 6px;
+    font-family: var(--v4-font-pixel);
+    font-size: 10.5px;
+    color: #9d927e;
+    background: linear-gradient(180deg, #2b2723 0%, #151311 100%);
+    border: 1px solid #6b5e4b;
+    border-radius: 2px;
+    cursor: pointer;
+    line-height: 18px;
+    text-shadow: 0 1px 1px #000;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-mini-aud-btn.is-on {
+    color: #fff2ce;
+    background: linear-gradient(180deg, #5e4522 0%, #2a1e0e 100%);
+    border-color: #e2be78;
+  }
+
+  html.l1-v4-client .l1-mini-aud-btn.is-muted {
+    opacity: 0.72;
+    text-decoration: line-through;
+  }
+
+  /* ── 中央雙龍血魔橫樑＋古典三合一聊天室（768px） ── */
+  html.l1-v4-client #l1-dock-center {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: visible;
+  }
+
+  html.l1-v4-client #l1-vitals-bar {
+    position: relative;
+    width: 768px;
+    height: 88px;
+    margin: 0 auto -11px auto;
+    z-index: 6;
+    pointer-events: none;
+    user-select: none;
+    overflow: visible;
+  }
+
+  html.l1-v4-client #l1-dragon-crest {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #l1-dragon-bar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-dragon-center-btn {
+    position: absolute;
+    left: 44.5%;
+    top: 4%;
+    width: 11%;
+    height: 94%;
+    z-index: 5;
+    pointer-events: auto;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  html.l1-v4-client #l1-vitals-bar.is-combat #l1-dragon-center-btn {
+    background: radial-gradient(circle at 50% 52%, rgba(255, 70, 48, 0.78) 0%, rgba(220, 28, 28, 0.42) 44%, rgba(185, 16, 16, 0.1) 68%, transparent 80%);
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.78);
+  }
+
+  html.l1-v4-client .l1-tube-slot {
+    position: absolute;
+    top: 48.30%;
+    height: 39.20%;
+    z-index: 1;
+    background: #070606;
+    overflow: hidden;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.98);
+  }
+
+  html.l1-v4-client .l1-tube-slot.hp-slot { left: 4.56%; width: 40.89%; }
+  html.l1-v4-client .l1-tube-slot.mp-slot { left: 54.56%; width: 40.82%; background: #07070c; }
+
+  html.l1-v4-client #l1-bar-hp {
+    height: 100%;
+    width: 100%;
+    background: url("../rpg/ui/l1_hp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x;
+    transition: width 0.12s;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-bar-mp {
+    height: 100%;
+    width: 100%;
+    background: url("../rpg/ui/l1_mp_bar_hd.png?v=l1hd3") left center / auto 100% repeat-x;
+    transition: width 0.12s;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-txt-hp,
+  html.l1-v4-client #l1-txt-mp {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #fff7e8;
+    text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 0 1px 3px #000;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #l1-chat-shell {
+    position: relative;
+    height: 143px;
+    display: flex;
+    flex-direction: column;
+    background: url("../rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #302f35;
+    border: 1px solid #161518;
+    border-top: 1px solid #121114;
+    border-bottom: 2px solid #0e0d10;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72), 0 -2px 14px rgba(0, 0, 0, 0.85);
+    box-sizing: border-box;
+    z-index: 2;
+  }
+
+  html.l1-v4-client #l1-chat-head {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 6px;
+    background: linear-gradient(180deg, rgba(22, 20, 22, 0.92) 0%, rgba(14, 13, 15, 0.92) 100%);
+    border-bottom: 1px solid rgba(150, 119, 70, 0.42);
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-chat-tabs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  html.l1-v4-client .l1-chat-tab {
+    position: relative;
+    height: 18px;
+    padding: 0 8px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    color: #aba08d;
+    background: linear-gradient(180deg, #2d2926 0%, #171513 100%);
+    border: 1px solid #5c4e3b;
+    border-radius: 1px;
+    cursor: pointer;
+    line-height: 16px;
+  }
+
+  html.l1-v4-client .l1-chat-tab.is-on {
+    color: #fff3d2;
+    background: linear-gradient(180deg, #624a28 0%, #2c2011 100%);
+    border-color: #d8b572;
+  }
+
+  html.l1-v4-client #l1-chat-filters {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #l1-chat-filters .cf-pill {
+    padding: 0 5px;
+    height: 16px;
+    font-size: 10.5px;
+    line-height: 14px;
+    border-radius: 1px;
+  }
+
+  html.l1-v4-client #l1-chat-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 24px;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #l1-chat-viewport {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html.l1-v4-client #l1-chat-viewport #combat-log,
+  html.l1-v4-client #l1-chat-viewport #sys-log,
+  html.l1-v4-client #l1-chat-viewport #world-log {
+    flex: 1 1 auto;
+    height: 100%;
+    padding: 4px 10px 6px 10px;
+    margin: 0;
+    font-family: var(--v4-font-ui);
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: #f2efe8;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow-y: auto;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.92);
+  }
+
+  html.l1-v4-client #l1-chat-viewport #combat-log::-webkit-scrollbar,
+  html.l1-v4-client #l1-chat-viewport #sys-log::-webkit-scrollbar,
+  html.l1-v4-client #l1-chat-viewport #world-log::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  html.l1-v4-client #l1-chat-viewport #sys-log-pins:empty {
+    display: none;
+  }
+
+  html.l1-v4-client .l1-scrollrail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    background: url("../rpg/ui/l1_scroll_spear_hd.png?v=l1hd2") center / 100% 100% no-repeat #242328;
+    border-left: 1px solid #151418;
+    padding: 1px 0;
+    box-sizing: border-box;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client .l1-sc-btn {
+    width: 22px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    font-size: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  html.l1-v4-client .l1-sc-btn:hover {
+    background: rgba(255, 248, 220, 0.18);
+  }
+
+  html.l1-v4-client .l1-sc-track {
+    position: relative;
+    width: 18px;
+    flex: 1;
+    margin: 2px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client .l1-sc-thumb {
+    width: 14px;
+    height: 36px;
+    background: linear-gradient(90deg, rgba(60, 58, 66, 0.5) 0%, rgba(220, 218, 228, 0.82) 48%, rgba(44, 42, 48, 0.6) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    opacity: 0.5;
+  }
+
+  html.l1-v4-client #l1-chat-input-bar {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 4px 0 3px;
+    background: linear-gradient(180deg, #1a1a1f 0%, #26252b 100%);
+    border-top: 2px solid #121216;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-ime-tag {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    display: inline-block;
+    background: url("../rpg/ui/l1_ime_zh_hd.png?v=l1hd3") center / 100% 100% no-repeat;
+    color: transparent;
+    font-size: 0;
+    overflow: hidden;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-chat-input-bar #world-input {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    padding: 0 6px;
+    background: transparent;
+    border: 0;
+    color: #f0eadc;
+    font-family: var(--v4-font-ui);
+    font-size: 12px;
+    outline: none;
+  }
+
+  html.l1-v4-client #l1-chat-input-bar #world-send {
+    height: 19px;
+    padding: 0 8px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    color: #f4e2b8;
+    background: linear-gradient(180deg, #4b3921 0%, #261c10 100%);
+    border: 1px solid #a8864c;
+    border-radius: 1px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #l1-chat-input-bar #world-send:hover {
+    filter: brightness(1.16);
+  }
+
+  /* ── 右側快捷盤＋10 格暖羊皮系統列（284px） ── */
+  html.l1-v4-client #l1-dock-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  html.l1-v4-client .l1-right-top-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 4px;
+    height: 30px;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client .l1-ftabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    pointer-events: auto;
+  }
+
+  html.l1-v4-client .l1-ftab {
+    padding: 1px 8px;
+    height: 20px;
+    font: 12px var(--v4-font-pixel);
+    color: #a89b84;
+    background: linear-gradient(180deg, #3d352a 0%, #1a1612 100%);
+    border: 1px solid #967746;
+    border-bottom: 0;
+    border-radius: 2px 2px 0 0;
+    cursor: pointer;
+    line-height: 16px;
+    text-shadow: 0 1px 1px #000;
+  }
+
+  html.l1-v4-client .l1-ftab.is-on {
+    color: #fff2ce;
+    background: linear-gradient(180deg, #6e5430 0%, #302414 100%);
+    border-color: #e8c98a;
+    box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.35);
+  }
+
+  html.l1-v4-client #l1-zone-flag {
+    pointer-events: none;
+    width: 136px;
+    height: 30px;
+    background: url("../rpg/ui/l1_zone_safety_hd.png?v=l1hd3") right center / contain no-repeat;
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
+    overflow: hidden;
+    user-select: none;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client #l1-zone-flag[data-zone="combat"] {
+    background-image: url("../rpg/ui/l1_zone_combat_hd.png?v=l1hd3");
+  }
+
+  html.l1-v4-client #l1-right-frame {
+    height: var(--v4-dock-h);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 0;
+    background: #120f0c;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.92);
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client #l1-hotbar {
+    pointer-events: auto;
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 3px;
+    background: url("../rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2") center / 100% 100% no-repeat #0b0908;
+    padding: 8px 8px 9px 8px;
+    box-sizing: border-box;
+    image-rendering: auto;
+  }
+
+  html.l1-v4-client .l1-quick-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px;
+    background: rgba(12, 10, 9, 0.72);
+    border: 1px solid rgba(154, 122, 72, 0.42);
+    border-radius: 1px;
+    color: #efe2c4;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    line-height: 1.15;
+    text-align: center;
+    text-shadow: 1px 1px 0 #000;
+    cursor: pointer;
+    transition: border-color 0.08s, background 0.08s, filter 0.08s;
+  }
+
+  html.l1-v4-client .l1-quick-btn:hover {
+    border-color: #e6c47e;
+    background: rgba(110, 82, 38, 0.38);
+    color: #fff6dc;
+  }
+
+  html.l1-v4-client .l1-quick-btn:active {
+    transform: translateY(1px);
+  }
+
+  html.l1-v4-client .l1-quick-btn.is-accent {
+    background: linear-gradient(180deg, rgba(112, 76, 30, 0.72) 0%, rgba(44, 28, 12, 0.85) 100%);
+    border-color: #d6ad63;
+    color: #fff3cf;
+  }
+
+  html.l1-v4-client .l1-quick-key {
+    position: absolute;
+    top: 1px;
+    left: 3px;
+    font-size: 9.5px;
+    color: rgba(214, 194, 152, 0.65);
+    pointer-events: none;
+  }
+
+  html.l1-v4-client .l1-quick-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  /* 10 格暖羊皮金磚系統按鈕（l1_menu_icons_hd.png 5×2 雪碧圖精準對格） */
+  html.l1-v4-client #l1-sys-tools {
+    pointer-events: auto;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 1px;
+    padding: 2px 3px 3px 3px;
+    background: #100d0a;
+    border-top: 1px solid #6b522c;
+  }
+
+  html.l1-v4-client #l1-sys-tools button.l1-sys-btn {
+    position: relative;
+    padding: 0;
+    height: 34px;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    background-color: #d8bc7d;
+    background-image: url("../rpg/ui/l1_menu_icons_hd.png?v=l1hd2");
+    background-repeat: no-repeat;
+    background-size: 500% 200%;
+    image-rendering: auto;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+    transition: filter 0.08s, transform 0.06s;
+  }
+
+  html.l1-v4-client #l1-sys-tools button.l1-sys-btn:hover {
+    filter: brightness(1.16) contrast(1.06);
+  }
+
+  html.l1-v4-client #l1-sys-tools button.l1-sys-btn:active {
+    transform: translateY(1px);
+    filter: brightness(0.92);
+  }
+
+  html.l1-v4-client #l1-sys-tools button.l1-sys-btn.is-open {
+    box-shadow: inset 0 0 0 2px #f5d380, 0 0 8px rgba(245, 211, 128, 0.72);
+    filter: brightness(1.12);
+  }
+
+  /* 10 格雪碧圖對應位置 */
+  html.l1-v4-client #l1-sys-btn-stats     { background-position: 0% 0%; }
+  html.l1-v4-client #l1-sys-btn-equip     { background-position: 25% 0%; }
+  html.l1-v4-client #l1-sys-btn-bag       { background-position: 50% 0%; }
+  html.l1-v4-client #l1-sys-btn-skill     { background-position: 75% 0%; }
+  html.l1-v4-client #l1-sys-btn-squad     { background-position: 100% 0%; }
+  html.l1-v4-client #l1-sys-btn-social    { background-position: 0% 100%; }
+  html.l1-v4-client #l1-sys-btn-codex     { background-position: 25% 100%; }
+  html.l1-v4-client #l1-sys-btn-workbench { background-position: 50% 100%; }
+  html.l1-v4-client #l1-sys-btn-bosshall  { background-position: 75% 100%; }
+  html.l1-v4-client #l1-sys-btn-settings  { background-position: 100% 100%; }
+
+  /* 底部古典 Tooltip */
+  html.l1-v4-client #l1-dock-tooltip {
+    position: fixed;
+    z-index: 90;
+    display: none;
+    pointer-events: none;
+    padding: 5px 9px;
+    background: linear-gradient(180deg, rgba(28, 25, 23, 0.97) 0%, rgba(15, 13, 12, 0.98) 100%);
+    border: 1px solid #c69a5c;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.92);
+    color: #f4ebd6;
+    font-family: var(--v4-font-pixel);
+    font-size: 12px;
+    white-space: nowrap;
+    text-shadow: 0 1px 1px #000;
+  }
+
+  /* 中寬度桌機（769px~1279px）置於 #l1-vitals-bar 之後確保等比縮放，絕不溢出蓋住 F1 快捷格 */
+  @media (max-width: 1279px) {
+    html.l1-v4-client #l1-shared-dock {
+      width: 100vw;
+      grid-template-columns: 204px minmax(340px, 1fr) 256px;
+    }
+    html.l1-v4-client #l1-vitals-bar {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 768 / 88;
+    }
+  }
+}
+
+/* 非桌機或未啟用 v4 客戶端時，完全隱藏新增外殼節點以免干擾手機直式相容模式 */
+html:not(.l1-v4-client) #l1-dock-backdrop,
+html:not(.l1-v4-client) #l1-shared-dock,
+html:not(.l1-v4-client) #l1-win-layer,
+html:not(.l1-v4-client) #l1-win-tray,
+html:not(.l1-v4-client) #l1-dock-tooltip {
+  display: none;
+}

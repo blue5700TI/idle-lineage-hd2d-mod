@@ -6,13 +6,22 @@
 
 ## 目前狀態（2026-12-09 · Gemini）
 
-- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`db6fea583`（含 v3.0 M1–M4）以前皆已 push 至遠端。
-- 本次將上一輪 `/learn` 沉澱之規則／技能更新（`GEMINI.md`、`lineage-classic-ui/SKILL.md`、`mod-real-e2e-verify/SKILL.md`）與 `HANDOFF.md` 推送狀態校正收進本地 commit，尚未 push（待使用者同意後推送）。
-- 單元測試基準：20 支檔案、151/151（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-e26dacf58857`）。
+- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤。
+- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）** 與 **M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）**，均尚未 push（待使用者實機體驗確認並同意後推送）。
+- 單元測試基準：22 支檔案、156/156（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-f4c2ef52842f`）。
 
 ## 最近完成
 
-- **（本地已提交 · Gemini）沉澱 v3.0 實作與全表體檢經驗至規則與技能文件**：
+- **（`v4-unified` 本地已提交 · Gemini）v4.0 M1 全螢幕經典 PC《天堂》客戶端原生殼 × 共用底部雙龍 HUD × 可拖曳多視窗系統**：
+  - 新增原生樣式設計系統 `styles/tokens.css`、`styles/client-shell.css`、`styles/windows.css`（無現代冷藍灰，採用 `Cubic_11.woff2`、HD 雙龍角血魔橫樑、9-Slice 古銀石板框與 10 格暖羊皮金磚系統鈕）。
+  - 新增 `ui/l1-window-manager.js`（UMD）：桌機（`>= 769px`）啟用 `html.l1-v4-client` 全螢幕客戶端模式，打破舊三欄改為滿版 16:9 城鎮／野外舞台＋頂部單排浮動古銅地圖條；提供 9 大可拖曳多視窗（狀態／裝備／背包／技能／隊伍／血盟社交統計／收藏圖鑑大典／私人工作台／設定系統）支援多窗並排（如狀態＋裝備、背包＋倉庫）、拖曳四邊夾限、點擊置頂、位置記憶（`l1_v4_win_pos_v1`）、縮小至右上收納列與 `Esc` 逐層關閉；縮至手機直式（`<= 768px`）無損歸位原 DOM。
+  - 新增 `ui/l1-dock.js`（UMD）：全站共用底部原廠雙龍 HUD（左圓徽狀態座＋中雙龍血魔與三合一古典聊天室長矛捲軸＋右 F1–F3 快捷盤與 10 格暖羊皮系統鈕），直接讀取詞彙全域 `player`/`mapState` 雙重 `Math.floor` 整數同步、即時切換 `Safety zone`/`Combat zone` 與魔龍頭戰意紅光，並雙向同步音效／音樂靜音開關。
+  - 新增 `tests/unit/v400-client-shell.test.mjs`，完成雙簽章、`verify-all.mjs` 7/7 關（`156/156`）與真實角色 `1280×800`／`1024×800`／`1280×1080`／`390×844` 四斷點實機瀏覽器驗收（`0 console.error`、新資源 `0` 筆 404）。
+
+- **`075b4b18e`（`v4-unified` 本地已提交 · Gemini）v4.0 M0 正式分家解鎖與 SIG1 存檔相容守門**：
+  - 脫鉤上游鏡像同步枷鎖：更新 `.claude/hooks/core-file-guard.mjs`（僅守護 `assets/`、`public/` 邊界）、`GEMINI.md`、`CLAUDE.md`、`stamp-code-versions.mjs`、`stamp-sw-version.mjs`、`prepush-guard.mjs` 與 `verify-all.mjs` 全面納管 `styles/`、`data/`、`core/`、`ui/`、`audio/`，並新增 `tests/unit/v400-save-compat.test.mjs` 守門 `SIG1` 正式存檔往復相容。
+
+- **`abc40340c`（已推送、`v3.0-stable` · Gemini）沉澱 v3.0 規則與技能更新並同步 HANDOFF 推送狀態**：
   - `GEMINI.md`：新增第 3.5 條「批次場景與 NPC／收購站位之空間語意與全表 100% 目視體檢紅線」，並將 `verify-all.mjs` 單元測試基準更新為 20 支 `151/151`。
   - `.agents/skills/lineage-classic-ui/SKILL.md`：補齊 4.1 城鎮 NPC 地標對位與 2D 防飛離名牌規範，以及第 5 節（5.1 安全區全表體檢、5.2 透明點擊牆根治、5.3 野外底圖站立帶與工作台全宿主去藍灰、5.4 雙模式混合音景防疊音）。
   - `.agents/skills/mod-real-e2e-verify/SKILL.md`：補齊雙模式音景與野外／工作台覆寫驗收步驟，並區分上游既有缺檔容錯與本次新增資源 404。
@@ -59,17 +68,13 @@
   - 打造克特專屬 `1920×1080` 真 `2:1` 斜角實景大底圖 `rpg/arenas/arena_kurt.jpg?v=7fe520a25f`（冷冽玄武岩風洞石窟＋八芒星騎士團審判圓陣＋北側五階銀石指揮王座＋6 座冷銀藍魔法火盆石柱＋東南寬闊石橋安全區），徹底解除原借用死騎王座之現況。
   - `rpg/map-prototype.js`、`rpg/rpg-boss-hall.js` 與 `rpg/rpg-scene.js` 補齊 `wind_citadel` 獨立場地幾何、`.scratch/calib_kurt.png` 1:1 校準之 `coverPillars`／`lightPoints`、三段畫質（小地圖／純經典／省電八芒星地紋）、`wind_gale` 銀藍寒風微粒與「討伐殿堂：風洞騎士審判殿堂」標題，同步升級克特選王舞台圖為新專屬風洞聖殿實景（`?v=l1boss8`）並擴充 `arena-v240.test.mjs` 與 `boss-hall-kurt.test.mjs`。
 
-- **`590f2c4fb`（Gemini）BOSS 討伐殿堂 3A 雙欄選王大舞台重製 × 全站 9-Slice 按鈕 `stretch` 去條紋 × 原廠造型鎖定 HD 精細化（5 王動作零重複）**：
+- **`590f2c4fb`（已推送 · Gemini）BOSS 討伐殿堂 3A 雙欄選王大舞台重製 × 全站 9-Slice 按鈕 `stretch` 去條紋 × 原廠造型鎖定 HD 精細化（5 王動作零重複）**：
   - 採用 **100% 原廠 `Sprite.pak` 精靈鎖定造型 × 2026 HD 精細化去像素鋸齒（HD Remaster）** 合成實景討伐殿堂祭壇底圖（`rpg/ui/l1_boss_{blackelder,baphomet,dk,elder,kurt}_hd.jpg?v=l1boss8`，`640×360`），5 王分別對應獨立原廠動作幀（`blackelder8_d5_sk_2` 正面舉白光球杖召喚、`bapho8_d5_atk_3` 狂野前衝橫掃圓環杖、`dk8_d5_idle_0` 經典低身橫劍備戰、`elder8_d4_atk_2` 側身雙手揮木杖引雷、`kurt8_d4_atk_2` 弓箭步挺白銀方盾橫拉蓄力斬），完全消除雷同動作並保留左暗部疊字空間。
   - `rpg/rpg-scene.js` 重製 `#rpg-boss-hall-modal` 為 `920px` 雙欄殿堂大舞台；`mod/mod-theme-lineage.js` 將全站 `BTN_9SLICE_NORM`/`BTN_9SLICE_ACTIVE` 修正為 `16 fill / 5px stretch` 徹底消除寬按鈕方塊條紋；補齊 `v3.0-BossHall-Redesign` 單元測試。
 
-- **`590f2c4fb`（Gemini）冒險地圖古典暗黑融合 × 6 大核心城鎮 HD-2D 暗黑寫實大底圖重繪**：
-  - 嚴格 1:1 鎖定原圖構圖產出 6 張 `1600×900` HD-2D 城鎮大底圖（`rpg/arenas/town_{talking,giran,gludin,aden,silver_knight,elf}_hd.jpg`），於 `mod/mod-theme-lineage.js` 實作古銅銘牌、石板標題列與可逆 `syncTownMapBackdrop`（停用主題 100% 還原），並補齊 `v3.0-Town-HD-Backdrop` 單元測試。
-
-- **`590f2c4fb`（已推送 · Gemini）方案 B：登入首頁高清重製 × 全站 30 張 HD UI 資產收官 × 無損清理殘留 Emoji**：
-  - 補齊第二梯隊 16 張 HD UI PNG 至 `rpg/ui/`（總計 30 張 `l1_*_hd.png`），重製登入雙主牌匾＋2 欄特效鈕＋可逆式 `cleanUiEmojis` 與 `rpg-scene.js` `_hd.png?v=l1hd3`，補齊 `v3.0-Tier2-Login-HD` 單元測試。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
+
+- **v4.0 一體化重組總方針（2026-12-09 核准）**：正式脫鉤上游鏡像，維持零建置純靜態原生架構與 100% 繼承 `SIG1` 正式存檔；採全螢幕經典 PC《天堂》客戶端風格（桌機為主、手機直式維持精簡收菜相容）、可拖曳多視窗、雙模式共用主舞台與底部雙龍 HUD、全數保留原版子系統、76 支 `afk-*` 外掛逐步瘦身並收斂為 14 項直覺設定，採 M0–M5 六階段漸進落地（詳見 `v4_architecture_plan.md`）。
 
 - 全遊戲 23/23 座安全區（15 城鎮村莊＋3 大攻城城堡＋5 大高階地城／樞紐安全區）皆已完成功能地景 HD-2D 大底圖與真實精靈對位。
 - 克特盾擊要「真的暈眩」，不是擊退。
@@ -77,15 +82,14 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（使用者尚未選）
+## 下一步候選（v4.0 路線圖）
 
-- （視需要）v3.0 發版收尾：跑 `health-audit` 三視角健檢、補寫 `PROJECT_STATUS.md` v3.0 封版紀錄，並將本筆規則／技能更新推送至遠端 `mod`。
-- SPR-02 下一批王（從原檔 Sprite.pak 解碼，如冰之女王／巴列斯／巨蟻女皇／不死鳥，流程照長老／克特；可順手補第 4 王「長老」專屬實景底圖）。
-- 2D 帶隊打王操作與戰術深化（小隊緊急閃紅圈指令、各職業 1–0 專屬主動技強化、殿堂挑戰紀錄）。
-- 放置端野外戰場 HD-2D 分區主題擴圖（覆蓋古魯丁／奇岩深層地監、象牙塔、龍谷地監、傲慢中高層等高頻練功區）。
-- MOD-10 原創高階練功區與原創頭目擴充包（軌道 B 自製精靈，要先討論設計）。
+- **v4.0 M2（下一棒）**：2D 討伐殿堂無縫融入 `#l1-main-stage`、與放置端共用底部雙龍 HUD 與右上 Buff 條、合併 `17-audio.js`＋`mod-audio-fx.js` 為統一 `audio/audio-engine.js`、以原生 `ModeController` 取代 `rpg-save-bridge.js` 心跳攔截。
+- **v4.0 M3**：大掃除拆除 `mod-theme-lineage.js`（清光 855 個 `!important`）與 76 支 `afk-*.js` 瘦身收斂（135 檔 → ~30 檔，收斂為 14 項原生設定與單一手機相容控制器）。
+- **v4.0 M4**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖覆蓋絕大多數高頻練功區）。
+- **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 
 ## 注意
 
-- `.claude/hooks/`（擋 push、擋手改核心檔）**只在 Claude Code 生效**；用 Gemini 時要自己守：不手改 `js/`、`css/`、`index.html`、`assets/`，push 前問使用者。
+- `v4-unified` 分支起已解除 `js/`、`css/`、`index.html` 唯讀鎖，但仍嚴禁修改 `assets/`、`public/` 且 push 前務必經使用者親口同意。
 - 原廠精靈原檔在 `.scratch/og_lineage/`（gitignore，從 `Downloads/og_lineage.rar` 解出），驗收腳本在 `.scratch/classic-hud-verify/`。

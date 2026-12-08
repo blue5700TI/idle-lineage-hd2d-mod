@@ -1,0 +1,327 @@
+/* ============================================================================
+ * styles/windows.css — v4.0 經典 PC《天堂》可拖曳多視窗系統樣式
+ *
+ * 統一採用原廠 HD 9-Slice 古銀石板框（l1_window_frame_9slice_hd.png）
+ * 支援同時開啟並排、拖曳定位、點擊置頂、縮至右上收納列、Esc 逐層關閉。
+ * ========================================================================== */
+
+@media (min-width: 769px) {
+  /* 多視窗浮動層（不擋底下滿版舞台互動，僅視窗本體接收點擊） */
+  html.l1-v4-client #l1-win-layer {
+    position: fixed;
+    inset: 0 0 var(--v4-dock-stage-clear) 0;
+    z-index: 32;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  /* 右上角縮小視窗收納列 + 助手徽章 */
+  html.l1-v4-client #l1-win-tray {
+    position: fixed;
+    top: 10px;
+    right: 12px;
+    z-index: 28;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    pointer-events: auto;
+  }
+
+  html.l1-v4-client .l1-tray-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 9px;
+    background: linear-gradient(180deg, rgba(46, 39, 32, 0.94) 0%, rgba(22, 19, 16, 0.96) 100%);
+    border: 1px solid #b59256;
+    border-radius: 2px;
+    color: #f3e4c2;
+    font-family: var(--v4-font-pixel);
+    font-size: 11.5px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    text-shadow: 0 1px 1px #000;
+  }
+
+  html.l1-v4-client .l1-tray-chip:hover {
+    border-color: #f0d394;
+    filter: brightness(1.14);
+  }
+
+  html.l1-v4-client .l1-tray-chip.is-min {
+    border-color: #d6b268;
+    color: #fff2ce;
+  }
+
+  /* ── 單一可拖曳古典視窗 ── */
+  html.l1-v4-client .l1-win {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    min-width: 300px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - var(--v4-dock-stage-clear) - 18px);
+    background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a1c;
+    border: 10px solid #8a7e6e;
+    border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 10px repeat;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.88), inset 0 0 0 1px rgba(10, 9, 8, 0.95);
+    color: var(--v4-text-main);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client .l1-win.hidden {
+    display: none;
+  }
+
+  html.l1-v4-client .l1-win.is-focused {
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.94), 0 0 0 1px rgba(224, 190, 120, 0.45);
+  }
+
+  /* 視窗可拖曳標題列 */
+  html.l1-v4-client .l1-win-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 34px;
+    padding: 0 8px 0 10px;
+    background: linear-gradient(180deg, #35302b 0%, #201d1b 60%, #151312 100%);
+    border-bottom: 1px solid #6e593b;
+    box-shadow: inset 0 1px 0 rgba(255, 244, 215, 0.16);
+    cursor: grab;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-win-head:active {
+    cursor: grabbing;
+  }
+
+  html.l1-v4-client .l1-win-title {
+    font-family: var(--v4-font-pixel);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #f3e0b5;
+    letter-spacing: 0.6px;
+    text-shadow: 0 1px 2px #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-win-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-win-btn {
+    width: 22px;
+    height: 20px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, #4b433b 0%, #24201c 100%);
+    border: 1px solid #a89678;
+    border-bottom-color: #2b241c;
+    border-right-color: #2b241c;
+    border-radius: 1px;
+    color: #f3e7ce;
+    font-family: var(--v4-font-pixel);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-win-btn:hover {
+    filter: brightness(1.18);
+    border-color: #f0d79d;
+  }
+
+  html.l1-v4-client .l1-win-btn.is-close {
+    background: linear-gradient(180deg, #6d2c26 0%, #3a1512 100%);
+    border-color: #b8665a;
+    color: #ffe2dc;
+  }
+
+  /* 視窗內子分頁條 */
+  html.l1-v4-client .l1-win-subtabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 8px;
+    background: rgba(15, 13, 12, 0.88);
+    border-bottom: 1px solid #4a3d2d;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-win-subtab {
+    height: 24px;
+    padding: 0 10px;
+    font-family: var(--v4-font-pixel);
+    font-size: 12px;
+    color: #b9ae9c;
+    background: linear-gradient(180deg, #2d2926 0%, #191715 100%);
+    border: 1px solid #5c4f3d;
+    border-radius: 1px;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-win-subtab:hover {
+    color: #f6ead0;
+    border-color: #a98954;
+  }
+
+  html.l1-v4-client .l1-win-subtab.is-on {
+    color: #fff3d2;
+    background: linear-gradient(180deg, #664c27 0%, #2f2211 100%);
+    border-color: #dfc07d;
+    box-shadow: inset 0 1px 0 rgba(255, 245, 210, 0.25);
+  }
+
+  /* 視窗內容區 */
+  html.l1-v4-client .l1-win-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px;
+    background: rgba(18, 16, 17, 0.92);
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client .l1-win-body::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  html.l1-v4-client .l1-win-body::-webkit-scrollbar-track {
+    background: #141212;
+  }
+
+  html.l1-v4-client .l1-win-body::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #7f6b4c 0%, #4b3d28 100%);
+    border: 1px solid #181410;
+  }
+
+  /* 視窗內原生頁籤填滿視窗高度（取消舊三欄內距衝突） */
+  html.l1-v4-client .l1-win-body > #tab-stats,
+  html.l1-v4-client .l1-win-body > #tab-equip,
+  html.l1-v4-client .l1-win-body > #tab-skill,
+  html.l1-v4-client .l1-win-body > #tab-weapons,
+  html.l1-v4-client .l1-win-body > #tab-armors,
+  html.l1-v4-client .l1-win-body > #tab-items,
+  html.l1-v4-client .l1-win-body > #tab-audit,
+  html.l1-v4-client .l1-win-body > #tab-pvp,
+  html.l1-v4-client .l1-win-body > #tab-clan,
+  html.l1-v4-client .l1-win-body > #tab-automation,
+  html.l1-v4-client .l1-win-body > #squad-panel {
+    width: 100%;
+    height: auto;
+    min-height: 100%;
+    padding: 2px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* 狀態視窗內能力卡等比貼合 */
+  html.l1-v4-client #l1-win-stats .l1-win-body {
+    padding: 4px;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* 收藏與圖鑑大典中樞網格 */
+  html.l1-v4-client .l1-codex-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding: 4px;
+  }
+
+  html.l1-v4-client .l1-codex-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, #2d2721 0%, #191613 100%);
+    border: 1px solid #7d6644;
+    border-radius: 2px;
+    color: #f3e4c3;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.12), 0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+
+  html.l1-v4-client .l1-codex-card:hover {
+    border-color: #e6c67d;
+    background: linear-gradient(180deg, #3f3428 0%, #211c17 100%);
+  }
+
+  html.l1-v4-client .l1-codex-card strong {
+    font-family: var(--v4-font-pixel);
+    font-size: 13px;
+    color: #f8e4b6;
+  }
+
+  html.l1-v4-client .l1-codex-card span {
+    font-size: 11.5px;
+    color: #b4a995;
+  }
+
+  /* 視窗內動作列（如背包快捷開啟倉庫／連衝／清倉、設定快捷開啟保險箱／重設視窗） */
+  html.l1-v4-client .l1-win-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px 8px;
+    background: rgba(14, 12, 11, 0.9);
+    border-top: 1px solid #4a3d2d;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-win-tool-btn {
+    height: 25px;
+    padding: 0 9px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11.5px;
+    color: #f2e1bc;
+    background: linear-gradient(180deg, #4b3a24 0%, #241b10 100%);
+    border: 1px solid #a6854d;
+    border-radius: 1px;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-win-tool-btn:hover {
+    border-color: #f0d394;
+    filter: brightness(1.15);
+  }
+
+  /* ── NPC 互動視窗：在滿版城鎮上方呈現居中古典 9-Slice 浮窗，不擠掉城鎮風景 ── */
+  html.l1-v4-client #town-interaction-container:not(.hidden) {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 36;
+    width: min(760px, calc(100vw - 48px));
+    max-height: calc(100vh - var(--v4-dock-stage-clear) - 72px);
+    margin: 0;
+    background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a1c;
+    border: 10px solid #8a7e6e;
+    border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 10px repeat;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(226, 194, 126, 0.25);
+  }
+
+  /* 確保原版共用倉庫在 v4 滿版模式預設貼靠左側，方便與右側背包並排互轉 */
+  html.l1-v4-client #warehouse-window:not(.hidden) {
+    z-index: 38;
+  }
+}

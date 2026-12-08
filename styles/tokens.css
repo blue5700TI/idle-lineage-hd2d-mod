@@ -1,0 +1,55 @@
+/* ============================================================================
+ * styles/tokens.css — 《放置天堂 HD-2D》v4.0 原生古典暗黑設計系統變數
+ *
+ * 對齊原廠《天堂 1／天堂：經典版（Lineage Classic）》色盤與材質：
+ * - 中性深暖炭岩灰石板基底（零現代冷藍灰）
+ * - 象牙白骨古銀（Bone-Silver）與古舊暗骨金金屬滾邊
+ * - 深沉暗棗紅 HP 管 ／ 復古灰紫藍 MP 管
+ * ========================================================================== */
+
+@font-face {
+  font-family: "L1Pixel";
+  src: url("../rpg/ui/fonts/Cubic_11.woff2?v=l1f1") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --v4-font-pixel: "L1Pixel", "Microsoft JhengHei", "Noto Sans TC", serif;
+  --v4-font-ui: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+
+  /* 基底石板與暗岩 */
+  --v4-void: #070607;
+  --v4-slate-deep: #121110;
+  --v4-slate-base: #1c1b1d;
+  --v4-slate-mid: #272526;
+  --v4-slate-hi: #343130;
+  --v4-chat-bg: #2a292d;
+
+  /* 象牙古銀與古銅金滾邊 */
+  --v4-bone-hi: #e2d8c5;
+  --v4-bone-main: #cbc2b3;
+  --v4-bone-dim: #8a8275;
+  --v4-gold-hi: #f3d796;
+  --v4-gold-main: #c69a5c;
+  --v4-gold-mid: #967746;
+  --v4-gold-dark: #5a3e1c;
+  --v4-outline-black: #090808;
+
+  /* 文字色階 */
+  --v4-text-bright: #f7f1e3;
+  --v4-text-main: #e6dfd2;
+  --v4-text-muted: #b1a796;
+  --v4-text-dim: #7f7667;
+
+  /* 經典狀態色 */
+  --v4-hp-red: #8f1d18;
+  --v4-mp-blue: #2d4473;
+  --v4-danger: #c74a3e;
+  --v4-safe-green: #69a870;
+
+  /* 客戶端幾何尺度 */
+  --v4-dock-h: 190px;
+  --v4-dock-stage-clear: 186px;
+  --v4-top-nav-h: 38px;
+  --v4-win-z-base: 32;
+}
