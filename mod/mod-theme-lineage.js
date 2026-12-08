@@ -196,7 +196,7 @@
             '  border-color: #d7b26d !important; outline: none !important;',
             '  box-shadow: inset 0 1px 4px rgba(0,0,0,0.92), 0 0 0 1px rgba(215,178,109,0.34) !important;',
             '}',
-            'html.l1-theme #game-screen select, html.l1-theme #mod-workbench-modal select, html.l1-theme #town-interaction-container select {',
+            'html.l1-theme #game-screen select, html.l1-theme #mod-workbench-modal select, html.l1-theme .mod-wb-host select, html.l1-theme #mod-inline-pane select, html.l1-theme #mod-squad-cmd-host select, html.l1-theme #town-interaction-container select {',
             '  -webkit-appearance: none !important; -moz-appearance: none !important; appearance: none !important;',
             '  background-color: #161310 !important;',
             '  background-image: ' + selectArrow + ', linear-gradient(180deg, #2a241d 0%, #181410 56%, #0f0d0a 100%) !important;',
@@ -212,19 +212,19 @@
             '  text-shadow: 0 1px 1px #000;',
             '  cursor: pointer;',
             '}',
-            'html.l1-theme #game-screen select::picker-icon, html.l1-theme #mod-workbench-modal select::picker-icon, html.l1-theme #town-interaction-container select::picker-icon {',
+            'html.l1-theme #game-screen select::picker-icon, html.l1-theme #mod-workbench-modal select::picker-icon, html.l1-theme .mod-wb-host select::picker-icon, html.l1-theme #mod-inline-pane select::picker-icon, html.l1-theme #mod-squad-cmd-host select::picker-icon, html.l1-theme #town-interaction-container select::picker-icon {',
             '  content: "" !important; opacity: 0 !important; width: 0 !important; font-size: 0 !important;',
             '}',
             'html.l1-theme #game-screen select::-ms-expand { width: 0; opacity: 0; }',
             'html.l1-theme #game-screen select:not(#set-pot):not(#sel-atk-skill):not(#sel-heal-skill):not(#sel-convert-skill),',
-            'html.l1-theme #mod-workbench-modal select, html.l1-theme #town-interaction-container select {',
+            'html.l1-theme #mod-workbench-modal select, html.l1-theme .mod-wb-host select, html.l1-theme #mod-inline-pane select, html.l1-theme #mod-squad-cmd-host select, html.l1-theme #town-interaction-container select {',
             '  color: #f3e4c2 !important;',
             '}',
-            'html.l1-theme #game-screen select:hover, html.l1-theme #mod-workbench-modal select:hover, html.l1-theme #town-interaction-container select:hover {',
+            'html.l1-theme #game-screen select:hover, html.l1-theme #mod-workbench-modal select:hover, html.l1-theme .mod-wb-host select:hover, html.l1-theme #mod-inline-pane select:hover, html.l1-theme #mod-squad-cmd-host select:hover, html.l1-theme #town-interaction-container select:hover {',
             '  border-color: #e4c279 !important;',
             '  background-image: ' + selectArrow + ', linear-gradient(180deg, #362e23 0%, #201a14 56%, #14100c 100%) !important;',
             '}',
-            'html.l1-theme #game-screen select:focus, html.l1-theme #mod-workbench-modal select:focus {',
+            'html.l1-theme #game-screen select:focus, html.l1-theme #mod-workbench-modal select:focus, html.l1-theme .mod-wb-host select:focus, html.l1-theme #mod-inline-pane select:focus, html.l1-theme #mod-squad-cmd-host select:focus {',
             '  border-color: #f3d796 !important; outline: none !important;',
             '  box-shadow: inset 0 1px 0 rgba(255,244,210,0.22), 0 0 6px rgba(226,188,108,0.34) !important;',
             '}',
@@ -671,7 +671,29 @@
             '}',
             'html.l1-theme #town-npc-map, html.l1-theme #battle-view.has-bg {',
             '  ' + FRAME_9SLICE_THIN,
-            '  box-shadow: 0 0 0 1px rgba(8,6,4,0.96), 0 8px 22px rgba(0,0,0,0.88), inset 0 0 38px rgba(6,4,2,0.7) !important;',
+            '  box-shadow: 0 0 0 1px rgba(8,6,4,0.96), 0 8px 22px rgba(0,0,0,0.88), inset 0 0 42px rgba(6,4,2,0.74) !important;',
+            '}',
+            /* 野外戰場（全 139 張統一古典融合：黑鐵暗棗紅怪物血條、方角徽章銘牌與骨銀狀態列框） */
+            'html.l1-theme #battle-view .mob-hp-bar > div {',
+            '  background: #100e0d !important; border: 1px solid #8a7b63 !important; border-radius: 0 !important;',
+            '  box-shadow: 0 1px 3px rgba(0,0,0,0.92), inset 0 1px 1px rgba(0,0,0,0.85) !important;',
+            '}',
+            'html.l1-theme #battle-view .mob-hp-bar > div > div {',
+            '  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 100%) !important;',
+            '}',
+            'html.l1-theme #battle-view .mob-badge-row span {',
+            '  border-radius: 1px !important; text-shadow: 1px 1px 0 #000 !important;',
+            '  box-shadow: 0 1px 4px rgba(0,0,0,0.88) !important;',
+            '}',
+            'html.l1-theme #battle-view #status-icon-bar:not(:empty) {',
+            '  background: rgba(14,12,10,0.72) !important; border: 1px solid rgba(176,148,96,0.54) !important;',
+            '  border-radius: 1px !important; padding: 2px 4px !important;',
+            '  box-shadow: 0 2px 8px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,244,216,0.1) !important;',
+            '}',
+            'html.l1-theme #m-battle-buffs {',
+            '  background: linear-gradient(180deg, #201c18 0%, #14120f 100%) !important;',
+            '  border: 1px solid #6e5e46 !important; border-radius: 1px !important;',
+            '  color: #e6dac0 !important; box-shadow: inset 0 1px 0 rgba(255,244,216,0.08), 0 2px 6px rgba(0,0,0,0.78) !important;',
             '}',
 
             /* NPC 場上古典通透暗金絲銘牌（依 data-l1-role 自動渲染 8 類機能微光菱徽＋呼應職稱色系） */
@@ -958,13 +980,63 @@
             'html.l1-theme #mod-workbench-modal [style*="#111827"], html.l1-theme #mod-workbench-modal [style*="#1e293b"],',
             'html.l1-theme .mod-wb-host [style*="#0f172a"], html.l1-theme .mod-wb-host [style*="#0b1220"],',
             'html.l1-theme .mod-wb-host [style*="#111827"], html.l1-theme .mod-wb-host [style*="#1e293b"],',
+            'html.l1-theme #mod-inline-pane [style*="#0f172a"], html.l1-theme #mod-inline-pane [style*="#0b1220"],',
+            'html.l1-theme #mod-inline-pane [style*="#111827"], html.l1-theme #mod-inline-pane [style*="#1e293b"],',
+            'html.l1-theme #mod-squad-cmd-host [style*="#0f172a"], html.l1-theme #mod-squad-cmd-host [style*="#0b1220"],',
+            'html.l1-theme #mod-squad-cmd-host [style*="#111827"], html.l1-theme #mod-squad-cmd-host [style*="#1e293b"],',
             'html.l1-theme #mod-assist-popover [style*="#0b1220"], html.l1-theme #mod-assist-popover .mod-assist-status, html.l1-theme #mod-assist-popover .mod-assist-item, html.l1-theme #mod-assist-popover .mod-assist-empty,',
-            'html.l1-theme #mod-console-modal [style*="#0b1220"], html.l1-theme #mod-vault-modal [style*="#0b1220"] {',
-            '  background: #181718 !important; border-color: #5b554d !important; border-radius: 1px !important;',
+            'html.l1-theme #mod-console-modal [style*="#0b1220"], html.l1-theme #mod-console-modal [style*="#0f172a"], html.l1-theme #mod-console-modal [style*="#1e293b"],',
+            'html.l1-theme #mod-vault-modal [style*="#0b1220"], html.l1-theme #mod-vault-modal [style*="#0f172a"], html.l1-theme #mod-vault-modal [style*="#1e293b"] {',
+            '  background: #171514 !important; border-color: #635746 !important; border-radius: 1px !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal [style*="border-color:#334155"], html.l1-theme #mod-workbench-modal [style*="1px solid #334155"],',
+            'html.l1-theme #mod-workbench-modal [style*="1px solid #475569"], html.l1-theme .mod-wb-host [style*="1px solid #334155"],',
+            'html.l1-theme .mod-wb-host [style*="1px solid #475569"], html.l1-theme #mod-inline-pane [style*="1px solid #334155"],',
+            'html.l1-theme #mod-squad-cmd-host [style*="1px solid #334155"], html.l1-theme #mod-vault-modal [style*="1px solid #1e293b"],',
+            'html.l1-theme #mod-console-modal [style*="1px solid #1e293b"] {',
+            '  border-color: #635746 !important; border-radius: 1px !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal [style*="color:#38bdf8"], html.l1-theme .mod-wb-host [style*="color:#38bdf8"],',
+            'html.l1-theme #mod-workbench-modal [style*="color:#7dd3fc"], html.l1-theme .mod-wb-host [style*="color:#7dd3fc"],',
+            'html.l1-theme #mod-workbench-modal [style*="color:#93c5fd"], html.l1-theme .mod-wb-host [style*="color:#93c5fd"],',
+            'html.l1-theme #mod-workbench-modal [style*="color:#60a5fa"], html.l1-theme .mod-wb-host [style*="color:#60a5fa"],',
+            'html.l1-theme #mod-inline-pane [style*="color:#38bdf8"], html.l1-theme #mod-inline-pane [style*="color:#93c5fd"],',
+            'html.l1-theme #mod-vault-modal [style*="color:#38bdf8"], html.l1-theme #mod-vault-modal [style*="color:#93c5fd"],',
+            'html.l1-theme #mod-console-modal [style*="color:#93c5fd"] {',
+            '  color: #f0d798 !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal input:not([type="checkbox"]):not([type="radio"]),',
+            'html.l1-theme .mod-wb-host input:not([type="checkbox"]):not([type="radio"]),',
+            'html.l1-theme #mod-inline-pane input:not([type="checkbox"]):not([type="radio"]),',
+            'html.l1-theme #mod-squad-cmd-host input:not([type="checkbox"]):not([type="radio"]) {',
+            '  background: #12100f !important; border: 1px solid #6e604b !important; border-radius: 1px !important; color: #f2e8d2 !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal button[style*="#0284c7"], html.l1-theme .mod-wb-host button[style*="#0284c7"],',
+            'html.l1-theme #mod-workbench-modal button[style*="#0369a1"], html.l1-theme .mod-wb-host button[style*="#0369a1"],',
+            'html.l1-theme #mod-workbench-modal button[style*="#1d4ed8"], html.l1-theme .mod-wb-host button[style*="#1d4ed8"],',
+            'html.l1-theme #mod-workbench-modal button[style*="#1e3a8a"], html.l1-theme .mod-wb-host button[style*="#1e3a8a"],',
+            'html.l1-theme #mod-workbench-modal button[style*="#1e40af"], html.l1-theme .mod-wb-host button[style*="#1e40af"],',
+            'html.l1-theme #mod-workbench-modal button[style*="#0f766e"], html.l1-theme .mod-wb-host button[style*="#0f766e"],',
+            'html.l1-theme #mod-workbench-modal [data-sim-trial], html.l1-theme .mod-wb-host [data-sim-trial],',
+            'html.l1-theme #mod-workbench-modal [data-sim-open-pick], html.l1-theme .mod-wb-host [data-sim-open-pick],',
+            'html.l1-theme #mod-workbench-modal #mod-enh-to-calc, html.l1-theme .mod-wb-host #mod-enh-to-calc,',
+            'html.l1-theme #mod-vault-modal #mod-snap-now, html.l1-theme #mod-vault-modal #mod-snap-pin, html.l1-theme #mod-console-modal #mod-console-vault {',
+            '  ' + BTN_9SLICE_ACTIVE,
+            '  color: #fff3d1 !important; text-shadow: 1px 1px 0 #000 !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal div[style*="#1e3a8a"], html.l1-theme .mod-wb-host div[style*="#1e3a8a"],',
+            'html.l1-theme #mod-inline-pane div[style*="#1e3a8a"] {',
+            '  background: rgba(58,43,22,0.72) !important; border-color: #b8924e !important; border-radius: 1px !important; color: #f6e4b8 !important;',
+            '}',
+            'html.l1-theme #mod-workbench-modal button[style*="#334155"], html.l1-theme .mod-wb-host button[style*="#334155"],',
+            'html.l1-theme #mod-vault-modal #mod-diag-refresh, html.l1-theme #mod-console-modal #mod-console-diag {',
+            '  ' + BTN_9SLICE_NORM,
+            '  color: #e8dec8 !important; text-shadow: 1px 1px 0 #000 !important;',
             '}',
             'html.l1-theme #mod-workbench-modal thead, html.l1-theme #mod-workbench-modal thead th,',
-            'html.l1-theme .mod-wb-host thead, html.l1-theme .mod-wb-host thead th {',
-            '  background: #232224 !important; color: var(--l1-gold-bright) !important; border-bottom: 1px solid #756e64 !important;',
+            'html.l1-theme .mod-wb-host thead, html.l1-theme .mod-wb-host thead th,',
+            'html.l1-theme #mod-inline-pane thead, html.l1-theme #mod-inline-pane thead th {',
+            '  background: #23201c !important; color: var(--l1-gold-bright) !important; border-bottom: 1px solid #7a6b54 !important;',
             '}',
             'html.l1-theme #mod-workbench-modal [data-wb-tab],',
             'html.l1-theme #mod-workbench-modal [data-ana-win], html.l1-theme #mod-workbench-modal [data-ana-mode],',
@@ -1512,6 +1584,16 @@
         '傲慢之塔1樓.jpg': 'rpg/arenas/town_pride_hd.jpg?v=l1town2',
         '時空裂痕入口.jpg': 'rpg/arenas/town_rift_hd.jpg?v=l1town2',
         '長老會議廳.jpg': 'rpg/arenas/town_elder_council_hd.jpg?v=l1town2'
+    };
+
+    // 精選 6 座最高頻經典野外練功區 HD-2D 大底圖對照表（可逆式替換，關閉主題即 100% 還原原版）
+    var FIELD_HD_BACKDROPS = {
+        '說話之島周邊.jpg': 'rpg/arenas/field_talking_outskirts_hd.jpg?v=l1field1',
+        '古魯丁地監1樓.jpg': 'rpg/arenas/field_gludin_dungeon1_hd.jpg?v=l1field1',
+        '奇岩地監1樓.jpg': 'rpg/arenas/field_giran_dungeon1_hd.jpg?v=l1field1',
+        '龍之谷.jpg': 'rpg/arenas/field_dragon_valley_hd.jpg?v=l1field1',
+        '火龍窟.jpg': 'rpg/arenas/field_fire_dragon_hd.jpg?v=l1field1',
+        '傲慢之塔2~10樓.jpg': 'rpg/arenas/field_pride_lower_hd.jpg?v=l1field1'
     };
 
     var TOWN_FILE_TO_KEY = {
@@ -2490,6 +2572,60 @@
         return spotsRestored;
     }
 
+    function syncBattleViewBackdrop(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return false;
+        var bv = d.getElementById('battle-view');
+        if (!bv || !bv.style) return false;
+        var bg = String(bv.style.backgroundImage || '');
+        if (!bg) {
+            if (typeof bv.removeAttribute === 'function') {
+                bv.removeAttribute('data-l1-field');
+                bv.removeAttribute('data-l1-orig-battle-bg');
+            }
+            return false;
+        }
+        var decoded = bg;
+        try { decoded = decodeURIComponent(bg); } catch (e) {}
+        for (var fname in FIELD_HD_BACKDROPS) {
+            if (!Object.prototype.hasOwnProperty.call(FIELD_HD_BACKDROPS, fname)) continue;
+            var hdUrl = FIELD_HD_BACKDROPS[fname];
+            var hdFile = hdUrl.split('/').pop().split('?')[0];
+            if (decoded.indexOf(hdFile) >= 0) {
+                if (typeof bv.setAttribute === 'function') bv.setAttribute('data-l1-field', fname);
+                return false;
+            }
+            if (decoded.indexOf('/' + fname) >= 0 || decoded.indexOf('"' + fname) >= 0 || decoded.indexOf("'" + fname) >= 0 || decoded.indexOf(fname) >= 0) {
+                if (typeof bv.setAttribute === 'function') {
+                    bv.setAttribute('data-l1-orig-battle-bg', bg);
+                    bv.setAttribute('data-l1-field', fname);
+                } else {
+                    bv._l1OrigBattleBg = bg;
+                }
+                bv.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.06), rgba(10, 8, 6, 0.22)), url("' + hdUrl + '")';
+                return true;
+            }
+        }
+        if (typeof bv.removeAttribute === 'function') bv.removeAttribute('data-l1-field');
+        return false;
+    }
+
+    function restoreBattleViewBackdrop(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return false;
+        var bv = d.getElementById('battle-view');
+        if (!bv || !bv.style) return false;
+        var orig = (typeof bv.getAttribute === 'function') ? bv.getAttribute('data-l1-orig-battle-bg') : bv._l1OrigBattleBg;
+        if (typeof bv.removeAttribute === 'function') bv.removeAttribute('data-l1-field');
+        if (orig != null) {
+            bv.style.backgroundImage = orig;
+            if (typeof bv.removeAttribute === 'function') bv.removeAttribute('data-l1-orig-battle-bg');
+            else delete bv._l1OrigBattleBg;
+            return true;
+        }
+        return false;
+    }
+
     function startEmojiObserver(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (!d || !d.body || typeof MutationObserver !== 'function') return;
@@ -2500,6 +2636,7 @@
             try {
                 cleanUiEmojis(d);
                 syncTownMapBackdrop(d);
+                syncBattleViewBackdrop(d);
             } finally {
                 isCleaningEmojis = false;
             }
@@ -2533,6 +2670,7 @@
         st.textContent = buildThemeCss();
         cleanUiEmojis(d);
         syncTownMapBackdrop(d);
+        syncBattleViewBackdrop(d);
         decorateTownNpcRoles(d);
         hookTownLabelResolve(d);
         rebalanceTownLabels(d);
@@ -2546,6 +2684,7 @@
         stopEmojiObserver();
         restoreUiEmojis(d);
         restoreTownMapBackdrop(d);
+        restoreBattleViewBackdrop(d);
         d.documentElement.classList.remove(ROOT_CLASS);
         var st = d.getElementById(STYLE_ID);
         if (st && st.parentNode) st.parentNode.removeChild(st);
@@ -2568,6 +2707,7 @@
         STYLE_ID: STYLE_ID,
         ROOT_CLASS: ROOT_CLASS,
         TOWN_HD_BACKDROPS: TOWN_HD_BACKDROPS,
+        FIELD_HD_BACKDROPS: FIELD_HD_BACKDROPS,
         TOWN_HD_NPC_SPOTS: TOWN_HD_NPC_SPOTS,
         TOWN_HD_BUYER_SPOTS: TOWN_HD_BUYER_SPOTS,
         TOWN_HD_BUYER_SPOTS_ALT: TOWN_HD_BUYER_SPOTS_ALT,
@@ -2581,6 +2721,8 @@
         restoreUiEmojis: restoreUiEmojis,
         syncTownMapBackdrop: syncTownMapBackdrop,
         restoreTownMapBackdrop: restoreTownMapBackdrop,
+        syncBattleViewBackdrop: syncBattleViewBackdrop,
+        restoreBattleViewBackdrop: restoreBattleViewBackdrop,
         syncTownNpcSpots: syncTownNpcSpots,
         restoreTownNpcSpots: restoreTownNpcSpots,
         fitWanderingBuyerLayout: fitWanderingBuyerLayout,

@@ -1015,3 +1015,70 @@ test('v3.0-MainUI-Overhaul: custom bronze selects, role-coded NPC nameplates, 9-
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never use display !important');
     assert.equal(/:\s*#(?:292f39|555d6a)\b/i.test(css), false, 'Theme CSS must not regress to modern cool blue-grey');
 });
+
+test('v3.0-Field-HD-And-Workbench-Polish: 6 HD field backdrops (1600x900), reversible battle-view override & full workbench/inline classic polish', () => {
+    function readJpegSize(buf) {
+        assert.equal(buf[0], 0xff);
+        assert.equal(buf[1], 0xd8);
+        let pos = 2;
+        while (pos + 9 < buf.length) {
+            if (buf[pos] !== 0xff) { pos++; continue; }
+            const marker = buf[pos + 1];
+            if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+                return { height: buf.readUInt16BE(pos + 5), width: buf.readUInt16BE(pos + 7) };
+            }
+            if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+                pos += 2; continue;
+            }
+            const segLen = buf.readUInt16BE(pos + 2);
+            pos += 2 + segLen;
+        }
+        throw new Error('SOF marker not found');
+    }
+
+    const expectedFields = [
+        'rpg/arenas/field_talking_outskirts_hd.jpg',
+        'rpg/arenas/field_gludin_dungeon1_hd.jpg',
+        'rpg/arenas/field_giran_dungeon1_hd.jpg',
+        'rpg/arenas/field_dragon_valley_hd.jpg',
+        'rpg/arenas/field_fire_dragon_hd.jpg',
+        'rpg/arenas/field_pride_lower_hd.jpg'
+    ];
+    for (const rel of expectedFields) {
+        assert.equal(existsSync(join(ROOT, rel)), true, `Missing HD field backdrop: ${rel}`);
+        const sz = readJpegSize(readFileSync(join(ROOT, rel)));
+        assert.equal(sz.width, 1600, `${rel} expected width 1600`);
+        assert.equal(sz.height, 900, `${rel} expected height 900`);
+    }
+
+    // 驗證可逆式野外戰場背景替換（含未編碼與 URL 編碼檔名、冪等性與無損還原）
+    const attrs = {};
+    const rawBg = `url("assets/area/1920x1080/${encodeURIComponent('龍之谷.jpg')}")`;
+    const bvEl = {
+        style: { backgroundImage: rawBg },
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        removeAttribute: (k) => { delete attrs[k]; }
+    };
+    const fakeDoc = { getElementById: (id) => (id === 'battle-view' ? bvEl : null) };
+    assert.equal(LINEAGE_THEME.syncBattleViewBackdrop(fakeDoc), true);
+    assert.ok(bvEl.style.backgroundImage.includes('rpg/arenas/field_dragon_valley_hd.jpg?v=l1field1'));
+    assert.equal(bvEl.getAttribute('data-l1-field'), '龍之谷.jpg');
+    assert.equal(LINEAGE_THEME.syncBattleViewBackdrop(fakeDoc), false, 'Repeated sync must be idempotent');
+    assert.equal(LINEAGE_THEME.restoreBattleViewBackdrop(fakeDoc), true);
+    assert.equal(bvEl.style.backgroundImage, rawBg);
+    assert.equal(bvEl.getAttribute('data-l1-field'), null);
+
+    // 驗證野外戰場 UI、內嵌工作台與彈窗去藍灰規則齊備
+    const css = LINEAGE_THEME.buildThemeCss();
+    for (const marker of [
+        'html.l1-theme #battle-view .mob-hp-bar > div',
+        'html.l1-theme #battle-view .mob-badge-row span',
+        'html.l1-theme #battle-view #status-icon-bar:not(:empty)',
+        'html.l1-theme #mod-inline-pane [style*="#0f172a"]',
+        'html.l1-theme #mod-squad-cmd-host [style*="#0f172a"]',
+        'html.l1-theme #mod-vault-modal #mod-snap-now'
+    ]) {
+        assert.ok(css.includes(marker), `Theme CSS missing v3.0 field/workbench marker: ${marker}`);
+    }
+});

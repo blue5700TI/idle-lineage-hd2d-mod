@@ -869,6 +869,10 @@
             '  .rpg-l1-ftabs{display:flex;align-items:flex-end;gap:2px;pointer-events:auto;}',
             '  .rpg-l1-ftab{padding:1px 8px;height:20px;font:12px "L1Pixel","Microsoft JhengHei",serif;color:#a89b84;background:linear-gradient(180deg,#3d352a 0%,#1a1612 100%);border:1px solid #967746;border-bottom:0;border-radius:2px 2px 0 0;cursor:pointer;line-height:16px;text-shadow:0 1px 1px #000;}',
             '  .rpg-l1-ftab.is-on{color:#fff2ce;background:linear-gradient(180deg,#6e5430 0%,#302414 100%);border-color:#e8c98a;box-shadow:inset 0 1px 0 rgba(255,245,210,0.35);}',
+            '  .rpg-l1-bgm-btn{margin-left:4px;padding:1px 7px;height:20px;font:11px "L1Pixel","Microsoft JhengHei",serif;letter-spacing:0.4px;color:#9d927e;background:linear-gradient(180deg,#2c2824 0%,#151311 100%);border:1px solid #6b5e4b;border-bottom:0;border-radius:2px 2px 0 0;cursor:pointer;line-height:16px;text-shadow:0 1px 1px #000;transition:filter .1s,border-color .1s,color .1s;}',
+            '  .rpg-l1-bgm-btn:hover{filter:brightness(1.18);border-color:#d4b375;color:#f5e6c0;}',
+            '  .rpg-l1-bgm-btn.is-on{color:#fff3cf;background:linear-gradient(180deg,#5c4420 0%,#2b1f0e 100%);border-color:#e8c67e;box-shadow:inset 0 1px 0 rgba(255,244,210,0.3),0 0 6px rgba(232,198,126,0.28);}',
+            '  .rpg-l1-bgm-btn.is-muted{opacity:0.78;text-decoration:line-through;}',
             '  #rpg-zone-flag{pointer-events:none;width:136px;height:30px;background:url("rpg/ui/l1_zone_safety_hd.png?v=l1hd3") right center / contain no-repeat;color:transparent;font-size:0;line-height:0;overflow:hidden;user-select:none;image-rendering:auto;}',
             '  #rpg-zone-flag[data-zone="combat"]{background-image:url("rpg/ui/l1_zone_combat_hd.png?v=l1hd3");}',
             '  #rpg-right-frame{height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:0;background:#120f0c;border:0;box-shadow:0 -4px 16px rgba(0,0,0,0.92);box-sizing:border-box;}',
@@ -980,6 +984,35 @@
             '  .rpg-hall-act-primary,.rpg-hall-act-secondary{min-height:44px;width:100%;max-width:276px;justify-self:center;padding:6px 12px;cursor:pointer;font-size:13.5px;font-weight:700;letter-spacing:0.8px;color:#fff4d6;text-shadow:0 1px 2px #000;}',
             '  .rpg-hall-act-primary[disabled]{cursor:not-allowed;opacity:0.58;}',
             '  .rpg-hall-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #493e2e;}',
+            /* 2D 討伐殿堂：古典戰功捲軸結算卡（對齊選王大舞台美學，0 現代冷藍灰） */
+            '  .rpg-rep-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 13px;border:1px solid #9e7e42;background:linear-gradient(90deg,rgba(128,92,34,0.38) 0%,rgba(28,22,15,0.92) 60%,rgba(16,13,10,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.22),0 4px 12px rgba(0,0,0,0.72);}',
+            '  .rpg-rep-banner.is-loss{border-color:#8f3c33;background:linear-gradient(90deg,rgba(116,28,22,0.42) 0%,rgba(26,16,14,0.94) 60%,rgba(15,11,10,0.96) 100%);}',
+            '  .rpg-rep-mvp-tag{display:inline-block;padding:1px 7px;background:linear-gradient(180deg,#6b4e1e 0%,#3a280d 100%);border:1px solid #e0bc6c;color:#fff2c9;font-size:11px;font-weight:700;letter-spacing:0.4px;}',
+            '  .rpg-rep-mvp-name{font-size:15px;font-weight:700;color:#fff6dc;margin-left:6px;text-shadow:0 1px 3px #000;}',
+            '  .rpg-rep-meta{font-size:12px;color:#d6cbb4;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+            '  .rpg-rep-meta strong{color:#f5d58c;}',
+            '  .rpg-rep-meta .rpg-rep-dps{color:#9fd89b;}',
+            '  .rpg-rep-newrec{background:linear-gradient(180deg,#991b1b 0%,#5f1010 100%);border:1px solid #f0a195;color:#fff2eb;font-size:10px;padding:1px 6px;font-weight:700;letter-spacing:0.5px;}',
+            '  .rpg-rep-mech{padding:8px 11px;background:rgba(24,19,13,0.92);border:1px solid #8a6c37;border-left:3px solid #d4a84e;font-size:12px;color:#eed9a4;line-height:1.45;}',
+            '  .rpg-rep-mech strong{color:#fff5d6;}',
+            '  .rpg-rep-list{display:grid;gap:6px;max-height:42vh;overflow-y:auto;padding-right:2px;}',
+            '  .rpg-rep-row{padding:8px 10px;background:linear-gradient(180deg,rgba(26,23,20,0.94) 0%,rgba(15,13,11,0.96) 100%);border:1px solid #594d3c;display:grid;gap:5px;box-shadow:inset 0 1px 0 rgba(255,244,218,0.06);}',
+            '  .rpg-rep-row.is-mvp{border-color:#cfa24c;background:linear-gradient(180deg,rgba(48,37,20,0.92) 0%,rgba(20,16,11,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.16),0 0 8px rgba(207,162,76,0.16);}',
+            '  .rpg-rep-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;}',
+            '  .rpg-rep-row-name{font-weight:700;color:#efe5ce;}',
+            '  .rpg-rep-row.is-mvp .rpg-rep-row-name{color:#ffe69b;}',
+            '  .rpg-rep-row-dmg{color:#d8c49a;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;}',
+            '  .rpg-rep-bar-track{height:6px;background:#0d0b09;border:1px solid #5c503e;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,0.9);}',
+            '  .rpg-rep-bar-fill{height:100%;background:linear-gradient(90deg,#8d6738 0%,#c79f62 100%);}',
+            '  .rpg-rep-row.is-mvp .rpg-rep-bar-fill{background:linear-gradient(90deg,#b88222 0%,#f6d06a 100%);}',
+            '  .rpg-rep-row-stats{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#b2a68f;}',
+            '  .rpg-rep-downed{color:#f0a398;font-weight:700;}',
+            '  .rpg-rep-loot{padding:9px 11px;background:rgba(18,15,12,0.94);border:1px solid #6b593e;font-size:12px;color:#dfd4be;line-height:1.5;}',
+            '  .rpg-rep-loot-drops{color:#f8d984;font-weight:700;}',
+            '  .rpg-rep-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px;padding-top:6px;border-top:1px solid #4d4131;}',
+            '  .rpg-rep-btn{padding:7px 15px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:0.5px;color:#efe5cf;background:linear-gradient(180deg,#3d362c 0%,#211d18 100%);border:1px solid #96825f;text-shadow:0 1px 2px #000;}',
+            '  .rpg-rep-btn:hover{filter:brightness(1.16);border-color:#ebd098;color:#fff7e0;}',
+            '  .rpg-rep-btn.is-primary{background:linear-gradient(180deg,#6e5122 0%,#3c2a10 100%);border-color:#e8c477;color:#fff4d6;}',
             '  @media (max-width:640px){',
             '    .rpg-hall-stage{grid-template-columns:1fr;}',
             '    .rpg-hall-roster{flex-direction:row;overflow-x:auto;padding-bottom:4px;}',
@@ -1185,6 +1218,7 @@
             '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 F1（主力戰鬥）">F1</button>',
             '        <button type="button" class="rpg-l1-ftab" data-ftab="2" title="快捷列 F2（補給與自動強攻）">F2</button>',
             '        <button type="button" class="rpg-l1-ftab" data-ftab="3" title="快捷列 F3（隊伍號令與變身）">F3</button>',
+            '        <button type="button" id="rpg-btn-bgm" class="rpg-l1-bgm-btn is-muted" title="背景音樂：靜音（點擊開啟 2D 討伐專屬曲目）" aria-label="切換背景音樂">BGM</button>',
             '      </div>',
             '      <div id="rpg-zone-flag" data-zone="safe">Safety zone</div>',
             '    </div>',
@@ -1386,6 +1420,7 @@
         var bossCastLabelEl = hudLayer.querySelector('#rpg-boss-cast-label');
         var bossCastBarEl = hudLayer.querySelector('#rpg-boss-cast-bar');
         var sfxBtnEl = hudLayer.querySelector('#rpg-btn-sfx');
+        var bgmBtnEl = hudLayer.querySelector('#rpg-btn-bgm');
         if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
         var qualityBtnEl = hudLayer.querySelector('#rpg-btn-quality');
         var mmBoxEl = hudLayer.querySelector('#rpg-minimap-box');
@@ -1550,6 +1585,7 @@
             lockOpeningFocus: !!(mapData && mapData.isBossHall),
             openingCamBlend: (mapData && mapData.isBossHall) ? 1.0 : 0,
             sfxEnabled: options.sfxEnabled === true,
+            bgmEnabled: options.bgmEnabled === true,
             minimapCollapsed: false,
             hoverTile: null,
             hoverMobUid: null,
@@ -2109,6 +2145,104 @@
                 try {
                     if (typeof playSfx === 'function') playSfx('levelup');
                 } catch (e) {}
+            },
+            playCue: function (cueName) {
+                if (!this.canPlay() || !cueName) return;
+                try {
+                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.playCue === 'function') {
+                        root.MOD_AUDIO_FX.playCue(cueName, { force: true });
+                    }
+                } catch (e) {}
+            },
+            playBossHitByFx: function (fxKey) {
+                if (!this.canPlay()) return;
+                var fxToSpell = {
+                    fx_lightning_strike: '極道落雷',
+                    fx_thunder_storm: '雷霆風暴',
+                    fx_judgment: '極光雷電',
+                    fx_flame_quake: '火風暴',
+                    fx_quake_burst: '震裂術',
+                    fx_earthquake: '地裂術',
+                    fx_tornado: '龍捲風',
+                    fx_hell_fang: '地獄之牙',
+                    fx_stun: '衝擊之暈'
+                };
+                var sp = fxToSpell[fxKey] || '地裂術';
+                this.playSpell(sp);
+            }
+        };
+
+        // 2D 討伐殿堂專屬原廠 BGM 管理器（複用 assets/bgm/ 既有曲目，與放置端嚴格互斥防雙重播放）
+        var BOSS_HALL_BGM_MAP = {
+            blackelder: 'music153',
+            baphomet: 'boss',
+            dk: 'music162',
+            elder: 'music153',
+            kurt: 'music125'
+        };
+        var rpgBgm = {
+            audioEl: null,
+            curTrack: null,
+            fadeTimer: null,
+            resolveTrackForMap: function (mData) {
+                if (mData && mData.isBossHall) {
+                    var bId = mData.bossId || (hallState && hallState.selectedBossId) || 'blackelder';
+                    return BOSS_HALL_BGM_MAP[bId] || 'boss';
+                }
+                return 'town_talking';
+            },
+            targetVol: function () {
+                try {
+                    if (typeof _bgmCfg !== 'undefined' && _bgmCfg && typeof _bgmCfg.vol === 'number') {
+                        return Math.max(0, Math.min(1, _bgmCfg.vol / 100));
+                    }
+                } catch (e) {}
+                return 0.35;
+            },
+            clearFade: function () {
+                if (this.fadeTimer) { clearInterval(this.fadeTimer); this.fadeTimer = null; }
+            },
+            stop: function () {
+                this.clearFade();
+                if (this.audioEl) {
+                    try { this.audioEl.pause(); this.audioEl.currentTime = 0; } catch (e) {}
+                }
+                this.curTrack = null;
+            },
+            playForMap: function (mData) {
+                if (!ui.bgmEnabled) { this.stop(); return; }
+                try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
+                var track = this.resolveTrackForMap(mData || mapData);
+                if (this.curTrack === track && this.audioEl && !this.audioEl.paused) {
+                    this.audioEl.volume = this.targetVol();
+                    return;
+                }
+                this.clearFade();
+                if (!this.audioEl && typeof Audio === 'function') {
+                    this.audioEl = new Audio();
+                    this.audioEl.loop = true;
+                    this.audioEl.preload = 'auto';
+                }
+                if (!this.audioEl) return;
+                this.curTrack = track;
+                var url = 'assets/bgm/' + track + '.mp3';
+                try {
+                    if (!this.audioEl.src || this.audioEl.src.indexOf(url) === -1) {
+                        this.audioEl.src = url;
+                    }
+                    this.audioEl.currentTime = 0;
+                    this.audioEl.volume = 0;
+                    var p = this.audioEl.play();
+                    if (p && p.catch) p.catch(function () {});
+                    var selfBgm = this;
+                    var step = 0, total = 12, tv = this.targetVol();
+                    this.fadeTimer = setInterval(function () {
+                        step++;
+                        if (!selfBgm.audioEl || !ui.bgmEnabled) { selfBgm.clearFade(); return; }
+                        selfBgm.audioEl.volume = Math.max(0, Math.min(1, tv * (step / total)));
+                        if (step >= total) selfBgm.clearFade();
+                    }, 50);
+                } catch (e) {}
             }
         };
 
@@ -2119,7 +2253,15 @@
             sfxBtnEl.title = ui.sfxEnabled ? '音效開啟（點擊靜音）' : '靜音（點擊開啟戰鬥音效）';
             sfxBtnEl.setAttribute('aria-label', ui.sfxEnabled ? '音效開啟' : '靜音');
         }
+        function syncBgmButton() {
+            if (!bgmBtnEl) return;
+            bgmBtnEl.classList.toggle('is-muted', !ui.bgmEnabled);
+            bgmBtnEl.classList.toggle('is-on', !!ui.bgmEnabled);
+            bgmBtnEl.title = ui.bgmEnabled ? '背景音樂開啟（點擊靜音）' : '背景音樂靜音（點擊開啟 2D 專屬曲目）';
+            bgmBtnEl.setAttribute('aria-label', ui.bgmEnabled ? '背景音樂開啟' : '背景音樂靜音');
+        }
         syncSfxButton();
+        syncBgmButton();
 
         if (sfxBtnEl) {
             sfxBtnEl.addEventListener('click', function () {
@@ -2127,10 +2269,25 @@
                 ui.sfxEnabled = !ui.sfxEnabled;
                 try {
                     if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
-                    if (ui.sfxEnabled) rpgSfx.warmup();
+                    if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
+                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
                 } catch (e) {}
                 syncSfxButton();
-                showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#7dd3fc' : '#94a3b8');
+                showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#f5d58c' : '#94a3b8');
+            });
+        }
+        if (bgmBtnEl) {
+            bgmBtnEl.addEventListener('click', function () {
+                this.blur();
+                ui.bgmEnabled = !ui.bgmEnabled;
+                try {
+                    if (typeof setBgmOn === 'function') setBgmOn(ui.bgmEnabled);
+                    if (ui.bgmEnabled) rpgBgm.playForMap(mapData);
+                    else rpgBgm.stop();
+                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
+                } catch (e) {}
+                syncBgmButton();
+                showToast(ui.bgmEnabled ? '已開啟 2D 專屬背景音樂' : '已關閉背景音樂', ui.bgmEnabled ? '#f5d58c' : '#94a3b8');
             });
         }
 
@@ -2573,6 +2730,7 @@
             bakeMinimapBase();
             renderMinimap();
             rpgSfx.playSpell('傳送術');
+            rpgBgm.playForMap(mapData);
             appendLog('已傳送至【' + mapData.title + '】', '#c084fc');
             syncHud();
             return true;
@@ -2856,41 +3014,41 @@
             if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
             var isWin = report.outcome === 'victory';
             if (battleReportTitleEl) {
-                battleReportTitleEl.textContent = (isWin ? '討伐成功｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
-                battleReportTitleEl.style.color = isWin ? '#fde047' : '#fca5a5';
+                battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                battleReportTitleEl.style.color = isWin ? '#f8dc92' : '#f2a298';
             }
             var mvpHtml = report.mvp
-                ? '<div style="background:linear-gradient(90deg,rgba(202,138,4,0.22),rgba(15,23,42,0.85));border:1px solid #eab308;border-radius:0;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'
-                + '  <div><span style="font-size:12px;color:#fde047;font-weight:700">' + report.mvp.title + '</span> <strong style="font-size:14px;color:#fff;margin-left:6px">' + report.mvp.name + '</strong></div>'
-                + '  <div style="font-size:12px;color:#cbd5e1">' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong style="color:#7dd3fc">' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong>'
-                + (recInfo && recInfo.isNewRecord ? ' <span style="background:#dc2626;color:#fff;font-size:10px;padding:1px 6px;border-radius:0;font-weight:700">新紀錄</span>' : '')
-                + ' ｜ 團隊 DPS <strong style="color:#4ade80">' + report.teamDps + '</strong></div>'
+                ? '<div class="rpg-rep-banner' + (isWin ? ' is-win' : ' is-loss') + '">'
+                + '  <div><span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
+                + '  <div class="rpg-rep-meta"><span>' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong>' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong></span>'
+                + (recInfo && recInfo.isNewRecord ? ' <span class="rpg-rep-newrec">新紀錄</span>' : '')
+                + ' <span>｜ 團隊 DPS <strong class="rpg-rep-dps">' + report.teamDps + '</strong></span></div>'
                 + '</div>'
                 : '';
 
             var rows = (report.members || []).map(function (m) {
                 var isMvp = report.mvp && report.mvp.uid === m.uid;
-                return '<div style="background:#0b1220;border:1px solid ' + (isMvp ? '#eab308' : '#334155') + ';border-radius:0;padding:7px 10px;display:grid;gap:4px">'
-                    + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">'
-                    + '  <strong style="color:' + (isMvp ? '#fde047' : '#e2e8f0') + '">' + m.name + (isMvp ? ' ★' : '') + '</strong>'
-                    + '  <span style="color:#93c5fd;font-family:ui-monospace,Consolas,monospace">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
+                return '<div class="rpg-rep-row' + (isMvp ? ' is-mvp' : '') + '">'
+                    + '<div class="rpg-rep-row-head">'
+                    + '  <strong class="rpg-rep-row-name">' + m.name + (isMvp ? ' [MVP]' : '') + '</strong>'
+                    + '  <span class="rpg-rep-row-dmg">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
                     + '</div>'
-                    + '<div style="background:#1e293b;border-radius:0;height:5px;overflow:hidden"><div style="height:100%;background:' + (isMvp ? '#facc15' : '#38bdf8') + ';width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
-                    + '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8">'
+                    + '<div class="rpg-rep-bar-track"><div class="rpg-rep-bar-fill" style="width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
+                    + '<div class="rpg-rep-row-stats">'
                     + '  <span>承傷 ' + m.damageTaken.toLocaleString() + '</span>'
                     + '  <span>治療 ' + m.healingDone.toLocaleString() + '</span>'
                     + '  <span>斷招 ' + m.interrupts + '</span>'
                     + '  <span>閃招 ' + m.dodges + '</span>'
-                    + (m.downedCount > 0 ? '<span style="color:#fca5a5">重傷 ' + m.downedCount + '</span>' : '')
+                    + (m.downedCount > 0 ? '<span class="rpg-rep-downed">重傷 ' + m.downedCount + '</span>' : '')
                     + '</div>'
                     + '</div>';
             }).join('');
 
             var loot = report.loot || { exp: 0, gold: 0, drops: [] };
             var dropsStr = (loot.drops && loot.drops.length) ? loot.drops.map(function (d) { return d.name; }).join('、') : '無';
-            var lootHtml = '<div style="background:#0b1220;border:1px solid #334155;border-radius:0;padding:8px 10px;font-size:12px;color:#cbd5e1">'
+            var lootHtml = '<div class="rpg-rep-loot">'
                 + '<strong>戰利品（' + (report.formalMode ? '已寫入正式存檔' : '測試練習模擬') + '）：</strong>'
-                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span style="color:#fde047">' + dropsStr + '</span>'
+                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
                 + '</div>';
 
             var mech = report.mechanics;
@@ -2904,27 +3062,30 @@
                     + ' ｜ 審判落雷 波及 <strong>' + (mech.judgmentVictims || 0) + '</strong> 人次';
             }
             var mechHtml = mechInner
-                ? '<div id="rpg-rep-mech" style="background:#0b1220;border:1px solid #ca8a04;border-radius:0;padding:7px 10px;font-size:12px;color:#fde68a">' + mechInner + '</div>'
+                ? '<div id="rpg-rep-mech" class="rpg-rep-mech">' + mechInner + '</div>'
                 : '';
             battleReportBodyEl.innerHTML = mvpHtml
                 + mechHtml
-                + '<div style="display:grid;gap:6px;max-height:42vh;overflow-y:auto">' + rows + '</div>'
+                + '<div class="rpg-rep-list">' + rows + '</div>'
                 + lootHtml
-                + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px">'
-                + '  <button id="rpg-rep-retry" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">再戰一場</button>'
-                + '  <button id="rpg-rep-hall" style="background:#451a03;color:#fef3c7;border:1px solid #f59e0b;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">切換目標王</button>'
-                + '  <button id="rpg-rep-home" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:0;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑（村外）</button>'
+                + '<div class="rpg-rep-actions">'
+                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">再戰一場</button>'
+                + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
+                + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
                 + '</div>';
 
             battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', function () {
+                rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 enterBossHall(report.bossId, report.difficulty, report.formalMode, false);
             });
             battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
+                rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 openBossHallModal();
             });
             battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
+                rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
                 switchMap('talking_island_outskirts');
@@ -6333,6 +6494,7 @@
                             }
                         }
                     } else if (ev.type === 'companion_rally') {
+                        rpgSfx.playSpell('勇猛意志');
                         var rpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(rpPos.x, rpPos.y - 76, '盟友合擊 x' + (ev.count || 1) + '！', '#fde047', 16);
                         appendLog('發號施令！' + (ev.count || 1) + ' 名同行夥伴對【' + (ev.mobName || '目標') + '】發動協戰合擊！', '#fde047');
@@ -6352,10 +6514,12 @@
                         }
                         appendLog('' + ev.compName + ' 對【' + ev.targetName + '】施放治癒術 +' + ev.amount + ' HP', '#86efac');
                     } else if (ev.type === 'companion_downed') {
+                        rpgSfx.playCue('companion_down');
                         var cdPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(cdPos.x, cdPos.y - 54, '重傷休養！', '#fca5a5', 14);
                         appendLog('同伴【' + ev.name + '】重傷暫退（回安全區或 12 秒後自動重返戰線）', '#fbbf24');
                     } else if (ev.type === 'companion_revive') {
+                        rpgSfx.playSpell('初級治癒術');
                         var crPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(crPos.x, crPos.y - 54, '重返戰線！', '#86efac', 14);
                         if (allowVfx && this.hasTex('fx_heal_0')) {
@@ -6363,6 +6527,7 @@
                         }
                         appendLog('同伴【' + ev.name + '】已恢復並重新歸隊！', '#4ade80');
                     } else if (ev.type === 'boss_cast_start') {
+                        rpgSfx.playCue('boss_warn');
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
                         if (ev.skn === '審判落雷' && ev.followName) {
@@ -6373,11 +6538,13 @@
                             appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
                         }
                     } else if (ev.type === 'boss_stance_start') {
+                        rpgSfx.playCue('boss_stance');
                         var stPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(stPos.x, stPos.y - 84, '架勢！', '#e2e8f0', 17);
                         if (allowVfx) this.activeVfx.push({ kind: 'shock_ring', x: stPos.x, y: stPos.y, radiusPx: 70, color: 0xe2e8f0, ttl: 0.5, maxTtl: 0.5 });
                         appendLog(ev.mobName + ' 舉盾架勢 ' + ev.duration + ' 秒：近戰會被反彈，先停手或改用法術！', '#e2e8f0');
                     } else if (ev.type === 'party_stunned') {
+                        rpgSfx.playCue('boss_stun');
                         var psW = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         var psLbl = ev.kind === 'paralyze' ? '麻痺！' : '暈眩！';
                         this.spawnFloatingText(psW.x, psW.y - 70, psLbl, '#a5b4fc', 16);
@@ -6386,6 +6553,7 @@
                         }
                         if (ev.targetType === 'player') appendLog('你' + (ev.kind === 'paralyze' ? '被麻痺' : '被暈眩') + ' ' + ev.sec + ' 秒，暫時無法行動（藥水仍可使用）', '#a5b4fc');
                     } else if (ev.type === 'boss_summon_adds') {
+                        rpgSfx.playSpell('召喚術');
                         var bsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(bsPos.x, bsPos.y - 84, '召喚' + (ev.addName || '黑騎士') + '！', '#fb923c', 16);
                         if (allowVfx) {
@@ -6409,6 +6577,7 @@
                         }
                         appendLog('' + ev.mobName + ' 召喚了 ' + ev.count + ' 名【' + (ev.addName || '黑騎士') + '】' + (ev.addName === '長老幻影' ? '，幻影存活時長老受到的傷害降低，先打幻影！' : '護衛包夾！'), '#fb923c');
                     } else if (ev.type === 'boss_cast_interrupted') {
+                        rpgSfx.playCue('boss_break');
                         var biPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(biPos.x, biPos.y - 82, ev.staggerSec > 0 ? '斷招！破綻' : '斷招成功！', '#fde047', 18);
                         if (allowVfx) {
@@ -6424,6 +6593,8 @@
                         appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！' + (ev.staggerSec > 0 ? ' ' + ev.mobName + ' 露出破綻 ' + ev.staggerSec + 's，受到傷害提高！' : ''), '#fde047');
                     } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
                         var isHitEv = ev.type === 'boss_cast_hit';
+                        if (isHitEv) rpgSfx.playBossHitByFx(ev.fxKey || (ev.zones && ev.zones[0] && ev.zones[0].fxKey));
+                        else rpgSfx.playCue('boss_dodge');
                         var zList = (Array.isArray(ev.zones) && ev.zones.length > 0)
                             ? ev.zones
                             : [{ u: ev.castU, v: ev.castV, fxKey: ev.fxKey }];
@@ -6473,8 +6644,10 @@
                         if (ev.source !== '紅色藥水') {
                             ui.playerSkillAnimDur = 0.46;
                             ui.playerSkillAnimTtl = 0.46;
+                            rpgSfx.playSpell('初級治癒術');
+                        } else {
+                            rpgSfx.playCue('potion_drink');
                         }
-                        rpgSfx.playSpell('初級治癒術');
                         var hpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(hpPos.x, hpPos.y - 52, '+' + ev.amount, '#4ade80', 16);
                         if (allowVfx) {
@@ -6605,6 +6778,8 @@
                             }
                         }
                     } else if (ev.type === 'boss_hall_cleared') {
+                        rpgSfx.playCue('victory_fanfare');
+                        rpgSfx.playLevelUp();
                         var recRes = bossHallLedger ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         if (allowVfx) {
@@ -6614,6 +6789,7 @@
                         appendLog('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
                         showBattleReportModal(ev.report, recRes);
                     } else if (ev.type === 'boss_hall_failed') {
+                        rpgSfx.playCue('defeat_toll');
                         appendLog('討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         showBattleReportModal(ev.report, null);
@@ -7963,6 +8139,7 @@
             cleanup: function () {
                 ui.ready = false;
                 sceneRef = null;
+                rpgBgm.stop();
                 if (ui.toastTimer) { clearTimeout(ui.toastTimer); ui.toastTimer = null; }
             },
             devConsole: devConsole,
@@ -7999,6 +8176,7 @@
                 onEnter: function () {
                     try {
                         if (sess.idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
+                        if (typeof _bgmTick === 'function') _bgmTick();
                     } catch (e) {}
                 }
             });

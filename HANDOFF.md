@@ -4,14 +4,22 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-08 · Gemini）
+## 目前狀態（2026-12-09 · Gemini）
 
-- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`c08b663ae` 以前皆已 push，`de0c9f92d`（全 23 座安全區功能地景大滿貫與三欄古典 UI 翻新）與本次「收購玩家防遮擋重構＋頂欄強制對稱雙排＋海音橋口清空與多文河畔試煉台＋全 23 座安全區站位體檢精修」皆已本地 commit，尚未 push（待使用者同意後推送）。
-- 單元測試基準：19 支檔案、147/147（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-16c1ab237d40`）。
+- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`ef8c1ad1a` 以前皆已 push 至遠端。
+- 本次「v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）」已本地 commit，尚未 push（待使用者實機確認並同意後推送）。
+- 單元測試基準：20 支檔案、151/151（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-e26dacf58857`）。
 
 ## 最近完成
 
-- **（本地已提交 · Gemini）全 23 座安全區逐張實景目視體檢（152 位 NPC＋46 個收購站位）與 15 張地圖 20 處收購站位全面精修**：
+- **（本地已提交 · Gemini）v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）**：
+  - **M1 雙模式音景**：新建 `mod/mod-audio-fx.js`（成對掛入 `index.html` 與 `scripts/afk-plugin-block.html`，註冊 `AFK_TOGGLES.mod_audio_fx`），混合複用原版 `assets/sfx/`（502 支）＋`assets/bgm/`（40 首）＋17 種 Web Audio 古典合成音色，非侵入式掛鉤強化成敗／爆裝／買賣／喝藥／稀有掉寶，左欄標題列植入 `#mod-audio-quickbar` 音效／音樂快捷雙鈕；`rpg/rpg-scene.js` 新增右下獨立 `#rpg-btn-bgm`、5 王專屬原廠 BGM（`BOSS_HALL_BGM_MAP`＋600ms 淡入淡出＋進出與放置端互斥）及 11 項 BOSS／小隊關鍵音效。
+  - **M2 野外戰場升級**：`mod/mod-theme-lineage.js` 統一全 139 張野外 `#battle-view` 古銅畫框、暖暗角、黑鐵暗棗紅 `.mob-hp-bar`、方角 `.mob-badge-row`、`#status-icon-bar` 與手機 `#m-battle-buffs`，並新增 6 張 `1600×900` 高頻練功區 HD-2D 大底圖（`rpg/arenas/field_{talking_outskirts,gludin_dungeon1,giran_dungeon1,dragon_valley,fire_dragon,pride_lower}_hd.jpg?v=l1field1`）及可逆 `syncBattleViewBackdrop`/`restoreBattleViewBackdrop`。
+  - **M3 工作台與彈窗全面去藍灰**：補齊 `#mod-inline-pane`、`#mod-squad-cmd-host`、`#mod-workbench-modal`、`#mod-vault-modal`、`#mod-console-modal`、`#mod-assist-popover` 及強化選中列／配裝試打鈕暖古銅曜石覆寫。
+  - **M4 2D 戰報結算卡重製**：`rpg/rpg-scene.js` 重製 `showBattleReportModal()` 為古典戰功捲軸（`.rpg-rep-*`、暖金／赤銅 DPS 條、3 顆 9-Slice 行動鈕、0 Emoji）。
+  - 補齊 `tests/unit/v300-audio-polish.test.mjs` 與擴充 `tests/unit/v300-rpg-theme.test.mjs`，實機 1280×800／1280×1080／390×844 多斷點驗收通過（`0 console.error`），重跑雙簽章與 `verify-all.mjs` 7/7 關（151/151，`CODE_VERSION: code-e26dacf58857`）。
+
+- **`ef8c1ad1a`（已推送 · Gemini）全 23 座安全區逐張實景目視體檢（152 位 NPC＋46 個收購站位）與 15 張地圖 20 處收購站位全面精修**：
   - 批次產出全 23 座安全區高清實景精靈圖（含 152 位原廠 NPC 精靈與 B1/B2 雙收購玩家精靈），逐張目視檢查確認 23/23 張之 NPC 皆自然呼應地景、無任何堵橋或踩物。
   - 抓出並修正 15 張地圖共 20 處收購站位穿幫或動線怪異：說話之島（移離黑市棚頂與兵器架）、奇岩（移離帳篷邊）、古魯丁（移出鬥技場沙地正中與木桶）、亞丁（移離小鐘樓屋角）、銀騎士（移離佈告欄背後）、歐瑞（移離左下松樹樹冠）、威頓（移離右下民宅屋頂）、象牙塔（移進中央白玉大廳）、燃柳（移離灌木與籬笆）、海賊島（移離南岸海水礁石至沙灘中庭）、希培利亞（移離水池水晶柱）、貝希摩斯（移離南石橋口與左下懸崖外緣）、肯特城（移回藍毯大道中央）、席琳神殿（移離左下階梯）、炎魔謁見所（移離炎魔之影翅膀遮蔽處與紅旗桿）；15 張修正圖皆重拍複查完畢，並同步更新 `v300-rpg-theme.test.mjs` 與雙簽章。
 
@@ -57,9 +65,6 @@
   - 補齊第二梯隊 16 張 HD UI PNG 至 `rpg/ui/`（總計 30 張 `l1_*_hd.png`），重製登入雙主牌匾＋2 欄特效鈕＋可逆式 `cleanUiEmojis` 與 `rpg-scene.js` `_hd.png?v=l1hd3`，補齊 `v3.0-Tier2-Login-HD` 單元測試。
 - `91950e720` 討伐殿堂第 4 王「長老」（原廠 #32）：雷電能量斷招、半血長老幻影。
 - `20eeab477` 討伐殿堂第 5 王「克特」（原廠 #111）：盾擊暈眩（新增玩家／同伴暈眩狀態，暈眩中只能喝藥水）、架勢反彈、半血審判落雷。
-- `d300e2c9d` 經典主題首頁外掛入口不再頂到標題；smoke 先標記原廠圖框預設已套用，讓 statlist/eqlist 照常受檢。
-- `2f3ff1126` prepush-guard 的版本雜湊納入 mod/、rpg/（原本跟 stamp-sw-version 算法不同，push 永遠被擋）。
-- `d507b8d0d` 共名檔清單補到 7 支（見 `docs/private-upstream-boundary.md`），verify-all 加錨點檢查。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
@@ -71,7 +76,7 @@
 
 ## 下一步候選（使用者尚未選）
 
-- 待使用者確認後推送本批次本地提交至遠端 `mod`。
+- 待使用者實機檢視 v3.0（M1–M4）滿意後，同意推送本次本地提交至遠端 `mod`。
 - SPR-02 下一批王（從原檔 Sprite.pak 解碼，流程照長老／克特）。
 - MOD-10 原創頭目擴充包（要先討論設計）。
 
