@@ -1,7 +1,7 @@
 ---
 name: lineage-classic-ui
 description: >-
-  設計、改造或驗收《放置天堂》登入頁、選角神龕、放置主畫面與 2D 討伐殿堂 HUD／彈窗之原廠《天堂 1／天堂：經典版（Lineage Classic）》視覺風格。當使用者要求「原版天堂味」「改像原廠介面」「調整底部 HUD、狀態列、快捷鍵或古典視窗」時必須啟用此技能。
+  設計、改造或驗收《放置天堂》登入頁、選角神龕、放置主畫面（含全城鎮安全區／野外戰場 HD-2D 大底圖、NPC 與收購站位對位、名牌排版與工作台／彈窗去藍灰）以及 2D 討伐殿堂 HUD／戰報／雙模式音景之原廠《天堂 1／天堂：經典版（Lineage Classic）》風格。當使用者要求「原版天堂味」「改像原廠介面」「調整城鎮／野外底圖、NPC 或收購站位與名牌」「清理現代藍灰」「調整底部 HUD、狀態列、快捷鍵或古典音景」時必須啟用此技能。
 ---
 
 # 原廠《天堂 1／天堂：經典版》UI 還原作業規範
@@ -56,4 +56,39 @@ description: >-
 - **狀態欄位先行查證**：連動戰鬥狀態（如 `engine.state.autoCombat`、`autoAttack`）前必先查證 `rpg/rpg-combat.js` 與 `rpg/rpg-scene.js` 真實鍵名。
 - **必測三斷點零切底**：實機瀏覽器截圖不可只看 `1280×800`，必須同時檢查 **`1280×800`（標準桌機）**、**`1280×1080`（高螢幕自動升檔，底座佔比須維持 ~22%–25% 且零底緣裁切、聊天第一行無橫樑遮字）**與 **`390×844`（手機收摺無重疊）**，並以 `read_file` 親眼確認每張截圖。
 - **寬型 9-Slice 去條紋**：寬版或非等比古銅按鈕／牌匾（如 `l1_btn_*_hd.png`）須使用 `border-image-slice: 16 fill; border-image-width: 5px; border-image-repeat: stretch;`，避免預設 `repeat` 導致中段拼貼豎紋。
-- **可逆式 DOM 與城鎮底圖覆寫**：對上游文字進行 Emoji 清理或置換核心城鎮 HD-2D 大底圖（`rpg/arenas/town_*_hd.jpg`）時，必須以 `data-*` 暫存原始文字／原始 `backgroundImage` 並搭配 `MutationObserver` 同步，關閉 `html.l1-theme` 時確保 100% 無損還原。
+### 4.1 城鎮 HD-2D 底圖 NPC 地標對位與 2D 防飛離名牌規範
+- **底圖與 NPC 站位連動＋離線網格先審**：替換或新增城鎮 HD-2D 大底圖（`rpg/arenas/town_*_hd.jpg`）時，必須同步對位該城 NPC 站位（不可沿用舊底圖預設座標）：
+  1. 先查證 `js/00-data.js` 該城真實 NPC 清單與用途，確認 `.town-npc` 以 `transform: translate(-50%, -100%)` 將 `left`/`top` 錨定於**腳底**。
+  2. 於 `scratch/` 產出含 10% 座標網格、`48×90` 人物佔位框與腳底圓點之模擬合圖，以 `read_file` 親眼確認每位 NPC 皆立於門廊、水井旁空地、攤棚前或廣場石板路面（**嚴禁**踩水井、屋頂、木柵欄或牆體），並規劃收購玩家（`.wandering-player`）安全避撞點。
+- **頂排高大精靈上緣留白紅線**：因 `.tn-label` 位於人物上方（`bottom: 100%`）且 `#town-npc-map` 為固定視框，最上排 NPC（尤其高大或舉仗精靈）腳底 `top` 宜維持 **`>= 32%`**（保留「精靈頭高＋名牌高」安全餘裕），並於 `1280×800` 實機截圖確認頂排與四邊名牌皆無邊框裁切。
+- **2D 限定防飛離名牌整隊與 CSS `!important` 避坑**：
+  - 上游 `_resolveTownLabelOverlap()` 僅靠單向累加 `marginBottom` 閃避重疊，在小視窗易使下排 NPC 名牌飛離本尊蓋住上排。於 `html.l1-theme` 啟用時，應掛勾 `window._resolveTownLabelOverlap` 改行有上限之 2D 排牌（精巧化 `.tn-label` 內距與字級，碰撞時**優先水平左右閃避 ±18~38px**，向上抬升封頂 **`<= 26px` 邏輯像素**，並夾緊地圖四邊界）。
+  - 精巧化主題 CSS 時，**嚴禁**對 `.tn-label` 的 `margin-bottom` 加上 `!important`，否則 JS 寫入行內 `style.marginBottom` 進行微幅避讓時會被強制覆蓋而失效。
+- **可逆式 `data-*` 還原與 `MutationObserver` 重入鎖**：對上游文字進行 Emoji 清理、置換城鎮大底圖（`data-l1-orig-bg`）、覆寫 NPC 座標（`data-l1-orig-left`／`top`／`z`）與名牌位移調整（`data-l1-label-adj`）時，所有 DOM 寫入皆須受 `MutationObserver` 重入鎖（如 `try/finally` 守衛旗標）保護避免無限觸發；關閉 `html.l1-theme` 時必須解除全域函式掛勾並 100% 無損還原原版狀態。
+
+## 5. 城鎮／野外 HD-2D 底圖、去透明點擊牆、全宿主去藍灰與雙模式音景規範
+
+### 5.1 安全區 NPC／收購站位「空間語意＋100% 全表合成體檢」流程
+- **空間語意檢核清單**（間距達標不等於合理）：排佈 NPC 與雙收購站位（`TOWN_HD_BUYER_SPOTS` / `TOWN_HD_BUYER_SPOTS_ALT`）時，必查不得位於橋口／門洞／階梯中央、水池／海水礁石、屋頂／帳篷頂、樹冠遮蔽處或巨型頭目翅膀背後。
+- **全表無死角合成預覽**：每次調整安全區底圖或收購座標，須批次將**全體同類地圖**疊上真實原廠 NPC 精靈與 B1／B2 收購玩家精靈產出合成圖，逐張以 `read_file` 目視體檢，並搭配單元測試守門全圖 2D 熱區與名牌盒零重疊。
+
+### 5.2 原廠角色 PNG 透明留白點擊牆與名牌飛高根治手法
+- `assets/classanim/*/unarmed_idle_0.png` 原圖含高達 40%–49% 左右透明留白與 20%–44% 上方透明留白，直接放進場景會形成巨型透明點擊牆劫持左右 NPC，並將名牌頂飛蓋住鄰居。
+- 標準解法（參考 `mod/mod-theme-lineage.js` `fitWanderingBuyerLayout()`）：
+  1. 維護靜態留白查表 `BUYER_SPRITE_METRICS`，避免執行期大量像素掃描；
+  2. 對 `.wandering-player` 外框及其 `<img>` 設 `pointer-events: none` 穿透透明區，另建緊貼實體輪廓之 `34~52 × 48~64px` 熱區 `.l1-buyer-hit` 承接點擊；
+  3. 依留白比例將 `.tn-body`/`.tn-shadow` 下壓貼地、`.tn-label` 降落至真實頭頂，並監聽晚載入圖片 `onload` 自動重排；
+  4. 全 23 座安全區採無條件套用雙收購安全點（而非僅 `< 10%` 才介入），停用主題時 100% 還原。
+
+### 5.3 野外 HD-2D 大底圖與工作台「全宿主去藍灰」防漏清單
+- **野外大底圖（`1600×900`）站立帶規範**：重繪野外戰場底圖（`rpg/arenas/field_*_hd.jpg`）須在畫面中央水平 `35%–70%` × 垂直 `42%–82%` 保留開闊平坦戰鬥站立帶（避開前景尖岩、柱子與雜亂高光），入庫前先產出站立帶疊合預覽圖以 `read_file` 審查，並透過可逆 `syncBattleViewBackdrop()`/`restoreBattleViewBackdrop()` 掛載。
+- **工作台／外掛去冷藍灰全宿主清單**：套用古典曜石古銅主題時，**嚴禁僅寫 `#mod-workbench-modal`**，必須成組涵蓋全部宿主容器：
+  - 獨立／附屬彈窗：`#mod-workbench-modal`、`.mod-wb-host`、`#mod-vault-modal`、`#mod-console-modal`、`#mod-assist-popover`；
+  - 內嵌容器與手機條：`#mod-inline-pane`（右欄內嵌）、`#mod-squad-cmd-host`（隊伍指揮）、`#m-battle-buffs`（手機版戰鬥增益條）；
+  - 實機截圖時必逐一切開「連衝強化」「配裝比較」等子頁，抓出 JS 內聯寫死之選中列 `#1e3a8a`／按鈕 `#1e40af`／亮紫漸層並補齊針對性覆寫。
+- **古典戰報卡零 Emoji**：2D 結算卡（如 `showBattleReportModal()` `.rpg-rep-*`）一律採暖金／赤銅 DPS 條與 9-Slice 古銅行動鈕，全程維持 **0 Emoji**。
+
+### 5.4 雙模式混合音景與防疊音規範
+- **混合音源零肥檔**：優先複用原版 `assets/sfx/`（502 支）與 `assets/bgm/`（40 首），輔以純 Web Audio 輕量合成音色並內建節流（參考 `mod/mod-audio-fx.js`），不新增肥大外部音檔。
+- **靜音優先與零破壞佈局**：維持首次進入預設靜音防突襲；放置端快捷雙鈕（`#mod-audio-quickbar`）置於左欄標題列，2D 獨立 `#rpg-btn-bgm` 置於右下 `.rpg-l1-ftabs`（`[F1][F2][F3]` 旁），**嚴禁**更動原廠 10 格暖羊皮系統列 `#rpg-top-tools` 格數。
+- **雙模式 BGM 嚴格互斥**：進入 2D 殿堂自動暫停放置端 BGM 並依王淡入專屬配樂，離場 `cleanup()` 停曲後於 `closeRpgScene()` 交還 `_bgmTick()`；停用 `AFK_TOGGLES.mod_audio_fx` 時須完整 `uninstall()` 卸除事件掛鉤與 DOM。

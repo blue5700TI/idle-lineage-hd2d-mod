@@ -6,13 +6,18 @@
 
 ## 目前狀態（2026-12-09 · Gemini）
 
-- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`ef8c1ad1a` 以前皆已 push 至遠端。
-- 本次「v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）」已本地 commit，尚未 push（待使用者實機確認並同意後推送）。
+- 分支 `private-mod`，遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）；`db6fea583`（含 v3.0 M1–M4）以前皆已 push 至遠端。
+- 本次將上一輪 `/learn` 沉澱之規則／技能更新（`GEMINI.md`、`lineage-classic-ui/SKILL.md`、`mod-real-e2e-verify/SKILL.md`）與 `HANDOFF.md` 推送狀態校正收進本地 commit，尚未 push（待使用者同意後推送）。
 - 單元測試基準：20 支檔案、151/151（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-e26dacf58857`）。
 
 ## 最近完成
 
-- **（本地已提交 · Gemini）v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）**：
+- **（本地已提交 · Gemini）沉澱 v3.0 實作與全表體檢經驗至規則與技能文件**：
+  - `GEMINI.md`：新增第 3.5 條「批次場景與 NPC／收購站位之空間語意與全表 100% 目視體檢紅線」，並將 `verify-all.mjs` 單元測試基準更新為 20 支 `151/151`。
+  - `.agents/skills/lineage-classic-ui/SKILL.md`：補齊 4.1 城鎮 NPC 地標對位與 2D 防飛離名牌規範，以及第 5 節（5.1 安全區全表體檢、5.2 透明點擊牆根治、5.3 野外底圖站立帶與工作台全宿主去藍灰、5.4 雙模式混合音景防疊音）。
+  - `.agents/skills/mod-real-e2e-verify/SKILL.md`：補齊雙模式音景與野外／工作台覆寫驗收步驟，並區分上游既有缺檔容錯與本次新增資源 404。
+
+- **`db6fea583`（已推送 · Gemini）v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）**：
   - **M1 雙模式音景**：新建 `mod/mod-audio-fx.js`（成對掛入 `index.html` 與 `scripts/afk-plugin-block.html`，註冊 `AFK_TOGGLES.mod_audio_fx`），混合複用原版 `assets/sfx/`（502 支）＋`assets/bgm/`（40 首）＋17 種 Web Audio 古典合成音色，非侵入式掛鉤強化成敗／爆裝／買賣／喝藥／稀有掉寶，左欄標題列植入 `#mod-audio-quickbar` 音效／音樂快捷雙鈕；`rpg/rpg-scene.js` 新增右下獨立 `#rpg-btn-bgm`、5 王專屬原廠 BGM（`BOSS_HALL_BGM_MAP`＋600ms 淡入淡出＋進出與放置端互斥）及 11 項 BOSS／小隊關鍵音效。
   - **M2 野外戰場升級**：`mod/mod-theme-lineage.js` 統一全 139 張野外 `#battle-view` 古銅畫框、暖暗角、黑鐵暗棗紅 `.mob-hp-bar`、方角 `.mob-badge-row`、`#status-icon-bar` 與手機 `#m-battle-buffs`，並新增 6 張 `1600×900` 高頻練功區 HD-2D 大底圖（`rpg/arenas/field_{talking_outskirts,gludin_dungeon1,giran_dungeon1,dragon_valley,fire_dragon,pride_lower}_hd.jpg?v=l1field1`）及可逆 `syncBattleViewBackdrop`/`restoreBattleViewBackdrop`。
   - **M3 工作台與彈窗全面去藍灰**：補齊 `#mod-inline-pane`、`#mod-squad-cmd-host`、`#mod-workbench-modal`、`#mod-vault-modal`、`#mod-console-modal`、`#mod-assist-popover` 及強化選中列／配裝試打鈕暖古銅曜石覆寫。
@@ -23,11 +28,11 @@
   - 批次產出全 23 座安全區高清實景精靈圖（含 152 位原廠 NPC 精靈與 B1/B2 雙收購玩家精靈），逐張目視檢查確認 23/23 張之 NPC 皆自然呼應地景、無任何堵橋或踩物。
   - 抓出並修正 15 張地圖共 20 處收購站位穿幫或動線怪異：說話之島（移離黑市棚頂與兵器架）、奇岩（移離帳篷邊）、古魯丁（移出鬥技場沙地正中與木桶）、亞丁（移離小鐘樓屋角）、銀騎士（移離佈告欄背後）、歐瑞（移離左下松樹樹冠）、威頓（移離右下民宅屋頂）、象牙塔（移進中央白玉大廳）、燃柳（移離灌木與籬笆）、海賊島（移離南岸海水礁石至沙灘中庭）、希培利亞（移離水池水晶柱）、貝希摩斯（移離南石橋口與左下懸崖外緣）、肯特城（移回藍毯大道中央）、席琳神殿（移離左下階梯）、炎魔謁見所（移離炎魔之影翅膀遮蔽處與紅旗桿）；15 張修正圖皆重拍複查完畢，並同步更新 `v300-rpg-theme.test.mjs` 與雙簽章。
 
-- **（本地已提交 · Gemini）海音城鎮橋口清空與「多文 試煉」河畔騎士演武台精修（`?v=l1town3`）**：
+- **`ef8c1ad1a`（已推送 · Gemini）海音城鎮橋口清空與「多文 試煉」河畔騎士演武台精修（`?v=l1town3`）**：
   - 依使用者回饋局部精修 `rpg/arenas/town_heine_hd.jpg`（`1600×900`）：徹底清空運河石拱橋北口原先的兵器架、木樁、圓紋與火盆還原成暢通石板大道，於拱橋東北側旁翼新增獨立白石護欄「河畔騎士試煉演武坪」（附劍盾兵器架、練功木樁與暖火盆），其餘 6 區地景 100% 原封不動保留。
   - 更新 `mod/mod-theme-lineage.js`：海音底圖版號升為 `?v=l1town3`、`多文` 移至演武坪平坦石磚 `[86.5, 63]`、`TOWN_HD_BUYER_SPOTS_ALT.town_heine` 同步移至清空後的中央廣場開闊處 `[55, 49]`（不堵橋口，與全體 NPC 與 B1 `[40, 60]` 最小間距 `>= 16.7%` 且 0 熱區／名牌重疊）；補齊 `v300-rpg-theme.test.mjs` 斷言並通過離線真實精靈合成對位圖審查、雙簽章與 `verify-all.mjs` 7/7 關。
 
-- **（本地已提交 · Gemini）收購玩家防遮擋全面根治（全 23 座安全區雙站位＋去透明點擊牆＋精靈貼地＋名牌降落頭頂）× 冒險地圖桌機頂欄強制對稱雙排**：
+- **`ef8c1ad1a`（已推送 · Gemini）收購玩家防遮擋全面根治（全 23 座安全區雙站位＋去透明點擊牆＋精靈貼地＋名牌降落頭頂）× 冒險地圖桌機頂欄強制對稱雙排**：
   - 根因修復：實測 `assets/classanim/*/unarmed_idle_0.png` 畫布含高達 `247×158`～`284×200` 透明留白（左右各 40%–49% 形成巨型透明點擊牆、上方 20%–44% 把紫框名牌頂飛蓋住鄰居 NPC），且舊邏輯僅在與 NPC 距 `< 10%` 才搬移，導致希培利亞原座標 `[56, 59]` 殘留夾殺左右兩位 NPC。
   - 於 `mod/mod-theme-lineage.js` 實作：
     - 全 23 座安全區雙收購安全點 `TOWN_HD_BUYER_SPOTS`／`TOWN_HD_BUYER_SPOTS_ALT`（支援金幣＋龍鑽雙收購同時在場）並改為無條件強制套用，46 個平地站位皆通過 23/23 全自動 2D 熱區＋名牌盒零重疊壓測與 4 張總覽圖目視檢查；
@@ -35,7 +40,7 @@
     - 桌機 `#map-view-panel > .panel-header` 以 `order` + `::after` 零高斷行鎖定對稱 2 排，且 `rebalanceTownLabels()` 補上窄視口頂框防切字微調；關閉主題 100% 無損還原。
   - 實機 `1280×800` 瀏覽器實測希培利亞、說話之島、奇岩、亞丁、海音、沉默洞穴、貝希摩斯、傲慢 1 樓與含活體收購玩家（`煞氣ㄟ歐洲人 [龍鑽收購]`）之象牙塔，實機點擊所有鄰近 NPC 與收購玩家均 100% 精準零劫持、`0 console.error`；同步擴充 `v300-rpg-theme.test.mjs` 並通過雙簽章與 `verify-all.mjs` 7/7 關。
 
-- **`de0c9f92d`（本地已提交 · Gemini）全遊戲 23/23 座安全區「功能地景呼應版」HD-2D 100% 大滿貫（152 位 NPC 精準對位）× 全放置主畫面三欄古典 UI 全面翻新**：
+- **`de0c9f92d`（已推送 · Gemini）全遊戲 23/23 座安全區「功能地景呼應版」HD-2D 100% 大滿貫（152 位 NPC 精準對位）× 全放置主畫面三欄古典 UI 全面翻新**：
   - **23 座安全區功能地景大底圖（全部 `1600×900`，版號 `?v=l1town2`，每座均經離線真實原廠精靈合成對位圖人工審查）**：
     - **6 大核心城鎮（58 位 NPC）**：說話之島（`town_talking_hd.jpg`，12）、奇岩城鎮（`town_giran_hd.jpg`，11）、古魯丁村莊（`town_gludin_hd.jpg`，5）、亞丁城鎮（`town_aden_hd.jpg`，7）、銀騎士村莊（`town_silver_knight_hd.jpg`，8）、妖精森林村莊（`town_elf_hd.jpg`，15）。
     - **5 座主大陸村莊（34 位 NPC）**：海音城鎮（`town_heine_hd.jpg`，7）、歐瑞村莊（`town_oren_hd.jpg`，6）、威頓村莊（`town_witon_hd.jpg`，10）、象牙塔（`town_ivory_tower_hd.jpg`，9，支援全形檔名 `象牙塔（1~3樓）.jpg`）、燃柳村莊（`town_gludio_hd.jpg`，2）。
@@ -61,10 +66,8 @@
 - **`590f2c4fb`（Gemini）冒險地圖古典暗黑融合 × 6 大核心城鎮 HD-2D 暗黑寫實大底圖重繪**：
   - 嚴格 1:1 鎖定原圖構圖產出 6 張 `1600×900` HD-2D 城鎮大底圖（`rpg/arenas/town_{talking,giran,gludin,aden,silver_knight,elf}_hd.jpg`），於 `mod/mod-theme-lineage.js` 實作古銅銘牌、石板標題列與可逆 `syncTownMapBackdrop`（停用主題 100% 還原），並補齊 `v3.0-Town-HD-Backdrop` 單元測試。
 
-- **`590f2c4fb`（Gemini）方案 B：登入首頁高清重製 × 全站 30 張 HD UI 資產收官 × 無損清理殘留 Emoji**：
+- **`590f2c4fb`（已推送 · Gemini）方案 B：登入首頁高清重製 × 全站 30 張 HD UI 資產收官 × 無損清理殘留 Emoji**：
   - 補齊第二梯隊 16 張 HD UI PNG 至 `rpg/ui/`（總計 30 張 `l1_*_hd.png`），重製登入雙主牌匾＋2 欄特效鈕＋可逆式 `cleanUiEmojis` 與 `rpg-scene.js` `_hd.png?v=l1hd3`，補齊 `v3.0-Tier2-Login-HD` 單元測試。
-- `91950e720` 討伐殿堂第 4 王「長老」（原廠 #32）：雷電能量斷招、半血長老幻影。
-- `20eeab477` 討伐殿堂第 5 王「克特」（原廠 #111）：盾擊暈眩（新增玩家／同伴暈眩狀態，暈眩中只能喝藥水）、架勢反彈、半血審判落雷。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
@@ -76,9 +79,11 @@
 
 ## 下一步候選（使用者尚未選）
 
-- 待使用者實機檢視 v3.0（M1–M4）滿意後，同意推送本次本地提交至遠端 `mod`。
-- SPR-02 下一批王（從原檔 Sprite.pak 解碼，流程照長老／克特）。
-- MOD-10 原創頭目擴充包（要先討論設計）。
+- （視需要）v3.0 發版收尾：跑 `health-audit` 三視角健檢、補寫 `PROJECT_STATUS.md` v3.0 封版紀錄，並將本筆規則／技能更新推送至遠端 `mod`。
+- SPR-02 下一批王（從原檔 Sprite.pak 解碼，如冰之女王／巴列斯／巨蟻女皇／不死鳥，流程照長老／克特；可順手補第 4 王「長老」專屬實景底圖）。
+- 2D 帶隊打王操作與戰術深化（小隊緊急閃紅圈指令、各職業 1–0 專屬主動技強化、殿堂挑戰紀錄）。
+- 放置端野外戰場 HD-2D 分區主題擴圖（覆蓋古魯丁／奇岩深層地監、象牙塔、龍谷地監、傲慢中高層等高頻練功區）。
+- MOD-10 原創高階練功區與原創頭目擴充包（軌道 B 自製精靈，要先討論設計）。
 
 ## 注意
 
