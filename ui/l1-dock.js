@@ -89,6 +89,81 @@
     return g.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /**
+   * 精簡顯示破千萬／破億金幣（台灣在地「萬／億」單位），未滿千萬維持完整千分位。
+   */
+  function formatCompactGold(n) {
+    var g = Math.max(0, safeFloor(n, 0));
+    if (g < 10000000) return formatGold(g);
+    if (g >= 100000000) {
+      var yi = (g / 100000000).toFixed(1).replace(/\.0$/, '');
+      var parts = yi.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.join('.') + '億';
+    }
+    return formatGold(Math.floor(g / 10000)) + '萬';
+  }
+
+  /**
+   * 依桌機主舞台可用寬高計算 800×450 野外舞台之等比放大倍率（鎖定 [1.0, 2.0]）。
+   */
+  function computeBattleStageZoom(stageW, stageH) {
+    var w = Number(stageW);
+    var h = Number(stageH);
+    if (!(w > 0 && h > 0)) return 1;
+    var z = Math.min(w / 800, h / 450);
+    if (!Number.isFinite(z)) return 1;
+    z = Math.max(1.0, Math.min(2.0, z));
+    return Math.round(z * 1000) / 1000;
+  }
+
+  /**
+   * 合併放置端 F1 快捷列與已學會手動技能：
+   * - 含「傳送」之手動技能原地升級替換 base 的 teleport 槽位，避免出現兩顆瞬移
+   * - 其餘手動技能從第 1 格後補位，保留第 8 格立即存檔（saveNow）不被擠掉
+   */
+  function mergeIdleHotbarSlots(base, manual) {
+    var list = Array.isArray(base) ? base : [];
+    var out = list.map(function (b) { return Object.assign({}, b); });
+    if (!Array.isArray(manual) || !manual.length || !out.length) return out;
+
+    var tpIdx = -1;
+    var saveIdx = -1;
+    for (var i = 0; i < out.length; i++) {
+      if (out[i] && out[i].action === 'teleport' && tpIdx < 0) tpIdx = i;
+      if (out[i] && out[i].action === 'saveNow') saveIdx = i;
+    }
+
+    var otherManual = [];
+    var tpReplaced = false;
+    for (var m = 0; m < manual.length; m++) {
+      var sk = manual[m];
+      if (!sk) continue;
+      var txt = String(sk.label || '') + String(sk.tip || '');
+      if (txt.indexOf('傳送') >= 0 && tpIdx >= 0 && !tpReplaced) {
+        out[tpIdx] = Object.assign({}, sk, { key: String(tpIdx + 1) });
+        tpReplaced = true;
+      } else {
+        otherManual.push(sk);
+      }
+    }
+
+    var cursor = 1;
+    for (var o = 0; o < otherManual.length; o++) {
+      while (cursor < out.length && (cursor === saveIdx || (tpReplaced && cursor === tpIdx))) {
+        cursor++;
+      }
+      if (cursor >= out.length) break;
+      out[cursor] = Object.assign({}, otherManual[o], { key: String(cursor + 1) });
+      cursor++;
+    }
+
+    for (var k = 0; k < out.length; k++) {
+      out[k].key = String(k + 1);
+    }
+    return out;
+  }
+
   function escHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -148,7 +223,8 @@
       mr: mr,
       pots: potCount,
       gold: gold,
-      goldText: formatGold(gold),
+      goldText: formatCompactGold(gold),
+      goldFullText: formatGold(gold),
       roleText: (p && p.name ? String(p.name) : '冒險者'),
       mapName: mapName || curMap,
       zone: isSafe ? 'safe' : 'combat',
@@ -233,8 +309,51 @@
     if (log.parentNode !== vp) vp.appendChild(log);
   }
 
+  function restoreStatusBarToBattle() {
+    var bar = document.getElementById('status-icon-bar');
+    var bv = document.getElementById('battle-view');
+    if (bar && bv && bar.parentNode !== bv) {
+      try {
+        bv.insertBefore(bar, bv.firstChild);
+      } catch (e) {}
+    }
+  }
+
+  function attachStatusBarToStage() {
+    var bar = document.getElementById('status-icon-bar');
+    var cc = document.getElementById('col-center');
+    if (bar && cc && bar.parentNode !== cc) {
+      try {
+        cc.appendChild(bar);
+      } catch (e) {}
+    }
+  }
+
+  function syncBattleStageZoom() {
+    var rootStyle = document.documentElement && document.documentElement.style;
+    if (!rootStyle) return;
+    if (!window.L1_WIN_MGR || !window.L1_WIN_MGR.isDesktopActive()) {
+      rootStyle.removeProperty('--v4-battle-zoom');
+      return;
+    }
+    var panel = document.getElementById('map-view-panel');
+    var availW = window.innerWidth || 1280;
+    var availH = Math.max(450, (window.innerHeight || 800) - 186 - 46);
+    if (panel) {
+      var rect = panel.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        availW = rect.width;
+        availH = Math.max(450, rect.height - 46);
+      }
+    }
+    var zoomVal = computeBattleStageZoom(availW, availH);
+    rootStyle.setProperty('--v4-battle-zoom', String(zoomVal));
+  }
+
   function restoreChatToLegacy() {
     detachRpgLogFromDock();
+    restoreStatusBarToBattle();
+    syncBattleStageZoom();
     if (!chatAttached) return;
     var ids = Object.keys(chatOrig);
     for (var i = 0; i < ids.length; i++) {
@@ -479,11 +598,7 @@
     if (page !== 1) return base;
     var manual = getLearnedManualSkillSlots();
     if (!manual.length) return base;
-    var merged = manual.slice();
-    for (var i = 0; i < base.length && merged.length < 8; i++) {
-      merged.push(Object.assign({}, base[i], { key: String(merged.length + 1) }));
-    }
-    return merged;
+    return mergeIdleHotbarSlots(base, manual);
   }
 
   function renderQuickHotbar(force) {
@@ -584,6 +699,13 @@
     return 0;
   }
 
+  function syncGoldDisplay(compactTxt, fullTxt) {
+    setTextIfChanged('l1-dock-gold', compactTxt);
+    var goldEl = document.getElementById('l1-dock-gold');
+    var cell = goldEl && goldEl.closest ? goldEl.closest('.l1-stat-cell') : null;
+    if (cell) cell.setAttribute('data-tip', '持有金幣：' + fullTxt);
+  }
+
   function applyRpgSnapToDock(rs) {
     if (!rs) return;
     var hp = Math.max(0, safeFloor(rs.hp, 0));
@@ -606,7 +728,7 @@
     setTextIfChanged('l1-dock-ac', String(ac));
     setTextIfChanged('l1-dock-pots', String(pots));
     setTextIfChanged('l1-dock-mr', String(kills));
-    setTextIfChanged('l1-dock-gold', formatGold(gold));
+    syncGoldDisplay(formatCompactGold(gold), formatGold(gold));
     setTextIfChanged('l1-dock-role', rs.roleText || '冒險者');
     setTextIfChanged('l1-txt-hp', 'HP: ' + hp + ' / ' + mhp);
     setTextIfChanged('l1-txt-mp', 'MP: ' + mp + ' / ' + mmp);
@@ -693,7 +815,7 @@
     setTextIfChanged('l1-dock-ac', String(snap.ac));
     setTextIfChanged('l1-dock-pots', String(snap.pots));
     setTextIfChanged('l1-dock-mr', String(snap.mr));
-    setTextIfChanged('l1-dock-gold', snap.goldText);
+    syncGoldDisplay(snap.goldText, snap.goldFullText);
     setTextIfChanged('l1-dock-role', snap.roleText);
     setTextIfChanged('l1-txt-hp', snap.hpText);
     setTextIfChanged('l1-txt-mp', snap.mpText);
@@ -948,6 +1070,8 @@
     if (active) {
       buildDockDom();
       attachChatToDock();
+      attachStatusBarToStage();
+      syncBattleStageZoom();
       if (dockMode === 'rpg') attachRpgLogToDock();
       syncHudValues();
       syncSysButtonsActive();
@@ -987,6 +1111,10 @@
   return {
     SYS_BUTTONS: SYS_BUTTONS,
     QUICK_PAGES: QUICK_PAGES,
+    formatGold: formatGold,
+    formatCompactGold: formatCompactGold,
+    computeBattleStageZoom: computeBattleStageZoom,
+    mergeIdleHotbarSlots: mergeIdleHotbarSlots,
     formatDockSnapshot: formatDockSnapshot,
     setMode: setMode,
     getMode: function () { return dockMode; },
@@ -994,5 +1122,6 @@
     switchChatTab: switchDockChatTab,
     renderQuickHotbar: renderQuickHotbar,
     syncNow: syncHudValues,
+    syncBattleStageZoom: syncBattleStageZoom,
   };
 });

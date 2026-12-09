@@ -8,7 +8,7 @@
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤。
 - 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）**、**M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）** 與 **M2（2D 討伐殿堂無縫融入主舞台＋統一音景引擎＋10 磚領域視窗系統化重組）**，均尚未 push（待使用者實機體驗確認並同意後推送）。
-- 單元測試基準：23 支檔案、160/160（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-79437f7e6ff6`）。
+- 單元測試基準：23 支檔案、161/161（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-998924bdd443`）。
 
 ## 最近完成
 
@@ -17,7 +17,12 @@
   - **10 磚領域視窗系統化重組（`ui/l1-window-manager.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`）**：對齊 `l1_menu_icons_hd.png`（5×2）為 `stats / equip / bag / skill / community / journal / codex / assistant / settings / system` 10 大領域視窗，淘汰雜湊 `workbench` 視窗並將配裝模擬／鍛造清倉／效率統計／智慧掛機／魔改沙盒／隊伍戰術內嵌各領域子分頁（保留 `WORKBENCH_ALIAS` 向後相容路由）；搶救 `#afk-isearch` 入袋窗（手機端自動無損還原）、支援角色狀態行內改名、`#m-afk-navrow` 隱藏與補齊 `MOD_PRIVATE_HUB`／`#m-afk-nav-*` 真實 ID。
   - **共用雙龍 HUD 與圖示化 F1–F3 快捷盤（`ui/l1-dock.js`、`styles/client-shell.css`）**：桌面放置端 F1–F3 2×4 全面圖示化（含動態手動技能）、新增「討伐」對話分頁與 `L1_DOCK.setMode('idle' | 'rpg', adapter)` 接管；修正 `#town-view` 頂部 38px 留白避免地圖條遮擋 NPC 名牌。
   - **2D 討伐殿堂無縫嵌入（`rpg/rpg-scene.js`、`styles/client-shell.css`）**：桌機完整客戶端模式掛入 `#l1-rpg-stage`（`.is-embedded`），顯示 `#rpg-embedded-topbar`（0 Emoji）並與共用雙龍底座／右上 `#l1-shared-buff-dock` 同步，且將嵌入選王／戰報／離開彈窗約束於 `bottom: 38px` 舞台安全區內避開底座龍頭遮擋（保留登入頁與手機回退）。
-  - 新增 `tests/unit/v400-m2-unified.test.mjs`，完成雙簽章與 `verify-all.mjs` 7/7 關（`160/160`、`FORBIDDEN_HITS=0`），並完成 `1280×800`、`1280×1080`、`390×844` 真實存檔實機瀏覽器雙輪驗收（`0 console.error`、新資源 `0` 筆 404；另 3 筆原版上游舊圖 404 非本次引入）。
+  - **野外戰場比例與底座五項治本精修（`styles/client-shell.css`、`ui/l1-dock.js`）**：
+    - `#map-view-panel` 承接頂部 38px 地圖條留白；`#battle-view.area-fit` 鎖定 `800×450` 與 `#mob-list` `242px` 原版幾何並依舞台空間自動計算 `--v4-battle-zoom`（`[1.0, 2.0]`）等比放大，人怪距離與特效比例恢復精準（武器 `screen`／影子 `multiply` 零黑框）；
+    - `#status-icon-bar` 桌機期掛進 `#col-center` 脫離放大並恢復原版 `row-reverse wrap` 右上橫排換列（手機版無損歸位 `#battle-view`）；
+    - 右下 `#l1-right-frame` 鎖定 `grid-template-rows: 152px 38px`，確保 10 格系統金磚（`32px`）完整露出不被擠出底緣，並修正 F1 `傳送術` 原地替換 `teleport` 保留第 8 格 `立即存檔`；
+    - 左下 `#l1-status-card` 加強 `minmax(0, 1fr)`／`overflow: hidden` 防撐爆與 `formatCompactGold` 破億／破千萬單位精簡（懸停完整顯示千分位），保住「音效」「音樂」雙鈕完整不裁切；底座寬版石板材質＋古銅邊線收口。
+  - 新增 `tests/unit/v400-m2-unified.test.mjs`，完成雙簽章與 `verify-all.mjs` 7/7 關（`161/161`、`FORBIDDEN_HITS=0`），並完成城鎮／殿堂與 `說話之島港口` 野外戰鬥多斷點（`1280×800`、`1280×1080`、`390×844`）實機瀏覽器驗收（`0 console.error`、新資源 `0` 筆 404；另上游既有舊圖如 `assets/npc/*/idle_s_0.png`、`assets/anim/*/spawn_0.png` 缺檔 404 非本次引入）。
 
 - **（`v4-unified` 本地已提交 · Gemini）v4.0 M1 全螢幕經典 PC《天堂》客戶端原生殼 × 共用底部雙龍 HUD × 可拖曳多視窗系統**：
   - 新增原生樣式設計系統 `styles/tokens.css`、`styles/client-shell.css`、`styles/windows.css`（無現代冷藍灰，採用 `Cubic_11.woff2`、HD 雙龍角血魔橫樑、9-Slice 古銀石板框與 10 格暖羊皮金磚系統鈕）。

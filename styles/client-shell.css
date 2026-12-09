@@ -223,14 +223,17 @@
     height: 100%;
     min-height: 0;
     margin: 0;
-    padding: 0;
+    padding: 38px 0 0 0 !important;
+    box-sizing: border-box;
     border: 0 !important;
     border-image: none !important;
     border-radius: 0;
-    background: transparent !important;
+    background: radial-gradient(ellipse at 50% 50%, #171412 0%, #090808 74%, #040304 100%) !important;
     box-shadow: none !important;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
   }
 
@@ -332,7 +335,7 @@
     border-color: #f8dfa3 !important;
   }
 
-  /* ── 滿版城鎮安全區（頂部留 38px 避開浮動地圖條，16:9 精準撐滿保 NPC 零走位） ── */
+  /* ── 滿版城鎮安全區（頂部留白已由 #map-view-panel 承接，16:9 精準撐滿保 NPC 零走位） ── */
   html.l1-v4-client #town-view:not(.hidden),
   html.l1-theme.l1-v4-client #town-view:not(.hidden) {
     position: relative;
@@ -340,13 +343,13 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-    padding: 38px 0 0 0 !important;
+    padding: 0 !important;
     margin: 0;
     gap: 0 !important;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(ellipse at 50% 50%, #171412 0%, #090808 74%, #040304 100%) !important;
+    background: transparent !important;
     overflow: hidden;
   }
 
@@ -365,62 +368,98 @@
     box-shadow: 0 0 64px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
   }
 
-  /* ── 滿版野外放置戰場 ── */
-  html.l1-v4-client #battle-view:not(.hidden),
-  html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden) {
+  /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
+  html.l1-v4-client #battle-view:not(.hidden):not(.area-fit),
+  html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden):not(.area-fit) {
     position: relative;
-    flex: 1 1 auto;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    padding: 46px 24px 48px 24px;
+    flex: 0 0 auto !important;
+    aspect-ratio: 16 / 9;
+    width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0 auto !important;
+    padding: 0 !important;
     border: 0 !important;
     border-image: none !important;
     border-radius: 0;
-    background-size: cover;
-    background-position: center 46%;
-    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.52) !important;
+    background-size: cover !important;
+    background-position: center center !important;
+    box-shadow: 0 0 64px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
+    overflow: hidden;
   }
 
-  html.l1-v4-client #battle-view.area-fit:not(.hidden) {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
+  html.l1-v4-client #battle-view.area-fit:not(.hidden),
+  html.l1-theme.l1-v4-client #battle-view.area-fit.has-bg:not(.hidden) {
+    position: relative;
+    flex: 0 0 auto !important;
+    width: 800px !important;
+    height: 450px !important;
+    aspect-ratio: 16 / 9;
+    max-width: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-image: none !important;
+    border-radius: 0;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    background-size: cover !important;
+    background-position: center center !important;
+    box-shadow: 0 0 64px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
+    overflow: hidden !important;
+    zoom: var(--v4-battle-zoom, 1);
   }
 
-  html.l1-v4-client #battle-view.area-fit #mob-list {
-    width: min(1160px, 94%);
-    height: clamp(248px, 38vh, 330px);
-    margin: 0 auto;
+  html.l1-v4-client #battle-view.area-fit #mob-list,
+  html.l1-v4-client #battle-view.area-fit #mob-list:has(.mob-back),
+  html.l1-v4-client #battle-view.area-fit #mob-list:has(.boss-slot) {
+    width: 100% !important;
+    height: 242px !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    box-sizing: border-box;
   }
 
-  /* 雙模式共用右上直排古典 Buff 狀態列（放置 #status-icon-bar 與 2D #l1-shared-buff-dock 共用位置） */
+  /* 雙模式共用右上古典 Buff 狀態列（恢復原版由右至左橫排換列，脫離 battle-view zoom） */
+  html.l1-v4-client #col-center #status-icon-bar:not(:empty),
   html.l1-v4-client #battle-view #status-icon-bar:not(:empty),
+  html.l1-theme.l1-v4-client #col-center #status-icon-bar:not(:empty),
   html.l1-theme.l1-v4-client #battle-view #status-icon-bar:not(:empty),
   html.l1-v4-client #l1-shared-buff-dock:not(:empty) {
     position: fixed;
-    top: 52px;
+    top: 48px;
     right: 12px;
     left: auto;
     bottom: auto;
     z-index: 18;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 5px;
-    max-height: calc(100vh - var(--v4-dock-stage-clear) - 70px);
+    flex-flow: row-reverse wrap;
+    align-content: flex-start;
+    gap: 4px;
+    max-width: 318px;
+    max-height: 120px;
     overflow-y: auto;
-    padding: 5px !important;
-    background: rgba(12, 11, 10, 0.72) !important;
+    padding: 4px 5px !important;
+    background: rgba(12, 11, 10, 0.74) !important;
     border: 1px solid rgba(198, 154, 92, 0.55) !important;
     border-radius: 2px !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  html.l1-v4-client #status-icon-bar .status-icon {
+    width: 26px !important;
+    height: 26px !important;
+    flex: 0 0 26px !important;
   }
 
   html.l1-v4-client:not(.l1-mode-rpg) #l1-shared-buff-dock {
     display: none;
   }
 
+  html.l1-v4-client #col-center:has(#battle-view.hidden) #status-icon-bar,
+  html.l1-v4-client.l1-mode-rpg #status-icon-bar,
   html.l1-v4-client.l1-mode-rpg #battle-view #status-icon-bar {
     display: none !important;
   }
@@ -436,10 +475,10 @@
     height: var(--v4-dock-h);
     z-index: 24;
     background:
-      linear-gradient(180deg, rgba(16, 14, 13, 0.96) 0%, #0b0a0a 100%),
+      linear-gradient(180deg, rgba(24, 20, 17, 0.72) 0%, rgba(12, 11, 10, 0.86) 100%),
       url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat;
-    border-top: 2px solid #5c4627;
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(232, 206, 154, 0.22);
+    border-top: 2px solid #7d5f32;
+    box-shadow: inset 0 1px 0 rgba(240, 212, 152, 0.28), inset 0 3px 0 #1b140c, 0 -6px 24px rgba(0, 0, 0, 0.92);
     pointer-events: auto;
   }
 
@@ -508,9 +547,10 @@
     background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b1d;
     border: 5px solid #8a6a38;
     border-image: url("../rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;
-    box-shadow: inset 0 0 0 1px #080706, 0 -4px 16px rgba(0, 0, 0, 0.92);
+    box-shadow: inset 0 0 0 1px #080706, -1px 0 0 #3f311b, 0 -4px 16px rgba(0, 0, 0, 0.92);
     color: #ece7dc;
     box-sizing: border-box;
+    overflow: hidden;
   }
 
   html.l1-v4-client .l1-lev-row {
@@ -549,7 +589,7 @@
 
   html.l1-v4-client .l1-stat-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 4px 5px;
   }
 
@@ -560,6 +600,8 @@
     height: 28px;
     padding-left: 25px;
     box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
   }
 
   html.l1-v4-client .l1-med {
@@ -686,10 +728,13 @@
     align-items: center;
     gap: 4px;
     height: 22px;
+    min-width: 0;
+    overflow: hidden;
   }
 
   html.l1-v4-client .l1-day-bar {
     flex: 1;
+    min-width: 42px;
     height: 20px;
     background: url("../rpg/ui/l1_day_night_hd.png?v=l1hd2") left center / 100% 100% no-repeat;
     image-rendering: auto;
@@ -697,7 +742,7 @@
 
   html.l1-v4-client .l1-mini-aud-btn {
     height: 20px;
-    padding: 0 6px;
+    padding: 0 5px;
     font-family: var(--v4-font-pixel);
     font-size: 10.5px;
     color: #9d927e;
@@ -707,6 +752,7 @@
     cursor: pointer;
     line-height: 18px;
     text-shadow: 0 1px 1px #000;
+    white-space: nowrap;
     flex-shrink: 0;
   }
 
@@ -1124,26 +1170,28 @@
 
   html.l1-v4-client #l1-right-frame {
     height: var(--v4-dock-h);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2px;
+    display: grid;
+    grid-template-rows: 152px 38px;
+    gap: 0;
     padding: 0;
     background: #120f0c;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.92);
+    box-shadow: 1px 0 0 #3f311b, 0 -4px 16px rgba(0, 0, 0, 0.92);
     box-sizing: border-box;
+    overflow: hidden;
   }
 
   html.l1-v4-client #l1-hotbar {
     pointer-events: auto;
-    flex: 1;
+    height: 152px;
+    min-height: 0;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     grid-template-rows: repeat(2, 1fr);
-    gap: 3px;
+    gap: 2px;
     background: url("../rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2") center / 100% 100% no-repeat #0b0908;
-    padding: 8px 8px 9px 8px;
+    padding: 5px 7px;
     box-sizing: border-box;
+    overflow: hidden;
     image-rendering: auto;
   }
 
@@ -1199,12 +1247,22 @@
     pointer-events: none;
   }
 
-  html.l1-v4-client .l1-quick-ico-box,
+  html.l1-v4-client .l1-quick-ico-box {
+    position: relative;
+    z-index: 2;
+    width: 30px !important;
+    height: 30px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
   html.l1-v4-client #l1-hotbar .rpg-slot-icon-box {
     position: relative;
     z-index: 2;
-    width: 38px !important;
-    height: 38px !important;
+    width: 36px !important;
+    height: 36px !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1225,6 +1283,10 @@
     margin-top: 1px;
     font-size: 10px;
     line-height: 11px;
+    max-height: 12px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: #efe2c4;
     text-shadow: 1px 1px 0 #000, 0 0 2px #000;
     white-space: nowrap;
@@ -1259,22 +1321,25 @@
     text-shadow: 1px 1px 0 #000;
   }
 
-  /* 10 格暖羊皮金磚系統按鈕（l1_menu_icons_hd.png 5×2 雪碧圖精準對格） */
+  /* 10 格暖羊皮金磚系統按鈕（l1_menu_icons_hd.png 5×2 雪碧圖精準對格，鎖定 38px 高度永不裁切） */
   html.l1-v4-client #l1-sys-tools {
     pointer-events: auto;
+    height: 38px;
     flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(10, 1fr);
+    align-items: center;
     gap: 1px;
-    padding: 2px 3px 3px 3px;
+    padding: 2px 3px;
     background: #100d0a;
     border-top: 1px solid #6b522c;
+    box-sizing: border-box;
   }
 
   html.l1-v4-client #l1-sys-tools button.l1-sys-btn {
     position: relative;
     padding: 0;
-    height: 34px;
+    height: 32px;
     min-width: 0;
     border: 0;
     border-radius: 0;
@@ -1362,6 +1427,13 @@
       max-width: 100%;
       height: auto;
       aspect-ratio: 768 / 88;
+    }
+  }
+
+  @media (min-width: 1360px) {
+    html.l1-v4-client #l1-shared-dock {
+      width: 1320px;
+      grid-template-columns: 244px 768px 308px;
     }
   }
 }

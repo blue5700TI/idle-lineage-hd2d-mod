@@ -231,3 +231,27 @@ test('v4.0 M2: 嵌入式 2D 殿堂彈窗採舞台內安全區定位（避開 38p
   assert.equal(block.includes('position: fixed !important;'), false, '不可退回被底部雙龍座蓋住的 position: fixed !important;');
   assert.ok(block.includes('bottom: 38px !important;'), '嵌入選王彈窗須保留 bottom: 38px !important; 避開探出的雙龍頭與 F1-F3 頁籤');
 });
+
+test('v4.0 M2: 野外 16:9 等比縮放舞台、右上橫排 Buff、右下金磚物理鎖高與大額金幣精簡守門', () => {
+  assert.equal(Dock.formatCompactGold(30366405775), '303.7億');
+  assert.equal(Dock.formatCompactGold(932436), '932,436');
+  assert.equal(Dock.formatCompactGold(12500000), '1,250萬');
+  assert.equal(Dock.computeBattleStageZoom(1280, 568), 1.262);
+  assert.equal(Dock.computeBattleStageZoom(1440, 768), 1.707);
+
+  const merged = Dock.mergeIdleHotbarSlots(Dock.QUICK_PAGES[1], [
+    { label: '傳送術', tip: '傳送術', action: 'manual:sk_teleport', icon: 'assets/icons/skills/瞬間移動.png' },
+    { label: '大地屏障', tip: '大地屏障', action: 'manual:sk_earth_skin', icon: 'assets/icons/skills/大地屏障.png' },
+  ]);
+  assert.equal(merged.length, 8);
+  assert.equal(merged.filter((s) => String(s.label).includes('傳送') || s.action === 'teleport').length, 1, '傳送術應原地取代瞬間移動，不可重複出現兩顆瞬移');
+  assert.equal(merged[2].action, 'manual:sk_teleport');
+  assert.equal(merged[7].action, 'saveNow', '第 8 格立即存檔不可被手動技能擠掉');
+
+  const shellCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
+  assert.ok(shellCss.includes('width: 800px !important;') && shellCss.includes('height: 450px !important;'));
+  assert.ok(shellCss.includes('zoom: var(--v4-battle-zoom, 1);'));
+  assert.ok(shellCss.includes('grid-template-rows: 152px 38px;'));
+  assert.ok(shellCss.includes('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);'));
+  assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'));
+});
