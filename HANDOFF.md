@@ -7,10 +7,17 @@
 ## 目前狀態（2026-12-09 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤。
-- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）** 與 **M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）**，均尚未 push（待使用者實機體驗確認並同意後推送）。
-- 單元測試基準：22 支檔案、156/156（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-f4c2ef52842f`）。
+- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）**、**M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）** 與 **M2（2D 討伐殿堂無縫融入主舞台＋統一音景引擎＋10 磚領域視窗系統化重組）**，均尚未 push（待使用者實機體驗確認並同意後推送）。
+- 單元測試基準：23 支檔案、160/160（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-79437f7e6ff6`）。
 
 ## 最近完成
+
+- **（`v4-unified` 本地已提交 · Gemini）v4.0 M2 2D 討伐殿堂無縫融入主舞台 × 統一音景引擎 × 10 磚領域視窗系統化重組**：
+  - **統一音景與模式編排**：新增 `audio/audio-engine.js`（`L1_AUDIO`）整合 `js/17-audio.js`、`mod/mod-audio-fx.js`（保持 `v300-audio-polish` 相容）與 2D 殿堂 5 王 BGM，具嚴格 `rpgBgmLocked` 防疊音與 JSON `fb5_sfx`/`fb5_bgm` 預設靜音管理；新增 `core/mode-controller.js`（`L1_MODE_CTRL`）原生編排 `IDLE ↔ RPG` 切換、寫入鎖與離線游標推進。
+  - **10 磚領域視窗系統化重組（`ui/l1-window-manager.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`）**：對齊 `l1_menu_icons_hd.png`（5×2）為 `stats / equip / bag / skill / community / journal / codex / assistant / settings / system` 10 大領域視窗，淘汰雜湊 `workbench` 視窗並將配裝模擬／鍛造清倉／效率統計／智慧掛機／魔改沙盒／隊伍戰術內嵌各領域子分頁（保留 `WORKBENCH_ALIAS` 向後相容路由）；搶救 `#afk-isearch` 入袋窗（手機端自動無損還原）、支援角色狀態行內改名、`#m-afk-navrow` 隱藏與補齊 `MOD_PRIVATE_HUB`／`#m-afk-nav-*` 真實 ID。
+  - **共用雙龍 HUD 與圖示化 F1–F3 快捷盤（`ui/l1-dock.js`、`styles/client-shell.css`）**：桌面放置端 F1–F3 2×4 全面圖示化（含動態手動技能）、新增「討伐」對話分頁與 `L1_DOCK.setMode('idle' | 'rpg', adapter)` 接管；修正 `#town-view` 頂部 38px 留白避免地圖條遮擋 NPC 名牌。
+  - **2D 討伐殿堂無縫嵌入（`rpg/rpg-scene.js`、`styles/client-shell.css`）**：桌機完整客戶端模式掛入 `#l1-rpg-stage`（`.is-embedded`），顯示 `#rpg-embedded-topbar`（0 Emoji）並與共用雙龍底座／右上 `#l1-shared-buff-dock` 同步，且將嵌入選王／戰報／離開彈窗約束於 `bottom: 38px` 舞台安全區內避開底座龍頭遮擋（保留登入頁與手機回退）。
+  - 新增 `tests/unit/v400-m2-unified.test.mjs`，完成雙簽章與 `verify-all.mjs` 7/7 關（`160/160`、`FORBIDDEN_HITS=0`），並完成 `1280×800`、`1280×1080`、`390×844` 真實存檔實機瀏覽器雙輪驗收（`0 console.error`、新資源 `0` 筆 404；另 3 筆原版上游舊圖 404 非本次引入）。
 
 - **（`v4-unified` 本地已提交 · Gemini）v4.0 M1 全螢幕經典 PC《天堂》客戶端原生殼 × 共用底部雙龍 HUD × 可拖曳多視窗系統**：
   - 新增原生樣式設計系統 `styles/tokens.css`、`styles/client-shell.css`、`styles/windows.css`（無現代冷藍灰，採用 `Cubic_11.woff2`、HD 雙龍角血魔橫樑、9-Slice 古銀石板框與 10 格暖羊皮金磚系統鈕）。
@@ -68,10 +75,6 @@
   - 打造克特專屬 `1920×1080` 真 `2:1` 斜角實景大底圖 `rpg/arenas/arena_kurt.jpg?v=7fe520a25f`（冷冽玄武岩風洞石窟＋八芒星騎士團審判圓陣＋北側五階銀石指揮王座＋6 座冷銀藍魔法火盆石柱＋東南寬闊石橋安全區），徹底解除原借用死騎王座之現況。
   - `rpg/map-prototype.js`、`rpg/rpg-boss-hall.js` 與 `rpg/rpg-scene.js` 補齊 `wind_citadel` 獨立場地幾何、`.scratch/calib_kurt.png` 1:1 校準之 `coverPillars`／`lightPoints`、三段畫質（小地圖／純經典／省電八芒星地紋）、`wind_gale` 銀藍寒風微粒與「討伐殿堂：風洞騎士審判殿堂」標題，同步升級克特選王舞台圖為新專屬風洞聖殿實景（`?v=l1boss8`）並擴充 `arena-v240.test.mjs` 與 `boss-hall-kurt.test.mjs`。
 
-- **`590f2c4fb`（已推送 · Gemini）BOSS 討伐殿堂 3A 雙欄選王大舞台重製 × 全站 9-Slice 按鈕 `stretch` 去條紋 × 原廠造型鎖定 HD 精細化（5 王動作零重複）**：
-  - 採用 **100% 原廠 `Sprite.pak` 精靈鎖定造型 × 2026 HD 精細化去像素鋸齒（HD Remaster）** 合成實景討伐殿堂祭壇底圖（`rpg/ui/l1_boss_{blackelder,baphomet,dk,elder,kurt}_hd.jpg?v=l1boss8`，`640×360`），5 王分別對應獨立原廠動作幀（`blackelder8_d5_sk_2` 正面舉白光球杖召喚、`bapho8_d5_atk_3` 狂野前衝橫掃圓環杖、`dk8_d5_idle_0` 經典低身橫劍備戰、`elder8_d4_atk_2` 側身雙手揮木杖引雷、`kurt8_d4_atk_2` 弓箭步挺白銀方盾橫拉蓄力斬），完全消除雷同動作並保留左暗部疊字空間。
-  - `rpg/rpg-scene.js` 重製 `#rpg-boss-hall-modal` 為 `920px` 雙欄殿堂大舞台；`mod/mod-theme-lineage.js` 將全站 `BTN_9SLICE_NORM`/`BTN_9SLICE_ACTIVE` 修正為 `16 fill / 5px stretch` 徹底消除寬按鈕方塊條紋；補齊 `v3.0-BossHall-Redesign` 單元測試。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.0 一體化重組總方針（2026-12-09 核准）**：正式脫鉤上游鏡像，維持零建置純靜態原生架構與 100% 繼承 `SIG1` 正式存檔；採全螢幕經典 PC《天堂》客戶端風格（桌機為主、手機直式維持精簡收菜相容）、可拖曳多視窗、雙模式共用主舞台與底部雙龍 HUD、全數保留原版子系統、76 支 `afk-*` 外掛逐步瘦身並收斂為 14 項直覺設定，採 M0–M5 六階段漸進落地（詳見 `v4_architecture_plan.md`）。
@@ -84,8 +87,7 @@
 
 ## 下一步候選（v4.0 路線圖）
 
-- **v4.0 M2（下一棒）**：2D 討伐殿堂無縫融入 `#l1-main-stage`、與放置端共用底部雙龍 HUD 與右上 Buff 條、合併 `17-audio.js`＋`mod-audio-fx.js` 為統一 `audio/audio-engine.js`、以原生 `ModeController` 取代 `rpg-save-bridge.js` 心跳攔截。
-- **v4.0 M3**：大掃除拆除 `mod-theme-lineage.js`（清光 855 個 `!important`）與 76 支 `afk-*.js` 瘦身收斂（135 檔 → ~30 檔，收斂為 14 項原生設定與單一手機相容控制器）。
+- **v4.0 M3（下一棒）**：大掃除拆除 `mod-theme-lineage.js`（清光 855 個 `!important`）與 76 支 `afk-*.js` 瘦身收斂（135 檔 → ~30 檔，收斂為 14 項原生設定與單一手機相容控制器）。
 - **v4.0 M4**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖覆蓋絕大多數高頻練功區）。
 - **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 

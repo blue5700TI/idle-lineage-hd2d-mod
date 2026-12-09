@@ -726,6 +726,8 @@
         }
 
         var runtime = root.MOD_RUNTIME;
+        var modeCtrl = root.L1_MODE_CTRL || null;
+        var embeddedClient = !!(modeCtrl && typeof modeCtrl.isEmbeddedClientReady === 'function' && modeCtrl.isEmbeddedClientReady() && root.L1_DOCK);
         var iso = root.MOD_ISO;
         var maps = root.MOD_MAPS;
         var combatApi = root.MOD_COMBAT;
@@ -775,11 +777,50 @@
         var W = iso.TILE_W;
         var H = iso.TILE_H;
         var avatarName = options.avatar || preset.avatar || '王子';
-        try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
+        if (root.L1_AUDIO && typeof root.L1_AUDIO.enterRpgBgm === 'function') {
+            try { root.L1_AUDIO.enterRpgBgm(mapData && mapData.isBossHall ? (mapData.bossId || 'blackelder') : 'town_talking'); } catch (e) {}
+        } else {
+            try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
+        }
+
+        var stageMountEl = null;
+        if (embeddedClient) {
+            var colCenterEl = document.getElementById('col-center');
+            if (colCenterEl) {
+                stageMountEl = document.getElementById('l1-rpg-stage');
+                if (!stageMountEl) {
+                    stageMountEl = document.createElement('div');
+                    stageMountEl.id = 'l1-rpg-stage';
+                    colCenterEl.appendChild(stageMountEl);
+                }
+            } else {
+                embeddedClient = false;
+            }
+        }
+
+        var sharedBuffDockEl = null;
+        if (embeddedClient) {
+            var gsEl = document.getElementById('game-screen');
+            if (gsEl) {
+                sharedBuffDockEl = document.getElementById('l1-shared-buff-dock');
+                if (!sharedBuffDockEl) {
+                    sharedBuffDockEl = document.createElement('div');
+                    sharedBuffDockEl.id = 'l1-shared-buff-dock';
+                    sharedBuffDockEl.setAttribute('aria-label', '討伐殿堂狀態列');
+                    gsEl.appendChild(sharedBuffDockEl);
+                }
+                sharedBuffDockEl.innerHTML = '';
+            }
+        }
 
         var host = document.createElement('div');
         host.id = 'mod-rpg-overlay';
-        host.style.cssText = 'position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:0;z-index:150000;background:#070b14;overflow:hidden;user-select:none;font-family:system-ui,-apple-system,sans-serif;';
+        if (embeddedClient) {
+            host.className = 'is-embedded';
+            host.style.cssText = 'position:absolute;inset:0;z-index:1;background:#070b14;overflow:hidden;user-select:none;font-family:system-ui,-apple-system,sans-serif;';
+        } else {
+            host.style.cssText = 'position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:0;z-index:150000;background:#070b14;overflow:hidden;user-select:none;font-family:system-ui,-apple-system,sans-serif;';
+        }
 
         var canvasWrap = document.createElement('div');
         canvasWrap.id = 'mod-rpg-canvas-wrap';
@@ -1100,6 +1141,18 @@
             '</style>',
 
             /* 上方中央 BOSS 威壓血條（遇王才顯現，平時上方完全清淨開闊） */
+            '<div id="rpg-embedded-topbar" style="display:' + (embeddedClient ? 'flex' : 'none') + '">',
+            '  <span id="rpg-etb-title" class="rpg-etb-title">' + mapData.title + '</span>',
+            '  <button type="button" id="rpg-etb-hall" title="開啟 BOSS 討伐殿堂選王大舞台">選王</button>',
+            '  <button type="button" id="rpg-etb-recall" title="使用回城卷軸返回安全入口 [H]">回村</button>',
+            '  <button type="button" id="rpg-etb-morph" title="切換變身外觀">變身</button>',
+            '  <button type="button" id="rpg-etb-party" title="顯示／隱藏同行隊伍面板">隊伍</button>',
+            '  <button type="button" id="rpg-etb-mm" title="切換雷達與古羊皮紙戰術圖">雷達</button>',
+            '  <button type="button" id="rpg-etb-quality" title="切換畫質模式">HD-2D</button>',
+            '  <button type="button" id="rpg-etb-zoom" title="切換鏡頭倍率">1.25x</button>',
+            '  <button type="button" id="rpg-etb-sync" title="切換正式存檔雙模式互通">副本</button>',
+            '  <button type="button" id="rpg-etb-exit" class="is-exit" title="結算並切回經典放置模式">返回放置</button>',
+            '</div>',
             '<div id="rpg-boss-bar-wrap" style="display:none;pointer-events:none;background:rgba(15,10,18,0.92);border:1px solid #ef4444;border-radius:4px;padding:6px 10px;color:#fef2f2;box-shadow:0 8px 24px rgba(0,0,0,0.75)">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">',
             '    <span id="rpg-boss-name" style="color:#fde047">巴風特 Lv.28</span>',
@@ -1296,35 +1349,50 @@
         var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
         var bootPctEl = bootLoaderEl.querySelector('#rpg-boot-pct');
 
-        document.body.appendChild(host);
+        if (embeddedClient && stageMountEl) {
+            stageMountEl.appendChild(host);
+        } else {
+            document.body.appendChild(host);
+        }
         await new Promise(function (resolve) {
             if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { resolve(); });
             else setTimeout(resolve, 0);
         });
 
-        if (runtime) {
-            var st = runtime.getStatus();
-            if (!st.isWriter) await runtime.acquireWriterLock();
-        }
-
         var idleWasRunning = false;
-        if (runtime) {
-            var sw = await runtime.switchMode(runtime.MODES.RPG, {
-                onExit: function () {
-                    try {
-                        idleWasRunning = !!(typeof state !== 'undefined' && state && state.running);
-                        if (typeof stopGameTimers === 'function') stopGameTimers();
-                    } catch (e) {}
-                },
-                onRollback: function () {
-                    try {
-                        if (idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
-                    } catch (e) {}
-                }
+        if (modeCtrl && typeof modeCtrl.enterRpg === 'function') {
+            var mcRes = await modeCtrl.enterRpg({
+                embedded: embeddedClient,
+                bossId: mapData && mapData.isBossHall ? (mapData.bossId || 'blackelder') : 'town_talking'
             });
-            if (!sw.ok) {
+            if (mcRes && !mcRes.ok) {
                 if (host && host.parentNode) host.parentNode.removeChild(host);
-                return sw;
+                return mcRes;
+            }
+            idleWasRunning = !!(mcRes && mcRes.idleWasRunning);
+        } else {
+            if (runtime) {
+                var st = runtime.getStatus();
+                if (!st.isWriter) await runtime.acquireWriterLock();
+            }
+            if (runtime) {
+                var sw = await runtime.switchMode(runtime.MODES.RPG, {
+                    onExit: function () {
+                        try {
+                            idleWasRunning = !!(typeof state !== 'undefined' && state && state.running);
+                            if (typeof stopGameTimers === 'function') stopGameTimers();
+                        } catch (e) {}
+                    },
+                    onRollback: function () {
+                        try {
+                            if (idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
+                        } catch (e) {}
+                    }
+                });
+                if (!sw.ok) {
+                    if (host && host.parentNode) host.parentNode.removeChild(host);
+                    return sw;
+                }
             }
         }
 
@@ -1334,7 +1402,9 @@
             PhaserLib = await ensurePhaserLoaded();
         } catch (err) {
             if (host && host.parentNode) host.parentNode.removeChild(host);
-            if (runtime) {
+            if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
+                await modeCtrl.exitRpg({ idleWasRunning: idleWasRunning });
+            } else if (runtime) {
                 await runtime.switchMode(runtime.MODES.IDLE, {
                     onEnter: function () {
                         if (idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
@@ -1401,7 +1471,17 @@
         var targetEl = hudLayer.querySelector('#rpg-hud-target');
         var logEl = hudLayer.querySelector('#rpg-combat-log');
         var toastEl = hudLayer.querySelector('#rpg-toast');
-        var hotbarEl = hudLayer.querySelector('#rpg-hotbar');
+        var hotbarEl = (embeddedClient && root.L1_DOCK && typeof root.L1_DOCK.getHotbarElement === 'function' && root.L1_DOCK.getHotbarElement()) || hudLayer.querySelector('#rpg-hotbar');
+        var etbTitleEl = hudLayer.querySelector('#rpg-etb-title');
+        var etbHallBtnEl = hudLayer.querySelector('#rpg-etb-hall');
+        var etbRecallBtnEl = hudLayer.querySelector('#rpg-etb-recall');
+        var etbMorphBtnEl = hudLayer.querySelector('#rpg-etb-morph');
+        var etbPartyBtnEl = hudLayer.querySelector('#rpg-etb-party');
+        var etbMmBtnEl = hudLayer.querySelector('#rpg-etb-mm');
+        var etbQualityBtnEl = hudLayer.querySelector('#rpg-etb-quality');
+        var etbZoomBtnEl = hudLayer.querySelector('#rpg-etb-zoom');
+        var etbSyncBtnEl = hudLayer.querySelector('#rpg-etb-sync');
+        var etbExitBtnEl = hudLayer.querySelector('#rpg-etb-exit');
         var deathBannerEl = hudLayer.querySelector('#rpg-death-banner');
         var deathMsgEl = hudLayer.querySelector('#rpg-death-msg');
         var syncBtnEl = hudLayer.querySelector('#rpg-btn-sync');
@@ -1584,8 +1664,12 @@
             manualZoomLocked: false,
             lockOpeningFocus: !!(mapData && mapData.isBossHall),
             openingCamBlend: (mapData && mapData.isBossHall) ? 1.0 : 0,
-            sfxEnabled: options.sfxEnabled === true,
-            bgmEnabled: options.bgmEnabled === true,
+            sfxEnabled: options.sfxEnabled !== undefined
+                ? (options.sfxEnabled === true)
+                : !!(root.L1_AUDIO && typeof root.L1_AUDIO.getSfxState === 'function' && root.L1_AUDIO.getSfxState().on),
+            bgmEnabled: options.bgmEnabled !== undefined
+                ? (options.bgmEnabled === true)
+                : !!(root.L1_AUDIO && typeof root.L1_AUDIO.getBgmState === 'function' && root.L1_AUDIO.getBgmState().on),
             minimapCollapsed: false,
             hoverTile: null,
             hoverMobUid: null,
@@ -2149,7 +2233,9 @@
             playCue: function (cueName) {
                 if (!this.canPlay() || !cueName) return;
                 try {
-                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.playCue === 'function') {
+                    if (root.L1_AUDIO && typeof root.L1_AUDIO.playCue === 'function') {
+                        root.L1_AUDIO.playCue(cueName, { force: true });
+                    } else if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.playCue === 'function') {
                         root.MOD_AUDIO_FX.playCue(cueName, { force: true });
                     }
                 } catch (e) {}
@@ -2208,11 +2294,19 @@
                     try { this.audioEl.pause(); this.audioEl.currentTime = 0; } catch (e) {}
                 }
                 this.curTrack = null;
+                if (root.L1_AUDIO && typeof root.L1_AUDIO.exitRpgBgm === 'function' && !activeSession) {
+                    try { root.L1_AUDIO.exitRpgBgm(); } catch (e) {}
+                }
             },
             playForMap: function (mData) {
+                var track = this.resolveTrackForMap(mData || mapData);
+                if (root.L1_AUDIO && typeof root.L1_AUDIO.enterRpgBgm === 'function') {
+                    this.curTrack = track;
+                    try { root.L1_AUDIO.enterRpgBgm((mData && mData.isBossHall) ? (mData.bossId || track) : track); } catch (e) {}
+                    return;
+                }
                 if (!ui.bgmEnabled) { this.stop(); return; }
                 try { if (typeof _bgmStopAll === 'function') _bgmStopAll(); } catch (e) {}
-                var track = this.resolveTrackForMap(mData || mapData);
                 if (this.curTrack === track && this.audioEl && !this.audioEl.paused) {
                     this.audioEl.volume = this.targetVol();
                     return;
@@ -2266,12 +2360,17 @@
         if (sfxBtnEl) {
             sfxBtnEl.addEventListener('click', function () {
                 this.blur();
-                ui.sfxEnabled = !ui.sfxEnabled;
-                try {
-                    if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
+                if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleSfx === 'function') {
+                    ui.sfxEnabled = !!root.L1_AUDIO.toggleSfx();
                     if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
-                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
-                } catch (e) {}
+                } else {
+                    ui.sfxEnabled = !ui.sfxEnabled;
+                    try {
+                        if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
+                        if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
+                        if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
+                    } catch (e) {}
+                }
                 syncSfxButton();
                 showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#f5d58c' : '#94a3b8');
             });
@@ -2279,15 +2378,30 @@
         if (bgmBtnEl) {
             bgmBtnEl.addEventListener('click', function () {
                 this.blur();
-                ui.bgmEnabled = !ui.bgmEnabled;
-                try {
-                    if (typeof setBgmOn === 'function') setBgmOn(ui.bgmEnabled);
-                    if (ui.bgmEnabled) rpgBgm.playForMap(mapData);
-                    else rpgBgm.stop();
-                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
-                } catch (e) {}
+                if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleBgm === 'function') {
+                    ui.bgmEnabled = !!root.L1_AUDIO.toggleBgm();
+                } else {
+                    ui.bgmEnabled = !ui.bgmEnabled;
+                    try {
+                        if (typeof setBgmOn === 'function') setBgmOn(ui.bgmEnabled);
+                        if (ui.bgmEnabled) rpgBgm.playForMap(mapData);
+                        else rpgBgm.stop();
+                        if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
+                    } catch (e) {}
+                }
                 syncBgmButton();
                 showToast(ui.bgmEnabled ? '已開啟 2D 專屬背景音樂' : '已關閉背景音樂', ui.bgmEnabled ? '#f5d58c' : '#94a3b8');
+            });
+        }
+        var unsubAudio = null;
+        if (root.L1_AUDIO && typeof root.L1_AUDIO.subscribe === 'function') {
+            unsubAudio = root.L1_AUDIO.subscribe(function (st) {
+                if (!st) return;
+                ui.sfxEnabled = !!(st.sfx && st.sfx.on);
+                ui.bgmEnabled = !!(st.bgm && st.bgm.on);
+                if (ui.sfxEnabled) rpgSfx.warmup();
+                syncSfxButton();
+                syncBgmButton();
             });
         }
 
@@ -3236,7 +3350,28 @@
                 var nextBuffHtml = tiles.join('');
                 if (nextBuffHtml !== lastBuffHtml) {
                     lastBuffHtml = nextBuffHtml;
-                    buffStripEl.innerHTML = nextBuffHtml;
+                    if (embeddedClient && sharedBuffDockEl) {
+                        sharedBuffDockEl.innerHTML = nextBuffHtml;
+                    } else {
+                        buffStripEl.innerHTML = nextBuffHtml;
+                    }
+                }
+            }
+            if (embeddedClient) {
+                if (etbTitleEl && mapData) etbTitleEl.textContent = mapData.title + (liveOn ? ' [正式]' : (hallState.trialLabel ? ' [試穿]' : ''));
+                if (etbMorphBtnEl) {
+                    etbMorphBtnEl.textContent = ui.appearance.morph ? ('變身:' + String(ui.appearance.morph).slice(0, 4)) : '變身';
+                    etbMorphBtnEl.classList.toggle('is-on', !!ui.appearance.morph);
+                }
+                if (etbPartyBtnEl && partyPanelEl) etbPartyBtnEl.classList.toggle('is-on', partyPanelEl.style.display !== 'none');
+                if (etbMmBtnEl && mmBoxEl) etbMmBtnEl.classList.toggle('is-on', mmBoxEl.style.display !== 'none');
+                if (etbQualityBtnEl) {
+                    etbQualityBtnEl.textContent = ui.quality === 'hd2d' ? 'HD-2D' : (ui.quality === 'classic' ? '經典' : '省電');
+                }
+                if (etbZoomBtnEl) etbZoomBtnEl.textContent = ui.zoom.toFixed(2) + 'x';
+                if (etbSyncBtnEl) {
+                    etbSyncBtnEl.textContent = liveOn ? '正式互通' : '測試副本';
+                    etbSyncBtnEl.classList.toggle('is-on', liveOn);
                 }
             }
 
@@ -4946,6 +5081,13 @@
                     }
                 });
 
+                if (embeddedClient && stageMountEl && self.scale) {
+                    var swNow = stageMountEl.clientWidth || 0;
+                    var shNow = stageMountEl.clientHeight || 0;
+                    if (swNow > 0 && shNow > 0 && (Math.abs(self.scale.width - swNow) > 2 || Math.abs(self.scale.height - shNow) > 2)) {
+                        self.scale.resize(swNow, shNow);
+                    }
+                }
                 ui.ready = true;
                 if (bootLoaderEl && bootLoaderEl.parentNode) {
                     if (bootBarEl) bootBarEl.style.width = '100%';
@@ -4969,8 +5111,10 @@
                 var cam = this.cameras && this.cameras.main;
                 if (!cam) return;
                 var zoomNow = Math.max(0.25, cam.zoom || 1);
-                // 依實際冷銀底座實體高度動態補償鏡頭重心（186~246px），讓王與角色始終落在上方純淨視口中央
-                var dockPx = (cam.width > 768) ? ((cam.height >= 940 || (cam.width >= 1440 && cam.height >= 860)) ? 246 : (cam.width < 1100 ? 186 : 216)) : 0;
+                // 嵌入式主舞台已扣除底座高度，僅保留 24px 微補探出的雙龍角尖；全螢幕模式依底座高度動態補償
+                var dockPx = embeddedClient
+                    ? 24
+                    : ((cam.width > 768) ? ((cam.height >= 940 || (cam.width >= 1440 && cam.height >= 860)) ? 246 : (cam.width < 1100 ? 186 : 216)) : 0);
                 var dockShiftY = dockPx ? ((dockPx * 0.5) / zoomNow) : 0;
                 var targetCy = ty + dockShiftY;
                 var cx = tx;
@@ -7996,15 +8140,137 @@
             }
         });
 
+        var initGameW = (embeddedClient && stageMountEl && stageMountEl.clientWidth > 0) ? stageMountEl.clientWidth : window.innerWidth;
+        var initGameH = (embeddedClient && stageMountEl && stageMountEl.clientHeight > 0) ? stageMountEl.clientHeight : window.innerHeight;
         var phaserGame = new PhaserLib.Game({
             type: PhaserLib.AUTO,
             parent: canvasWrap,
-            width: window.innerWidth,
-            height: window.innerHeight,
+            width: initGameW,
+            height: initGameH,
             backgroundColor: '#090f1d',
             scale: { mode: PhaserLib.Scale.RESIZE, autoCenter: PhaserLib.Scale.CENTER_BOTH },
             scene: [IsoCombatScene]
         });
+
+        function cycleZoom() {
+            if (mapData && mapData.isBossHall) {
+                ui.zoom = (Math.abs(ui.zoom - 1.0) < 0.08) ? 1.25 : 1.0;
+            } else {
+                ui.zoom = 1.0;
+            }
+            ui.manualZoomLocked = true;
+            if (sceneRef && sceneRef.cameras && sceneRef.cameras.main) sceneRef.cameras.main.setZoom(ui.zoom);
+            var zBtn = hudLayer.querySelector('#rpg-btn-reset-cam');
+            if (zBtn) zBtn.title = '切換鏡頭倍率（目前 ' + ui.zoom.toFixed(2) + 'x）';
+            if (etbZoomBtnEl) etbZoomBtnEl.textContent = ui.zoom.toFixed(2) + 'x';
+            showToast('鏡頭倍率：' + ui.zoom.toFixed(2) + 'x', '#edd6a0');
+        }
+
+        if (embeddedClient) {
+            if (etbHallBtnEl) etbHallBtnEl.addEventListener('click', function () { this.blur(); openBossHallModal(); });
+            if (etbRecallBtnEl) etbRecallBtnEl.addEventListener('click', function () { this.blur(); triggerRecallHome(); });
+            if (etbMorphBtnEl) etbMorphBtnEl.addEventListener('click', function () {
+                this.blur();
+                var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
+                setAppearance({ morph: MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length] });
+                syncHud();
+            });
+            if (etbPartyBtnEl && partyPanelEl) etbPartyBtnEl.addEventListener('click', function () {
+                this.blur();
+                var show = partyPanelEl.style.display === 'none';
+                partyPanelEl.style.display = show ? 'block' : 'none';
+                if (togglePartyBtnEl) togglePartyBtnEl.classList.toggle('is-active', show);
+                syncHud();
+            });
+            if (etbMmBtnEl && mmBoxEl) etbMmBtnEl.addEventListener('click', function () {
+                this.blur();
+                if (mmBoxEl.style.display === 'none') {
+                    mmBoxEl.style.display = 'block';
+                    setMinimapMode('radar');
+                    if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
+                } else if (ui.minimapMode === 'radar') {
+                    setMinimapMode('parchment');
+                    if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
+                    showToast('已切換經典古羊皮紙副本戰術圖', '#f3e5c2');
+                } else {
+                    mmBoxEl.style.display = 'none';
+                    if (toggleMmBtnEl) toggleMmBtnEl.classList.remove('is-active');
+                }
+                syncHud();
+            });
+            if (etbQualityBtnEl) etbQualityBtnEl.addEventListener('click', function () {
+                this.blur();
+                var idx = QUALITY_ORDER.indexOf(ui.quality);
+                applyQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
+                syncHud();
+            });
+            if (etbZoomBtnEl) etbZoomBtnEl.addEventListener('click', function () { this.blur(); cycleZoom(); });
+            if (etbSyncBtnEl && syncBtnEl) etbSyncBtnEl.addEventListener('click', function () { this.blur(); syncBtnEl.click(); });
+            if (etbExitBtnEl) etbExitBtnEl.addEventListener('click', function () { this.blur(); openExitModal(); });
+        }
+
+        var rpgDockAdapter = embeddedClient ? {
+            getSnapshot: function () {
+                var p = engine.player;
+                var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
+                var mhp = Math.max(1, Math.floor(Number(p.mhp) || 1));
+                var hp = Math.max(0, Math.floor(Number(p.hp) || 0));
+                var mmp = Math.max(1, Math.floor(Number(p.mmp) || 1));
+                var mp = Math.max(0, Math.floor(Number(p.mp) || 0));
+                var expPct = Math.max(0, Math.min(100, (Number(p.exp || 0) / Math.max(1, Number(p.nextExp || 1))) * 100));
+                var inSafe = !!(mapData && mapData.getGround && mapData.getGround(Math.floor(p.u), Math.floor(p.v)) === maps.GROUND.SAFE);
+                var tgt = null;
+                for (var mi = 0; mi < engine.state.mobs.length; mi++) {
+                    if (engine.state.mobs[mi].uid === engine.state.targetMobUid) { tgt = engine.state.mobs[mi]; break; }
+                }
+                var targetTxt = (tgt && tgt.state !== combatApi.MOB_STATES.DEAD)
+                    ? ('目標：' + tgt.name + ' Lv.' + tgt.lv + '｜HP ' + Math.floor(tgt.hp) + '/' + Math.floor(tgt.maxHp) + '｜狀態 ' + tgt.state + (tgt.preciseUntil > 0 ? ' [精準目標+25%]' : ''))
+                    : '目標：無（左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回安全區）';
+                return {
+                    mapTitle: mapData ? mapData.title : '討伐殿堂',
+                    lv: Math.max(1, Math.floor(Number(p.lv) || 1)),
+                    expPct: expPct,
+                    ac: Math.floor(Number(p.ac != null ? p.ac : -10)),
+                    pots: Math.max(0, Math.floor(Number(p.potions) || 0)),
+                    kills: Math.max(0, Math.floor(Number(p.kills) || 0)),
+                    gold: Math.max(0, Math.floor(Number(p.gold) || 0)),
+                    roleText: String(p.name || '冒險者') + (liveOn ? ' · 正式' : (hallState.trialLabel ? ' · 試穿' : ' · 測試')),
+                    hp: hp,
+                    mhp: mhp,
+                    mp: mp,
+                    mmp: mmp,
+                    zone: inSafe ? 'safe' : 'combat',
+                    autoCombat: !!(engine.state && engine.state.autoCombat),
+                    showSandboxLvBtn: !(liveOn || hallState.trialLabel),
+                    targetText: targetTxt
+                };
+            },
+            renderHotbar: function (containerEl, page) {
+                if (containerEl) hotbarEl = containerEl;
+                ui.hotbarPage = Number(page) || 1;
+                rebuildHotbarButtons();
+                syncHud();
+            },
+            syncHotbar: function () {
+                // 技能冷卻與藥水計數已在 syncHud() 內直接寫入 hotbarBtns 節點
+            },
+            switchHotbarPage: function (page) {
+                switchHotbarPage(page);
+            },
+            toggleAutoCombat: function () {
+                triggerHotbarSlot(10);
+            },
+            cycleSandboxTier: function () {
+                var orderT = (bossHallApi && bossHallApi.SANDBOX_POWER_ORDER) ? bossHallApi.SANDBOX_POWER_ORDER : ['lv35', 'lv55', 'lv75'];
+                var curIdx = orderT.indexOf(hallState.sandboxPowerTier || 'lv55');
+                var nextTier = orderT[(curIdx + 1) % orderT.length];
+                applySandboxPowerTier(nextTier, false);
+            }
+        } : null;
+
+        if (embeddedClient && root.L1_DOCK && typeof root.L1_DOCK.setMode === 'function') {
+            root.L1_DOCK.setMode('rpg', rpgDockAdapter);
+        }
 
         if (root.MOD_DEV_CONSOLE) {
             devConsole = root.MOD_DEV_CONSOLE.create({
@@ -8019,15 +8285,7 @@
 
         hudLayer.querySelector('#rpg-btn-reset-cam').addEventListener('click', function () {
             this.blur();
-            if (mapData && mapData.isBossHall) {
-                ui.zoom = (Math.abs(ui.zoom - 1.0) < 0.08) ? 1.25 : 1.0;
-            } else {
-                ui.zoom = 1.0;
-            }
-            ui.manualZoomLocked = true;
-            if (sceneRef && sceneRef.cameras && sceneRef.cameras.main) sceneRef.cameras.main.setZoom(ui.zoom);
-            this.title = '切換鏡頭倍率（目前 ' + ui.zoom.toFixed(2) + 'x）';
-            showToast('鏡頭倍率：' + ui.zoom.toFixed(2) + 'x', '#edd6a0');
+            cycleZoom();
         });
 
         function openExitModal() {
@@ -8139,14 +8397,20 @@
             cleanup: function () {
                 ui.ready = false;
                 sceneRef = null;
+                if (typeof unsubAudio === 'function') {
+                    try { unsubAudio(); } catch (e) {}
+                    unsubAudio = null;
+                }
+                if (sharedBuffDockEl) sharedBuffDockEl.innerHTML = '';
                 rpgBgm.stop();
                 if (ui.toastTimer) { clearTimeout(ui.toastTimer); ui.toastTimer = null; }
             },
+            embeddedClient: embeddedClient,
             devConsole: devConsole,
             idleWasRunning: idleWasRunning
         };
 
-        return { ok: true, sceneId: mapData.sceneId, mapId: mapData.mapId, quality: ui.quality };
+        return { ok: true, sceneId: mapData.sceneId, mapId: mapData.mapId, quality: ui.quality, embedded: embeddedClient };
     }
 
     async function closeRpgScene() {
@@ -8170,16 +8434,21 @@
         try { if (sess.game) sess.game.destroy(true); } catch (e) {}
         try { if (sess.host && sess.host.parentNode) sess.host.parentNode.removeChild(sess.host); } catch (e) {}
 
-        var runtime = root.MOD_RUNTIME;
-        if (runtime) {
-            await runtime.switchMode(runtime.MODES.IDLE, {
-                onEnter: function () {
-                    try {
-                        if (sess.idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
-                        if (typeof _bgmTick === 'function') _bgmTick();
-                    } catch (e) {}
-                }
-            });
+        var modeCtrl = root.L1_MODE_CTRL || null;
+        if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
+            await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning });
+        } else {
+            var runtime = root.MOD_RUNTIME;
+            if (runtime) {
+                await runtime.switchMode(runtime.MODES.IDLE, {
+                    onEnter: function () {
+                        try {
+                            if (sess.idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
+                            if (typeof _bgmTick === 'function') _bgmTick();
+                        } catch (e) {}
+                    }
+                });
+            }
         }
         return { ok: true };
     }

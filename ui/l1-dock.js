@@ -1,11 +1,12 @@
 /**
- * ui/l1-dock.js — 《放置天堂 HD-2D》v4.0 共用底部原廠雙龍 HUD 控制器
+ * ui/l1-dock.js — 《放置天堂 HD-2D》v4.0 全站共用底部原廠雙龍 HUD 控制器
  *
- * - 1:1 沿用原廠 1998／經典版 HD 資產（雙龍角血魔橫樑、圓徽狀態座、長矛聊天捲軸、
- *   2×4 古銅快捷鍵盤與 10 格暖羊皮系統鈕）
+ * - 10 格暖羊皮系統鈕嚴格 1:1 對齊 rpg/ui/l1_menu_icons_hd.png（5×2）真實圖案語意
+ * - 放置端 2×4 快捷格全面圖示化（採用已查證之原廠 assets/icons/，F1 動態帶入已學會手動技）
+ * - 雙模式真共用底座：透過 setMode('idle' | 'rpg', adapter) 讓放置端與 2D 討伐殿堂共用同一套
+ *   雙龍角血魔、圓徽狀態座、四頁籤長矛聊天室、F1–F3 快捷盤、10 格金磚與音訊開關
  * - 所有角色數值皆於入口與渲染端雙重執行 Math.floor，杜絕浮點尾數外露
- * - 桌機（>= 769px）原地掛接 #combat-log / #sys-log / #world-log / #world-input；
- *   手機直式（<= 768px）自動無損歸回原 DOM 位置
+ * - 桌機（>= 769px）原地掛接原生元素；手機直式（<= 768px）自動無損歸回原 DOM 位置
  * - UMD 雙掛載（window.L1_DOCK ＋ module.exports），支援純邏輯單元測試
  */
 (function (root, factory) {
@@ -25,49 +26,53 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
 
+  // 嚴格對應 rpg/ui/l1_menu_icons_hd.png (5×2):
+  // 上排：勇士像 / 束口布袋 / 綠十字架 / 雙人剪影 / 黑框捲軸
+  // 下排：羽毛筆捲軸 / 古銅大問號 / 全知之眼 / 古銅齒輪 / 紫金 Q QUIT
   var SYS_BUTTONS = [
-    { id: 'stats',     domId: 'l1-sys-btn-stats',     label: '角色狀態',       winId: 'stats' },
-    { id: 'equip',     domId: 'l1-sys-btn-equip',     label: '角色裝備',       winId: 'equip' },
-    { id: 'bag',       domId: 'l1-sys-btn-bag',       label: '道具背包',       winId: 'bag' },
-    { id: 'skill',     domId: 'l1-sys-btn-skill',     label: '技能與魔法',     winId: 'skill' },
-    { id: 'squad',     domId: 'l1-sys-btn-squad',     label: '隊伍與夥伴',     winId: 'squad' },
-    { id: 'social',    domId: 'l1-sys-btn-social',    label: '血盟與社交',     winId: 'social' },
-    { id: 'codex',     domId: 'l1-sys-btn-codex',     label: '收藏與圖鑑',     winId: 'codex' },
-    { id: 'workbench', domId: 'l1-sys-btn-workbench', label: '私人工作台',     winId: 'workbench' },
-    { id: 'bosshall',  domId: 'l1-sys-btn-bosshall',  label: 'BOSS 討伐殿堂',  action: 'openBossHall' },
-    { id: 'settings',  domId: 'l1-sys-btn-settings',  label: '遊戲設定與系統', winId: 'settings' },
+    { id: 'stats',     domId: 'l1-sys-btn-stats',     label: '角色狀態 (Alt+A)',       winId: 'stats' },
+    { id: 'bag',       domId: 'l1-sys-btn-bag',       label: '背包與鍛造 (Alt+I)',     winId: 'bag' },
+    { id: 'skill',     domId: 'l1-sys-btn-skill',     label: '技能與魔法 (Alt+S)',     winId: 'skill' },
+    { id: 'community', domId: 'l1-sys-btn-community', label: '隊伍・血盟・社交 (Alt+C)', winId: 'community' },
+    { id: 'journal',   domId: 'l1-sys-btn-journal',   label: '戰績與收益 (Alt+J)',     winId: 'journal' },
+    { id: 'codex',     domId: 'l1-sys-btn-codex',     label: '收藏與圖鑑 (Alt+B)',     winId: 'codex' },
+    { id: 'assistant', domId: 'l1-sys-btn-assistant', label: '遊戲助手與診斷 (Alt+H)', winId: 'assistant' },
+    { id: 'bosshall',  domId: 'l1-sys-btn-bosshall',  label: 'BOSS 討伐殿堂 (Alt+R)',  action: 'openBossHall' },
+    { id: 'settings',  domId: 'l1-sys-btn-settings',  label: '掛機與系統設定 (Alt+O)', winId: 'settings' },
+    { id: 'system',    domId: 'l1-sys-btn-system',    label: '系統選單與存檔',         winId: 'system' },
   ];
 
+  // 所有圖示路徑均經 assets-manifest.json 核對 100% 存在
   var QUICK_PAGES = {
     1: [
-      { key: '1', label: '討伐殿堂', tip: '開啟 2D BOSS 討伐殿堂選王開戰', action: 'openBossHall', accent: true },
-      { key: '2', label: '回安全區', tip: '立即傳送回城鎮安全區', action: 'returnTown' },
-      { key: '3', label: '瞬間移動', tip: '施放傳送術或瞬移卷軸', action: 'teleport' },
-      { key: '4', label: '潘朵拉市', tip: '直接開啟潘朵拉黑市收購', action: 'pandora' },
-      { key: '5', label: '連衝強化', tip: '開啟工作台不關窗連續強化', action: 'wb:enhance' },
-      { key: '6', label: '配裝比較', tip: '開啟 A/B 配裝 DPS 比較與試穿', action: 'wb:sim_ab' },
-      { key: '7', label: '背包清倉', tip: '開啟安全清倉與倉儲並排整理', action: 'wb:bag' },
-      { key: '8', label: '自動販賣', tip: '設定掛機自動賣出規則', action: 'autoSell' },
+      { key: '1', label: '討伐殿堂', tip: '開啟 2D BOSS 討伐殿堂選王開戰', action: 'openBossHall', icon: 'assets/icons/skills/衝擊之暈.png', accent: true },
+      { key: '2', label: '回安全區', tip: '立即傳送回城鎮安全區', action: 'returnTown', icon: 'assets/icons/items/傲慢之塔傳送符(11F).png' },
+      { key: '3', label: '瞬間移動', tip: '施放傳送術或瞬移卷軸', action: 'teleport', icon: 'assets/icons/items/瞬間移動卷軸.png' },
+      { key: '4', label: '潘朵拉市', tip: '直接開啟潘朵拉黑市收購', action: 'pandora', icon: 'assets/icons/items/金幣.png' },
+      { key: '5', label: '角色裝備', tip: '開啟裝備紙娃娃與配裝比較', action: 'win:equip', icon: 'assets/icons/armors/精靈金屬盔甲.png' },
+      { key: '6', label: '共用倉庫', tip: '開啟共用倉庫（可與背包並排）', action: 'warehouse', icon: 'assets/icons/items/上鎖的庫庫爾坎高級寶箱.png' },
+      { key: '7', label: '連衝強化', tip: '開啟背包連衝強化分頁', action: 'wb:enhance', icon: 'assets/icons/items/祝福的 對武器施法的卷軸.png' },
+      { key: '8', label: '立即存檔', tip: '手動觸發一次正式存檔', action: 'saveNow', icon: 'assets/icons/items/復活卷軸.png' },
     ],
     2: [
-      { key: '1', label: '共用倉庫', tip: '開啟共用倉庫（自動與背包並排）', action: 'warehouse' },
-      { key: '2', label: '隊伍傭兵', tip: '開啟隊伍狀態與戰術指揮', action: 'win:squad' },
-      { key: '3', label: '收藏圖鑑', tip: '開啟裝備／卡片／遺物收集冊與百科', action: 'win:codex' },
-      { key: '4', label: '怪物掉落', tip: '開啟怪物掉落與黑市行情查詢', action: 'dex' },
-      { key: '5', label: '掛機總覽', tip: '查看跨模式每小時經驗與淨金幣', action: 'wb:analytics' },
-      { key: '6', label: '智慧掛機', tip: '設定風險判斷與自動切圖規則', action: 'wb:smartafk' },
-      { key: '7', label: '魔改沙盒', tip: '開啟獨立魔改倍率試玩沙盒', action: 'wb:sandbox' },
-      { key: '8', label: '存檔保險', tip: '管理 IndexedDB 版本化快照備份', action: 'vault' },
+      { key: '1', label: '共用倉庫', tip: '開啟共用倉庫（可與背包並排）', action: 'warehouse', icon: 'assets/icons/items/上鎖的庫庫爾坎高級寶箱.png' },
+      { key: '2', label: '連衝強化', tip: '開啟背包連衝強化分頁', action: 'wb:enhance', icon: 'assets/icons/items/祝福的 對武器施法的卷軸.png' },
+      { key: '3', label: '配裝比較', tip: '開啟 A/B 配裝 DPS 比較與試穿', action: 'wb:sim_ab', icon: 'assets/icons/weapons/灰燼戰士的火焰長劍.png' },
+      { key: '4', label: '整理清倉', tip: '開啟背包安全清倉試跑', action: 'wb:bag', icon: 'assets/icons/items/魔法娃娃的袋子.png' },
+      { key: '5', label: '自動販賣', tip: '設定掛機自動賣出規則', action: 'autoSell', icon: 'assets/icons/items/龍之鑽石.png' },
+      { key: '6', label: '遺物整理', tip: '一鍵保留最佳詞綴並清理重複遺物', action: 'relicBatch', icon: 'assets/icons/items/聖地遺物.png' },
+      { key: '7', label: '木人修鍊', tip: '開啟木人修鍊場實測 DPS', action: 'training', icon: 'assets/icons/weapons/長劍.png' },
+      { key: '8', label: '強化試算', tip: '開啟強化機率與期望花費試算', action: 'wb:sim_calc', icon: 'assets/icons/items/對盔甲施法的卷軸.png' },
     ],
     3: [
-      { key: '1', label: '立即存檔', tip: '手動觸發一次正式存檔', action: 'saveNow' },
-      { key: '2', label: '視窗歸位', tip: '一鍵重設全部古典視窗預設位置', action: 'resetWins' },
-      { key: '3', label: '收合全窗', tip: '關閉全部浮動視窗，暢覽滿版舞台', action: 'closeAllWins' },
-      { key: '4', label: '戰鬥音效', tip: '切換戰鬥與介面音效開關', action: 'toggleSfx' },
-      { key: '5', label: '背景音樂', tip: '切換古典背景音樂開關', action: 'toggleBgm' },
-      { key: '6', label: '魔改總控', tip: '開啟魔改總控台與本地規則助手', action: 'console' },
-      { key: '7', label: '小百科',   tip: '開啟亞丁小百科指南', action: 'wiki' },
-      { key: '8', label: '回選角頁', tip: '安全返回角色選擇神龕', action: 'charSelect' },
+      { key: '1', label: '掉落查詢', tip: '開啟怪物掉落與黑市行情查詢', action: 'dex', icon: 'assets/icons/skills/能量感測.png' },
+      { key: '2', label: '亞丁百科', tip: '開啟亞丁小百科指南', action: 'wiki', icon: 'assets/icons/armors/神官魔法書.png' },
+      { key: '3', label: '掛機總覽', tip: '檢視跨模式每小時經驗與淨金幣', action: 'wb:analytics', icon: 'assets/icons/items/回憶蠟燭.png' },
+      { key: '4', label: '智慧掛機', tip: '設定風險判斷與自動切圖規則', action: 'wb:smartafk', icon: 'assets/icons/skills/勇猛意志.png' },
+      { key: '5', label: '魔改沙盒', tip: '開啟獨立魔改倍率試玩沙盒', action: 'wb:sandbox', icon: 'assets/icons/items/變形卷軸.png' },
+      { key: '6', label: '奇岩賽狗', tip: '開啟奇岩賽狗場小遊戲', action: 'dograce', icon: 'assets/icons/items/項圈 (杜賓狗).png' },
+      { key: '7', label: '存檔保險', tip: '管理 IndexedDB 版本化快照備份', action: 'vault', icon: 'assets/icons/items/上鎖的歐西里斯高級寶箱.png' },
+      { key: '8', label: '收合全窗', tip: '關閉全部浮動視窗，暢覽滿版舞台', action: 'closeAllWins', icon: 'assets/icons/skills/絕對屏障.png' },
     ],
   };
 
@@ -82,6 +87,12 @@
   function formatGold(n) {
     var g = Math.max(0, safeFloor(n, 0));
     return g.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
   }
 
   /**
@@ -154,6 +165,11 @@
   var chatOrig = {};
   var syncTimer = null;
   var lastTextCache = {};
+  var lastHotbarSig = '';
+  var dockMode = 'idle'; // 'idle' | 'rpg'
+  var rpgAdapter = null;
+  var attachedRpgLogEl = null;
+  var rpgLogOrig = null;
 
   function setTextIfChanged(id, txt) {
     if (lastTextCache[id] === txt) return;
@@ -191,7 +207,34 @@
     switchDockChatTab(curChatTab);
   }
 
+  function detachRpgLogFromDock() {
+    if (attachedRpgLogEl && rpgLogOrig && rpgLogOrig.parent) {
+      try {
+        if (rpgLogOrig.nextSibling && rpgLogOrig.nextSibling.parentNode === rpgLogOrig.parent) {
+          rpgLogOrig.parent.insertBefore(attachedRpgLogEl, rpgLogOrig.nextSibling);
+        } else {
+          rpgLogOrig.parent.appendChild(attachedRpgLogEl);
+        }
+      } catch (e) {}
+    }
+    attachedRpgLogEl = null;
+    rpgLogOrig = null;
+  }
+
+  function attachRpgLogToDock() {
+    var vp = document.getElementById('l1-chat-viewport');
+    var log = document.getElementById('rpg-combat-log');
+    if (!vp || !log) return;
+    if (attachedRpgLogEl !== log) {
+      detachRpgLogFromDock();
+      rpgLogOrig = { parent: log.parentNode, nextSibling: log.nextSibling };
+      attachedRpgLogEl = log;
+    }
+    if (log.parentNode !== vp) vp.appendChild(log);
+  }
+
   function restoreChatToLegacy() {
+    detachRpgLogFromDock();
     if (!chatAttached) return;
     var ids = Object.keys(chatOrig);
     for (var i = 0; i < ids.length; i++) {
@@ -211,42 +254,70 @@
   }
 
   function switchDockChatTab(tab) {
+    if (tab === 'rpg' && dockMode !== 'rpg') tab = 'combat';
     curChatTab = tab;
     var cLog = document.getElementById('combat-log');
     var sLog = document.getElementById('sys-log');
     var wLog = document.getElementById('world-log');
+    var rLog = attachedRpgLogEl || document.getElementById('rpg-combat-log');
     var pins = document.getElementById('sys-log-pins');
     var flt = document.getElementById('l1-chat-filters');
+    var wi = document.getElementById('world-input');
+    var ws = document.getElementById('world-send');
+    var rTarget = document.getElementById('l1-rpg-target-hint');
+
     if (cLog) cLog.classList.toggle('hidden', tab !== 'combat');
     if (sLog) sLog.classList.toggle('hidden', tab !== 'sys');
     if (wLog) wLog.classList.toggle('hidden', tab !== 'world');
+    if (rLog) rLog.classList.toggle('hidden', tab !== 'rpg');
     if (pins) pins.style.display = tab === 'world' ? '' : 'none';
     if (flt) flt.style.visibility = tab === 'combat' ? 'visible' : 'hidden';
+
+    var showRpgTarget = (dockMode === 'rpg' && tab === 'rpg');
+    if (wi) wi.classList.toggle('hidden', showRpgTarget);
+    if (ws) ws.classList.toggle('hidden', showRpgTarget);
+    if (rTarget) rTarget.classList.toggle('hidden', !showRpgTarget);
 
     if (dockEl) {
       var btns = dockEl.querySelectorAll('.l1-chat-tab');
       for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('is-on', btns[i].getAttribute('data-ctab') === tab);
+        var ct = btns[i].getAttribute('data-ctab');
+        if (ct === 'rpg') {
+          btns[i].classList.toggle('hidden', dockMode !== 'rpg');
+        }
+        btns[i].classList.toggle('is-on', ct === tab);
       }
     }
-    // 同步原生分頁旗標（讓未讀紅點與滾動行為一致）
     if (tab === 'combat' || tab === 'sys') {
       try { if (typeof window.switchLogTab === 'function') window.switchLogTab(tab); } catch (e) {}
     }
-    var activeLog = tab === 'combat' ? cLog : (tab === 'sys' ? sLog : wLog);
+    var activeLog = tab === 'rpg' ? rLog : (tab === 'combat' ? cLog : (tab === 'sys' ? sLog : wLog));
     if (activeLog) activeLog.scrollTop = activeLog.scrollHeight;
   }
 
   function scrollActiveChat(delta) {
-    var id = curChatTab === 'combat' ? 'combat-log' : (curChatTab === 'sys' ? 'sys-log' : 'world-log');
+    var id = curChatTab === 'rpg' ? 'rpg-combat-log' : (curChatTab === 'combat' ? 'combat-log' : (curChatTab === 'sys' ? 'sys-log' : 'world-log'));
     var el = document.getElementById(id);
     if (el) el.scrollTop += delta;
   }
 
+  function clickDom(ids) {
+    for (var i = 0; i < ids.length; i++) {
+      var n = document.getElementById(ids[i]);
+      if (n && typeof n.click === 'function') { n.click(); return true; }
+    }
+    return false;
+  }
+
   function executeQuickAction(action) {
     try {
+      if (action && action.indexOf('manual:') === 0) {
+        var skId = action.slice(7);
+        if (typeof window.manualCast === 'function') window.manualCast(skId);
+        return;
+      }
       if (action === 'openBossHall' && window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
-        window.MOD_RPG.open(); return;
+        window.MOD_RPG.open({ autoOpenBossHall: true }); return;
       }
       if (action === 'returnTown' && typeof window.returnToTown === 'function') {
         window.returnToTown(); return;
@@ -262,24 +333,35 @@
       }
       if (action === 'warehouse') {
         if (typeof window.openWarehouseWindow === 'function') window.openWarehouseWindow();
-        else if (window.L1_WIN_MGR) window.L1_WIN_MGR.open('workbench', 'bag');
+        else if (window.L1_WIN_MGR) window.L1_WIN_MGR.open('bag', 'clean');
         return;
       }
+      if (action === 'relicBatch') {
+        if (window.AFK_RELICBATCH && typeof window.AFK_RELICBATCH.open === 'function') window.AFK_RELICBATCH.open();
+        else clickDom(['m-afk-nav-relicbatch', 'rb-open']);
+        return;
+      }
+      if (action === 'training') {
+        clickDom(['m-afk-nav-train']); return;
+      }
+      if (action === 'dograce') {
+        clickDom(['m-afk-nav-dograce']); return;
+      }
       if (action === 'dex') {
-        if (window.AFK_DEX && typeof window.AFK_DEX.open === 'function') window.AFK_DEX.open();
-        else { var db = document.getElementById('afk-dex-btn'); if (db) db.click(); }
+        if (clickDom(['m-afk-nav-dex', 'm-dex-open'])) return;
+        if (window.AFK_DEX_API && typeof window.AFK_DEX_API.goto === 'function') window.AFK_DEX_API.goto({});
         return;
       }
       if (action === 'wiki') {
-        if (window.AFK_WIKI && typeof window.AFK_WIKI.open === 'function') window.AFK_WIKI.open();
-        else { var wb = document.getElementById('afk-wiki-btn'); if (wb) wb.click(); }
+        if (clickDom(['m-afk-nav-wiki', 'm-wiki-open'])) return;
+        if (window.AFK_WIKI_API && typeof window.AFK_WIKI_API.goto === 'function') window.AFK_WIKI_API.goto({});
         return;
       }
-      if (action === 'vault' && window.MOD_BOOTSTRAP && typeof window.MOD_BOOTSTRAP.openVaultModal === 'function') {
-        window.MOD_BOOTSTRAP.openVaultModal(); return;
+      if (action === 'vault' && window.MOD_PRIVATE_HUB && typeof window.MOD_PRIVATE_HUB.openVaultModal === 'function') {
+        window.MOD_PRIVATE_HUB.openVaultModal(); return;
       }
-      if (action === 'console' && window.MOD_BOOTSTRAP && typeof window.MOD_BOOTSTRAP.openConsoleModal === 'function') {
-        window.MOD_BOOTSTRAP.openConsoleModal(); return;
+      if (action === 'console' && window.MOD_PRIVATE_HUB && typeof window.MOD_PRIVATE_HUB.openConsoleModal === 'function') {
+        window.MOD_PRIVATE_HUB.openConsoleModal(); return;
       }
       if (action === 'saveNow' && typeof window.saveGame === 'function') {
         window.saveGame(); return;
@@ -307,15 +389,29 @@
   }
 
   function isAudioOn(kind) {
+    if (window.L1_AUDIO && typeof window.L1_AUDIO.getState === 'function') {
+      var st = window.L1_AUDIO.getState();
+      return kind === 'sfx' ? !!(st && st.sfx && st.sfx.on) : !!(st && st.bgm && st.bgm.on);
+    }
     var cb = document.getElementById(kind === 'sfx' ? 'set-sfx-on' : 'set-bgm-on');
     if (cb) return !!cb.checked;
     try {
       var k = kind === 'sfx' ? 'fb5_sfx' : 'fb5_bgm';
-      return localStorage.getItem(k) === '1';
+      var raw = localStorage.getItem(k);
+      if (!raw) return false;
+      if (raw === '1') return true;
+      var parsed = JSON.parse(raw);
+      return !!(parsed && parsed.on === true);
     } catch (e) { return false; }
   }
 
   function toggleAudio(kind) {
+    if (window.L1_AUDIO) {
+      if (kind === 'sfx' && typeof window.L1_AUDIO.toggleSfx === 'function') window.L1_AUDIO.toggleSfx();
+      else if (kind === 'bgm' && typeof window.L1_AUDIO.toggleBgm === 'function') window.L1_AUDIO.toggleBgm();
+      syncAudioButtons();
+      return;
+    }
     var next = !isAudioOn(kind);
     try {
       if (kind === 'sfx' && typeof window.setSfxOn === 'function') window.setSfxOn(next);
@@ -343,37 +439,114 @@
     }
   }
 
-  function renderQuickHotbar() {
+  function getLearnedManualSkillSlots() {
+    var out = [];
+    try {
+      var dbSkills = (typeof DB !== 'undefined' && DB && DB.skills) ? DB.skills : null;
+      var p = getLivePlayer();
+      if (!dbSkills || !p || !Array.isArray(p.skills)) return out;
+      var ids = [];
+      for (var id in dbSkills) {
+        var sk = dbSkills[id];
+        if (sk && sk.type === 'manual' && p.skills.indexOf(id) >= 0) ids.push(id);
+      }
+      ids.sort(function (a, b) { return (+dbSkills[a].tier || 0) - (+dbSkills[b].tier || 0); });
+      for (var i = 0; i < ids.length && out.length < 4; i++) {
+        var sid = ids[i];
+        var sdef = dbSkills[sid];
+        var ico = (typeof window.getIconUrl === 'function') ? window.getIconUrl(sdef, true) : '';
+        var cdSec = Math.ceil(Math.max(0, (p.manualCd && p.manualCd[sid]) || 0) / 10);
+        var cost = sdef.mp || 0;
+        try {
+          if (p.d && typeof p.d.getMpCost === 'function') cost = p.d.getMpCost(sdef.mp || 0, sdef.tier);
+        } catch (e2) {}
+        out.push({
+          key: String(out.length + 1),
+          label: String(sdef.n || sid).slice(0, 4),
+          tip: (sdef.n || sid) + (cost ? '（MP ' + cost + '）' : ''),
+          action: 'manual:' + sid,
+          icon: ico || 'assets/icons/skills/絕對屏障.png',
+          cdSec: cdSec,
+          dimmed: !!(cdSec > 0 || (p.mp || 0) < cost),
+        });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function buildIdleHotbarSlots(page) {
+    var base = QUICK_PAGES[page] || QUICK_PAGES[1];
+    if (page !== 1) return base;
+    var manual = getLearnedManualSkillSlots();
+    if (!manual.length) return base;
+    var merged = manual.slice();
+    for (var i = 0; i < base.length && merged.length < 8; i++) {
+      merged.push(Object.assign({}, base[i], { key: String(merged.length + 1) }));
+    }
+    return merged;
+  }
+
+  function renderQuickHotbar(force) {
     var hb = document.getElementById('l1-hotbar');
     if (!hb) return;
-    var slots = QUICK_PAGES[curFtab] || QUICK_PAGES[1];
-    var html = [];
-    for (var i = 0; i < slots.length; i++) {
-      var s = slots[i];
-      html.push(
-        '<button type="button" class="l1-quick-btn' + (s.accent ? ' is-accent' : '') +
-        '" data-qact="' + s.action + '" data-tip="' + s.tip + '">' +
-        '<span class="l1-quick-key">F' + curFtab + '-' + s.key + '</span>' +
-        '<span class="l1-quick-label">' + s.label + '</span>' +
-        '</button>'
-      );
-    }
-    hb.innerHTML = html.join('');
+
     if (dockEl) {
       var ftabs = dockEl.querySelectorAll('.l1-ftab');
       for (var fi = 0; fi < ftabs.length; fi++) {
         ftabs[fi].classList.toggle('is-on', Number(ftabs[fi].getAttribute('data-ftab')) === curFtab);
       }
     }
+
+    if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.renderHotbar === 'function') {
+      rpgAdapter.renderHotbar(hb, curFtab);
+      lastHotbarSig = 'rpg:' + curFtab;
+      return;
+    }
+
+    var slots = buildIdleHotbarSlots(curFtab);
+    var sig = 'idle:' + curFtab + ':' + slots.map(function (s) {
+      return s.action + '|' + (s.cdSec || 0) + '|' + (s.dimmed ? 1 : 0);
+    }).join(',');
+    if (!force && sig === lastHotbarSig) return;
+    lastHotbarSig = sig;
+
+    var html = [];
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      var fKey = 'F' + (i + 5);
+      html.push(
+        '<button type="button" class="l1-quick-btn' + (s.accent ? ' is-accent' : '') + (s.dimmed ? ' is-dim' : '') +
+        '" data-qact="' + escHtml(s.action) + '" data-tip="' + escHtml(s.tip) + '">' +
+        '<span class="l1-quick-key">' + fKey + '</span>' +
+        '<div class="l1-quick-ico-box">' +
+          '<img class="l1-quick-ico" src="' + escHtml(s.icon || 'assets/icons/weapons/長劍.png') + '" alt="" draggable="false">' +
+        '</div>' +
+        '<span class="l1-quick-label">' + escHtml(s.label) + '</span>' +
+        (s.cdSec > 0 ? '<span class="l1-quick-cd">' + s.cdSec + '</span>' : '') +
+        '</button>'
+      );
+    }
+    hb.innerHTML = html.join('');
   }
 
   function syncSysButtonsActive() {
     if (!window.L1_WIN_MGR) return;
+    var ast = typeof window.L1_WIN_MGR.getAssistStatus === 'function' ? window.L1_WIN_MGR.getAssistStatus() : { level: 'none', count: 0 };
+    var inRpg = dockMode === 'rpg';
+
     for (var i = 0; i < SYS_BUTTONS.length; i++) {
       var def = SYS_BUTTONS[i];
       var el = document.getElementById(def.domId);
-      if (!el || !def.winId) continue;
-      el.classList.toggle('is-open', window.L1_WIN_MGR.isOpen(def.winId));
+      if (!el) continue;
+      if (def.winId) {
+        el.classList.toggle('is-open', window.L1_WIN_MGR.isOpen(def.winId));
+      } else if (def.id === 'bosshall') {
+        el.classList.toggle('is-open', inRpg);
+      }
+      if (def.id === 'assistant') {
+        el.setAttribute('data-assist-lvl', ast.level || 'none');
+        el.setAttribute('data-tip', ast.count > 0 ? ('遊戲助手與診斷（' + ast.count + ' 項提醒）') : '遊戲助手與診斷');
+      }
     }
   }
 
@@ -411,12 +584,69 @@
     return 0;
   }
 
+  function applyRpgSnapToDock(rs) {
+    if (!rs) return;
+    var hp = Math.max(0, safeFloor(rs.hp, 0));
+    var mhp = Math.max(1, safeFloor(rs.mhp, 1));
+    var mp = Math.max(0, safeFloor(rs.mp, 0));
+    var mmp = Math.max(1, safeFloor(rs.mmp, 1));
+    var lv = Math.max(1, safeFloor(rs.lv, 1));
+    var expPct = Number.isFinite(Number(rs.expPct)) ? Math.max(0, Math.min(100, Number(rs.expPct))) : 0;
+    var ac = safeFloor(rs.ac, -10);
+    var pots = Math.max(0, safeFloor(rs.pots, 0));
+    var kills = Math.max(0, safeFloor(rs.kills, 0));
+    var gold = Math.max(0, safeFloor(rs.gold, 0));
+
+    var hpPct = Math.max(0, Math.min(100, (hp / mhp) * 100));
+    var mpPct = Math.max(0, Math.min(100, (mp / mmp) * 100));
+
+    setTextIfChanged('l1-dock-map-name', rs.mapTitle || '討伐殿堂');
+    setTextIfChanged('l1-dock-lv', 'LEV: ' + lv);
+    setTextIfChanged('l1-dock-exp-txt', expPct.toFixed(4) + '%');
+    setTextIfChanged('l1-dock-ac', String(ac));
+    setTextIfChanged('l1-dock-pots', String(pots));
+    setTextIfChanged('l1-dock-mr', String(kills));
+    setTextIfChanged('l1-dock-gold', formatGold(gold));
+    setTextIfChanged('l1-dock-role', rs.roleText || '冒險者');
+    setTextIfChanged('l1-txt-hp', 'HP: ' + hp + ' / ' + mhp);
+    setTextIfChanged('l1-txt-mp', 'MP: ' + mp + ' / ' + mmp);
+    setTextIfChanged('l1-rpg-target-hint', rs.targetText || '目標：無（左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回安全區）');
+
+    var barHp = document.getElementById('l1-bar-hp');
+    if (barHp) barHp.style.width = hpPct.toFixed(1) + '%';
+    var barMp = document.getElementById('l1-bar-mp');
+    if (barMp) barMp.style.width = mpPct.toFixed(1) + '%';
+    var barExp = document.getElementById('l1-bar-exp');
+    if (barExp) barExp.style.width = expPct.toFixed(2) + '%';
+
+    var zf = document.getElementById('l1-zone-flag');
+    if (zf) zf.setAttribute('data-zone', rs.zone === 'safe' ? 'safe' : 'combat');
+    var vb = document.getElementById('l1-vitals-bar');
+    if (vb) vb.classList.toggle('is-combat', !!rs.autoCombat);
+
+    var sbLvBtn = document.getElementById('l1-dock-sandbox-lv');
+    if (sbLvBtn) {
+      sbLvBtn.classList.toggle('hidden', !rs.showSandboxLvBtn);
+      if (rs.showSandboxLvBtn) sbLvBtn.textContent = 'Lv.' + lv + ' ↻';
+    }
+
+    if (rpgAdapter && typeof rpgAdapter.syncHotbar === 'function') {
+      var hb = document.getElementById('l1-hotbar');
+      if (hb) rpgAdapter.syncHotbar(hb);
+    }
+    syncAudioButtons();
+  }
+
   function syncHudValues() {
     if (!dockEl || !window.L1_WIN_MGR || !window.L1_WIN_MGR.isDesktopActive()) return;
+    if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.getSnapshot === 'function') {
+      applyRpgSnapToDock(rpgAdapter.getSnapshot());
+      return;
+    }
+
     var p = getLivePlayer();
     var ms = getLiveMapState();
 
-    // 若 player 尚未載入但 DOM 狀態卡已有數值（極早期），做安全後備讀取
     if (!p || !p.cls) {
       var lvEl = document.getElementById('st-lv');
       var hpEl = document.getElementById('txt-hp');
@@ -435,7 +665,6 @@
       || '冒險者';
     var clsName = (document.getElementById('st-classname') && document.getElementById('st-classname').textContent && document.getElementById('st-classname').textContent.trim()) || '';
 
-    // 判斷目前區域：優先看 mapState.current，輔以 #town-view / #battle-view 可見性雙保險
     var curMapId = (ms && ms.current) ? String(ms.current) : '';
     if (!curMapId) {
       var bv = document.getElementById('battle-view');
@@ -481,7 +710,44 @@
     var vb = document.getElementById('l1-vitals-bar');
     if (vb) vb.classList.toggle('is-combat', snap.zone === 'combat');
 
+    renderQuickHotbar(false);
     syncAudioButtons();
+  }
+
+  function setMode(nextMode, adapter) {
+    var m = nextMode === 'rpg' ? 'rpg' : 'idle';
+    dockMode = m;
+    rpgAdapter = m === 'rpg' ? (adapter || null) : null;
+
+    if (dockEl) {
+      dockEl.setAttribute('data-mode', dockMode);
+      var statCell3 = document.getElementById('l1-dock-stat-cell-3');
+      var statMed3 = document.getElementById('l1-dock-stat-med-3');
+      if (statCell3) statCell3.setAttribute('data-tip', dockMode === 'rpg' ? '本場討伐擊殺數' : '魔法防禦 MR');
+      if (statMed3) statMed3.className = 'l1-med ' + (dockMode === 'rpg' ? 'm-mr' : 'm-mr');
+
+      var dragonBtn = document.getElementById('l1-dragon-center-btn');
+      if (dragonBtn) {
+        dragonBtn.setAttribute('data-tip', dockMode === 'rpg' ? '點擊魔龍頭：切換自動鎖王／強攻（發紅光即啟動）' : '點擊魔龍頭：開啟 2D BOSS 討伐殿堂');
+      }
+
+      var sbLvBtn = document.getElementById('l1-dock-sandbox-lv');
+      if (sbLvBtn && dockMode !== 'rpg') sbLvBtn.classList.add('hidden');
+    }
+
+    if (dockMode === 'rpg') {
+      curFtab = 1;
+      attachRpgLogToDock();
+      switchDockChatTab('rpg');
+    } else {
+      detachRpgLogFromDock();
+      if (curChatTab === 'rpg') switchDockChatTab('combat');
+      else switchDockChatTab(curChatTab);
+    }
+
+    renderQuickHotbar(true);
+    syncSysButtonsActive();
+    syncHudValues();
   }
 
   function bindTooltip() {
@@ -516,6 +782,7 @@
 
     dockEl = document.createElement('div');
     dockEl.id = 'l1-shared-dock';
+    dockEl.setAttribute('data-mode', dockMode);
     dockEl.setAttribute('aria-label', '經典天堂控制底座');
 
     var sysHtml = [];
@@ -538,13 +805,13 @@
       '    <div class="l1-exp-track"><div id="l1-bar-exp"></div></div>',
       '    <div class="l1-stat-grid">',
       '      <div class="l1-stat-cell" data-tip="防禦力 AC"><span class="l1-med m-ac" aria-hidden="true"></span><span class="l1-slot-box"><span id="l1-dock-ac" class="l1-cell-val">10</span></span></div>',
-      '      <div class="l1-stat-cell" data-tip="背包藥水存量"><span class="l1-med m-pot" aria-hidden="true"></span><span class="l1-slot-box s-pot"><span id="l1-dock-pots" class="l1-cell-val">0</span></span></div>',
-      '      <div class="l1-stat-cell" data-tip="魔法防禦 MR"><span class="l1-med m-mr" aria-hidden="true"></span><span class="l1-slot-box s-mr"><span id="l1-dock-mr" class="l1-cell-val">0</span></span></div>',
+      '      <div class="l1-stat-cell" data-tip="藥水存量"><span class="l1-med m-pot" aria-hidden="true"></span><span class="l1-slot-box s-pot"><span id="l1-dock-pots" class="l1-cell-val">0</span></span></div>',
+      '      <div class="l1-stat-cell" id="l1-dock-stat-cell-3" data-tip="魔法防禦 MR"><span class="l1-med m-mr" id="l1-dock-stat-med-3" aria-hidden="true"></span><span class="l1-slot-box s-mr"><span id="l1-dock-mr" class="l1-cell-val">0</span></span></div>',
       '      <div class="l1-stat-cell" data-tip="持有金幣"><span class="l1-med m-gold" aria-hidden="true"></span><span class="l1-slot-box s-gold"><span id="l1-dock-gold" class="l1-cell-val">0</span></span></div>',
       '    </div>',
-      '    <div class="l1-align-bar" data-open-win="stats" data-tip="點擊開啟角色狀態與詳細數值">',
+      '    <div class="l1-align-bar" data-open-win="stats" data-tip="點擊開啟角色狀態與改名">',
       '      <span class="l1-med m-law" aria-hidden="true"></span>',
-      '      <div class="l1-align-well"><span class="l1-lawful-img">Lawful</span><span id="l1-dock-role">冒險者</span></div>',
+      '      <div class="l1-align-well"><span class="l1-lawful-img">Lawful</span><span id="l1-dock-role">冒險者</span><button type="button" id="l1-dock-sandbox-lv" class="hidden" title="切換測試體驗等級">Lv.55↻</button></div>',
       '    </div>',
       '    <div class="l1-day-audio-row">',
       '      <div class="l1-day-bar" data-tip="亞丁星象晝夜"></div>',
@@ -559,7 +826,7 @@
       '    <div class="l1-tube-slot hp-slot"><div id="l1-bar-hp"></div><span id="l1-txt-hp">0 / 0</span></div>',
       '    <div class="l1-tube-slot mp-slot"><div id="l1-bar-mp"></div><span id="l1-txt-mp">0 / 0</span></div>',
       '    <div id="l1-dragon-crest"><img id="l1-dragon-bar-img" src="rpg/ui/l1_dragon_bar_hd.png?v=l1hd1" alt="" draggable="false"></div>',
-      '    <button type="button" id="l1-dragon-center-btn" data-tip="點擊魔龍頭：開啟 2D BOSS 討伐殿堂" aria-label="開啟 2D BOSS 討伐殿堂"></button>',
+      '    <button type="button" id="l1-dragon-center-btn" data-tip="點擊魔龍頭：開啟 2D BOSS 討伐殿堂" aria-label="魔龍核心操作鈕"></button>',
       '  </div>',
       '  <div id="l1-chat-shell">',
       '    <div id="l1-chat-head">',
@@ -567,6 +834,7 @@
       '        <button type="button" class="l1-chat-tab is-on" data-ctab="combat">戰鬥</button>',
       '        <button type="button" class="l1-chat-tab" data-ctab="sys">系統</button>',
       '        <button type="button" class="l1-chat-tab" data-ctab="world">世界</button>',
+      '        <button type="button" class="l1-chat-tab hidden" data-ctab="rpg">討伐</button>',
       '      </div>',
       '      <div id="l1-chat-filters"></div>',
       '    </div>',
@@ -580,6 +848,7 @@
       '    </div>',
       '    <div id="l1-chat-input-bar">',
       '      <span class="l1-ime-tag" aria-hidden="true">中</span>',
+      '      <div id="l1-rpg-target-hint" class="hidden">目標：無（左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回安全區）</div>',
       '    </div>',
       '  </div>',
       '</div>',
@@ -587,9 +856,9 @@
       '<div id="l1-dock-right">',
       '  <div class="l1-right-top-row">',
       '    <div class="l1-ftabs">',
-      '      <button type="button" class="l1-ftab is-on" data-ftab="1" data-tip="快捷列 F1（常用戰鬥與強化）">F1</button>',
-      '      <button type="button" class="l1-ftab" data-ftab="2" data-tip="快捷列 F2（倉儲、圖鑑與效率）">F2</button>',
-      '      <button type="button" class="l1-ftab" data-ftab="3" data-tip="快捷列 F3（系統、視窗與音景）">F3</button>',
+      '      <button type="button" class="l1-ftab is-on" data-ftab="1" data-tip="快捷列 F1（主力戰鬥與主動技）">F1</button>',
+      '      <button type="button" class="l1-ftab" data-ftab="2" data-tip="快捷列 F2（鍛造、倉儲與演武）">F2</button>',
+      '      <button type="button" class="l1-ftab" data-ftab="3" data-tip="快捷列 F3（圖鑑、掛機與系統）">F3</button>',
       '    </div>',
       '    <div id="l1-zone-flag" data-zone="safe">Safety zone</div>',
       '  </div>',
@@ -607,10 +876,17 @@
     tipEl.setAttribute('role', 'tooltip');
     gs.appendChild(tipEl);
 
-    // 事件委派
     dockEl.addEventListener('click', function (ev) {
       var target = ev.target;
       if (!target) return;
+
+      if (target.id === 'l1-dock-sandbox-lv') {
+        if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.cycleSandboxTier === 'function') {
+          rpgAdapter.cycleSandboxTier();
+          syncHudValues();
+        }
+        return;
+      }
 
       var openWin = target.closest('[data-open-win]');
       if (openWin && window.L1_WIN_MGR) {
@@ -625,11 +901,14 @@
       var ftab = target.closest('[data-ftab]');
       if (ftab) {
         curFtab = Number(ftab.getAttribute('data-ftab')) || 1;
-        renderQuickHotbar();
+        if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.switchHotbarPage === 'function') {
+          rpgAdapter.switchHotbarPage(curFtab);
+        }
+        renderQuickHotbar(true);
         return;
       }
       var qbtn = target.closest('[data-qact]');
-      if (qbtn) {
+      if (qbtn && dockMode === 'idle') {
         executeQuickAction(qbtn.getAttribute('data-qact'));
         return;
       }
@@ -646,7 +925,12 @@
         return;
       }
       if (target.id === 'l1-dragon-center-btn') {
-        executeQuickAction('openBossHall');
+        if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.toggleAutoCombat === 'function') {
+          rpgAdapter.toggleAutoCombat();
+          syncHudValues();
+        } else {
+          executeQuickAction('openBossHall');
+        }
         return;
       }
       if (target.id === 'l1-dock-sfx') { toggleAudio('sfx'); return; }
@@ -655,7 +939,7 @@
       if (target.id === 'l1-chat-dn') { scrollActiveChat(64); return; }
     });
 
-    renderQuickHotbar();
+    renderQuickHotbar(true);
     bindTooltip();
   }
 
@@ -664,6 +948,7 @@
     if (active) {
       buildDockDom();
       attachChatToDock();
+      if (dockMode === 'rpg') attachRpgLogToDock();
       syncHudValues();
       syncSysButtonsActive();
     } else {
@@ -680,9 +965,14 @@
         syncSysButtonsActive();
       });
     }
+    if (window.L1_AUDIO && typeof window.L1_AUDIO.subscribe === 'function') {
+      window.L1_AUDIO.subscribe(function () {
+        syncAudioButtons();
+      });
+    }
     window.addEventListener('resize', syncModeAttach);
     if (!syncTimer) {
-      syncTimer = window.setInterval(syncHudValues, 280);
+      syncTimer = window.setInterval(syncHudValues, 260);
     }
   }
 
@@ -698,7 +988,11 @@
     SYS_BUTTONS: SYS_BUTTONS,
     QUICK_PAGES: QUICK_PAGES,
     formatDockSnapshot: formatDockSnapshot,
+    setMode: setMode,
+    getMode: function () { return dockMode; },
+    getHotbarElement: function () { return typeof document !== 'undefined' ? document.getElementById('l1-hotbar') : null; },
     switchChatTab: switchDockChatTab,
+    renderQuickHotbar: renderQuickHotbar,
     syncNow: syncHudValues,
   };
 });

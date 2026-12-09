@@ -338,11 +338,13 @@
         return false;
     }
 
-    // 狀態同步廣播（供 2D 討伐殿堂、放置快捷列、設定分頁三方即時對齊）
+    // 狀態同步廣播（供 2D 討伐殿堂、共用底座、放置快捷列、設定分頁同步對齊）
     function broadcastState() {
         syncQuickBar();
         try {
-            if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+            if (root.L1_AUDIO && typeof root.L1_AUDIO.notifyChanged === 'function') {
+                root.L1_AUDIO.notifyChanged();
+            } else if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
                 window.dispatchEvent(new CustomEvent('mod-audio-state-changed', {
                     detail: { sfx: getSfxState(), bgm: getBgmState() }
                 }));

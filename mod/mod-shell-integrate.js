@@ -1057,6 +1057,39 @@
 
     function navigate(target) {
         if (!isEnabled() || !target || typeof target !== 'string') return false;
+        if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
+            if (target === 'rpg:bosshall') {
+                triggerRpgWarmup();
+                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
+                    root.MOD_RPG.open({ autoOpenBossHall: true });
+                    return true;
+                }
+                return false;
+            }
+            if (target === 'vault') {
+                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') {
+                    root.MOD_PRIVATE_HUB.openVaultModal();
+                    return true;
+                }
+                return false;
+            }
+            var v4Map = {
+                'workbench:bag': ['bag', 'clean'],
+                'workbench:enhance': ['bag', 'enhance'],
+                'workbench:sim': ['equip', 'sim_ab'],
+                'workbench:sim:calc': ['equip', 'sim_calc'],
+                'workbench:analytics': ['journal', 'analytics'],
+                'workbench:smartafk': ['settings', 'smartafk'],
+                'workbench:sandbox': ['settings', 'sandbox'],
+                'workbench:squad': ['community', 'squad'],
+                'settings:plugins': ['settings', 'plugins'],
+            };
+            var pair = v4Map[target];
+            if (pair) {
+                root.L1_WIN_MGR.open(pair[0], pair[1]);
+                return true;
+            }
+        }
         if (target === 'rpg:bosshall') {
             triggerRpgWarmup();
             if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {

@@ -76,8 +76,8 @@ function _sfxSyncUI() {
     var v = document.getElementById('set-sfx-vol'); if (v) v.value = _sfxCfg.vol;
 }
 
-function setSfxOn(on) { _sfxCfg.on = !!on; _sfxSaveCfg(); if (on) playSfx('attack'); else stopCreationFrameSfx(); }   // 開啟時試播回饋（toggle 點擊即 user gesture，解鎖播放）
-function setSfxVol(v) { _sfxCfg.vol = Math.max(0, Math.min(100, parseInt(v, 10) || 0)); _sfxSaveCfg(); }
+function setSfxOn(on) { _sfxCfg.on = !!on; _sfxSaveCfg(); if (on) playSfx('attack'); else stopCreationFrameSfx(); if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.notifyChanged) window.L1_AUDIO.notifyChanged(); }   // 開啟時試播回饋（toggle 點擊即 user gesture，解鎖播放）
+function setSfxVol(v) { _sfxCfg.vol = Math.max(0, Math.min(100, parseInt(v, 10) || 0)); _sfxSaveCfg(); if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.notifyChanged) window.L1_AUDIO.notifyChanged(); }
 
 // 🔊 攻擊音效依「武器類型」分檔(attack_<weaponcat>·用 equipCatKey)；受傷依「職業群組+性別」分檔(hurt_<group>_<m|f>)；其餘事件共用單檔。缺對應變體檔→自動退回通用 key(attack/hurt)。
 //   受傷群組(4組)：knight=騎士/戰士/龍騎士、mage=法師/幻術士、elf=妖精/黑暗妖精、royal=王族；性別由 player.avatar(/女|公主/→f否則m) 判定。
@@ -654,6 +654,7 @@ function _bgmCrossfade(oldEl, newEl) {
 }
 
 function _bgmSwitch(scene) {
+    if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.isRpgBgmLocked && window.L1_AUDIO.isRpgBgmLocked()) return;
     if (!_bgmCfg.on) return;
     if (scene === _bgmScene) return;
     var url = _bgmUrl[scene];
@@ -673,10 +674,10 @@ function _bgmStopAll() {
     for (var i = 0; i < 2; i++) { if (_bgmEls[i]) { try { _bgmEls[i].pause(); } catch (e) {} _bgmEls[i].volume = 0; } }
     _bgmActive = -1;
 }
-function _bgmTick() { if (_bgmInited) { try { _bgmSwitch(_bgmDetectScene()); } catch (e) {} } }
+function _bgmTick() { if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.isRpgBgmLocked && window.L1_AUDIO.isRpgBgmLocked()) return; if (_bgmInited) { try { _bgmSwitch(_bgmDetectScene()); } catch (e) {} } }
 
-function setBgmOn(on) { _bgmCfg.on = !!on; _bgmSaveCfg(); if (!on) { _bgmStopAll(); _bgmScene = null; } else { _bgmScene = null; _bgmTick(); } }
-function setBgmVol(v) { _bgmCfg.vol = Math.max(0, Math.min(100, parseInt(v, 10) || 0)); _bgmSaveCfg(); if (!_bgmFadeTimer && _bgmActive >= 0 && _bgmEls[_bgmActive]) _bgmEls[_bgmActive].volume = _bgmTargetVol(); }
+function setBgmOn(on) { _bgmCfg.on = !!on; _bgmSaveCfg(); if (!on) { _bgmStopAll(); _bgmScene = null; } else { _bgmScene = null; _bgmTick(); } if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.notifyChanged) window.L1_AUDIO.notifyChanged(); }
+function setBgmVol(v) { _bgmCfg.vol = Math.max(0, Math.min(100, parseInt(v, 10) || 0)); _bgmSaveCfg(); if (!_bgmFadeTimer && _bgmActive >= 0 && _bgmEls[_bgmActive]) _bgmEls[_bgmActive].volume = _bgmTargetVol(); if (typeof window !== 'undefined' && window.L1_AUDIO && window.L1_AUDIO.notifyChanged) window.L1_AUDIO.notifyChanged(); }
 function _bgmSyncUI() {
     var c = document.getElementById('set-bgm-on'); if (c) c.checked = !!_bgmCfg.on;
     var v = document.getElementById('set-bgm-vol'); if (v) v.value = _bgmCfg.vol;

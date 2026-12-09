@@ -19,8 +19,8 @@
     <link rel="stylesheet" href="css/tailwind-built.css?v=c0926cfba4"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <!-- v4.0 全螢幕經典《天堂》客戶端原生樣式 -->
     <link rel="stylesheet" href="styles/tokens.css?v=cbec654bc0">
-    <link rel="stylesheet" href="styles/client-shell.css?v=3de5c9baa6">
-    <link rel="stylesheet" href="styles/windows.css?v=06498cd9d9">
+    <link rel="stylesheet" href="styles/client-shell.css?v=37f179fbf1">
+    <link rel="stylesheet" href="styles/windows.css?v=b42a93fbd1">
 </head>
 <body class="h-screen w-screen overflow-hidden">
 
@@ -576,7 +576,7 @@
 <script src="js/15-cards.js?v=0c6f17786d.8.37-item-transactions"></script>
 <script src="js/16-equip-book.js?v=75c8aeffa0.8.38-relic-completion"></script>
 <script src="js/18-misc-book.js?v=efb9d0a866.8.15-legacy-import-smooth"></script>
-<script src="js/17-audio.js?v=07c972f6fe.8.1-monia-sfx"></script>
+<script src="js/17-audio.js?v=2bdff94df2.8.1-monia-sfx"></script>
 <script src="js/19-equipment-window.js?v=3d33f8f53d.7.57"></script>
 <script src="js/20-warehouse-window.js?v=f0ce1aeb02.5.100-audit-tail"></script>
 <script src="js/21-relic-book.js?v=7d118874fb.8.15-legacy-import-smooth"></script>
@@ -734,7 +734,7 @@
     <script src="rpg/rpg-save-bridge.js?v=564f3fb0e7"></script>
     <script src="rpg/dev-console.js?v=0993e83571"></script>
     <script src="rpg/rpg-bundle-manifest.js?v=b7b6fc9e89"></script>
-    <script src="rpg/rpg-scene.js?v=20a46fa00b"></script>
+    <script src="rpg/rpg-scene.js?v=adbc703d69"></script>
     <script src="mod/mod-analytics.js?v=ab4bfddd0d"></script>
     <script src="mod/mod-bag-core.js?v=5aef45a730"></script>
     <script src="mod/mod-comfort-ux.js?v=311a82fdda"></script>
@@ -744,13 +744,15 @@
     <script src="mod/mod-workbench.js?v=b8d01cb2c5"></script>
     <script src="mod/mod-assistant.js?v=8f3f1304fc"></script>
     <script src="mod/mod-theme-lineage.js?v=0d7f3861ab"></script>
-    <script src="mod/mod-audio-fx.js?v=613c20f006"></script>
-    <script src="mod/mod-shell-integrate.js?v=340bc9aa5a"></script>
+    <script src="mod/mod-audio-fx.js?v=e2fc23b828"></script>
+    <script src="mod/mod-shell-integrate.js?v=669c4b477d"></script>
     <script src="mod/mod-bootstrap.js?v=7d6592b8e4"></script>
     <!-- ═══════════ 私人雙模式 RPG 擴充層 END ═══════════ -->
     <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
-    <script src="ui/l1-window-manager.js?v=6cf79f488d"></script>
-    <script src="ui/l1-dock.js?v=2f2c8f380c"></script>
+    <script src="audio/audio-engine.js?v=a19a8bb39d"></script>
+    <script src="core/mode-controller.js?v=63935a8df7"></script>
+    <script src="ui/l1-window-manager.js?v=f2110923be"></script>
+    <script src="ui/l1-dock.js?v=d0db69e58b"></script>
     <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>
 </html>

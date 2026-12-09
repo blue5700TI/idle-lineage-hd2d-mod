@@ -109,13 +109,18 @@ test('v4.0 M1: 共用底部雙龍 HUD 雙重 Math.floor 整數紅線與 10 格�
   const safeSnap = Dock.formatDockSnapshot({ hp: 100, mhp: 100, mp: 10, mmp: 10 }, { current: 'town_giran' }, '奇岩城鎮');
   assert.equal(safeSnap.zone, 'safe');
 
-  // 10 格暖羊皮系統鈕數量嚴格鎖定 10 格，涵蓋全核心系統與討伐殿堂
+  // 10 格暖羊皮系統鈕數量嚴格鎖定 10 格，與 5×2 雪碧圖圖案語意 1:1 對齊
   assert.equal(Dock.SYS_BUTTONS.length, 10);
   const sysIds = Dock.SYS_BUTTONS.map((b) => b.id);
-  assert.deepEqual(sysIds, ['stats', 'equip', 'bag', 'skill', 'squad', 'social', 'codex', 'workbench', 'bosshall', 'settings']);
+  assert.deepEqual(sysIds, ['stats', 'bag', 'skill', 'community', 'journal', 'codex', 'assistant', 'bosshall', 'settings', 'system']);
   assert.equal(Dock.QUICK_PAGES[1].length, 8);
   assert.equal(Dock.QUICK_PAGES[2].length, 8);
   assert.equal(Dock.QUICK_PAGES[3].length, 8);
+  for (const page of [1, 2, 3]) {
+    for (const slot of Dock.QUICK_PAGES[page]) {
+      assert.ok(slot.icon && slot.icon.startsWith('assets/icons/'), `F${page}-${slot.key} 必須具備查證過之原廠圖示`);
+    }
+  }
 });
 
 test('v4.0 M1: index.html 已正確掛載 v4 原生樣式與介面模組且受版本壓印保護', () => {
@@ -124,6 +129,8 @@ test('v4.0 M1: index.html 已正確掛載 v4 原生樣式與介面模組且受�
     'styles/tokens.css',
     'styles/client-shell.css',
     'styles/windows.css',
+    'audio/audio-engine.js',
+    'core/mode-controller.js',
     'ui/l1-window-manager.js',
     'ui/l1-dock.js',
   ]) {
