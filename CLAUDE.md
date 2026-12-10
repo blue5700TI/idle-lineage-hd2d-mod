@@ -16,7 +16,7 @@
 | 做「存檔搬家 / 跨裝置轉移」 | `docs/save-transfer.md`(**評估·尚未實作**;整包 localStorage 的打包/還原做法、五種方案的優缺點) |
 | 改 sw.js / 快取 / PWA | `docs/sw-pwa.md` |
 | 改手機或平板版面、覆寫上游手機樣式 | `docs/mobile.md` |
-| 同步上游 | 跑 `/sync-upstream`;背景與 CI 見 `docs/sync-upstream.md` |
+| 同步上游 | **v4 起不再使用**（已脫鉤上游鏡像；原 `/sync-upstream` 與 `docs/sync-upstream.md` 僅作歷史參考） |
 | 改小百科 / 掉落查詢內容 | 跑 `/update-wiki`(內容準則與版面預算都在那支 skill 裡) |
 | 準備 push | 跑 `/prepush`;發版跑 `/release` |
 

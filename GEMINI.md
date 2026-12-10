@@ -50,4 +50,4 @@
 - **本機測試伺服器與防網路驅動衝突規範**：凡供使用者本機外部瀏覽器直連之開發伺服器（如 `http://127.0.0.1:8766`），於 Windows 一律須以 **`BypassSandbox: true`** 於沙盒外啟動（嚴禁在沙盒內開埠供外部瀏覽器連線，避免跨沙盒連線重置撞擊系統多層防毒／廣告過濾驅動引發核心異常）；靜態伺服器須支援 `Accept-Ranges: bytes`（`206 Partial Content`）、`Content-Length`、`?v=` `immutable` 快取（`index.html`、`sw.js`、`version.json` 維持 `no-cache`），且串流回傳**必備** `res.on('close', () => stream.destroy())` 與 `stream.on('error')` 清理；`fetch()` 預熱靜態資源後必須完整消費 response body（如 `r.arrayBuffer()`）。
 - **必跑檢查與簽章指令**：修改 `rpg/`、`mod/`、`afk-*.js`、`sw.js` 後，交付前必須依序執行並全數通過：
   1. `node scripts/stamp-code-versions.mjs` 與 `node scripts/stamp-sw-version.mjs`
-  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 22 支單元測試現行基準 **156/156**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
+  2. `node scripts/verify-all.mjs`（一鍵涵蓋全檔 `node --check`、20 項核心補丁與開關無死結、全外掛 DOM ID、雙簽章 `--check`、全套 23 支單元測試現行基準 **161/161**、台灣在地禁用詞 0 筆命中與資產邊界檢查）。
