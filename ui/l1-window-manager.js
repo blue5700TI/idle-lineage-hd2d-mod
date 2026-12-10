@@ -517,6 +517,7 @@
    */
   function shouldUseDesktopClient(env) {
     env = env || {};
+    if (env.shellOff) return false;   // 玩家在外掛開關關掉「全螢幕客戶端版面」（逃生門）→ 一律走原本版面
     var w = Number(env.width) || 0;
     if (w < DESKTOP_MIN_W) return false;
     var mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(String(env.userAgent || ''));
@@ -528,7 +529,11 @@
     if (typeof window === 'undefined') return false;
     var coarse = false;
     try { coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches); } catch (e) {}
+    // afk-toggles 是不可停用的地基（載入序第一），讀它不違反「基礎設施不依賴可關外掛」；讀不到一律當開啟
+    var shellOff = false;
+    try { shellOff = !!(window.AFK_TOGGLES && !window.AFK_TOGGLES.enabled('v4shell')); } catch (e) {}
     return shouldUseDesktopClient({
+      shellOff: shellOff,
       width: window.innerWidth || 0,
       coarsePointer: coarse,
       userAgent: (typeof navigator !== 'undefined' && navigator.userAgent) || '',

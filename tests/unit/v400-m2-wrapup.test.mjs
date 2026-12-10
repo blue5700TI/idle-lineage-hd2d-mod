@@ -58,6 +58,20 @@ test('v4.0 M2 收尾: 桌機客戶端判準與 afk-mobile 互斥（平板直拿�
   }
 });
 
+test('v4.0 M2 收尾: 「全螢幕客戶端版面」可在外掛開關關掉（逃生門）', () => {
+  // 關掉 → 任何裝置都走原本版面
+  assert.equal(WinMgr.shouldUseDesktopClient({ width: 1920, coarsePointer: false, userAgent: DESKTOP_UA, shellOff: true }), false);
+  assert.equal(WinMgr.shouldUseDesktopClient({ width: 1920, coarsePointer: false, userAgent: DESKTOP_UA, shellOff: false }), true);
+
+  // 必須列在 afk-toggles 內建目錄：殼沒有自己的 afk-*.js 會 register，不在表上面板就找不到、開不回來
+  const tog = readFileSync(join(ROOT, 'afk-toggles.js'), 'utf8');
+  assert.ok(/\{\s*id:\s*'v4shell',[^}]*group:\s*'遊戲介面'/.test(tog), 'afk-toggles 內建目錄要有 v4shell');
+  assert.ok(!/\{\s*id:\s*'v4shell',[^}]*def:\s*false/.test(tog), 'v4shell 預設開啟');
+
+  const wm = readFileSync(join(ROOT, 'ui', 'l1-window-manager.js'), 'utf8');
+  assert.ok(/AFK_TOGGLES\.enabled\('v4shell'\)/.test(wm), '殼要問 afk-toggles 的 v4shell');
+});
+
 test('v4.0 M2 收尾: 開窗避讓——裝備與背包同開不再整個疊在一起', () => {
   const defs = Object.fromEntries(WinMgr.WINDOW_DEFS.map((d) => [d.id, d]));
   for (const vp of [{ width: 1280, height: 614 }, { width: 2560, height: 1254 }]) {

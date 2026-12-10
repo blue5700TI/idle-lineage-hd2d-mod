@@ -95,6 +95,27 @@ const checkShell = async (pg, label, wantV4) => {
 };
 await checkShell(page, '桌機 1280×720', true);
 
+// 🎚️ 逃生門:玩家在外掛開關關掉「全螢幕客戶端版面」(v4shell)→ 桌機回原本三欄,而且開關入口要還在、點得到
+//   (不然關掉之後就開不回來)。殼壞掉時這是玩家唯一的退路。
+const vctx = await browser.newContext(SMOKE_CTX);
+const vpage = await vctx.newPage();
+watch(vpage);
+await skipUiPreset(vpage);
+await vpage.addInitScript(() => { try { localStorage.setItem('afk_toggle_v4shell', '0'); } catch (e) {} });
+await vpage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
+await vpage.waitForTimeout(3000);
+await checkShell(vpage, '桌機 1280×720 + 關掉全螢幕客戶端版面', false);
+const v4OffEntryProblem = await vpage.evaluate(() => {
+  const btn = document.getElementById('afk-toggles-entry');
+  if (!btn) return '左上角「外掛開關」入口不存在';
+  const r = btn.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return '「外掛開關」入口沒有尺寸';
+  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return (top === btn || btn.contains(top)) ? '' : `「外掛開關」入口被「${(top && (top.id || top.tagName)) || '未知元素'}」蓋住`;
+});
+if (v4OffEntryProblem) shellModeProblems.push('桌機 + 關掉全螢幕客戶端版面:' + v4OffEntryProblem + '(關掉後玩家開不回來)');
+await vctx.close();
+
 // 🚫 只迴避指定頭目(afk-bossavoid):驗「沒挑到的王真的不會觸發瞬移逃離」。
 //   為什麼非驗不可:這支的作法是在 autoActions 跑之前,把玩家沒挑到的 BOSS 實例暫時標上 noAutoTeleport,
 //   借上游那行 `mobs.some(m => m && m.boss && !m.noAutoTeleport)` 自己少看到牠們。上游哪天改掉那行的

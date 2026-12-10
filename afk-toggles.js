@@ -64,6 +64,8 @@
     //      判準：外掛裡的 `AFK_TOGGLES.register` 若排在早退之後，它的 id 就必須出現在這張表。
     //      有 scripts/check-toggle-deadend.mjs 靜態擋。
     [
+        // v4 桌機全螢幕客戶端殼(ui/l1-window-manager.js)的逃生門:殼壞掉時玩家關掉它就回到原本三欄。沒有對應的 afk-*.js 檔。
+        { id: 'v4shell', name: '全螢幕客戶端版面', desc: '桌機用全螢幕舞台與浮動視窗；關掉改回原本的三欄版面', group: '遊戲介面' },
         { id: 'mobile', name: '手機版面', desc: '手機專用版面：底部分頁切換、浮動日誌、避開頂端橫幅', group: '遊戲介面' },
         { id: 'npclabel', name: '村莊名牌不出界', desc: '村莊裡站得靠邊的 NPC，名字不會被畫面邊緣切掉', group: '遊戲介面' },
         { id: 'mobname', name: '怪物名稱顯示', desc: '怪物名字要一直顯示、只在鎖定時顯示，還是滑過才顯示', group: '遊戲介面' },
@@ -72,7 +74,7 @@
         { id: 'invlist', name: '背包條列式', desc: '背包改成一行一件，比格子好找', group: '遊戲介面' },
         { id: 'warehouse', name: '倉庫擴充', desc: '倉庫可一鍵存入／取出全部金幣，遺物與席琳遺骸分開列', group: '遊戲介面' },
         { id: 'eqlist', name: '裝備條列式', desc: '裝備分頁改成部位條列，不用看 12 格圖', group: '遊戲介面' },
-        { id: 'npclist', name: '村莊 NPC 條列式', desc: '手機版村莊改成 NPC 清單，點名字就能互動', group: '遊戲介面' },
+        { id: 'npclist', name: '村莊 NPC 條列式', desc: '手機與三欄版面的村莊改成 NPC 清單，點名字就能互動', group: '遊戲介面' },
         { id: 'mapbar', name: '手機地圖列壓縮', desc: '冒險地圖的標題列壓成兩排，少佔畫面', group: '遊戲介面' },
         { id: 'battlehud', name: '手機戰鬥狀態列', desc: '戰鬥畫面上方多一排：等級、防禦、金幣、經驗與血魔量', group: '遊戲介面' },
         { id: 'nozoom', name: '手機取消雙擊放大', desc: '連點兩下不會放大畫面（兩指縮放照常）', group: '遊戲介面' },
