@@ -16,6 +16,8 @@
     'use strict';
     if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('mobile')) return;   // 🎚️ 外掛開關
 
+    // ⚠ ui/l1-window-manager.js 的 shouldUseDesktopClient(桌機全螢幕客戶端殼)是這條判準的鏡像:
+    //   改這裡就要一起改那裡,否則平板/手機橫拿會兩套版面同時套上(smoke 會擋)。
     function detectMobile() {
         try {
             var w = window.innerWidth || 9999;

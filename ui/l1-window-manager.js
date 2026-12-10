@@ -1,7 +1,7 @@
 /**
  * ui/l1-window-manager.js — 《放置天堂 HD-2D》v4.0 經典 PC 領域化多視窗管理器
  *
- * - 桌機（>= 769px）啟用 html.l1-v4-client 全螢幕經典客戶端多視窗模式
+ * - 桌機啟用 html.l1-v4-client 全螢幕經典客戶端多視窗模式（判準見 shouldUseDesktopClient：與 afk-mobile 同一條，觸控平板／手機橫拿不啟用）
  * - 依原廠 10 格金磚與領域劃分系統化組織為 9 大領域視窗＋1 系統選單（廢除雜湊工作台大鍋飯）：
  *   1. stats     角色狀態（含改名、經典／城主徽章、並排裝備／技能捷徑）
  *   2. equip     角色裝備（裝備紙娃娃 / 配裝比較 / 強化試算）
@@ -13,7 +13,7 @@
  *   8. assistant 遊戲助手與診斷（即時建議、風險預警、儲存診斷）
  *   9. settings  掛機與系統設定（掛機自動化 / 智慧掛機 / 魔改沙盒 / 系統與外掛）
  *  10. system    系統選單與存檔（立即存檔、存檔保險箱、整包備份、魔改總控台、切回放置／選角）
- * - 縮至手機寬度（<= 768px）自動無損歸回原版 DOM 容器（含 #afk-isearch），不破壞手機相容版面
+ * - 不符桌機判準（含縮窄視窗）時自動無損歸回原版 DOM 容器（含 #afk-isearch），不破壞手機相容版面
  * - UMD 雙掛載（window.L1_WIN_MGR ＋ module.exports），純邏輯可供單元測試直接驗證
  */
 (function (root, factory) {
@@ -253,7 +253,7 @@
   }
 
   /**
-   * 純函式：依視窗定義與視口尺寸計算預設擺位（狀態左、裝備／背包右，天生並排不重疊）
+   * 純函式：依視窗定義與視口尺寸計算預設擺位（靠左／靠右／置中；同側的視窗會撞位，開窗時由 placeBesideOpenWindows 錯開）
    */
   function computeDefaultRect(def, viewport) {
     var vw = Math.max(320, Math.floor((viewport && viewport.width) || 1280));
@@ -268,6 +268,41 @@
     }
     var y = def.offsetY != null ? def.offsetY : 50;
     return clampWindowRect({ x: x, y: y, width: w, height: h }, { width: vw, height: vh });
+  }
+
+  function overlapArea(a, b) {
+    var ox = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    var oy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  }
+
+  /**
+   * 純函式：開窗時決定擺位。預設位置沒被已開視窗蓋住就用預設；被蓋住就依序試
+   * 「貼在已開視窗左邊／右邊」與階梯錯位，取重疊面積最小者（同分取先試的）。
+   * 裝備與背包預設都靠右，不錯開會整個疊在一起（12/11 實測）。
+   */
+  function placeBesideOpenWindows(def, viewport, occupied) {
+    var base = computeDefaultRect(def, viewport);
+    if (!occupied || !occupied.length) return base;
+    var GAP = 8;
+    var cands = [base];
+    for (var i = 0; i < occupied.length; i++) {
+      var o = occupied[i];
+      cands.push({ x: o.x - base.width - GAP, y: base.y, width: base.width, height: base.height });
+      cands.push({ x: o.x + o.width + GAP, y: base.y, width: base.width, height: base.height });
+    }
+    for (var k = 1; k <= 4; k++) {
+      cands.push({ x: base.x - 36 * k, y: base.y + 30 * k, width: base.width, height: base.height });
+    }
+    var best = base;
+    var bestCost = Infinity;
+    for (var c = 0; c < cands.length; c++) {
+      var r = clampWindowRect(cands[c], viewport);
+      var cost = 0;
+      for (var j = 0; j < occupied.length; j++) cost += overlapArea(r, occupied[j]);
+      if (cost < bestCost) { best = r; bestCost = cost; }
+    }
+    return best;
   }
 
   /**
@@ -300,6 +335,8 @@
         pos: savedPos[d.id] && typeof savedPos[d.id].x === 'number'
           ? { x: savedPos[d.id].x, y: savedPos[d.id].y }
           : null,
+        // 開窗當下算出的避讓位置：只用到這次關窗為止、不寫入位置記憶（別的視窗開關時才不會跟著跳）
+        autoPos: null,
       };
     }
 
@@ -340,6 +377,7 @@
       if (!st) return null;
       st.open = false;
       st.minimized = false;
+      st.autoPos = null;
       order = order.filter(function (x) { return x !== id; });
       return st;
     }
@@ -374,6 +412,7 @@
         if (Object.prototype.hasOwnProperty.call(map, k) && map[k].open) {
           map[k].open = false;
           map[k].minimized = false;
+          map[k].autoPos = null;
           closed.push(k);
         }
       }
@@ -392,6 +431,7 @@
       for (var k in map) {
         if (Object.prototype.hasOwnProperty.call(map, k)) {
           map[k].pos = null;
+          map[k].autoPos = null;
         }
       }
       persist();
@@ -469,9 +509,30 @@
     return { width: vw, height: vh };
   }
 
+  /**
+   * 純函式：要不要啟用桌機全螢幕客戶端。
+   * 手機判準與 afk-mobile.js 的 detectMobile() 同一條（寬 ≥1024 且非行動 UA → 桌機；否則觸控／行動 UA／寬 ≤820 → 手機），
+   * 兩邊不一致時，平板直拿與手機橫拿會兩套版面同時套上（820×1180 實測：畫面混搭、日誌空白）。
+   * 刻意自己判、不讀 body.m-mobile：afk-mobile 可被玩家關掉，殼不能跟著改變行為（CLAUDE.md 基礎設施原則）。
+   */
+  function shouldUseDesktopClient(env) {
+    env = env || {};
+    var w = Number(env.width) || 0;
+    if (w < DESKTOP_MIN_W) return false;
+    var mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(String(env.userAgent || ''));
+    if (w >= 1024 && !mobileUa) return true;
+    return !(env.coarsePointer || mobileUa || w <= 820);
+  }
+
   function isDesktopMode() {
     if (typeof window === 'undefined') return false;
-    return (window.innerWidth || 0) >= DESKTOP_MIN_W;
+    var coarse = false;
+    try { coarse = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches); } catch (e) {}
+    return shouldUseDesktopClient({
+      width: window.innerWidth || 0,
+      coarsePointer: coarse,
+      userAgent: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
+    });
   }
 
   function getLivePlayer() {
@@ -899,8 +960,10 @@
         refreshAssistantBadgeAndBody(true);
         return;
       }
-      if (action === 'saveNow' && typeof window.saveGame === 'function') {
-        window.saveGame();
+      if (action === 'saveNow') {
+        // 🚨 角色未載入（player.cls 為空）時呼叫 saveGame() 會把存檔位蓋成空角色（CLAUDE.md 紅線）
+        var livePlayer = getLivePlayer();
+        if (livePlayer && livePlayer.cls && typeof window.saveGame === 'function') window.saveGame();
         return;
       }
       if (action === 'resetLayout') {
@@ -987,9 +1050,7 @@
     winEl.style.zIndex = String(st.zIndex);
 
     var vp = getStageViewport();
-    var rect = st.pos
-      ? clampWindowRect({ x: st.pos.x, y: st.pos.y, width: def.width, height: def.height }, vp)
-      : computeDefaultRect(def, vp);
+    var rect = currentRect(id, vp);
     winEl.style.left = rect.x + 'px';
     winEl.style.top = rect.y + 'px';
     winEl.style.width = rect.width + 'px';
@@ -1397,6 +1458,54 @@
     }
   }
 
+  // 位置優先序：玩家拖過的（位置記憶）＞這次開窗算的避讓位置＞預設擺位
+  function currentRect(id, vp) {
+    var def = DEF_MAP[id];
+    var st = store && store.getState(id);
+    if (!def || !st) return null;
+    var p = st.pos || st.autoPos;
+    return p
+      ? clampWindowRect({ x: p.x, y: p.y, width: def.width, height: def.height }, vp)
+      : computeDefaultRect(def, vp);
+  }
+
+  // 只在「從關閉狀態打開」時算一次；拖過的視窗照玩家放的位置，縮小再展開的照原位
+  function prepareAutoPos(winId) {
+    var def = DEF_MAP[winId];
+    var st = store.getState(winId);
+    if (!def || !st || st.pos || st.open) return;
+    var vp = getStageViewport();
+    var occupied = [];
+    var ids = store.getOpenIds();
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] === winId) continue;
+      var r = currentRect(ids[i], vp);
+      if (r) occupied.push(r);
+    }
+    if (!occupied.length) return;
+    var base = computeDefaultRect(def, vp);
+    var placed = placeBesideOpenWindows(def, vp, occupied);
+    if (placed.x !== base.x || placed.y !== base.y) st.autoPos = { x: placed.x, y: placed.y };
+  }
+
+  // 重設版面時，已開著的視窗依疊放順序重新錯開（不然全部回預設位置又疊在一起）
+  function relayoutOpenWindows() {
+    var vp = getStageViewport();
+    var ids = store.getOpenIds().slice().sort(function (a, b) {
+      return store.getState(a).zIndex - store.getState(b).zIndex;
+    });
+    var placed = [];
+    for (var i = 0; i < ids.length; i++) {
+      var def = DEF_MAP[ids[i]];
+      var st = store.getState(ids[i]);
+      if (!def || !st) continue;
+      var base = computeDefaultRect(def, vp);
+      var r = placeBesideOpenWindows(def, vp, placed);
+      st.autoPos = (r.x !== base.x || r.y !== base.y) ? { x: r.x, y: r.y } : null;
+      placed.push(r);
+    }
+  }
+
   function openWindow(id, subTab) {
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
@@ -1411,6 +1520,7 @@
       }
       return;
     }
+    prepareAutoPos(resolved.winId);
     store.open(resolved.winId, resolved.subTab);
     syncAllWindows();
   }
@@ -1426,6 +1536,7 @@
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
     if (!activeDesktop) { openWindow(id, subTab); return; }
+    prepareAutoPos(resolved.winId);
     store.toggle(resolved.winId, resolved.subTab);
     syncAllWindows();
   }
@@ -1439,6 +1550,7 @@
   function resetLayout() {
     if (!store) return;
     store.resetPositions();
+    relayoutOpenWindows();
     syncAllWindows();
   }
 
@@ -1549,6 +1661,8 @@
     WORKBENCH_ALIAS: WORKBENCH_ALIAS,
     clampWindowRect: clampWindowRect,
     computeDefaultRect: computeDefaultRect,
+    placeBesideOpenWindows: placeBesideOpenWindows,
+    shouldUseDesktopClient: shouldUseDesktopClient,
     createWindowStateStore: createWindowStateStore,
     resolveWindowTarget: resolveWindowTarget,
     open: openWindow,

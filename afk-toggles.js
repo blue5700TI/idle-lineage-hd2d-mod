@@ -72,7 +72,7 @@
         { id: 'invlist', name: '背包條列式', desc: '背包改成一行一件，比格子好找', group: '遊戲介面' },
         { id: 'warehouse', name: '倉庫擴充', desc: '倉庫可一鍵存入／取出全部金幣，遺物與席琳遺骸分開列', group: '遊戲介面' },
         { id: 'eqlist', name: '裝備條列式', desc: '裝備分頁改成部位條列，不用看 12 格圖', group: '遊戲介面' },
-        { id: 'npclist', name: '村莊 NPC 條列式', desc: '村莊改成 NPC 清單，點名字就能互動', group: '遊戲介面' },
+        { id: 'npclist', name: '村莊 NPC 條列式', desc: '手機版村莊改成 NPC 清單，點名字就能互動', group: '遊戲介面' },
         { id: 'mapbar', name: '手機地圖列壓縮', desc: '冒險地圖的標題列壓成兩排，少佔畫面', group: '遊戲介面' },
         { id: 'battlehud', name: '手機戰鬥狀態列', desc: '戰鬥畫面上方多一排：等級、防禦、金幣、經驗與血魔量', group: '遊戲介面' },
         { id: 'nozoom', name: '手機取消雙擊放大', desc: '連點兩下不會放大畫面（兩指縮放照常）', group: '遊戲介面' },

@@ -20,7 +20,10 @@
     var st = document.createElement('style');
     st.id = 'afk-npclist-css';
     st.textContent = [
-        'body.afk-npclist #town-npc-map{display:none!important;}',
+        // 🖥️ 桌機全螢幕客戶端(html.l1-v4-client,寬螢幕非觸控才有)的舞台就是 HD 城鎮站位 → 那裡照常顯示地圖、藏起列表;
+        //    列表只在手機/平板版面生效。class 會隨視窗縮放即時切換,純 CSS 就跟得上。
+        'html:not(.l1-v4-client) body.afk-npclist #town-npc-map{display:none!important;}',
+        'html.l1-v4-client #afk-npclist{display:none;}',
         '#afk-npclist{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-bottom:12px;}',
         // 🚨 flex:0 0 auto 不可拿掉:列表是 flex column,列預設 flex-shrink:1 → 列數一多就被容器高度「壓扁」,
         //    壓到 min-height 後兩行介紹的字直接被裁掉(看起來像字太擠)。要的是「列各自撐開、整份用捲的」。
@@ -86,18 +89,35 @@
     // 它會對看不見的 NPC 每秒換 8 次 sprite src(8 隻 NPC＝每秒 64 次),停在村莊就一直跑,純浪費電。
     // 不去搶 .hidden(核心開關 NPC 功能視窗時會自己加減),改成清空動畫清單＝畫面凍在第 0 幀。
     // 反正地圖看不見,凍住沒有任何損失;清單圖示也因此每次都是同一幀。
+    // 🖥️ 桌機全螢幕客戶端(html.l1-v4-client)地圖看得見 → 不凍。平板轉向/縮放視窗會在兩種版面間切換,
+    //    所以凍的時候把清單收著(_parked),切回桌機客戶端再放回去,NPC 才不會停在第 0 幀直到下次進村。
+    var _parked = null;
+    function isDesktopClient() { return document.documentElement.classList.contains('l1-v4-client'); }
     function freezeMapAnim() {
+        if (isDesktopClient()) return;
         if (typeof _townNpcSprites === 'undefined' || !Array.isArray(_townNpcSprites)) return;
+        if (_townNpcSprites.length) _parked = _townNpcSprites.slice();
         _townNpcSprites.length = 0;
+    }
+    function thawMapAnim() {
+        if (!_parked || typeof _townNpcSprites === 'undefined' || !Array.isArray(_townNpcSprites)) return;
+        if (!_townNpcSprites.length) Array.prototype.push.apply(_townNpcSprites, _parked);
+        _parked = null;
     }
 
     var _orig = window.renderTownNPCMap;
     window.renderTownNPCMap = function (townId) {
         var r = _orig.apply(this, arguments);
+        _parked = null;   // 核心每次重畫都換一批新 sprite,收著的舊清單作廢
         try { buildList(townId); } catch (e) {}
         freezeMapAnim();   // 一定要排在 buildList 之後:清單是從地圖那些 .tn-body 鏡射出來的
         return r;
     };
+
+    // html.l1-v4-client 由 ui/l1-window-manager.js 在 resize 時切換;它的監聽器較晚註冊 → 排到下一輪再看結果
+    window.addEventListener('resize', function () {
+        setTimeout(function () { if (isDesktopClient()) thawMapAnim(); else freezeMapAnim(); }, 0);
+    });
 
     try { console.log('[AFK-npclist] hooks OK — 村莊 NPC 條列式已啟用(外掛開關可關回地圖站位)。'); } catch (e) {}
 })();

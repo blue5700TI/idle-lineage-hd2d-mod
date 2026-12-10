@@ -4,13 +4,15 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-11 · Gemini）
+## 目前狀態（2026-12-11 · Claude）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤。
-- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）**、**M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）** 與 **M2（2D 討伐殿堂無縫融入主舞台＋統一音景引擎＋10 磚領域視窗系統化重組）**，均尚未 push（待使用者實機體驗確認並同意後推送）。
-- 單元測試基準：23 支檔案、161/161（`node --test tests/unit/*.test.mjs`）；`verify-all.mjs` 7/7 關全過（`CODE_VERSION: code-998924bdd443`）。
+- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）**、**M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）** 與 **M2（2D 討伐殿堂無縫融入主舞台＋統一音景引擎＋10 磚領域視窗系統化重組）**，以及 **M1/M2 收尾四項**（見下方清單），均尚未 push（待使用者實機體驗確認並同意後推送）。
+- 單元測試基準：24 支檔案、165 項。⚠️ 收尾 commit 照規矩**沒壓印**（`?v=` 與 `CODE_VERSION` 留給 push 前的 `/prepush`），所以在壓印前 `verify-all.mjs` 第 3 關與 `v250-hygiene` 那 1 項會紅、只列出這次改到的 6 個檔——屬預期，其餘 6 關與 164 項全過。
 
 ## 最近完成
+
+- **（`v4-unified` 本地已提交 · Claude）v4.0 M1/M2 收尾四項**（清單與做法見下方「M1/M2 收尾」）：平板直拿／手機橫拿不再兩套版面混搭、桌機城鎮顯示 HD 地圖、裝備與背包開窗自動錯開、立即存檔先確認角色已載入。新增 `tests/unit/v400-m2-wrapup.test.mjs`；`smoke-hooks.mjs` 第一／二／四輪加驗「`html.l1-v4-client` 與 `body.m-mobile` 互斥」（換回修正前的殼會重現問題，已確認擋得住）。用 `.testdata/` 7 份真實存檔（王族 691 件背包、倉庫 656 件）跑無頭瀏覽器實測：主選單（未載入角色）按底座的立即存檔，存檔一個 byte 都沒變、進遊戲後存檔照常寫入且職業／等級／裝備／背包品項與原檔一致、開關全部 10 個視窗不改金幣與背包、0 頁面錯誤（腳本 `.scratch/classic-hud-verify/v4-wrapup-realsave.mjs`）。
 
 - **（`v4-unified` 本地已提交 · Gemini）v4.0 M2 2D 討伐殿堂無縫融入主舞台 × 統一音景引擎 × 10 磚領域視窗系統化重組**：
   - **統一音景與模式編排**：新增 `audio/audio-engine.js`（`L1_AUDIO`）整合 `js/17-audio.js`、`mod/mod-audio-fx.js`（保持 `v300-audio-polish` 相容）與 2D 殿堂 5 王 BGM，具嚴格 `rpgBgmLocked` 防疊音與 JSON `fb5_sfx`/`fb5_bgm` 預設靜音管理；新增 `core/mode-controller.js`（`L1_MODE_CTRL`）原生編排 `IDLE ↔ RPG` 切換、寫入鎖與離線游標推進。
@@ -76,10 +78,6 @@
     - NPC 互動浮窗（`#town-interaction-container`）升級完整 `FRAME_9SLICE_MODAL` 雕花石板大框；左欄狀態卡凹槽化、中欄日誌清除 `9999px` 膠囊改方角石刻過濾牌、右欄 3×4 主導覽鈕清淨行內五彩漸層並暖化 9 大分頁卡片與 `.game-tooltip`（已於 `1280×800` 與 `390×844` 完成實機雙輪驗收，`0` console error）。
   - 補齊 `tests/unit/v300-rpg-theme.test.mjs`（涵蓋全 23 處 `1600×900` JPEG、152 位 NPC 邊界與間距、城堡／城鎮檔名區分、全形括號編碼、`silentcave.png` 別名、王座血盟／動態改名／冥皇點號容錯與無損還原），完成雙簽章與 `verify-all.mjs` 7/7 關（147/147）。
 
-- **`590f2c4fb`（Gemini）第 5 王「風洞之主 克特」專屬實景討伐場地大底圖（`wind_citadel`）× 1:1 格網校準 × 選王舞台同步**：
-  - 打造克特專屬 `1920×1080` 真 `2:1` 斜角實景大底圖 `rpg/arenas/arena_kurt.jpg?v=7fe520a25f`（冷冽玄武岩風洞石窟＋八芒星騎士團審判圓陣＋北側五階銀石指揮王座＋6 座冷銀藍魔法火盆石柱＋東南寬闊石橋安全區），徹底解除原借用死騎王座之現況。
-  - `rpg/map-prototype.js`、`rpg/rpg-boss-hall.js` 與 `rpg/rpg-scene.js` 補齊 `wind_citadel` 獨立場地幾何、`.scratch/calib_kurt.png` 1:1 校準之 `coverPillars`／`lightPoints`、三段畫質（小地圖／純經典／省電八芒星地紋）、`wind_gale` 銀藍寒風微粒與「討伐殿堂：風洞騎士審判殿堂」標題，同步升級克特選王舞台圖為新專屬風洞聖殿實景（`?v=l1boss8`）並擴充 `arena-v240.test.mjs` 與 `boss-hall-kurt.test.mjs`。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.0 一體化重組總方針（2026-12-09 核准）**：正式脫鉤上游鏡像，維持零建置純靜態原生架構與 100% 繼承 `SIG1` 正式存檔；採全螢幕經典 PC《天堂》客戶端風格（桌機為主、手機直式維持精簡收菜相容）、可拖曳多視窗、雙模式共用主舞台與底部雙龍 HUD、全數保留原版子系統、76 支 `afk-*` 外掛逐步瘦身並收斂為 14 項直覺設定，採 M0–M5 六階段漸進落地（詳見 `docs/v4-architecture-plan.md`）。
@@ -93,12 +91,12 @@
 ## 下一步候選（v4.0 路線圖）
 
 ### M1/M2 收尾（開 M3 前先做）
-以下為 Claude 12/11 實測發現的問題（尚未修改，開 M3 前須先處理／確認）：
-- **平板直拿／手機橫拿時兩套版面同時生效**：`v4` 殼用「寬 ≥769」判桌機（`ui/l1-window-manager.js:472`），`afk-mobile` 用「觸控或寬 ≤820」判手機；`820×1180` 實測 `html.l1-v4-client` 與 `body.m-mobile` 同時存在，畫面混搭、日誌空白，`smoke` 第四輪沒抓到。
-- **「村莊 NPC 條列式」預設開啟（`afk-toggles.js:75`）**：新角色在桌機看不到 HD 城鎮。
-- **裝備與背包視窗預設位置幾乎完全重疊**：兩個都靠右（`anchor: 'right', offsetX: 16, offsetY: 50`）。
-- **逃生門原則衝突待使用者拍板**：`v4` 殼沒有關閉開關；計畫 M3 又要把 `afk-toggles` 收成 14 項設定，和 `CLAUDE.md`「每支外掛都能單獨關掉當逃生門」的原則衝突，需要使用者拍板。
-- **兩個「立即存檔」直接呼叫 `saveGame()`，沒先確認 `player.cls`**：`ui/l1-dock.js:485`、`ui/l1-window-manager.js:902`。
+Claude 12/11 實測發現的五項，四項已修（本地 commit），一項待使用者拍板：
+- ✅ **平板直拿／手機橫拿時兩套版面同時生效**：殼改用 `shouldUseDesktopClient`（`ui/l1-window-manager.js`），與 `afk-mobile.js` 的 `detectMobile()` 同一條判準（寬 ≥1024 且非行動 UA → 桌機；否則觸控／行動 UA／寬 ≤820 → 手機）。刻意自己判、不讀 `body.m-mobile`，玩家關掉「手機版面」時殼也不會跳出來。
+- ✅ **「村莊 NPC 條列式」蓋掉桌機 HD 城鎮**：開關維持預設開，但只在手機／平板版面生效；桌機客戶端照常顯示 HD 城鎮站位與 NPC 動畫（`afk-npclist.js`，平板轉向時動畫跟著凍結／恢復）。
+- ✅ **裝備與背包視窗預設位置重疊**：預設位置不變，改成開窗時若被已開視窗蓋住就貼到旁邊（`placeBesideOpenWindows`）；避讓位置只用到關窗為止、不寫入位置記憶，玩家拖過的照舊記住。
+- ⏳ **逃生門原則衝突待使用者拍板**：`v4` 殼沒有關閉開關；計畫 M3 又要把 `afk-toggles` 收成 14 項設定，和 `CLAUDE.md`「每支外掛都能單獨關掉當逃生門」的原則衝突，需要使用者拍板。
+- ✅ **兩個「立即存檔」沒先確認 `player.cls`**：`ui/l1-dock.js`、`ui/l1-window-manager.js` 都改成角色已載入才呼叫 `saveGame()`。
 
 ### M3–M5 路線圖
 
@@ -110,3 +108,5 @@
 
 - `v4-unified` 分支起已解除 `js/`、`css/`、`index.html` 唯讀鎖，但仍嚴禁修改 `assets/`、`public/` 且 push 前務必經使用者親口同意。
 - 原廠精靈原檔在 `.scratch/og_lineage/`（gitignore，從 `Downloads/og_lineage.rar` 解出），驗收腳本在 `.scratch/classic-hud-verify/`。
+- **桌機殼與手機殼的判準是一對鏡像**：`ui/l1-window-manager.js` 的 `shouldUseDesktopClient` ⇄ `afk-mobile.js` 的 `detectMobile()`。M3 要收斂成「單一手機相容控制器」時，兩邊必須一起改（`smoke` 會擋兩殼同時套上）；殼不可改讀 `body.m-mobile`（那支能被玩家關掉）。
+- `.testdata/` 已放 7 份真實存檔（gitignore，來源見 `Documents\fable5_save_*`），驗存檔／背包／倉庫相關改動先用它；`playwright` 裝在 `.scratch/classic-hud-verify/node_modules`，跑 smoke 要先把 `scripts/smoke-hooks.mjs` 複製成那裡的 `_smoke-hooks.mjs` 再從 repo 根目錄執行。

@@ -80,6 +80,21 @@ const _deadline = Date.now() + 20000;   // 最多等 20 秒讓全部外掛初始
 while (Date.now() < _deadline && !seen(need)) await page.waitForTimeout(200);
 await page.waitForTimeout(300);   // 緩衝:讓 hooks 之後的索引(dex/wiki)與 AFK_EXTRA 建好,再做地圖翻譯檢查
 
+// 🖥️📱 桌機客戶端殼(html.l1-v4-client)與手機殼(body.m-mobile)必須互斥。
+//   兩邊各自判「是不是手機」:殼在 ui/l1-window-manager.js 的 shouldUseDesktopClient,手機殼在 afk-mobile.js 的 detectMobile()。
+//   判準一不一致,平板直拿/手機橫拿就兩套版面同時套上(820×1180 實測:畫面混搭、日誌空白)。
+//   殼刻意自己算、不讀 body.m-mobile(afk-mobile 可被玩家關掉),所以兩條判準只能靠這裡盯著對齊。
+const shellModeProblems = [];
+const checkShell = async (pg, label, wantV4) => {
+  const s = await pg.evaluate(() => ({
+    v4: document.documentElement.classList.contains('l1-v4-client'),
+    mobile: document.body.classList.contains('m-mobile'),
+  }));
+  if (s.v4 && s.mobile) shellModeProblems.push(`${label}:桌機客戶端殼與手機殼同時套上(html.l1-v4-client + body.m-mobile)`);
+  if (s.v4 !== wantV4) shellModeProblems.push(`${label}:桌機客戶端殼應該${wantV4 ? '開' : '關'},實際是${s.v4 ? '開' : '關'}`);
+};
+await checkShell(page, '桌機 1280×720', true);
+
 // 🚫 只迴避指定頭目(afk-bossavoid):驗「沒挑到的王真的不會觸發瞬移逃離」。
 //   為什麼非驗不可:這支的作法是在 autoActions 跑之前,把玩家沒挑到的 BOSS 實例暫時標上 noAutoTeleport,
 //   借上游那行 `mobs.some(m => m && m.boss && !m.noAutoTeleport)` 自己少看到牠們。上游哪天改掉那行的
@@ -189,6 +204,7 @@ await skipUiPreset(mpage);
 await mpage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 const _mDeadline = Date.now() + 20000;
 while (Date.now() < _mDeadline && !seen(needMobileOnly)) await mpage.waitForTimeout(200);
+await checkShell(mpage, '手機直式 iPhone 13', false);
 
 // --- 第三輪:手機 + 「手機版面」外掛關閉 ---
 //   為什麼要驗這個:玩家可以逐支關外掛,但 afk-toggles 的逃生門按鈕與各外掛入口「不可以跟著消失」——
@@ -260,6 +276,7 @@ watch(tpage);
 await skipUiPreset(tpage);
 await tpage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await tpage.waitForTimeout(3000);
+await checkShell(tpage, '平板直拿 820×1180(觸控)', false);
 const tabletProblems = await tpage.evaluate(() => {
   const bad = [];
   const SCROLLABLE = ['auto', 'scroll'];
@@ -473,6 +490,14 @@ if (equipPageProblems.length) {
   console.error('冒煙測試失敗:小百科「裝備」分頁的覆蓋/版面有問題:');
   for (const p of equipPageProblems) console.error('  ' + p);
   console.error('  判準:部位對不上分組桶的裝備要落進「❓ 其他部位」,不可整組消失(見 afk-wiki.js 的 equipGroupKey / EQUIP_GROUPS)。');
+  die();
+}
+
+if (shellModeProblems.length) {
+  console.error('冒煙測試失敗:桌機客戶端殼與手機殼的判準沒對齊(平板/手機橫拿會兩套版面混搭):');
+  for (const p of shellModeProblems) console.error('  ' + p);
+  console.error('  判準:ui/l1-window-manager.js 的 shouldUseDesktopClient 必須與 afk-mobile.js 的 detectMobile() 同一條,');
+  console.error('       改一邊就要一起改另一邊;殼不可改讀 body.m-mobile(afk-mobile 能被玩家關掉)。');
   die();
 }
 

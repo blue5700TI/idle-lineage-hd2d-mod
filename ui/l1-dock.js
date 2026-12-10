@@ -6,7 +6,7 @@
  * - 雙模式真共用底座：透過 setMode('idle' | 'rpg', adapter) 讓放置端與 2D 討伐殿堂共用同一套
  *   雙龍角血魔、圓徽狀態座、四頁籤長矛聊天室、F1–F3 快捷盤、10 格金磚與音訊開關
  * - 所有角色數值皆於入口與渲染端雙重執行 Math.floor，杜絕浮點尾數外露
- * - 桌機（>= 769px）原地掛接原生元素；手機直式（<= 768px）自動無損歸回原 DOM 位置
+ * - 桌機客戶端啟用時（L1_WIN_MGR.isDesktopActive()）原地掛接原生元素；否則自動無損歸回原 DOM 位置
  * - UMD 雙掛載（window.L1_DOCK ＋ module.exports），支援純邏輯單元測試
  */
 (function (root, factory) {
@@ -482,8 +482,11 @@
       if (action === 'console' && window.MOD_PRIVATE_HUB && typeof window.MOD_PRIVATE_HUB.openConsoleModal === 'function') {
         window.MOD_PRIVATE_HUB.openConsoleModal(); return;
       }
-      if (action === 'saveNow' && typeof window.saveGame === 'function') {
-        window.saveGame(); return;
+      if (action === 'saveNow') {
+        // 🚨 角色未載入（player.cls 為空）時呼叫 saveGame() 會把存檔位蓋成空角色（CLAUDE.md 紅線）
+        var livePlayer = getLivePlayer();
+        if (livePlayer && livePlayer.cls && typeof window.saveGame === 'function') window.saveGame();
+        return;
       }
       if (action === 'resetWins' && window.L1_WIN_MGR) {
         window.L1_WIN_MGR.resetLayout(); return;
