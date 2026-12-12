@@ -849,6 +849,9 @@ function petsTick() {
     let outs = petsOutList();
     if (!outs.length) return;
     let wild = _petInWild();
+    let _tacticDecision = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.evaluateIdleLiveDecision === 'function')
+        ? MOD_SQUAD_CMD.evaluateIdleLiveDecision()
+        : null;
     outs.forEach(p => {
         let d = petDerive(p); if (!d) return;
         // 倒地：非野外（安全區）免費復活；野外等 5 秒復活卷軸
@@ -876,14 +879,23 @@ function petsTick() {
         let pst = p._statuses || {};
         if ((pst.freeze || 0) > 0 || (pst.stun || 0) > 0 || (pst.stone || 0) > 0 || (pst.sleep || 0) > 0 || (pst.paralyze || 0) > 0) return;
         if ((p._actionCd || 0) > 0) p._actionCd--;
-        // 選目標：最近的敵人（依戰場座標；無座標退 getTarget）
-        let tgt = _petPickTarget(p);
+        let _tacRes = (_tacticDecision && _tacticDecision.active && typeof MOD_SQUAD_CMD !== 'undefined' && typeof MOD_SQUAD_CMD.resolveIdleTargetForMember === 'function')
+            ? MOD_SQUAD_CMD.resolveIdleTargetForMember(p, 'pet', _tacticDecision)
+            : null;
+        let _tacticIntent = (_tacRes && _tacRes.controlled) ? _tacRes.intent : null;
+        if (_tacticIntent && (_tacticIntent.order === 'hold' || _tacticIntent.allowAttack === false)) {
+            return;
+        }
+        // 選目標：戰術指定合法目標優先，否則走原距離選敵（無座標退 getTarget）
+        let tgt = (_tacRes && _tacRes.target && !_tacRes.target._dead && (_tacRes.target.curHp || 0) > 0)
+            ? _tacRes.target
+            : _petPickTarget(p);
         if (!tgt) return;
         // 技能（依施法速度節奏·MP 足夠才放）
         if (d.castItv > 0 && def.sk.length && !((pst.silence || 0) > 0 || (pst.magicseal || 0) > 0)) {
             p._castCd = (p._castCd != null ? p._castCd : (d.castItv - 1)) - 1;
-            if (p._castCd <= 0 && (p._actionCd || 0) <= 0) {
-                let _ok; if (typeof threatWrap === 'function') threatWrap(p, () => { _ok = petCastSkill(p, d, tgt); }); else _ok = petCastSkill(p, d, tgt);   // 🎯 v3.7.97 仇恨：寵物技能傷害→記給該寵物
+            if (p._castCd <= 0 && (p._actionCd || 0) <= 0 && (!_tacticIntent || _tacticIntent.allowAttackSkill !== false)) {
+                let _ok; if (typeof threatWrap === 'function') threatWrap(p, () => { _ok = petCastSkill(p, d, tgt, _tacticIntent); }); else _ok = petCastSkill(p, d, tgt, _tacticIntent);   // 🎯 v3.7.97 仇恨：寵物技能傷害→記給該寵物
                 if (_ok) { p._castCd = d.castItv; p._actionCd = 4; }
                 else p._castCd = Math.min(10, d.castItv);
             }
@@ -892,7 +904,9 @@ function petsTick() {
         p._atkCd = (p._atkCd != null ? p._atkCd : (d.atkItv - 1)) - 1;
         p._stunCycle = false;
         if (p._atkCd <= 0 && (p._actionCd || 0) <= 0) {
-            tgt = _petPickTarget(p);   // 技能可能已擊殺
+            tgt = (_tacRes && _tacRes.target && !_tacRes.target._dead && (_tacRes.target.curHp || 0) > 0)
+                ? _tacRes.target
+                : _petPickTarget(p);   // 技能可能已擊殺
             if (tgt) { if (typeof threatWrap === 'function') threatWrap(p, () => petAttackOnce(p, d, tgt)); else petAttackOnce(p, d, tgt); p._actionCd = 3; }   // 🎯 v3.7.97 仇恨：寵物普攻傷害→記給該寵物
             p._atkCd = Math.ceil(d.atkItv * ((pst.slowAtk || 0) > 0 ? 2 : 1));
         }
@@ -981,9 +995,16 @@ function petDebuffChance(p, d, target, sk) {
     let ch = (sk.acc || 50) + d.tier * 8 + ((p.lv || 1) - (target.lv || 1)) * 0.5 - effMr * 0.35 + petCharmCombatBonus().hit * 0.5 - (target.boss ? 10 : 0);
     return _petClamp(ch, 5, 90);
 }
-function petCastSkill(p, d, target) {
+function petCastSkill(p, d, target, tacticIntent) {
     let def = PET_BOOK[p.form];
-    let usable = def.sk.filter(s => p.mp >= s.mp);
+    let _mmpEff = (p.mmp || 0) + ((d && d.mmpBonus) || 0);
+    let usable = def.sk.filter(s => {
+        if (p.mp < s.mp) return false;
+        if (tacticIntent && tacticIntent.reserveMpPct > 0 && typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.canSpendMpForSkill === 'function') {
+            return MOD_SQUAD_CMD.canSpendMpForSkill({ mp: p.mp, mmp: _mmpEff, cost: s.mp, reserveMpPct: tacticIntent.reserveMpPct, priorityRescue: false, isEmergencyHeal: false });
+        }
+        return true;
+    });
     if (!usable.length) return false;
     // 權重擇一（w 欄位·未標=均分）
     let sk;

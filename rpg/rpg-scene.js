@@ -514,8 +514,13 @@
                     var aMagicDmg = Math.floor(ad.magicDmg || 0);
                     var healPow = isMage ? Math.max(30, Math.floor((24 + (aInt + aMagicDmg) * 2.2) * royalMult)) : 0;
 
+                    var aStableId = (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.resolveMemberStableId === 'function')
+                        ? root.MOD_SQUAD_CMD.resolveMemberStableId(a, 'merc')
+                        : ('ally_' + (a._slot != null ? a._slot : ai));
                     list.push({
                         uid: 'ally_' + (a._slot != null ? a._slot : ai),
+                        stableId: aStableId,
+                        sourceHealHpPct: (a._healHpPct != null && Number.isFinite(Number(a._healHpPct))) ? Number(a._healHpPct) : null,
                         kind: 'merc',
                         name: a._allyName || av || ('傭兵' + (mercCount + 1)),
                         cls: aCls,
@@ -580,8 +585,12 @@
                     var pDmg = pDer ? Math.max(7, Math.floor((pDer.avgAtk * pDer.damageMult * pDer.attackMult) + (pGear.dmg || 0))) : Math.max(7, Math.floor((pt.lv || 8) * 1.15));
                     var pHit = pDer ? Math.floor((pDer.hit || 11) + (pGear.hit || 0)) : Math.max(11, Math.floor((pt.lv || 8) * 1.1));
                     var pSpd = (pDer && pDer.aspd > 0) ? Math.max(0.28, Math.min(1.4, pDer.aspd / 10)) : 0.72;
+                    var pStableId = (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.resolveMemberStableId === 'function')
+                        ? root.MOD_SQUAD_CMD.resolveMemberStableId(pt, 'pet')
+                        : ('pet_' + (pt.uid != null ? pt.uid : pi));
                     list.push({
                         uid: 'pet_' + (pt.uid != null ? pt.uid : pi),
+                        stableId: pStableId,
                         kind: 'pet',
                         name: pt.name || pForm,
                         cls: '',
@@ -615,8 +624,12 @@
                     try { if (typeof _sumDeriveAny === 'function') sDer = _sumDeriveAny(sm, player); } catch (eSd) {}
                     var sDmg = sDer ? Math.max(9, Math.floor((sDer.flat + (sDer.dice || 4) * 0.6) * (sDer.dmgMult || 1))) : Math.max(11, Math.floor((sm.lv || 15) * 1.25));
                     var sSpd = (sDer && sDer.aspd > 0) ? Math.max(0.35, Math.min(1.5, sDer.aspd / 10)) : 0.85;
+                    var sStableId = (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.resolveMemberStableId === 'function')
+                        ? root.MOD_SQUAD_CMD.resolveMemberStableId(sm, 'summon')
+                        : ('session:sum_' + (sm.uid != null ? sm.uid : si));
                     list.push({
                         uid: 'sum_' + (sm.uid != null ? sm.uid : si),
+                        stableId: sStableId,
                         kind: 'summon',
                         name: sm.name || sForm,
                         cls: '',
@@ -3201,15 +3214,12 @@
             var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
             if (bossSpawned) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSpawned.uid });
             try {
-                if (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.getActiveTemplate === 'function') {
-                    var squadTpl = root.MOD_SQUAD_CMD.getActiveTemplate();
-                    if (squadTpl && engine && typeof engine.dispatchCommand === 'function') {
-                        var tacRes = engine.dispatchCommand({ type: 'set_tactic', mode: squadTpl.tacticMode });
-                        if (tacRes && tacRes.ok) {
-                            appendLog('已套用隊伍戰術：' + squadTpl.label + '（' + (TACTIC_MODE_LABELS[squadTpl.tacticMode] || squadTpl.tacticMode) + '）', '#fde68a');
-                        }
-                    }
+                hallTacticState = null;
+                lastHallTacticSyncSec = -999;
+                if (engine && typeof engine.dispatchCommand === 'function') {
+                    engine.dispatchCommand({ type: 'clear_manual_tactic' });
                 }
+                syncBossHallTactics(true);
             } catch (e) {}
             syncHud();
             return { ok: true, bossId: bId, difficulty: diff, formalMode: wantFormal };
@@ -3557,7 +3567,117 @@
             return 'b-aura';
         }
 
+        var hallTacticState = null;
+        var lastHallTacticSyncSec = -999;
+
+        function syncBossHallTactics(forceLog) {
+            if (!engine || !engine.state || !root.MOD_SQUAD_CMD || typeof root.MOD_SQUAD_CMD.evaluateTacticsDecision !== 'function') return;
+            var curSec = Number(engine.state.simTimeSec) || 0;
+            if (!forceLog && (curSec - lastHallTacticSyncSec) < 0.95 && curSec >= lastHallTacticSyncSec) return;
+            lastHallTacticSyncSec = curSec;
+
+            var enabled = typeof root.MOD_SQUAD_CMD.isEnabled === 'function' ? root.MOD_SQUAD_CMD.isEnabled() : true;
+            if (!enabled) {
+                engine.dispatchCommand({ type: 'set_tactic_profile', profile: null });
+                return;
+            }
+            var isSandbox = !(hallState && hallState.formalMode && !hallState.trialLabel);
+            var scopeOpts = { sandbox: isSandbox };
+            var prefs = root.MOD_SQUAD_CMD.loadPrefs(scopeOpts);
+            var p = engine.player || {};
+            var comps = Array.isArray(engine.state.companions) ? engine.state.companions : [];
+            var mobs = Array.isArray(engine.state.mobs) ? engine.state.mobs : [];
+            var backlineIds = Object.create(null);
+            var members = [];
+            for (var ci = 0; ci < comps.length; ci++) {
+                var c = comps[ci];
+                if (!c) continue;
+                var sid = c.stableId || c.uid;
+                var isFront = c.attackKind === 'melee';
+                if (!isFront) {
+                    backlineIds[sid] = true;
+                    backlineIds[c.uid] = true;
+                }
+                members.push({
+                    id: sid,
+                    stableId: sid,
+                    kind: c.kind || 'merc',
+                    cls: c.cls || '',
+                    isFrontline: isFront,
+                    hp: Math.floor(c.hp || 0),
+                    mhp: Math.max(1, Math.floor(c.mhp || 1)),
+                    mp: 100,
+                    mmp: 100,
+                    alive: c.state !== combatApi.COMPANION_STATES.DOWNED && (c.hp || 0) > 0,
+                    downed: c.state === combatApi.COMPANION_STATES.DOWNED,
+                    ccBlocked: (c.stunUntil || 0) > curSec,
+                    castBlocked: false,
+                    hasHealSkill: !!c.canHeal,
+                    hasSupportSkill: !!c.canHeal,
+                    hasAttackSkill: true,
+                    hasGuardSkill: c.kind === 'merc' && isFront,
+                    individualHealPct: c.sourceHealHpPct != null ? c.sourceHealHpPct : 55
+                });
+            }
+            var mobSnap = [];
+            for (var mi = 0; mi < mobs.length; mi++) {
+                var m = mobs[mi];
+                if (!m || m.state === combatApi.MOB_STATES.DEAD || m.state === combatApi.MOB_STATES.LEASH) continue;
+                var threatId = m.lastTargetType === 'player' ? 'leader' : (m.lastTargetUid || null);
+                mobSnap.push({
+                    id: String(m.uid),
+                    hp: Math.floor(m.hp || 0),
+                    alive: true,
+                    isBoss: m.role === 'boss',
+                    threateningMemberId: threatId,
+                    threateningBackline: !!(threatId && backlineIds[threatId])
+                });
+            }
+            var dec = root.MOD_SQUAD_CMD.evaluateTacticsDecision({
+                enabled: true,
+                mode: 'boss_hall',
+                prefs: prefs,
+                snapshot: {
+                    leader: {
+                        id: 'leader',
+                        hp: Math.floor(p.hp || 0),
+                        mhp: Math.max(1, Math.floor(p.mhp || 1)),
+                        alive: !p.dead && (p.hp || 0) > 0,
+                        targetMobId: engine.state.targetMobUid ? String(engine.state.targetMobUid) : null
+                    },
+                    members: members,
+                    mobs: mobSnap,
+                    inSafeZone: false,
+                    manualHallOverride: {
+                        active: !!engine.state.manualTacticOverride,
+                        tacticMode: engine.state.tacticMode
+                    }
+                },
+                prevState: hallTacticState,
+                gameTimeSec: curSec
+            });
+            hallTacticState = dec.nextState;
+            engine.dispatchCommand({
+                type: 'set_tactic_profile',
+                profile: {
+                    active: dec.active,
+                    effectiveTemplateId: dec.effectiveTemplateId,
+                    tacticMode: dec.effectiveConfig.tacticMode,
+                    targetPriority: dec.effectiveConfig.targetPriority,
+                    healThresholdPct: dec.effectiveConfig.healThresholdPct,
+                    priorityRescue: dec.effectiveConfig.priorityRescue,
+                    memberIntents: dec.memberIntents
+                }
+            });
+            if (forceLog || dec.templateChanged) {
+                var tLbl = TACTIC_MODE_LABELS[dec.effectiveConfig.tacticMode] || dec.effectiveConfig.tacticMode;
+                appendLog('已套用隊伍戰術：' + dec.effectiveConfig.label + '（' + tLbl + '｜' + dec.reason + '）', '#fde68a');
+                if (hallTacticState) hallTacticState.lastLoggedTemplateId = dec.effectiveTemplateId;
+            }
+        }
+
         function syncHud() {
+            try { if (mapData && mapData.isBossHall) syncBossHallTactics(false); } catch (eTacSync) {}
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
             if (badgeModeEl) {
@@ -7238,11 +7358,15 @@
                             this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
                         }
                         appendLog('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
+                        hallTacticState = null;
+                        engine.dispatchCommand({ type: 'clear_manual_tactic' });
                         showBattleReportModal(ev.report, recRes);
                     } else if (ev.type === 'boss_hall_failed') {
                         rpgSfx.playCue('defeat_toll');
                         appendLog('討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
+                        hallTacticState = null;
+                        engine.dispatchCommand({ type: 'clear_manual_tactic' });
                         showBattleReportModal(ev.report, null);
                     } else if (ev.type === 'level_up') {
                         rpgSfx.playLevelUp();

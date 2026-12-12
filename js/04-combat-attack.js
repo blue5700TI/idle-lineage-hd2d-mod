@@ -1455,20 +1455,29 @@ function enemyAttackChooseVictim(mob, idx) {
     for (let p of pets) total += _tw(mob, p, _petW(p));
     for (let s of sums) total += _tw(mob, s, _sumW(s));
     for (let g of guards) total += _tw(mob, g, _gW(g));
-    if (total <= 0) { enemyPhysicalAttack(mob, idx, 0, null, null, true); return; }
+    function _markMobVictim(v, kind) {
+        if (!mob) return;
+        if (v === player || kind === 'leader') { mob._lastVictimId = 'leader'; return; }
+        if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.resolveMemberStableId === 'function') {
+            mob._lastVictimId = MOD_SQUAD_CMD.resolveMemberStableId(v, kind);
+        } else if (v && v._slot != null) {
+            mob._lastVictimId = 'ally_' + v._slot;
+        }
+    }
+    if (total <= 0) { _markMobVictim(player, 'leader'); enemyPhysicalAttack(mob, idx, 0, null, null, true); return; }
     let r = Math.random() * total;
     r -= pw;
-    if (r < 0) { enemyPhysicalAttack(mob, idx, 0, null, null, true); return; }   // 抽中玩家
-    for (let a of allies) { r -= _tw(mob, a, mercAggroWeight(a)); if (r < 0) { enemyAttackAlly(mob, a, true); return; } }
-    for (let p of pets) { r -= _tw(mob, p, _petW(p)); if (r < 0) { if (typeof enemyAttackPet === 'function') enemyAttackPet(mob, p); else enemyPhysicalAttack(mob, idx, 0, null, null, true); return; } }
-    for (let s of sums) { r -= _tw(mob, s, _sumW(s)); if (r < 0) { if (typeof enemyAttackSummon === 'function') enemyAttackSummon(mob, s); else enemyPhysicalAttack(mob, idx, 0, null, null, true); return; } }
+    if (r < 0) { _markMobVictim(player, 'leader'); enemyPhysicalAttack(mob, idx, 0, null, null, true); return; }   // 抽中玩家
+    for (let a of allies) { r -= _tw(mob, a, mercAggroWeight(a)); if (r < 0) { _markMobVictim(a, 'merc'); enemyAttackAlly(mob, a, true); return; } }
+    for (let p of pets) { r -= _tw(mob, p, _petW(p)); if (r < 0) { _markMobVictim(p, 'pet'); if (typeof enemyAttackPet === 'function') enemyAttackPet(mob, p); else enemyPhysicalAttack(mob, idx, 0, null, null, true); return; } }
+    for (let s of sums) { r -= _tw(mob, s, _sumW(s)); if (r < 0) { _markMobVictim(s, 'summon'); if (typeof enemyAttackSummon === 'function') enemyAttackSummon(mob, s); else enemyPhysicalAttack(mob, idx, 0, null, null, true); return; } }
     for (let g of guards) { r -= _tw(mob, g, _gW(g)); if (r < 0) { if (typeof enemyAttackGuard === 'function') enemyAttackGuard(mob, g); else enemyPhysicalAttack(mob, idx, 0, null, null, true); return; } }
     // Floating-point fallback must respect aggro hiding and keep pets in the candidate pool.
-    if (pool.playerIn) enemyPhysicalAttack(mob, idx, 0, null, null, true);
-    else if (allies.length) enemyAttackAlly(mob, allies[allies.length - 1], true);
-    else if (pets.length && typeof enemyAttackPet === 'function') enemyAttackPet(mob, pets[pets.length - 1]);
-    else if (sums.length && typeof enemyAttackSummon === 'function') enemyAttackSummon(mob, sums[sums.length - 1]);
-    else enemyPhysicalAttack(mob, idx, 0, null, null, true);
+    if (pool.playerIn) { _markMobVictim(player, 'leader'); enemyPhysicalAttack(mob, idx, 0, null, null, true); }
+    else if (allies.length) { let _fa = allies[allies.length - 1]; _markMobVictim(_fa, 'merc'); enemyAttackAlly(mob, _fa, true); }
+    else if (pets.length && typeof enemyAttackPet === 'function') { let _fp = pets[pets.length - 1]; _markMobVictim(_fp, 'pet'); enemyAttackPet(mob, _fp); }
+    else if (sums.length && typeof enemyAttackSummon === 'function') { let _fs = sums[sums.length - 1]; _markMobVictim(_fs, 'summon'); enemyAttackSummon(mob, _fs); }
+    else { _markMobVictim(player, 'leader'); enemyPhysicalAttack(mob, idx, 0, null, null, true); }
 }
 
 // 🤝 Phase 3：怪物對「協力傭兵」的一般物理攻擊（enemyPhysicalAttack 的精簡版：保留 ER迴避/命中/元素抗/固定+隨機減免/鐵衛3/盾牌格檔/裂痕加成；移除玩家專屬的反擊·反射·看破·狀態附加·死亡）。

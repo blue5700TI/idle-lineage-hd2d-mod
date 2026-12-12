@@ -1576,6 +1576,7 @@ function saveStateJson() {
         delete savedMob._threat;
         delete savedMob._threatT;
         delete savedMob._ironGuardTaunt;
+        delete savedMob._lastVictimId;
         return savedMob;
     }) };
     return JSON.stringify({ v: SAVE_VERSION, p: savedPlayer, ms: savedMap, ticks: state.ticks });

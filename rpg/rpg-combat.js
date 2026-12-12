@@ -637,6 +637,16 @@
             repathCooldown: 0,
             path: [],
             tacticMode: TACTIC_MODES.ASSIST,
+            manualTacticOverride: false,
+            tacticProfile: {
+                active: false,
+                effectiveTemplateId: 'balanced',
+                tacticMode: TACTIC_MODES.ASSIST,
+                targetPriority: 'leader',
+                healThresholdPct: 55,
+                priorityRescue: false,
+                memberIntents: {}
+            },
             companions: [],
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
@@ -1290,6 +1300,8 @@
                     atkSpd: sp.atkSpd != null ? Number(sp.atkSpd) : (isMage ? 1.15 : (isRanged ? 0.85 : 0.82)),
                     speed: sp.speed != null ? Number(sp.speed) : Math.max(3.6, (player.speedTilesPerSec || 4.4) * 0.98),
                     canHeal: !!sp.canHeal,
+                    stableId: sp.stableId ? String(sp.stableId) : String(sp.uid || ('comp_' + i)),
+                    sourceHealHpPct: (sp.sourceHealHpPct != null && Number.isFinite(Number(sp.sourceHealHpPct))) ? Number(sp.sourceHealHpPct) : null,
                     aggroWeight: sp.aggroWeight != null ? Number(sp.aggroWeight) : (isMage || isRanged ? 2 : 4),
                     u: startU,
                     v: startV,
@@ -1311,7 +1323,7 @@
             return next;
         }
 
-        function setTacticMode(mode) {
+        function setTacticMode(mode, opts) {
             var order = [TACTIC_MODES.ASSIST, TACTIC_MODES.GUARD, TACTIC_MODES.HOLD];
             var nextMode = mode;
             if (!nextMode) {
@@ -1319,6 +1331,10 @@
                 nextMode = order[(curIdx + 1) % order.length];
             }
             if (order.indexOf(nextMode) === -1) return { ok: false, reason: 'invalid_tactic' };
+            var isManual = !!(opts && opts.manual);
+            if (isManual) state.manualTacticOverride = true;
+            else if (opts && opts.manual === false) state.manualTacticOverride = false;
+            var changed = state.tacticMode !== nextMode;
             state.tacticMode = nextMode;
             if (nextMode === TACTIC_MODES.HOLD) {
                 for (var i = 0; i < state.companions.length; i++) {
@@ -1326,8 +1342,45 @@
                     if (c.state !== COMPANION_STATES.DOWNED) c.targetMobUid = null;
                 }
             }
-            emit({ type: 'tactic_changed', tacticMode: nextMode });
-            return { ok: true, tacticMode: nextMode };
+            if (changed || isManual) {
+                emit({ type: 'tactic_changed', tacticMode: nextMode, manual: isManual });
+            }
+            return { ok: true, tacticMode: nextMode, manual: isManual };
+        }
+
+        function applyTacticProfile(profile) {
+            if (!profile || typeof profile !== 'object') {
+                state.tacticProfile.active = false;
+                state.tacticProfile.memberIntents = {};
+                return { ok: true, active: false };
+            }
+            var validOrder = [TACTIC_MODES.ASSIST, TACTIC_MODES.GUARD, TACTIC_MODES.HOLD];
+            var nextMode = validOrder.indexOf(profile.tacticMode) >= 0 ? profile.tacticMode : state.tacticMode;
+            var healPct = Number.isFinite(Number(profile.healThresholdPct))
+                ? Math.max(0, Math.min(100, Math.round(Number(profile.healThresholdPct))))
+                : 55;
+            state.tacticProfile = {
+                active: profile.active !== false,
+                effectiveTemplateId: String(profile.effectiveTemplateId || 'balanced'),
+                tacticMode: nextMode,
+                targetPriority: String(profile.targetPriority || 'leader'),
+                healThresholdPct: healPct,
+                priorityRescue: !!profile.priorityRescue,
+                memberIntents: (profile.memberIntents && typeof profile.memberIntents === 'object') ? profile.memberIntents : {}
+            };
+            if (!state.manualTacticOverride && state.tacticProfile.active && nextMode !== state.tacticMode) {
+                // 不清空同伴既有目標，避免每秒同步時重設目標
+                state.tacticMode = nextMode;
+                emit({ type: 'tactic_changed', tacticMode: nextMode, manual: false });
+            }
+            return { ok: true, active: state.tacticProfile.active, tacticMode: state.tacticMode };
+        }
+
+        function getCompanionIntent(comp) {
+            if (!comp || !state.tacticProfile || !state.tacticProfile.active) return null;
+            var map = state.tacticProfile.memberIntents;
+            if (!map) return null;
+            return map[comp.stableId] || map[comp.uid] || null;
         }
 
         function damageCompanion(comp, dmg, mob) {
@@ -1453,24 +1506,72 @@
         }
 
         function selectCompanionTarget(comp) {
-            if (state.tacticMode === TACTIC_MODES.HOLD) return null;
-            var playerTgt = findMob(state.targetMobUid);
-            if (playerTgt && playerTgt.state !== MOB_STATES.DEAD) {
-                var maxPlayerFollow = state.tacticMode === TACTIC_MODES.GUARD ? 5.5 : 12.0;
-                if (dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= maxPlayerFollow) {
-                    if (state.tacticMode === TACTIC_MODES.ASSIST) return playerTgt;
+            if (state.manualTacticOverride && state.tacticMode === TACTIC_MODES.HOLD) return null;
+            var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
+            if (intent) {
+                if (intent.order === 'hold' || intent.order === 'support' || intent.allowAttack === false) return null;
+            }
+            var effMode = (intent && !state.manualTacticOverride && (intent.effectiveActionMode === TACTIC_MODES.ASSIST || intent.effectiveActionMode === TACTIC_MODES.GUARD || intent.effectiveActionMode === TACTIC_MODES.HOLD))
+                ? intent.effectiveActionMode
+                : state.tacticMode;
+            if (effMode === TACTIC_MODES.HOLD) return null;
+
+            var maxFollow = effMode === TACTIC_MODES.GUARD ? 5.5 : 12.0;
+
+            // 若戰術意圖指定了合法目標（如 BOSS 討伐專攻、護衛特定威脅源或集火），先驗證存活與距離
+            if (intent && intent.targetMobId) {
+                var intentMob = findMob(intent.targetMobId);
+                if (intentMob && intentMob.state !== MOB_STATES.DEAD && intentMob.state !== MOB_STATES.LEASH) {
+                    var dIntent = dist2D(player.u, player.v, intentMob.u, intentMob.v);
+                    if (dIntent <= (effMode === TACTIC_MODES.GUARD ? 8.5 : 12.0)) {
+                        return intentMob;
+                    }
                 }
             }
 
-            if (state.tacticMode === TACTIC_MODES.GUARD) {
-                // 護衛模式：優先攔截正追擊／攻擊玩家或逼近玩家 4.0 格內的最近敵人
+            // BOSS 討伐專攻：在合法範圍內優先鎖定存活首領
+            if (!state.manualTacticOverride && (!intent || intent.order === 'template') && state.tacticProfile && state.tacticProfile.active && state.tacticProfile.targetPriority === 'boss') {
+                for (var bi = 0; bi < state.mobs.length; bi++) {
+                    var bm = state.mobs[bi];
+                    if (!bm || bm.state === MOB_STATES.DEAD || bm.state === MOB_STATES.LEASH) continue;
+                    if (bm.role === 'boss' && dist2D(player.u, player.v, bm.u, bm.v) <= 12.0) {
+                        return bm;
+                    }
+                }
+            }
+
+            var playerTgt = findMob(state.targetMobUid);
+            if ((!intent || intent.order !== 'free') && playerTgt && playerTgt.state !== MOB_STATES.DEAD) {
+                if (dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= maxFollow) {
+                    if (effMode === TACTIC_MODES.ASSIST) return playerTgt;
+                }
+            }
+
+            if (effMode === TACTIC_MODES.GUARD) {
+                // 護衛模式：若有指定護衛對象且在場則護該隊員，否則護隊長
+                var guardAnchor = player;
+                var guardTargetType = 'player';
+                var guardTargetUid = null;
+                if (intent && intent.guardTargetId && intent.guardTargetId !== 'leader') {
+                    for (var ci = 0; ci < state.companions.length; ci++) {
+                        var gc = state.companions[ci];
+                        if (gc && gc.state !== COMPANION_STATES.DOWNED && (gc.stableId === intent.guardTargetId || gc.uid === intent.guardTargetId)) {
+                            guardAnchor = gc;
+                            guardTargetType = 'companion';
+                            guardTargetUid = gc.uid;
+                            break;
+                        }
+                    }
+                }
                 var bestGuard = null;
                 var bestGuardDist = 5.5;
                 for (var gi = 0; gi < state.mobs.length; gi++) {
                     var gm = state.mobs[gi];
                     if (gm.state === MOB_STATES.DEAD || gm.state === MOB_STATES.LEASH) continue;
-                    var dp = dist2D(player.u, player.v, gm.u, gm.v);
-                    var threatening = (gm.lastTargetType === 'player') || dp <= 4.0 || (playerTgt && gm.uid === playerTgt.uid);
+                    var dp = dist2D(guardAnchor.u, guardAnchor.v, gm.u, gm.v);
+                    var threatening = (guardTargetType === 'player' ? (gm.lastTargetType === 'player') : (gm.lastTargetUid === guardTargetUid))
+                        || dp <= 4.0
+                        || (playerTgt && gm.uid === playerTgt.uid);
                     if (!threatening) continue;
                     var dc = dist2D(comp.u, comp.v, gm.u, gm.v);
                     if (dp <= 5.5 && dc < bestGuardDist + 1.5) {
@@ -1481,7 +1582,7 @@
                 return bestGuard || (playerTgt && playerTgt.state !== MOB_STATES.DEAD && dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= 5.5 ? playerTgt : null);
             }
 
-            // 圍攻模式（assist）：若玩家無鎖定目標，自動找玩家或自身 8.5 格內最近敵人
+            // 圍攻模式（assist）或自由攻擊：找玩家或自身 8.5 格內最近敵人
             var bestAssist = null;
             var bestAssistDist = 8.5;
             for (var ai = 0; ai < state.mobs.length; ai++) {
@@ -1499,11 +1600,20 @@
 
         function findLowHpAllyForHeal(comp) {
             if (!comp.canHeal || comp.healCd > 0) return null;
+            var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
+            if (intent && (intent.order === 'hold' || intent.allowHeal === false)) return null;
+            var useTactic = !!(intent || (state.tacticProfile && state.tacticProfile.active));
+            var thrPct = intent && Number.isFinite(intent.healThresholdPct)
+                ? intent.healThresholdPct
+                : (useTactic ? state.tacticProfile.healThresholdPct : 55);
+            if (thrPct <= 0) return null;
+            var thrRatio = thrPct / 100;
             var bestTarget = null;
-            var bestRatio = 0.55;
+            var bestRatio = Infinity;
             if (!player.dead && player.mhp > 0) {
                 var pr = player.hp / player.mhp;
-                if (pr < bestRatio && dist2D(comp.u, comp.v, player.u, player.v) <= 8.5) {
+                var pOk = useTactic ? (pr <= thrRatio + 1e-9) : (pr < thrRatio);
+                if (pOk && pr < bestRatio && dist2D(comp.u, comp.v, player.u, player.v) <= 8.5) {
                     bestRatio = pr;
                     bestTarget = { isPlayer: true, ent: player };
                 }
@@ -1512,7 +1622,8 @@
                 var c = state.companions[i];
                 if (c.state === COMPANION_STATES.DOWNED || c.mhp <= 0) continue;
                 var cr = c.hp / c.mhp;
-                if (cr < bestRatio && dist2D(comp.u, comp.v, c.u, c.v) <= 8.5) {
+                var cOk = useTactic ? (cr <= thrRatio + 1e-9) : (cr < thrRatio);
+                if (cOk && cr < bestRatio && dist2D(comp.u, comp.v, c.u, c.v) <= 8.5) {
                     bestRatio = cr;
                     bestTarget = { isPlayer: false, ent: c };
                 }
@@ -1849,10 +1960,17 @@
             }
 
             if (cmd.type === 'set_tactic') {
-                return setTacticMode(cmd.mode);
+                return setTacticMode(cmd.mode, { manual: cmd.manual });
             }
             if (cmd.type === 'cycle_tactic') {
-                return setTacticMode(null);
+                return setTacticMode(null, { manual: cmd.manual !== false });
+            }
+            if (cmd.type === 'set_tactic_profile') {
+                return applyTacticProfile(cmd.profile);
+            }
+            if (cmd.type === 'clear_manual_tactic') {
+                state.manualTacticOverride = false;
+                return { ok: true, manualTacticOverride: false };
             }
 
             if (cmd.type === 'cycle_aura_skill') {

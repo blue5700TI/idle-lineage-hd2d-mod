@@ -540,12 +540,25 @@ function summonV2Tick() {
     }
     if (!alive.length) return;
     if (typeof _petInWild === 'function' && !_petInWild()) return;   // 安全區：不行動（不會有怪）
+    let _tacticDecision = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.evaluateIdleLiveDecision === 'function')
+        ? MOD_SQUAD_CMD.evaluateIdleLiveDecision()
+        : null;
     for (const s of alive) {
         s._atkCd = (s._atkCd != null ? s._atkCd : 5) - 1;
         if (s._atkCd > 0) continue;
+        let _tacRes = (_tacticDecision && _tacticDecision.active && typeof MOD_SQUAD_CMD !== 'undefined' && typeof MOD_SQUAD_CMD.resolveIdleTargetForMember === 'function')
+            ? MOD_SQUAD_CMD.resolveIdleTargetForMember(s, 'summon', _tacticDecision)
+            : null;
+        let _tacticIntent = (_tacRes && _tacRes.controlled) ? _tacRes.intent : null;
+        if (_tacticIntent && (_tacticIntent.order === 'hold' || _tacticIntent.allowAttack === false)) {
+            s._atkCd = 0;
+            continue;
+        }
         const d = _sumDeriveAny(s);
         s._atkCd = d.aspd;
-        const t = (typeof _petPickTarget === 'function') ? _petPickTarget(s) : getTarget();
+        const t = (_tacRes && _tacRes.target && !_tacRes.target._dead && (_tacRes.target.curHp || 0) > 0)
+            ? _tacRes.target
+            : ((typeof _petPickTarget === 'function') ? _petPickTarget(s) : getTarget());
         if (!t) continue;
         // 🎯 v3.7.97 仇恨：召喚物攻擊傷害（含 proc/AOE 波及）→記給該召喚物實體
         if (typeof threatWrap === 'function') threatWrap(s, () => { if (s.skId === 'sk_elf_summon' || s.skId === 'sk_elf_summon2') spiritAttackOnce(s, t); else summonV2AttackOnce(s, d, t); });
