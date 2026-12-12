@@ -867,6 +867,8 @@
             stableId: sid,
             kind: 'merc',
             kindLabel: '傭兵',
+            slotLabel: a._slot != null ? ('#' + a._slot) : '',
+            lv: Math.max(1, Math.floor(Number(a.lv) || 1)),
             name: a._allyName || a.name || '傭兵',
             downed: !!a._downed,
             caps: cmd.getMemberCapabilities(a, 'merc', skDb),
@@ -883,6 +885,8 @@
               stableId: pid,
               kind: 'pet',
               kindLabel: '寵物',
+              slotLabel: '',
+              lv: Math.max(1, Math.floor(Number(pt.lv) || 1)),
               name: pt.name || pt.form || '寵物',
               downed: !!pt._downed,
               caps: cmd.getMemberCapabilities(pt, 'pet', skDb),
@@ -900,6 +904,8 @@
               stableId: smId,
               kind: 'summon',
               kindLabel: '召喚',
+              slotLabel: '',
+              lv: Math.max(1, Math.floor(Number(sm.lv) || 1)),
               name: sm.name || sm.form || '召喚獸',
               downed: false,
               caps: cmd.getMemberCapabilities(sm, 'summon', skDb),
@@ -918,33 +924,38 @@
       var isSelected = prefs.templateId === tid;
       var isEffective = summary.active && summary.effectiveTemplateId === tid;
       var label = esc(t.name || t.label || tid);
-      var badge = isEffective && !isSelected ? '（自動生效）' : (isSelected ? '（已選）' : '');
-      return '<button type="button" class="l1-win-tactic-btn' + (isSelected ? ' is-on' : '') + (isEffective && !isSelected ? ' is-auto-on' : '') + '" data-tactic-id="' + esc(tid) + '">' +
-        '<span class="l1-win-tactic-name">' + label + badge + '<em class="l1-tactic-heal-hint">治療線 ' + t.healThresholdPct + '%</em></span>' +
-        '<span class="l1-win-tactic-desc">' + esc(t.desc || '') + '</span>' +
+      var mark = isEffective && !isSelected ? ' · 自動' : '';
+      return '<button type="button" class="l1-win-tactic-btn is-tile' + (isSelected ? ' is-on' : '') + (isEffective && !isSelected ? ' is-auto-on' : '') + '" data-tactic-id="' + esc(tid) + '" title="' + esc(t.desc || '') + '">' +
+        '<span class="l1-win-tactic-name">' + label + mark + '</span>' +
+        '<span class="l1-tactic-tile-sub">治療 ' + t.healThresholdPct + '%</span>' +
       '</button>';
     }).join('');
 
     var isCustomOn = prefs.templateId === cmd.CUSTOM_TEMPLATE_ID;
     var customCfg = prefs.custom || {};
-    cardsHtml += '<button type="button" class="l1-win-tactic-btn' + (isCustomOn ? ' is-on' : '') + '" data-tactic-id="custom">' +
-      '<span class="l1-win-tactic-name">自訂戰術' + (isCustomOn ? '（已選）' : '') + '<em class="l1-tactic-heal-hint">治療線 ' + (customCfg.healThresholdPct != null ? customCfg.healThresholdPct : 55) + '%</em></span>' +
-      '<span class="l1-win-tactic-desc">以目前模板為起點，自訂集火、優先救援、治療線（0 停用）與保留魔力比例。</span>' +
+    var customHeal = customCfg.healThresholdPct != null ? customCfg.healThresholdPct : 55;
+    cardsHtml += '<button type="button" class="l1-win-tactic-btn is-tile' + (isCustomOn ? ' is-on' : '') + '" data-tactic-id="custom" title="以目前模板為起點，自訂集火、優先救援、治療線（0 停用）與保留魔力比例。">' +
+      '<span class="l1-win-tactic-name">自訂戰術</span>' +
+      '<span class="l1-tactic-tile-sub">治療 ' + customHeal + '%</span>' +
     '</button>';
+
+    var activeDescText = isCustomOn
+      ? '自訂：以「' + esc((tpls[customCfg.baseTemplateId] && tpls[customCfg.baseTemplateId].label) || '均衡推進') + '」為起點，可微調集火、救援、治療線與保留魔力。'
+      : esc((tpls[prefs.templateId] && tpls[prefs.templateId].desc) || effCfg.desc || '');
 
     var customEditorHtml = isCustomOn ? [
       '<div class="l1-tactic-custom-box">',
       '  <div class="l1-tactic-subhead">自訂參數</div>',
       '  <label class="l1-tactic-chk"><input type="checkbox" data-tactic-custom="focusLeader"' + (customCfg.focusLeader ? ' checked' : '') + '> 集火隊長目標</label>',
       '  <label class="l1-tactic-chk"><input type="checkbox" data-tactic-custom="priorityRescue"' + (customCfg.priorityRescue ? ' checked' : '') + '> 優先救援（HP ≤ 25% 可動用保留魔力）</label>',
-      '  <div class="l1-tactic-num-row"><span>治療線（0 停用）</span><input type="number" min="0" max="100" step="5" data-tactic-custom="healThresholdPct" value="' + esc(String(customCfg.healThresholdPct != null ? customCfg.healThresholdPct : 55)) + '"><span>%</span></div>',
+      '  <div class="l1-tactic-num-row"><span>治療線（0 停用）</span><input type="number" min="0" max="100" step="5" data-tactic-custom="healThresholdPct" value="' + esc(String(customHeal)) + '"><span>%</span></div>',
       '  <div class="l1-tactic-num-row"><span>保留魔力</span><input type="number" min="0" max="100" step="5" data-tactic-custom="reserveMpPct" value="' + esc(String(customCfg.reserveMpPct != null ? customCfg.reserveMpPct : 0)) + '"><span>%</span></div>',
       '</div>'
     ].join('') : '';
 
     var guardTargetOptions = [{ id: 'leader', label: '隊長' }].concat(
       liveUnits.filter(function (u) { return u.kind === 'merc'; }).map(function (u) {
-        return { id: u.stableId, label: u.name };
+        return { id: u.stableId, label: u.name + (u.slotLabel ? (' ' + u.slotLabel) : '') };
       })
     );
 
@@ -968,21 +979,24 @@
           }).join('') +
           '</select></label>'
         ) : '';
-        var healInfo = u.kind === 'merc' && u.caps.hasHealSkill
-          ? (' · 治療線 ' + (prefs.healThresholdSource === 'template' ? (effCfg.healThresholdPct + '%［模板］') : (u.individualHealPct + '%［隊員］')))
-          : '';
-        return '<div class="l1-tactic-member-row">' +
-          '<div class="l1-tactic-member-meta"><strong>' + esc(u.name) + '</strong><span>' + esc(u.kindLabel) + (u.downed ? ' · 倒地' : '') + esc(healInfo) + '</span></div>' +
-          '<select class="l1-tactic-sel" data-member-order="' + esc(u.stableId) + '">' + optsHtml + '</select>' +
+        var tagParts = ['Lv.' + u.lv];
+        if (u.slotLabel) tagParts.push(u.slotLabel);
+        else tagParts.push(u.kindLabel);
+        if (u.downed) tagParts.push('倒地');
+        return '<div class="l1-tactic-member-row is-compact">' +
+          '<div class="l1-tactic-member-inline">' +
+            '<span class="l1-tactic-member-label"><strong>' + esc(u.name) + '</strong><em>' + esc(tagParts.join(' ')) + '</em></span>' +
+            '<select class="l1-tactic-sel is-compact" data-member-order="' + esc(u.stableId) + '">' + optsHtml + '</select>' +
+          '</div>' +
           guardHtml +
         '</div>';
       }).join('');
     }
 
     var activeValuesHtml = summary.active
-      ? '<div class="l1-tactic-eff-vals">生效治療線：' + (prefs.healThresholdSource === 'template' ? (effCfg.healThresholdPct + '%（跟隨模板）') : '沿用隊員個別設定') +
-        ' ｜ 保留魔力：' + (effCfg.reserveMpPct || 0) + '%' +
-        ' ｜ 優先救援：' + (effCfg.priorityRescue ? '開啟' : '關閉') + '</div>'
+      ? '<div class="l1-tactic-eff-vals">治療：' + (prefs.healThresholdSource === 'template' ? (effCfg.healThresholdPct + '%［模板］') : '沿用隊員') +
+        ' ｜ 留魔：' + (effCfg.reserveMpPct || 0) + '%' +
+        ' ｜ 救援：' + (effCfg.priorityRescue ? '開' : '關') + '</div>'
       : '';
 
     var persistNoticeHtml = (persist.degraded || !persist.persistent) && persist.message
@@ -997,13 +1011,14 @@
       activeValuesHtml,
       persistNoticeHtml,
       '  </div>',
-      '  <div class="l1-win-tactic-grid">' + cardsHtml + '</div>',
+      '  <div class="l1-win-tactic-grid is-tile-grid">' + cardsHtml + '</div>',
+      '  <div class="l1-tactic-active-desc">' + activeDescText + '</div>',
       customEditorHtml,
       '  <div class="l1-tactic-opts-box">',
       '    <div class="l1-tactic-subhead">策略與聯動設定</div>',
-      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="applyToIdle"' + (prefs.applyToIdle ? ' checked' : '') + '> 套用於放置（開啟後由戰術接管放置選敵與治療規則）</label>',
+      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="applyToIdle"' + (prefs.applyToIdle ? ' checked' : '') + '> 套用於放置（開啟後由戰術接管選敵與治療）</label>',
       '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="autoSwitch"' + (prefs.autoSwitch ? ' checked' : '') + '> 自動切換（低血 ≤30% → 首領 → 群怪 ≥5）</label>',
-      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="priorityRescue"' + (prefs.priorityRescue ? ' checked' : '') + '> 優先救援（隊員 HP ≤ 25% 時可為治療動用保留魔力）</label>',
+      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="priorityRescue"' + (prefs.priorityRescue ? ' checked' : '') + '> 優先救援（HP ≤ 25% 可動用保留魔力治療）</label>',
       '    <div class="l1-tactic-num-row"><span>治療門檻來源</span><select class="l1-tactic-sel" data-tactic-pref="healThresholdSource">' +
       '      <option value="member"' + (prefs.healThresholdSource !== 'template' ? ' selected' : '') + '>沿用隊員（含 0）</option>' +
       '      <option value="template"' + (prefs.healThresholdSource === 'template' ? ' selected' : '') + '>跟隨模板治療線</option>' +
@@ -1011,11 +1026,8 @@
       '    <div class="l1-tactic-num-row"><span>保留魔力比例</span><input type="number" min="0" max="100" step="5" data-tactic-pref="reserveMpPct" value="' + esc(String(prefs.reserveMpPct || 0)) + '"><span>%</span></div>',
       '  </div>',
       '  <div class="l1-tactic-members-box">',
-      '    <div class="l1-tactic-subhead">個別隊員指令（城堡護衛維持原行為）</div>',
+      '    <div class="l1-tactic-subhead">個別指令速覽（與「技能」頁同步 · 護衛原行為）</div>',
       membersHtml,
-      '  </div>',
-      '  <div class="l1-win-tactic-foot">',
-      '    <button type="button" class="l1-win-tool-btn" data-tactic-nav="squad">返回夥伴清單</button>',
       '  </div>',
       '</div>',
     ].join('');
@@ -1051,6 +1063,9 @@
       var scheduleRender = function () {
         setTimeout(function () {
           if (slotEl && slotEl.isConnected) renderTacticBody(slotEl);
+          if (typeof window.renderSquadPanel === 'function') {
+            try { window.renderSquadPanel(); } catch (_) {}
+          }
         }, 0);
       };
       var prefKey = el.getAttribute('data-tactic-pref');

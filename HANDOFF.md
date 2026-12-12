@@ -7,10 +7,12 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A、B、C 三階段）已完成實作與本機提交**，版本 `1213-0150`，未推送遠端。待使用者實機看過畫面與回饋後，再決定是否標記 M2.8 或進入 M3。
-- 單元測試與簽章基準：**26 支檔案、183 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-6827b9d44a74`）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A、B、C 三階段＋介面整合精修）已完成實作與本機提交**，版本 `1213-0202`，未推送遠端。待使用者實機看過畫面與回饋後，再決定是否標記 M2.8 或進入 M3。
+- 單元測試與簽章基準：**26 支檔案、183 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-bf01359c19d6`）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 戰術與技能頁介面整合精修（1213-0202 · Gemini）**：依使用者回饋維持「隊伍／技能／戰術」三頁並職責整合——戰術頁 6 套模板收斂為 2×3 精簡金屬磚（一屏直接露出「策略與聯動設定」），個別隊員指令收成精簡單行速覽並補上 `Lv.` 與 `#槽位` 區分同名角色；「技能」頁每位傭兵卡片標題列右側直接整合戰術指令下拉（與戰術頁雙向即時同步），且當放置聯動採用「跟隨模板」治療線時於治癒魔法下方顯示暗金接管提示而不改寫 `_healHpPct`。通過雙簽章、`verify-all.mjs` 7/7 關（183/183）與獨立無頭 Chrome `1075×841` 雙頁截圖驗收（`0 pageerror`）。
 
 - **M2.8 共用隊伍戰術系統（A/B/C 三階段，1213-0150 · Gemini）**：
   - **階段 A（純決策引擎與放置傭兵接入）**：於 `mod/mod-squad-cmd.js` 實作無 DOM／無副作用純決策函式 `evaluateTacticsDecision`、`canSpendMpForSkill`、版本化按「模式 × 角色穩定身分」隔離儲存（`mod_squad_tactics_prefs_v2_*`，沙盒獨立、設定損毀安全回退、只讀舊模板作初值）、5 模板＋自訂、保留魔力與優先救援（HP ≤ 25% 緊急動用保留量）以及每秒一次自動切換與 5 秒遲滯解除；接通 `js/06-status-allies.js`（目標覆寫不污染玩家目標、治療門檻來源沿用隊員／跟隨模板且絕不寫回 `_healHpPct`、等值比較 `pct <= thr`、治療線 0 停用、待命與支援不主動攻擊）、`js/04-combat-attack.js`（記錄非存檔威脅來源 `_lastVictimId`）與 `js/13-shop-save.js`（SIG1 副本剝除 `_lastVictimId`）。

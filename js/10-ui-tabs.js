@@ -2634,7 +2634,15 @@ function renderSquadPanel() {
         + '||P:' + _pets.map(p => p.uid + ':' + p.lv + ':' + (p._downed ? 'D' : '') + ':' + Math.round(p.hp / Math.max(1, p.mhp) * 20) + ':' + Math.round(p.mp / Math.max(1, p.mmp) * 20) + ':' + Math.round((p.exp || 0) / Math.max(1, petExpReq(p.lv)) * 20) + ':' + (p.potPct || 0) + ':' + Math.ceil((p._reviveCd || 0) / 10)).join('|')
         + '||S:' + ((typeof summonTeamSignature === 'function') ? summonTeamSignature() : '')   // team 分頁：名單/倒地/等級＋寵物/召喚血量(5%階)變動才重建
         + '||G:' + ((typeof guardTeamSignature === 'function') ? guardTeamSignature() : '');   // 🏰 城堡護衛血量/倒地/復活倒數變動才重建
-    let sigSkill = _sigAllies + '||E:' + allies.map(a => a.elfEle || '').join(',');   // 🩹 v3.2.74 skill 分頁只看傭兵名單/等級→戰鬥中寵物/召喚掉血不重建·開啟的技能下拉不被關
+    let _tacSig = '';
+    try {
+        if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function') {
+            let _ts = MOD_SQUAD_CMD.getCurrentStatusSummary('idle');
+            let _tp = _ts && _ts.prefs;
+            _tacSig = '||T:' + (_ts && _ts.active ? '1' : '0') + ':' + (_tp ? _tp.healThresholdSource : 'm') + ':' + (_ts && _ts.effectiveConfig ? _ts.effectiveConfig.healThresholdPct : '') + ':' + allies.map(a => MOD_SQUAD_CMD.getMemberOrder(MOD_SQUAD_CMD.resolveMemberStableId(a, 'merc'))).join(',');
+        }
+    } catch (eTs) {}
+    let sigSkill = _sigAllies + '||E:' + allies.map(a => a.elfEle || '').join(',') + _tacSig;   // 🩹 v3.2.74 skill 分頁只看傭兵名單/等級/屬性/戰術狀態→戰鬥中寵物/召喚掉血不重建·開啟的技能下拉不被關
     // 🧝 v3.8.5 追加 elfEle：來源妖精換屬性後 refreshAllyOnce 重建快照時名字/等級都沒變 → 簽章不動 → 技能下拉與自動維持勾選會停在舊屬性的清單（該隱藏的沒隱藏）
     let _squadRebuilt = false;
     if (sigTeam !== _squadSigTeam) {
@@ -2671,16 +2679,36 @@ function renderSquadPanel() {
     }
     if (sigSkill !== _squadSigSkill) {
         _squadSigSkill = sigSkill;
+        let _tacCmd = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function') ? MOD_SQUAD_CMD : null;
+        let _tacSum = _tacCmd ? _tacCmd.getCurrentStatusSummary('idle') : null;
+        let _tacOverrideHeal = !!(_tacSum && _tacSum.active && _tacSum.prefs && _tacSum.prefs.healThresholdSource === 'template');
+        let _tacEffHealPct = (_tacSum && _tacSum.effectiveConfig) ? _tacSum.effectiveConfig.healThresholdPct : 55;
         document.getElementById('squad-tab-skill').innerHTML = allies.map(a => {
             let s = a._slot;
             let hpPct = (a._healHpPct != null) ? a._healHpPct : 70;
             let potPct = (a._potHpPct != null) ? a._potHpPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
             let skillPct = (a._hpSkillPct != null) ? a._hpSkillPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
             let mpPct = (a._castMpPct != null) ? a._castMpPct : 0;   // 🆕 v2.6.27 施法MP門檻
+            let _orderHtml = '';
+            if (_tacCmd && _tacCmd.isEnabled && _tacCmd.isEnabled()) {
+                let _sid = _tacCmd.resolveMemberStableId(a, 'merc');
+                let _curOrd = _tacCmd.getMemberOrder(_sid);
+                let _caps = _tacCmd.getMemberCapabilities(a, 'merc', DB.skills);
+                let _opts = _tacCmd.VALID_MEMBER_ORDERS.map(ord => {
+                    let _lbl = (_tacCmd.MEMBER_ORDER_LABELS && _tacCmd.MEMBER_ORDER_LABELS[ord]) || ord;
+                    let _dis = _caps && _caps.disabledOrders && _caps.disabledOrders[ord];
+                    return `<option value="${ord}"${_curOrd === ord ? ' selected' : ''}${_dis ? ' disabled' : ''}>${_dis ? (_lbl + '（不可用）') : _lbl}</option>`;
+                }).join('');
+                _orderHtml = `<select class="l1-skill-tactic-sel bg-slate-900 border border-amber-700 text-amber-200 px-1 py-0.5 rounded text-xs outline-none" title="個別戰術指令（與「戰術」頁同步）" onchange="setAllyTacticOrder('${String(_sid).replace(/'/g, "\\'")}', this.value)">${_opts}</select>`;
+            }
+            let _healNoteHtml = (_tacOverrideHeal && a._healSkill)
+                ? `<div class="l1-skill-heal-override text-xs text-amber-300/90" style="padding-left:3.25rem;font-size:11px;">目前由戰術模板（${_tacEffHealPct}%）接管，此欄保留為隊員原值</div>`
+                : '';
             return `<div class="bg-slate-800/60 border border-slate-600 rounded p-2 flex flex-col gap-1">
-                <div class="text-sm font-bold text-amber-200">${a._allyName} <span class="text-slate-500 text-xs">Lv.${a.lv || 1}</span></div>
+                <div class="flex items-center justify-between gap-2 text-sm font-bold text-amber-200"><span class="truncate">${a._allyName} <span class="text-slate-500 text-xs">Lv.${a.lv || 1} #${s}</span></span>${_orderHtml}</div>
                 <div class="flex items-center gap-1 text-xs"><span class="text-cyan-400 font-bold shrink-0" style="width:3rem;">攻擊技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-cyan-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyAtkSkill('${s}', this.value)">${_allySkillOptions(a, 'atk', a._atkSkill || '')}</select><span class="shrink-0 flex items-center text-blue-300 whitespace-nowrap" title="MP％ 高於此值才施放攻擊技（0 = 不限）。">MP&gt;<input type="number" min="0" max="100" value="${mpPct}" class="w-10 bg-slate-900 border border-blue-700 text-center text-white rounded" onchange="setAllyCastMp('${s}', this.value)">%</span></div>
                 <div class="flex items-center gap-1 text-xs"><span class="text-green-400 font-bold shrink-0" style="width:3rem;">治癒魔法</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-green-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyHealSkill('${s}', this.value)">${_allySkillOptions(a, 'heal', a._healSkill || '')}</select><span class="shrink-0 flex items-center text-green-300 whitespace-nowrap" title="HP％ 低於此值才施放治癒。">HP&lt;<input type="number" min="0" max="100" value="${hpPct}" class="w-10 bg-slate-900 border border-green-700 text-center text-white rounded" onchange="setAllyHealHp('${s}', this.value)">%</span></div>
+                ${_healNoteHtml}
                 <div class="flex items-center gap-1 text-xs"><span class="text-purple-400 font-bold shrink-0" style="width:3rem;">轉換技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-purple-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyConvertSkill('${s}', this.value)">${_allySkillOptions(a, 'convert', a._convertSkill || '')}</select></div>
                 <div class="flex items-stretch gap-1 text-xs">
                     <span class="flex-1 flex items-center justify-center gap-0.5 text-amber-400 bg-slate-900/40 border border-amber-800 rounded py-0.5" title="低於此％時，喝隊長設定的藥水回血。0 = 關閉。">HP&lt;<input type="number" min="0" max="100" value="${potPct}" class="w-10 bg-slate-900 border border-amber-700 text-center text-white rounded" onchange="setAllyPotHp('${s}', this.value)">%喝水</span>
@@ -2757,6 +2785,13 @@ function setAllyAtkSkill(slot, val) { let a = _findAlly(slot); if (a) { a._atkSk
 function setAllyHealSkill(slot, val) { let a = _findAlly(slot); if (a) { a._healSkill = val || ''; saveGame(); } }   // _healSkill 儲存待 Phase 3 傭兵自動補血讀取
 function setAllyConvertSkill(slot, val) { let a = _findAlly(slot); if (a) { a._convertSkill = val || ''; saveGame(); } }   // 🔄 v2.6.4 轉換技能（type:'convert'／立方和諧）：即時生效（allyCubeTick/轉換施放路徑直接讀 ally._convertSkill）
 function setAllyHealHp(slot, val) { let a = _findAlly(slot); if (a) { a._healHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }
+function setAllyTacticOrder(stableId, ord) {
+    if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.setMemberOrder === 'function') {
+        MOD_SQUAD_CMD.setMemberOrder(stableId, ord);
+        _squadSigSkill = '';
+        try { renderSquadPanel(); } catch (e) {}
+    }
+}
 function setAllyPotHp(slot, val) { let a = _findAlly(slot); if (a) { a._potHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🍶 v2.6.4 喝藥水門檻（獨立·低於此%→喝隊長藥水；0=關閉）
 function setAllyHpSkill(slot, val) { let a = _findAlly(slot); if (a) { a._hpSkillPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🛡️ v2.6.4 停耗HP技門檻（獨立·低於此%→暫停龍騎HP技/轉換技/立方和諧；0=關閉）
 function setAllyCastMp(slot, val) { let a = _findAlly(slot); if (a) { a._castMpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🆕 v2.6.27 施法MP門檻（MP% 高於此才施放攻擊技·0=不限·allyActWithSkillGate 讀 allyCastMpPct）
