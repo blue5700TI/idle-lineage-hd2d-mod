@@ -7,8 +7,8 @@
  *   2. equip     角色裝備（裝備紙娃娃 / 配裝比較 / 強化試算）
  *   3. bag       背包與鍛造（武器 / 防具 / 道具＋搜尋框 #afk-isearch / 連衝強化 / 整理清倉）
  *   4. skill     技能與魔法（附自動施放捷徑）
- *   5. community 隊伍・血盟・社交（隊伍與夥伴＋戰術指揮 / 血盟 / 社交競技）
- *   6. journal   戰績與收益（本圖統計 / 掛機總覽 / 離線紀錄）
+ *   5. community 組隊（隊伍 / 技能 / 戰術）
+ *   6. journal   戰績與社交（本圖統計 / 掛機總覽 / 離線紀錄 / 血盟 / 競技）
  *   7. codex     收藏與圖鑑大典（四大收集冊、遺物整理、掉落查詢、小百科、木人場、賽狗場）
  *   8. assistant 遊戲助手與診斷（即時建議、風險預警、儲存診斷）
  *   9. settings  掛機與系統設定（掛機自動化 / 智慧掛機 / 魔改沙盒 / 系統與外掛）
@@ -35,7 +35,7 @@
 
   var POS_STORAGE_KEY = 'l1_v4_win_pos_v1';
   var DESKTOP_MIN_W = 769;
-  var DOCK_CLEAR_H = 186;
+  var DOCK_CLEAR_H = 242;
   var BASE_Z = 32;
 
   var WINDOW_DEFS = [
@@ -110,21 +110,27 @@
     },
     {
       id: 'community',
-      title: '隊伍・血盟・社交',
-      width: 468,
-      height: 548,
+      title: '組隊',
+      width: 288,
+      height: 430,
+      wideWidth: 440,
+      wideHeight: 520,
+      minWidth: 236,
+      minHeight: 180,
+      defaultPinned: true,
+      allowShade: true,
       anchor: 'left',
-      offsetX: 16,
-      offsetY: 50,
+      offsetX: 12,
+      offsetY: 48,
       subTabs: [
-        { id: 'squad', label: '隊伍與夥伴', domId: 'squad-panel' },
-        { id: 'clan', label: '血盟', domId: 'tab-clan', renderFn: 'renderClanTab' },
-        { id: 'pvp', label: '社交競技', domId: 'tab-pvp', renderFn: 'renderPvpTab' },
+        { id: 'squad', label: '隊伍', domId: 'squad-panel', squadInnerTab: 'team', renderFn: 'renderSquadPanel' },
+        { id: 'skill', label: '技能', domId: 'squad-panel', squadInnerTab: 'skill', renderFn: 'renderSquadPanel', preferWide: true },
+        { id: 'tactic', label: '戰術', customRender: 'tactic' },
       ],
     },
     {
       id: 'journal',
-      title: '戰績與收益',
+      title: '戰績與社交',
       width: 520,
       height: 548,
       anchor: 'center',
@@ -134,6 +140,8 @@
         { id: 'audit', label: '本圖統計', domId: 'tab-audit', renderFn: 'renderAuditTab' },
         { id: 'analytics', label: '掛機總覽', wbSection: 'analytics' },
         { id: 'history', label: '離線紀錄', customRender: 'history' },
+        { id: 'clan', label: '血盟', domId: 'tab-clan', renderFn: 'renderClanTab' },
+        { id: 'pvp', label: '競技', domId: 'tab-pvp', renderFn: 'renderPvpTab' },
       ],
       tools: [
         { label: '立即存檔', action: 'saveNow' },
@@ -203,8 +211,8 @@
     armors: { winId: 'bag', subTab: 'armors' },
     items: { winId: 'bag', subTab: 'items' },
     skill: { winId: 'skill' },
-    clan: { winId: 'community', subTab: 'clan' },
-    pvp: { winId: 'community', subTab: 'pvp' },
+    clan: { winId: 'journal', subTab: 'clan' },
+    pvp: { winId: 'journal', subTab: 'pvp' },
     audit: { winId: 'journal', subTab: 'audit' },
     automation: { winId: 'settings', subTab: 'auto' },
   };
@@ -227,9 +235,9 @@
       var mapped = WORKBENCH_ALIAS[subTab || 'bag'] || { winId: 'bag', subTab: 'clean' };
       return { winId: mapped.winId, subTab: mapped.subTab };
     }
-    if (id === 'social') {
+    if (id === 'social' || (id === 'community' && (subTab === 'clan' || subTab === 'pvp'))) {
       if (subTab === 'audit') return { winId: 'journal', subTab: 'audit' };
-      return { winId: 'community', subTab: subTab === 'pvp' ? 'pvp' : 'clan' };
+      return { winId: 'journal', subTab: subTab === 'pvp' ? 'pvp' : 'clan' };
     }
     if (id === 'squad') {
       return { winId: 'community', subTab: 'squad' };
@@ -238,13 +246,29 @@
   }
 
   /**
+   * 純函式：將視窗縮放尺寸夾在最小與視口最大範圍內
+   */
+  function clampWindowSize(w, h, minW, minH, maxW, maxH) {
+    var loW = Math.max(180, Math.floor(minW || 236));
+    var loH = Math.max(120, Math.floor(minH || 180));
+    var hiW = Math.max(loW, Math.floor(maxW || 1280));
+    var hiH = Math.max(loH, Math.floor(maxH || 900));
+    return {
+      width: Math.min(hiW, Math.max(loW, Math.floor(w || loW))),
+      height: Math.min(hiH, Math.max(loH, Math.floor(h || loH))),
+    };
+  }
+
+  /**
    * 純函式：將視窗座標夾在可用舞台四邊之內（確保標題列永遠可拖曳、不掉出畫面）
    */
   function clampWindowRect(rect, viewport) {
     var vw = Math.max(320, Math.floor((viewport && viewport.width) || 1280));
     var vh = Math.max(240, Math.floor((viewport && viewport.height) || 614));
-    var w = Math.min(Math.max(280, Math.floor(rect.width || 420)), Math.max(280, vw - 16));
-    var h = Math.min(Math.max(200, Math.floor(rect.height || 480)), Math.max(200, vh - 14));
+    var minW = 236;
+    var minH = (rect && rect.shaded) ? 26 : 180;
+    var w = Math.min(Math.max(minW, Math.floor(rect.width || 420)), Math.max(minW, vw - 16));
+    var h = Math.min(Math.max(minH, Math.floor(rect.height || 480)), Math.max(minH, vh - 14));
     var maxX = Math.max(6, vw - w - 6);
     var maxY = Math.max(6, vh - h - 6);
     var x = Math.min(maxX, Math.max(6, Math.floor(rect.x || 0)));
@@ -324,17 +348,25 @@
       } catch (e) {}
     }
 
+    var defById = {};
     for (var i = 0; i < defs.length; i++) {
       var d = defs[i];
+      defById[d.id] = d;
+      var sv = savedPos[d.id];
       map[d.id] = {
         id: d.id,
         open: false,
         minimized: false,
         zIndex: BASE_Z,
         subTab: d.subTabs && d.subTabs.length ? d.subTabs[0].id : null,
-        pos: savedPos[d.id] && typeof savedPos[d.id].x === 'number'
-          ? { x: savedPos[d.id].x, y: savedPos[d.id].y }
+        pos: sv && typeof sv.x === 'number' && typeof sv.y === 'number'
+          ? { x: sv.x, y: sv.y }
           : null,
+        size: sv && typeof sv.w === 'number' && typeof sv.h === 'number'
+          ? { w: sv.w, h: sv.h }
+          : null,
+        pinned: d.defaultPinned ? (sv && sv.pinned === false ? false : true) : false,
+        shaded: !!(sv && sv.shaded && d.allowShade),
         // 開窗當下算出的避讓位置：只用到這次關窗為止、不寫入位置記憶（別的視窗開關時才不會跟著跳）
         autoPos: null,
       };
@@ -345,9 +377,23 @@
       try {
         var out = {};
         for (var k in map) {
-          if (Object.prototype.hasOwnProperty.call(map, k) && map[k].pos) {
-            out[k] = { x: Math.floor(map[k].pos.x), y: Math.floor(map[k].pos.y) };
+          if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+          var entry = map[k];
+          var dSpec = defById[k];
+          var unpinnedDefault = !!(dSpec && dSpec.defaultPinned && !entry.pinned);
+          if (!entry.pos && !entry.size && !entry.shaded && !unpinnedDefault) continue;
+          var rec = {};
+          if (entry.pos) {
+            rec.x = Math.floor(entry.pos.x);
+            rec.y = Math.floor(entry.pos.y);
           }
+          if (entry.size) {
+            rec.w = Math.floor(entry.size.w);
+            rec.h = Math.floor(entry.size.h);
+          }
+          if (entry.shaded) rec.shaded = true;
+          if (unpinnedDefault) rec.pinned = false;
+          out[k] = rec;
         }
         storage.setItem(POS_STORAGE_KEY, JSON.stringify(out));
       } catch (e) {}
@@ -406,6 +452,17 @@
       return topId;
     }
 
+    function closeTopmostNonPinned() {
+      for (var i = order.length - 1; i >= 0; i--) {
+        var tid = order[i];
+        var dSpec = defById[tid];
+        if (dSpec && dSpec.defaultPinned) continue;
+        close(tid);
+        return tid;
+      }
+      return null;
+    }
+
     function closeAll() {
       var closed = [];
       for (var k in map) {
@@ -427,10 +484,35 @@
       persist();
     }
 
+    function setSize(id, w, h) {
+      var st = map[id];
+      if (!st) return;
+      st.size = { w: Math.floor(w), h: Math.floor(h) };
+      persist();
+    }
+
+    function setPinned(id, val) {
+      var st = map[id];
+      if (!st) return;
+      st.pinned = !!val;
+      persist();
+    }
+
+    function setShaded(id, val) {
+      var st = map[id];
+      if (!st) return;
+      st.shaded = !!val;
+      persist();
+    }
+
     function resetPositions() {
       for (var k in map) {
         if (Object.prototype.hasOwnProperty.call(map, k)) {
+          var dSpec = defById[k];
           map[k].pos = null;
+          map[k].size = null;
+          map[k].shaded = false;
+          map[k].pinned = !!(dSpec && dSpec.defaultPinned);
           map[k].autoPos = null;
         }
       }
@@ -465,8 +547,12 @@
       focus: focus,
       minimize: minimize,
       closeTopmost: closeTopmost,
+      closeTopmostNonPinned: closeTopmostNonPinned,
       closeAll: closeAll,
       setPos: setPos,
+      setSize: setSize,
+      setPinned: setPinned,
+      setShaded: setShaded,
       resetPositions: resetPositions,
       getState: getState,
       getTopId: getTopId,
@@ -704,6 +790,96 @@
       }
     }
     return false;
+  }
+
+  function isGameScreenVisible() {
+    if (typeof document === 'undefined') return false;
+    var gs = document.getElementById('game-screen');
+    return !!(gs && !gs.classList.contains('hidden'));
+  }
+
+  function syncSquadEmptyHint(panelEl, mode) {
+    if (!panelEl) return;
+    var isSkillView = (mode === 'skill');
+    var hint = document.getElementById('l1-squad-empty-hint');
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.id = 'l1-squad-empty-hint';
+      hint.className = 'l1-squad-empty-hint hidden';
+      hint.innerHTML =
+        '<div class="l1-squad-empty-title">目前隊伍尚無同行夥伴</div>' +
+        '<div class="l1-squad-empty-desc">可到城鎮的傭兵公會招募夥伴。<br>寵物與召喚獸也會列在這裡。</div>' +
+        '<div class="l1-squad-empty-actions">' +
+          '<button type="button" class="l1-win-tool-btn" data-sq-act="tactic">戰術指令</button>' +
+        '</div>';
+      hint.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest('[data-sq-act]');
+        if (!btn) return;
+        var act = btn.getAttribute('data-sq-act');
+        if (act === 'tactic') openWindow('community', 'tactic');
+      });
+      panelEl.appendChild(hint);
+    }
+
+    var teamPane = panelEl.querySelector('#squad-tab-team');
+    var skillPane = panelEl.querySelector('#squad-tab-skill');
+    var hasTeamUnits = !!(teamPane && teamPane.children && teamPane.children.length > 0 && teamPane.textContent.trim() !== '');
+    var hasSkillUnits = !!(skillPane && skillPane.children && skillPane.children.length > 0 && skillPane.textContent.trim() !== '');
+    var titleEl = hint.querySelector('.l1-squad-empty-title');
+    var title = isSkillView ? '尚未招募傭兵' : '目前隊伍尚無同行夥伴';
+    if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
+    hint.classList.toggle('hidden', isSkillView ? hasSkillUnits : hasTeamUnits);
+  }
+
+  function renderTacticBody(slotEl) {
+    if (!slotEl) return;
+    var cmd = window.MOD_SQUAD_CMD;
+    var order = (cmd && Array.isArray(cmd.TEMPLATE_ORDER)) ? cmd.TEMPLATE_ORDER : [];
+    var tpls = (cmd && cmd.SQUAD_TEMPLATES) ? cmd.SQUAD_TEMPLATES : {};
+    var activeId = (cmd && typeof cmd.getActiveTemplateId === 'function') ? cmd.getActiveTemplateId() : '';
+
+    var cardsHtml = order.map(function (tid) {
+      var t = tpls[tid];
+      if (!t) return '';
+      var isOn = tid === activeId;
+      var label = esc(t.name || t.label || tid);
+      var desc = esc(t.desc || t.summary || '');
+      return '<button type="button" class="l1-win-tactic-btn' + (isOn ? ' is-on' : '') + '" data-tactic-id="' + esc(tid) + '">' +
+        '<span class="l1-win-tactic-name">' + label + (isOn ? '（目前）' : '') + '</span>' +
+        (desc ? '<span class="l1-win-tactic-desc">' + desc + '</span>' : '') +
+      '</button>';
+    }).join('');
+
+    slotEl.innerHTML = [
+      '<div class="l1-win-tactic-wrap">',
+      '  <div class="l1-sec-head"><strong>隊伍作戰戰術指令</strong><span>即時同步至全體傭兵與夥伴</span></div>',
+      '  <div class="l1-win-tactic-grid">' + (cardsHtml || '<div class="l1-win-empty">戰術指令模組尚未載入，請確認版本更新後再試。</div>') + '</div>',
+      '  <div class="l1-win-tactic-foot">',
+      '    <button type="button" class="l1-win-tool-btn" data-tactic-nav="squad">返回夥伴清單</button>',
+      '  </div>',
+      '</div>',
+    ].join('');
+
+    slotEl.onclick = function (ev) {
+      var tBtn = ev.target && ev.target.closest('[data-tactic-id]');
+      if (tBtn && cmd && typeof cmd.setActiveTemplateId === 'function') {
+        var nextId = tBtn.getAttribute('data-tactic-id');
+        try {
+          cmd.setActiveTemplateId(nextId);
+          renderTacticBody(slotEl);
+          if (typeof window.addLog === 'function') {
+            var chosen = tpls[nextId];
+            window.addLog('【隊伍戰術】切換為「' + ((chosen && (chosen.name || chosen.label)) || nextId) + '」。', 'info');
+          }
+        } catch (eTac) {}
+        return;
+      }
+      var navBtn = ev.target && ev.target.closest('[data-tactic-nav]');
+      if (navBtn) {
+        var nav = navBtn.getAttribute('data-tactic-nav');
+        if (nav === 'squad') openWindow('community', 'squad');
+      }
+    };
   }
 
   function renderHistoryBody(slotEl) {
@@ -1049,7 +1225,17 @@
     var winEl = winEls[id];
     if (!def || !st || !winEl) return;
 
-    var visible = activeDesktop && st.open && !st.minimized;
+    var inRpgNow = !!(typeof document !== 'undefined' && document.documentElement.classList.contains('l1-mode-rpg'));
+    var gameReady = isGameScreenVisible() && !inRpgNow;
+    var visible = activeDesktop && st.open && !st.minimized && (!def.defaultPinned || gameReady);
+    var isShaded = !!(def.allowShade && st.shaded);
+    winEl.classList.toggle('is-shaded', isShaded);
+    var minBtn = winEl.querySelector('.l1-win-btn.is-min');
+    if (minBtn && def.allowShade) {
+      minBtn.textContent = isShaded ? '＋' : '─';
+      minBtn.setAttribute('title', isShaded ? '展開組隊視窗' : '原地收折為細標題列');
+    }
+
     winEl.classList.toggle('hidden', !visible);
     winEl.classList.toggle('is-focused', visible && store.getTopId() === id);
     winEl.style.zIndex = String(st.zIndex);
@@ -1095,19 +1281,35 @@
         syncBagSearchBar(winEl, !!activeSpec.showSearch);
       }
 
-      // 切換所有原生 domId 顯示／隱藏
+      // 依唯一 domId 切換原生 DOM 顯示／隱藏（支援多個頁籤共用 #squad-panel）
+      var seenDom = {};
+      var activeDomId = activeSpec.domId || '';
       for (var sj = 0; sj < def.subTabs.length; sj++) {
         var sub = def.subTabs[sj];
-        if (!sub.domId) continue;
+        if (!sub.domId || seenDom[sub.domId]) continue;
+        seenDom[sub.domId] = true;
         var el = document.getElementById(sub.domId);
         if (!el) continue;
-        var isOn = sub.id === activeSpec.id;
-        el.classList.toggle('hidden', !isOn);
-        if (sub.domId === 'squad-panel') {
-          el.style.display = isOn ? 'flex' : 'none';
+        el.classList.toggle('hidden', sub.domId !== activeDomId);
+      }
+      if (activeSpec.renderFn && typeof window[activeSpec.renderFn] === 'function') {
+        try { window[activeSpec.renderFn](); } catch (e) {}
+      }
+      if (activeSpec.domId === 'squad-panel') {
+        var sqEl = document.getElementById('squad-panel');
+        if (sqEl) {
+          if (activeSpec.squadInnerTab && typeof window.switchSquadTab === 'function') {
+            try { window.switchSquadTab(activeSpec.squadInnerTab); } catch (eSw) {}
+          }
+          sqEl.classList.remove('hidden');
+          sqEl.style.display = 'flex';
+          syncSquadEmptyHint(sqEl, activeSpec.squadInnerTab || 'team');
         }
-        if (isOn && sub.renderFn && typeof window[sub.renderFn] === 'function') {
-          try { window[sub.renderFn](); } catch (e) {}
+      } else if (id === 'community') {
+        var sqHide = document.getElementById('squad-panel');
+        if (sqHide) {
+          sqHide.classList.add('hidden');
+          sqHide.style.display = 'none';
         }
       }
 
@@ -1128,6 +1330,7 @@
           customSlot.classList.remove('hidden');
           if (activeSpec.customRender === 'history') renderHistoryBody(customSlot);
           else if (activeSpec.customRender === 'plugins') renderPluginsBody(customSlot);
+          else if (activeSpec.customRender === 'tactic') renderTacticBody(customSlot);
         }
       } else {
         unmountWinWorkbench(id);
@@ -1155,8 +1358,11 @@
       if (!def) continue;
       html.push('<button type="button" class="l1-tray-chip is-min" data-restore="' + def.id + '" title="點擊還原視窗">' + def.title + '</button>');
     }
-    var openCount = store.getOpenIds().length;
-    if (openCount >= 2) {
+    var nonPinnedOpen = store.getOpenIds().filter(function (wid) {
+      var d = DEF_MAP[wid];
+      return !(d && d.defaultPinned);
+    }).length;
+    if (nonPinnedOpen >= 2) {
       html.push('<button type="button" class="l1-tray-chip" data-tray-act="closeAll" title="一鍵關閉所有浮動視窗">收合全部</button>');
     }
     trayEl.innerHTML = html.join('');
@@ -1192,11 +1398,13 @@
       if (!dragging) return;
       var vp = getStageViewport();
       var def = DEF_MAP[id];
+      var curW = parseInt(winEl.style.width, 10) || def.width;
+      var curH = parseInt(winEl.style.height, 10) || def.height;
       var clamped = clampWindowRect({
         x: origX + (ev.clientX - startX),
         y: origY + (ev.clientY - startY),
-        width: def.width,
-        height: def.height,
+        width: curW,
+        height: curH,
       }, vp);
       winEl.style.left = clamped.x + 'px';
       winEl.style.top = clamped.y + 'px';
@@ -1213,6 +1421,60 @@
 
     headEl.addEventListener('pointerup', endDrag);
     headEl.addEventListener('pointercancel', endDrag);
+  }
+
+  function bindResize(resizeEl, winEl, id, dir) {
+    if (!resizeEl) return;
+    var mode = dir || 'se';
+    var resizing = false;
+    var startX = 0, startY = 0, origW = 0, origH = 0;
+
+    resizeEl.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      ev.stopPropagation();
+      ev.preventDefault();
+      resizing = true;
+      store.focus(id);
+      startX = ev.clientX;
+      startY = ev.clientY;
+      origW = parseInt(winEl.style.width, 10) || DEF_MAP[id].width;
+      origH = parseInt(winEl.style.height, 10) || DEF_MAP[id].height;
+      winEl.classList.add('is-resizing');
+      try { resizeEl.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+
+    resizeEl.addEventListener('pointermove', function (ev) {
+      if (!resizing) return;
+      var def = DEF_MAP[id];
+      var minW = def.minWidth || 236;
+      var minH = def.minHeight || 180;
+      var vp = getStageViewport();
+      var left = parseInt(winEl.style.left, 10) || 6;
+      var top = parseInt(winEl.style.top, 10) || 6;
+      var maxW = Math.max(minW, vp.width - left - 6);
+      var maxH = Math.max(minH, vp.height - top - 6);
+      var rawW = (mode === 's') ? origW : (origW + (ev.clientX - startX));
+      var rawH = (mode === 'e') ? origH : (origH + (ev.clientY - startY));
+      var sized = clampWindowSize(rawW, rawH, minW, minH, maxW, maxH);
+      if (mode !== 's') winEl.style.width = sized.width + 'px';
+      if (mode !== 'e') winEl.style.height = sized.height + 'px';
+    });
+
+    function endResize(ev) {
+      if (!resizing) return;
+      resizing = false;
+      winEl.classList.remove('is-resizing');
+      var def = DEF_MAP[id];
+      var st = store.getState(id);
+      var w = parseInt(winEl.style.width, 10) || def.width;
+      var h = (st && st.shaded) ? ((st.size && st.size.h) || def.height) : (parseInt(winEl.style.height, 10) || def.height);
+      store.setSize(id, w, h);
+      try { resizeEl.releasePointerCapture(ev.pointerId); } catch (e) {}
+      syncAllWindows();
+    }
+
+    resizeEl.addEventListener('pointerup', endResize);
+    resizeEl.addEventListener('pointercancel', endResize);
   }
 
   function attachRoleBannerEvents(bar, winEl) {
@@ -1290,10 +1552,13 @@
       var head = document.createElement('header');
       head.className = 'l1-win-head';
       head.innerHTML =
-        '<span class="l1-win-title">' + def.title + '</span>' +
+        '<div class="l1-win-title-wrap">' +
+          '<span class="l1-win-title">' + def.title + '</span>' +
+          (def.defaultPinned ? '<span id="l1-comm-party-count" class="l1-comm-count">單人</span>' : '') +
+        '</div>' +
         '<div class="l1-win-ctrl">' +
-          '<button type="button" class="l1-win-btn is-min" title="縮小至右上收納列" aria-label="縮小">─</button>' +
-          '<button type="button" class="l1-win-btn is-close" title="關閉視窗 (Esc)" aria-label="關閉">✕</button>' +
+          '<button type="button" class="l1-win-btn is-min" title="' + (def.allowShade ? '原地收折為細標題列' : '縮小至右上收納列') + '" aria-label="縮小">─</button>' +
+          '<button type="button" class="l1-win-btn is-close" title="關閉視窗" aria-label="關閉">✕</button>' +
         '</div>';
       w.appendChild(head);
 
@@ -1375,7 +1640,25 @@
         w.appendChild(tbar);
       }
 
-      (function (wid, winNode, headNode) {
+      var resizeE = document.createElement('div');
+      resizeE.className = 'l1-win-resize-e';
+      resizeE.setAttribute('aria-hidden', 'true');
+      resizeE.setAttribute('title', '左右拖曳調整視窗寬度');
+      w.appendChild(resizeE);
+
+      var resizeS = document.createElement('div');
+      resizeS.className = 'l1-win-resize-s';
+      resizeS.setAttribute('aria-hidden', 'true');
+      resizeS.setAttribute('title', '上下拖曳調整視窗高度');
+      w.appendChild(resizeS);
+
+      var resizeHandle = document.createElement('div');
+      resizeHandle.className = 'l1-win-resize';
+      resizeHandle.setAttribute('aria-hidden', 'true');
+      resizeHandle.setAttribute('title', '拖曳調整視窗大小');
+      w.appendChild(resizeHandle);
+
+      (function (wid, winNode, headNode, resE, resS, resSE) {
         winNode.addEventListener('pointerdown', function () {
           if (store.getTopId() !== wid) {
             store.focus(wid);
@@ -1383,15 +1666,26 @@
           }
         });
         headNode.querySelector('.is-min').addEventListener('click', function () {
-          store.minimize(wid);
+          var defItem = DEF_MAP[wid];
+          if (defItem && defItem.allowShade) {
+            var cur = store.getState(wid);
+            store.setShaded(wid, !(cur && cur.shaded));
+          } else {
+            store.minimize(wid);
+          }
           syncAllWindows();
         });
         headNode.querySelector('.is-close').addEventListener('click', function () {
+          var defItem = DEF_MAP[wid];
+          if (defItem && defItem.defaultPinned) store.setPinned(wid, false);
           store.close(wid);
           syncAllWindows();
         });
         bindDrag(headNode, winNode, wid);
-      })(def.id, w, head);
+        bindResize(resE, winNode, wid, 'e');
+        bindResize(resS, winNode, wid, 's');
+        bindResize(resSE, winNode, wid, 'se');
+      })(def.id, w, head, resizeE, resizeS, resizeHandle);
 
       layerEl.appendChild(w);
       winEls[def.id] = w;
@@ -1463,15 +1757,54 @@
     }
   }
 
+  var partyCount = 0;
+  function partyHeight(count) {
+    if (!count) return 196;
+    // 標題、頁籤與內距共 72px，另留每列狀態文字的伸展空間。
+    return Math.min(DEF_MAP.community.height, Math.max(DEF_MAP.community.minHeight, 72 + count * 84));
+  }
+
+  function setPartyCount(count) {
+    var changed = count !== partyCount;
+    partyCount = count;
+    var st = store && store.getState('community');
+    if (!activeDesktop || !st || !st.open || st.shaded) return;
+    if (changed && !st.size && st.subTab === 'squad') syncWindowDom('community');
+    if (st.subTab === 'squad' || st.subTab === 'skill') {
+      syncSquadEmptyHint(document.getElementById('squad-panel'), st.subTab);
+    }
+  }
+
   // 位置優先序：玩家拖過的（位置記憶）＞這次開窗算的避讓位置＞預設擺位
   function currentRect(id, vp) {
     var def = DEF_MAP[id];
     var st = store && store.getState(id);
     if (!def || !st) return null;
     var p = st.pos || st.autoPos;
-    return p
-      ? clampWindowRect({ x: p.x, y: p.y, width: def.width, height: def.height }, vp)
-      : computeDefaultRect(def, vp);
+    var activeSpec = null;
+    if (def.subTabs && def.subTabs.length) {
+      activeSpec = def.subTabs[0];
+      for (var si = 0; si < def.subTabs.length; si++) {
+        if (def.subTabs[si].id === st.subTab) { activeSpec = def.subTabs[si]; break; }
+      }
+    }
+    var preferWide = !!(activeSpec && activeSpec.preferWide && def.wideWidth);
+    var w = st.size ? st.size.w : (preferWide ? def.wideWidth : def.width);
+    var h = st.size ? st.size.h : (preferWide ? def.wideHeight : def.height);
+    var autoTeam = id === 'community' && !st.size && st.subTab === 'squad';
+    if (autoTeam) h = Math.min(partyHeight(partyCount), vp.height - def.offsetY - 6);
+    var isShaded = !!(def.allowShade && st.shaded);
+    if (isShaded) h = 26;
+    if (p) {
+      return clampWindowRect({ x: p.x, y: p.y, width: w, height: h, shaded: isShaded }, vp);
+    }
+    // 依實際隊伍高度置放，避免短螢幕先用 430px 算位置而蓋住地圖列。
+    if (autoTeam) return clampWindowRect({ x: def.offsetX, y: def.offsetY, width: w, height: h, shaded: isShaded }, vp);
+    var base = computeDefaultRect(def, vp);
+    if (w !== def.width || h !== def.height || isShaded) {
+      return clampWindowRect({ x: base.x, y: base.y, width: w, height: h, shaded: isShaded }, vp);
+    }
+    return base;
   }
 
   // 只在「從關閉狀態打開」時算一次；拖過的視窗照玩家放的位置，縮小再展開的照原位
@@ -1511,6 +1844,31 @@
     }
   }
 
+  function syncPinnedWindows() {
+    if (!store || !activeDesktop) return;
+    var isRpg = !!(typeof document !== 'undefined' && document.documentElement.classList.contains('l1-mode-rpg'));
+    var p = getLivePlayer();
+    var ready = isGameScreenVisible() && !isRpg && !!(p && p.cls);
+    var changed = false;
+    for (var i = 0; i < WINDOW_DEFS.length; i++) {
+      var d = WINDOW_DEFS[i];
+      if (!d.defaultPinned) continue;
+      var st = store.getState(d.id);
+      if (!st) continue;
+      if (ready && st.pinned && !st.open && !st.minimized) {
+        var hadOther = store.getOpenIds().length > 0;
+        var prevTop = store.getTopId();
+        prepareAutoPos(d.id);
+        store.open(d.id, st.subTab || (d.subTabs && d.subTabs[0].id));
+        if (hadOther && prevTop && prevTop !== d.id) {
+          store.focus(prevTop);
+        }
+        changed = true;
+      }
+    }
+    if (changed) syncAllWindows();
+  }
+
   function openWindow(id, subTab) {
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
@@ -1525,6 +1883,11 @@
       }
       return;
     }
+    var def = DEF_MAP[resolved.winId];
+    if (def && def.defaultPinned) {
+      store.setPinned(resolved.winId, true);
+      if (def.allowShade) store.setShaded(resolved.winId, false);
+    }
     prepareAutoPos(resolved.winId);
     store.open(resolved.winId, resolved.subTab);
     syncAllWindows();
@@ -1533,6 +1896,8 @@
   function closeWindow(id) {
     if (!store) return;
     var resolved = resolveWindowTarget(id);
+    var def = DEF_MAP[resolved.winId];
+    if (def && def.defaultPinned) store.setPinned(resolved.winId, false);
     store.close(resolved.winId);
     syncAllWindows();
   }
@@ -1541,6 +1906,13 @@
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
     if (!activeDesktop) { openWindow(id, subTab); return; }
+    var def = DEF_MAP[resolved.winId];
+    var cur = store.getState(resolved.winId);
+    var willClose = !!(cur && cur.open && !cur.minimized && (!resolved.subTab || cur.subTab === resolved.subTab));
+    if (def && def.defaultPinned) {
+      store.setPinned(resolved.winId, !willClose);
+      if (!willClose && def.allowShade) store.setShaded(resolved.winId, false);
+    }
     prepareAutoPos(resolved.winId);
     store.toggle(resolved.winId, resolved.subTab);
     syncAllWindows();
@@ -1548,13 +1920,22 @@
 
   function closeAll() {
     if (!store) return;
-    store.closeAll();
+    var openIds = store.getOpenIds();
+    for (var i = 0; i < openIds.length; i++) {
+      var d = DEF_MAP[openIds[i]];
+      if (d && d.defaultPinned) continue;
+      store.close(openIds[i]);
+    }
     syncAllWindows();
   }
 
   function resetLayout() {
     if (!store) return;
     store.resetPositions();
+    if (window.L1_DOCK && typeof window.L1_DOCK.resetHudPositions === 'function') {
+      try { window.L1_DOCK.resetHudPositions(); } catch (eHud) {}
+    }
+    syncPinnedWindows();
     relayoutOpenWindows();
     syncAllWindows();
   }
@@ -1572,8 +1953,8 @@
       var rpgCtrl = window.L1_MODE_CTRL;
       var inRpg = !!(rpgCtrl && rpgCtrl.isRpgActive && rpgCtrl.isRpgActive());
       if (inRpg) {
-        // 2D 模式下若有開啟浮動領域視窗先關閉；否則交還給 2D 殿堂 Esc 處理
-        var closedRpgWin = store.closeTopmost();
+        // 2D 模式下若有開啟非固定領域視窗先關閉；否則交還給 2D 殿堂 Esc 處理
+        var closedRpgWin = store.closeTopmostNonPinned();
         if (closedRpgWin) {
           ev.preventDefault();
           syncAllWindows();
@@ -1592,7 +1973,7 @@
           return;
         }
       }
-      var closed = store.closeTopmost();
+      var closed = store.closeTopmostNonPinned();
       if (closed) {
         ev.preventDefault();
         syncAllWindows();
@@ -1664,7 +2045,10 @@
     WINDOW_DEFS: WINDOW_DEFS,
     TAB_TO_WINDOW: TAB_TO_WINDOW,
     WORKBENCH_ALIAS: WORKBENCH_ALIAS,
+    clampWindowSize: clampWindowSize,
     clampWindowRect: clampWindowRect,
+    partyHeight: partyHeight,
+    setPartyCount: setPartyCount,
     computeDefaultRect: computeDefaultRect,
     placeBesideOpenWindows: placeBesideOpenWindows,
     shouldUseDesktopClient: shouldUseDesktopClient,
@@ -1687,5 +2071,6 @@
       if (typeof fn === 'function') listeners.push(fn);
     },
     syncViewportMode: syncViewportMode,
+    syncPinnedWindows: syncPinnedWindows,
   };
 });

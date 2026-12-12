@@ -4,13 +4,40 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-11 · Claude）
+## 目前狀態（2026-12-13 · Codex）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤。
-- 已於 `v4-unified` 本地完成 **v4.0 一體化重組 M0（分家解鎖＋SIG1 存檔守門）**、**M1（全螢幕經典 PC《天堂》客戶端殼＋共用底部雙龍 HUD＋可拖曳多視窗）** 與 **M2（2D 討伐殿堂無縫融入主舞台＋統一音景引擎＋10 磚領域視窗系統化重組）**，以及 **M1/M2 收尾四項**（見下方清單），均尚未 push（待使用者實機體驗確認並同意後推送）。
-- 單元測試基準：24 支檔案、166 項。⚠️ 收尾的 commit 照規矩**沒壓印**（`?v=` 與 `CODE_VERSION` 留給 push 前的 `/prepush`），所以在壓印前 `verify-all.mjs` 第 3 關與 `v250-hygiene` 那 1 項會紅、只列出收尾改到的 6 個檔——屬預期，其餘 6 關與 165 項全過。
+- 已於 `v4-unified` 完成 **v4.0 M0–M2 ＋ M1/M2 收尾**、**全寬雙龍 HUD＋F5–F12 快捷回歸＋放置／2D 討伐殿堂數值隊伍全共通**、**全幅無黑邊村野融合＋雙欄日誌＋戰情儀表板**，以及本次 **右側經典 32px 狀態列（右鍵切換 36/42/48px＋直拖＋清晰倒數）× 左側原廠常駐可移動三向拉大拉小可收折組隊視窗 `#l1-win-community`**（見下方清單）；所有改動均留於本機等待使用者實機確認後再決定 commit / push（未跑 `git push`）。
+- 單元測試與簽章基準：**25 支檔案、175 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-156b66f32e83`）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **1213-0116** 左側組隊僅保留隊伍、技能、戰術。血盟與競技移至戰績與社交（Alt+J），同時修正開其他視窗時隱藏隊伍內容的問題。
+
+- **1213-0105** 增益列預設經典 32px，每排 10 個，移入才顯示倒數。保留 36/42/48px 常駐倒數選項。在 1075×841 以第 6、7 格測試副本確認。內建瀏覽器已修正選檔元件，使用者只要第 6、7 格，勿再匯入其他角色。
+
+- **M2.7 桌面介面精修（1212-2359）** 共用石板標題、金屬頁籤和按鈕，組隊高度收緊、經驗條放大、套裝光效限於底邊。狀態圖示調整倒數與預設位置。村莊以相同地圖比例鏡射延伸背景，NPC 座標不變。實體手機及整夜掛機仍待驗證。等使用者確認畫面再備份和進入 M3。
+
+- **M2.6 真實存檔驗收（1212-2347）** 透過 8766 的獨立 Chrome 工作階段匯入 7 份 SIG1，共用資料取第 7 格。已驗過逐格登入、野外、儲存和重載、倉庫 656 項分類與存取、9 隻寵物與出戰、裝備重算、王族 3 名傭兵、單人正式討伐勝敗結算及返回。修復本尊未組隊時誤帶沙盒隊友、經驗門檻錯用副本表、空隊提示與 NPC 關閉鈕遭遮擋、特效蓋住浮窗。新增本機私有存檔驗章、匯入格式與欄位往復測試，無夾具時跳過。掛機僅量測 183 秒及離線 1 分鐘，未驗證整夜或實體手機。保留殿堂原有人數上限（傭兵 3、寵物 2、召喚 3）。尚未提交或推送。
+
+- **M2.5 介面精修（本機 1212-1435）** 使用者希望保留原廠質感。沿用古銀、暗金與石板素材，組隊頁依人數調整高度，手動尺寸優先。修正窄版日誌換列、手機導覽延遲、地圖選單遮擋、返回雙欄時篩選消失。修正舊存檔頭像、NPC 陰影、怪物登場與八方向疊圖路徑。獨立 Chrome 測試存檔驗過 390、821、906、1180、1280 寬度來回切換、野外擊殺與重載保留位置尺寸，最後一輪無 404 或頁面錯誤。未測實體手機。待使用者看過畫面再決定備份與 M3。
+
+- **（`v4-unified` · Gemini）v4.0 右側 42px 狀態列切換尺寸 × 左側原廠常駐可移動三向縮放組隊視窗（`#l1-win-community`）**：
+  - **左側原廠常駐完整組隊窗（`ui/l1-window-manager.js`、`styles/windows.css`、`ui/l1-dock.js`）**：進遊戲登入（`#game-screen` 顯示且非 2D 殿堂）後由 `syncPinnedWindows()` 自動常駐於左側 `[12, 48]`（選角／標題頁與 2D 殿堂自動隱藏，`Esc` 不誤關常駐窗）；標題列精簡為 `組隊`＋即時人數徽章 `#l1-comm-party-count`（`單人` / `N員`）、原地 `26px` 收折／展開（`─`/`＋`）與 `✕` 取消常駐（第 5 顆系統鈕可重喚）；取消 `is-compact-mode` 改為原廠半透明骨銀雙線細框＋5 平級直達頁籤（`隊伍`/`技能`/`戰術`/`血盟`/`競技`）並隱藏 `#squad-panel > .panel-header` 與 `#squad-body > div:first-child` 重複結構，所有 `.l1-win` 補齊右緣 `.l1-win-resize-e`、底緣 `.l1-win-resize-s` 與右下 `.l1-win-resize` 三向縮放（最小 `236×180`）及位置／尺寸／收折／釘選持久化（`l1_v4_win_pos_v1`）；修正切至 `戰術`/`血盟`/`競技` 時主迴圈 `renderSquadPanel()` 清掉 inline 樣式殘留問題（`#squad-panel.hidden { display: none !important; }`）。
+  - **右側狀態列圖示放大與清晰倒數（`ui/l1-dock.js`、`styles/client-shell.css`）**：`BUFF_ICON_SIZES = { md: 36, lg: 42, xl: 48 }` 預設放大至 `42×42px`（無握把，左鍵本體直拖），右鍵選單 `#l1-buff-ctx-menu` 頂部新增「`中 36` / `大 42` / `特大 48`」切換＋直橫排＋歸位＋隱藏（雙擊左下 `#l1-status-card` 恢復），倒數角標 `.l1-buff-cd` 提升至 `11px` 粗體深描邊；`#l1-shared-buff-dock` 同步避讓至 `top: 176px`。
+  - **驗證**：更新 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、171/171、`FORBIDDEN_HITS=0`、`code-0d9a0d41779e`）；於 `1920×1080` 以 Page 1 Slot 4（Lv.84 王族＋2 協力傭兵）兩輪實機驗收並親眼檢視 5 張截圖：進遊戲自動常駐、`42×42px` → 右鍵切換 `48×48px` → 直拖位移歸位、右緣拉大 `450px` 再右下角縮回 `250px`、`26px` 原地收折與展開、`15px` 血魔條不溢字、以及 `戰術`/`血盟`/`競技` 頁籤徹底隱藏 `#squad-panel`（`0 console.error`、新資源 `0` 筆 HTTP 404）。
+
+- **（`v4-unified` · Gemini）v4.0 全幅無黑邊村野融合 × 左側同行隊伍／右側狀態列 × 雙欄日誌與放置戰情儀表板**：
+  - **全幅無黑邊舞台延伸與村野狀態列同步（`ui/l1-dock.js`、`styles/client-shell.css`）**：於 `#map-view-panel` 最底層建立唯讀鏡像層 `#l1-stage-ambient`（不改寫 `#battle-view.style.backgroundImage`，保留 `mod-theme-lineage.js` 可逆同步與 6 張 HD 野外升級機制）——野外以 `cover`（`center 68%`）全寬鋪滿、未重繪 1998 舊圖套暗黑暖古銅調色；村莊保留 16:9 精準 NPC 座標並將左右擴展為同圖模糊景深延伸（`blur(14px) brightness(0.68)`）＋水平羽化遮罩消除左右死黑邊；移除村莊隱藏 `#status-icon-bar` 規則使增益圖示列於村莊與野外雙常駐。
+  - **螢幕左側「同行隊伍明細」HUD（`ui/l1-dock.js`、`styles/client-shell.css`）**：於桌機放置模式（`#col-center`）新增與右側狀態列對稱之 `#l1-stage-party-hud`，依 `buildPartyHudSnapshot` 即時彙整血盟傭兵、寵物、召喚獸與城堡護衛之等級與血魔條（雙重 `Math.floor`），支援收合、點擊標題開啟血盟視窗與倒地盟友一鍵「返生」；切入 2D 殿堂自動隱藏。
+  - **雙欄日誌與右下「效率／戰利／殿堂」戰情儀表板（`ui/l1-dock.js`、`styles/client-shell.css`、`rpg/rpg-scene.js`）**：桌機放置模式（`>= 1180px`）啟用 `.is-dual-chat`（左 58% 戰鬥日誌＋過濾／右 42% 系統掉寶或世界頻道，雙邊獨立暫停且修正高速連發時捲動位置誤判 `已暫停`）；右下於放置模式改為 `效率 / 戰利 / 殿堂` 三頁儀表板（匯入 `MOD_ANALYTICS`、滑動 60 秒即時率、`MOD_BAG_CORE` 清倉提醒、主力藥水／箭矢警戒、最近掉落與 5 大 BOSS 冷卻，點任一王經 `options.selectedBossId` 直開 2D 鎖定該王），進入 2D 自動切回單欄「討伐」與經典 `F1–F3 / F5–F12` 戰鬥技能快捷列；關閉 `v4shell` 或縮窄時 100% 還原原 DOM。
+  - **驗證**：擴充 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、170/170、`FORBIDDEN_HITS=0`），並於 `1920×1080`（說話之島港口／說話之島村莊／效率・戰利・殿堂三頁）與 `1280×800`（點選克特進 2D 殿堂自動平 A）完成真實存檔實機驗證（`0 console.error`、`0` 筆新資源 404）。
+
+- **（`v4-unified` · Gemini）v4.0 全寬雙龍 HUD、F5–F12 經典消耗品／技能熱鍵與放置／2D 討伐殿堂完全共通升級**：
+  - **全寬自適應底座與聊天室可讀性（`styles/tokens.css`、`styles/client-shell.css`、`ui/l1-dock.js`、`ui/l1-window-manager.js`）**：`#l1-shared-dock` 改為 `100%` 視窗全寬（`--v4-dock-h: 246px`、`DOCK_CLEAR_H = 242`），5 段 SVG `#l1-dragon-crest` 搭配 `.l1-dragon-seg { overflow: hidden }` 伸縮兩側血魔軌條並鎖住中央與兩端龍頭比例零變形；聊天室擴大至 `199px` 顯示 7–9 行、支援上捲自動鎖定、`暫停/繼續` 與 `▼ 回最新`（`setMode`/`switchDockChatTab` 切換時重置鎖定防誤判），野外 `--v4-battle-zoom` 上限調整至 `2.4`。
+  - **F1–F3 回歸經典《天堂 1》F5–F12 快捷鍵與 10 號系統鈕補「角色裝備」（`ui/l1-dock.js`、`styles/client-shell.css`）**：24 格熱鍵盤全面改為真實藥水（依角色設定切換白／橙／紅水）、加速水／精餅／慎水／行走加速、變身卷軸、回城／瞬移卷軸與職業主動技能並綁定鍵盤 `F5–F12`；底部系統列移除重複之 8 號 `bosshall` 改設 `equip`（`角色裝備 (Alt+E)`）。
+  - **放置端 ⇄ 2D BOSS 討伐殿堂數值／隊伍／藥水／Buff 全共通（`rpg/rpg-combat.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-scene.js`）**：完整繼承本尊物理命中／傷乘區（`extraHit`、`wpnEnFinalMult`、`rlFuryMult`、屬性剋制、雙刀／鋼爪／重擊、`equipExtraAtk`/`offhandRatio`）、閃避魔防與減傷（`er`、`mrMult`、全屬性抗性、`dmgReduceMult`、動態減傷 Buff）、真實隊伍（血盟同伴、`petDerive` 寵物、`_sumDeriveAny` 召喚獸）與背包藥水自動喝水＋`consumePotion` 扣庫存（免費練習於 F11／狀態欄顯示專屬藥水圖示與 `∞` 且不耗庫存）；本尊進場隱藏假人 `Lv.35/55/75` 鈕、預設選難度 `authentic`（`原版真身`）且進戰場自動鎖王平 A（`autoCombat=true`），保留右上 `#status-icon-bar` 並於開啟選王／戰報／離開彈窗時自動隱藏防遮擋（`l1-rpg-modal-open`）且支援 Flex 滾動，空名統一 fallback 為 `'冒險者'`。
+  - **驗證**：新增 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、169/169）；於 `1920×1080` 與 `1280×800` 載入 `.testdata/fable5_save_4_slot4.json`（Lv.84 王族＋血盟騎士＋杜賓狗）實機驗證 0 筆新資源 404，雙龍底座滿版無誤、免費練習實戰可自動順砍黑長者。
 
 - **（`v4-unified` 本地已提交 · Claude）v4.0 M1/M2 收尾四項**（清單與做法見下方「M1/M2 收尾」）：平板直拿／手機橫拿不再兩套版面混搭、桌機城鎮顯示 HD 地圖、裝備與背包開窗自動錯開、立即存檔先確認角色已載入。新增 `tests/unit/v400-m2-wrapup.test.mjs`；`smoke-hooks.mjs` 第一／二／四輪加驗「`html.l1-v4-client` 與 `body.m-mobile` 互斥」（換回修正前的殼會重現問題，已確認擋得住）。用 `.testdata/` 7 份真實存檔（王族 691 件背包、倉庫 656 件）跑無頭瀏覽器實測：主選單（未載入角色）按底座的立即存檔，存檔一個 byte 都沒變、進遊戲後存檔照常寫入且職業／等級／裝備／背包品項與原檔一致、開關全部 10 個視窗不改金幣與背包、0 頁面錯誤（腳本 `.scratch/classic-hud-verify/v4-wrapup-realsave.mjs`）。
 
@@ -55,28 +82,7 @@
   - 依使用者回饋局部精修 `rpg/arenas/town_heine_hd.jpg`（`1600×900`）：徹底清空運河石拱橋北口原先的兵器架、木樁、圓紋與火盆還原成暢通石板大道，於拱橋東北側旁翼新增獨立白石護欄「河畔騎士試煉演武坪」（附劍盾兵器架、練功木樁與暖火盆），其餘 6 區地景 100% 原封不動保留。
   - 更新 `mod/mod-theme-lineage.js`：海音底圖版號升為 `?v=l1town3`、`多文` 移至演武坪平坦石磚 `[86.5, 63]`、`TOWN_HD_BUYER_SPOTS_ALT.town_heine` 同步移至清空後的中央廣場開闊處 `[55, 49]`（不堵橋口，與全體 NPC 與 B1 `[40, 60]` 最小間距 `>= 16.7%` 且 0 熱區／名牌重疊）；補齊 `v300-rpg-theme.test.mjs` 斷言並通過離線真實精靈合成對位圖審查、雙簽章與 `verify-all.mjs` 7/7 關。
 
-- **`ef8c1ad1a`（已推送 · Gemini）收購玩家防遮擋全面根治（全 23 座安全區雙站位＋去透明點擊牆＋精靈貼地＋名牌降落頭頂）× 冒險地圖桌機頂欄強制對稱雙排**：
-  - 根因修復：實測 `assets/classanim/*/unarmed_idle_0.png` 畫布含高達 `247×158`～`284×200` 透明留白（左右各 40%–49% 形成巨型透明點擊牆、上方 20%–44% 把紫框名牌頂飛蓋住鄰居 NPC），且舊邏輯僅在與 NPC 距 `< 10%` 才搬移，導致希培利亞原座標 `[56, 59]` 殘留夾殺左右兩位 NPC。
-  - 於 `mod/mod-theme-lineage.js` 實作：
-    - 全 23 座安全區雙收購安全點 `TOWN_HD_BUYER_SPOTS`／`TOWN_HD_BUYER_SPOTS_ALT`（支援金幣＋龍鑽雙收購同時在場）並改為無條件強制套用，46 個平地站位皆通過 23/23 全自動 2D 熱區＋名牌盒零重疊壓測與 4 張總覽圖目視檢查；
-    - 新增靜態留白查表 `BUYER_SPRITE_METRICS` 與可逆 `fitWanderingBuyerLayout()`：對 `.wandering-player` 及其 `<img>` 設 `pointer-events: none` 穿透透明牆、插入 `34~52 × 48~64px` 貼身熱區 `.l1-buyer-hit`、`.tn-body`/`.tn-shadow` 下移貼地、`.tn-label` 精準降落真實頭頂，並監聽晚載入圖片 `onload` 自動重排；
-    - 桌機 `#map-view-panel > .panel-header` 以 `order` + `::after` 零高斷行鎖定對稱 2 排，且 `rebalanceTownLabels()` 補上窄視口頂框防切字微調；關閉主題 100% 無損還原。
-  - 實機 `1280×800` 瀏覽器實測希培利亞、說話之島、奇岩、亞丁、海音、沉默洞穴、貝希摩斯、傲慢 1 樓與含活體收購玩家（`煞氣ㄟ歐洲人 [龍鑽收購]`）之象牙塔，實機點擊所有鄰近 NPC 與收購玩家均 100% 精準零劫持、`0 console.error`；同步擴充 `v300-rpg-theme.test.mjs` 並通過雙簽章與 `verify-all.mjs` 7/7 關。
-
-- **`de0c9f92d`（已推送 · Gemini）全遊戲 23/23 座安全區「功能地景呼應版」HD-2D 100% 大滿貫（152 位 NPC 精準對位）× 全放置主畫面三欄古典 UI 全面翻新**：
-  - **23 座安全區功能地景大底圖（全部 `1600×900`，版號 `?v=l1town2`，每座均經離線真實原廠精靈合成對位圖人工審查）**：
-    - **6 大核心城鎮（58 位 NPC）**：說話之島（`town_talking_hd.jpg`，12）、奇岩城鎮（`town_giran_hd.jpg`，11）、古魯丁村莊（`town_gludin_hd.jpg`，5）、亞丁城鎮（`town_aden_hd.jpg`，7）、銀騎士村莊（`town_silver_knight_hd.jpg`，8）、妖精森林村莊（`town_elf_hd.jpg`，15）。
-    - **5 座主大陸村莊（34 位 NPC）**：海音城鎮（`town_heine_hd.jpg`，7）、歐瑞村莊（`town_oren_hd.jpg`，6）、威頓村莊（`town_witon_hd.jpg`，10）、象牙塔（`town_ivory_tower_hd.jpg`，9，支援全形檔名 `象牙塔（1~3樓）.jpg`）、燃柳村莊（`town_gludio_hd.jpg`，2）。
-    - **4 座離島／職業出生村（23 位 NPC）**：海賊島村莊（`town_pirate_village_hd.jpg`，4）、沉默洞穴（`town_silent_hd.jpg`，9，並支援 `silentcave.png` 後備別名）、希培利亞村莊（`town_hyperia_hd.jpg`，5）、貝希摩斯（`town_behemoth_hd.jpg`，5）。
-    - **3 大攻城城堡（20 個同時顯示點位）**：肯特城（`town_kent_castle_hd.jpg`，8）、風木城（`town_windwood_castle_hd.jpg`，6）、海音城（`town_heine_castle_hd.jpg`，6，與 `海音城鎮.jpg` 精確區分）；三城堡王座血盟 NPC 無論顯示依詩蒂／特羅斯／動態盟主名稱皆透過 `/血盟/.test(title)` 穩定對位。
-    - **5 大高階地城／樞紐安全區（17 位 NPC）**：席琳神殿（`town_sherine_hd.jpg`，3）、炎魔謁見所（`town_flame_audience_hd.jpg`，5）、傲慢之塔 1 樓（`town_pride_hd.jpg`，4）、時空裂痕入口（`town_rift_hd.jpg`，2）、長老會議廳（`town_elder_council_hd.jpg`，3，含真．冥皇丹特斯骸骨王座高台與點號容錯）。
-    - 全部 23 處 152 位 NPC 皆寫入 `mod/mod-theme-lineage.js` 可逆對位表（每區兩兩最小間距皆 `>= 11%`），並附收購玩家自動避撞與 2D 限定防飛離名牌整隊器 `rebalanceTownLabels()`（優先左右閃避、上抬封頂 26px），關閉主題 100% 無損還原。
-  - **冒險地圖＋全主畫面三欄 UI 翻新（`mod/mod-theme-lineage.js`）**：
-    - 全站 `<select>` 以 `appearance: none`＋`::picker-icon` 歸零＋客製古銅雕紋 SVG 箭頭取代原生黑框白箭頭；
-    - 冒險地圖頂欄桌機以 `display: contents` 重排為對稱 2 排（第 1 排 `◆ 冒險地圖`＋4 顆等高 9-Slice 按鈕，第 2 排雙古銅下拉並排填滿），手機版完整相容 `afk-mapbar.js` 兩排壓縮；
-    - 城鎮舞台鑲上 9-Slice 細古銅雕花畫框；新增可逆 `classifyNpcRole`/`decorateTownNpcRoles`（8 類機能微光菱徽＋呼應職稱色系，含席琳 `祈禱` → `magic`）；
-    - NPC 互動浮窗（`#town-interaction-container`）升級完整 `FRAME_9SLICE_MODAL` 雕花石板大框；左欄狀態卡凹槽化、中欄日誌清除 `9999px` 膠囊改方角石刻過濾牌、右欄 3×4 主導覽鈕清淨行內五彩漸層並暖化 9 大分頁卡片與 `.game-tooltip`（已於 `1280×800` 與 `390×844` 完成實機雙輪驗收，`0` console error）。
-  - 補齊 `tests/unit/v300-rpg-theme.test.mjs`（涵蓋全 23 處 `1600×900` JPEG、152 位 NPC 邊界與間距、城堡／城鎮檔名區分、全形括號編碼、`silentcave.png` 別名、王座血盟／動態改名／冥皇點號容錯與無損還原），完成雙簽章與 `verify-all.mjs` 7/7 關（147/147）。
+  - 網站與全遊戲 23/23 座安全區（15 城鎮＋3 城堡＋5 高階安全區）全表目視複查及海音橋口演武台對位見先前 `ef8c1ad1a` / `de0c9f92d` 提交。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

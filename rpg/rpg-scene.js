@@ -250,7 +250,10 @@
         try {
             if (typeof player !== 'undefined' && player && player.cls) {
                 var d = player.d || {};
-                var wpnDef = (player.eq && player.eq.wpn && typeof DB !== 'undefined' && DB.items) ? DB.items[player.eq.wpn.id] : null;
+                var eqWpn = (player.eq && player.eq.wpn) ? player.eq.wpn : null;
+                var wpnDef = (eqWpn && typeof DB !== 'undefined' && DB.items) ? DB.items[eqWpn.id] : null;
+                var isRanged = !!(wpnDef && (wpnDef.ranged || wpnDef.isBow));
+                var arrowDef = (isRanged && player.eq && player.eq.arrow && typeof DB !== 'undefined' && DB.items) ? DB.items[player.eq.arrow.id] : null;
                 var wpnKey = 'sword1';
                 try {
                     if (typeof _classAnimWpnKey === 'function' && typeof CLASS_ANIM_SETS !== 'undefined' && CLASS_ANIM_SETS[player.avatar]) {
@@ -261,9 +264,91 @@
                 try {
                     if (typeof _actorMorphName === 'function') morphName = _actorMorphName(player) || null;
                 } catch (e3) {}
+
+                var wpnEnMult = 1;
+                try { if (typeof wpnEnFinalMult === 'function') wpnEnMult = Math.max(1, Number(wpnEnFinalMult(eqWpn)) || 1); } catch (eWpnM) {}
+                var finalMult = 1;
+                try { if (typeof rlFuryMult === 'function') finalMult = Math.max(0.5, Number(rlFuryMult()) || 1); } catch (eFl) {}
+
+                var wpnEle = '';
+                try {
+                    var aff = (eqWpn && eqWpn.attr && typeof getAttrAffix === 'function') ? getAttrAffix(eqWpn.attr) : null;
+                    wpnEle = aff ? (aff.ele || '') : (wpnDef && wpnDef.ele ? wpnDef.ele : '');
+                } catch (eEle) {}
+
+                var offhandRatio = 0;
+                try {
+                    if (player.eq && player.eq.offwpn && d.aspd > 0 && d.aspdOff > 0) {
+                        offhandRatio = Math.max(0.1, Math.min(1.0, d.aspd / d.aspdOff));
+                    }
+                } catch (eOff) {}
+
+                var dmgReduceMult = 1;
+                try {
+                    var pb = player.buffs || {};
+                    if (pb.sk_holy_barrier > 0) dmgReduceMult *= 0.7;
+                    if (pb.sk_set_dragonscion > 0) dmgReduceMult *= 0.85;
+                    if (player._setFury5 && typeof furyRageRatio === 'function') dmgReduceMult *= Math.max(0.85, 1 - furyRageRatio());
+                    if (player._antHelperDr > 0) dmgReduceMult *= Math.max(0.8, 1 - player._antHelperDr / 100);
+                } catch (eDr) {}
+
+                // 真實背包藥水與放置版自動喝水門檻
+                var setPotSel = typeof document !== 'undefined' ? document.getElementById('set-pot') : null;
+                var setPotThrEl = typeof document !== 'undefined' ? document.getElementById('set-hp-pot') : null;
+                var invList = Array.isArray(player.inv) ? player.inv : [];
+                var countInv = function (pid) {
+                    var sum = 0;
+                    for (var ii = 0; ii < invList.length; ii++) {
+                        if (invList[ii] && invList[ii].id === pid) sum += Math.max(0, Math.floor(Number(invList[ii].cnt != null ? invList[ii].cnt : invList[ii].qty) || 1));
+                    }
+                    return sum;
+                };
+                var potId = (setPotSel && setPotSel.value) ? setPotSel.value : '';
+                if (!potId || countInv(potId) <= 0) {
+                    var potOrder = ['potion_ult', 'potion_strong', 'potion_heal'];
+                    for (var pi = 0; pi < potOrder.length; pi++) {
+                        if (countInv(potOrder[pi]) > 0) { potId = potOrder[pi]; break; }
+                    }
+                    if (!potId) potId = (setPotSel && setPotSel.value) ? setPotSel.value : 'potion_heal';
+                }
+                var potCount = countInv(potId);
+                var totalPotCount = countInv('potion_ult') + countInv('potion_strong') + countInv('potion_heal');
+                var potDef = (typeof DB !== 'undefined' && DB.items) ? DB.items[potId] : null;
+                var potBase = potDef ? (potDef.val || ((potDef.valMin + potDef.valMax) / 2) || 25) : 25;
+                var potHealBonusPct = 0;
+                try {
+                    if (typeof getConPotionPct === 'function') potHealBonusPct += getConPotionPct(d.con || 10);
+                    if (typeof dollFieldVal === 'function') potHealBonusPct += dollFieldVal('potionBonus');
+                    if (typeof playerEquipPotionBonusPct === 'function') potHealBonusPct += playerEquipPotionBonusPct();
+                    potHealBonusPct += (player._miscPotionBonus || 0);
+                } catch (ePb) {}
+                var potHealAmt = Math.max(25, Math.floor(potBase * (1 + potHealBonusPct / 100)));
+                try {
+                    if (typeof hasMastery === 'function') {
+                        if (hasMastery('k_survive')) potHealAmt = Math.floor(potHealAmt * 1.25);
+                        if (hasMastery('k_dragonblood')) potHealAmt = Math.floor(potHealAmt * 1.15);
+                    }
+                } catch (ePm) {}
+                var rawThr = setPotThrEl ? parseInt(setPotThrEl.value, 10) : NaN;
+                var autoPotPct = (Number.isFinite(rawThr) && rawThr > 0) ? Math.min(95, rawThr) : 70;
+
+                var pbLive = player.buffs || {};
+                var liveBuffFlags = {
+                    braveChance: (pbLive.sk_royal_bravewill > 0) ? 0.15 : 0,
+                    braveMult: 1.5,
+                    doubleChance: (pbLive.sk_dark_double > 0) ? 0.25 : 0,
+                    flameSoulMax: !!(pbLive.sk_elf_flamesoul > 0),
+                    preciseShot: !!(pbLive.sk_elf_preciseshot > 0),
+                    outlawFloor: !!(pbLive.sk_warrior_outlaw > 0)
+                };
+
+                var dmgS = (wpnDef && wpnDef.dmgS ? wpnDef.dmgS : 10) + (arrowDef && arrowDef.dmgS ? arrowDef.dmgS : 0);
+                var dmgL = (wpnDef && wpnDef.dmgL ? wpnDef.dmgL : 9) + (arrowDef && arrowDef.dmgL ? arrowDef.dmgL : 0);
+                var atkItv = (d.aspd && d.aspd > 0) ? Math.max(0.18, Math.min(1.5, d.aspd)) : 0.65;
+
                 return {
                     hasLivePlayer: true,
-                    name: player.name || '未命名',
+                    name: player.name || '冒險者',
                     avatar: player.avatar || '王子',
                     cls: player.cls || 'royal',
                     mastery: player.mastery || '',
@@ -274,17 +359,54 @@
                     gold: Math.max(0, Math.floor(Number(player.gold != null ? player.gold : 1000) || 0)),
                     mhp: Math.max(180, Math.floor(Number(player.mhp) || 260)),
                     mmp: Math.max(80, Math.floor(Number(player.mmp) || 95)),
-                    ac: d.ac != null ? d.ac : 4,
-                    dr: d.dr || 2,
-                    mr: d.mr || 10,
-                    meleeDmg: d.meleeDmg != null ? d.meleeDmg : 8,
-                    meleeHit: d.meleeHit != null ? d.meleeHit : 10,
+                    ac: d.ac != null ? Math.floor(d.ac) : 4,
+                    dr: Math.floor(d.dr || 2),
+                    mr: Math.floor(d.mr || 10),
+                    er: Math.floor(d.er || 0),
+                    resFire: Math.floor(d.resFire || 0),
+                    resWater: Math.floor(d.resWater || 0),
+                    resEarth: Math.floor(d.resEarth || 0),
+                    resWind: Math.floor(d.resWind || 0),
+                    resNone: Math.floor(d.resNone || 0),
+                    hpRegen: Math.max(3, Math.floor(d.hpR || 3)),
+                    mpRegen: Math.max(2, Math.floor(d.mpR || 2)),
+                    isRanged: isRanged,
+                    meleeDmg: d.meleeDmg != null ? Math.floor(d.meleeDmg) : 8,
+                    meleeHit: d.meleeHit != null ? Math.floor(d.meleeHit) : 10,
                     meleeCrit: d.meleeCrit != null ? d.meleeCrit : 8,
-                    extraDmg: d.extraDmg || 2,
-                    int: d.int || 14,
-                    wpnDmgS: wpnDef && wpnDef.dmgS ? wpnDef.dmgS : 10,
-                    wpnDmgL: wpnDef && wpnDef.dmgL ? wpnDef.dmgL : 9,
-                    attackIntervalSec: d.aspd && d.aspd > 0 ? Math.max(0.25, Math.min(1.5, d.aspd)) : 0.72
+                    meleeCritDmg: d.meleeCritDmg != null ? d.meleeCritDmg : 50,
+                    rangedDmg: d.rangedDmg != null ? Math.floor(d.rangedDmg) : null,
+                    rangedHit: d.rangedHit != null ? Math.floor(d.rangedHit) : null,
+                    rangedCrit: d.rangedCrit != null ? d.rangedCrit : null,
+                    rangedCritDmg: d.rangedCritDmg != null ? d.rangedCritDmg : null,
+                    extraHit: Math.floor(d.extraHit || 0),
+                    extraDmg: Math.floor(d.extraDmg || 2),
+                    int: Math.floor(d.int || 14),
+                    itemSp: Math.floor(d.itemSp != null ? d.itemSp : (d.extraMp || 0)),
+                    magicDmg: Math.floor(d.magicDmg || 0),
+                    magicCrit: d.magicCrit || 0,
+                    magicCritDmg: d.magicCritDmg || 50,
+                    wpnDmgS: dmgS,
+                    wpnDmgL: dmgL,
+                    wpnEnMult: wpnEnMult,
+                    finalDmgMult: finalMult,
+                    wpnEle: wpnEle,
+                    unBonus: !!((wpnDef && wpnDef.unBonus) || (arrowDef && arrowDef.unBonus)),
+                    isDualBlade: !!(wpnDef && typeof getWeaponTags === 'function' && getWeaponTags(eqWpn.id).includes('雙刀')),
+                    isClaw: !!(wpnDef && typeof getWeaponTags === 'function' && getWeaponTags(eqWpn.id).includes('鋼爪')),
+                    isCrush: !!(wpnDef && wpnDef.eff === 'crush'),
+                    equipExtraAtk: Math.floor(d.equipExtraAtk || 0),
+                    offhandRatio: offhandRatio,
+                    dmgReduceMult: dmgReduceMult,
+                    liveBuffFlags: liveBuffFlags,
+                    potions: potCount > 0 ? potCount : totalPotCount,
+                    potId: potId,
+                    potName: potDef ? potDef.n : '紅色藥水',
+                    potHealAmount: potHealAmt,
+                    potCdSec: 0.45,
+                    autoPotPct: autoPotPct,
+                    attackRange: isRanged ? 5.5 : 1.65,
+                    attackIntervalSec: atkItv
                 };
             }
         } catch (e) {}
@@ -353,11 +475,14 @@
     }
 
     /**
-     * 唯讀讀取原版存檔中的傭兵（<=3）、出戰寵物（<=2）與召喚獸（<=1），總上限 6 名
+     * 唯讀讀取原版存檔中的傭兵（<=3）、出戰寵物（<=2）與召喚獸（<=3），總上限 8 名
      */
     function readCompanionsFromPlayer() {
         var list = [];
         try {
+            var royalMult = 1;
+            try { if (typeof royalAllyMult === 'function') royalMult = Math.max(1, Number(royalAllyMult()) || 1); } catch (eRm) {}
+
             if (typeof player !== 'undefined' && player && Array.isArray(player.allies)) {
                 var mercCount = 0;
                 for (var ai = 0; ai < player.allies.length && mercCount < 3; ai++) {
@@ -375,6 +500,20 @@
                     } catch (eWpn) {}
                     if (isMage && wpnKey !== 'wand') wpnKey = 'wand';
                     var ad = a.d || {};
+                    var aWpnInst = (a.eq && a.eq.wpn) ? a.eq.wpn : null;
+                    var aWpnDef = (aWpnInst && typeof DB !== 'undefined' && DB.items) ? DB.items[aWpnInst.id] : null;
+                    var aArrowDef = ((isElf || wpnKey === 'bow') && a.eq && a.eq.arrow && typeof DB !== 'undefined' && DB.items) ? DB.items[a.eq.arrow.id] : null;
+                    var aWpnEn = 1;
+                    try { if (typeof wpnEnFinalMult === 'function') aWpnEn = Math.max(1, Number(wpnEnFinalMult(aWpnInst)) || 1); } catch (eAe) {}
+                    var aRlMult = royalMult;
+                    try { if (typeof allyRlFuryMult === 'function') aRlMult *= Math.max(1, Number(allyRlFuryMult(a)) || 1); } catch (eAr) {}
+                    var aDrMult = 1;
+                    try { if (typeof allyBuffDmgReduceMult === 'function') aDrMult = Math.max(0.25, Number(allyBuffDmgReduceMult(a)) || 1); } catch (eAd) {}
+                    var aSpd = (ad.aspd && ad.aspd > 0) ? Math.max(0.22, Math.min(1.5, ad.aspd)) : (isMage ? 1.05 : (isElf ? 0.72 : 0.78));
+                    var aInt = Math.floor(ad.int || 16);
+                    var aMagicDmg = Math.floor(ad.magicDmg || 0);
+                    var healPow = isMage ? Math.max(30, Math.floor((24 + (aInt + aMagicDmg) * 2.2) * royalMult)) : 0;
+
                     list.push({
                         uid: 'ally_' + (a._slot != null ? a._slot : ai),
                         kind: 'merc',
@@ -387,11 +526,34 @@
                         lv: Math.max(1, Math.floor(Number(a.lv) || 10)),
                         hp: Math.max(1, Math.floor(Number(a.curHp != null ? a.curHp : (a.mhp || 180)) || 180)),
                         mhp: Math.max(80, Math.floor(Number(a.mhp) || 180)),
-                        ac: ad.ac != null ? ad.ac : (isMage ? 6 : 3),
-                        dr: ad.dr != null ? ad.dr : 2,
-                        mr: ad.mr != null ? ad.mr : 10,
-                        meleeHit: ad.meleeHit != null ? ad.meleeHit : 12,
-                        meleeDmg: ad.meleeDmg != null ? ad.meleeDmg : 9,
+                        ac: ad.ac != null ? Math.floor(ad.ac) : (isMage ? 6 : 3),
+                        dr: ad.dr != null ? Math.floor(ad.dr) : 2,
+                        mr: ad.mr != null ? Math.floor(ad.mr) : 10,
+                        er: ad.er != null ? Math.floor(ad.er) : 0,
+                        meleeHit: ad.meleeHit != null ? Math.floor(ad.meleeHit) : 12,
+                        meleeDmg: ad.meleeDmg != null ? Math.floor(ad.meleeDmg) : 9,
+                        rangedHit: ad.rangedHit != null ? Math.floor(ad.rangedHit) : null,
+                        rangedDmg: ad.rangedDmg != null ? Math.floor(ad.rangedDmg) : null,
+                        rangedCrit: ad.rangedCrit != null ? ad.rangedCrit : null,
+                        rangedCritDmg: ad.rangedCritDmg != null ? ad.rangedCritDmg : null,
+                        extraHit: Math.floor(ad.extraHit || 0),
+                        extraDmg: Math.floor(ad.extraDmg || 1),
+                        meleeCrit: ad.meleeCrit != null ? ad.meleeCrit : 8,
+                        meleeCritDmg: ad.meleeCritDmg != null ? ad.meleeCritDmg : 50,
+                        wpnDmgS: (aWpnDef && aWpnDef.dmgS ? aWpnDef.dmgS : (isMage ? 8 : 10)) + (aArrowDef && aArrowDef.dmgS ? aArrowDef.dmgS : 0),
+                        wpnDmgL: (aWpnDef && aWpnDef.dmgL ? aWpnDef.dmgL : (isMage ? 8 : 9)) + (aArrowDef && aArrowDef.dmgL ? aArrowDef.dmgL : 0),
+                        wpnEnMult: aWpnEn,
+                        finalDmgMult: aRlMult,
+                        unBonus: !!((aWpnDef && aWpnDef.unBonus) || (aArrowDef && aArrowDef.unBonus)),
+                        dmgReduceMult: aDrMult,
+                        int: aInt,
+                        itemSp: Math.floor(ad.itemSp != null ? ad.itemSp : (ad.extraMp || 0)),
+                        magicDmg: aMagicDmg,
+                        magicCrit: ad.magicCrit || 8,
+                        magicCritDmg: ad.magicCritDmg || 50,
+                        healPower: healPow,
+                        multiShotChance: isElf ? 0.25 : 0,
+                        atkSpd: aSpd,
                         atkRange: isMage ? 4.8 : ((isElf || wpnKey === 'bow') ? 5.5 : 1.65),
                         canHeal: (aCls === '法師' || aCls === 'mage'),
                         aggroWeight: (isMage || isElf || wpnKey === 'bow') ? 2 : 4,
@@ -402,10 +564,22 @@
             }
             if (typeof petsOutList === 'function') {
                 var pOut = petsOutList() || [];
-                for (var pi = 0; pi < pOut.length && pi < 2 && list.length < 6; pi++) {
+                var pGear = { dmg: 0, hit: 0 };
+                try { if (typeof petGearBonus === 'function') pGear = petGearBonus(player) || pGear; } catch (ePg) {}
+                var pTaken = 1;
+                try { if (typeof petMasteryTakenMult === 'function') pTaken = Number(petMasteryTakenMult()) || 1; } catch (ePt) {}
+                for (var pi = 0; pi < pOut.length && pi < 2 && list.length < 8; pi++) {
                     var pt = pOut[pi];
                     if (!pt) continue;
                     var pForm = pt.form || '杜賓狗';
+                    var pDer = null;
+                    try { if (typeof petDerive === 'function') pDer = petDerive(pt); } catch (ePd) {}
+                    var pMhp = Math.max(60, Math.floor((typeof petMhpEff === 'function' ? petMhpEff(pt) : Number(pt.mhp)) || 160));
+                    var pArmDr = 1;
+                    try { if (typeof petArmorDmgReduceMult === 'function') pArmDr = Number(petArmorDmgReduceMult(pt)) || 1; } catch (ePa) {}
+                    var pDmg = pDer ? Math.max(7, Math.floor((pDer.avgAtk * pDer.damageMult * pDer.attackMult) + (pGear.dmg || 0))) : Math.max(7, Math.floor((pt.lv || 8) * 1.15));
+                    var pHit = pDer ? Math.floor((pDer.hit || 11) + (pGear.hit || 0)) : Math.max(11, Math.floor((pt.lv || 8) * 1.1));
+                    var pSpd = (pDer && pDer.aspd > 0) ? Math.max(0.28, Math.min(1.4, pDer.aspd / 10)) : 0.72;
                     list.push({
                         uid: 'pet_' + (pt.uid != null ? pt.uid : pi),
                         kind: 'pet',
@@ -415,13 +589,16 @@
                         formType: 'anim',
                         attackKind: 'melee',
                         lv: Math.max(1, Math.floor(Number(pt.lv) || 8)),
-                        hp: Math.max(1, Math.floor(Number(pt.hp != null ? pt.hp : (pt.mhp || 160)) || 160)),
-                        mhp: Math.max(60, Math.floor(Number(pt.mhp) || 160)),
-                        ac: pt.ac != null ? pt.ac : 4,
-                        dr: pt.dr != null ? pt.dr : 2,
-                        meleeHit: 11,
-                        meleeDmg: Math.max(7, Math.floor((pt.lv || 8) * 1.05)),
-                        atkSpd: 0.74,
+                        hp: Math.max(1, Math.min(pMhp, Math.floor(Number(pt.hp != null ? pt.hp : pMhp) || pMhp))),
+                        mhp: pMhp,
+                        ac: pDer && pDer.ac != null ? Math.floor(pDer.ac) : (pt.ac != null ? pt.ac : 4),
+                        dr: pDer && pDer.dr != null ? Math.floor(pDer.dr) : (pt.dr != null ? pt.dr : 2),
+                        mr: pDer && pDer.mr != null ? Math.floor(pDer.mr) : 15,
+                        er: pDer && pDer.er != null ? Math.floor(pDer.er) : 0,
+                        meleeHit: pHit,
+                        meleeDmg: pDmg,
+                        dmgReduceMult: Math.max(0.2, pTaken * pArmDr),
+                        atkSpd: pSpd,
                         speed: 4.8,
                         aggroWeight: 4,
                         downed: !!pt._downed
@@ -430,10 +607,14 @@
             }
             if (typeof summonRenderList === 'function') {
                 var sOut = summonRenderList() || [];
-                for (var si = 0; si < sOut.length && si < 1 && list.length < 6; si++) {
+                for (var si = 0; si < sOut.length && si < 3 && list.length < 8; si++) {
                     var sm = sOut[si];
-                    if (!sm) continue;
+                    if (!sm || sm._downed || sm.hp <= 0) continue;
                     var sForm = sm.form || '魔熊';
+                    var sDer = null;
+                    try { if (typeof _sumDeriveAny === 'function') sDer = _sumDeriveAny(sm, player); } catch (eSd) {}
+                    var sDmg = sDer ? Math.max(9, Math.floor((sDer.flat + (sDer.dice || 4) * 0.6) * (sDer.dmgMult || 1))) : Math.max(11, Math.floor((sm.lv || 15) * 1.25));
+                    var sSpd = (sDer && sDer.aspd > 0) ? Math.max(0.35, Math.min(1.5, sDer.aspd / 10)) : 0.85;
                     list.push({
                         uid: 'sum_' + (sm.uid != null ? sm.uid : si),
                         kind: 'summon',
@@ -445,11 +626,12 @@
                         lv: Math.max(1, Math.floor(Number(sm.lv) || 15)),
                         hp: Math.max(1, Math.floor(Number(sm.hp != null ? sm.hp : (sm.mhp || 260)) || 260)),
                         mhp: Math.max(100, Math.floor(Number(sm.mhp) || 260)),
-                        ac: 2,
-                        dr: 4,
-                        meleeHit: 14,
-                        meleeDmg: Math.max(11, Math.floor((sm.lv || 15) * 1.15)),
-                        atkSpd: 0.88,
+                        ac: sDer && sDer.ac != null ? Math.floor(sDer.ac) : 2,
+                        dr: sDer && sDer.dr != null ? Math.floor(sDer.dr) : 4,
+                        mr: 20,
+                        meleeHit: sDer && sDer.hit != null ? Math.floor(sDer.hit) : 14,
+                        meleeDmg: sDmg,
+                        atkSpd: sSpd,
                         speed: 4.3,
                         aggroWeight: 4,
                         downed: !!sm._downed
@@ -457,7 +639,7 @@
                 }
             }
         } catch (eReadComp) {}
-        return list.slice(0, 6);
+        return list.slice(0, 8);
     }
 
     var QUALITY_ORDER = ['hd2d', 'classic', 'powersave'];
@@ -757,11 +939,16 @@
         var preset = (trialSpec && trialSpec.hero)
             ? Object.assign({}, trialSpec.hero, { hasLivePlayer: false, isTrialLoadout: true })
             : readSandboxPlayerPreset(options.powerTier || 'lv55');
+        var hasLiveRole = !!(preset && preset.hasLivePlayer);
+        if (hasLiveRole && embeddedClient && typeof document !== 'undefined' && document.documentElement) {
+            document.documentElement.classList.add('l1-rpg-live-buffs');
+            try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBar) {}
+        }
         var bossHallApi = root.MOD_BOSS_HALL || null;
         var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function') ? bossHallApi.createBossHallLedger() : null;
         var hallState = {
-            selectedBossId: (trialSpec && trialSpec.bossId) || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
-            selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || 'practice',
+            selectedBossId: (trialSpec && trialSpec.bossId) || options.selectedBossId || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
+            selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || (hasLiveRole && !trialSpec ? 'authentic' : 'practice'),
             formalEntry: false,
             trialLabel: trialSpec ? (trialSpec.label || '試穿配裝') : null,
             sandboxPowerTier: preset.powerTier || 'lv55',
@@ -1428,10 +1615,10 @@
         });
         engine.spawnMobs(options.mobCount || 12);
 
-        // 雙軌隊伍讀取：若正式存檔已有傭兵／寵物／召喚獸則優先唯讀映射；無編隊時載入 royal_duo 測試小隊
+        // 本尊單人進場時也保留空隊伍。測試小隊只給沙盒。
         var liveCompList = readCompanionsFromPlayer();
-        var initialPartyPreset = liveCompList.length > 0 ? 'live_party' : (options.partyPreset || 'royal_duo');
-        var initialCompList = liveCompList.length > 0 ? liveCompList : buildPresetCompanions(initialPartyPreset, engine.player.lv);
+        var initialPartyPreset = hasLiveRole ? 'live_party' : (options.partyPreset || 'royal_duo');
+        var initialCompList = hasLiveRole ? liveCompList : buildPresetCompanions(initialPartyPreset, engine.player.lv);
         if (engine.setCompanions) engine.setCompanions(initialCompList);
 
         var saveBridge = root.MOD_SAVE_BRIDGE
@@ -1718,6 +1905,12 @@
         function resolveHotbarIconSrc(skId) {
             // 所有畫質模式一律使用原廠圖示（不再混用 AI 高清圖示與自製 SVG）
             if (skId === 'act_auto') return 'rpg/ui/l1_icon_autocombat.png?v=l1pak1998';
+            if (skId === 'item_red_pot') {
+                var pPotId = (engine && engine.player && engine.player.potId) || 'potion_heal';
+                if (pPotId === 'potion_ult') return 'assets/icons/items/白色藥水.png';
+                if (pPotId === 'potion_strong') return 'assets/icons/items/橙色藥水.png';
+                return 'assets/icons/items/紅色藥水.png';
+            }
             if (skId === 'item_speed_pot') {
                 var pCls = (engine && engine.player && engine.player.cls) || 'royal';
                 if (pCls === 'elf') return 'assets/icons/items/精靈餅乾.png';
@@ -1911,7 +2104,7 @@
                 } else if (r.reason === 'cooldown') {
                     showToast('技能冷卻中（' + r.cdLeft + 's）', '#fde047');
                 } else if (r.reason === 'no_potions') {
-                    showToast('紅色藥水已用完', '#f87171');
+                    showToast(((engine && engine.player && engine.player.potName) || '治癒藥水') + '已用完', '#f87171');
                 } else if (r.reason === 'stunned') {
                     showToast('暈眩中，只能喝藥水', '#a5b4fc');
                 }
@@ -2054,9 +2247,11 @@
             if (!stObj || !engine || !engine.player) return;
             var p = engine.player;
             p.name = stObj.name || p.name;
+            p.avatar = stObj.avatar || p.avatar;
             p.cls = stObj.cls || p.cls;
             p.mastery = stObj.mastery !== undefined ? stObj.mastery : p.mastery;
             p.lv = Math.max(1, Math.floor(Number(stObj.lv) || p.lv));
+            p.gold = stObj.gold !== undefined ? Math.max(0, Math.floor(Number(stObj.gold) || 0)) : p.gold;
             p.mhp = Math.max(100, Math.floor(Number(stObj.mhp) || p.mhp));
             p.hp = p.mhp;
             p.mmp = Math.max(40, Math.floor(Number(stObj.mmp) || p.mmp));
@@ -2064,19 +2259,68 @@
             p.ac = stObj.ac !== undefined ? stObj.ac : p.ac;
             p.dr = stObj.dr !== undefined ? stObj.dr : p.dr;
             p.mr = stObj.mr !== undefined ? stObj.mr : p.mr;
+            p.er = stObj.er !== undefined ? stObj.er : (p.er || 0);
+            p.resFire = stObj.resFire !== undefined ? stObj.resFire : (p.resFire || 0);
+            p.resWater = stObj.resWater !== undefined ? stObj.resWater : (p.resWater || 0);
+            p.resEarth = stObj.resEarth !== undefined ? stObj.resEarth : (p.resEarth || 0);
+            p.resWind = stObj.resWind !== undefined ? stObj.resWind : (p.resWind || 0);
+            p.resNone = stObj.resNone !== undefined ? stObj.resNone : (p.resNone || 0);
+            p.hpRegen = stObj.hpRegen !== undefined ? stObj.hpRegen : (p.hpRegen || 3);
+            p.mpRegen = stObj.mpRegen !== undefined ? stObj.mpRegen : (p.mpRegen || 2);
+            p.isRanged = !!stObj.isRanged;
             p.meleeDmg = stObj.meleeDmg !== undefined ? stObj.meleeDmg : p.meleeDmg;
             p.meleeHit = stObj.meleeHit !== undefined ? stObj.meleeHit : p.meleeHit;
+            p.extraHit = stObj.extraHit !== undefined ? stObj.extraHit : (p.extraHit || 0);
             p.extraDmg = stObj.extraDmg !== undefined ? stObj.extraDmg : p.extraDmg;
             p.meleeCrit = stObj.meleeCrit !== undefined ? stObj.meleeCrit : p.meleeCrit;
+            p.meleeCritDmg = stObj.meleeCritDmg !== undefined ? stObj.meleeCritDmg : (p.meleeCritDmg || 50);
+            p.rangedDmg = stObj.rangedDmg !== undefined ? stObj.rangedDmg : p.rangedDmg;
+            p.rangedHit = stObj.rangedHit !== undefined ? stObj.rangedHit : p.rangedHit;
+            p.rangedCrit = stObj.rangedCrit !== undefined ? stObj.rangedCrit : p.rangedCrit;
+            p.rangedCritDmg = stObj.rangedCritDmg !== undefined ? stObj.rangedCritDmg : p.rangedCritDmg;
             p.int = stObj.int !== undefined ? stObj.int : p.int;
+            p.itemSp = stObj.itemSp !== undefined ? stObj.itemSp : (p.itemSp || 0);
+            p.magicDmg = stObj.magicDmg !== undefined ? stObj.magicDmg : (p.magicDmg || 0);
+            p.magicCrit = stObj.magicCrit !== undefined ? stObj.magicCrit : (p.magicCrit || 0);
+            p.magicCritDmg = stObj.magicCritDmg !== undefined ? stObj.magicCritDmg : (p.magicCritDmg || 50);
             p.wpnDmgS = stObj.wpnDmgS !== undefined ? stObj.wpnDmgS : p.wpnDmgS;
             p.wpnDmgL = stObj.wpnDmgL !== undefined ? stObj.wpnDmgL : p.wpnDmgL;
+            p.wpnEnMult = stObj.wpnEnMult !== undefined ? stObj.wpnEnMult : (p.wpnEnMult || 1);
+            p.finalDmgMult = stObj.finalDmgMult !== undefined ? stObj.finalDmgMult : (p.finalDmgMult || 1);
+            p.wpnEle = stObj.wpnEle !== undefined ? stObj.wpnEle : (p.wpnEle || '');
+            p.unBonus = !!stObj.unBonus;
+            p.isDualBlade = !!stObj.isDualBlade;
+            p.isClaw = !!stObj.isClaw;
+            p.isCrush = !!stObj.isCrush;
+            p.equipExtraAtk = stObj.equipExtraAtk !== undefined ? stObj.equipExtraAtk : (p.equipExtraAtk || 0);
+            p.offhandRatio = stObj.offhandRatio !== undefined ? stObj.offhandRatio : (p.offhandRatio || 0);
+            p.dmgReduceMult = stObj.dmgReduceMult !== undefined ? stObj.dmgReduceMult : (p.dmgReduceMult || 1);
+            p.liveBuffFlags = stObj.liveBuffFlags ? Object.assign({}, stObj.liveBuffFlags) : {};
+            p.attackRange = stObj.attackRange !== undefined ? stObj.attackRange : (p.isRanged ? 5.5 : 1.65);
             p.attackIntervalSec = stObj.attackIntervalSec !== undefined ? stObj.attackIntervalSec : p.attackIntervalSec;
             if (stObj.potions !== undefined) p.potions = stObj.potions;
-            p.nextExp = Math.max(100, p.lv * 200);
+            if (stObj.potId !== undefined) p.potId = stObj.potId;
+            if (stObj.potName !== undefined) p.potName = stObj.potName;
+            if (stObj.potHealAmount !== undefined) p.potHealAmount = stObj.potHealAmount;
+            if (stObj.potCdSec !== undefined) p.potCdSec = stObj.potCdSec;
+            if (stObj.autoPotPct !== undefined) p.autoPotPct = stObj.autoPotPct;
+            if (stObj.hasLivePlayer) p.exp = Math.max(0, Math.floor(Number(stObj.exp) || 0));
+            p.nextExp = stObj.hasLivePlayer ? combatApi.nextLevelExp(p.lv, true) : Math.max(100, p.lv * 200);
             p.dead = false;
             if (deathBannerEl) deathBannerEl.style.display = 'none';
-            if (ui.partyPreset !== 'live_party' && engine.setCompanions) {
+            var livePartyNow = stObj.hasLivePlayer ? readCompanionsFromPlayer() : [];
+            if (stObj.hasLivePlayer && engine.setCompanions) {
+                ui.partyPreset = 'live_party';
+                engine.setCompanions(livePartyNow);
+                if (sceneRef) {
+                    if (sceneRef.queueCompanionAssets) {
+                        var addedLive = sceneRef.queueCompanionAssets(livePartyNow, { criticalOnly: false });
+                        if (addedLive > 0 && sceneRef._kickLoader) sceneRef._kickLoader();
+                    }
+                    if (sceneRef.rebuildCompanionVisuals) sceneRef.rebuildCompanionVisuals();
+                    if (sceneRef.applyQualityVisuals) sceneRef.applyQualityVisuals(ui.quality);
+                }
+            } else if (ui.partyPreset !== 'live_party' && engine.setCompanions) {
                 var scaledComps = buildPresetCompanions(ui.partyPreset, p.lv);
                 engine.setCompanions(scaledComps);
                 if (sceneRef) {
@@ -2750,7 +2994,7 @@
         function applyCompanionPreset(presetId) {
             var nextId = presetId;
             var liveNow = readCompanionsFromPlayer();
-            if (nextId === 'live_party' && liveNow.length === 0) nextId = 'royal_duo';
+            if (hasLiveRole) nextId = 'live_party';
             if (!nextId) {
                 var orderP = liveNow.length > 0 ? ['live_party'].concat(COMPANION_PRESET_ORDER) : COMPANION_PRESET_ORDER;
                 var curPIdx = orderP.indexOf(ui.partyPreset);
@@ -2802,11 +3046,22 @@
             return iso.gridToWorld(pu, pv, originX, originY);
         }
 
+        function syncModalOpenClass() {
+            if (typeof document === 'undefined' || !document.documentElement) return;
+            var anyOpen = !!(
+                (bossHallModalEl && bossHallModalEl.style.display === 'flex')
+                || (battleReportModalEl && battleReportModalEl.style.display === 'flex')
+                || (exitModalEl && exitModalEl.style.display === 'flex')
+            );
+            document.documentElement.classList.toggle('l1-rpg-modal-open', anyOpen);
+        }
+
         function switchMap(nextMapId, mobCountOverride, spawnU, spawnV, mapOpts) {
             if (!maps.createMapById) return false;
             var targetId = nextMapId || 'talking_island_outskirts';
             if (bossHallModalEl) bossHallModalEl.style.display = 'none';
             if (battleReportModalEl) battleReportModalEl.style.display = 'none';
+            syncModalOpenClass();
             mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
             var bhCfg = (targetId === 'boss_hall' && mapOpts) ? {
                 bossId: mapOpts.bossId || 'blackelder',
@@ -2864,6 +3119,20 @@
                 showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
                 return { ok: false, reason: 'trial_mode_isolated' };
             }
+            var hasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+            if (hasLiveRole) {
+                var syncedNow = readSandboxPlayerPreset();
+                applyPlayerStatsObj(syncedNow);
+                if (syncedNow.avatar || syncedNow.wpnKey || syncedNow.morph !== undefined) {
+                    ui.appearance.avatar = syncedNow.avatar || ui.appearance.avatar;
+                    ui.appearance.wpnKey = syncedNow.wpnKey || ui.appearance.wpnKey;
+                    ui.appearance.morph = syncedNow.morph || null;
+                }
+                if (embeddedClient && typeof document !== 'undefined' && document.documentElement) {
+                    document.documentElement.classList.add('l1-rpg-live-buffs');
+                    try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBar2) {}
+                }
+            }
             if (wantFormal) {
                 if (diff === 'practice') {
                     showToast('體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
@@ -2897,12 +3166,16 @@
                         appendLog('已支付 ' + gate.ticketGold.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
                     }
                 }
+            } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && hasLiveRole) {
+                saveBridge.disableLiveSync();
+                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
             }
             hallState.selectedBossId = bId;
             hallState.selectedDifficulty = diff;
             hallState.formalEntry = wantFormal;
+            engine.player.unlimitedPracticePot = !wantFormal && hasLiveRole;
             var liveNow = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
-            if (!wantFormal && !liveNow) {
+            if (!wantFormal && !liveNow && !hasLiveRole && !hallState.trialLabel) {
                 if (bossHallApi && bossHallApi.recommendedSandboxTier && bossHallApi.SANDBOX_POWER_ORDER) {
                     var orderT = bossHallApi.SANDBOX_POWER_ORDER;
                     var recTier = bossHallApi.recommendedSandboxTier(diff, bId);
@@ -2917,12 +3190,16 @@
                     engine.player.hp = engine.player.mhp;
                     engine.player.mp = engine.player.mmp;
                 }
-            } else if (engine.player.dead) {
+            } else if (engine.player.dead || !wantFormal) {
                 engine.player.dead = false;
                 engine.player.hp = engine.player.mhp;
                 engine.player.mp = engine.player.mmp;
             }
             switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal });
+            // 開戰進殿堂預設自動鎖王平 A（可隨時點魔龍頭或按 0／WASD 接管）
+            if (engine.setAutoCombat) engine.setAutoCombat(true);
+            var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
+            if (bossSpawned) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSpawned.uid });
             try {
                 if (root.MOD_SQUAD_CMD && typeof root.MOD_SQUAD_CMD.getActiveTemplate === 'function') {
                     var squadTpl = root.MOD_SQUAD_CMD.getActiveTemplate();
@@ -2934,6 +3211,7 @@
                     }
                 }
             } catch (e) {}
+            syncHud();
             return { ok: true, bossId: bId, difficulty: diff, formalMode: wantFormal };
         }
 
@@ -2947,9 +3225,14 @@
 
         function renderBossHallModal() {
             if (!bossHallBodyEl || !bossHallApi) return;
+            var hasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+            if (hasLiveRole) {
+                var freshSnap = readSandboxPlayerPreset();
+                applyPlayerStatsObj(freshSnap);
+            }
             var order = bossHallApi.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
             var diffs = bossHallApi.DIFFICULTY_ORDER || ['practice', 'authentic', 'heroic'];
-            var curDiff = hallState.selectedDifficulty || 'practice';
+            var curDiff = hallState.selectedDifficulty || (hasLiveRole ? 'authentic' : 'practice');
             var curBoss = (hallState.selectedBossId && bossHallApi.BOSS_CATALOG[hallState.selectedBossId]) ? hallState.selectedBossId : order[0];
             hallState.selectedBossId = curBoss;
             var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : null;
@@ -2957,11 +3240,12 @@
             var tierOrder = bossHallApi.SANDBOX_POWER_ORDER || ['lv35', 'lv55', 'lv75'];
             var tierPresets = bossHallApi.SANDBOX_POWER_PRESETS || {};
             var curTier = hallState.sandboxPowerTier || 'lv55';
+            var compCount = (engine && engine.state && engine.state.companions) ? engine.state.companions.length : 0;
 
-            var powerHtml = liveSyncOn
-                ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">已套用正式存檔（Lv.' + engine.player.lv + '）與真實掉落</span></div>'
-                : (hallState.trialLabel
-                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
+            var powerHtml = hallState.trialLabel
+                ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
+                : (hasLiveRole
+                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊上陣：Lv.' + Math.floor(engine.player.lv) + ' ' + (engine.player.name || '冒險者') + '｜AC ' + Math.floor(engine.player.ac) + ' · MR ' + Math.floor(engine.player.mr) + ' · 同行隊伍 ' + compCount + ' 名（完整繼承裝備／Buff／藥水）</span></div>'
                     : ('<div class="rpg-hall-power">'
                         + '<span class="rpg-hall-power-lbl">測試戰力</span>'
                         + tierOrder.map(function (tid) {
@@ -3042,10 +3326,10 @@
                 + '      <div class="rpg-hall-rule-note">' + ruleNote + '</div>'
                 + '    </div>'
                 + '    <div class="rpg-hall-actions">'
-                + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">免費練習</button>'
+                + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">' + (hasLiveRole ? '免費練習（同本尊・不耗水）' : '免費練習') + '</button>'
                 + (needTicket
                     ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selSp.ticketGold.toLocaleString() + ' 金急襲</button>'
-                    : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐') + '</button>')
+                    : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐（領真掉寶）') + '</button>')
                 + '    </div>'
                 + '  </div>'
                 + '</div>';
@@ -3098,6 +3382,7 @@
                 freeRoamBtn.addEventListener('click', function () {
                     if (mapData && mapData.mapId === 'talking_island_outskirts') {
                         if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                        syncModalOpenClass();
                         showToast('已進入自由試跑／變身展示（說話之島村外）', '#86efac');
                     } else {
                         switchMap('talking_island_outskirts');
@@ -3109,7 +3394,9 @@
         function openBossHallModal() {
             if (!bossHallModalEl) return;
             renderBossHallModal();
+            if (bossHallBodyEl) bossHallBodyEl.scrollTop = 0;
             bossHallModalEl.style.display = 'flex';
+            syncModalOpenClass();
         }
 
         // 殿堂內陣亡不顯示 #rpg-death-banner，改由敗退報告三顆按鈕負責復活；
@@ -3119,6 +3406,7 @@
         }
         function reshowDefeatReportIfDead() {
             if (isDeadInBossHall() && hallState.lastReport && battleReportModalEl) battleReportModalEl.style.display = 'flex';
+            syncModalOpenClass();
         }
 
         function showBattleReportModal(report, recInfo) {
@@ -3161,7 +3449,7 @@
             var loot = report.loot || { exp: 0, gold: 0, drops: [] };
             var dropsStr = (loot.drops && loot.drops.length) ? loot.drops.map(function (d) { return d.name; }).join('、') : '無';
             var lootHtml = '<div class="rpg-rep-loot">'
-                + '<strong>戰利品（' + (report.formalMode ? '已寫入正式存檔' : '測試練習模擬') + '）：</strong>'
+                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : report.formalMode ? '已寫入正式存檔' : '測試練習模擬') + '）：</strong>'
                 + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + '｜掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
                 + '</div>';
 
@@ -3191,21 +3479,25 @@
             battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', function () {
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
                 enterBossHall(report.bossId, report.difficulty, report.formalMode, false);
             });
             battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
                 openBossHallModal();
             });
             battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
                 if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
                 switchMap('talking_island_outskirts');
             });
 
             battleReportModalEl.style.display = 'flex';
+            syncModalOpenClass();
         }
 
         if (bossHallBtnEl) {
@@ -3215,9 +3507,9 @@
             });
         }
         var hallCloseBtn = hudLayer.querySelector('#rpg-hall-close');
-        if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead(); });
+        if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead(); syncModalOpenClass(); });
         var repCloseBtn = hudLayer.querySelector('#rpg-report-close');
-        if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none'; });
+        if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none'; syncModalOpenClass(); });
 
         qualityBtnEl.addEventListener('click', function () {
             this.blur();
@@ -3277,9 +3569,9 @@
                     badgeModeEl.style.background = '#0284c7';
                 }
             }
-            roleEl.textContent = p.name + (liveOn ? ' · 正式' : (hallState.trialLabel ? (' · 試穿') : ' · 測試'));
+            roleEl.textContent = p.name + (liveOn ? ' · 正式' : (hallState.trialLabel ? (' · 試穿') : (hasLiveRole ? ' · 練習' : ' · 測試')));
             if (sandboxLvBtnEl) {
-                sandboxLvBtnEl.style.display = (liveOn || hallState.trialLabel) ? 'none' : 'inline-block';
+                sandboxLvBtnEl.style.display = (liveOn || hallState.trialLabel || hasLiveRole) ? 'none' : 'inline-block';
                 sandboxLvBtnEl.textContent = 'Lv.' + p.lv + ' ↻';
             }
             syncBtnEl.classList.toggle('is-active', liveOn);
@@ -3297,7 +3589,8 @@
             if (lvTxtEl) lvTxtEl.textContent = 'LEV: ' + Math.floor(p.lv);
             if (expTxtEl) expTxtEl.textContent = expPct.toFixed(4) + '%';
             if (statAcEl) statAcEl.textContent = String(p.ac != null ? p.ac : -10);
-            if (statPotsEl) statPotsEl.textContent = String(p.potions != null ? p.potions : 0);
+            var potDisplay = (p.unlimitedPracticePot && !(p.potions > 0)) ? '∞' : String(p.potions != null ? p.potions : 0);
+            if (statPotsEl) statPotsEl.textContent = potDisplay;
             if (statKillsEl) statKillsEl.textContent = String(p.kills != null ? p.kills : 0);
             if (statGoldEl) statGoldEl.textContent = Math.floor(Number(p.gold || 0)).toLocaleString();
             if (zoneFlagEl && mapData && mapData.getGround) {
@@ -3308,7 +3601,7 @@
             }
             var vitalsBarEl = hudLayer.querySelector('#rpg-vitals-bar');
             if (vitalsBarEl) vitalsBarEl.classList.toggle('is-berserk', !!(engine.state && engine.state.autoCombat));
-            statsEl.textContent = '金幣 ' + Math.floor(Number(p.gold || 0)) + '｜擊殺 ' + p.kills + '｜掉寶 ' + p.totalLootCount + '｜紅水 ' + p.potions + '｜EXP ' + Math.floor(Number(p.exp || 0)) + '/' + Math.floor(Number(p.nextExp || 1));
+            statsEl.textContent = '金幣 ' + Math.floor(Number(p.gold || 0)) + '｜擊殺 ' + p.kills + '｜掉寶 ' + p.totalLootCount + '｜' + (p.potName || '治癒藥水') + ' ' + potDisplay + '｜EXP ' + Math.floor(Number(p.exp || 0)) + '/' + Math.floor(Number(p.nextExp || 1));
 
             var tgt = null;
             for (var i = 0; i < engine.state.mobs.length; i++) {
@@ -3323,8 +3616,11 @@
             if (buffStripEl) {
                 var bKeys = p.buffs ? Object.keys(p.buffs) : [];
                 var tiles = [];
-                // 原廠右上角經典常駐守護方格（冰藍聖盾：亞丁戰場守護／防禦狀態）
-                tiles.push('<div class="rpg-l1-buff-ico b-shield" data-l1-tip="亞丁守護祝福：防禦 AC ' + (p.ac != null ? p.ac : -10) + '（常駐）"></div>');
+                var hasLiveBuffDom = embeddedClient && typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('l1-rpg-live-buffs');
+                if (!hasLiveBuffDom) {
+                    // 原廠右上角經典常駐守護方格（無放置角色時才顯示預設守護與同行人數）
+                    tiles.push('<div class="rpg-l1-buff-ico b-shield" data-l1-tip="亞丁守護祝福：防禦 AC ' + (p.ac != null ? p.ac : -10) + '（常駐）"></div>');
+                }
                 var hasSpeedBuff = false;
                 for (var bi = 0; bi < bKeys.length; bi++) {
                     var bf = p.buffs[bKeys[bi]];
@@ -3337,14 +3633,14 @@
                 // 若藥水正處冷卻期，補顯示冷卻計時方格
                 var potCd = (p.skillCds && p.skillCds.item_red_pot) ? p.skillCds.item_red_pot : 0;
                 if (potCd > 0.05) {
-                    tiles.push('<div class="rpg-l1-buff-ico b-fire" data-l1-tip="紅色藥水冷卻中（' + potCd.toFixed(1) + ' 秒）"><span class="rpg-l1-buff-sec">' + Math.ceil(potCd) + '</span></div>');
+                    tiles.push('<div class="rpg-l1-buff-ico b-fire" data-l1-tip="' + (p.potName || '治癒藥水') + '冷卻中（' + potCd.toFixed(1) + ' 秒）"><span class="rpg-l1-buff-sec">' + Math.ceil(potCd) + '</span></div>');
                 }
                 // 若未喝加速水但已變身，補上變身疾走方格（金白羽翼）
-                if (!hasSpeedBuff && ui.appearance && ui.appearance.morph) {
+                if (!hasLiveBuffDom && !hasSpeedBuff && ui.appearance && ui.appearance.morph) {
                     tiles.push('<div class="rpg-l1-buff-ico b-wings" data-l1-tip="變身疾走：' + ui.appearance.morph + '（攻速與移速強化）"></div>');
                 }
                 var activeCompCnt = (engine.state && engine.state.companions) ? engine.state.companions.length : 0;
-                if (activeCompCnt > 0) {
+                if (!hasLiveBuffDom && activeCompCnt > 0) {
                     tiles.push('<div class="rpg-l1-buff-ico b-aura" data-l1-tip="同行血盟光環：' + activeCompCnt + ' 位夥伴協同作戰"><span class="rpg-l1-buff-sec">' + activeCompCnt + '</span></div>');
                 }
                 var nextBuffHtml = tiles.join('');
@@ -3454,7 +3750,7 @@
                     item.mask.style.display = 'none';
                 }
                 if (item.potTag) {
-                    item.potTag.textContent = String(p.potions != null ? p.potions : 0);
+                    item.potTag.textContent = (p.unlimitedPracticePot && !(p.potions > 0)) ? '∞' : String(p.potions != null ? p.potions : 0);
                 }
                 if (sk.id === 'act_attack') {
                     item.btn.style.borderColor = engine.state.autoAttack ? '#d4bc88' : '#5c4e38';
@@ -3468,6 +3764,7 @@
                 }
             });
 
+            syncHotbarIcons();
             deathBannerEl.style.display = (p.dead && !(mapData && mapData.isBossHall)) ? 'block' : 'none';
         }
 
@@ -5073,6 +5370,7 @@
                 this.scale.on('resize', function (gameSize) {
                     var sw = (gameSize && gameSize.width) || self.scale.width;
                     var sh = (gameSize && gameSize.height) || self.scale.height;
+                    if (!sw || sw < 16 || !sh || sh < 16) return;
                     if (self.vignetteImg) {
                         self.vignetteImg.setPosition(sw * 0.5, sh * 0.5).setDisplaySize(sw * 1.05, sh * 1.05);
                     }
@@ -6869,6 +7167,15 @@
                             var prefix = ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : '');
                             this.spawnFloatingText(dp.x, dp.y - 50, prefix + ev.dmg, col, ev.crit || ev.heavy ? 18 : 14);
                         }
+                    } else if (ev.type === 'player_potion_used') {
+                        if (!ev.unlimited && saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                            var autoBuyEl = typeof document !== 'undefined' ? document.getElementById('set-auto-buy-pot') : null;
+                            var allowAutoBuy = !!(autoBuyEl && autoBuyEl.checked);
+                            var potRes = saveBridge.consumePotion(ev.potId, allowAutoBuy);
+                            if (potRes && potRes.ok) {
+                                engine.player.potions = potRes.remaining;
+                            }
+                        }
                     } else if (ev.type === 'mob_killed') {
                         rpgSfx.playMobKill(ev.mobName);
                         if (!ev.noLoot && saveBridge && saveBridge.getStats().liveSyncEnabled) {
@@ -8140,8 +8447,8 @@
             }
         });
 
-        var initGameW = (embeddedClient && stageMountEl && stageMountEl.clientWidth > 0) ? stageMountEl.clientWidth : window.innerWidth;
-        var initGameH = (embeddedClient && stageMountEl && stageMountEl.clientHeight > 0) ? stageMountEl.clientHeight : window.innerHeight;
+        var initGameW = Math.max(320, (embeddedClient && stageMountEl && stageMountEl.clientWidth > 0) ? stageMountEl.clientWidth : (window.innerWidth || 1280));
+        var initGameH = Math.max(240, (embeddedClient && stageMountEl && stageMountEl.clientHeight > 0) ? stageMountEl.clientHeight : (window.innerHeight || 800));
         var phaserGame = new PhaserLib.Game({
             type: PhaserLib.AUTO,
             parent: canvasWrap,
@@ -8232,16 +8539,17 @@
                     expPct: expPct,
                     ac: Math.floor(Number(p.ac != null ? p.ac : -10)),
                     pots: Math.max(0, Math.floor(Number(p.potions) || 0)),
+                    potsText: (p.unlimitedPracticePot && !(p.potions > 0)) ? '∞' : null,
                     kills: Math.max(0, Math.floor(Number(p.kills) || 0)),
                     gold: Math.max(0, Math.floor(Number(p.gold) || 0)),
-                    roleText: String(p.name || '冒險者') + (liveOn ? ' · 正式' : (hallState.trialLabel ? ' · 試穿' : ' · 測試')),
+                    roleText: String(p.name || '冒險者') + (liveOn ? ' · 正式' : (hallState.trialLabel ? ' · 試穿' : (hasLiveRole ? ' · 練習' : ' · 測試'))),
                     hp: hp,
                     mhp: mhp,
                     mp: mp,
                     mmp: mmp,
                     zone: inSafe ? 'safe' : 'combat',
                     autoCombat: !!(engine.state && engine.state.autoCombat),
-                    showSandboxLvBtn: !(liveOn || hallState.trialLabel),
+                    showSandboxLvBtn: !(liveOn || hallState.trialLabel || hasLiveRole),
                     targetText: targetTxt
                 };
             },
@@ -8297,9 +8605,11 @@
                 else exitRetryBtnEl.textContent = retryTxt;
             }
             exitModalEl.style.display = 'flex';
+            syncModalOpenClass();
         }
         function closeExitModal() {
             if (exitModalEl) exitModalEl.style.display = 'none';
+            syncModalOpenClass();
         }
         hudLayer.querySelector('#rpg-btn-exit').addEventListener('click', function () {
             this.blur();
@@ -8402,6 +8712,10 @@
                     unsubAudio = null;
                 }
                 if (sharedBuffDockEl) sharedBuffDockEl.innerHTML = '';
+                if (typeof document !== 'undefined' && document.documentElement) {
+                    document.documentElement.classList.remove('l1-rpg-live-buffs');
+                    document.documentElement.classList.remove('l1-rpg-modal-open');
+                }
                 rpgBgm.stop();
                 if (ui.toastTimer) { clearTimeout(ui.toastTimer); ui.toastTimer = null; }
             },

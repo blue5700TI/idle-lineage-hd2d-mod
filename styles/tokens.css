@@ -48,8 +48,8 @@
   --v4-safe-green: #69a870;
 
   /* 客戶端幾何尺度 */
-  --v4-dock-h: 190px;
-  --v4-dock-stage-clear: 186px;
+  --v4-dock-h: 246px;
+  --v4-dock-stage-clear: 242px;
   --v4-top-nav-h: 38px;
   --v4-win-z-base: 32;
 }

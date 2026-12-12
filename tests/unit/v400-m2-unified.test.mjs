@@ -245,13 +245,14 @@ test('v4.0 M2: 野外 16:9 等比縮放舞台、右上橫排 Buff、右下金磚
   ]);
   assert.equal(merged.length, 8);
   assert.equal(merged.filter((s) => String(s.label).includes('傳送') || s.action === 'teleport').length, 1, '傳送術應原地取代瞬間移動，不可重複出現兩顆瞬移');
-  assert.equal(merged[2].action, 'manual:sk_teleport');
-  assert.equal(merged[7].action, 'saveNow', '第 8 格立即存檔不可被手動技能擠掉');
+  assert.equal(merged[3].action, 'manual:sk_teleport', '第 4 格瞬移應被傳送術原地取代');
+  assert.equal(merged[5].action, 'manual:sk_earth_skin', '其餘手動技應進第 6 格技能預留槽，不覆蓋藥水消耗品');
+  assert.equal(merged[0].action, 'item:pot_best', '第 1 格應保留治癒藥水');
 
   const shellCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
   assert.ok(shellCss.includes('width: 800px !important;') && shellCss.includes('height: 450px !important;'));
   assert.ok(shellCss.includes('zoom: var(--v4-battle-zoom, 1);'));
-  assert.ok(shellCss.includes('grid-template-rows: 152px 38px;'));
+  assert.ok(shellCss.includes('grid-template-rows: 1fr 44px;'));
   assert.ok(shellCss.includes('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);'));
   assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'));
 });

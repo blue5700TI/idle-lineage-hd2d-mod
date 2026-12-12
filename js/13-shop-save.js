@@ -686,11 +686,20 @@ function downloadSaveFile(data, fname){
 }
 // 匯入：對指定存檔位 n 開啟選檔視窗，驗證後用匯入的存檔「取代」該位置的存檔，並刷新清單。
 function importSave(n){
-    let input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
+    // 內嵌瀏覽器需在文件中定位選檔元件，重選同一份檔案也要觸發 change。
+    let input = document.getElementById('load-save-file');
+    if (!input) {
+        input = document.createElement('input');
+        input.id = 'load-save-file';
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.hidden = true;
+        document.body.appendChild(input);
+    }
+    input.value = '';
     input.onchange = function(){
         let file = input.files && input.files[0];
+        input.value = '';
         if(!file) return;
         let reader = new FileReader();
         reader.onload = function(){

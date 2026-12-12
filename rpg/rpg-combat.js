@@ -331,8 +331,12 @@
         return base * tierMult;
     }
 
-    // 簡易經驗表（供測試副本升級回饋；若原版 expNeed 存在則優先讀取）
-    function nextLevelExp(lv) {
+    // 本尊與放置端共用升級門檻，沙盒仍使用副本經驗表。
+    function nextLevelExp(lv, live) {
+        if (live && typeof root.getExpReq === 'function') {
+            var req = root.getExpReq(lv);
+            if (req > 0) return req;
+        }
         if (typeof root.expNeed === 'function') {
             try {
                 var n = root.expNeed(lv);
@@ -342,6 +346,34 @@
         return Math.floor(50 * Math.pow(Math.max(1, lv), 1.8));
     }
 
+    // 對齊 js/08-items-equip.js mrMult
+    function mrMult(mr) {
+        var v = Number(mr) || 0;
+        if (v <= 0) return 1;
+        if (v <= 100) return (100 - v / 2) / 100;
+        if (v <= 200) return 0.50 - (v - 100) / 1000;
+        if (v <= 400) return 0.40 - (v - 200) * 0.00075;
+        if (v <= 600) return 0.25 - (v - 400) * 0.0006;
+        if (v <= 800) return 0.13 - (v - 600) * 0.0004;
+        if (v <= 1000) return 0.05 - (v - 800) * 0.0002;
+        return 0.01;
+    }
+
+    // 對齊 js/04-combat-attack.js effResistPct
+    function effResistPct(v) {
+        var val = Number(v) || 0;
+        if (val <= 50) return Math.max(0, val);
+        return 50 + Math.floor((val - 50) / 5);
+    }
+
+    function elementCounterMult(atkEle, defEle) {
+        if (!atkEle || atkEle === 'none' || atkEle === 'normal' || atkEle === 'light' || atkEle === 'holy' || atkEle === 'magic') return 1;
+        if (!defEle || defEle === 'none' || defEle === 'normal') return 1;
+        if ((atkEle === 'fire' && defEle === 'earth') || (atkEle === 'earth' && defEle === 'wind') || (atkEle === 'wind' && defEle === 'water') || (atkEle === 'water' && defEle === 'fire')) return 1.4;
+        if ((defEle === 'fire' && atkEle === 'earth') || (defEle === 'earth' && atkEle === 'wind') || (defEle === 'wind' && atkEle === 'water') || (defEle === 'water' && atkEle === 'fire')) return 0.6;
+        return 1;
+    }
+
     function getPlayerBuffBonuses(player) {
         var buffs = (player && player.buffs) || {};
         var res = {
@@ -349,6 +381,16 @@
             braveChance: 0, braveMult: 1, doubleChance: 0,
             speedMult: 1, atkIntervalMult: 1, extraMpRegen: 0
         };
+        var lbf = (player && player.liveBuffFlags) || null;
+        if (lbf) {
+            if (lbf.braveChance && lbf.braveChance > res.braveChance) {
+                res.braveChance = lbf.braveChance;
+                res.braveMult = lbf.braveMult || 1.5;
+            }
+            if (lbf.doubleChance && lbf.doubleChance > res.doubleChance) {
+                res.doubleChance = lbf.doubleChance;
+            }
+        }
         var keys = Object.keys(buffs);
         for (var i = 0; i < keys.length; i++) {
             var b = buffs[keys[i]];
@@ -371,11 +413,15 @@
     }
 
     /**
-     * 物理攻擊公式（對齊 js/03-combat-core.js:2285 getPhysicalDmg）
+     * 物理攻擊公式（完整對齊 js/03-combat-core.js:2285 getPhysicalDmg）
      */
     function computePhysicalHit(rng, attacker, mob) {
         var bBonus = getPlayerBuffBonuses(attacker);
-        var effMeleeHit = (attacker.meleeHit || 0) + bBonus.meleeHit;
+        var lbf = (attacker && attacker.liveBuffFlags) || {};
+        var isRanged = !!attacker.isRanged;
+        var baseHitStat = isRanged ? (attacker.rangedHit != null ? attacker.rangedHit : (attacker.meleeHit || 0)) : (attacker.meleeHit || 0);
+        var baseDmgStat = isRanged ? (attacker.rangedDmg != null ? attacker.rangedDmg : (attacker.meleeDmg || 0)) : (attacker.meleeDmg || 0);
+        var effMeleeHit = baseHitStat + (attacker.extraHit || 0) + bBonus.meleeHit;
         var rawHit = (attacker.lv || 1) + effMeleeHit - (mob.lv || 1) + (mob.ac || 10);
         var hv = stretchedHitExpectedValue(rawHit);
         var lo = Math.floor(hv);
@@ -383,25 +429,48 @@
         if (mob.hard) {
             hitValue = Math.max(hitValue, Math.min(5, 1 + Math.floor(Math.max(0, effMeleeHit) / 20)));
         }
+        if (lbf.outlawFloor) hitValue = Math.max(hitValue, 10);
 
         var d20 = rollRange(rng, 1, 20);
         var hit = false;
         var heavy = false;
         var graze = false;
         if (d20 === 20) { hit = true; heavy = true; }
+        else if (attacker.isCrush && d20 === 19) { hit = true; heavy = true; }
+        else if (lbf.preciseShot && d20 === 1) { hit = true; }
         else if (d20 !== 1 && hitValue >= d20) { hit = true; }
         else if (d20 === 19) { hit = true; graze = true; }
 
         if (!hit) return { hit: false, dmg: 0, heavy: false, crit: false, graze: false };
 
-        var crit = !graze && (rng() * 100 < (attacker.meleeCrit || 5));
-        var critMult = crit ? (1 + (attacker.meleeCritDmg || 50) / 100) : 1;
+        if (!heavy && !graze && attacker.isClaw && rng() < 0.05) heavy = true;
+
+        var critRate = isRanged ? (attacker.rangedCrit != null ? attacker.rangedCrit : (attacker.meleeCrit || 5)) : (attacker.meleeCrit || 5);
+        var critDmgStat = isRanged ? (attacker.rangedCritDmg != null ? attacker.rangedCritDmg : (attacker.meleeCritDmg || 50)) : (attacker.meleeCritDmg || 50);
+        var crit = !graze && (rng() * 100 < critRate);
+        var critMult = crit ? (1 + critDmgStat / 100) : 1;
         var maxDie = mob.size === 'L' ? (attacker.wpnDmgL || 10) : (attacker.wpnDmgS || 10);
-        var wpnRoll = heavy ? maxDie : rollRange(rng, 1, maxDie);
+        var wpnRoll = (heavy || (!isRanged && lbf.flameSoulMax)) ? maxDie : rollRange(rng, 1, maxDie);
         var hardSkin = mob.hard ? 4 : 0;
-        var inner = Math.floor((wpnRoll + (attacker.meleeDmg || 0) + bBonus.meleeDmg) * critMult) + ((attacker.extraDmg || 0) + bBonus.extraDmg) - ((mob.dr || 0) + hardSkin);
-        var dmg = Math.max(1, inner);
+        var inner = Math.floor((wpnRoll + baseDmgStat + bBonus.meleeDmg) * critMult) + ((attacker.extraDmg || 0) + bBonus.extraDmg) - ((mob.dr || 0) + hardSkin);
+        inner = Math.max(1, inner);
+        if (attacker.unBonus && mob.un) {
+            inner += rollRange(rng, 1, 20);
+        }
+        var dmg = inner;
         if (graze) dmg = Math.max(1, Math.floor(dmg * 0.5));
+        if (attacker.wpnEnMult && attacker.wpnEnMult > 1) {
+            dmg = Math.max(1, Math.floor(dmg * attacker.wpnEnMult));
+        }
+        if (attacker.finalDmgMult && attacker.finalDmgMult !== 1) {
+            dmg = Math.max(1, Math.floor(dmg * attacker.finalDmgMult));
+        }
+        if (attacker.wpnEle && mob.ele) {
+            dmg = Math.max(1, Math.floor(dmg * elementCounterMult(attacker.wpnEle, mob.ele)));
+        }
+        if (!graze && attacker.isDualBlade && rng() < 0.05) {
+            dmg = Math.max(1, dmg * 2);
+        }
         var brave = false;
         if (!graze && bBonus.braveChance > 0 && rng() < bBonus.braveChance) {
             dmg = Math.max(1, Math.floor(dmg * bBonus.braveMult));
@@ -417,10 +486,14 @@
     }
 
     /**
-     * 怪物攻擊玩家公式
+     * 怪物攻擊玩家／同伴公式（含 ER 迴避與減傷倍率）
      */
     function computeMobHit(rng, mob, defender) {
         var bBonus = getPlayerBuffBonuses(defender);
+        var erPct = effResistPct(defender.er || 0);
+        if (erPct > 0 && rng() * 100 < erPct) {
+            return { hit: false, dmg: 0, evaded: true };
+        }
         var effAc = (defender.ac != null ? defender.ac : 10) + bBonus.acDelta;
         var effDr = (defender.dr || 0) + bBonus.drDelta;
         var rawHit = (mob.lv || 1) + (mob.hit || 0) - (defender.lv || 1) + effAc;
@@ -432,7 +505,9 @@
         }
         var dice = Array.isArray(mob.dmg) ? mob.dmg : [1, 4];
         var rolled = rollDice(rng, dice[0], dice[1]) + (mob.db || 0);
-        var dmg = Math.max(1, rolled - effDr);
+        var drMit = Math.max(1, rolled - effDr);
+        var mult = (defender.dmgReduceMult != null && defender.dmgReduceMult > 0) ? defender.dmgReduceMult : 1;
+        var dmg = Math.max(1, Math.floor(drMit * mult));
         return { hit: true, dmg: dmg };
     }
 
@@ -470,7 +545,7 @@
             mastery: baseP.mastery || '',
             lv: baseP.lv || 10,
             exp: Math.max(0, Math.floor(Number(baseP.exp) || 0)),
-            nextExp: nextLevelExp(baseP.lv || 10),
+            nextExp: nextLevelExp(baseP.lv || 10, baseP.hasLivePlayer),
             gold: Math.max(0, Math.floor(Number(baseP.gold != null ? baseP.gold : 1000) || 0)),
             hp: initMhp,
             mhp: initMhp,
@@ -479,17 +554,45 @@
             ac: baseP.ac != null ? baseP.ac : 4,
             dr: baseP.dr || 2,
             mr: baseP.mr || 10,
+            er: baseP.er || 0,
+            resFire: baseP.resFire || 0,
+            resWater: baseP.resWater || 0,
+            resEarth: baseP.resEarth || 0,
+            resWind: baseP.resWind || 0,
+            resNone: baseP.resNone || 0,
+            hpRegen: baseP.hpRegen != null ? baseP.hpRegen : 3,
+            mpRegen: baseP.mpRegen != null ? baseP.mpRegen : 2,
+            isRanged: !!baseP.isRanged,
             meleeDmg: baseP.meleeDmg != null ? baseP.meleeDmg : 8,
             meleeHit: baseP.meleeHit != null ? baseP.meleeHit : 10,
             meleeCrit: baseP.meleeCrit != null ? baseP.meleeCrit : 8,
             meleeCritDmg: baseP.meleeCritDmg || 50,
+            rangedDmg: baseP.rangedDmg != null ? baseP.rangedDmg : null,
+            rangedHit: baseP.rangedHit != null ? baseP.rangedHit : null,
+            rangedCrit: baseP.rangedCrit != null ? baseP.rangedCrit : null,
+            rangedCritDmg: baseP.rangedCritDmg != null ? baseP.rangedCritDmg : null,
+            extraHit: baseP.extraHit || 0,
             extraDmg: baseP.extraDmg || 2,
             int: baseP.int || 14,
             itemSp: baseP.itemSp || 2,
+            magicDmg: baseP.magicDmg || 0,
+            magicCrit: baseP.magicCrit || 0,
+            magicCritDmg: baseP.magicCritDmg || 50,
             wpnDmgS: baseP.wpnDmgS || 10,
             wpnDmgL: baseP.wpnDmgL || 9,
+            wpnEnMult: baseP.wpnEnMult || 1,
+            finalDmgMult: baseP.finalDmgMult || 1,
+            wpnEle: baseP.wpnEle || '',
+            unBonus: !!baseP.unBonus,
+            isDualBlade: !!baseP.isDualBlade,
+            isClaw: !!baseP.isClaw,
+            isCrush: !!baseP.isCrush,
+            equipExtraAtk: baseP.equipExtraAtk || 0,
+            offhandRatio: baseP.offhandRatio || 0,
+            dmgReduceMult: baseP.dmgReduceMult != null ? baseP.dmgReduceMult : 1,
+            liveBuffFlags: baseP.liveBuffFlags ? Object.assign({}, baseP.liveBuffFlags) : {},
             attackIntervalSec: baseP.attackIntervalSec || 0.72,
-            attackRange: baseP.attackRange || 1.65,
+            attackRange: baseP.attackRange || (baseP.isRanged ? 5.5 : 1.65),
             speedTilesPerSec: baseP.speedTilesPerSec || 4.4,
             u: map ? map.spawnPoint.u : 5.5,
             v: map ? map.spawnPoint.v : 5.5,
@@ -500,6 +603,12 @@
             moving: false,
             dead: false,
             potions: baseP.potions != null ? baseP.potions : 25,
+            potId: baseP.potId || 'potion_heal',
+            potName: baseP.potName || '紅色藥水',
+            potHealAmount: baseP.potHealAmount || 35,
+            potCdSec: baseP.potCdSec || 0.5,
+            autoPotPct: baseP.autoPotPct != null ? baseP.autoPotPct : 0,
+            unlimitedPracticePot: !!baseP.unlimitedPracticePot,
             kills: 0,
             lootBag: {}, // itemName -> count（測試副本收穫統計）
             totalLootCount: 0,
@@ -522,7 +631,7 @@
             settledKillsTotal: 0,
             targetMobUid: null,
             autoAttack: true,
-            autoCombat: false,
+            autoCombat: !!config.autoCombat,
             manualMoveVec: null,
             pendingSkillSlot: null,
             repathCooldown: 0,
@@ -850,7 +959,7 @@
                 player.mmp += 6;
                 player.hp = player.mhp;
                 player.mp = player.mmp;
-                player.nextExp = nextLevelExp(player.lv);
+                player.nextExp = nextLevelExp(player.lv, baseP.hasLivePlayer);
                 leveledUp = true;
             }
 
@@ -1116,7 +1225,7 @@
         }
 
         function setCompanions(list) {
-            var raw = Array.isArray(list) ? list.slice(0, 6) : [];
+            var raw = Array.isArray(list) ? list.slice(0, 8) : [];
             var byUid = {};
             for (var ei = 0; ei < state.companions.length; ei++) {
                 byUid[state.companions[ei].uid] = state.companions[ei];
@@ -1151,13 +1260,32 @@
                     ac: sp.ac != null ? Number(sp.ac) : (isMage ? 7 : 4),
                     dr: sp.dr != null ? Number(sp.dr) : (kind === 'summon' ? 3 : 2),
                     mr: sp.mr != null ? Number(sp.mr) : 10,
+                    er: sp.er != null ? Number(sp.er) : 0,
+                    isRanged: isRanged,
                     meleeHit: sp.meleeHit != null ? Number(sp.meleeHit) : Math.max(8, Math.floor((player.meleeHit || 10) * 0.9)),
                     meleeDmg: sp.meleeDmg != null ? Number(sp.meleeDmg) : Math.max(6, Math.floor((player.meleeDmg || 8) * 0.85)),
+                    rangedHit: sp.rangedHit != null ? Number(sp.rangedHit) : null,
+                    rangedDmg: sp.rangedDmg != null ? Number(sp.rangedDmg) : null,
+                    rangedCrit: sp.rangedCrit != null ? Number(sp.rangedCrit) : null,
+                    rangedCritDmg: sp.rangedCritDmg != null ? Number(sp.rangedCritDmg) : null,
+                    extraHit: sp.extraHit != null ? Number(sp.extraHit) : 0,
                     extraDmg: sp.extraDmg != null ? Number(sp.extraDmg) : 1,
                     meleeCrit: sp.meleeCrit != null ? Number(sp.meleeCrit) : 6,
                     meleeCritDmg: sp.meleeCritDmg != null ? Number(sp.meleeCritDmg) : 45,
                     wpnDmgS: sp.wpnDmgS != null ? Number(sp.wpnDmgS) : (isMage ? 7 : 9),
                     wpnDmgL: sp.wpnDmgL != null ? Number(sp.wpnDmgL) : (isMage ? 7 : 8),
+                    wpnEnMult: sp.wpnEnMult != null ? Number(sp.wpnEnMult) : 1,
+                    finalDmgMult: sp.finalDmgMult != null ? Number(sp.finalDmgMult) : 1,
+                    wpnEle: sp.wpnEle || '',
+                    unBonus: !!sp.unBonus,
+                    dmgReduceMult: sp.dmgReduceMult != null ? Number(sp.dmgReduceMult) : 1,
+                    int: sp.int != null ? Number(sp.int) : 16,
+                    itemSp: sp.itemSp != null ? Number(sp.itemSp) : 2,
+                    magicDmg: sp.magicDmg != null ? Number(sp.magicDmg) : 0,
+                    magicCrit: sp.magicCrit != null ? Number(sp.magicCrit) : 6,
+                    magicCritDmg: sp.magicCritDmg != null ? Number(sp.magicCritDmg) : 50,
+                    healPower: sp.healPower != null ? Number(sp.healPower) : 0,
+                    multiShotChance: sp.multiShotChance != null ? Number(sp.multiShotChance) : 0,
                     atkRange: sp.atkRange != null ? Number(sp.atkRange) : (isRanged ? 5.5 : (isMage ? 4.8 : 1.65)),
                     atkSpd: sp.atkSpd != null ? Number(sp.atkSpd) : (isMage ? 1.15 : (isRanged ? 0.85 : 0.82)),
                     speed: sp.speed != null ? Number(sp.speed) : Math.max(3.6, (player.speedTilesPerSec || 4.4) * 0.98),
@@ -1257,7 +1385,21 @@
                 comp.dir8 = iso.gridVecToDir8(tgt.u - comp.u, tgt.v - comp.v);
             }
             var effComp = buildCompanionWithAura(comp);
-            var res = computePhysicalHit(rng, effComp, tgt);
+            var res;
+            if (comp.attackKind === 'mage') {
+                var coefC = magicDamageCoef(comp.int || 16, (comp.itemSp || 0) + (comp.magicDmg || 0), 0, 2);
+                var critC = rng() * 100 < (comp.magicCrit || 6);
+                var critMultC = critC ? (1 + (comp.magicCritDmg || 50) / 100) : 1;
+                var mBase = (rollDice(rng, 2, 8) + 8) * coefC * critMultC;
+                var mDmg = Math.max(4, Math.floor(mBase * mrMult(tgt.mr || 0) * (comp.wpnEnMult || 1) * (comp.finalDmgMult || 1)));
+                res = { hit: true, dmg: mDmg, heavy: false, crit: critC, graze: false, brave: false };
+            } else {
+                res = computePhysicalHit(rng, effComp, tgt);
+                if (res.hit && comp.attackKind === 'ranged' && comp.multiShotChance > 0 && rng() < comp.multiShotChance) {
+                    res.dmg = Math.floor(res.dmg * 1.8);
+                    res.heavy = true;
+                }
+            }
             // 王族「呼喚盟友」觸發合擊時保證命中並附加聖光協戰加成
             if (isRally) {
                 if (!res.hit) {
@@ -1435,7 +1577,9 @@
                     var ht = healNeed.ent;
                     var dh = dist2D(c.u, c.v, ht.u, ht.v);
                     if (dh <= 6.5) {
-                        var healAmt = Math.max(22, Math.floor((c.lv || 10) * 1.4 + rollRange(rng, 10, 24)));
+                        var healAmt = c.healPower > 0
+                            ? Math.max(24, Math.floor(c.healPower + rollRange(rng, 10, 35)))
+                            : Math.max(22, Math.floor((c.lv || 10) * 1.4 + rollRange(rng, 10, 24)));
                         var actualHeal = Math.min(ht.mhp - ht.hp, healAmt);
                         ht.hp += actualHeal;
                         c.healCd = 6.0;
@@ -1565,25 +1709,32 @@
                 player.dir8 = iso.gridVecToDir8(mob.u - player.u, mob.v - player.v);
             }
             var bBonusAtk = getPlayerBuffBonuses(player);
-            player.attackCd = player.attackIntervalSec * (bBonusAtk.atkIntervalMult || 1);
-            var res = computePhysicalHit(rng, player, mob);
-            emit({
-                type: 'player_attack',
-                mobUid: mob.uid,
-                u: player.u,
-                v: player.v,
-                tu: mob.u,
-                tv: mob.v,
-                dir8: player.dir8,
-                hit: res.hit,
-                heavy: res.heavy,
-                crit: res.crit,
-                brave: !!res.brave
-            });
-            if (res.hit) {
-                damageMob(mob, res.dmg, Object.assign({}, res, { melee: player.attackRange <= 2.6 }));
-            } else {
-                emit({ type: 'damage_number', target: 'mob', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, hit: false, ele: 'miss' });
+            player.attackCd = Math.max(0.18, player.attackIntervalSec * (bBonusAtk.atkIntervalMult || 1));
+            var swingCount = 1 + Math.max(0, Math.min(3, Math.floor(player.equipExtraAtk || 0)));
+            if (player.offhandRatio > 0 && rng() < player.offhandRatio) swingCount += 1;
+            for (var sw = 0; sw < swingCount; sw++) {
+                if (mob.state === MOB_STATES.DEAD) break;
+                var res = computePhysicalHit(rng, player, mob);
+                if (sw === 0) {
+                    emit({
+                        type: 'player_attack',
+                        mobUid: mob.uid,
+                        u: player.u,
+                        v: player.v,
+                        tu: mob.u,
+                        tv: mob.v,
+                        dir8: player.dir8,
+                        hit: res.hit,
+                        heavy: res.heavy,
+                        crit: res.crit,
+                        brave: !!res.brave
+                    });
+                }
+                if (res.hit) {
+                    damageMob(mob, res.dmg, Object.assign({}, res, { melee: player.attackRange <= 2.6 }));
+                } else if (sw === 0) {
+                    emit({ type: 'damage_number', target: 'mob', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, hit: false, ele: 'miss' });
+                }
             }
             return true;
         }
@@ -1748,13 +1899,17 @@
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
 
                 if (sk.type === 'potion') {
-                    if (player.potions <= 0) return { ok: false, reason: 'no_potions' };
-                    player.potions -= 1;
-                    var healPot = Math.min(player.mhp - player.hp, sk.healAmount);
+                    if (!player.unlimitedPracticePot && player.potions <= 0) return { ok: false, reason: 'no_potions' };
+                    if (!player.unlimitedPracticePot) player.potions -= 1;
+                    var potAmt = player.potHealAmount || sk.healAmount;
+                    var potCd = player.potCdSec || sk.cdSec;
+                    var potLabel = player.potName || sk.name;
+                    var healPot = Math.min(player.mhp - player.hp, potAmt);
                     player.hp += healPot;
-                    player.skillCds[sk.id] = sk.cdSec;
+                    player.skillCds[sk.id] = potCd;
                     state.pendingSkillSlot = null;
-                    emit({ type: 'player_heal', amount: healPot, source: sk.name, u: player.u, v: player.v });
+                    emit({ type: 'player_heal', amount: healPot, source: potLabel, u: player.u, v: player.v });
+                    emit({ type: 'player_potion_used', potId: player.potId || 'potion_heal', remaining: player.potions, unlimited: !!player.unlimitedPracticePot });
                     return { ok: true, heal: healPot, potions: player.potions };
                 }
 
@@ -2478,9 +2633,19 @@
 
                         var playerZone = (!playerSafe) ? hitZoneFor(player.u, player.v) : null;
                         var totalVampDrain = 0;
+                        var resolveAttrRes = function (ent, ck) {
+                            if (ck === 'lightning') return effResistPct(ent.resWind || 0);
+                            if (ck === 'fire') return effResistPct(ent.resFire || 0);
+                            if (ck === 'vamp') return effResistPct(ent.resEarth || 0);
+                            return effResistPct(ent.resNone || 0);
+                        };
                         if (playerZone) {
-                            var mrMit = Math.max(0.45, 1 - Math.min(0.55, (player.mr || 0) * 0.004));
-                            var castDmg = Math.max(12, Math.floor(baseCastRoll * mrMit));
+                            var mrMit = mrMult(player.mr || 0);
+                            var attrResPct = resolveAttrRes(player, cs.colorKind);
+                            var attrMit = Math.max(0.25, 1 - attrResPct / 100);
+                            var drFlat = Math.floor((player.dr || 0) * 0.5);
+                            var pReduce = (player.dmgReduceMult != null && player.dmgReduceMult > 0) ? player.dmgReduceMult : 1;
+                            var castDmg = Math.max(6, Math.floor((Math.max(8, baseCastRoll * mrMit * attrMit - drFlat)) * pReduce));
                             totalVampDrain += castDmg;
                             emit({
                                 type: 'boss_cast_hit',
@@ -2510,8 +2675,10 @@
                             if (comp.state === COMPANION_STATES.DOWNED || isInSafeZone(comp.u, comp.v)) continue;
                             var cZone = hitZoneFor(comp.u, comp.v);
                             if (cZone) {
-                                var compMrMit = Math.max(0.45, 1 - Math.min(0.55, (comp.mr || 10) * 0.004));
-                                var compCastDmg = Math.max(6, Math.floor(baseCastRoll * compMrMit * 0.55));
+                                var compMrMit = mrMult(comp.mr || 10);
+                                var compDrFlat = Math.floor((comp.dr || 0) * 0.5);
+                                var cReduce = (comp.dmgReduceMult != null && comp.dmgReduceMult > 0) ? comp.dmgReduceMult : 1;
+                                var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * 0.55 * cReduce));
                                 totalVampDrain += compCastDmg;
                                 damageCompanion(comp, compCastDmg, m);
                                 castVictims += 1;
@@ -2780,22 +2947,28 @@
             var bBonusMove = getPlayerBuffBonuses(player);
             var effWalkSpeed = player.speedTilesPerSec * (bBonusMove.speedMult || 1);
 
-            // 自然回血回魔（每 2 秒，慎重藥水額外加速魔力回復）
+            // 自然回血回魔（每 2 秒，繼承放置版 hpR / mpR；未指定則用安全預設 3 / 2）
             if (!player.dead) {
                 player.regenAccum += dtSec;
                 if (player.regenAccum >= 2.0) {
                     player.regenAccum -= 2.0;
                     var inSafe = isInSafeZone(player.u, player.v);
-                    player.hp = Math.min(player.mhp, player.hp + (inSafe ? 12 : 3));
-                    player.mp = Math.min(player.mmp, player.mp + (inSafe ? 6 : 2) + (bBonusMove.extraMpRegen || 0));
+                    var hpGain = inSafe ? Math.max(12, Math.floor((player.hpRegen || 3) * 2)) : Math.max(3, Math.floor(player.hpRegen || 3));
+                    var mpGain = inSafe ? Math.max(6, Math.floor((player.mpRegen || 2) * 2)) : Math.max(2, Math.floor(player.mpRegen || 2));
+                    player.hp = Math.min(player.mhp, player.hp + hpGain);
+                    player.mp = Math.min(player.mmp, player.mp + mpGain + (bBonusMove.extraMpRegen || 0));
                 }
             }
 
-            // 自動戰鬥初版（嚴格走同一 dispatchCommand 管線）
+            // 自動喝藥水（放置設定之 HP% 門檻於手操與自動戰鬥全程生效）
+            var effAutoPotPct = player.autoPotPct > 0 ? player.autoPotPct : (state.autoCombat ? 45 : 0);
+            if (!player.dead && effAutoPotPct > 0 && (player.hp / Math.max(1, player.mhp)) * 100 <= effAutoPotPct
+                && (player.potions > 0 || player.unlimitedPracticePot) && !(player.skillCds.item_red_pot > 0)) {
+                dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' });
+            }
+
+            // 自動戰鬥（嚴格走同一 dispatchCommand 管線）
             if (!player.dead && state.autoCombat) {
-                if (player.hp < player.mhp * 0.45 && player.potions > 0 && !(player.skillCds.item_red_pot > 0)) {
-                    dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' });
-                }
                 var curTgt = findMob(state.targetMobUid);
                 if (!curTgt || curTgt.state === MOB_STATES.DEAD) {
                     var near = findNearestAliveMob(18);
@@ -2972,6 +3145,7 @@
             HOTBAR_SKILLS: hotbarSkills,
             getHotbarSkills: function () { return hotbarSkills; },
             setLiveSyncMode: setLiveSyncMode,
+            setAutoCombat: function (on) { state.autoCombat = !!on; return state.autoCombat; },
             configureBossHall: configureBossHall,
             getEncounterReport: getEncounterReport,
             getPlayerBuffBonuses: function () { return getPlayerBuffBonuses(player); },
@@ -3029,6 +3203,7 @@
         magicDamageCoef: magicDamageCoef,
         computePhysicalHit: computePhysicalHit,
         computeMobHit: computeMobHit,
+        nextLevelExp: nextLevelExp,
         createCombatEngine: createCombatEngine
     };
 });

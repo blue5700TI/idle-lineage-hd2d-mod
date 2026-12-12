@@ -52,6 +52,12 @@
     z-index: 1;
   }
 
+  /* 舞台在第 1 層，戰鬥特效應在其上、底座與浮窗之下。 */
+  html.l1-v4-client #vfx-layer {
+    z-index: 2;
+    bottom: var(--v4-dock-stage-clear);
+  }
+
   /* 2D 討伐殿堂無縫融入主舞台容器（與 #map-view-panel 同級） */
   html.l1-v4-client #l1-rpg-stage {
     position: absolute;
@@ -113,31 +119,45 @@
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-boss-hall-modal > div,
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-battle-report-modal > div {
+    display: flex !important;
+    flex-direction: column !important;
     max-height: 100% !important;
+    overflow: hidden !important;
     box-sizing: border-box !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-boss-hall-modal > div > div:first-child {
-    padding: 7px 12px !important;
+    padding: 6px 12px !important;
+    flex: 0 0 auto !important;
   }
 
-  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-hall-body {
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-hall-body,
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-report-body {
     padding: 8px 12px !important;
     gap: 6px !important;
+    overflow-y: auto !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-art {
-    height: clamp(124px, 18vh, 196px) !important;
+    height: clamp(102px, 14.5vh, 176px) !important;
     padding: 8px 14px !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-body {
-    padding: 8px 12px 10px !important;
-    gap: 6px !important;
+    padding: 7px 12px 9px !important;
+    gap: 5px !important;
+  }
+
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-primary,
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-secondary {
+    min-height: 36px !important;
+    padding: 6px 10px !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-footer {
-    padding-top: 6px !important;
+    padding-top: 5px !important;
   }
 
   /* 2D 殿堂頂部精簡古銅控制條（與放置地圖條重合位置） */
@@ -335,10 +355,90 @@
     border-color: #f8dfa3 !important;
   }
 
+  /* ── 舞台全幅無黑邊延伸底圖層（#l1-stage-ambient） ── */
+  html.l1-v4-client #l1-stage-ambient {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.16s ease-out;
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode] {
+    opacity: 1;
+  }
+
+  html.l1-v4-client #l1-stage-ambient .l1-ambient-img {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: cover;
+    will-change: transform, filter;
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="field"] .l1-ambient-img {
+    inset: 0;
+    background-size: cover;
+    background-position: center 68%;
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="field"][data-ambient-hd="0"] .l1-ambient-img {
+    filter: brightness(0.84) contrast(1.06) saturate(0.84) sepia(0.08);
+  }
+
+  /* 與可互動的地圖共用寬度，左右接續同一高度的屋頂和路面。 */
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town {
+    --town-map-width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img {
+    inset: 40px 0 2px;
+    background-size: var(--town-map-width) 100%;
+    background-repeat: repeat-x;
+    background-position: center top;
+    transform: scaleX(-1);
+    filter: blur(2px) brightness(.69) saturate(.85);
+  }
+
+  /* 上沿先垂直翻轉，中央再翻回地圖方向，讓兩個頂角也能接上。 */
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::before,
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: inherit;
+    transform: translateY(-100%) scaleY(-1);
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::after {
+    width: var(--town-map-width);
+    margin-inline: auto;
+    transform: translateY(-100%) scale(-1);
+  }
+
+  html.l1-v4-client #l1-stage-ambient .l1-ambient-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 48%, rgba(6, 5, 4, 0.54) 86%, rgba(4, 3, 4, 0.88) 100%),
+      linear-gradient(180deg, rgba(6, 5, 4, 0.44) 0%, rgba(0, 0, 0, 0) 13%, rgba(0, 0, 0, 0) 80%, rgba(8, 7, 6, 0.72) 100%);
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-vignette {
+    background:
+      radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 56%, rgba(6, 5, 4, 0.28) 86%, rgba(4, 3, 4, 0.48) 100%),
+      linear-gradient(180deg, rgba(6, 5, 4, 0.36) 0%, rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 82%, rgba(8, 7, 6, 0.58) 100%);
+  }
+
   /* ── 滿版城鎮安全區（頂部留白已由 #map-view-panel 承接，16:9 精準撐滿保 NPC 零走位） ── */
   html.l1-v4-client #town-view:not(.hidden),
   html.l1-theme.l1-v4-client #town-view:not(.hidden) {
     position: relative;
+    z-index: 2;
     flex: 1 1 auto;
     width: 100%;
     height: 100%;
@@ -357,7 +457,7 @@
   html.l1-theme.l1-v4-client #town-npc-map {
     position: relative;
     aspect-ratio: 16 / 9;
-    width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
+    width: var(--town-map-width, min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9)));
     height: auto;
     max-width: 100%;
     max-height: 100%;
@@ -368,10 +468,19 @@
     box-shadow: 0 0 64px rgba(0, 0, 0, 0.95), inset 0 0 28px rgba(0, 0, 0, 0.55) !important;
   }
 
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
+    box-shadow: none !important;
+    mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent),
+      linear-gradient(transparent, #000 18px);
+    mask-composite: intersect;
+  }
+
   /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
   html.l1-v4-client #battle-view:not(.hidden):not(.area-fit),
   html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden):not(.area-fit) {
     position: relative;
+    z-index: 2;
     flex: 0 0 auto !important;
     aspect-ratio: 16 / 9;
     width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
@@ -392,6 +501,7 @@
   html.l1-v4-client #battle-view.area-fit:not(.hidden),
   html.l1-theme.l1-v4-client #battle-view.area-fit.has-bg:not(.hidden) {
     position: relative;
+    z-index: 2;
     flex: 0 0 auto !important;
     width: 800px !important;
     height: 450px !important;
@@ -412,6 +522,14 @@
     zoom: var(--v4-battle-zoom, 1);
   }
 
+  html.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view:not(.hidden),
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.has-bg:not(.hidden),
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.area-fit:not(.hidden) {
+    background-image: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
   html.l1-v4-client #battle-view.area-fit #mob-list,
   html.l1-v4-client #battle-view.area-fit #mob-list:has(.mob-back),
   html.l1-v4-client #battle-view.area-fit #mob-list:has(.boss-slot) {
@@ -422,11 +540,77 @@
     box-sizing: border-box;
   }
 
-  /* 雙模式共用右上古典 Buff 狀態列（恢復原版由右至左橫排換列，脫離 battle-view zoom） */
-  html.l1-v4-client #col-center #status-icon-bar:not(:empty),
-  html.l1-v4-client #battle-view #status-icon-bar:not(:empty),
-  html.l1-theme.l1-v4-client #col-center #status-icon-bar:not(:empty),
-  html.l1-theme.l1-v4-client #battle-view #status-icon-bar:not(:empty),
+  /* 雙模式共用右上原廠極簡狀態陣列（預設 42×42 方格＋右鍵切換 36/42/48＋直接拖曳＋清晰簡短倒數角標） */
+  html.l1-v4-client #l1-buff-bar-win {
+    --l1-buff-size: 32px;
+    position: fixed;
+    top: 58px;
+    right: 12px;
+    left: auto;
+    bottom: auto;
+    z-index: 18;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: grab;
+    pointer-events: auto;
+    user-select: none;
+  }
+
+  /* NPC 互動視窗佔用舞台中央，兩側浮窗不能攔截標題與關閉鈕。 */
+  html.l1-v4-client:not(.l1-mode-rpg):has(#town-view:not(.hidden) #town-interaction-container:not(.hidden))
+    :is(#l1-buff-bar-win, #l1-win-community) {
+    visibility: hidden;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win.is-dragging {
+    cursor: grabbing;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win.is-empty,
+  html.l1-v4-client #l1-buff-bar-win.is-user-hidden,
+  html.l1-v4-client.l1-mode-rpg:not(.l1-rpg-live-buffs) #l1-buff-bar-win,
+  html.l1-v4-client.l1-mode-rpg.l1-rpg-modal-open #l1-buff-bar-win {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win #status-icon-bar,
+  html.l1-theme.l1-v4-client #l1-buff-bar-win #status-icon-bar {
+    position: static !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    display: flex;
+    flex-flow: row-reverse wrap;
+    align-content: flex-start;
+    gap: 3px;
+    max-width: calc((var(--l1-buff-size, 32px) + 3px) * 8);
+    max-height: none;
+    overflow: visible;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* 原圖已含框線，經典模式按原像素排列。 */
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"]:not(.is-vertical) #status-icon-bar {
+    gap: 2px;
+    max-width: 338px;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar,
+  html.l1-theme.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
+    flex-flow: column wrap;
+    max-height: min(calc((var(--l1-buff-size, 32px) + 3px) * 8),
+      max(var(--l1-buff-size), calc(100vh - var(--v4-dock-stage-clear) - 58px)));
+    max-width: none;
+  }
+
   html.l1-v4-client #l1-shared-buff-dock:not(:empty) {
     position: fixed;
     top: 48px;
@@ -437,31 +621,187 @@
     display: flex;
     flex-flow: row-reverse wrap;
     align-content: flex-start;
-    gap: 4px;
-    max-width: 318px;
-    max-height: 120px;
+    gap: 3px;
+    max-width: 360px;
+    max-height: 150px;
     overflow-y: auto;
-    padding: 4px 5px !important;
-    background: rgba(12, 11, 10, 0.74) !important;
-    border: 1px solid rgba(198, 154, 92, 0.55) !important;
-    border-radius: 2px !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
 
   html.l1-v4-client #status-icon-bar .status-icon {
-    width: 26px !important;
-    height: 26px !important;
-    flex: 0 0 26px !important;
+    opacity: 1;
+    position: relative !important;
+    width: var(--l1-buff-size, 32px) !important;
+    height: var(--l1-buff-size, 32px) !important;
+    flex: 0 0 var(--l1-buff-size, 32px) !important;
+    border: 1px solid #978465 !important;
+    border-color: #c4ad83 #716047 #58462f #a39170 !important;
+    border-radius: 0 !important;
+    background: rgba(12, 10, 8, 0.80) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.30), 0 1px 5px rgba(0, 0, 0, 0.90) !important;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #status-icon-bar .status-icon img {
+    image-rendering: auto;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win:not([data-buff-size="classic"]) .status-icon:not(.status-icon--ally)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px #100e0b, inset 0 0 5px 2px #080604aa;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #status-icon-bar .status-icon .l1-buff-cd {
+    z-index: 1;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 3px 1px;
+    background: linear-gradient(160deg, transparent 23%, #080603ce 62%, #080603 100%);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 12px;
+    line-height: 13px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #fff5d4;
+    text-shadow: 1px 1px 0 #000, -1px 0 0 #000;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client #status-icon-bar .status-icon .l1-buff-cd.is-empty {
+    display: none;
+  }
+
+  html.l1-v4-client #status-icon-bar .status-icon .l1-buff-cd.is-low {
+    color: #fff3db;
+    background: linear-gradient(160deg, transparent 10%, #651107eb 56%, #400604 100%);
+    box-shadow: inset 0 -2px #ed7954;
+    font-weight: 700;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon {
+    border: none !important;
+    background: none !important;
+    box-shadow: 0 1px 2px #0009 !important;
+    opacity: .88;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:hover {
+    opacity: 1;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:not(:hover) .l1-buff-cd {
+    display: none;
+  }
+
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:has(.is-low)::before {
+    content: "";
+    position: absolute;
+    inset: auto 2px 1px;
+    height: 2px;
+    background: #e99855;
+    pointer-events: none;
   }
 
   html.l1-v4-client:not(.l1-mode-rpg) #l1-shared-buff-dock {
     display: none;
   }
 
-  html.l1-v4-client #col-center:has(#battle-view.hidden) #status-icon-bar,
-  html.l1-v4-client.l1-mode-rpg #status-icon-bar,
-  html.l1-v4-client.l1-mode-rpg #battle-view #status-icon-bar {
+  html.l1-v4-client.l1-mode-rpg:not(.l1-rpg-live-buffs) #status-icon-bar,
+  html.l1-v4-client.l1-mode-rpg:not(.l1-rpg-live-buffs) #battle-view #status-icon-bar,
+  html.l1-v4-client.l1-mode-rpg.l1-rpg-modal-open #status-icon-bar,
+  html.l1-v4-client.l1-mode-rpg.l1-rpg-modal-open #battle-view #status-icon-bar,
+  html.l1-v4-client.l1-mode-rpg.l1-rpg-modal-open #l1-shared-buff-dock {
     display: none !important;
+  }
+
+  html.l1-v4-client #l1-buff-ctx-menu {
+    position: fixed;
+    z-index: 65;
+    min-width: 176px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: rgba(15, 13, 11, 0.96);
+    border: 1px solid #a88b58;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px rgba(68, 53, 33, 0.85), 0 8px 24px rgba(0, 0, 0, 0.9);
+    font-family: var(--v4-font-pixel);
+  }
+
+  html.l1-v4-client #l1-buff-ctx-menu.hidden {
+    display: none !important;
+  }
+
+  html.l1-v4-client .l1-buff-ctx-size-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(53px, 1fr));
+    gap: 3px;
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgba(130, 106, 68, 0.45);
+  }
+
+  html.l1-v4-client .l1-buff-ctx-size-btn {
+    height: 22px;
+    padding: 0 4px;
+    background: rgba(26, 21, 16, 0.92);
+    border: 1px solid #6b583d;
+    border-radius: 0;
+    color: #d6c8ac;
+    font-family: var(--v4-font-pixel);
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-buff-ctx-size-btn:hover {
+    border-color: #d4b06b;
+    color: #fff6dc;
+  }
+
+  html.l1-v4-client .l1-buff-ctx-size-btn.is-on {
+    background: linear-gradient(180deg, #5d4420 0%, #2d1f0d 100%);
+    border-color: #e2be73;
+    color: #fff4d4;
+    font-weight: 700;
+  }
+
+  html.l1-v4-client .l1-buff-ctx-item {
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #efe2c4;
+    font-family: var(--v4-font-pixel);
+    font-size: 11.5px;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-buff-ctx-item:hover {
+    background: rgba(116, 86, 40, 0.55);
+    color: #fff6dc;
+  }
+
+  /* 2D 殿堂若已載入真實角色（l1-rpg-live-buffs），保留右上原版 #status-icon-bar 並在下方補充 2D 獨有狀態 */
+  html.l1-v4-client.l1-mode-rpg.l1-rpg-live-buffs #l1-shared-buff-dock:not(:empty) {
+    top: 176px;
   }
 
   /* ==========================================================================
@@ -484,19 +824,24 @@
 
   html.l1-v4-client #l1-shared-dock {
     position: fixed;
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: 0;
-    transform: translateX(-50%);
-    width: 1280px;
+    transform: none;
+    width: 100%;
     max-width: 100vw;
     z-index: 26;
     pointer-events: none;
     display: grid;
-    grid-template-columns: 228px 768px 284px;
+    grid-template-columns: clamp(230px, 18vw, 286px) minmax(520px, 1fr) clamp(306px, 22.5vw, 356px);
     align-items: end;
     gap: 0;
     font-family: var(--v4-font-pixel);
     box-sizing: border-box;
+  }
+
+  html.l1-v4-client #l1-shared-dock[data-mode="rpg"] {
+    grid-template-columns: clamp(238px, 19vw, 296px) minmax(460px, 1fr) clamp(320px, 24vw, 392px);
   }
 
   html.l1-v4-client #l1-dock-left,
@@ -542,8 +887,8 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 3px;
-    padding: 6px 7px 6px 6px;
+    gap: 5px;
+    padding: 8px 8px 8px 7px;
     background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1b1d;
     border: 5px solid #8a6a38;
     border-image: url("../rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 / 5px repeat;
@@ -564,18 +909,26 @@
     border-left-color: #694a24;
     border-radius: 0 7px 7px 0;
     padding: 1px 8px;
-    height: 25px;
+    height: 28px;
     box-sizing: border-box;
     box-shadow: inset 0 2px 4px #000, 0 0 0 1px #19130b;
     cursor: pointer;
   }
 
+  html.l1-v4-client #l1-dock-lv {
+    font-size: 13px !important;
+  }
+
+  html.l1-v4-client #l1-dock-exp-txt {
+    font-size: 12px !important;
+  }
+
   html.l1-v4-client .l1-exp-track {
-    height: 6px;
+    height: 7px;
     background: #070606;
     border: 1px solid #6e5229;
     overflow: hidden;
-    margin-top: -1px;
+    margin-top: -2px;
     box-shadow: inset 0 1px 2px #000;
   }
 
@@ -597,8 +950,8 @@
     position: relative;
     display: flex;
     align-items: center;
-    height: 28px;
-    padding-left: 25px;
+    height: 34px;
+    padding-left: 28px;
     box-sizing: border-box;
     min-width: 0;
     overflow: hidden;
@@ -609,8 +962,8 @@
     left: 0;
     top: 50%;
     transform: translateY(-50%);
-    width: 27px;
-    height: 27px;
+    width: 30px;
+    height: 30px;
     z-index: 2;
     background-image: url("../rpg/ui/l1_stat_medallions_hd.png?v=l1hd2");
     background-repeat: no-repeat;
@@ -627,11 +980,11 @@
 
   html.l1-v4-client .l1-slot-box {
     flex: 1;
-    height: 21px;
+    height: 25px;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 0 5px 0 6px;
+    padding: 0 6px 0 7px;
     background: linear-gradient(180deg, #080809 0%, #16161a 52%, #0b0b0d 100%);
     border: 1px solid #c69a5c;
     border-top-color: #5a3e1c;
@@ -647,7 +1000,7 @@
 
   html.l1-v4-client .l1-cell-val {
     color: #f4efe4;
-    font-size: 11.5px;
+    font-size: 13px;
     text-shadow: 0 1px 2px #000;
     white-space: nowrap;
     overflow: hidden;
@@ -658,20 +1011,20 @@
     position: relative;
     display: flex;
     align-items: center;
-    height: 26px;
-    padding-left: 25px;
+    height: 30px;
+    padding-left: 28px;
     box-sizing: border-box;
     cursor: pointer;
   }
 
   html.l1-v4-client .l1-align-well {
     flex: 1;
-    height: 22px;
+    height: 25px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-    padding: 0 6px 0 4px;
+    padding: 0 7px 0 5px;
     background: linear-gradient(180deg, #254270 0%, #162b4d 55%, #0e1d36 100%);
     border: 1px solid #c69a5c;
     border-top-color: #4d3b22;
@@ -683,8 +1036,8 @@
 
   html.l1-v4-client .l1-lawful-img {
     display: inline-block;
-    width: 44px;
-    height: 15px;
+    width: 48px;
+    height: 16px;
     flex-shrink: 0;
     background: url("../rpg/ui/l1_lawful_badge_hd.png?v=l1hd3") left center / contain no-repeat;
     color: transparent;
@@ -697,7 +1050,7 @@
     flex: 1;
     min-width: 0;
     text-align: right;
-    font-size: 11px;
+    font-size: 12px;
     color: #e6f2ff;
     font-weight: 700;
     text-shadow: 0 1px 1px #000;
@@ -727,30 +1080,30 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    height: 22px;
+    height: 26px;
     min-width: 0;
     overflow: hidden;
   }
 
   html.l1-v4-client .l1-day-bar {
     flex: 1;
-    min-width: 42px;
-    height: 20px;
+    min-width: 48px;
+    height: 24px;
     background: url("../rpg/ui/l1_day_night_hd.png?v=l1hd2") left center / 100% 100% no-repeat;
     image-rendering: auto;
   }
 
   html.l1-v4-client .l1-mini-aud-btn {
-    height: 20px;
-    padding: 0 5px;
+    height: 24px;
+    padding: 0 7px;
     font-family: var(--v4-font-pixel);
-    font-size: 10.5px;
+    font-size: 11.5px;
     color: #9d927e;
     background: linear-gradient(180deg, #2b2723 0%, #151311 100%);
     border: 1px solid #6b5e4b;
     border-radius: 2px;
     cursor: pointer;
-    line-height: 18px;
+    line-height: 22px;
     text-shadow: 0 1px 1px #000;
     white-space: nowrap;
     flex-shrink: 0;
@@ -767,7 +1120,7 @@
     text-decoration: line-through;
   }
 
-  /* ── 中央雙龍血魔橫樑＋古典四合一聊天室（768px） ── */
+  /* ── 中央雙龍血魔橫樑（5 段零變形水平延展）＋古典四合一聊天室（1fr 全寬） ── */
   html.l1-v4-client #l1-dock-center {
     display: flex;
     flex-direction: column;
@@ -777,9 +1130,9 @@
 
   html.l1-v4-client #l1-vitals-bar {
     position: relative;
-    width: 768px;
+    width: 100%;
     height: 88px;
-    margin: 0 auto -11px auto;
+    margin: 0 0 -11px 0;
     z-index: 6;
     pointer-events: none;
     user-select: none;
@@ -791,21 +1144,25 @@
     inset: 0;
     z-index: 3;
     pointer-events: none;
+    display: grid;
+    grid-template-columns: 130px 1fr 238px 1fr 130px;
+    align-items: stretch;
+    gap: 0;
   }
 
-  html.l1-v4-client #l1-dragon-bar-img {
+  html.l1-v4-client #l1-dragon-crest .l1-dragon-seg {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: fill;
-    image-rendering: auto;
+    overflow: hidden;
   }
 
   html.l1-v4-client #l1-dragon-center-btn {
     position: absolute;
-    left: 44.5%;
+    left: 50%;
     top: 4%;
-    width: 11%;
+    transform: translateX(-50%);
+    width: 86px;
     height: 94%;
     z-index: 5;
     pointer-events: auto;
@@ -831,8 +1188,8 @@
     box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.98);
   }
 
-  html.l1-v4-client .l1-tube-slot.hp-slot { left: 4.56%; width: 40.89%; }
-  html.l1-v4-client .l1-tube-slot.mp-slot { left: 54.56%; width: 40.82%; background: #07070c; }
+  html.l1-v4-client .l1-tube-slot.hp-slot { left: 35px; right: calc(50% + 36px); width: auto; }
+  html.l1-v4-client .l1-tube-slot.mp-slot { left: calc(50% + 36px); right: 35px; width: auto; background: #07070c; }
 
   html.l1-v4-client #l1-bar-hp {
     height: 100%;
@@ -858,7 +1215,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.4px;
     color: #fff7e8;
@@ -867,8 +1224,9 @@
   }
 
   html.l1-v4-client #l1-chat-shell {
+    container: chat / inline-size;
     position: relative;
-    height: 143px;
+    height: 199px;
     display: flex;
     flex-direction: column;
     background: url("../rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3") repeat #302f35;
@@ -881,7 +1239,7 @@
   }
 
   html.l1-v4-client #l1-chat-head {
-    height: 22px;
+    height: 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -890,6 +1248,119 @@
     background: linear-gradient(180deg, rgba(22, 20, 22, 0.92) 0%, rgba(14, 13, 15, 0.92) 100%);
     border-bottom: 1px solid rgba(150, 119, 70, 0.42);
     flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-chat-head-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  html.l1-v4-client .l1-chat-dual-title {
+    display: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f3dcab;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  html.l1-v4-client #l1-chat-head-side {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    height: 100%;
+    padding: 0 6px;
+    border-left: 1px solid rgba(150, 119, 70, 0.45);
+    box-sizing: border-box;
+  }
+
+  html.l1-v4-client .l1-chat-side-tabs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-head {
+    display: grid;
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    gap: 0;
+    padding: 0;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat .l1-chat-head-main {
+    padding: 0 6px;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat .l1-chat-tabs {
+    display: none;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat .l1-chat-dual-title {
+    display: inline-block;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-head-side {
+    display: flex;
+  }
+
+  html.l1-v4-client .l1-chat-head-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  html.l1-v4-client #l1-chat-pause-btn,
+  html.l1-v4-client #l1-chat-side-pause-btn {
+    height: 18px;
+    padding: 0 7px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    color: #cfc4ad;
+    background: linear-gradient(180deg, #2d2926 0%, #171513 100%);
+    border: 1px solid #6b583d;
+    border-radius: 1px;
+    cursor: pointer;
+    line-height: 16px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #l1-chat-pause-btn.is-paused,
+  html.l1-v4-client #l1-chat-side-pause-btn.is-paused {
+    color: #fff3c4;
+    background: linear-gradient(180deg, #7c4a18 0%, #3d2108 100%);
+    border-color: #f3c16a;
+    box-shadow: 0 0 6px rgba(243, 193, 106, 0.45);
+  }
+
+  html.l1-v4-client #l1-chat-jump-bottom,
+  html.l1-v4-client #l1-chat-side-jump-bottom {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    z-index: 8;
+    height: 22px;
+    padding: 0 9px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11.5px;
+    color: #fff4d4;
+    background: linear-gradient(180deg, rgba(96, 68, 30, 0.96) 0%, rgba(42, 28, 12, 0.98) 100%);
+    border: 1px solid #e6c178;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  }
+
+  html.l1-v4-client #l1-chat-jump-bottom.hidden,
+  html.l1-v4-client #l1-chat-side-jump-bottom.hidden {
+    display: none;
   }
 
   html.l1-v4-client .l1-chat-tabs {
@@ -930,19 +1401,116 @@
   }
 
   html.l1-v4-client #l1-chat-filters .cf-pill {
-    padding: 0 5px;
-    height: 16px;
-    font-size: 10.5px;
-    line-height: 14px;
+    background: linear-gradient(#423c32, #1e1a16) !important;
+    color: #ead9b6 !important;
+    border-color: #998564 #493d2e #493d2e #867354 !important;
+    box-shadow: inset 0 0 0 1px #100e0b;
+    text-shadow: 1px 1px #090808;
+    padding: 0 4px;
+    height: 18px;
+    font-size: 11px;
+    line-height: 16px;
     border-radius: 1px;
+  }
+
+  html.l1-v4-client #l1-chat-filters .cf-pill.cf-off {
+    background: #110f0d !important;
+    color: #aaa092 !important;
+    opacity: 0.76;
+  }
+
+  html.l1-v4-client #l1-chat-filters .cf-pill:hover {
+    border-color: #d8b572 !important;
+    color: #fff2cf !important;
+  }
+
+  /* 單欄窄版將篩選獨立成列，保留所有按鈕及暫停功能。 */
+  @container chat (max-width: 520px) {
+    html.l1-v4-client #l1-chat-shell:not(.is-dual-chat) #l1-chat-head {
+      height: 48px;
+      padding: 3px 6px;
+    }
+    html.l1-v4-client .l1-chat-head-main {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 3px;
+    }
+    html.l1-v4-client .l1-chat-head-right { display: contents; }
+    html.l1-v4-client #l1-chat-pause-btn { grid-area: 1 / 2; }
+    html.l1-v4-client #l1-chat-filters { grid-area: 2 / 1 / 3 / 3; }
+    html.l1-v4-client #combat-filter-pills { flex-wrap: nowrap; gap: 3px; }
   }
 
   html.l1-v4-client #l1-chat-main {
     flex: 1;
     min-height: 0;
     display: grid;
+    grid-template-columns: 1fr;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client .l1-chat-left-pane {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    display: grid;
     grid-template-columns: 1fr 24px;
     overflow: hidden;
+  }
+
+  html.l1-v4-client #l1-chat-side {
+    display: none;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    border-left: 1px solid rgba(150, 119, 70, 0.45);
+    background: rgba(12, 11, 12, 0.34);
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #l1-chat-side-viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-main {
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat .l1-chat-left-pane {
+    grid-template-columns: 1fr 20px;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-side {
+    display: flex;
+    flex-direction: column;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-viewport #combat-log {
+    display: block !important;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat[data-side-tab="sys"] #l1-chat-side-viewport #sys-log {
+    display: block !important;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat[data-side-tab="sys"] #l1-chat-side-viewport #world-log {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat[data-side-tab="world"] #l1-chat-side-viewport #world-log {
+    display: block !important;
+  }
+
+  html.l1-v4-client #l1-chat-shell.is-dual-chat[data-side-tab="world"] #l1-chat-side-viewport #sys-log {
+    display: none !important;
   }
 
   html.l1-v4-client #l1-chat-viewport {
@@ -957,14 +1525,16 @@
   html.l1-v4-client #l1-chat-viewport #combat-log,
   html.l1-v4-client #l1-chat-viewport #sys-log,
   html.l1-v4-client #l1-chat-viewport #world-log,
-  html.l1-v4-client #l1-chat-viewport #rpg-combat-log {
+  html.l1-v4-client #l1-chat-viewport #rpg-combat-log,
+  html.l1-v4-client #l1-chat-side-viewport #sys-log,
+  html.l1-v4-client #l1-chat-side-viewport #world-log {
     flex: 1 1 auto;
     height: 100%;
     padding: 4px 10px 6px 10px;
     margin: 0;
     font-family: var(--v4-font-ui);
-    font-size: 12.5px;
-    line-height: 1.48;
+    font-size: 13px;
+    line-height: 1.42;
     color: #f2efe8;
     background: transparent;
     border: 0;
@@ -977,12 +1547,15 @@
   html.l1-v4-client #l1-chat-viewport #combat-log::-webkit-scrollbar,
   html.l1-v4-client #l1-chat-viewport #sys-log::-webkit-scrollbar,
   html.l1-v4-client #l1-chat-viewport #world-log::-webkit-scrollbar,
-  html.l1-v4-client #l1-chat-viewport #rpg-combat-log::-webkit-scrollbar {
+  html.l1-v4-client #l1-chat-viewport #rpg-combat-log::-webkit-scrollbar,
+  html.l1-v4-client #l1-chat-side-viewport #sys-log::-webkit-scrollbar,
+  html.l1-v4-client #l1-chat-side-viewport #world-log::-webkit-scrollbar {
     width: 0;
     height: 0;
   }
 
-  html.l1-v4-client #l1-chat-viewport #sys-log-pins:empty {
+  html.l1-v4-client #l1-chat-viewport #sys-log-pins:empty,
+  html.l1-v4-client #l1-chat-side-viewport #sys-log-pins:empty {
     display: none;
   }
 
@@ -1036,7 +1609,7 @@
   }
 
   html.l1-v4-client #l1-chat-input-bar {
-    height: 24px;
+    height: 26px;
     display: flex;
     align-items: center;
     gap: 5px;
@@ -1171,7 +1744,7 @@
   html.l1-v4-client #l1-right-frame {
     height: var(--v4-dock-h);
     display: grid;
-    grid-template-rows: 152px 38px;
+    grid-template-rows: 1fr 44px;
     gap: 0;
     padding: 0;
     background: #120f0c;
@@ -1180,16 +1753,264 @@
     overflow: hidden;
   }
 
+  html.l1-v4-client #l1-shared-dock[data-mode="idle"] #l1-hotbar {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-shared-dock[data-mode="rpg"] #l1-idle-dash {
+    display: none !important;
+  }
+
+  /* ── 放置模式右側「掛機戰情儀表板」（效率／戰利／殿堂） ── */
+  html.l1-v4-client #l1-idle-dash {
+    pointer-events: auto;
+    height: 100%;
+    min-height: 0;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    overflow: hidden;
+    background:
+      linear-gradient(180deg, rgba(34, 28, 20, 0.54), rgba(11, 9, 8, 0.72)),
+      url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat;
+    border: 1px solid #6b5332;
+    border-top-color: #9e7f50;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html.l1-v4-client .l1-dash-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #b7aa92;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  html.l1-v4-client .l1-dash-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  html.l1-v4-client .l1-dash-card {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 5px 8px;
+    background: linear-gradient(180deg, #0c09069c, #241e1559);
+    border: 1px solid;
+    border-color: #090808 #66563e #75634a #090808;
+    box-shadow: inset 0 1px 4px #070604;
+    cursor: pointer;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    transition: border-color 0.08s, background 0.08s;
+  }
+
+  html.l1-v4-client .l1-dash-card:hover {
+    border-color: #e6c47e;
+    background: rgba(68, 48, 22, 0.45);
+  }
+
+  html.l1-v4-client .l1-dash-lbl {
+    font-size: 10.5px;
+    color: #b8a88b;
+    letter-spacing: 0.3px;
+  }
+
+  html.l1-v4-client .l1-dash-val {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 700;
+    color: #f5ebd4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-dash-val.is-gold {
+    color: #ffdf8a;
+    font-size: 15px;
+    text-shadow: 0 1px 1px #000;
+  }
+
+  @container (max-width: 112px) {
+    html.l1-v4-client .l1-dash-card .l1-dash-val {
+      font-size: 12px;
+    }
+  }
+
+  html.l1-v4-client .l1-dash-val.is-danger {
+    color: #fca5a5;
+  }
+
+  html.l1-v4-client .l1-dash-sub {
+    font-size: 10.5px;
+    color: #9e917a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-dash-sub.is-warn {
+    color: #fbbf24;
+  }
+
+  html.l1-v4-client .l1-dash-loot-wrap,
+  html.l1-v4-client .l1-dash-boss-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  html.l1-v4-client .l1-dash-loot-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+    background: rgba(24, 20, 16, 0.9);
+    border: 1px solid rgba(154, 121, 68, 0.5);
+    font-size: 11px;
+    color: #c8bba2;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-dash-loot-bar strong {
+    color: #f6d578;
+    font-weight: 700;
+  }
+
+  html.l1-v4-client .l1-dash-drops {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client .l1-dash-drop {
+    padding: 3px 7px;
+    background: rgba(18, 15, 13, 0.88);
+    border: 1px solid rgba(128, 102, 62, 0.52);
+    font-size: 11px;
+    color: #efe2c4;
+    white-space: nowrap;
+  }
+
+  html.l1-v4-client .l1-dash-drop.is-rare,
+  html.l1-v4-client .l1-dash-drop.is-epic,
+  html.l1-v4-client .l1-dash-drop.is-legendary,
+  html.l1-v4-client .l1-dash-drop.is-mythic {
+    border-color: #dfb45e;
+    color: #fde68a;
+  }
+
+  html.l1-v4-client .l1-dash-drop em {
+    font-style: normal;
+    color: #bfa97a;
+    margin-left: 2px;
+  }
+
+  html.l1-v4-client .l1-dash-loot-none {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    color: #9e917a;
+  }
+
+  html.l1-v4-client .l1-dash-boss-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  html.l1-v4-client .l1-dash-boss {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 7px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    background: rgba(16, 14, 12, 0.88);
+    border: 1px solid rgba(132, 104, 62, 0.48);
+    color: #efe2c4;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  html.l1-v4-client .l1-dash-boss:hover {
+    border-color: #f0c978;
+    background: rgba(74, 52, 22, 0.52);
+  }
+
+  html.l1-v4-client .l1-dash-boss-nm {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client .l1-dash-boss.is-ready .l1-dash-boss-st {
+    color: #86efac;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-dash-boss.is-cd .l1-dash-boss-st {
+    color: #fbbf24;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client .l1-dash-boss-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  html.l1-v4-client .l1-dash-mini-act {
+    height: 24px;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px;
+    color: #f3e4bf;
+    background: linear-gradient(180deg, #4b3921 0%, #241a0d 100%);
+    border: 1px solid #a8864c;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-dash-mini-act:hover {
+    filter: brightness(1.15);
+  }
+
   html.l1-v4-client #l1-hotbar {
     pointer-events: auto;
-    height: 152px;
+    height: 100%;
     min-height: 0;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     grid-template-rows: repeat(2, 1fr);
-    gap: 2px;
+    gap: 3px;
     background: url("../rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2") center / 100% 100% no-repeat #0b0908;
-    padding: 5px 7px;
+    padding: 6px 8px;
     box-sizing: border-box;
     overflow: hidden;
     image-rendering: auto;
@@ -1230,6 +2051,12 @@
     background: rgba(66, 44, 16, 0.76) !important;
   }
 
+  html.l1-v4-client .l1-quick-btn.is-active-buff {
+    border-color: #f3cd77 !important;
+    box-shadow: inset 0 0 8px rgba(243, 205, 119, 0.36) !important;
+    background: rgba(74, 52, 18, 0.66) !important;
+  }
+
   html.l1-v4-client .l1-quick-btn.is-dim {
     opacity: 0.46;
   }
@@ -1237,21 +2064,35 @@
   html.l1-v4-client .l1-quick-key,
   html.l1-v4-client #l1-hotbar .rpg-slot-btn .rpg-slot-key {
     position: absolute;
-    top: 1px;
-    left: 2px;
+    top: 2px;
+    left: 3px;
     z-index: 3;
-    font-size: 9px !important;
-    line-height: 10px !important;
-    color: rgba(232, 214, 174, 0.68) !important;
+    font-size: 10px !important;
+    line-height: 11px !important;
+    color: rgba(236, 218, 178, 0.76) !important;
     text-shadow: 1px 1px 0 #000;
+    pointer-events: none;
+  }
+
+  html.l1-v4-client .l1-quick-qty {
+    position: absolute;
+    right: 3px;
+    bottom: 14px;
+    z-index: 4;
+    padding: 0 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 12px;
+    color: #fff6dc;
+    text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 0 0 3px #000;
     pointer-events: none;
   }
 
   html.l1-v4-client .l1-quick-ico-box {
     position: relative;
     z-index: 2;
-    width: 30px !important;
-    height: 30px !important;
+    width: 38px !important;
+    height: 38px !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1261,8 +2102,8 @@
   html.l1-v4-client #l1-hotbar .rpg-slot-icon-box {
     position: relative;
     z-index: 2;
-    width: 36px !important;
-    height: 36px !important;
+    width: 42px !important;
+    height: 42px !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1280,10 +2121,10 @@
   html.l1-v4-client .l1-quick-label {
     position: relative;
     z-index: 3;
-    margin-top: 1px;
-    font-size: 10px;
-    line-height: 11px;
-    max-height: 12px;
+    margin-top: 2px;
+    font-size: 10.5px;
+    line-height: 12px;
+    max-height: 13px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1321,16 +2162,16 @@
     text-shadow: 1px 1px 0 #000;
   }
 
-  /* 10 格暖羊皮金磚系統按鈕（l1_menu_icons_hd.png 5×2 雪碧圖精準對格，鎖定 38px 高度永不裁切） */
+  /* 10 格暖羊皮金磚系統按鈕（l1_menu_icons_hd.png 5×2 雪碧圖精準對格，鎖定 44px 高度永不裁切） */
   html.l1-v4-client #l1-sys-tools {
     pointer-events: auto;
-    height: 38px;
+    height: 44px;
     flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(10, 1fr);
     align-items: center;
     gap: 1px;
-    padding: 2px 3px;
+    padding: 3px 4px;
     background: #100d0a;
     border-top: 1px solid #6b522c;
     box-sizing: border-box;
@@ -1339,7 +2180,7 @@
   html.l1-v4-client #l1-sys-tools button.l1-sys-btn {
     position: relative;
     padding: 0;
-    height: 32px;
+    height: 36px;
     min-width: 0;
     border: 0;
     border-radius: 0;
@@ -1395,6 +2236,7 @@
   html.l1-v4-client #l1-sys-btn-journal   { background-position: 100% 0%; }
   html.l1-v4-client #l1-sys-btn-codex     { background-position: 0% 100%; }
   html.l1-v4-client #l1-sys-btn-assistant { background-position: 25% 100%; }
+  html.l1-v4-client #l1-sys-btn-equip,
   html.l1-v4-client #l1-sys-btn-bosshall  { background-position: 50% 100%; }
   html.l1-v4-client #l1-sys-btn-settings  { background-position: 75% 100%; }
   html.l1-v4-client #l1-sys-btn-system    { background-position: 100% 100%; }
@@ -1416,25 +2258,21 @@
     text-shadow: 0 1px 1px #000;
   }
 
-  /* 中寬度桌機（769px~1279px）置於 #l1-vitals-bar 之後確保等比縮放，絕不溢出蓋住 F1 快捷格 */
-  @media (max-width: 1279px) {
+  /* 較窄桌機（769px~1180px）等比緊縮左右欄寬與 5 段龍頭寬度，確保全寬零溢出 */
+  @media (max-width: 1180px) {
     html.l1-v4-client #l1-shared-dock {
-      width: 100vw;
-      grid-template-columns: 204px minmax(340px, 1fr) 256px;
+      grid-template-columns: 214px minmax(390px, 1fr) 268px;
     }
     html.l1-v4-client #l1-vitals-bar {
-      width: 100%;
-      max-width: 100%;
-      height: auto;
-      aspect-ratio: 768 / 88;
+      height: 72px;
+      margin-bottom: -9px;
     }
-  }
-
-  @media (min-width: 1360px) {
-    html.l1-v4-client #l1-shared-dock {
-      width: 1320px;
-      grid-template-columns: 244px 768px 308px;
+    html.l1-v4-client #l1-dragon-crest {
+      grid-template-columns: 106px 1fr 195px 1fr 106px;
     }
+    html.l1-v4-client .l1-tube-slot.hp-slot { left: 29px; right: calc(50% + 30px); }
+    html.l1-v4-client .l1-tube-slot.mp-slot { left: calc(50% + 30px); right: 29px; }
+    html.l1-v4-client #l1-dragon-center-btn { width: 70px; }
   }
 }
 

@@ -1970,6 +1970,8 @@ button.classic-skill-cell { cursor:pointer; }
 
     #map-view-panel { flex: 0 0 auto !important; min-height: 0; }
     #map-view-panel > .panel-header {
+        flex: 0 0 auto;
+        height: auto;
         display: grid;
         grid-template-columns: 1fr;
         gap: 7px;

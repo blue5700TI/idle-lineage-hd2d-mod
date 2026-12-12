@@ -2145,6 +2145,8 @@ function _townCastleCrownAlign(crown, bodyImg) {
     crown.style.left = box.x + 'px';
     crown.style.bottom = box.bottom + 'px';
 }
+// 這些 NPC 沒有獨立陰影圖層，直接沿用 CSS 陰影。
+const TOWN_CSS_SHADOWS = new Set('31 31b 51 727 864 875 902 1149 1307 2540 2725 6804'.split(' '));
 function renderTownNPCMap(townId) {
     let map = document.getElementById('town-npc-map');
     if (!map) return;
@@ -2249,7 +2251,8 @@ function renderTownNPCMap(townId) {
         el.innerHTML =
             '<div class="tn-label"><span class="tn-name">' + npc.n + '</span><span class="tn-title">' + npc.title + '</span></div>' +
             crownHtml +
-            '<img class="tn-shadow" src="assets/npc/' + cat.g + '/idle_s_0.png" alt="" onload="this.parentElement.classList.add(\'has-tn-shadow\')" onerror="this.remove()">' +   // 🌑 v3.3.5 真實影子 sprite(body gfx+1·共畫布疊本體對齊)；有影子→onload 標記父層隱藏後備橢圓；無影子(職業動畫/老 gfx/告示)→404 remove→改用 CSS 橢圓後備影子(v3.3.18)
+            (TOWN_CSS_SHADOWS.has(String(cat.g)) ? '' :
+                '<img class="tn-shadow" src="assets/npc/' + cat.g + '/idle_s_0.png" alt="" onload="this.parentElement.classList.add(\'has-tn-shadow\')" onerror="this.remove()">') +
             '<img class="tn-body"' + (cat.tint ? (' style="filter:' + cat.tint + '"') : '') + ' src="assets/npc/' + cat.g + '/idle_0.png" alt="">' +
             (cat.w ? '<img class="tn-weapon" src="assets/npc/' + cat.g + '/idle_w_0.png" alt="" onerror="this.remove()">' : '');   // 🔥 v3.3.18 火焰/武器疊層(screen 混合·宙斯之熔岩高崙的燃燒特效)
         if (npc._float === 'pride') el.onclick = () => openTownFloatWindow('傲慢之塔', '排名挑戰', renderPrideEntrance);

@@ -57,6 +57,7 @@
 
   /* ── 單一可拖曳古典視窗 ── */
   html.l1-v4-client .l1-win {
+    --win-stone: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3");
     position: absolute;
     display: flex;
     flex-direction: column;
@@ -89,7 +90,7 @@
     gap: 8px;
     height: 34px;
     padding: 0 8px 0 10px;
-    background: linear-gradient(180deg, #35302b 0%, #201d1b 60%, #151312 100%);
+    background: linear-gradient(#59442c99, #1b1611b8), var(--win-stone);
     border-bottom: 1px solid #6e593b;
     box-shadow: inset 0 1px 0 rgba(255, 244, 215, 0.16);
     cursor: grab;
@@ -250,6 +251,8 @@
   }
 
   html.l1-v4-client .l1-win-subtab {
+    border-image: url("../rpg/ui/l1_btn_9slice_hd.png") 16 fill / 5px stretch;
+    text-shadow: 1px 1px #090808;
     height: 24px;
     padding: 0 9px;
     font-family: var(--v4-font-pixel);
@@ -267,6 +270,7 @@
   }
 
   html.l1-v4-client .l1-win-subtab.is-on {
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
     color: #fff3d2;
     background: linear-gradient(180deg, #664c27 0%, #2f2211 100%);
     border-color: #dfc07d;
@@ -311,7 +315,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     padding: 8px;
-    background: rgba(18, 16, 17, 0.94);
+    background: linear-gradient(#191512ad, #0e0b09d9), var(--win-stone);
     box-sizing: border-box;
   }
 
@@ -642,6 +646,8 @@
   }
 
   html.l1-v4-client .l1-win-tool-btn {
+    border-image: url("../rpg/ui/l1_btn_9slice_hd.png") 16 fill / 5px stretch;
+    text-shadow: 1px 1px #090808;
     height: 25px;
     padding: 0 9px;
     font-family: var(--v4-font-pixel);
@@ -682,5 +688,497 @@
 
   html.l1-v4-client #item-modal:not(.hidden) {
     z-index: 44;
+  }
+
+  /* ── 所有浮動視窗三向縮放手把（右邊緣／底邊緣／右下角） ── */
+  html.l1-v4-client .l1-win.is-resizing {
+    user-select: none;
+  }
+
+  html.l1-v4-client .l1-win-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  html.l1-v4-client .l1-win-resize-e {
+    position: absolute;
+    top: 26px;
+    right: 0;
+    bottom: 16px;
+    width: 6px;
+    z-index: 7;
+    cursor: ew-resize;
+  }
+
+  html.l1-v4-client .l1-win-resize-s {
+    position: absolute;
+    left: 6px;
+    right: 16px;
+    bottom: 0;
+    height: 6px;
+    z-index: 7;
+    cursor: ns-resize;
+  }
+
+  html.l1-v4-client .l1-win-resize {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    z-index: 8;
+    cursor: nwse-resize;
+    background: linear-gradient(
+      135deg,
+      transparent 0 46%,
+      rgba(180, 148, 92, 0.65) 46% 56%,
+      transparent 56% 72%,
+      rgba(226, 192, 126, 0.85) 72% 82%,
+      transparent 82%
+    );
+    opacity: 0.72;
+  }
+
+  html.l1-v4-client .l1-win-resize:hover,
+  html.l1-v4-client .l1-win-resize-e:hover,
+  html.l1-v4-client .l1-win-resize-s:hover {
+    opacity: 1;
+  }
+
+  /* ── 左側常駐原廠《天堂》組隊整合視窗 (#l1-win-community) ── */
+  html.l1-v4-client #l1-win-community {
+    min-width: 236px !important;
+    min-height: 180px !important;
+    background: rgba(11, 10, 9, 0.65) !important;
+    border: 1px solid #9e8a69 !important;
+    border-image: none !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(50, 39, 25, 0.92), 0 6px 20px rgba(0, 0, 0, 0.82) !important;
+  }
+
+  html.l1-v4-client #l1-win-community:hover,
+  html.l1-v4-client #l1-win-community.is-focused {
+    border-color: #d8be86 !important;
+  }
+
+  html.l1-v4-client.l1-mode-rpg #l1-win-community {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-win-community.is-shaded {
+    min-height: 26px !important;
+    height: 26px !important;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-subtabs,
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-body,
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-resize-e,
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-resize-s,
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-resize {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-head {
+    height: 25px;
+    padding: 0 6px;
+    box-shadow: inset 0 1px #c3ab7d66, inset 0 -1px #090808;
+    border-bottom: 1px solid #6e5c42;
+  }
+
+  html.l1-v4-client #l1-win-community.is-shaded .l1-win-head {
+    border-bottom: 0;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-title {
+    font-size: 12px;
+  }
+
+  html.l1-v4-client .l1-comm-count {
+    display: inline-flex;
+    align-items: center;
+    height: 15px;
+    padding: 0 5px;
+    background: rgba(78, 59, 31, 0.72);
+    border: 1px solid #967746;
+    font-family: var(--v4-font-pixel);
+    font-size: 10px;
+    line-height: 13px;
+    color: #f1deaf;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-btn {
+    width: 18px;
+    height: 17px;
+    font-size: 11px;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-subtabs {
+    display: flex;
+    gap: 2px;
+    padding: 3px 4px;
+    background: rgba(18, 15, 12, 0.88);
+    border-bottom: 1px solid #594933;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-subtab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 20px;
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-subtab.is-on {
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-body {
+    padding: 4px;
+    background: rgba(18, 16, 17, 0.42);
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-body > #squad-panel:not(.hidden) {
+    display: flex !important;
+  }
+
+  html.l1-v4-client #l1-win-community .l1-win-body > #squad-panel.hidden,
+  html.l1-v4-client #l1-win-community #squad-panel.hidden {
+    display: none !important;
+  }
+
+  /* 徹底消除重複「隊伍與夥伴」內標題與重複 [隊伍][技能設定] 按鈕列 */
+  html.l1-v4-client #l1-win-community #squad-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    font-family: var(--v4-font-pixel);
+    color: #efe2c4;
+  }
+
+  html.l1-v4-client #l1-win-community #squad-panel > .panel-header {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-win-community #squad-body {
+    padding: 2px !important;
+    gap: 4px !important;
+  }
+
+  html.l1-v4-client #l1-win-community #squad-body > div:first-child {
+    display: none !important;
+  }
+
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="bg-slate-"],
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="bg-indigo-"],
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="bg-cyan-"] {
+    background: rgba(18, 15, 12, 0.9) !important;
+    border-color: #6b583d !important;
+    border-radius: 0 !important;
+  }
+
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="border-slate-"],
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="border-purple-"],
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="border-indigo-"] {
+    border-color: #6b583d !important;
+    border-radius: 0 !important;
+  }
+
+  html.l1-v4-client :is(#l1-win-community, #l1-win-journal :is(#tab-clan, #tab-pvp)) [class*="text-slate-"] {
+    color: #cbbda0 !important;
+  }
+
+  html.l1-v4-client #l1-win-journal #tab-clan,
+  html.l1-v4-client #l1-win-journal #tab-pvp {
+    font-family: var(--v4-font-pixel);
+    color: #efe2c4;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-btn-team,
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill {
+    border: 1px solid #6f5d42 !important;
+    border-radius: 0 !important;
+    background: rgba(24, 19, 14, 0.92) !important;
+    color: #cbbda0 !important;
+    font-family: var(--v4-font-pixel);
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-btn-team.is-active,
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill.is-active,
+  html.l1-v4-client #squad-panel #squad-tab-btn-team[style*="180, 83, 9"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill[style*="180, 83, 9"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-team[style*="#b45309"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill[style*="#b45309"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-team[class*="bg-amber-"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill[class*="bg-amber-"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-team[class*="bg-emerald-"],
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill[class*="bg-emerald-"] {
+    border-color: #e2be73 !important;
+    background: linear-gradient(180deg, #5d4420 0%, #2d1f0d 100%) !important;
+    color: #fff3d2 !important;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-team,
+  html.l1-v4-client #squad-panel #squad-tab-skill {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-team.hidden,
+  html.l1-v4-client #squad-panel #squad-tab-skill.hidden {
+    display: none !important;
+  }
+
+  html.l1-v4-client #l1-win-community #squad-panel #squad-tab-team > div,
+  html.l1-v4-client #l1-win-community #squad-panel #squad-tab-skill > div {
+    background: linear-gradient(#342a1e85, #100e0bcb), var(--win-stone) !important;
+    box-shadow: inset 0 1px #c5ac7740, inset 0 0 7px #000a;
+    border: 1px solid #66543a !important;
+    border-radius: 0 !important;
+    padding: 6px 7px !important;
+  }
+
+  /* 徹底修復組隊血魔條字體溢出與重疊：垂直堆疊 + 15px 高度 + 天堂原廠貼圖 + 置中等寬數字 */
+  html.l1-v4-client #squad-panel .compact-dual-vitals {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+    width: 100% !important;
+    margin-top: 4px !important;
+  }
+
+  html.l1-v4-client #squad-panel .compact-team-bar {
+    position: relative !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 15px !important;
+    min-height: 15px !important;
+    background: rgba(8, 7, 6, 0.94) !important;
+    border: 1px solid #6b583d !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill {
+    position: absolute !important;
+    inset: 0 auto 0 0 !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+    transition: width 0.14s linear;
+  }
+
+  html.l1-v4-client #squad-panel .compact-team-bar[title^="HP"] .bar-fill,
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill.bg-red-600,
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="dc2626"],
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="ef4444"] {
+    background-image: url("../rpg/ui/l1_hp_bar_hd.png?v=l1hd1") !important;
+    background-color: #a61e1a !important;
+  }
+
+  html.l1-v4-client #squad-panel .compact-team-bar[title^="MP"] .bar-fill,
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill.bg-blue-600,
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill.bg-sky-500,
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="2563eb"],
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="3b82f6"] {
+    background-image: url("../rpg/ui/l1_mp_bar_hd.png?v=l1hd1") !important;
+    background-color: #1f4d99 !important;
+  }
+
+  html.l1-v4-client #squad-panel .compact-team-bar .bar-text {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 2 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 4px 1px !important;
+    font-family: var(--v4-font-pixel) !important;
+    font-size: 10px !important;
+    line-height: 12px !important;
+    font-variant-numeric: tabular-nums !important;
+    color: #fff6e4 !important;
+    text-shadow: 1px 1px 0 #000, -1px 0 0 #000 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+  }
+
+  html.l1-v4-client #squad-panel select,
+  html.l1-v4-client #squad-panel input[type="number"] {
+    background: #14110e !important;
+    border: 1px solid #8a724d !important;
+    border-radius: 0 !important;
+    color: #f5ebd4 !important;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px !important;
+  }
+
+  html.l1-v4-client #squad-panel button:not(#squad-tab-btn-team):not(#squad-tab-btn-skill) {
+    background: linear-gradient(180deg, #5d4420 0%, #2d1f0d 100%) !important;
+    border: 1px solid #c9a157 !important;
+    border-radius: 0 !important;
+    color: #fff3d2 !important;
+    font-family: var(--v4-font-pixel) !important;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="15,23,42"],
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="15, 23, 42"] {
+    background: rgba(18, 15, 12, 0.85) !important;
+    border-color: #5b4c37 !important;
+    border-radius: 0 !important;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="15,23,42"] span,
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="15, 23, 42"] span {
+    color: #b7a98f !important;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="8,145,178"],
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="8, 145, 178"] {
+    background: rgba(92, 66, 28, 0.55) !important;
+    border-color: #d4b06b !important;
+    border-radius: 0 !important;
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="8,145,178"] span,
+  html.l1-v4-client #squad-panel #squad-tab-skill label[style*="8, 145, 178"] span {
+    color: #fff0c4 !important;
+  }
+
+  html.l1-v4-client .l1-squad-empty-hint {
+    padding: 9px 6px;
+    background: linear-gradient(#201b16a6, #0e0c0ad9), url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3");
+    border: 1px solid #5d4d36;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+
+  html.l1-v4-client .l1-squad-empty-hint.hidden {
+    display: none !important;
+  }
+
+  html.l1-v4-client .l1-squad-empty-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f4dfb0;
+  }
+
+  html.l1-v4-client .l1-squad-empty-desc {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #bfb299;
+  }
+
+  html.l1-v4-client .l1-squad-empty-actions {
+    display: flex;
+    justify-content: center;
+  }
+
+  html.l1-v4-client .l1-squad-empty-actions .l1-win-tool-btn {
+    padding: 0 18px;
+  }
+
+  html.l1-v4-client #squad-panel .ally-exp-bar {
+    height: 14px;
+    border: 1px solid #816b49;
+    background: #100e0c;
+  }
+
+  html.l1-v4-client #squad-panel .ally-exp-bar .bar-text {
+    font: bold 11px/12px Georgia, serif;
+    color: #ffeaba;
+    text-shadow: 1px 1px #000, -1px -1px #000;
+  }
+
+  html.l1-v4-client .l1-win .classic-list-toolbar {
+    background: linear-gradient(#26211bd9, #12100ed9), var(--win-stone) !important;
+    border: 1px solid #695638 !important;
+    border-radius: 0;
+    color: #efdeb9;
+  }
+
+  /* 套裝光澤只沿下緣移動，保留品級文字的對比。 */
+  html.l1-v4-client .l1-win .classic-inventory-viewport > .list-item.set-slot-lit::after {
+    top: auto;
+    height: 2px;
+  }
+
+  html.l1-v4-client .l1-squad-empty-actions .l1-win-tool-btn:hover {
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
+  }
+
+  /* ── 組隊整合窗內「戰術」分頁 ── */
+  html.l1-v4-client .l1-win-tactic-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 2px;
+    font-family: var(--v4-font-pixel);
+  }
+
+  html.l1-v4-client .l1-win-tactic-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  html.l1-v4-client .l1-win-tactic-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 10px;
+    text-align: left;
+    font-family: var(--v4-font-pixel);
+    background: rgba(16, 13, 11, 0.88);
+    border: 1px solid #66553c;
+    border-radius: 0;
+    color: #e4d6ba;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-win-tactic-btn:hover {
+    border-color: #b79556;
+    color: #fff3d6;
+  }
+
+  html.l1-v4-client .l1-win-tactic-btn.is-on {
+    border-color: #e2be73;
+    background: rgba(74, 52, 22, 0.72);
+    color: #fff4d2;
+  }
+
+  html.l1-v4-client .l1-win-tactic-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f5dfab;
+  }
+
+  html.l1-v4-client .l1-win-tactic-desc {
+    font-size: 11px;
+    line-height: 1.38;
+    color: #bfb299;
+  }
+
+  html.l1-v4-client .l1-win-tactic-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid #493d2d;
   }
 }

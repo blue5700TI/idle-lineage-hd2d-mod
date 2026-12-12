@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,6 +24,29 @@ function loadSaveSignerFromCore() {
   vm.runInContext(snippet, ctx);
   return ctx;
 }
+
+test('M2.6 本機七格 SIG1 真實存檔通過匯入檢查與完整欄位往復', t => {
+  const files = Array.from({ length: 7 }, (_, i) =>
+    join(ROOT, '.testdata', `fable5_save_${i + 1}_slot${i + 1}.json`));
+  if (!files.some(f => existsSync(f))) return t.skip('未安裝本機私有存檔');
+  const ctx = loadSaveSignerFromCore();
+  const core = readFileSync(join(ROOT, 'js', '13-shop-save.js'), 'utf8');
+  const config = readFileSync(join(ROOT, 'js', '01-drops-config.js'), 'utf8');
+  ctx.SAVE_VERSION = Number(config.match(/const SAVE_VERSION\s*=\s*(\d+)/)[1]);
+  const start = core.indexOf('function _validatePortableSave(');
+  assert.ok(start >= 0);
+  vm.runInContext(core.slice(start, core.indexOf('\n}', start) + 2), ctx);
+  for (const file of files) {
+    const raw = readFileSync(file, 'utf8');
+    const decoded = ctx._saveUnwrap(raw);
+    assert.ok(decoded.signed && decoded.ok);
+    const data = JSON.parse(decoded.payload);
+    ctx._validatePortableSave(data);
+    assert.ok(Array.isArray(data.wh.items) && Array.isArray(data.pets));
+    const restored = ctx._saveUnwrap(ctx._saveWrapPortable(JSON.stringify(data)));
+    assert.ok(restored.ok && restored.payload === decoded.payload, '驗證及重簽後內容不可改變');
+  }
+});
 
 function buildCanonicalV3SaveFixture() {
   return {

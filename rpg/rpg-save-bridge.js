@@ -262,6 +262,54 @@
             return { ok: true, spent: cost, goldLeft: lp.gold, reason: reason || 'boss_hall_ticket' };
         }
 
+        /**
+         * 2D 正式互通喝藥水：安全扣除正式角色背包中對應藥水，不自行篡改數值
+         */
+        function consumePotion(potId, allowAutoBuy) {
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            var lp = gate.player;
+            var targetId = potId || 'potion_heal';
+            if (!Array.isArray(lp.inv)) lp.inv = [];
+            var found = null;
+            for (var i = 0; i < lp.inv.length; i++) {
+                if (lp.inv[i] && lp.inv[i].id === targetId && (lp.inv[i].cnt || lp.inv[i].qty || 0) > 0) {
+                    found = lp.inv[i];
+                    break;
+                }
+            }
+            if (!found && allowAutoBuy && typeof root.DB !== 'undefined' && root.DB && root.DB.items && root.DB.items[targetId]) {
+                var unitPrice = typeof root.shopPrice === 'function' ? root.shopPrice(root.DB.items[targetId].p || 0) : (root.DB.items[targetId].p || 0);
+                var buyN = 10;
+                if (unitPrice > 0 && (Number(lp.gold) || 0) >= unitPrice * buyN) {
+                    lp.gold -= unitPrice * buyN;
+                    callGainItem(targetId, buyN, true);
+                    for (var j = 0; j < lp.inv.length; j++) {
+                        if (lp.inv[j] && lp.inv[j].id === targetId && (lp.inv[j].cnt || lp.inv[j].qty || 0) > 0) {
+                            found = lp.inv[j];
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!found) return { ok: false, reason: 'no_potion' };
+            if (found.cnt != null) {
+                found.cnt -= 1;
+                if (found.cnt <= 0) lp.inv = lp.inv.filter(function (x) { return x !== found; });
+            } else if (found.qty != null) {
+                found.qty -= 1;
+                if (found.qty <= 0) lp.inv = lp.inv.filter(function (x) { return x !== found; });
+            }
+            bridgeState.dirty = true;
+            var left = 0;
+            for (var k = 0; k < lp.inv.length; k++) {
+                if (lp.inv[k] && lp.inv[k].id === targetId) {
+                    left += Math.max(0, Math.floor(Number(lp.inv[k].cnt != null ? lp.inv[k].cnt : lp.inv[k].qty) || 0));
+                }
+            }
+            return { ok: true, potId: targetId, remaining: left };
+        }
+
         function getStats() {
             return {
                 liveSyncEnabled: bridgeState.liveSyncEnabled,
@@ -280,6 +328,7 @@
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
             deductGoldForTicket: deductGoldForTicket,
+            consumePotion: consumePotion,
             syncVitalsFromRpg: syncVitalsFromRpg,
             flushToDisk: flushToDisk,
             syncBeforeExit: syncBeforeExit,

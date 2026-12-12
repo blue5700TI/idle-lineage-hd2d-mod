@@ -1462,7 +1462,11 @@ function _updateUIImpl() {
     }
 
     // 處理背景圖片：全部職業／性別頭像統一使用 assets/character 對應的 PNG。
+    // 舊存檔可能只有職業名，素材目錄僅有具體角色頭像。
     let bgImageName = player.avatar || clsDisplayName;
+    if (bgImageName === clsDisplayName) {
+        bgImageName = clsDisplayName === '王族' ? '王子' : '男' + clsDisplayName;
+    }
     document.getElementById('status-panel').style.backgroundImage = `url('assets/character/${bgImageName}.png')`;
     document.getElementById('status-panel').classList.add('bg-top'); // 確保圖片從頂部對齊
 

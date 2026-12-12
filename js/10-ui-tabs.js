@@ -2619,7 +2619,15 @@ function renderSquadPanel() {
     let _summonSk = (typeof summonV2ActiveSk === 'function') ? summonV2ActiveSk() : '';
     let _summonVisible = _summons.length > 0 || !!(player && player._summonV2On && _summonSk && typeof summonV2Knows === 'function' && summonV2Knows(_summonSk));
     let _guards = (typeof guardV2List === 'function' && player && player.cls) ? guardV2List() : [];   // 🏰 城堡護衛（可招募的協同角色）
-    if (!allies.length && !_pets.length && !_summonVisible && !_guards.length) { panel.style.display = 'none'; _squadSigTeam = ''; _squadSigSkill = ''; return; }
+    if (!allies.length && !_pets.length && !_summonVisible && !_guards.length) {
+        // 常駐組隊窗仍會顯示，最後一名離隊時移除上次繪製的隊員。
+        if (_squadSigTeam) document.getElementById('squad-tab-team').textContent = '';
+        if (_squadSigSkill) document.getElementById('squad-tab-skill').textContent = '';
+        panel.style.display = 'none';
+        _squadSigTeam = '';
+        _squadSigSkill = '';
+        return;
+    }
     panel.style.display = '';
     let _sigAllies = allies.map(a => a._slot + ':' + (a._allyName || '') + ':' + (a._downed ? 'D' : '') + ':' + (a.lv || 1)).join('|');
     let sigTeam = _sigAllies

@@ -112,7 +112,7 @@ test('v4.0 M1: 共用底部雙龍 HUD 雙重 Math.floor 整數紅線與 10 格�
   // 10 格暖羊皮系統鈕數量嚴格鎖定 10 格，與 5×2 雪碧圖圖案語意 1:1 對齊
   assert.equal(Dock.SYS_BUTTONS.length, 10);
   const sysIds = Dock.SYS_BUTTONS.map((b) => b.id);
-  assert.deepEqual(sysIds, ['stats', 'bag', 'skill', 'community', 'journal', 'codex', 'assistant', 'bosshall', 'settings', 'system']);
+  assert.deepEqual(sysIds, ['stats', 'bag', 'skill', 'community', 'journal', 'codex', 'assistant', 'equip', 'settings', 'system']);
   assert.equal(Dock.QUICK_PAGES[1].length, 8);
   assert.equal(Dock.QUICK_PAGES[2].length, 8);
   assert.equal(Dock.QUICK_PAGES[3].length, 8);

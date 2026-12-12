@@ -166,7 +166,15 @@
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
     else run();
-    window.addEventListener('resize', function () { syncMobileClass(); fitLoadStage(); });
+    window.addEventListener('resize', function () {
+        var wasMobile = document.body && document.body.classList.contains('m-mobile');
+        syncMobileClass();
+        fitLoadStage();
+        if (wasMobile === detectMobile()) return;
+        // 回桌機前先歸還日誌；進手機則等桌機殼歸還各面板後再搬移。
+        if (wasMobile) navTick();
+        else requestAnimationFrame(navTick);
+    });
     window.addEventListener('pageshow', syncMobileClass);
     try {
         if (typeof matchMedia === 'function') {
