@@ -339,8 +339,12 @@ test('v4.0 HUD Refactor: 右側預設經典 32px 單排狀態列切換尺寸與�
   // 4. 樣式與消除重複結構契約
   assert.ok(shellCss.includes('#l1-buff-bar-win') && shellCss.includes('--l1-buff-size: 32px;'), '右側狀態列預設應為經典 32px 原圖尺寸');
   assert.equal(shellCss.includes('max-width: 338px;'), false, '經典模式狀態列不可寫死 338px 迫使提早換行');
-  assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'), '須保留原廠由右至左橫排換列');
-  assert.ok(shellCss.includes('.l1-buff-cd') && shellCss.includes('.l1-buff-ctx-size-btn'), '須提供清晰倒數角標與右鍵尺寸切換鈕');
+  assert.ok(shellCss.includes('flex-flow: column wrap-reverse;'), '經典縱向狀態列應由右上往下延伸並向左換欄');
+  assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'), '切換為橫向排列時須支援由右至左換列');
+  assert.ok(dockJs.includes('vertical: true') && dockJs.includes('orientExplicit'), '增益狀態列預設應為縱向並保留明確切換旗標');
+  assert.ok(shellCss.includes('#l1-stage-ambient[data-ambient-mode="town"]') && shellCss.includes('l1_slate_tile_hd.png'), '城鎮舞台留白底紋須使用原廠深色板岩紋理');
+  assert.ok(winCss.includes('right: 52px;'), '縮小視窗收納列須避開右上縱向增益列');
+  assert.ok(shellCss.includes('.l1-buff-cd') && shellCss.includes('.l1-buff-ctx-size-btn'), '須提供切換尺寸與倒數角標樣式（經典原寸隱藏文字）');
   assert.equal(shellCss.includes('#l1-buff-bar-head'), false, '不應保留突出狀態列握把方塊');
   assert.equal(shellCss.includes('#l1-stage-party-hud'), false, '不應保留舊的重複固定組隊窗');
   assert.equal(dockJs.includes('attachPartyHudToStage'), false, 'l1-dock 不應再掛載重複左浮組隊窗');
@@ -353,32 +357,32 @@ test('v4.0 HUD Refactor: 右側預設經典 32px 單排狀態列切換尺寸與�
   assert.ok(winMgrJs.includes('l1-squad-empty-hint') && winMgrJs.includes('renderTacticBody') && winMgrJs.includes('resetHudPositions'));
 });
 
-test('v4.0 Town Cover: 依 NPC 站位動態滿版裁切且所有 NPC 留在可視區', () => {
+test('v4.0 Town Cover: 原畫不超限放大且動態避讓浮動視窗，所有 NPC 留在可視區', () => {
   assert.equal(typeof Dock.computeTownCoverLayout, 'function');
+  assert.equal(typeof Dock.chooseTownLayoutAvoiding, 'function');
 
-  // 1. 1920×838（1080p 全螢幕舞台）說話之島：完全滿版無殘邊
+  // 1. 1920×838（1080p 全螢幕舞台）說話之島：鎖定原生 1600px 不超限放大，維持 16:9 清晰居中
   const talkingBounds = { xMin: 16, xMax: 90, yTop: 33, yBot: 91.5 };
   const fhd = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 838, bounds: talkingBounds });
-  assert.equal(fhd.bandX, false);
+  assert.equal(fhd.bandX, true);
   assert.equal(fhd.bandY, false);
-  assert.equal(fhd.mapW, 1920);
+  assert.equal(fhd.mapW, 1600);
+  assert.equal(fhd.mapH, 900);
   assert.ok(Math.abs(fhd.mapW / fhd.mapH - 16 / 9) < 0.01);
 
-  // 2. 1920×735（極寬瀏覽器視窗）說話之島：僅左右有窄柔邊（單側 50~90px），上下不裁 NPC
+  // 2. 1920×735（常見桌機視窗）說話之島與古魯丁：皆上限鎖在 1600×900 不糊化
   const ultraTalking = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 735, bounds: talkingBounds });
   assert.equal(ultraTalking.bandX, true);
   assert.equal(ultraTalking.bandY, false);
-  const sideBand = (1920 - ultraTalking.mapW) / 2;
-  assert.ok(sideBand >= 50 && sideBand <= 90, `極寬說話之島單側柔邊應在 50-90px（實際 ${sideBand}px）`);
+  assert.ok(ultraTalking.mapW <= 1600);
 
-  // 3. 1920×735 古魯丁（NPC 集中於 Y 42~82.5）：可直接完全滿版無柔邊
   const gludinBounds = { xMin: 27, xMax: 72, yTop: 42, yBot: 82.5 };
   const ultraGludin = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 735, bounds: gludinBounds });
-  assert.equal(ultraGludin.bandX, false);
+  assert.equal(ultraGludin.bandX, true);
   assert.equal(ultraGludin.bandY, false);
-  assert.equal(ultraGludin.mapW, 1920);
+  assert.equal(ultraGludin.mapW, 1600);
 
-  // 4. 1150×808 說話之島：左右極值 NPC 與上下極值 NPC 皆留在可視區內，且保持 16:9 不變形
+  // 3. 1150×808 說話之島：左右極值 NPC 與上下極值 NPC 皆留在可視區內，且保持 16:9 不變形
   const sqTalking = Dock.computeTownCoverLayout({ stageW: 1150, stageH: 808, bounds: talkingBounds });
   assert.equal(sqTalking.bandX, false);
   assert.equal(sqTalking.bandY, false);
@@ -387,4 +391,36 @@ test('v4.0 Town Cover: 依 NPC 站位動態滿版裁切且所有 NPC 留在可�
   assert.ok(sqTalking.x + (talkingBounds.xMax / 100) * sqTalking.mapW + 44 <= 1150 + 1, '最右 NPC 不得被右緣裁切');
   assert.ok(sqTalking.y + (talkingBounds.yTop / 100) * sqTalking.mapH - 80 >= Math.min(0, sqTalking.y), '最上 NPC 名牌不得超過安全區');
   assert.ok(sqTalking.y + (talkingBounds.yBot / 100) * sqTalking.mapH <= 808, '最下 NPC 腳底不得落出視窗');
+});
+
+test('v4.0 Town Avoid: chooseTownLayoutAvoiding 實測說話之島真實 NPC 點位避讓左側隊伍窗與右上增益列', () => {
+  const talkingBounds = { xMin: 16, xMax: 90, yTop: 33, yBot: 91.5 };
+  const themeSrc = readFileSync(join(ROOT, 'mod', 'mod-theme-lineage.js'), 'utf8');
+  const talkingBlock = themeSrc.match(/town_talking:\s*\{([\s\S]*?)\n\s*\}/);
+  assert.ok(talkingBlock, '須能從 mod-theme-lineage.js 解析 town_talking NPC 座標');
+  const talkingPoints = [];
+  const ptRe = /:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]/g;
+  let pm;
+  while ((pm = ptRe.exec(talkingBlock[1])) !== null) {
+    talkingPoints.push({ lx: parseFloat(pm[1]), ty: parseFloat(pm[2]) });
+  }
+  assert.ok(talkingPoints.length >= 10);
+
+  for (const [sw, sh] of [[1920, 735], [1150, 808]]) {
+    const obstacles = [
+      { left: 6, top: 42, right: 306, bottom: 484 },
+      { left: sw - 82, top: 4, right: sw - 4, bottom: 320 },
+      { left: sw / 2 - 220, top: 0, right: sw / 2 + 220, bottom: 48 },
+    ];
+    const avoided = Dock.chooseTownLayoutAvoiding({
+      stageW: sw,
+      stageH: sh,
+      nativeW: 1600,
+      bounds: talkingBounds,
+      points: talkingPoints,
+      obstacles,
+    });
+    assert.equal(avoided.violations, 0, `${sw}×${sh} 說話之島避讓後不應有 NPC 遮擋或裁切（violations=${avoided.violations}）`);
+    assert.ok(avoided.mapW <= 1600, `${sw}×${sh} 寬度不得超過 1600px`);
+  }
 });

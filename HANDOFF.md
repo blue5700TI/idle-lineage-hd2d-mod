@@ -7,10 +7,15 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1612`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
-- 單元測試與簽章基準：**26 支檔案、189 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5f9082a9f33b`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋城鎮避讓與原廠縱向增益列精修）已完成並本機提交**，版本 `1213-1722`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
+- 單元測試與簽章基準：**26 支檔案、190 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5c1cf0be9317`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 城鎮原畫鎖定 1600×900、視窗動態避讓 × 原廠縱向無字 32px 增益列（1213-1722 · Gemini）**：
+  - **城鎮原畫不超限放大＋板岩留白＋視窗動態避讓（`ui/l1-dock.js`、`styles/client-shell.css`）**：`computeTownCoverLayout` 增設 `nativeW=1600` 上限與 `offsetX`/`offsetY` 支援，大螢幕鎖定原生 `1600×900` 清晰居中不再模糊放大；#l1-stage-ambient[data-ambient-mode="town"] 改鋪與底部底座一致之 `l1_slate_tile_hd.png?v=l1hd3` 深色板岩紋理並移除四邊模糊遮罩，留白方向補上古銅細框收邊；新增 `collectTownNpcPoints`（實測各 `.town-npc` 與 `.tn-label` 寬高）、`collectStageObstacleRects` 與 `chooseTownLayoutAvoiding`，依 `#l1-win-community`、`#l1-buff-bar-win` 與 `#map-view-panel > .panel-header` 動態平移／微縮（下限 `0.82*fitW`），並於 `syncBuffBarVisibility` 與拖曳結束觸發重算。
+  - **原廠 32×32 縱向無字增益列（`ui/l1-dock.js`、`styles/client-shell.css`、`styles/windows.css`）**：#l1-buff-bar-win 移至 `top: 10px; right: 10px;`（縮小視窗收納列 `#l1-win-tray` 避讓至 `right: 52px;`）；預設改為 `vertical: true`（`orientExplicit: false` 兼容舊存檔）搭配 `flex-flow: column wrap-reverse; gap: 2px;`，右鍵切換「切換為橫向排列／切換為縱向排列」；`classic` 尺寸全面清空 `syncBuffCountdownBadges()` 秒數角標文字並移除圖示陰影，僅保留滑鼠懸停原生提示查看剩餘秒數。
+  - **驗證**：更新 `tests/unit/v400-hud-and-parity.test.mjs` 並獨立新增 `v4.0 Town Avoid` 測試，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、190/190、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5c1cf0be9317`）；無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`，`mapW <= 1600px`）及全 23 城於 `1920×977` 與 `1150×1050` 自動掃描（皆 `over1600=false`、`0` 筆裁切、`0` 筆與 `#l1-win-community`／`#l1-buff-bar-win` 重疊）、縱向 1 欄 16 顆 `32×32` 圖示 `cdTexts=[]`（`0 pageerror`、`0 HTTP>=400`），並逐張目視檢視截圖確認分離乾淨。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 城鎮動態裁切滿版 × 右上常駐單排精簡 32px 原圖增益列（1213-1612 · Claude）**：
   - **依 NPC 站位動態放大裁切（`ui/l1-dock.js`、`styles/client-shell.css`）**：新增純函式 `computeTownCoverLayout` 與 `collectTownNpcBounds`／`syncTownCoverLayout`，在維持 `16:9` 原比例且將每座城鎮可見 NPC＋名牌安全納入可視框內的前提下最大化放大裁切並將 `--town-map-{w,h,x,y}` 寫入 `#town-view`（防迴圈），僅於殘邊方向施加柔化遮罩（全滿版無遮罩）。`1920×1080`／`1150×1050`／`1075×900` 說話之島達 100% 滿版（`bandX=0, bandY=0`），`1920×977` 最大化瀏覽器下 19/23 座城鎮 100% 滿版、說話之島僅餘單側 `71px` 窄柔邊。
@@ -90,22 +95,6 @@
   - 新增 `ui/l1-window-manager.js`（UMD）：桌機（`>= 769px`）啟用 `html.l1-v4-client` 全螢幕客戶端模式，打破舊三欄改為滿版 16:9 城鎮／野外舞台＋頂部單排浮動古銅地圖條；提供 9 大可拖曳多視窗（狀態／裝備／背包／技能／隊伍／血盟社交統計／收藏圖鑑大典／私人工作台／設定系統）支援多窗並排（如狀態＋裝備、背包＋倉庫）、拖曳四邊夾限、點擊置頂、位置記憶（`l1_v4_win_pos_v1`）、縮小至右上收納列與 `Esc` 逐層關閉；縮至手機直式（`<= 768px`）無損歸位原 DOM。
   - 新增 `ui/l1-dock.js`（UMD）：全站共用底部原廠雙龍 HUD（左圓徽狀態座＋中雙龍血魔與三合一古典聊天室長矛捲軸＋右 F1–F3 快捷盤與 10 格暖羊皮系統鈕），直接讀取詞彙全域 `player`/`mapState` 雙重 `Math.floor` 整數同步、即時切換 `Safety zone`/`Combat zone` 與魔龍頭戰意紅光，並雙向同步音效／音樂靜音開關。
   - 新增 `tests/unit/v400-client-shell.test.mjs`，完成雙簽章、`verify-all.mjs` 7/7 關（`156/156`）與真實角色 `1280×800`／`1024×800`／`1280×1080`／`390×844` 四斷點實機瀏覽器驗收（`0 console.error`、新資源 `0` 筆 404）。
-
-- **`075b4b18e`（`v4-unified` 本地已提交 · Gemini）v4.0 M0 正式分家解鎖與 SIG1 存檔相容守門**：
-  - 脫鉤上游鏡像同步枷鎖：更新 `.claude/hooks/core-file-guard.mjs`（僅守護 `assets/`、`public/` 邊界）、`GEMINI.md`、`CLAUDE.md`、`stamp-code-versions.mjs`、`stamp-sw-version.mjs`、`prepush-guard.mjs` 與 `verify-all.mjs` 全面納管 `styles/`、`data/`、`core/`、`ui/`、`audio/`，並新增 `tests/unit/v400-save-compat.test.mjs` 守門 `SIG1` 正式存檔往復相容。
-
-- **`abc40340c`（已推送、`v3.0-stable` · Gemini）沉澱 v3.0 規則與技能更新並同步 HANDOFF 推送狀態**：
-  - `GEMINI.md`：新增第 3.5 條「批次場景與 NPC／收購站位之空間語意與全表 100% 目視體檢紅線」，並將 `verify-all.mjs` 單元測試基準更新為 20 支 `151/151`。
-  - `.agents/skills/lineage-classic-ui/SKILL.md`：補齊 4.1 城鎮 NPC 地標對位與 2D 防飛離名牌規範，以及第 5 節（5.1 安全區全表體檢、5.2 透明點擊牆根治、5.3 野外底圖站立帶與工作台全宿主去藍灰、5.4 雙模式混合音景防疊音）。
-  - `.agents/skills/mod-real-e2e-verify/SKILL.md`：補齊雙模式音景與野外／工作台覆寫驗收步驟，並區分上游既有缺檔容錯與本次新增資源 404。
-
-- **`db6fea583`（已推送 · Gemini）v3.0 古典介面收官 × 野外戰場升級 × 雙模式完整音景（M1–M4）**：
-  - **M1 雙模式音景**：新建 `mod/mod-audio-fx.js`（成對掛入 `index.html` 與 `scripts/afk-plugin-block.html`，註冊 `AFK_TOGGLES.mod_audio_fx`），混合複用原版 `assets/sfx/`（502 支）＋`assets/bgm/`（40 首）＋17 種 Web Audio 古典合成音色，非侵入式掛鉤強化成敗／爆裝／買賣／喝藥／稀有掉寶，左欄標題列植入 `#mod-audio-quickbar` 音效／音樂快捷雙鈕；`rpg/rpg-scene.js` 新增右下獨立 `#rpg-btn-bgm`、5 王專屬原廠 BGM（`BOSS_HALL_BGM_MAP`＋600ms 淡入淡出＋進出與放置端互斥）及 11 項 BOSS／小隊關鍵音效。
-  - **M2 野外戰場升級**：`mod/mod-theme-lineage.js` 統一全 139 張野外 `#battle-view` 古銅畫框、暖暗角、黑鐵暗棗紅 `.mob-hp-bar`、方角 `.mob-badge-row`、`#status-icon-bar` 與手機 `#m-battle-buffs`，並新增 6 張 `1600×900` 高頻練功區 HD-2D 大底圖（`rpg/arenas/field_{talking_outskirts,gludin_dungeon1,giran_dungeon1,dragon_valley,fire_dragon,pride_lower}_hd.jpg?v=l1field1`）及可逆 `syncBattleViewBackdrop`/`restoreBattleViewBackdrop`。
-  - **M3 工作台與彈窗全面去藍灰**：補齊 `#mod-inline-pane`、`#mod-squad-cmd-host`、`#mod-workbench-modal`、`#mod-vault-modal`、`#mod-console-modal`、`#mod-assist-popover` 及強化選中列／配裝試打鈕暖古銅曜石覆寫。
-  - **M4 2D 戰報結算卡重製**：`rpg/rpg-scene.js` 重製 `showBattleReportModal()` 為古典戰功捲軸（`.rpg-rep-*`、暖金／赤銅 DPS 條、3 顆 9-Slice 行動鈕、0 Emoji）。
-  - 補齊 `tests/unit/v300-audio-polish.test.mjs` 與擴充 `tests/unit/v300-rpg-theme.test.mjs`，實機 1280×800／1280×1080／390×844 多斷點驗收通過（`0 console.error`），重跑雙簽章與 `verify-all.mjs` 7/7 關（151/151，`CODE_VERSION: code-e26dacf58857`）。
-  - 全 23 座安全區逐張實景目視體檢與海音橋口演武台精修見 `ef8c1ad1a` / `de0c9f92d` 提交。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

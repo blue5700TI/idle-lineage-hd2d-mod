@@ -326,6 +326,7 @@
     var W = Math.max(1, Number(o.stageW) || 1280);
     var H = Math.max(1, Number(o.stageH) || 600);
     var a = (Number(o.aspect) > 0) ? Number(o.aspect) : (16 / 9);
+    var nativeW = (Number(o.nativeW) > 0) ? Number(o.nativeW) : 1600;
     var b = o.bounds || { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 };
     var rawP = o.pads || {};
     var p = {
@@ -344,27 +345,37 @@
     var spanX = (Number(b.xMax) - Number(b.xMin)) / 100;
     var maxWH = spanX > 0 ? ((W - 2 * p.side) / spanX) : Infinity;
 
-    var mapW = Math.max(fitW, Math.min(coverW, maxWV, maxWH));
+    var mapW = Math.max(fitW, Math.min(coverW, maxWV, maxWH, nativeW));
     var mapH = mapW / a;
 
     var y;
-    if (mapH <= H) {
+    var yMin = Math.min(0, H - mapH);
+    var yMax = Math.max(0, H - mapH);
+    if (o.offsetY != null && Number.isFinite(Number(o.offsetY))) {
+      y = Math.max(yMin, Math.min(yMax, Number(o.offsetY)));
+    } else if (mapH <= H) {
       y = (H - mapH) / 2;
     } else {
       var nTop = (Number(b.yTop) / 100) * mapH - p.head;
       var nBot = (Number(b.yBot) / 100) * mapH + p.foot;
       y = (p.top + (H - p.bottom)) / 2 - (nTop + nBot) / 2;
-      y = Math.max(H - mapH, Math.min(0, y));
+      y = Math.max(yMin, Math.min(yMax, y));
     }
 
     var x;
-    if (mapW <= W) {
+    var xMin = Math.min(0, W - mapW);
+    var xMax = Math.max(0, W - mapW);
+    if (mapW <= W && o.offsetX != null && Number.isFinite(Number(o.offsetX))) {
+      x = Math.max(xMin, Math.min(xMax, Number(o.offsetX)));
+    } else if (mapW <= W) {
       x = (W - mapW) / 2;
+    } else if (o.offsetX != null && Number.isFinite(Number(o.offsetX))) {
+      x = Math.max(xMin, Math.min(xMax, Number(o.offsetX)));
     } else {
       var nL = (Number(b.xMin) / 100) * mapW - p.side;
       var nR = (Number(b.xMax) / 100) * mapW + p.side;
       x = W / 2 - (nL + nR) / 2;
-      x = Math.max(W - mapW, Math.min(0, x));
+      x = Math.max(xMin, Math.min(xMax, x));
     }
 
     return {
@@ -375,6 +386,115 @@
       bandX: mapW < W - 1,
       bandY: mapH < H - 1,
     };
+  }
+
+  /**
+   * 依視口可見浮動視窗障礙（隊伍欄、增益列、頂部標題列）搜尋零遮擋、最高解析度的城鎮舞台配置。
+   */
+  function chooseTownLayoutAvoiding(o) {
+    o = o || {};
+    var W = Math.max(1, Number(o.stageW) || 1280);
+    var H = Math.max(1, Number(o.stageH) || 600);
+    var a = (Number(o.aspect) > 0) ? Number(o.aspect) : (16 / 9);
+    var fitW = Math.min(W, H * a);
+    var base = computeTownCoverLayout(o);
+    var obstacles = Array.isArray(o.obstacles) ? o.obstacles : [];
+    var rawPoints = Array.isArray(o.points) ? o.points : [];
+    var b = o.bounds || { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 };
+    var points = rawPoints.length ? rawPoints : [
+      { lx: Number(b.xMin), ty: Number(b.yTop) },
+      { lx: Number(b.xMax), ty: Number(b.yTop) },
+      { lx: Number(b.xMin), ty: Number(b.yBot) },
+      { lx: Number(b.xMax), ty: Number(b.yBot) },
+    ];
+    var rawP = o.pads || {};
+    var defHalfW = rawP.npcHalfW != null ? Number(rawP.npcHalfW) : 48;
+    var defHeadH = rawP.npcHead != null ? Number(rawP.npcHead) : 90;
+    var footH = rawP.npcFoot != null ? Number(rawP.npcFoot) : 6;
+    var edgePad = rawP.edgePad != null ? Number(rawP.edgePad) : 4;
+
+    function evalCandidate(candW, candX, candY) {
+      var candH = candW / a;
+      var violations = 0;
+      var overlapArea = 0;
+      for (var pi = 0; pi < points.length; pi++) {
+        var pt = points[pi];
+        var hw = (pt.halfW != null && pt.halfW > 0) ? pt.halfW : defHalfW;
+        var hh = (pt.headH != null && pt.headH > 0) ? pt.headH : defHeadH;
+        var px = candX + (pt.lx / 100) * candW;
+        var py = candY + (pt.ty / 100) * candH;
+        var l = px - hw;
+        var r = px + hw;
+        var t = py - hh;
+        var bt = py + footH;
+        if (l < edgePad || r > W - edgePad || t < edgePad || bt > H - edgePad) {
+          violations += 1;
+          overlapArea += Math.max(0, edgePad - l) + Math.max(0, r - (W - edgePad)) + Math.max(0, edgePad - t) + Math.max(0, bt - (H - edgePad));
+        }
+        for (var oi = 0; oi < obstacles.length; oi++) {
+          var obs = obstacles[oi];
+          if (l < obs.right && r > obs.left && t < obs.bottom && bt > obs.top) {
+            violations += 1;
+            var ox = Math.min(r, obs.right) - Math.max(l, obs.left);
+            var oy = Math.min(bt, obs.bottom) - Math.max(t, obs.top);
+            overlapArea += Math.max(1, ox * oy * 0.001);
+          }
+        }
+      }
+      var score = violations * 1000
+        + (1 - candW / Math.max(1, base.mapW)) * 100
+        + (Math.abs(candX - base.x) / W) * 10
+        + (Math.abs(candY - base.y) / H) * 10
+        + (violations > 0 ? Math.min(0.9, overlapArea * 0.001) : 0);
+      return {
+        mapW: Math.round(candW),
+        mapH: Math.round(candH),
+        x: Math.round(candX),
+        y: Math.round(candY),
+        bandX: candW < W - 1,
+        bandY: candH < H - 1,
+        violations: violations,
+        score: score,
+      };
+    }
+
+    var best = evalCandidate(base.mapW, base.x, base.y);
+    if (best.violations === 0) return best;
+
+    var floorW = Math.max(200, Math.round(0.82 * fitW));
+    var widths = [];
+    for (var w = base.mapW; w > floorW; w = w * 0.96) {
+      widths.push(w);
+    }
+    if (!widths.length || widths[widths.length - 1] > floorW + 0.5) {
+      widths.push(floorW);
+    }
+
+    for (var wi = 0; wi < widths.length; wi++) {
+      var cw = widths[wi];
+      var ch = cw / a;
+      var xMin = Math.min(0, W - cw);
+      var xMax = Math.max(0, W - cw);
+      var yMin = Math.min(0, H - ch);
+      var yMax = Math.max(0, H - ch);
+      var xs = (Math.abs(xMax - xMin) < 0.5) ? [xMin] : [];
+      if (!xs.length) {
+        for (var ix = 0; ix < 25; ix++) xs.push(xMin + (xMax - xMin) * (ix / 24));
+        xs.push(Math.max(xMin, Math.min(xMax, base.x)));
+      }
+      var ys = (Math.abs(yMax - yMin) < 0.5) ? [yMin] : [];
+      if (!ys.length) {
+        for (var iy = 0; iy < 13; iy++) ys.push(yMin + (yMax - yMin) * (iy / 12));
+        ys.push(Math.max(yMin, Math.min(yMax, base.y)));
+      }
+      for (var xi = 0; xi < xs.length; xi++) {
+        for (var yi = 0; yi < ys.length; yi++) {
+          var cand = evalCandidate(cw, xs[xi], ys[yi]);
+          if (cand.score < best.score) best = cand;
+        }
+      }
+    }
+    return best;
   }
 
   /**
@@ -650,7 +770,7 @@
 
   function defaultHudPrefs() {
     return {
-      buffs: { x: null, y: null, vertical: false, hidden: false, size: 'classic', sizeExplicit: false },
+      buffs: { x: null, y: null, vertical: true, orientExplicit: false, hidden: false, size: 'classic', sizeExplicit: false },
     };
   }
 
@@ -665,7 +785,9 @@
         if (parsed.buffs && typeof parsed.buffs === 'object') {
           base.buffs.x = (typeof parsed.buffs.x === 'number' && Number.isFinite(parsed.buffs.x)) ? parsed.buffs.x : null;
           base.buffs.y = (typeof parsed.buffs.y === 'number' && Number.isFinite(parsed.buffs.y)) ? parsed.buffs.y : null;
-          base.buffs.vertical = !!parsed.buffs.vertical;
+          var orientExp = parsed.buffs.orientExplicit === true;
+          base.buffs.vertical = orientExp ? !!parsed.buffs.vertical : true;
+          base.buffs.orientExplicit = orientExp;
           base.buffs.hidden = !!parsed.buffs.hidden;
           var explicit = parsed.buffs.sizeExplicit === true;
           if (explicit && BUFF_ICON_SIZES[parsed.buffs.size]) {
@@ -1016,12 +1138,12 @@
       buffCtxMenuEl.setAttribute('role', 'menu');
       buffCtxMenuEl.innerHTML =
         '<div class="l1-buff-ctx-size-row">' +
-          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="原尺寸 32×32（僅剩 60 秒內顯示秒數）">原尺寸 32</button>' +
+          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="原尺寸 32×32（原廠純淨無秒數）">原尺寸 32</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="md" title="圖示 36×36">中 36</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="lg" title="圖示 42×42">大 42</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="xl" title="圖示 48×48">特大 48</button>' +
         '</div>' +
-        '<button type="button" class="l1-buff-ctx-item" data-bctx="orient">切換直排／橫排</button>' +
+        '<button type="button" class="l1-buff-ctx-item" data-bctx="orient">切換縱向／橫向排列</button>' +
         '<button type="button" class="l1-buff-ctx-item" data-bctx="reset">歸回右上角預設位置</button>' +
         '<button type="button" class="l1-buff-ctx-item" data-bctx="hide">暫時隱藏狀態列</button>';
       document.body.appendChild(buffCtxMenuEl);
@@ -1039,9 +1161,13 @@
             syncBuffCountdownBadges();
             if (buffWinEl) {
               if (typeof window !== 'undefined' && window.requestAnimationFrame) {
-                window.requestAnimationFrame(function () { applyHudPosFromPrefs(buffWinEl, 'buffs'); });
+                window.requestAnimationFrame(function () {
+                  applyHudPosFromPrefs(buffWinEl, 'buffs');
+                  scheduleTownCoverLayout();
+                });
               } else {
                 applyHudPosFromPrefs(buffWinEl, 'buffs');
+                scheduleTownCoverLayout();
               }
             }
           }
@@ -1054,25 +1180,31 @@
         var prefs = getHudPrefs();
         if (act === 'orient') {
           prefs.buffs.vertical = !prefs.buffs.vertical;
+          prefs.buffs.orientExplicit = true;
           saveHudPrefs(prefs);
           if (buffWinEl) {
             buffWinEl.classList.toggle('is-vertical', !!prefs.buffs.vertical);
             if (typeof window !== 'undefined' && window.requestAnimationFrame) {
-              window.requestAnimationFrame(function () { applyHudPosFromPrefs(buffWinEl, 'buffs'); });
+              window.requestAnimationFrame(function () {
+                applyHudPosFromPrefs(buffWinEl, 'buffs');
+                scheduleTownCoverLayout();
+              });
             } else {
               applyHudPosFromPrefs(buffWinEl, 'buffs');
+              scheduleTownCoverLayout();
             }
           }
         } else if (act === 'reset') {
           prefs.buffs.x = null;
           prefs.buffs.y = null;
-          prefs.buffs.vertical = false;
+          prefs.buffs.vertical = true;
+          prefs.buffs.orientExplicit = false;
           prefs.buffs.hidden = false;
           prefs.buffs.size = 'classic';
           prefs.buffs.sizeExplicit = false;
           saveHudPrefs(prefs);
           if (buffWinEl) {
-            buffWinEl.classList.remove('is-vertical');
+            buffWinEl.classList.toggle('is-vertical', !!prefs.buffs.vertical);
             applyBuffSizeFromPrefs();
             applyHudPosFromPrefs(buffWinEl, 'buffs');
           }
@@ -1110,7 +1242,7 @@
     }
     var orientItem = menu.querySelector('[data-bctx="orient"]');
     if (orientItem) {
-      orientItem.textContent = (prefs.buffs && prefs.buffs.vertical) ? '切換為橫排顯示' : '切換為直排顯示';
+      orientItem.textContent = (prefs.buffs && prefs.buffs.vertical) ? '切換為橫向排列' : '切換為縱向排列';
     }
     menu.classList.remove('hidden');
     var vw = window.innerWidth || 1280;
@@ -1136,7 +1268,7 @@
       var mM = !mS ? title.match(/剩餘\s*(\d+)\s*分/) : null;
       if (mS) sec = parseInt(mS[1], 10) || 0;
       else if (mM) sec = (parseInt(mM[1], 10) || 0) * 60;
-      var txt = isClassic ? (sec > 0 && sec <= 60 ? (sec + 's') : '') : formatBuffCountdown(sec);
+      var txt = isClassic ? '' : formatBuffCountdown(sec);
       var isLow = sec > 0 && sec <= 10;
       var badge = null;
       for (var ci = 0; ci < icon.children.length; ci++) {
@@ -1166,6 +1298,7 @@
     buffWinEl.classList.toggle('is-empty', !hasIcons);
     buffWinEl.classList.toggle('is-user-hidden', isHidden);
     if (hasIcons && !isHidden) syncBuffCountdownBadges();
+    scheduleTownCoverLayout();
   }
 
   function restoreStatusBarToBattle() {
@@ -1200,7 +1333,7 @@
         buffWinEl.setAttribute('title', '左鍵拖曳移動位置・右鍵開啟選單（直排／橫排／歸位／隱藏）');
       }
       cc.appendChild(buffWinEl);
-      makeDraggableHud(buffWinEl, buffWinEl, 'buffs');
+      makeDraggableHud(buffWinEl, buffWinEl, 'buffs', scheduleTownCoverLayout);
       if (!buffWinEl.__l1CtxBound) {
         buffWinEl.__l1CtxBound = true;
         buffWinEl.addEventListener('contextmenu', function (ev) {
@@ -1224,12 +1357,12 @@
     syncBuffBarVisibility();
   }
 
-  function collectTownNpcBounds(mapEl) {
-    var fallback = { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 };
+  function collectTownNpcPoints(mapEl) {
+    var fallback = { bounds: { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 }, points: [] };
     if (!mapEl || !mapEl.querySelectorAll) return fallback;
     var nodes = mapEl.querySelectorAll('.town-npc, .wandering-player');
     var xMin = Infinity, xMax = -Infinity, yTop = Infinity, yBot = -Infinity;
-    var count = 0;
+    var points = [];
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       if (!el || !el.style) continue;
@@ -1248,10 +1381,63 @@
       if (lx > xMax) xMax = lx;
       if (ty < yTop) yTop = ty;
       if (ty > yBot) yBot = ty;
-      count += 1;
+      var halfW = 48;
+      var headH = 90;
+      if (typeof el.getBoundingClientRect === 'function') {
+        try {
+          var nr = el.getBoundingClientRect();
+          var lbl = el.querySelector ? el.querySelector('.tn-label') : null;
+          var lr = (lbl && typeof lbl.getBoundingClientRect === 'function') ? lbl.getBoundingClientRect() : null;
+          var wMax = Math.max(nr ? nr.width : 0, lr ? lr.width : 0);
+          if (wMax > 0) halfW = Math.max(40, Math.ceil(wMax / 2) + 4);
+          if (nr && nr.bottom > 0 && lr && lr.top > 0 && nr.bottom >= lr.top) {
+            headH = Math.max(82, Math.ceil(nr.bottom - lr.top) + 4);
+          } else if (nr && nr.height > 0) {
+            headH = Math.max(82, Math.ceil(nr.height + 32));
+          }
+        } catch (eBr) {}
+      }
+      points.push({ lx: lx, ty: ty, halfW: halfW, headH: headH });
     }
-    if (!count) return fallback;
-    return { xMin: xMin, xMax: xMax, yTop: yTop, yBot: yBot };
+    if (!points.length) return fallback;
+    return { bounds: { xMin: xMin, xMax: xMax, yTop: yTop, yBot: yBot }, points: points };
+  }
+
+  function collectTownNpcBounds(mapEl) {
+    return collectTownNpcPoints(mapEl).bounds;
+  }
+
+  function collectStageObstacleRects(tv) {
+    if (!tv || typeof tv.getBoundingClientRect !== 'function') return [];
+    var tvRect = tv.getBoundingClientRect();
+    if (!(tvRect && tvRect.width > 0 && tvRect.height > 0)) return [];
+    var W = tvRect.width;
+    var H = tvRect.height;
+    var pad = 6;
+    var sels = ['#l1-win-community', '#l1-buff-bar-win', '#map-view-panel > .panel-header'];
+    var rects = [];
+    for (var i = 0; i < sels.length; i++) {
+      var el = document.querySelector(sels[i]);
+      if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+      if (el.classList && (el.classList.contains('hidden') || el.classList.contains('is-empty') || el.classList.contains('is-user-hidden'))) continue;
+      if (typeof getComputedStyle === 'function') {
+        try {
+          var cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+        } catch (eCs) {}
+      }
+      var r = el.getBoundingClientRect();
+      if (!(r && r.width > 0 && r.height > 0)) continue;
+      var obs = {
+        left: r.left - tvRect.left - pad,
+        top: r.top - tvRect.top - pad,
+        right: r.right - tvRect.left + pad,
+        bottom: r.bottom - tvRect.top + pad,
+      };
+      if (obs.right <= 0 || obs.left >= W || obs.bottom <= 0 || obs.top >= H) continue;
+      rects.push(obs);
+    }
+    return rects;
   }
 
   function clearTownCoverLayout() {
@@ -1280,8 +1466,17 @@
     var W = tv.clientWidth || panel.clientWidth || (window.innerWidth || 1280);
     var H = tv.clientHeight || panel.clientHeight || Math.max(300, (window.innerHeight || 800) - 242);
     if (!(W > 0 && H > 0)) return;
-    var bounds = collectTownNpcBounds(mapEl);
-    var layout = computeTownCoverLayout({ stageW: W, stageH: H, aspect: 16 / 9, bounds: bounds });
+    var npcData = collectTownNpcPoints(mapEl);
+    var obstacles = collectStageObstacleRects(tv);
+    var layout = chooseTownLayoutAvoiding({
+      stageW: W,
+      stageH: H,
+      aspect: 16 / 9,
+      nativeW: 1600,
+      bounds: npcData.bounds,
+      points: npcData.points,
+      obstacles: obstacles,
+    });
     tv.style.setProperty('--town-map-w', layout.mapW + 'px');
     tv.style.setProperty('--town-map-h', layout.mapH + 'px');
     tv.style.setProperty('--town-map-x', layout.x + 'px');
@@ -1441,7 +1636,7 @@
       buffWinEl.style.left = '';
       buffWinEl.style.top = '';
       buffWinEl.style.right = '';
-      buffWinEl.classList.remove('is-vertical');
+      buffWinEl.classList.toggle('is-vertical', !!(hudPrefs.buffs && hudPrefs.buffs.vertical));
       buffWinEl.classList.remove('is-user-hidden');
       applyBuffSizeFromPrefs();
       syncBuffBarVisibility();
@@ -2751,6 +2946,7 @@
     formatBuffCountdown: formatBuffCountdown,
     computeBattleStageZoom: computeBattleStageZoom,
     computeTownCoverLayout: computeTownCoverLayout,
+    chooseTownLayoutAvoiding: chooseTownLayoutAvoiding,
     clampHudPosition: clampHudPosition,
     extractBgUrl: extractBgUrl,
     buildPartyHudSnapshot: buildPartyHudSnapshot,

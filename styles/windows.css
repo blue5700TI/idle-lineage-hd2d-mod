@@ -20,7 +20,7 @@
   html.l1-v4-client #l1-win-tray {
     position: fixed;
     top: 10px;
-    right: 12px;
+    right: 52px;
     z-index: 28;
     display: flex;
     align-items: center;

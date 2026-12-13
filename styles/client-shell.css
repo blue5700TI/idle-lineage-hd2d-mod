@@ -389,20 +389,20 @@
     filter: brightness(0.84) contrast(1.06) saturate(0.84) sepia(0.08);
   }
 
-  /* 與可互動的地圖共用寬度，方／高螢幕放寬水平上限至 106vw 讓高度直達 100% 頂天立地，寬螢幕仍維持 16:9 居中與左右延伸 */
   html.l1-v4-client #map-view-panel.has-l1-ambient-town,
   html.l1-theme.l1-v4-client #game-screen #map-view-panel.has-l1-ambient-town {
     padding-top: 0 !important;
-    --town-map-width: min(106vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9));
   }
 
-  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img {
-    inset: -24px;
-    background-size: cover;
-    background-repeat: no-repeat;
-    background-position: center center;
-    transform: none;
-    filter: blur(18px) brightness(0.80) saturate(0.95);
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] {
+    background:
+      linear-gradient(180deg, rgba(24, 20, 17, 0.72) 0%, rgba(12, 11, 10, 0.86) 100%),
+      url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat;
+  }
+
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img,
+  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-vignette {
+    display: none;
   }
 
   html.l1-v4-client #l1-stage-ambient .l1-ambient-vignette {
@@ -412,12 +412,6 @@
     background:
       radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 48%, rgba(6, 5, 4, 0.54) 86%, rgba(4, 3, 4, 0.88) 100%),
       linear-gradient(180deg, rgba(6, 5, 4, 0.44) 0%, rgba(0, 0, 0, 0) 13%, rgba(0, 0, 0, 0) 80%, rgba(8, 7, 6, 0.72) 100%);
-  }
-
-  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-vignette {
-    background:
-      radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 64%, rgba(6, 5, 4, 0.16) 90%, rgba(4, 3, 4, 0.28) 100%),
-      linear-gradient(180deg, rgba(6, 5, 4, 0.16) 0%, rgba(0, 0, 0, 0) 8%, rgba(0, 0, 0, 0) 90%, rgba(8, 7, 6, 0.22) 100%);
   }
 
   /* ── 滿版城鎮安全區（高／方螢幕上下 100% 滿版，寬螢幕僅左右邊緣柔化融入景深底圖） ── */
@@ -459,13 +453,11 @@
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map,
   html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
     box-shadow: none !important;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
-    -webkit-mask-composite: initial;
-    mask-composite: initial;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  /* 依每座城鎮 NPC 站位動態計算的滿版裁切定位；全滿版無遮罩，有殘邊才柔化該邊 */
+  /* 依每座城鎮 NPC 站位與浮動視窗避讓動態計算的舞台配置；全幅無模糊遮罩，留白處以古銅細框收邊 */
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map,
   html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map {
     position: absolute !important;
@@ -479,32 +471,13 @@
     flex: none !important;
     aspect-ratio: auto !important;
     background-size: 100% 100% !important;
-    -webkit-mask-image: none;
-    mask-image: none;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
   }
 
-  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="0"] #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="0"] #town-npc-map {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
-  }
-
-  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="0"][data-band-y="1"] #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="0"][data-band-y="1"] #town-npc-map {
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
-    mask-image: linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
-  }
-
-  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="1"] #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="1"] #town-npc-map {
-    -webkit-mask-image:
-      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
-      linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
-    mask-image:
-      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
-      linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"]:is([data-band-x="1"], [data-band-y="1"]) #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"]:is([data-band-x="1"], [data-band-y="1"]) #town-npc-map {
+    box-shadow: 0 0 0 1px rgba(154, 124, 72, 0.72), 0 0 0 2px #0c0a08, 0 8px 28px rgba(0, 0, 0, 0.88) !important;
   }
 
   /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
@@ -571,12 +544,12 @@
     box-sizing: border-box;
   }
 
-  /* 雙模式共用右上原廠極簡狀態陣列（預設經典 32×32 單排原圖＋剩 ≤60 秒小字＋右鍵切換尺寸／排列） */
+  /* 雙模式共用右上原廠極簡狀態陣列（預設經典 32×32 縱向原圖無文字＋右鍵切換尺寸／排列） */
   html.l1-v4-client #l1-buff-bar-win {
     --l1-buff-size: 32px;
     position: fixed;
-    top: 52px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     left: auto;
     bottom: auto;
     z-index: 18;
@@ -636,9 +609,9 @@
 
   html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar,
   html.l1-theme.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
-    flex-flow: column wrap;
-    max-height: min(calc((var(--l1-buff-size, 42px) + 4px) * 8),
-      max(var(--l1-buff-size), calc(100vh - var(--v4-dock-stage-clear) - 52px)));
+    flex-flow: column wrap-reverse;
+    gap: 2px;
+    max-height: calc(100vh - var(--v4-dock-stage-clear) - 24px);
     max-width: none;
   }
 
@@ -726,7 +699,7 @@
   html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon {
     border: none !important;
     background: none !important;
-    box-shadow: 0 1px 2px #0009 !important;
+    box-shadow: none !important;
     opacity: 1;
   }
 
