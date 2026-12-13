@@ -486,3 +486,181 @@ test('M2.8-C3: UI 戰術頁與核心檔案接線完整、不寫入 SIG1 暫存�
     assert.ok(saveJs.includes('delete savedMob._lastVictimId;'), 'SIG1 存檔副本須剝除 _lastVictimId');
 });
 
+test('M2.8-Audit1: 技能能力改讀真實鍵名與自動啟用開關，排除未勾選技能與吸血攻擊技', () => {
+    const fakeDb = {
+        sk_cancel: { n: '魔法相消術', type: 'heal' },
+        sk_cold_shiver: { n: '寒冷戰慄', type: 'atk', healSlot: true },
+        sk_heal1: { n: '初級治癒術', type: 'heal' },
+        sk_royal_shield: { n: '閃亮之盾', type: 'buff' },
+        sk_solid_shield: { n: '堅固防護', type: 'buff' }
+    };
+    // 僅學了淨化與光環但未勾選自動啟用、治療欄選了吸血攻擊技 → 不可開啟「支援」
+    const unenabledCaps = MOD_SQUAD_CMD.getMemberCapabilities({
+        cls: 'royal',
+        _healSkill: 'sk_cold_shiver',
+        skills: ['sk_cancel', 'sk_royal_shield'],
+        _autoBuff: { sk_cancel: false, sk_royal_shield: false }
+    }, 'merc', fakeDb);
+    assert.equal(unenabledCaps.hasHealSkill, false);
+    assert.equal(unenabledCaps.hasSupportSkill, false);
+    assert.ok(unenabledCaps.disabledOrders.support);
+
+    // 勾選任一團隊光環或淨化後才允許「支援」
+    const enabledAuraCaps = MOD_SQUAD_CMD.getMemberCapabilities({
+        cls: 'royal',
+        skills: ['sk_royal_shield'],
+        config: { autoBuffSkills: { sk_royal_shield: true } }
+    }, 'merc', fakeDb);
+    assert.equal(enabledAuraCaps.hasSupportSkill, true);
+    assert.equal(enabledAuraCaps.disabledOrders.support, undefined);
+
+    // 真實護衛技能（堅固防護）須勾選自動啟用才算 hasGuardSkill
+    const guardOff = MOD_SQUAD_CMD.getMemberCapabilities({
+        cls: 'knight',
+        skills: ['sk_solid_shield'],
+        _autoBuff: { sk_solid_shield: false }
+    }, 'merc', fakeDb);
+    const guardOn = MOD_SQUAD_CMD.getMemberCapabilities({
+        cls: 'knight',
+        skills: ['sk_solid_shield'],
+        _autoBuff: { sk_solid_shield: true }
+    }, 'merc', fakeDb);
+    assert.equal(guardOff.hasGuardSkill, false);
+    assert.equal(guardOn.hasGuardSkill, true);
+});
+
+test('M2.8-Audit2: 手動切換不重複觸發日誌，首次啟用自動切換亦不誤判變動', () => {
+    const prevLs = globalThis.localStorage;
+    const mockLs = createMockStorage();
+    globalThis.localStorage = mockLs;
+    MOD_SQUAD_CMD.clearPrefsCache();
+    MOD_SQUAD_CMD.resetRuntimeState();
+    try {
+        const role = { cls: 'royal', enSeed: 'AUDIT_LOG_1', name: '日誌驗證', classicMode: false };
+        MOD_SQUAD_CMD.updatePrefs({ templateId: 'burst', applyToIdle: true, autoSwitch: true }, { player: role });
+        MOD_SQUAD_CMD.markManualTemplateLogged('burst', { player: role });
+
+        const scope = MOD_SQUAD_CMD.resolveRoleStorageScope({ player: role });
+        const rt = MOD_SQUAD_CMD.getRuntimeState(scope.scopeKey);
+        const prefs = MOD_SQUAD_CMD.loadPrefs({ player: role });
+        const calmDec = MOD_SQUAD_CMD.evaluateTacticsDecision({
+            enabled: true,
+            mode: 'idle',
+            prefs,
+            snapshot: makeBaseSnapshot({ mobs: [{ id: 'm1', hp: 100, alive: true, isBoss: false }] }),
+            prevState: rt,
+            gameTimeSec: 5
+        });
+        assert.equal(calmDec.effectiveTemplateId, 'burst');
+        assert.equal(calmDec.templateChanged, false, '手動切換後同模板首次評估不應重發日誌');
+
+        // 切換進「自訂戰術」應繼承既有 priorityRescue / reserveMpPct，且更新頂層策略同步生效
+        MOD_SQUAD_CMD.updatePrefs({ priorityRescue: true, reserveMpPct: 25 }, { player: role });
+        MOD_SQUAD_CMD.setActiveTemplateId('custom', { player: role });
+        MOD_SQUAD_CMD.updatePrefs({ reserveMpPct: 35, priorityRescue: false }, { player: role });
+        const customLoaded = MOD_SQUAD_CMD.loadPrefs({ player: role });
+        assert.equal(customLoaded.custom.reserveMpPct, 35);
+        assert.equal(customLoaded.custom.priorityRescue, false);
+    } finally {
+        MOD_SQUAD_CMD.clearPrefsCache();
+        MOD_SQUAD_CMD.resetRuntimeState();
+        if (prevLs === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = prevLs;
+    }
+});
+
+test('M2.8-Audit3: 儲存降級提示依角色隔離，換角不殘留上一角色損毀警告', () => {
+    const prevLs = globalThis.localStorage;
+    const mockLs = createMockStorage();
+    globalThis.localStorage = mockLs;
+    MOD_SQUAD_CMD.clearPrefsCache();
+    try {
+        const roleA = { cls: 'royal', enSeed: 'ISO_A', name: '王族A', classicMode: false };
+        const roleB = { cls: 'knight', enSeed: 'ISO_B', name: '騎士B', classicMode: false };
+        const scopeB = MOD_SQUAD_CMD.resolveRoleStorageScope({ player: roleB });
+        mockLs.setItem(scopeB.storageKey, '{bad_json');
+
+        MOD_SQUAD_CMD.loadPrefs({ player: roleB });
+        assert.equal(MOD_SQUAD_CMD.getLastPersistStatus({ player: roleB }).degraded, true);
+
+        MOD_SQUAD_CMD.loadPrefs({ player: roleA });
+        assert.equal(MOD_SQUAD_CMD.getLastPersistStatus({ player: roleA }).degraded, false);
+        assert.equal(MOD_SQUAD_CMD.getLastPersistStatus({ player: roleA }).persistent, true);
+    } finally {
+        MOD_SQUAD_CMD.clearPrefsCache();
+        if (prevLs === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = prevLs;
+    }
+});
+
+test('M2.8-Audit4: 2D 殿堂手動待命停止補血、且既有合法目標不被戰術刷新無故重設', () => {
+    const mapProto = require('../../rpg/map-prototype.js');
+    const isoMath = require('../../rpg/iso-math.js');
+    const combatApi = require('../../rpg/rpg-combat.js');
+    const map = mapProto.createTalkingIslandOutskirts(20261213);
+    const engine = combatApi.createCombatEngine({
+        map,
+        iso: isoMath,
+        runtime: null,
+        seed: 20261213,
+        playerStats: { name: '殿堂驗證', cls: 'royal', lv: 55, mhp: 1000, mmp: 300 }
+    });
+    engine.spawnMobs(4);
+    engine.setCompanions([
+        { uid: 'c_mage', stableId: 'merc:seed:m1', kind: 'merc', name: '血盟法師', cls: '法師', attackKind: 'mage', lv: 55, hp: 600, mhp: 600, canHeal: true, healPower: 120, atkRange: 5.0 },
+        { uid: 'c_knight', stableId: 'merc:seed:k1', kind: 'merc', name: '血盟騎士', cls: '騎士', attackKind: 'melee', lv: 55, hp: 800, mhp: 800, canHeal: false, atkRange: 2.0 }
+    ]);
+    engine.player.u = 28;
+    engine.player.v = 28;
+    engine.player.hp = 300;
+    const mobs = engine.state.mobs.filter((m) => m && m.state !== combatApi.MOB_STATES.DEAD).slice(0, 2);
+    mobs[0].u = 29; mobs[0].v = 28; mobs[0].hp = 5000; mobs[0].maxHp = 5000; mobs[0].spawnU = 29; mobs[0].spawnV = 28;
+    mobs[1].u = 29.5; mobs[1].v = 28.5; mobs[1].hp = 5000; mobs[1].maxHp = 5000; mobs[1].spawnU = 29.5; mobs[1].spawnV = 28.5;
+    engine.state.companions[0].u = 28.2; engine.state.companions[0].v = 28.2;
+    engine.state.companions[1].u = 28.3; engine.state.companions[1].v = 28.3;
+    engine.state.companions[1].targetMobUid = mobs[1].uid;
+
+    // 1. 護衛模式下刷新戰術設定，只要既有目標仍合法且在距離內就應維持原目標
+    engine.dispatchCommand({
+        type: 'set_tactic_profile',
+        profile: { active: true, effectiveTemplateId: 'balanced', tacticMode: 'guard', healThresholdPct: 70, memberIntents: {} }
+    });
+    engine.advance(100);
+    assert.equal(engine.state.companions[1].targetMobUid, mobs[1].uid, '刷新戰術設定不應無故重設既有合法目標');
+
+    // 2. 手動切換至待命後，法師應停止新主動補血
+    engine.state.companions[0].healCd = 0;
+    engine.player.hp = 300;
+    engine.dispatchCommand({ type: 'set_tactic', mode: 'hold', manual: true });
+    engine.advance(100);
+    assert.equal(engine.player.hp, 300, '手動待命期間不可發動新主動補血');
+});
+
+test('M2.8-Audit5: 原始碼守門——無漏網 getTarget、無假技能鍵、具手機戰術頁與換角／切圖清理', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const rootDir = path.resolve(import.meta.dirname, '..', '..');
+
+    const modSrc = fs.readFileSync(path.join(rootDir, 'mod', 'mod-squad-cmd.js'), 'utf8');
+    assert.equal(modSrc.includes('sk_knight_iron_guard'), false, '不可保留虛構技能鍵 sk_knight_iron_guard');
+    assert.equal(modSrc.includes('sk_warrior_taunt'), false, '不可保留虛構技能鍵 sk_warrior_taunt');
+
+    const alliesSrc = fs.readFileSync(path.join(rootDir, 'js', '06-status-allies.js'), 'utf8');
+    const rawGetTargets = alliesSrc.split('\n').filter((line, idx) => {
+        const ln = idx + 1;
+        if (ln >= 932 && ln <= 938) return false;
+        const codePart = line.split('//')[0];
+        return /\bgetTarget\s*\(/.test(codePart);
+    });
+    assert.equal(rawGetTargets.length, 0, 'js/06-status-allies.js 不可殘留未透過 _allyGetTarget 的 getTarget()');
+    assert.equal(alliesSrc.includes('if (!_isHold) allyMaintainBuffs'), false, '待命不可凍結傭兵 Buff 倒數');
+
+    const mapSrc = fs.readFileSync(path.join(rootDir, 'js', '11-world-map.js'), 'utf8');
+    const saveSrc = fs.readFileSync(path.join(rootDir, 'js', '13-shop-save.js'), 'utf8');
+    const idxHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const sceneSrc = fs.readFileSync(path.join(rootDir, 'rpg', 'rpg-scene.js'), 'utf8');
+    assert.ok(mapSrc.includes('clearIdleRuntimeState'), 'changeMap 須清除自動切換暫態');
+    assert.ok(saveSrc.includes('clearPrefsCache') && saveSrc.includes('clearIdleRuntimeState'), 'loadGame 換角須清快取與暫態');
+    assert.ok(idxHtml.includes('id="squad-tab-btn-tactic"') && idxHtml.includes('id="squad-tab-tactic"'), '手機／傳統版須具戰術頁籤');
+    assert.ok(sceneSrc.includes('uidToStableId') && sceneSrc.includes('cycleHallTacticManualOrAuto'), '2D 殿堂須有 uid 對照與恢復自動操作');
+});

@@ -348,13 +348,26 @@ function necroSkeletonTick() {
         return !s._downed || (now - (s._diedAt || 0)) < 2200;
     });
     let alive = _necroSkeletonsV2.filter(s => !s._downed && (s.hp || 0) > 0);
+    let _tacticDecision = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.evaluateIdleLiveDecision === 'function')
+        ? MOD_SQUAD_CMD.evaluateIdleLiveDecision()
+        : null;
     for (const s of alive) {
         let owner = _necroOwnerByKey(s._necroOwnerKey);
         s._atkCd = (s._atkCd != null ? s._atkCd : 5) - 1;
         if (s._atkCd > 0) continue;
+        let _tacRes = (_tacticDecision && _tacticDecision.active && typeof MOD_SQUAD_CMD !== 'undefined' && typeof MOD_SQUAD_CMD.resolveIdleTargetForMember === 'function')
+            ? MOD_SQUAD_CMD.resolveIdleTargetForMember(s, 'summon', _tacticDecision)
+            : null;
+        let _tacticIntent = (_tacRes && _tacRes.controlled) ? _tacRes.intent : null;
+        if (_tacticIntent && (_tacticIntent.order === 'hold' || _tacticIntent.allowAttack === false)) {
+            s._atkCd = 0;
+            continue;
+        }
         let d = _necroSkeletonDerive(s, owner);
         s._atkCd = d.aspd;
-        let t = (typeof _petPickTarget === 'function') ? _petPickTarget(s) : getTarget();
+        let t = (_tacRes && _tacRes.target && !_tacRes.target._dead && (_tacRes.target.curHp || 0) > 0)
+            ? _tacRes.target
+            : ((typeof _petPickTarget === 'function') ? _petPickTarget(s) : getTarget());
         if (!t) continue;
         if (typeof threatWrap === 'function') threatWrap(s, () => summonV2AttackOnce(s, d, t, owner));
         else summonV2AttackOnce(s, d, t, owner);

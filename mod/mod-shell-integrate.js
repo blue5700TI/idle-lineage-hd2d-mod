@@ -420,7 +420,7 @@
             btnCmd.type = 'button';
             btnCmd.className = 'flex-1 py-1 text-sm font-bold rounded border';
             btnCmd.style.cssText = 'background:#334155;border-color:#475569;color:#cbd5e1;';
-            btnCmd.textContent = '戰術指揮';
+            btnCmd.textContent = document.getElementById('squad-tab-btn-tactic') ? '戰績換裝' : '戰術指揮';
             btnCmd.addEventListener('click', function () {
                 if (typeof root.switchSquadTab === 'function') root.switchSquadTab('cmd');
             });
@@ -455,14 +455,17 @@
                 var tabCmd = document.getElementById('squad-tab-cmd');
                 var tabTeam = document.getElementById('squad-tab-team');
                 var tabSkillEl = document.getElementById('squad-tab-skill');
+                var tabTacticEl = document.getElementById('squad-tab-tactic');
                 var btnTeam = document.getElementById('squad-tab-btn-team');
                 var btnSkillEl = document.getElementById('squad-tab-btn-skill');
+                var btnTacticEl = document.getElementById('squad-tab-btn-tactic');
 
                 function applyCmdView(mountIfNeeded) {
                     if (tabTeam) tabTeam.classList.add('hidden');
                     if (tabSkillEl) tabSkillEl.classList.add('hidden');
+                    if (tabTacticEl) tabTacticEl.classList.add('hidden');
                     if (tabCmd) tabCmd.classList.remove('hidden');
-                    [btnTeam, btnSkillEl].forEach(function (b) {
+                    [btnTeam, btnSkillEl, btnTacticEl].forEach(function (b) {
                         if (!b) return;
                         b.style.background = '#334155';
                         b.style.borderColor = '#475569';

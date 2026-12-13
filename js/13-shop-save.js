@@ -1867,6 +1867,12 @@ function loadGame() {
         catch(e){ alert('無法載入：' + e.message + '\n原始存檔尚未變更，請使用完整備份或相容版本。'); return; }
         if (typeof resetWorldChannelSession === 'function') resetWorldChannelSession();
         player = d.p; mapState = d.ms;
+        try {
+            if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD) {
+                if (typeof MOD_SQUAD_CMD.clearPrefsCache === 'function') MOD_SQUAD_CMD.clearPrefsCache();
+                if (typeof MOD_SQUAD_CMD.clearIdleRuntimeState === 'function') MOD_SQUAD_CMD.clearIdleRuntimeState();
+            }
+        } catch (e) {}
         delete player.offlineHunt;   // 🗑️ v3.7.94 離線掛機已移除：舊存檔的逐地圖速率快照沒有讀取者，載入即丟掉（否則每次存檔都白帶一份）
         normalizeFacingRefsForSave();   // 舊存檔若含 v3.2.12 面向物件副本，載入時立即轉為 UID／隊員鍵並移除物件參照
         if (typeof stripThreatForSave === 'function') stripThreatForSave();   // 舊存檔若帶戰鬥暫存，僅在讀檔時清除。

@@ -915,6 +915,25 @@
             });
           });
         }
+        if (typeof necroSkeletonList === 'function') {
+          (necroSkeletonList() || []).forEach(function (sk) {
+            if (!sk || sk._downed || (sk.hp || 0) <= 0) return;
+            var skId = cmd.resolveMemberStableId(sk, 'summon');
+            liveUnits.push({
+              stableId: skId,
+              kind: 'summon',
+              kindLabel: '骸骨',
+              slotLabel: '',
+              lv: Math.max(1, Math.floor(Number(sk.lv) || 1)),
+              name: sk.name || sk.form || '召喚骸骨',
+              downed: false,
+              caps: cmd.getMemberCapabilities(sk, 'summon', skDb),
+              order: cmd.getMemberOrder(skId),
+              guardTarget: cmd.getMemberGuardTarget(skId),
+              individualHealPct: 0
+            });
+          });
+        }
       }
     } catch (eUnit) {}
 
@@ -947,15 +966,14 @@
       '<div class="l1-tactic-custom-box">',
       '  <div class="l1-tactic-subhead">自訂參數</div>',
       '  <label class="l1-tactic-chk"><input type="checkbox" data-tactic-custom="focusLeader"' + (customCfg.focusLeader ? ' checked' : '') + '> 集火隊長目標</label>',
-      '  <label class="l1-tactic-chk"><input type="checkbox" data-tactic-custom="priorityRescue"' + (customCfg.priorityRescue ? ' checked' : '') + '> 優先救援（HP ≤ 25% 可動用保留魔力）</label>',
       '  <div class="l1-tactic-num-row"><span>治療線（0 停用）</span><input type="number" min="0" max="100" step="5" data-tactic-custom="healThresholdPct" value="' + esc(String(customHeal)) + '"><span>%</span></div>',
-      '  <div class="l1-tactic-num-row"><span>保留魔力</span><input type="number" min="0" max="100" step="5" data-tactic-custom="reserveMpPct" value="' + esc(String(customCfg.reserveMpPct != null ? customCfg.reserveMpPct : 0)) + '"><span>%</span></div>',
+      '  <div class="l1-tactic-note">優先救援與保留魔力由下方策略設定統一套用</div>',
       '</div>'
     ].join('') : '';
 
     var guardTargetOptions = [{ id: 'leader', label: '隊長' }].concat(
-      liveUnits.filter(function (u) { return u.kind === 'merc'; }).map(function (u) {
-        return { id: u.stableId, label: u.name + (u.slotLabel ? (' ' + u.slotLabel) : '') };
+      liveUnits.filter(function (u) { return u.kind === 'merc' || u.kind === 'pet'; }).map(function (u) {
+        return { id: u.stableId, label: u.name + (u.slotLabel ? (' ' + u.slotLabel) : (' [' + u.kindLabel + ']')) };
       })
     );
 
@@ -972,9 +990,10 @@
           var optText = disReason ? (lbl + '（' + disReason + '）') : lbl;
           return '<option value="' + esc(ord) + '"' + sel + dis + '>' + esc(optText) + '</option>';
         }).join('');
+        var guardPool = guardTargetOptions.filter(function (g) { return g.id !== u.stableId; });
         var guardHtml = u.order === 'guard' ? (
           '<label class="l1-tactic-guard-row"><span>護衛對象</span><select class="l1-tactic-sel" data-member-guard="' + esc(u.stableId) + '">' +
-          guardTargetOptions.map(function (g) {
+          guardPool.map(function (g) {
             return '<option value="' + esc(g.id) + '"' + (u.guardTarget === g.id ? ' selected' : '') + '>' + esc(g.label) + '</option>';
           }).join('') +
           '</select></label>'
@@ -1032,6 +1051,20 @@
       '</div>',
     ].join('');
 
+    slotEl.setAttribute('data-tactic-sig', [
+      summary.effectiveTemplateId,
+      summary.source,
+      summary.reason || '',
+      prefs.templateId,
+      prefs.applyToIdle ? '1' : '0',
+      prefs.autoSwitch ? '1' : '0',
+      prefs.priorityRescue ? '1' : '0',
+      prefs.healThresholdSource,
+      prefs.reserveMpPct || 0,
+      liveUnits.map(function (u) { return u.stableId + ':' + (u.downed ? 'D' : 'U') + ':' + u.order; }).join(','),
+      persist.reason || ''
+    ].join('|'));
+
     slotEl.onclick = function (ev) {
       var tBtn = ev.target && ev.target.closest('[data-tactic-id]');
       if (tBtn && typeof cmd.setActiveTemplateId === 'function') {
@@ -1039,8 +1072,15 @@
         var prevEff = summary.effectiveTemplateId;
         try {
           cmd.setActiveTemplateId(nextId);
-          cmd.clearIdleRuntimeState();
+          if (typeof cmd.markManualTemplateLogged === 'function') {
+            cmd.markManualTemplateLogged(nextId);
+          } else {
+            cmd.clearIdleRuntimeState();
+          }
           renderTacticBody(slotEl);
+          if (typeof window.renderSquadPanel === 'function') {
+            try { window.renderSquadPanel(); } catch (_) {}
+          }
           if (prevEff !== nextId) {
             var nextCfg = cmd.getActiveTemplate();
             var msg = '【隊伍戰術】手動切換為「' + ((nextCfg && nextCfg.label) || nextId) + '」（已退出自動切換，下一次決策生效）。';
@@ -2238,10 +2278,62 @@
     }
   }
 
+  var tacticLiveTimer = null;
+  function refreshVisibleTacticContainers() {
+    var cmd = window.MOD_SQUAD_CMD;
+    if (!cmd || typeof cmd.getCurrentStatusSummary !== 'function') return;
+    var targets = [];
+    if (activeDesktop && store) {
+      var commSt = store.getState('community');
+      if (commSt && commSt.open && !commSt.minimized && !commSt.shaded && commSt.subTab === 'tactic') {
+        var commWin = document.getElementById('l1-win-community');
+        var slot = commWin && commWin.querySelector('.l1-win-custom-slot');
+        if (slot && !slot.classList.contains('hidden')) targets.push(slot);
+      }
+    }
+    var mobileSlot = document.getElementById('squad-tab-tactic');
+    if (mobileSlot && !mobileSlot.classList.contains('hidden') && mobileSlot.offsetParent !== null) {
+      targets.push(mobileSlot);
+    }
+    if (!targets.length) return;
+    var summary = cmd.getCurrentStatusSummary('idle');
+    var prefs = summary.prefs || {};
+    var persist = summary.persistStatus || {};
+    var p = (typeof player !== 'undefined' && player && player.cls) ? player : null;
+    var unitSig = '';
+    if (p) {
+      unitSig = (p.allies || []).filter(Boolean).map(function (a) {
+        var sid = cmd.resolveMemberStableId(a, 'merc');
+        return sid + ':' + (a._downed ? 'D' : 'U') + ':' + cmd.getMemberOrder(sid);
+      }).join(',');
+    }
+    var sig = [
+      summary.effectiveTemplateId,
+      summary.source,
+      summary.reason || '',
+      prefs.templateId,
+      prefs.applyToIdle ? '1' : '0',
+      prefs.autoSwitch ? '1' : '0',
+      prefs.priorityRescue ? '1' : '0',
+      prefs.healThresholdSource,
+      prefs.reserveMpPct || 0,
+      unitSig,
+      persist.reason || ''
+    ].join('|');
+    var actEl = document.activeElement;
+    for (var ti = 0; ti < targets.length; ti++) {
+      var tSlot = targets[ti];
+      if (tSlot.getAttribute('data-tactic-sig') === sig) continue;
+      if (actEl && tSlot.contains(actEl) && (actEl.tagName === 'INPUT' || actEl.tagName === 'SELECT')) continue;
+      renderTacticBody(tSlot);
+    }
+  }
+
   function init() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (store) return;
     store = createWindowStateStore(WINDOW_DEFS, window.localStorage);
+    window.L1_RENDER_TACTIC_BODY = renderTacticBody;
     syncViewportMode();
     window.addEventListener('resize', syncViewportMode);
     window.addEventListener('keydown', onKeyDown);
@@ -2249,6 +2341,9 @@
       assistTimer = window.setInterval(function () {
         if (activeDesktop) refreshAssistantBadgeAndBody(false);
       }, 15000);
+    }
+    if (!tacticLiveTimer) {
+      tacticLiveTimer = window.setInterval(refreshVisibleTacticContainers, 1000);
     }
   }
 

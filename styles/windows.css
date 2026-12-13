@@ -904,12 +904,18 @@
   }
 
   html.l1-v4-client #squad-panel #squad-tab-btn-team,
-  html.l1-v4-client #squad-panel #squad-tab-btn-skill {
+  html.l1-v4-client #squad-panel #squad-tab-btn-skill,
+  html.l1-v4-client #squad-panel #squad-tab-btn-tactic {
     border: 1px solid #6f5d42 !important;
     border-radius: 0 !important;
     background: rgba(24, 19, 14, 0.92) !important;
     color: #cbbda0 !important;
     font-family: var(--v4-font-pixel);
+  }
+
+  html.l1-v4-client #squad-panel #squad-tab-btn-tactic,
+  html.l1-v4-client #squad-panel #squad-tab-tactic {
+    display: none !important;
   }
 
   html.l1-v4-client #squad-panel #squad-tab-btn-team.is-active,
@@ -1412,11 +1418,185 @@
     color: #bfb299;
   }
 
-  html.l1-v4-client .l1-win-tactic-foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 4px;
-    border-top: 1px solid #493d2d;
+  html.l1-v4-client .l1-tactic-note {
+    font-size: 10px;
+    line-height: 1.35;
+    color: #c5b186;
   }
+}
+
+/* 手機與非 v4shell 模式共用同一套黑鐵古銅戰術樣式 */
+#squad-tab-tactic .l1-win-tactic-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+  font-family: var(--v4-font-pixel, inherit);
+}
+#squad-tab-tactic .l1-win-tactic-grid.is-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#squad-tab-tactic .l1-win-tactic-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  text-align: left;
+  background: rgba(16, 13, 11, 0.92);
+  border: 1px solid #66553c;
+  color: #e4d6ba;
+  cursor: pointer;
+}
+#squad-tab-tactic .l1-win-tactic-btn.is-on {
+  border-color: #e2be73;
+  background: rgba(74, 52, 22, 0.78);
+  color: #fff4d2;
+}
+#squad-tab-tactic .l1-win-tactic-btn.is-auto-on {
+  border-color: #a48a57;
+  background: rgba(54, 43, 24, 0.68);
+}
+#squad-tab-tactic .l1-win-tactic-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5dfab;
+}
+#squad-tab-tactic .l1-tactic-tile-sub {
+  font-size: 10px;
+  color: #c8b68e;
+}
+#squad-tab-tactic .l1-tactic-active-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c3b69f;
+  padding: 4px 7px;
+  background: rgba(16, 13, 10, 0.82);
+  border-left: 2px solid #b59252;
+}
+#squad-tab-tactic .l1-tactic-status-card,
+#squad-tab-tactic .l1-tactic-custom-box,
+#squad-tab-tactic .l1-tactic-opts-box,
+#squad-tab-tactic .l1-tactic-members-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  background: rgba(20, 17, 13, 0.9);
+  border: 1px solid #594b37;
+}
+#squad-tab-tactic .l1-tactic-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #f6e0ab;
+}
+#squad-tab-tactic .l1-tactic-badge {
+  padding: 1px 6px;
+  font-size: 10px;
+  border: 1px solid #746247;
+  background: rgba(45, 36, 24, 0.92);
+  color: #e2cfa4;
+  white-space: nowrap;
+}
+#squad-tab-tactic .l1-tactic-badge.is-auto {
+  border-color: #caa456;
+  color: #ffe8a6;
+  background: rgba(77, 56, 22, 0.88);
+}
+#squad-tab-tactic .l1-tactic-badge.is-disabled {
+  border-color: #5b5349;
+  color: #b4a997;
+  background: rgba(34, 30, 26, 0.88);
+}
+#squad-tab-tactic .l1-tactic-status-reason,
+#squad-tab-tactic .l1-tactic-eff-vals,
+#squad-tab-tactic .l1-tactic-note {
+  font-size: 11px;
+  line-height: 1.38;
+  color: #c8bca6;
+}
+#squad-tab-tactic .l1-tactic-warn {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 4px 6px;
+  border: 1px solid #8c5a32;
+  background: rgba(68, 36, 16, 0.78);
+  color: #f7c78e;
+}
+#squad-tab-tactic .l1-tactic-subhead {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6cf9b;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #453a2a;
+}
+#squad-tab-tactic .l1-tactic-chk {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #ddd2bc;
+}
+#squad-tab-tactic .l1-tactic-chk input {
+  margin-top: 2px;
+  accent-color: #c99d4b;
+}
+#squad-tab-tactic .l1-tactic-num-row,
+#squad-tab-tactic .l1-tactic-guard-row,
+#squad-tab-tactic .l1-tactic-member-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #d6cab4;
+}
+#squad-tab-tactic .l1-tactic-num-row input[type="number"],
+#squad-tab-tactic .l1-tactic-sel {
+  background: #14110d;
+  color: #f2e4c4;
+  border: 1px solid #6b5a42;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+#squad-tab-tactic .l1-tactic-num-row input[type="number"] {
+  width: 58px;
+  text-align: right;
+}
+#squad-tab-tactic .l1-tactic-member-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 6px;
+  background: rgba(14, 12, 9, 0.78);
+  border: 1px solid #44392a;
+}
+#squad-tab-tactic .l1-tactic-member-label {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+#squad-tab-tactic .l1-tactic-member-label strong {
+  color: #f3dfb0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#squad-tab-tactic .l1-tactic-member-label em {
+  font-style: normal;
+  font-size: 10px;
+  color: #aa9d88;
+  white-space: nowrap;
+}
+#squad-tab-tactic .l1-tactic-empty {
+  font-size: 11px;
+  color: #b4a690;
+  padding: 4px 2px;
 }

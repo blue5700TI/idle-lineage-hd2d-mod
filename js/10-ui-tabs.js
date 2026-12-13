@@ -2619,7 +2619,10 @@ function renderSquadPanel() {
     let _summonSk = (typeof summonV2ActiveSk === 'function') ? summonV2ActiveSk() : '';
     let _summonVisible = _summons.length > 0 || !!(player && player._summonV2On && _summonSk && typeof summonV2Knows === 'function' && summonV2Knows(_summonSk));
     let _guards = (typeof guardV2List === 'function' && player && player.cls) ? guardV2List() : [];   // 🏰 城堡護衛（可招募的協同角色）
-    if (!allies.length && !_pets.length && !_summonVisible && !_guards.length) {
+    let _hasAnyUnit = allies.length || _pets.length || _summonVisible || _guards.length;
+    let _isDesktopV4 = typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('l1-v4-client');
+    let _allowEmptyMobileTactic = !_isDesktopV4 && typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && (!MOD_SQUAD_CMD.isEnabled || MOD_SQUAD_CMD.isEnabled());
+    if (!_hasAnyUnit && !_allowEmptyMobileTactic) {
         // 常駐組隊窗仍會顯示，最後一名離隊時移除上次繪製的隊員。
         if (_squadSigTeam) document.getElementById('squad-tab-team').textContent = '';
         if (_squadSigSkill) document.getElementById('squad-tab-skill').textContent = '';
@@ -2647,7 +2650,10 @@ function renderSquadPanel() {
     let _squadRebuilt = false;
     if (sigTeam !== _squadSigTeam) {
         _squadSigTeam = sigTeam;
-        document.getElementById('squad-tab-team').innerHTML = allies.map(a => {
+        let _emptyHint = (!_hasAnyUnit && _allowEmptyMobileTactic)
+            ? '<div class="text-xs text-amber-200/80 p-2 border border-amber-900/60 bg-black/30">尚無出戰隊員，可切至上方「戰術」頁預先設定模板與策略。</div>'
+            : '';
+        document.getElementById('squad-tab-team').innerHTML = _emptyHint + allies.map(a => {
             let s = a._slot;
             if (a._downed) {   // 🤝 Phase 3：倒地→灰顯卡片。返生術＝手動鈕（消耗MP·無冷卻立即）；復活卷軸＝v2.6.6 改自動（15秒冷卻結束身上有卷軸即自動使用），此處只顯示狀態文字（不可點）。每幀更新。
                 return `<div class="bg-slate-900/70 border border-red-900 rounded p-2 flex items-center justify-between gap-2" style="opacity:0.85;">
@@ -2768,7 +2774,7 @@ function renderSquadPanel() {
 
 function switchSquadTab(t) {
     _squadTab = t;
-    ['team', 'skill'].forEach(id => {
+    ['team', 'skill', 'tactic'].forEach(id => {
         let e = document.getElementById('squad-tab-' + id); if (e) e.classList.toggle('hidden', id !== t);
         let b = document.getElementById('squad-tab-btn-' + id);
         if (b) {
@@ -2778,6 +2784,10 @@ function switchSquadTab(t) {
             b.style.color = on ? '#ffffff' : '#cbd5e1';
         }
     });
+    if (t === 'tactic' && typeof window.L1_RENDER_TACTIC_BODY === 'function') {
+        let tacEl = document.getElementById('squad-tab-tactic');
+        if (tacEl) window.L1_RENDER_TACTIC_BODY(tacEl);
+    }
 }
 
 function _findAlly(slot) { return (player.allies || []).find(a => a && String(a._slot) === String(slot)); }
@@ -2790,6 +2800,14 @@ function setAllyTacticOrder(stableId, ord) {
         MOD_SQUAD_CMD.setMemberOrder(stableId, ord);
         _squadSigSkill = '';
         try { renderSquadPanel(); } catch (e) {}
+        if (typeof window.L1_RENDER_TACTIC_BODY === 'function') {
+            try {
+                let commSlot = document.querySelector('#l1-win-community .l1-win-custom-slot');
+                if (commSlot && !commSlot.classList.contains('hidden')) window.L1_RENDER_TACTIC_BODY(commSlot);
+                let mobSlot = document.getElementById('squad-tab-tactic');
+                if (mobSlot && !mobSlot.classList.contains('hidden')) window.L1_RENDER_TACTIC_BODY(mobSlot);
+            } catch (e2) {}
+        }
     }
 }
 function setAllyPotHp(slot, val) { let a = _findAlly(slot); if (a) { a._potHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🍶 v2.6.4 喝藥水門檻（獨立·低於此%→喝隊長藥水；0=關閉）

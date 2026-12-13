@@ -2007,14 +2007,7 @@
         function triggerHotbarAction(actionId) {
             if (actionId === 'recall') return triggerRecallHome();
             if (actionId === 'cycle_tactic') {
-                var tr = engine.dispatchCommand({ type: 'cycle_tactic' });
-                if (tr && tr.ok) {
-                    var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
-                    showToast('隊伍戰術：' + tLbl, '#fde68a');
-                    appendLog('隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
-                    syncHud();
-                }
-                return tr;
+                return cycleHallTacticManualOrAuto();
             }
             if (actionId === 'cycle_party') return applyCompanionPreset();
             if (actionId === 'cycle_morph') {
@@ -3076,6 +3069,11 @@
             if (battleReportModalEl) battleReportModalEl.style.display = 'none';
             syncModalOpenClass();
             mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
+            hallTacticState = null;
+            lastHallTacticSyncSec = -999;
+            if (engine && typeof engine.dispatchCommand === 'function') {
+                engine.dispatchCommand({ type: 'clear_manual_tactic' });
+            }
             var bhCfg = (targetId === 'boss_hall' && mapOpts) ? {
                 bossId: mapOpts.bossId || 'blackelder',
                 difficulty: mapOpts.difficulty || 'practice',
@@ -3536,16 +3534,42 @@
             });
         }
 
+        function cycleHallTacticManualOrAuto(forceRestoreAuto) {
+            if (!engine || typeof engine.dispatchCommand !== 'function') return { ok: false };
+            var isManualNow = !!(engine.state && engine.state.manualTacticOverride);
+            var curModeNow = engine.state ? engine.state.tacticMode : 'assist';
+            if ((forceRestoreAuto && isManualNow) || (isManualNow && curModeNow === 'hold')) {
+                engine.dispatchCommand({ type: 'clear_manual_tactic' });
+                lastHallTacticSyncSec = -999;
+                if (mapData && mapData.isBossHall) {
+                    syncBossHallTactics(true);
+                } else {
+                    engine.dispatchCommand({ type: 'set_tactic', mode: 'assist', manual: false });
+                    appendLog('已恢復自動隊伍戰術', '#fde68a');
+                }
+                showToast('已恢復自動戰術（跟隨模板）', '#fde68a');
+                syncHud();
+                return { ok: true, restoredAuto: true };
+            }
+            var tr = engine.dispatchCommand({ type: 'cycle_tactic', manual: true });
+            if (tr && tr.ok) {
+                var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
+                showToast('手動戰術：【' + tLbl + '】', '#fde68a');
+                appendLog('手動即時戰術切換為【' + tLbl + '】（切過待命後再點或右鍵可恢復自動）', '#fde68a');
+                syncHud();
+            }
+            return tr;
+        }
+
         if (tacticBtnEl) {
             tacticBtnEl.addEventListener('click', function () {
                 this.blur();
-                var tr = engine.dispatchCommand({ type: 'cycle_tactic' });
-                if (tr && tr.ok) {
-                    var tLbl = TACTIC_MODE_LABELS[tr.tacticMode] || tr.tacticMode;
-                    showToast('隊伍戰術：【' + tLbl + '】', '#fde68a');
-                    appendLog('隊伍戰術已切換為【' + tLbl + '】', '#fde68a');
-                    syncHud();
-                }
+                cycleHallTacticManualOrAuto(false);
+            });
+            tacticBtnEl.addEventListener('contextmenu', function (ev) {
+                ev.preventDefault();
+                this.blur();
+                cycleHallTacticManualOrAuto(true);
             });
         }
 
@@ -3581,18 +3605,21 @@
                 engine.dispatchCommand({ type: 'set_tactic_profile', profile: null });
                 return;
             }
-            var isSandbox = !(hallState && hallState.formalMode && !hallState.trialLabel);
+            var isSandbox = !(hallState && hallState.formalMode && !hallState.trialLabel)
+                || !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
             var scopeOpts = { sandbox: isSandbox };
             var prefs = root.MOD_SQUAD_CMD.loadPrefs(scopeOpts);
             var p = engine.player || {};
             var comps = Array.isArray(engine.state.companions) ? engine.state.companions : [];
             var mobs = Array.isArray(engine.state.mobs) ? engine.state.mobs : [];
             var backlineIds = Object.create(null);
+            var uidToStableId = Object.create(null);
             var members = [];
             for (var ci = 0; ci < comps.length; ci++) {
                 var c = comps[ci];
                 if (!c) continue;
                 var sid = c.stableId || c.uid;
+                if (c.uid) uidToStableId[String(c.uid)] = sid;
                 var isFront = c.attackKind === 'melee';
                 if (!isFront) {
                     backlineIds[sid] = true;
@@ -3623,7 +3650,8 @@
             for (var mi = 0; mi < mobs.length; mi++) {
                 var m = mobs[mi];
                 if (!m || m.state === combatApi.MOB_STATES.DEAD || m.state === combatApi.MOB_STATES.LEASH) continue;
-                var threatId = m.lastTargetType === 'player' ? 'leader' : (m.lastTargetUid || null);
+                var rawThreatUid = m.lastTargetUid != null ? String(m.lastTargetUid) : null;
+                var threatId = m.lastTargetType === 'player' ? 'leader' : (rawThreatUid ? (uidToStableId[rawThreatUid] || rawThreatUid) : null);
                 mobSnap.push({
                     id: String(m.uid),
                     hp: Math.floor(m.hp || 0),
@@ -3793,7 +3821,12 @@
 
             if (tacticBtnEl) {
                 var curTac = (engine.state && engine.state.tacticMode) || 'assist';
-                tacticBtnEl.textContent = TACTIC_MODE_LABELS[curTac] || '圍攻';
+                var manualTac = !!(engine.state && engine.state.manualTacticOverride);
+                var tacTxt = TACTIC_MODE_LABELS[curTac] || '圍攻';
+                tacticBtnEl.textContent = manualTac ? ('手·' + tacTxt) : tacTxt;
+                tacticBtnEl.title = manualTac
+                    ? '手動即時戰術優先中（切過待命再點一次或右鍵可恢復自動）'
+                    : '點擊切換手動戰術（跟隨模板自動同步中）';
             }
             if (partyBtnEl) {
                 var compsCount = (engine.state && engine.state.companions) ? engine.state.companions.length : 0;
@@ -8831,6 +8864,8 @@
             cleanup: function () {
                 ui.ready = false;
                 sceneRef = null;
+                hallTacticState = null;
+                try { if (engine && typeof engine.dispatchCommand === 'function') engine.dispatchCommand({ type: 'clear_manual_tactic' }); } catch (eTac) {}
                 if (typeof unsubAudio === 'function') {
                     try { unsubAudio(); } catch (e) {}
                     unsubAudio = null;

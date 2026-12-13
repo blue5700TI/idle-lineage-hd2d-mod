@@ -130,8 +130,18 @@
     var sessionMemberOrders = Object.create(null);
     var sessionGuardTargets = Object.create(null);
     var runtimeStates = Object.create(null);
+    var persistStatusByScope = Object.create(null);
     var lastPersistStatus = { ok: true, persistent: true, degraded: false, reason: 'ok', message: '' };
     var idleTickCache = { scopeKey: '', tick: -1, decision: null };
+
+    var DEFAULT_TEAM_AURA_SKILLS = Object.freeze(['sk_elf_earthbless', 'sk_royal_burnweapon', 'sk_royal_shield', 'sk_elf_dancefire']);
+    var DEFAULT_TEAM_SHARE_BUFFS = Object.freeze([
+        'sk_holy_wpn', 'sk_dex_up', 'sk_haste_spell', 'sk_greater_haste', 'sk_bless_wpn', 'sk_str_up',
+        'sk_holy_barrier', 'sk_illu_ogre', 'sk_illu_focus', 'sk_illu_lich', 'sk_illu_golem', 'sk_illu_avatar',
+        'sk_elf_watervital', 'sk_elf_windshot', 'sk_elf_earthshield', 'sk_elf_preciseshot', 'sk_elf_stormeye', 'sk_heal_energy_storm'
+    ]);
+    var DISPEL_SKILL_IDS = Object.freeze(['sk_antidote', 'sk_holy_light', 'sk_cancel']);
+    var GUARD_SKILL_IDS = Object.freeze(['sk_solid_shield', 'sk_reduction_armor', 'sk_counter_barrier']);
 
     function isEnabled() {
         return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
@@ -364,6 +374,13 @@
         }
         var legacyTpl = scope.sandbox ? 'balanced' : readLegacyTemplateId();
         var result = { prefs: createDefaultPrefs(legacyTpl), corrupted: false };
+        var nextStatus = {
+            ok: true,
+            persistent: scope.persistent,
+            degraded: false,
+            reason: scope.persistent ? 'ok' : 'session_only',
+            message: scope.persistent ? '' : '目前角色無穩定身分，戰術偏好僅保留於本次工作階段。'
+        };
         if (scope.persistent && typeof localStorage !== 'undefined') {
             try {
                 var rawStr = localStorage.getItem(scope.storageKey);
@@ -371,7 +388,7 @@
                     var parsed = JSON.parse(rawStr);
                     result = sanitizePrefs(parsed, legacyTpl);
                     if (result.corrupted) {
-                        lastPersistStatus = {
+                        nextStatus = {
                             ok: false,
                             persistent: false,
                             degraded: true,
@@ -382,7 +399,7 @@
                 }
             } catch (e) {
                 result = { prefs: createDefaultPrefs('balanced'), corrupted: true };
-                lastPersistStatus = {
+                nextStatus = {
                     ok: false,
                     persistent: false,
                     degraded: true,
@@ -391,6 +408,8 @@
                 };
             }
         }
+        persistStatusByScope[scope.scopeKey] = nextStatus;
+        lastPersistStatus = Object.assign({}, nextStatus);
         prefsCache[scope.scopeKey] = clonePrefs(result.prefs);
         return clonePrefs(result.prefs);
     }
@@ -410,6 +429,7 @@
                 reason: 'session_only',
                 message: '目前角色無穩定身分，戰術偏好僅保留於本次工作階段。'
             };
+            persistStatusByScope[scope.scopeKey] = Object.assign({}, lastPersistStatus);
             return { ok: true, persistent: false, prefs: clonePrefs(clean), status: Object.assign({}, lastPersistStatus) };
         }
         try {
@@ -424,6 +444,7 @@
                 reason: 'ok',
                 message: '偏好已保存。'
             };
+            persistStatusByScope[scope.scopeKey] = Object.assign({}, lastPersistStatus);
             return { ok: true, persistent: true, prefs: clonePrefs(clean), status: Object.assign({}, lastPersistStatus) };
         } catch (e) {
             lastPersistStatus = {
@@ -433,6 +454,7 @@
                 reason: 'write_failed',
                 message: '無法寫入本機儲存空間，本次戰術變更僅於此次工作階段生效。'
             };
+            persistStatusByScope[scope.scopeKey] = Object.assign({}, lastPersistStatus);
             return { ok: false, persistent: false, prefs: clonePrefs(clean), status: Object.assign({}, lastPersistStatus) };
         }
     }
@@ -445,13 +467,27 @@
             }
             if (patch.applyToIdle !== undefined) cur.applyToIdle = !!patch.applyToIdle;
             if (patch.autoSwitch !== undefined) cur.autoSwitch = !!patch.autoSwitch;
-            if (patch.priorityRescue !== undefined) cur.priorityRescue = !!patch.priorityRescue;
-            if (patch.reserveMpPct !== undefined) cur.reserveMpPct = clampPct(patch.reserveMpPct, cur.reserveMpPct);
+            if (patch.priorityRescue !== undefined) {
+                cur.priorityRescue = !!patch.priorityRescue;
+                if (cur.templateId === CUSTOM_TEMPLATE_ID && cur.custom) {
+                    cur.custom.priorityRescue = cur.priorityRescue;
+                }
+            }
+            if (patch.reserveMpPct !== undefined) {
+                cur.reserveMpPct = clampPct(patch.reserveMpPct, cur.reserveMpPct);
+                if (cur.templateId === CUSTOM_TEMPLATE_ID && cur.custom) {
+                    cur.custom.reserveMpPct = cur.reserveMpPct;
+                }
+            }
             if (patch.healThresholdSource !== undefined) {
                 cur.healThresholdSource = patch.healThresholdSource === 'template' ? 'template' : 'member';
             }
             if (patch.custom && typeof patch.custom === 'object') {
                 cur.custom = Object.assign({}, cur.custom, patch.custom);
+                if (cur.templateId === CUSTOM_TEMPLATE_ID) {
+                    if (patch.custom.priorityRescue !== undefined) cur.priorityRescue = !!cur.custom.priorityRescue;
+                    if (patch.custom.reserveMpPct !== undefined) cur.reserveMpPct = clampPct(cur.custom.reserveMpPct, cur.reserveMpPct);
+                }
             }
             if (patch.memberOrders && typeof patch.memberOrders === 'object') {
                 cur.memberOrders = Object.assign({}, cur.memberOrders, patch.memberOrders);
@@ -465,10 +501,17 @@
 
     function clearPrefsCache() {
         prefsCache = Object.create(null);
+        persistStatusByScope = Object.create(null);
         idleTickCache = { scopeKey: '', tick: -1, decision: null };
     }
 
-    function getLastPersistStatus() {
+    function getLastPersistStatus(scopeOpts) {
+        if (scopeOpts || (typeof player !== 'undefined' && player && player.cls)) {
+            var scope = resolveRoleStorageScope(scopeOpts);
+            if (persistStatusByScope[scope.scopeKey]) {
+                return Object.assign({}, persistStatusByScope[scope.scopeKey]);
+            }
+        }
         return Object.assign({}, lastPersistStatus);
     }
 
@@ -563,7 +606,13 @@
         }
         var cur = loadPrefs(scopeOpts);
         if (id === CUSTOM_TEMPLATE_ID && cur.templateId !== CUSTOM_TEMPLATE_ID) {
-            cur.custom = createCustomFromTemplate(SQUAD_TEMPLATES[cur.templateId] ? cur.templateId : cur.custom.baseTemplateId);
+            var baseId = SQUAD_TEMPLATES[cur.templateId] ? cur.templateId : cur.custom.baseTemplateId;
+            var nextCustom = createCustomFromTemplate(baseId);
+            nextCustom.priorityRescue = !!(nextCustom.priorityRescue || cur.priorityRescue);
+            nextCustom.reserveMpPct = Math.max(nextCustom.reserveMpPct || 0, clampPct(cur.reserveMpPct, 0));
+            cur.custom = nextCustom;
+            cur.priorityRescue = nextCustom.priorityRescue;
+            cur.reserveMpPct = nextCustom.reserveMpPct;
         }
         cur.templateId = id;
         // 手動選擇立即退出自動模式
@@ -621,8 +670,43 @@
         return resolveTemplateConfig(prefs.templateId, prefs);
     }
 
+    function isSkillElemAllowed(member, sk, sid) {
+        if (!sk) return true;
+        if (!sk.reqEle && !sk.reqEleAny) return true;
+        if (member && Array.isArray(member.grantedSkills) && member.grantedSkills.indexOf(sid) >= 0) return true;
+        var ele = (member && member.elfEle) || '';
+        if (sk.reqEle && ele !== sk.reqEle) return false;
+        if (sk.reqEleAny && !ele) return false;
+        return true;
+    }
+
+    function isMercAutoSkillEnabled(member, sid) {
+        if (!member || !sid) return false;
+        if (member._autoBuff && Object.prototype.hasOwnProperty.call(member._autoBuff, sid)) {
+            return !!member._autoBuff[sid];
+        }
+        if (member.config && member.config.autoBuffSkills && Object.prototype.hasOwnProperty.call(member.config.autoBuffSkills, sid)) {
+            return !!member.config.autoBuffSkills[sid];
+        }
+        return false;
+    }
+
+    function isKnownTeamAura(sid) {
+        if (typeof TEAM_AURA_SKILLS !== 'undefined' && TEAM_AURA_SKILLS && typeof TEAM_AURA_SKILLS.indexOf === 'function') {
+            return TEAM_AURA_SKILLS.indexOf(sid) >= 0;
+        }
+        return DEFAULT_TEAM_AURA_SKILLS.indexOf(sid) >= 0;
+    }
+
+    function isKnownTeamShareBuff(sid) {
+        if (typeof TEAM_SHARE_BUFFS !== 'undefined' && TEAM_SHARE_BUFFS && typeof TEAM_SHARE_BUFFS.has === 'function') {
+            return TEAM_SHARE_BUFFS.has(sid);
+        }
+        return DEFAULT_TEAM_SHARE_BUFFS.indexOf(sid) >= 0;
+    }
+
     /**
-     * 判斷某單位的技能能力與可用指令清單（不可用者回傳停用原因）
+     * 判斷某單位的技能能力與可用指令清單（對齊 js/00-data.js 與 js/01-drops-config.js 真實鍵值）
      */
     function getMemberCapabilities(member, kind, dbSkills) {
         var k = String(kind || (member && member.kind) || 'merc');
@@ -642,13 +726,19 @@
         } else if (member) {
             var cls = String(member.cls || '');
             isFrontline = !(cls === 'mage' || cls === '法師' || cls === 'elf' || cls === '妖精' || cls === 'illusion' || cls === '幻術士' || member.attackKind === 'ranged' || member.attackKind === 'mage');
-            if (member.canHeal) {
+            if (member.canHeal === true) {
                 hasHeal = true;
                 hasSupport = true;
             }
             if (member._healSkill) {
                 var hsk = skDb[member._healSkill];
-                if (!hsk || hsk.type === 'heal' || hsk.healSlot) {
+                if (hsk) {
+                    var isTrueHeal = hsk.type === 'heal' && !hsk.autoBuff && !hsk.hot && DISPEL_SKILL_IDS.indexOf(member._healSkill) === -1;
+                    if (isTrueHeal && isSkillElemAllowed(member, hsk, member._healSkill)) {
+                        hasHeal = true;
+                        hasSupport = true;
+                    }
+                } else if (DISPEL_SKILL_IDS.indexOf(member._healSkill) === -1) {
                     hasHeal = true;
                     hasSupport = true;
                 }
@@ -657,21 +747,26 @@
                 var ask = skDb[member._atkSkill];
                 if (!ask || ask.type === 'atk') hasAttackSkill = true;
             }
+            if (member._setIron5) hasGuardSkill = true;
             var skills = Array.isArray(member.skills) ? member.skills : [];
             for (var i = 0; i < skills.length; i++) {
                 var sid = skills[i];
                 var d = skDb[sid];
-                if (!d) continue;
-                if (d.type === 'heal' || d.hot || sid === 'sk_cancel' || sid === 'sk_holy_light' || sid === 'sk_antidote') {
-                    hasSupport = true;
-                    if (d.type === 'heal' && !d.autoBuff && !d.hot && sid !== 'sk_cancel' && sid !== 'sk_holy_light' && sid !== 'sk_antidote') {
+                if (!isSkillElemAllowed(member, d, sid)) continue;
+                var isDispel = DISPEL_SKILL_IDS.indexOf(sid) >= 0;
+                var isHot = !!(d && d.hot && d.autoBuff);
+                var isSupportAura = isKnownTeamAura(sid) || isKnownTeamShareBuff(sid);
+                if (d && d.type === 'heal' && !d.autoBuff && !d.hot && !isDispel) {
+                    // 單體或全隊治癒技能需設為目前 _healSkill 才會主動治療，避免僅學過卻未裝備/選用被誤判
+                    if (member.canHeal === true) {
                         hasHeal = true;
+                        hasSupport = true;
                     }
                 }
-                if (d.type === 'buff' && (d.autoBuff || d.teamAura || d.groupBuff)) {
+                if ((isDispel || isHot || isSupportAura) && isMercAutoSkillEnabled(member, sid)) {
                     hasSupport = true;
                 }
-                if (sid === 'sk_knight_iron_guard' || sid === 'sk_warrior_taunt' || d.taunt) {
+                if (GUARD_SKILL_IDS.indexOf(sid) >= 0 && isMercAutoSkillEnabled(member, sid)) {
                     hasGuardSkill = true;
                 }
             }
@@ -714,9 +809,10 @@
         return (mp - cost) >= reserveFloor;
     }
 
-    function createRuntimeState() {
+    function createRuntimeState(initialTemplateId) {
         return {
-            effectiveTemplateId: 'balanced',
+            initialized: false,
+            effectiveTemplateId: initialTemplateId || null,
             source: 'manual',
             reason: '',
             autoRule: null,
@@ -920,10 +1016,12 @@
             reason = '殿堂手動即時指令優先';
         }
 
-        var prevEffectiveId = prev.effectiveTemplateId || prefs.templateId;
-        var templateChanged = (prev.lastLoggedTemplateId != null && prev.lastLoggedTemplateId !== effectiveTemplateId)
-            || (prev.lastLoggedTemplateId == null && prevEffectiveId !== effectiveTemplateId);
+        var prevKnown = prev.lastLoggedTemplateId != null
+            ? prev.lastLoggedTemplateId
+            : (prev.initialized ? prev.effectiveTemplateId : null);
+        var templateChanged = prevKnown != null && prevKnown !== effectiveTemplateId;
 
+        nextState.initialized = true;
         nextState.effectiveTemplateId = effectiveTemplateId;
         nextState.source = source;
         nextState.reason = reason;
@@ -1292,6 +1390,37 @@
                 }
             }
         } catch (eSum) {}
+        try {
+            if (typeof necroSkeletonList === 'function') {
+                var skels = necroSkeletonList() || [];
+                for (var ki = 0; ki < skels.length; ki++) {
+                    var skel = skels[ki];
+                    if (!skel || skel._downed || (skel.hp || 0) <= 0) continue;
+                    var skId = resolveMemberStableId(skel, 'summon');
+                    aliveSessionIds.push(skId);
+                    members.push({
+                        id: skId,
+                        stableId: skId,
+                        kind: 'summon',
+                        name: skel.name || skel.form || '召喚骸骨',
+                        isFrontline: true,
+                        hp: Math.floor(skel.hp || 0),
+                        mhp: Math.max(1, Math.floor(skel.mhp || 1)),
+                        mp: 0,
+                        mmp: 0,
+                        alive: !skel._downed && (skel.hp || 0) > 0,
+                        downed: !!skel._downed,
+                        ccBlocked: false,
+                        castBlocked: true,
+                        hasHealSkill: false,
+                        hasSupportSkill: false,
+                        hasAttackSkill: false,
+                        hasGuardSkill: false,
+                        individualHealPct: 0
+                    });
+                }
+            }
+        } catch (eSkel) {}
         pruneSessionMemberOrders(aliveSessionIds);
 
         var leaderCaps = getMemberCapabilities(p, 'merc', skDb);
@@ -1391,6 +1520,23 @@
         runtimeStates[scope.scopeKey] = dec.nextState;
         idleTickCache = { scopeKey: scope.scopeKey, tick: curTick, decision: dec };
         return dec;
+    }
+
+    function markManualTemplateLogged(templateId, scopeOpts) {
+        var scope = resolveRoleStorageScope(scopeOpts);
+        var rt = getRuntimeState(scope.scopeKey);
+        var tid = isValidTemplateId(templateId, true) ? templateId : loadPrefs(scopeOpts).templateId;
+        rt.initialized = true;
+        rt.effectiveTemplateId = tid;
+        rt.source = 'manual';
+        rt.reason = '玩家手動選擇';
+        rt.autoRule = null;
+        rt.lowHpRecoverSince = null;
+        rt.lowEnemySince = null;
+        rt.lastLoggedTemplateId = tid;
+        rt.lastLoggedSource = 'manual';
+        idleTickCache = { scopeKey: '', tick: -1, decision: null };
+        return rt;
     }
 
     function clearIdleRuntimeState(scopeOpts) {
@@ -1803,6 +1949,7 @@
             };
         }
         var isIdle = mode !== 'boss_hall';
+        var persistSt = getLastPersistStatus(scopeOpts);
         if (isIdle && !prefs.applyToIdle) {
             return {
                 enabled: true,
@@ -1813,7 +1960,21 @@
                 reason: '尚未開啟「套用於放置」，目前維持原版個別行為',
                 prefs: prefs,
                 scope: scope,
-                persistStatus: getLastPersistStatus()
+                persistStatus: persistSt
+            };
+        }
+        var inSafe = isIdle && typeof mapState !== 'undefined' && mapState && mapState.current && String(mapState.current).indexOf('town_') === 0;
+        if (inSafe) {
+            return {
+                enabled: true,
+                active: true,
+                effectiveTemplateId: prefs.templateId,
+                effectiveConfig: resolveTemplateConfig(prefs.templateId, prefs),
+                source: 'manual',
+                reason: '安全區待命（沿用原選模板）',
+                prefs: prefs,
+                scope: scope,
+                persistStatus: persistSt
             };
         }
         var effId = (prefs.autoSwitch && rt && rt.autoRule && isValidTemplateId(rt.effectiveTemplateId, true))
@@ -1830,7 +1991,7 @@
             reason: reason,
             prefs: prefs,
             scope: scope,
-            persistStatus: getLastPersistStatus()
+            persistStatus: persistSt
         };
     }
 
@@ -1872,6 +2033,7 @@
         resetRuntimeState: resetRuntimeState,
         evaluateTacticsDecision: evaluateTacticsDecision,
         evaluateIdleLiveDecision: evaluateIdleLiveDecision,
+        markManualTemplateLogged: markManualTemplateLogged,
         clearIdleRuntimeState: clearIdleRuntimeState,
         resolveIdleTargetForMember: resolveIdleTargetForMember,
         getCurrentStatusSummary: getCurrentStatusSummary,

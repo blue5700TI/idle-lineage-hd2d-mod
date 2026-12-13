@@ -1189,6 +1189,7 @@ function changeMap(force) {
     state._kbVictory = false;     // 🏛️ 進入新地圖一併清除未結算的全滅旗標（避免雙BOSS祭壇殘留誤觸發）
     mapState.forceBoss = false;   // 🔧 傳送戒指的必出BOSS僅在施放傳送的當下有效：換地圖即失效，需再次手動施放傳送術
     if(typeof auditReset === 'function') auditReset();   // 換地圖：效率統計重置
+    try { if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.clearIdleRuntimeState === 'function') MOD_SQUAD_CMD.clearIdleRuntimeState(); } catch (e) {}
     
     // 👇 取得包覆地圖與村莊的父層 Panel
     let mapPanel = document.getElementById('town-view').parentElement;

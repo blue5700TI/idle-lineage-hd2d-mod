@@ -1057,14 +1057,15 @@
         if (root.AFK_TOGGLES && !root.AFK_TOGGLES.enabled('mod_squad_cmd')) {
             return '<div style="padding:20px;color:#fbbf24">王族傭兵戰術指揮中心已於外掛開關中停用，請開啟後再使用。</div>';
         }
-        var curId = api.getActiveTemplateId();
-        var curTpl = api.SQUAD_TEMPLATES[curId] || api.SQUAD_TEMPLATES.balanced;
+        var summary = (typeof api.getCurrentStatusSummary === 'function') ? api.getCurrentStatusSummary('idle') : null;
+        var curId = (summary && summary.prefs && summary.prefs.templateId) || api.getActiveTemplateId();
+        var curTpl = (summary && summary.effectiveConfig) || api.SQUAD_TEMPLATES[curId] || api.SQUAD_TEMPLATES.balanced;
         var tplCards = api.TEMPLATE_ORDER.map(function (id) {
             var tpl = api.SQUAD_TEMPLATES[id];
             var act = id === curId;
             var tacticLabel = TACTIC_MODE_LABELS[tpl.tacticMode] || tpl.tacticMode;
             return '<button data-sq-tpl="' + id + '" style="text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid ' + (act ? '#60a5fa' : '#334155') + ';background:' + (act ? '#1e3a8a' : '#0b1220') + ';color:#f8fafc">'
-                + '<div style="font-size:12px;font-weight:700">' + (act ? '✓ ' : '') + esc(tpl.label) + ' <span style="font-size:10px;color:#fde68a">[' + esc(tacticLabel) + '｜補血<' + tpl.healThresholdPct + '%]</span></div>'
+                + '<div style="font-size:12px;font-weight:700">' + (act ? '✓ ' : '') + esc(tpl.label) + ' <span style="font-size:10px;color:#fde68a">[' + esc(tacticLabel) + '｜補血≤' + tpl.healThresholdPct + '%]</span></div>'
                 + '<div style="font-size:11px;color:#cbd5e1;margin-top:2px">' + esc(tpl.desc) + '</div>'
                 + '</button>';
         }).join('');
@@ -1108,9 +1109,12 @@
         }
 
         var curTacticLabel = TACTIC_MODE_LABELS[curTpl.tacticMode] || curTpl.tacticMode;
+        var idleLinkNote = (summary && summary.prefs && summary.prefs.applyToIdle)
+            ? '放置聯動：已開啟（治療線 ' + ((summary.prefs.healThresholdSource === 'template') ? ('模板 ' + curTpl.healThresholdPct + '%') : '沿用隊員') + '）'
+            : '放置聯動：未開啟（僅套用於 2D 殿堂）';
         return [
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
-            '  <span style="font-size:12px;color:#93c5fd">目前模板：<strong>' + esc(curTpl.label) + '</strong>（進 2D 殿堂自動套用 ' + esc(curTacticLabel) + '，建議補血門檻 &lt; ' + curTpl.healThresholdPct + '%）</span>',
+            '  <span style="font-size:12px;color:#93c5fd">目前模板：<strong>' + esc(curTpl.label) + '</strong>（殿堂：' + esc(curTacticLabel) + '｜' + esc(idleLinkNote) + '）</span>',
             '  <button id="mod-sq-reset" style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px">清空戰績帳本</button>',
             '</div>',
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px">' + tplCards + '</div>',

@@ -1365,7 +1365,7 @@ function allyCastMagic(ally, sk) {
         let _wi = ally.eq && ally.eq.wpn, _w = _wi ? DB.items[_wi.id] : null;
         if (_w) {
             if (_w.eff === 'mp_drain' || _w.mpOnHit) { ally.mp = Math.min(ally.mmp || 0, (ally.mp || 0) + mpOnHitAmount(_w, capWpnEn(_wi.en))); }   // 命中回 MP（同 allyWeaponProcs·單一真相 mpOnHitAmount）
-            if (typeof WAND_LIGHTARROW_IDS !== 'undefined' && WAND_LIGHTARROW_IDS.includes(_wi.id) && !ally.classicMode && !allyHasMastery(ally, 'm_strike') && Math.random() < ((d.int || 0) / 60)) { let _rt = _allyProcTarget(getTarget()); if (_rt) allyProcLightArrow(ally, _rt); }   // 共鳴：int/60 免費光箭回魔（同 allyWeaponProcs）；🏅 v2.6.70 魔擊精通傭兵共鳴已改發魔擊→本補償塊(只補回魔·不套傷害proc)不再施放光箭
+            if (typeof WAND_LIGHTARROW_IDS !== 'undefined' && WAND_LIGHTARROW_IDS.includes(_wi.id) && !ally.classicMode && !allyHasMastery(ally, 'm_strike') && Math.random() < ((d.int || 0) / 60)) { let _rt = _allyProcTarget(_allyGetTarget()); if (_rt) allyProcLightArrow(ally, _rt); }   // 共鳴：int/60 免費光箭回魔（同 allyWeaponProcs）；🏅 v2.6.70 魔擊精通傭兵共鳴已改發魔擊→本補償塊(只補回魔·不套傷害proc)不再施放光箭
         }
     }
     renderMobs();
@@ -2328,7 +2328,15 @@ function allyRoyalAct(ally) {
     let sk = DB.skills[ally._atkSkill];
     let d = ally.d || {};
     if (sk && sk.type === 'atk' && sk.callAllies) {                                          // 👑 呼喚盟友：號召所有傭兵各補一刀
-        let allies = (player.allies || []).filter(a => a && a.curHp > 0);
+        let allies = (player.allies || []).filter(a => {
+            if (!a || a._downed || (a.curHp || 0) <= 0) return false;
+            if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.evaluateIdleLiveDecision === 'function' && typeof MOD_SQUAD_CMD.resolveIdleTargetForMember === 'function') {
+                let _dec = MOD_SQUAD_CMD.evaluateIdleLiveDecision();
+                let _res = (_dec && _dec.active) ? MOD_SQUAD_CMD.resolveIdleTargetForMember(a, 'merc', _dec) : null;
+                if (_res && _res.controlled && _res.intent && (_res.intent.order === 'hold' || _res.intent.allowAttack === false)) return false;
+            }
+            return true;
+        });
         let cost = Math.max(1, Math.ceil((sk.mp || 0) * (1 - (d.mpReduce || 0) / 100)));
         if (allyHasMastery(ally, 'i_mana')) cost *= 2;   // 🔮 v3.1.78 魔力精通（傭兵）：攻擊技 MP 消耗加倍（與 MP 上限加倍配套·原 inline 公式漏掉·buff 維持走 getMpCost 已含）
         cost = _allyWpnFullHpMpHalf(ally, cost);   // 🏺 v3.1.80 巫師的黑暗魔導書（傭兵）：滿血時攻擊技 MP 減半
@@ -2474,7 +2482,7 @@ function allyCubeTick(ally) {
             let _sv = player; player = ally;
             try {
                 if (c.kind === 'slow') live.forEach(m => applyMobStatus(m, { kind: 'slow', pbase: 150, dur: 4 }, sk.n));
-                else if (c.kind === 'mrdown') { let t = getTarget(); if (t && t.curHp > 0) applyMobStatus(t, { kind: 'mrhalf', pbase: 200, dur: c.dur || 4 }, sk.n); }
+                else if (c.kind === 'mrdown') { let t = _allyGetTarget(); if (t && t.curHp > 0) applyMobStatus(t, { kind: 'mrhalf', pbase: 200, dur: c.dur || 4 }, sk.n); }
             } finally { player = _sv; }
         }
     });
@@ -2526,7 +2534,7 @@ function allyStormTick(ally, sk, noMageBonus) {
 }
 // 🔮 傭兵粉碎能量：基礎＝武器傷害(目標大小)＋近/遠距離傷害(依武器)＋強化值，套用統一魔法傷害與幻術士專屬階級倍率，不計武器特效；🔮 魔法技能→必定命中、不扣 DR/硬皮。回傳 true=已施放；false=MP不足→退回普攻
 function allyCastCrush(ally, sk) {
-    let t = getTarget(); if (!t || t.curHp <= 0) return false;
+    let t = _allyGetTarget(); if (!t || t.curHp <= 0) return false;
     let d = ally.d || {};
     let cost = (sk.mp || 0) > 0 ? Math.max(1, Math.ceil(sk.mp * (1 - (d.mpReduce || 0) / 100))) : 0;
     if (allyHasMastery(ally, 'i_mana')) cost *= 2;   // 🔮 v3.1.78 魔力精通（傭兵）：攻擊技 MP 消耗加倍（與 MP 上限加倍配套·原 inline 公式漏掉·buff 維持走 getMpCost 已含）
@@ -2558,7 +2566,7 @@ function allyCastCrush(ally, sk) {
 }
 // 🐉 傭兵控制系異常技（護衛毀滅/恐懼無助/驚悚死神）：固定機率施加自訂異常狀態（比照玩家 castSkillInner 9178；傭兵不付 HP，僅付 MP）。回傳 true=已施放；false=已有狀態/MP不足→退回普攻
 function allyCastFixedStatus(ally, sk) {
-    let t = getTarget(); if (!t || t.curHp <= 0) return false;
+    let t = _allyGetTarget(); if (!t || t.curHp <= 0) return false;
     let fs = sk.fixedStatus; if (!fs) return false;
     if (sk.noRecastStatus && t.st && t.st[sk.noRecastStatus] > 0) return false;   // 已有狀態：不重複（不耗 MP）
     let d = ally.d || {};
@@ -2579,7 +2587,7 @@ function allyCastFixedStatus(ally, sk) {
 }
 // 🐉 傭兵屠宰者：立即 3 次近距離打擊，命中吃弱點曝光(每層+10、三刀每擊皆生效)，鎖刃精通每層最終傷害+10%、弱點精通不消耗（比照玩家 9151；傭兵不付 HP）。回傳 true=已施放；false=無近戰武器/MP不足→退回普攻
 function allyCastSlaughter(ally, sk) {
-    let t = getTarget(); if (!t || t.curHp <= 0) return false;
+    let t = _allyGetTarget(); if (!t || t.curHp <= 0) return false;
     let wpn = (ally.eq && ally.eq.wpn) ? DB.items[ally.eq.wpn.id] : null;
     if (!wpn || wpn.isBow || wpn.ranged) return false;   // 需近距離武器
     let d = ally.d || {};
@@ -2616,7 +2624,7 @@ function allyCastSlaughter(ally, sk) {
 }
 // 🔮 傭兵心靈破壞：傷害＝消耗 MP 量(最大MP5%)，無屬性受 MR（混亂/恐慌再 -10）。比照玩家 9198。回傳 true=已施放；false=MP不足→退回普攻
 function allyCastMpDmg(ally, sk) {
-    let t = getTarget(); if (!t || t.curHp <= 0) return false;
+    let t = _allyGetTarget(); if (!t || t.curHp <= 0) return false;
     let spend = Math.max(1, Math.floor((ally.mmp || 0) * sk.mpDmgPct));
     if ((ally.mp || 0) < spend) return false;
     ally.mp -= spend; allyManaMasteryRefund(ally, spend);
@@ -2704,11 +2712,13 @@ function allyActWithSkillGate(ally, actFn, tacticIntent) {
     if (_sk && !allySkillElementOk(ally, ally._atkSkill)) _sk = null;   // 🧝 v3.8.5 換屬性後不可用的屬性攻擊技（地面障礙/封印禁地/污濁之水）→視同未設定，走下方普攻分支（會暫清 _atkSkill·職業 act 內部一律退普攻）
     let _mpPct = allyCastMpPct(ally);   // 🆕 v2.6.27 施法MP門檻：MP% 高於此值才施放攻擊技（0=不限）；未達→退回普攻·且不重設冷卻(MP 回滿即施放)
     let _mpOk = (_mpPct <= 0) || ((ally.mp || 0) >= (ally.mmp || 0) * _mpPct / 100);
-    // M2.8 共用戰術：非緊急攻擊技能受保留魔力與優先救援節流
+    // M2.8 共用戰術：非緊急攻擊技能受保留魔力與優先救援節流（含心靈破壞 mpDmgPct）
     let _tacticSkillOk = !tacticIntent || tacticIntent.allowAttackSkill !== false;
-    if (_tacticSkillOk && tacticIntent && tacticIntent.reserveMpPct > 0 && _sk && (_sk.mp || 0) > 0) {
+    if (_tacticSkillOk && tacticIntent && tacticIntent.reserveMpPct > 0 && _sk && ((_sk.mp || 0) > 0 || (_sk.mpDmgPct || 0) > 0)) {
         let _d = ally.d || {};
-        let _estCost = (typeof _d.getMpCost === 'function') ? _d.getMpCost(_sk.mp || 0, _sk.tier) : Math.max(1, Math.ceil((_sk.mp || 0) * (1 - (_d.mpReduce || 0) / 100)));
+        let _estCost = (_sk.mpDmgPct > 0)
+            ? Math.max(1, Math.floor((ally.mmp || 0) * _sk.mpDmgPct))
+            : ((typeof _d.getMpCost === 'function') ? _d.getMpCost(_sk.mp || 0, _sk.tier) : Math.max(1, Math.ceil((_sk.mp || 0) * (1 - (_d.mpReduce || 0) / 100))));
         if (!_allyTacticMpOk(ally, _estCost, tacticIntent, false)) _tacticSkillOk = false;
     }
     // 💙 v3.5.76 究極光裂術（reqJustice）：傭兵以「招募時記錄的來源存檔性向值」判定·非正義（<1000）→本回合退普攻（不設冷卻·同 MP 未達行為）
@@ -2784,7 +2794,7 @@ function allyCastConvert(ally, sk) {
         } catch (e) {}
     };
     if (sk.drain) {
-        let t = getTarget(); if (!t || t.curHp <= 0) return false;   // 魔力奪取：無目標不施放、不耗 HP
+        let t = _allyGetTarget(); if (!t || t.curHp <= 0) return false;   // 魔力奪取：無目標不施放、不耗 HP
         _playConvertVfx();   // 確認有效目標後才播（無目標時不空放動作/特效）
         ally.curHp = Math.max(1, (ally.curHp || 0) - (sk.hpCost || 0));
         let _sv = player; player = ally; let _hit = false;
@@ -2906,7 +2916,7 @@ function allyMaintainPoly(ally) {
     try { updateUI(); } catch (e) {}
     return true;
 }
-function allyMaintainBuffs(ally) {
+function allyMaintainBuffs(ally, tacticIntent) {
     if (!ally || ally._downed) return;
     if (state.ticks % 10 !== 0) return;                 // 每秒一次（比照玩家 buff 遞減節奏；限制重算頻率）
     if (!ally.buffs) ally.buffs = {};
@@ -2915,8 +2925,10 @@ function allyMaintainBuffs(ally) {
     let changed = false;
     for (let k in ally.buffs) { if (ally.buffs[k] > 0) { ally.buffs[k]--; if (ally.buffs[k] <= 0) { ally.buffs[k] = 0; changed = true; } } }   // 遞減；到期→需重算移除衍生值
     if (allyMaintainPoly(ally)) changed = true;   // 變身於同一秒完成續用，重算後不會出現一個 tick 的能力空窗
+    let _tacticHold = !!(tacticIntent && tacticIntent.order === 'hold');
+    let _tacticNoAtk = !!(tacticIntent && tacticIntent.allowAttack === false);
     let _ast = ally.statuses || {};
-    let _block = mapState.current.startsWith('town_') || _ast.silence > 0 || _ast.magicseal > 0 || _ast.stun > 0 || _ast.freeze > 0 || _ast.stone > 0 || _ast.paralyze > 0 || _ast.sleep > 0;   // 安全區／沉默／硬控時不施放（仍遞減）
+    let _block = _tacticHold || mapState.current.startsWith('town_') || _ast.silence > 0 || _ast.magicseal > 0 || _ast.stun > 0 || _ast.freeze > 0 || _ast.stone > 0 || _ast.paralyze > 0 || _ast.sleep > 0;   // 待命／安全區／沉默／硬控時不施放新增益（仍遞減）
     if (!_block && ally.skills && ally.skills.length) {
         for (let sid of ally.skills) {
             let sk = DB.skills[sid];
@@ -2940,7 +2952,7 @@ function allyMaintainBuffs(ally) {
             if (sk.haste && ((ally.buffs.haste || 0) > 0 || ally._equipHaste)) continue;
             let cost = (ally.d && typeof ally.d.getMpCost === 'function') ? ally.d.getMpCost(sk.mp, sk.tier) : (sk.mp || 0);
             if (ally._setIllusion3 && isSupportSkill(sk)) cost = Math.max(1, Math.ceil(cost / 2));   // 🔮 v3.1.77 幻覺3/5（傭兵）：輔助技能 MP 消耗 -50%（鏡像玩家 js/07:178/311）
-            if ((ally.mp || 0) < cost) continue;        // MP 不足→本次不施放（不重設·MP 回滿即補）
+            if (!_allyTacticMpOk(ally, cost, tacticIntent, false)) continue;        // MP 不足或觸及保留魔力→本次不施放（不重設·MP 回滿即補）
             // 🩸 v3.5.45 用戶要求「傭兵輔助技也正常消耗 HP」：有 hpCost 的 buff 比照攻擊技(allyDragonAct)——取 max(停耗HP技門檻,25%) 安全門檻，HP 低於此→本秒不續放(讓 buff 到期自然掉落·改回血)避免自殺；門檻以上才付 HP。buff 多為 noRefresh+長 dur→到期才重付·扣血很緩·搭配下方 regen 全職 min-1 保底→不會慢性失血停擺。
             let _hpc = sk.hpCost || 0;
             if (_hpc > 0) { let _sp = Math.max(allyHpSkillPct(ally) || 0, 25); if ((ally.curHp || 0) <= (ally.mhp || 1) * _sp / 100) continue; }
@@ -2953,7 +2965,7 @@ function allyMaintainBuffs(ally) {
         }
     }
     // 🩸 v2.6.25 傭兵召喚維持（造屍術/召喚術/精靈召喚·單一召喚·比照玩家 setupSummon·owner=ally）：安全區/硬控(_block)不召；已有存活召喚則不重召；否則扣MP召喚（優先分階召喚術 sk_summon）。buff 由上方遞減·到期(歸0)自動重召。召喚物 tick 於 alliesTick 驅動（輸出歸 _dps.summon·擊殺歸真隊長）。
-    if (!_block && ally.skills && ally.skills.length) {
+    if (!_block && !_tacticNoAtk && ally.skills && ally.skills.length) {
         if (typeof necroBookEquipped === 'function' && necroBookEquipped(ally) && ally.summon && ally.summon.skId === 'sk_zombie') {
             ally.summon = null;
             ally.buffs.sk_zombie = 0;
@@ -2968,13 +2980,13 @@ function allyMaintainBuffs(ally) {
                 let _ssk = DB.skills[_sumSid];
                 let _scost = (ally.d && typeof ally.d.getMpCost === 'function') ? ally.d.getMpCost(_ssk.mp, _ssk.tier) : (_ssk.mp || 0);
                 if (ally._setIllusion3 && isSupportSkill(_ssk)) _scost = Math.max(1, Math.ceil(_scost / 2));   // 🔮 v3.1.77 幻覺3/5（傭兵）：輔助技能 MP -50%
-                if ((ally.mp || 0) >= _scost) { ally.mp -= _scost; allyManaMasteryRefund(ally, _scost); setupSummon(_sumSid, _ssk, ally); }
+                if (_allyTacticMpOk(ally, _scost, tacticIntent, false)) { ally.mp -= _scost; allyManaMasteryRefund(ally, _scost); setupSummon(_sumSid, _ssk, ally); }
             }
         }
     }
     if (changed) { try { _allyLevelRecompute(ally); } catch (e) {} }   // 重算 ally.d 反映 buff 衍生值（含 ally._recompN++·供幻覺 nonce 守衛）
     if (_MERC_ILLU_ATK_AURA.map(s => ((ally.buffs[s] || 0) > 0) ? '1' : '0').join('') !== _auraBefore) { try { if (typeof calcStats === 'function') calcStats(); } catch (e) {} }   // 🌟 v3.0.100→🔮 v3.2.2 本傭兵攻擊型幻覺光環變動→刷新玩家 d（recompute 末段重注入 teamIlluAura(player)）
-    try { shareTeamBuffs(ally); } catch (e) {}   // 🤝 v3.4.45 單體輔助共享：本傭兵有清單內 buff→幫缺的隊友補
+    if (!_tacticHold) { try { shareTeamBuffs(ally, tacticIntent); } catch (e) {} }   // 🤝 v3.4.45 單體輔助共享：本傭兵有清單內 buff→幫缺的隊友補（待命時不發新輔助）
 }
 // 🤝 v3.4.45 單體輔助共享（TEAM_SHARE_BUFFS·js/01）：施法者(caster·玩家或傭兵)自己有清單內 buff、隊友(玩家/未倒地傭兵)沒有 → 一次補滿所有缺者（逐一扣施法者 MP·不夠即停）。
 //   與「自動維持勾選」解耦（只看清單＋施法者是否已持有該 buff）。目標寫入 buffs 後對「該目標」重算：玩家 calcStats／傭兵 _allyLevelRecompute（每目標最多重算一次）。
@@ -2992,11 +3004,12 @@ function _shareBuffLegalForTarget(t, sk) {
 //   擬似魔法武器↔力盔1／無所遁形↔力盔2 不在 TEAM_SHARE_BUFFS 免列。
 //   🤝 v3.5.87 值改陣列（任一持有＝視為已有）：加速術↔強力加速術互為等效（有其一就不補另一個·兩者皆與敏盔2等效），避免玩家/隊友同時被補兩種加速。
 const _SHARE_HELM_EQUIV = { sk_dex_up: ['sk_helm_dex1'], sk_str_up: ['sk_helm_str3'], sk_haste_spell: ['sk_helm_dex2', 'sk_greater_haste'], sk_greater_haste: ['sk_helm_dex2', 'sk_haste_spell'] };
-function shareTeamBuffs(caster) {
+function shareTeamBuffs(caster, tacticIntent) {
     if (typeof TEAM_SHARE_BUFFS === 'undefined' || !caster || !caster.skills || !caster.buffs) return;
     if (typeof mapState !== 'undefined' && mapState.current && mapState.current.startsWith('town_')) return;   // 安全區不施放
     let cst = caster.statuses || {};
     if (cst.silence > 0 || cst.magicseal > 0 || cst.stun > 0 || cst.freeze > 0 || cst.stone > 0 || cst.paralyze > 0 || cst.sleep > 0) return;   // 施法者硬控/沉默→不施放
+    if (caster !== player && tacticIntent && tacticIntent.allowSupport === false) return;
     let team = [];
     if (typeof player !== 'undefined' && player && !player.dead) team.push(player);
     if (typeof player !== 'undefined' && player && player.allies) player.allies.forEach(a => { if (a && !a._downed) team.push(a); });
@@ -3015,6 +3028,9 @@ function shareTeamBuffs(caster) {
             { let _helmEq = _SHARE_HELM_EQUIV[sid]; if (_helmEq && _helmEq.some(b => (t.buffs[b] || 0) > 0)) continue; }   // 🎩 v3.4.48 目標有力盔/敏盔版＝判定已有該 buff 不分享（通暢氣脈/體魄強健/加速三組·dex_up 兼防 js/02:59 歸零→MP 流失迴圈）；v3.5.87 陣列版＝任一等效 buff 在身即跳過（含兩種加速互斥）
             if (!_shareBuffLegalForTarget(t, sk)) continue;
             let cost = (caster.d && typeof caster.d.getMpCost === 'function') ? caster.d.getMpCost(sk.mp, sk.tier) : (sk.mp || 0);
+            if (caster !== player && tacticIntent && tacticIntent.reserveMpPct > 0) {
+                if (!_allyTacticMpOk(caster, cost, tacticIntent, false)) continue;
+            }
             if ((caster.mp || 0) < cost) break;                          // MP 不夠→這位施法者本次停止分享
             caster.mp -= cost;
             if (caster !== player && typeof allyManaMasteryRefund === 'function') allyManaMasteryRefund(caster, cost);   // 傭兵魔導精通退魔（玩家 getMpCost 已含折扣）
@@ -3104,17 +3120,26 @@ function alliesTick() {
         if (processAllyStatusTick(ally)) return;   // 🤝 Phase4：異常狀態 DoT 結算（中毒/灼燒/燙傷/出血→可致倒地）；倒地則本回合不行動
         if ((ally._potCd || 0) > 0) ally._potCd--;   // 🍶 傭兵自動喝藥水冷卻（每 tick 遞減·~1 秒）
         allyTryPotion(ally);   // 🍶 HP% 低於安全線→消耗隊長設定的藥水回血（獨立於行動·硬控中仍可喝·安全線=0 則略過）
-        if (!_isHold) allyMaintainBuffs(ally);   // 🆕 v2.6.8 #1a：每秒自動維持傭兵自我增益 buff（覺醒/加速/狂暴術/神聖武器/屬性buff…）·重算 ally.d 使其生效（須在幻覺 _iRn 擷取前）
+        allyMaintainBuffs(ally, _tacticIntent);   // 🆕 v2.6.8 #1a：每秒自動維持傭兵自我增益 buff（待命僅遞減不重放·重算 ally.d 使其生效）
         allyTryBluePotion(ally);   // 🔵 隊長勾選自動藍水時，每名傭兵各自消耗隊長庫存並維持藍水
         if ((ally._atkSkillCd || 0) > 0) ally._atkSkillCd--;   // 🔮 攻擊施法冷卻（職業／變身 cast）
         if ((ally._healCastCd || 0) > 0) ally._healCastCd--;   // 🔮 治癒施法冷卻（同一速度公式）
         if ((ally._convertSkillCd || 0) > 0) ally._convertSkillCd--;   // 🔮 轉換施法冷卻（同一速度公式）
         if ((ally._purifySkillCd || 0) > 0) ally._purifySkillCd--;   // 🔮 淨化施法冷卻（同一速度公式）
         if (ally._healSkillCds) for (let _hk in ally._healSkillCds) { if (ally._healSkillCds[_hk] > 0) ally._healSkillCds[_hk]--; }   // 🩹 團補／生命之泉的逐技能冷卻
+        let _astPre = ally.statuses || {};
+        let _ccPre = (_astPre.stun > 0 || _astPre.freeze > 0 || _astPre.stone > 0 || _astPre.paralyze > 0 || _astPre.sleep > 0);
+        let _castPre = (_astPre.silence > 0 || _astPre.magicseal > 0);
+        let _rescueFirst = !!(_tacticIntent && (_tacticIntent.priorityRescue || (_tacticDecision && _tacticDecision.effectiveTemplateId === 'sustain')));
+        let _healedEarly = false;
+        if (_rescueFirst && !_ccPre && !_castPre && !_isHold && ally._healSkill && allyTryHeal(ally, _tacticIntent)) {
+            _healedEarly = true;
+            ally._atkCd = Math.max(ally._atkCd || 0, allyAtkSkillInterval(ally, ally._lastHealCastSupport !== false));
+        }
         if (!_isHold) allyTryDispel(ally, _tacticIntent);   // 🆕 v2.6.15 #6→v2.6.28 團隊淨化：自己非硬控/沉默時幫全隊解可解狀態（自己硬控中則不施放·由其他自由隊員代解）
         // 🩸 v2.6.25 傭兵召喚物 tick（造屍術/召喚術/精靈召喚·owner=ally）＋🩸 v2.6.26 幻術士幻象召喚（歐吉/巫妖/鑽石高崙·i_illusion 精通·學過該技即召·stat aura 由隊長 teamIlluAura 提供避免雙套）：owner=ally·輸出獨立歸 _dps.summon（不計入本傭兵回合 _dpsAllyTurn·硬控中召喚物仍行動·擊殺獎勵歸真隊長·不換身）。倒地傭兵已於上方 return 不驅動。
         if (ally.summon && ally.summon._downed) ally.summon = null;   // 🧱 v3.4.50 召喚物被打死(enemyAttackSummon 設 _downed)→清除停止輸出·allyMaintainBuffs 下秒判 !_live 自動重施(扣傭兵 MP)
-        if (!_isHold && (ally.summon || (ally.cls === 'illusion' && ally.mastery === 'i_illusion'))) { let _svSrc = _combatSrc; _combatSrc = 'summon'; let _sSnap = _dpsSnap(); try { if (ally.summon) summonTick(ally.summon, () => { ally.summon = null; }, ally); if (ally.cls === 'illusion' && ally.mastery === 'i_illusion') illuSummonTick(ally); } finally { _combatSrc = _svSrc; let _sd = _dpsDealt(_sSnap); if (_sd > 0) _dps.summon += _sd; } }
+        if (!_isHold && _allowAttack && (ally.summon || (ally.cls === 'illusion' && ally.mastery === 'i_illusion'))) { let _svSrc = _combatSrc; _combatSrc = 'summon'; let _sSnap = _dpsSnap(); try { if (ally.summon) summonTick(ally.summon, () => { ally.summon = null; }, ally); if (ally.cls === 'illusion' && ally.mastery === 'i_illusion') illuSummonTick(ally); } finally { _combatSrc = _svSrc; let _sd = _dpsDealt(_sSnap); if (_sd > 0) _dps.summon += _sd; } }
         let _ast = ally.statuses || {};
         let _ccBlock = (_ast.stun > 0 || _ast.freeze > 0 || _ast.stone > 0 || _ast.paralyze > 0 || _ast.sleep > 0);   // 🤝 Phase4：硬控（暈眩/冰凍/石化/麻痺/睡眠）→完全無法行動
         let _castBlock = (_ast.silence > 0 || _ast.magicseal > 0);   // 🤝 Phase4：沉默/魔法封印→不可施放技能/治癒，僅能基本攻擊
@@ -3141,14 +3166,14 @@ function alliesTick() {
         // 🔄 傭兵轉換技能：安全區／硬控／沉默不施放，頻率改由自身職業／變身 cast 控制，不再固定每 3 秒。
         if (!_ccBlock && !_castBlock && !_isHold && (ally._convertSkillCd || 0) <= 0 && ally._convertSkill && !mapState.current.startsWith('town_')) {
             let _cvsk = DB.skills[ally._convertSkill];
-            if (_cvsk && _cvsk.type === 'convert' && ally.skills && ally.skills.includes(ally._convertSkill) && allySkillElementOk(ally, ally._convertSkill)) {   // 🧝 v3.8.5 屬性閘一致性（現行 convert 技皆無 reqEle·未來新增即自動涵蓋）
+            if (_cvsk && _cvsk.type === 'convert' && !(_cvsk.drain && !_allowAttack) && ally.skills && ally.skills.includes(ally._convertSkill) && allySkillElementOk(ally, ally._convertSkill)) {   // 🧝 v3.8.5 屬性閘一致性（現行 convert 技皆無 reqEle·未來新增即自動涵蓋）
                 let _hs = allyHpSkillPct(ally);
                 let _hpOk = (_hs <= 0) || ((ally.curHp || 0) > (ally.mhp || 1) * _hs / 100);   // 🛡️ 低於停耗HP技門檻→暫停(轉換技耗HP)
                 if (_hpOk && (ally.mp || 0) < (ally.mmp || 0) * 0.9 && allyCastConvert(ally, _cvsk)) ally._convertSkillCd = allyAtkSkillInterval(ally, true, ally._convertSkillCd);
             }
         }
         // 🩹 治癒每 tick 依自身施法冷卻判定，不再等待物理攻擊週期；施放後仍延後下一次一般攻擊，保留「治癒佔用一次行動」語意。
-        if (!_ccBlock && !_castBlock && !_isHold && ally._healSkill && allyTryHeal(ally, _tacticIntent)) ally._atkCd = Math.max(ally._atkCd || 0, allyAtkSkillInterval(ally, ally._lastHealCastSupport !== false));
+        if (!_healedEarly && !_ccBlock && !_castBlock && !_isHold && ally._healSkill && allyTryHeal(ally, _tacticIntent)) ally._atkCd = Math.max(ally._atkCd || 0, allyAtkSkillInterval(ally, ally._lastHealCastSupport !== false));
         // 回魔：基準每 160 ticks(16秒)，每 10 點精神縮短 10 ticks；+mpR 量不變。
         let _aMpIv = wisMpRegenIntervalTicks((ally.d && ally.d.wis) || 0);
         if (state.ticks % _aMpIv === 0 && (ally.mp||0) < (ally.mmp||0) && ((ally.d && ally.d.mpR) || 0) > 0) {   // 🔧 mpR 可能因套裝懲罰（黑暗妖精套裝 -7）為負 → 與玩家回魔一致，只在 >0 時回魔，避免扣傭兵MP

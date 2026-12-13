@@ -7,10 +7,16 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A、B、C 三階段＋介面整合精修）已完成實作與本機提交**，版本 `1213-0202`，未推送遠端。待使用者實機看過畫面與回饋後，再決定是否標記 M2.8 或進入 M3。
-- 單元測試與簽章基準：**26 支檔案、183 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-bf01359c19d6`）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核與全路徑實機複測）已完成並本機提交**，版本 `1213-1156`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 M2.8 或進入 M3。
+- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-1b9733a6d9b2`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 深度稽核缺口修復與實機端對端複測（1213-1156 · Gemini）**：
+  - **純決策與儲存／日誌契約（`mod/mod-squad-cmd.js`）**：修正 `getMemberCapabilities` 移除不存在的 `sk_knight_iron_guard`/`sk_warrior_taunt` 與虛構旗標，改讀 `TEAM_AURA_SKILLS`/`TEAM_SHARE_BUFFS`/`DISPEL_SKILL_IDS`/`GUARD_SKILL_IDS` 真實鍵名並驗證自動啟用開關與排除吸血攻擊技；實作 `persistStatusByScope` 隔離角色損毀警告不跨角殘留；統一自訂模式 `priorityRescue`/`reserveMpPct` 單一真相並繼承起點值；新增 `markManualTemplateLogged` 與 `initialized` 根治手動切模板重複印日誌；安全區狀態摘要即時清除殘留野外 `autoRule`；`buildIdleSnapshot()` 納入 `necroSkeletonList`。
+  - **放置端全路徑與生命週期清理（`js/06-status-allies.js`、`js/23-summons.js`、`js/11-world-map.js`、`js/13-shop-save.js`）**：補齊 7 處漏網 `getTarget()`（魔杖共鳴補償、立方 `mrdown`、粉碎能量、固定異常、屠宰者、心靈破壞、魔力奪取）；`allyMaintainBuffs` 改為待命時照常遞減 Buff 秒數／變身且僅擋新增施放並檢查保留魔力；補齊 `shareTeamBuffs` 保留魔力與心靈破壞 `mpDmgPct` 估算；落實高壓續航／優先救援先補血再淨化或 HoT；修正純支援／呼喚盟友行為與 `necroSkeletonTick` 戰術接入；`changeMap`／`loadGame` 清空戰術暫態與快取。
+  - **2D 討伐殿堂與經典／手機介面補完（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`ui/l1-window-manager.js`、`index.html`、`js/10-ui-tabs.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`、`mod/mod-workbench.js`）**：殿堂補齊 `uidToStableId` 對照、手動待命停補血、同伴獨立 `effMode` 牽引上限、護衛不重設既有合法目標與 `cycleHallTacticManualOrAuto`（切過待命再點或右鍵恢復自動）；戰術 UI 消除自訂重複欄位、護衛排除自身、修復每秒自動刷新 `commSt.subTab === 'tactic'`（消滅 `domWinMap` 錯誤），並於手機／非 `v4shell` 新增黑鐵古銅「戰術」頁籤（區分 `戰績換裝` 與 `戰術` 雙頁無衝突）。
+  - **驗證**：新增 `tests/unit/v400-m28-tactics.test.mjs` `M2.8-Audit1`~`M2.8-Audit5` 與修正 EOF 空行，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 實測 `1075×841`（去重單筆日誌、待命不攻且 Buff 照減、純支援法師治療且不攻、保留魔力 30% 攔截一般施法／HP ≤ 25% 救援放行、自動切換即時刷新狀態卡、回村清暫態、SIG1 無 `_lastVictimId`、Slot 1 損毀不污染 Slot 4、逃生門不重置冷卻、以及免費練習 2D 殿堂實戰切換「護衛 → 手·待命 → 護衛」恢復自動）、`1024×600` 與手機 `390×844` 戰術頁切換（`0 pageerror`、遊戲資源 `0` 筆 404，僅 Browser 自動對 `/favicon.ico` 回 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 戰術與技能頁介面整合精修（1213-0202 · Gemini）**：依使用者回饋維持「隊伍／技能／戰術」三頁並職責整合——戰術頁 6 套模板收斂為 2×3 精簡金屬磚（一屏直接露出「策略與聯動設定」），個別隊員指令收成精簡單行速覽並補上 `Lv.` 與 `#槽位` 區分同名角色；「技能」頁每位傭兵卡片標題列右側直接整合戰術指令下拉（與戰術頁雙向即時同步），且當放置聯動採用「跟隨模板」治療線時於治癒魔法下方顯示暗金接管提示而不改寫 `_healHpPct`。通過雙簽章、`verify-all.mjs` 7/7 關（183/183）與獨立無頭 Chrome `1075×841` 雙頁截圖驗收（`0 pageerror`）。
 
@@ -80,16 +86,7 @@
   - **M3 工作台與彈窗全面去藍灰**：補齊 `#mod-inline-pane`、`#mod-squad-cmd-host`、`#mod-workbench-modal`、`#mod-vault-modal`、`#mod-console-modal`、`#mod-assist-popover` 及強化選中列／配裝試打鈕暖古銅曜石覆寫。
   - **M4 2D 戰報結算卡重製**：`rpg/rpg-scene.js` 重製 `showBattleReportModal()` 為古典戰功捲軸（`.rpg-rep-*`、暖金／赤銅 DPS 條、3 顆 9-Slice 行動鈕、0 Emoji）。
   - 補齊 `tests/unit/v300-audio-polish.test.mjs` 與擴充 `tests/unit/v300-rpg-theme.test.mjs`，實機 1280×800／1280×1080／390×844 多斷點驗收通過（`0 console.error`），重跑雙簽章與 `verify-all.mjs` 7/7 關（151/151，`CODE_VERSION: code-e26dacf58857`）。
-
-- **`ef8c1ad1a`（已推送 · Gemini）全 23 座安全區逐張實景目視體檢（152 位 NPC＋46 個收購站位）與 15 張地圖 20 處收購站位全面精修**：
-  - 批次產出全 23 座安全區高清實景精靈圖（含 152 位原廠 NPC 精靈與 B1/B2 雙收購玩家精靈），逐張目視檢查確認 23/23 張之 NPC 皆自然呼應地景、無任何堵橋或踩物。
-  - 抓出並修正 15 張地圖共 20 處收購站位穿幫或動線怪異：說話之島（移離黑市棚頂與兵器架）、奇岩（移離帳篷邊）、古魯丁（移出鬥技場沙地正中與木桶）、亞丁（移離小鐘樓屋角）、銀騎士（移離佈告欄背後）、歐瑞（移離左下松樹樹冠）、威頓（移離右下民宅屋頂）、象牙塔（移進中央白玉大廳）、燃柳（移離灌木與籬笆）、海賊島（移離南岸海水礁石至沙灘中庭）、希培利亞（移離水池水晶柱）、貝希摩斯（移離南石橋口與左下懸崖外緣）、肯特城（移回藍毯大道中央）、席琳神殿（移離左下階梯）、炎魔謁見所（移離炎魔之影翅膀遮蔽處與紅旗桿）；15 張修正圖皆重拍複查完畢，並同步更新 `v300-rpg-theme.test.mjs` 與雙簽章。
-
-- **`ef8c1ad1a`（已推送 · Gemini）海音城鎮橋口清空與「多文 試煉」河畔騎士演武台精修（`?v=l1town3`）**：
-  - 依使用者回饋局部精修 `rpg/arenas/town_heine_hd.jpg`（`1600×900`）：徹底清空運河石拱橋北口原先的兵器架、木樁、圓紋與火盆還原成暢通石板大道，於拱橋東北側旁翼新增獨立白石護欄「河畔騎士試煉演武坪」（附劍盾兵器架、練功木樁與暖火盆），其餘 6 區地景 100% 原封不動保留。
-  - 更新 `mod/mod-theme-lineage.js`：海音底圖版號升為 `?v=l1town3`、`多文` 移至演武坪平坦石磚 `[86.5, 63]`、`TOWN_HD_BUYER_SPOTS_ALT.town_heine` 同步移至清空後的中央廣場開闊處 `[55, 49]`（不堵橋口，與全體 NPC 與 B1 `[40, 60]` 最小間距 `>= 16.7%` 且 0 熱區／名牌重疊）；補齊 `v300-rpg-theme.test.mjs` 斷言並通過離線真實精靈合成對位圖審查、雙簽章與 `verify-all.mjs` 7/7 關。
-
-  - 網站與全遊戲 23/23 座安全區（15 城鎮＋3 城堡＋5 高階安全區）全表目視複查及海音橋口演武台對位見先前 `ef8c1ad1a` / `de0c9f92d` 提交。
+  - 全 23 座安全區逐張實景目視體檢與海音橋口演武台精修見 `ef8c1ad1a` / `de0c9f92d` 提交。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

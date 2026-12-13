@@ -1579,7 +1579,20 @@
                         bestGuard = gm;
                     }
                 }
-                return bestGuard || (playerTgt && playerTgt.state !== MOB_STATES.DEAD && dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= 5.5 ? playerTgt : null);
+                if (bestGuard) return bestGuard;
+            }
+
+            // 保留目前仍合法且在有效追擊距離內的既有目標，避免每次刷新戰術設定無故切換目標
+            var existingTgt = findMob(comp.targetMobUid);
+            if (existingTgt && existingTgt.state !== MOB_STATES.DEAD && existingTgt.state !== MOB_STATES.LEASH) {
+                var keepMax = effMode === TACTIC_MODES.GUARD ? 5.5 : 8.5;
+                if (dist2D(player.u, player.v, existingTgt.u, existingTgt.v) <= keepMax) {
+                    return existingTgt;
+                }
+            }
+
+            if (effMode === TACTIC_MODES.GUARD) {
+                return (playerTgt && playerTgt.state !== MOB_STATES.DEAD && dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= 5.5) ? playerTgt : null;
             }
 
             // 圍攻模式（assist）或自由攻擊：找玩家或自身 8.5 格內最近敵人
@@ -1600,6 +1613,7 @@
 
         function findLowHpAllyForHeal(comp) {
             if (!comp.canHeal || comp.healCd > 0) return null;
+            if (state.manualTacticOverride && state.tacticMode === TACTIC_MODES.HOLD) return null;
             var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
             if (intent && (intent.order === 'hold' || intent.allowHeal === false)) return null;
             var useTactic = !!(intent || (state.tacticProfile && state.tacticProfile.active));
@@ -1724,7 +1738,11 @@
                     continue;
                 }
 
-                var leashPullLimit = state.tacticMode === TACTIC_MODES.GUARD ? 4.8 : 7.8;
+                var compIntent = !state.manualTacticOverride ? getCompanionIntent(c) : null;
+                var compEffMode = (compIntent && !state.manualTacticOverride && (compIntent.effectiveActionMode === TACTIC_MODES.ASSIST || compIntent.effectiveActionMode === TACTIC_MODES.GUARD || compIntent.effectiveActionMode === TACTIC_MODES.HOLD))
+                    ? compIntent.effectiveActionMode
+                    : state.tacticMode;
+                var leashPullLimit = compEffMode === TACTIC_MODES.GUARD ? 4.8 : 7.8;
                 var tgt = distPlayer > leashPullLimit ? null : selectCompanionTarget(c);
                 c.targetMobUid = tgt ? tgt.uid : null;
 
