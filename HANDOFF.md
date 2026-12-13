@@ -7,10 +7,15 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1355`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
-- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d334e05bd517`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1406`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
+- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-3c15709dbf6e`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 實機回饋修復：下拉選單重複箭頭根治 × 高／方螢幕城鎮上下 100% 滿版（1213-1406 · Gemini）**：
+  - **修復下拉選單重複箭頭（`styles/windows.css`）**：將組隊／技能／戰術內所有 `select`（`.l1-squad-quick-tactic`、`.l1-skill-tactic-sel`、`.l1-ally-skill-sel`、`.l1-tactic-sel` 等）由 `background` 簡寫改為 `background-color` 並明定 `background-repeat: no-repeat !important;` 與 `padding-right: 24px !important;`，根治 hover 時 `mod-theme-lineage.js` 的 `selectArrow` 水平平鋪一整排問題。
+  - **高／方螢幕城鎮上下 100% 滿版（`styles/client-shell.css`）**：解除 `#town-npc-map` 鎖死 `aspect-ratio: 16/9` 與 `margin: 0 auto` 靠左退化，改為由 `#town-view` 對稱置中（`margin: 0;`）且高度撐滿 `100%`、`--town-map-width` 上限 `106vw`＋僅左右邊緣柔化遮罩，消滅 `1150×1050` 等方型視窗上下模糊黑帶並保最右 `拉比安尼 製作` 完整入鏡。
+  - **驗證**：雙簽章、`verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 於 `1150×1050` 實機 `hover` 戰術／技能／戰術頁全數 `select` 驗證 `no-repeat` 單箭頭並目視確認城鎮上下滿版零黑帶（`left: -34`、`拉比安尼` `right: 1073 < 1150`），同步驗過 `1280×800` 與 `1920×1080`（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 實機試玩介面精修：城鎮上下延展去硬切線 × 42px 狀態列 × 組隊／技能／戰術簡化整合（1213-1355 · Gemini）**：
   - **城鎮全幅景深延展與四邊柔化（`styles/client-shell.css`）**：移除城鎮模式 `#map-view-panel.has-l1-ambient-town` 頂部 `38px` 留白並改寫 `#l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img`（刪除上下鏡像翻轉拼貼規則，改為同方向全幅 `cover` 模糊景深延伸），大幅減輕上下暗幕並補齊 `#town-npc-map` 四邊柔化遮罩，消除紅框處上下黑帶與水平硬切線。

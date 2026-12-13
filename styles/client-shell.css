@@ -389,11 +389,11 @@
     filter: brightness(0.84) contrast(1.06) saturate(0.84) sepia(0.08);
   }
 
-  /* 與可互動的地圖共用寬度，城鎮舞台保留全幅景深延伸且移除上下翻轉硬切線 */
+  /* 與可互動的地圖共用寬度，方／高螢幕放寬水平上限至 106vw 讓高度直達 100% 頂天立地，寬螢幕仍維持 16:9 居中與左右延伸 */
   html.l1-v4-client #map-view-panel.has-l1-ambient-town,
   html.l1-theme.l1-v4-client #game-screen #map-view-panel.has-l1-ambient-town {
     padding-top: 0 !important;
-    --town-map-width: min(100vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9));
+    --town-map-width: min(106vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9));
   }
 
   html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img {
@@ -420,7 +420,7 @@
       linear-gradient(180deg, rgba(6, 5, 4, 0.16) 0%, rgba(0, 0, 0, 0) 8%, rgba(0, 0, 0, 0) 90%, rgba(8, 7, 6, 0.22) 100%);
   }
 
-  /* ── 滿版城鎮安全區（16:9 精準撐滿保 NPC 零走位，四邊柔化融入景深底圖） ── */
+  /* ── 滿版城鎮安全區（高／方螢幕上下 100% 滿版，寬螢幕僅左右邊緣柔化融入景深底圖） ── */
   html.l1-v4-client #town-view:not(.hidden),
   html.l1-theme.l1-v4-client #town-view:not(.hidden) {
     position: relative;
@@ -433,7 +433,7 @@
     margin: 0;
     gap: 0 !important;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     background: transparent !important;
     overflow: hidden;
@@ -442,12 +442,14 @@
   html.l1-v4-client #town-npc-map,
   html.l1-theme.l1-v4-client #town-npc-map {
     position: relative;
-    aspect-ratio: 16 / 9;
-    width: var(--town-map-width, min(100vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9)));
-    height: auto;
-    max-width: 100%;
+    flex: 0 0 auto;
+    aspect-ratio: auto !important;
+    width: var(--town-map-width, min(106vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9)));
+    height: 100%;
+    max-width: none !important;
     max-height: 100%;
-    margin: 0 auto;
+    margin: 0;
+    background-size: 100% 100% !important;
     border: 0 !important;
     border-image: none !important;
     border-radius: 0;
@@ -457,14 +459,10 @@
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map,
   html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
     box-shadow: none !important;
-    -webkit-mask-image:
-      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
-      linear-gradient(180deg, transparent, #000 4.5%, #000 94.5%, transparent);
-    mask-image:
-      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
-      linear-gradient(180deg, transparent, #000 4.5%, #000 94.5%, transparent);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+    -webkit-mask-composite: initial;
+    mask-composite: initial;
   }
 
   /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
