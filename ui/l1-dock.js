@@ -321,6 +321,62 @@
     };
   }
 
+  function computeTownCoverLayout(o) {
+    o = o || {};
+    var W = Math.max(1, Number(o.stageW) || 1280);
+    var H = Math.max(1, Number(o.stageH) || 600);
+    var a = (Number(o.aspect) > 0) ? Number(o.aspect) : (16 / 9);
+    var b = o.bounds || { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 };
+    var rawP = o.pads || {};
+    var p = {
+      head: rawP.head != null ? Number(rawP.head) : 80,
+      foot: rawP.foot != null ? Number(rawP.foot) : 8,
+      side: rawP.side != null ? Number(rawP.side) : 44,
+      top: rawP.top != null ? Number(rawP.top) : 46,
+      bottom: rawP.bottom != null ? Number(rawP.bottom) : 16,
+    };
+
+    var fitW = Math.min(W, H * a);
+    var coverW = Math.max(W, H * a);
+    var availV = Math.max(40, H - p.top - p.bottom - p.head - p.foot);
+    var spanY = (Number(b.yBot) - Number(b.yTop)) / 100;
+    var maxWV = spanY > 0 ? (a * availV / spanY) : Infinity;
+    var spanX = (Number(b.xMax) - Number(b.xMin)) / 100;
+    var maxWH = spanX > 0 ? ((W - 2 * p.side) / spanX) : Infinity;
+
+    var mapW = Math.max(fitW, Math.min(coverW, maxWV, maxWH));
+    var mapH = mapW / a;
+
+    var y;
+    if (mapH <= H) {
+      y = (H - mapH) / 2;
+    } else {
+      var nTop = (Number(b.yTop) / 100) * mapH - p.head;
+      var nBot = (Number(b.yBot) / 100) * mapH + p.foot;
+      y = (p.top + (H - p.bottom)) / 2 - (nTop + nBot) / 2;
+      y = Math.max(H - mapH, Math.min(0, y));
+    }
+
+    var x;
+    if (mapW <= W) {
+      x = (W - mapW) / 2;
+    } else {
+      var nL = (Number(b.xMin) / 100) * mapW - p.side;
+      var nR = (Number(b.xMax) / 100) * mapW + p.side;
+      x = W / 2 - (nL + nR) / 2;
+      x = Math.max(W - mapW, Math.min(0, x));
+    }
+
+    return {
+      mapW: Math.round(mapW),
+      mapH: Math.round(mapH),
+      x: Math.round(x),
+      y: Math.round(y),
+      bandX: mapW < W - 1,
+      bandY: mapH < H - 1,
+    };
+  }
+
   /**
    * 純函式：從 background-image CSS 字串中擷取最後一個 url(...) 位址。
    */
@@ -567,6 +623,9 @@
   var chatScrollBound = {};
   var ambientEl = null;
   var ambientObserver = null;
+  var townCoverObserver = null;
+  var townCoverRaf = 0;
+  var townCoverTimer = null;
   var lastAmbientKey = '';
   var buffWinEl = null;
   var buffBarObserver = null;
@@ -591,7 +650,7 @@
 
   function defaultHudPrefs() {
     return {
-      buffs: { x: null, y: null, vertical: false, hidden: false, size: 'lg', sizeExplicit: false },
+      buffs: { x: null, y: null, vertical: false, hidden: false, size: 'classic', sizeExplicit: false },
     };
   }
 
@@ -613,7 +672,7 @@
             base.buffs.size = parsed.buffs.size;
             base.buffs.sizeExplicit = true;
           } else {
-            base.buffs.size = 'lg';
+            base.buffs.size = 'classic';
             base.buffs.sizeExplicit = false;
           }
         }
@@ -939,7 +998,7 @@
   function applyBuffSizeFromPrefs() {
     if (!buffWinEl) return;
     var prefs = getHudPrefs();
-    var key = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'lg';
+    var key = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'classic';
     var px = BUFF_ICON_SIZES[key];
     buffWinEl.setAttribute('data-buff-size', key);
     if (buffWinEl.style && typeof buffWinEl.style.setProperty === 'function') {
@@ -957,7 +1016,7 @@
       buffCtxMenuEl.setAttribute('role', 'menu');
       buffCtxMenuEl.innerHTML =
         '<div class="l1-buff-ctx-size-row">' +
-          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="精簡 32×32（移入顯示倒數）">小 32</button>' +
+          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="原尺寸 32×32（僅剩 60 秒內顯示秒數）">原尺寸 32</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="md" title="圖示 36×36">中 36</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="lg" title="圖示 42×42">大 42</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="xl" title="圖示 48×48">特大 48</button>' +
@@ -977,6 +1036,7 @@
             pSz.buffs.sizeExplicit = true;
             saveHudPrefs(pSz);
             applyBuffSizeFromPrefs();
+            syncBuffCountdownBadges();
             if (buffWinEl) {
               if (typeof window !== 'undefined' && window.requestAnimationFrame) {
                 window.requestAnimationFrame(function () { applyHudPosFromPrefs(buffWinEl, 'buffs'); });
@@ -1008,7 +1068,7 @@
           prefs.buffs.y = null;
           prefs.buffs.vertical = false;
           prefs.buffs.hidden = false;
-          prefs.buffs.size = 'lg';
+          prefs.buffs.size = 'classic';
           prefs.buffs.sizeExplicit = false;
           saveHudPrefs(prefs);
           if (buffWinEl) {
@@ -1043,7 +1103,7 @@
   function showBuffContextMenu(clientX, clientY) {
     var menu = ensureBuffContextMenu();
     var prefs = getHudPrefs();
-    var curSize = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'lg';
+    var curSize = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'classic';
     var szBtns = menu.querySelectorAll('[data-bsize]');
     for (var i = 0; i < szBtns.length; i++) {
       szBtns[i].classList.toggle('is-on', szBtns[i].getAttribute('data-bsize') === curSize);
@@ -1066,6 +1126,7 @@
   function syncBuffCountdownBadges() {
     var bar = document.getElementById('status-icon-bar');
     if (!bar || !bar.children) return;
+    var isClassic = !!(buffWinEl && buffWinEl.getAttribute('data-buff-size') === 'classic');
     for (var i = 0; i < bar.children.length; i++) {
       var icon = bar.children[i];
       if (!icon || !icon.getAttribute) continue;
@@ -1075,7 +1136,7 @@
       var mM = !mS ? title.match(/剩餘\s*(\d+)\s*分/) : null;
       if (mS) sec = parseInt(mS[1], 10) || 0;
       else if (mM) sec = (parseInt(mM[1], 10) || 0) * 60;
-      var txt = formatBuffCountdown(sec);
+      var txt = isClassic ? (sec > 0 && sec <= 60 ? (sec + 's') : '') : formatBuffCountdown(sec);
       var isLow = sec > 0 && sec <= 10;
       var badge = null;
       for (var ci = 0; ci < icon.children.length; ci++) {
@@ -1163,6 +1224,84 @@
     syncBuffBarVisibility();
   }
 
+  function collectTownNpcBounds(mapEl) {
+    var fallback = { xMin: 14.5, xMax: 90, yTop: 27, yBot: 91.5 };
+    if (!mapEl || !mapEl.querySelectorAll) return fallback;
+    var nodes = mapEl.querySelectorAll('.town-npc, .wandering-player');
+    var xMin = Infinity, xMax = -Infinity, yTop = Infinity, yBot = -Infinity;
+    var count = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!el || !el.style) continue;
+      if (typeof getComputedStyle === 'function') {
+        try {
+          if (getComputedStyle(el).display === 'none') continue;
+        } catch (eCs) {}
+      }
+      var lStr = String(el.style.left || '').trim();
+      var tStr = String(el.style.top || '').trim();
+      if (lStr.slice(-1) !== '%' || tStr.slice(-1) !== '%') continue;
+      var lx = parseFloat(lStr);
+      var ty = parseFloat(tStr);
+      if (!Number.isFinite(lx) || !Number.isFinite(ty) || lx === 0 || ty === 0) continue;
+      if (lx < xMin) xMin = lx;
+      if (lx > xMax) xMax = lx;
+      if (ty < yTop) yTop = ty;
+      if (ty > yBot) yBot = ty;
+      count += 1;
+    }
+    if (!count) return fallback;
+    return { xMin: xMin, xMax: xMax, yTop: yTop, yBot: yBot };
+  }
+
+  function clearTownCoverLayout() {
+    var tv = document.getElementById('town-view');
+    if (!tv) return;
+    tv.removeAttribute('data-l1-cover');
+    tv.removeAttribute('data-band-x');
+    tv.removeAttribute('data-band-y');
+    if (tv.style && typeof tv.style.removeProperty === 'function') {
+      tv.style.removeProperty('--town-map-w');
+      tv.style.removeProperty('--town-map-h');
+      tv.style.removeProperty('--town-map-x');
+      tv.style.removeProperty('--town-map-y');
+    }
+  }
+
+  function syncTownCoverLayout() {
+    var panel = document.getElementById('map-view-panel');
+    var tv = document.getElementById('town-view');
+    var mapEl = document.getElementById('town-npc-map');
+    var active = !!(window.L1_WIN_MGR && window.L1_WIN_MGR.isDesktopActive());
+    if (!active || dockMode === 'rpg' || !panel || !panel.classList.contains('has-l1-ambient-town') || !tv || tv.classList.contains('hidden') || !mapEl) {
+      clearTownCoverLayout();
+      return;
+    }
+    var W = tv.clientWidth || panel.clientWidth || (window.innerWidth || 1280);
+    var H = tv.clientHeight || panel.clientHeight || Math.max(300, (window.innerHeight || 800) - 242);
+    if (!(W > 0 && H > 0)) return;
+    var bounds = collectTownNpcBounds(mapEl);
+    var layout = computeTownCoverLayout({ stageW: W, stageH: H, aspect: 16 / 9, bounds: bounds });
+    tv.style.setProperty('--town-map-w', layout.mapW + 'px');
+    tv.style.setProperty('--town-map-h', layout.mapH + 'px');
+    tv.style.setProperty('--town-map-x', layout.x + 'px');
+    tv.style.setProperty('--town-map-y', layout.y + 'px');
+    tv.setAttribute('data-l1-cover', '1');
+    tv.setAttribute('data-band-x', layout.bandX ? '1' : '0');
+    tv.setAttribute('data-band-y', layout.bandY ? '1' : '0');
+  }
+
+  function scheduleTownCoverLayout() {
+    if (townCoverRaf) return;
+    var raf = (typeof window !== 'undefined' && window.requestAnimationFrame)
+      ? window.requestAnimationFrame
+      : function (fn) { return setTimeout(fn, 0); };
+    townCoverRaf = raf(function () {
+      townCoverRaf = 0;
+      syncTownCoverLayout();
+    });
+  }
+
   function syncStageAmbientBackdrop() {
     var panel = document.getElementById('map-view-panel');
     if (!panel || !ambientEl) return;
@@ -1173,6 +1312,7 @@
       panel.classList.remove('has-l1-ambient-field');
       panel.classList.remove('has-l1-ambient-town');
       lastAmbientKey = '';
+      clearTownCoverLayout();
       return;
     }
 
@@ -1197,6 +1337,7 @@
       ambientEl.setAttribute('data-ambient-hd', isHdField ? '1' : '0');
       panel.classList.add('has-l1-ambient-field');
       panel.classList.remove('has-l1-ambient-town');
+      clearTownCoverLayout();
       return;
     }
 
@@ -1204,7 +1345,8 @@
       var tUrl = extractBgUrl(mapEl.style.backgroundImage);
       var tKey = 'town|' + tUrl;
       var enteredTown = lastAmbientKey.indexOf('town|') !== 0;
-      if (tKey !== lastAmbientKey) {
+      var changedTown = tKey !== lastAmbientKey;
+      if (changedTown) {
         lastAmbientKey = tKey;
         if (imgLayer) {
           imgLayer.style.backgroundImage = tUrl ? ('url("' + tUrl.replace(/"/g, '\\"') + '")') : '';
@@ -1214,6 +1356,14 @@
       ambientEl.setAttribute('data-ambient-hd', '1');
       panel.classList.add('has-l1-ambient-town');
       panel.classList.remove('has-l1-ambient-field');
+      syncTownCoverLayout();
+      if (enteredTown || changedTown) {
+        if (townCoverTimer) { clearTimeout(townCoverTimer); townCoverTimer = null; }
+        townCoverTimer = setTimeout(function () {
+          townCoverTimer = null;
+          syncTownCoverLayout();
+        }, 300);
+      }
       if (enteredTown) {
         try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eSb) {}
       }
@@ -1225,6 +1375,7 @@
     panel.classList.remove('has-l1-ambient-field');
     panel.classList.remove('has-l1-ambient-town');
     lastAmbientKey = '';
+    clearTownCoverLayout();
   }
 
   function attachStageAmbient() {
@@ -1240,16 +1391,22 @@
       }
       panel.insertBefore(ambientEl, panel.firstChild);
     }
+    var bv = document.getElementById('battle-view');
+    var tv = document.getElementById('town-view');
+    var mapEl = document.getElementById('town-npc-map');
     if (!ambientObserver && typeof MutationObserver !== 'undefined') {
       ambientObserver = new MutationObserver(function () {
         syncStageAmbientBackdrop();
       });
-      var bv = document.getElementById('battle-view');
-      var tv = document.getElementById('town-view');
-      var mapEl = document.getElementById('town-npc-map');
       if (bv) ambientObserver.observe(bv, { attributes: true, attributeFilter: ['style', 'class', 'data-l1-field'] });
       if (tv) ambientObserver.observe(tv, { attributes: true, attributeFilter: ['class'] });
       if (mapEl) ambientObserver.observe(mapEl, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+    if (!townCoverObserver && typeof MutationObserver !== 'undefined' && mapEl) {
+      townCoverObserver = new MutationObserver(function () {
+        scheduleTownCoverLayout();
+      });
+      townCoverObserver.observe(mapEl, { childList: true });
     }
     syncStageAmbientBackdrop();
   }
@@ -1260,6 +1417,15 @@
       panel.classList.remove('has-l1-ambient-field');
       panel.classList.remove('has-l1-ambient-town');
     }
+    if (townCoverObserver) {
+      try { townCoverObserver.disconnect(); } catch (eTo) {}
+      townCoverObserver = null;
+    }
+    if (townCoverTimer) {
+      clearTimeout(townCoverTimer);
+      townCoverTimer = null;
+    }
+    clearTownCoverLayout();
     if (ambientEl && ambientEl.parentNode) {
       try { ambientEl.parentNode.removeChild(ambientEl); } catch (e) {}
     }
@@ -2542,6 +2708,7 @@
       syncSysButtonsActive();
     } else {
       restoreChatToLegacy();
+      clearTownCoverLayout();
     }
   }
 
@@ -2583,6 +2750,7 @@
     formatCompactGold: formatCompactGold,
     formatBuffCountdown: formatBuffCountdown,
     computeBattleStageZoom: computeBattleStageZoom,
+    computeTownCoverLayout: computeTownCoverLayout,
     clampHudPosition: clampHudPosition,
     extractBgUrl: extractBgUrl,
     buildPartyHudSnapshot: buildPartyHudSnapshot,

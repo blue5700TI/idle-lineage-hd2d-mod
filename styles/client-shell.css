@@ -465,6 +465,48 @@
     mask-composite: initial;
   }
 
+  /* 依每座城鎮 NPC 站位動態計算的滿版裁切定位；全滿版無遮罩，有殘邊才柔化該邊 */
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map {
+    position: absolute !important;
+    left: var(--town-map-x) !important;
+    top: var(--town-map-y) !important;
+    width: var(--town-map-w) !important;
+    height: var(--town-map-h) !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    flex: none !important;
+    aspect-ratio: auto !important;
+    background-size: 100% 100% !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="0"] #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="0"] #town-npc-map {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+  }
+
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="0"][data-band-y="1"] #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="0"][data-band-y="1"] #town-npc-map {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
+  }
+
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="1"] #town-npc-map,
+  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"][data-band-x="1"][data-band-y="1"] #town-npc-map {
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
+      linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
+    mask-image:
+      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
+      linear-gradient(180deg, transparent, #000 4.5%, #000 95.5%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
   /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
   html.l1-v4-client #battle-view:not(.hidden):not(.area-fit),
   html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden):not(.area-fit) {
@@ -529,9 +571,9 @@
     box-sizing: border-box;
   }
 
-  /* 雙模式共用右上原廠極簡狀態陣列（預設 42×42 方格＋右鍵切換 32/36/42/48＋直接拖曳＋清晰簡短倒數角標） */
+  /* 雙模式共用右上原廠極簡狀態陣列（預設經典 32×32 單排原圖＋剩 ≤60 秒小字＋右鍵切換尺寸／排列） */
   html.l1-v4-client #l1-buff-bar-win {
-    --l1-buff-size: 42px;
+    --l1-buff-size: 32px;
     position: fixed;
     top: 52px;
     right: 12px;
@@ -586,10 +628,10 @@
     box-shadow: none !important;
   }
 
-  /* 原圖已含框線，經典模式按原像素排列。 */
+  /* 原圖已含框線，經典模式預設單排由右往左，超過可用寬才換行。 */
   html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"]:not(.is-vertical) #status-icon-bar {
     gap: 2px;
-    max-width: 338px;
+    max-width: calc(100vw - 330px);
   }
 
   html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar,
@@ -623,9 +665,9 @@
   html.l1-v4-client #status-icon-bar .status-icon {
     opacity: 1;
     position: relative !important;
-    width: var(--l1-buff-size, 42px) !important;
-    height: var(--l1-buff-size, 42px) !important;
-    flex: 0 0 var(--l1-buff-size, 42px) !important;
+    width: var(--l1-buff-size, 32px) !important;
+    height: var(--l1-buff-size, 32px) !important;
+    flex: 0 0 var(--l1-buff-size, 32px) !important;
     border: 1px solid #978465 !important;
     border-color: #c4ad83 #716047 #58462f #a39170 !important;
     border-radius: 0 !important;
@@ -685,24 +727,21 @@
     border: none !important;
     background: none !important;
     box-shadow: 0 1px 2px #0009 !important;
-    opacity: .88;
-  }
-
-  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:hover {
     opacity: 1;
   }
 
-  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:not(:hover) .l1-buff-cd {
-    display: none;
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon .l1-buff-cd {
+    background: none;
+    padding: 0 2px;
+    font-size: 10px;
+    line-height: 11px;
+    box-shadow: none;
   }
 
-  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon:has(.is-low)::before {
-    content: "";
-    position: absolute;
-    inset: auto 2px 1px;
-    height: 2px;
-    background: #e99855;
-    pointer-events: none;
+  html.l1-v4-client #l1-buff-bar-win[data-buff-size="classic"] .status-icon .l1-buff-cd.is-low {
+    color: #ffb08a;
+    background: none;
+    box-shadow: none;
   }
 
   html.l1-v4-client:not(.l1-mode-rpg) #l1-shared-buff-dock {

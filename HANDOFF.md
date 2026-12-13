@@ -7,10 +7,15 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1406`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
-- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-3c15709dbf6e`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1612`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
+- 單元測試與簽章基準：**26 支檔案、189 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5f9082a9f33b`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 城鎮動態裁切滿版 × 右上常駐單排精簡 32px 原圖增益列（1213-1612 · Claude）**：
+  - **依 NPC 站位動態放大裁切（`ui/l1-dock.js`、`styles/client-shell.css`）**：新增純函式 `computeTownCoverLayout` 與 `collectTownNpcBounds`／`syncTownCoverLayout`，在維持 `16:9` 原比例且將每座城鎮可見 NPC＋名牌安全納入可視框內的前提下最大化放大裁切並將 `--town-map-{w,h,x,y}` 寫入 `#town-view`（防迴圈），僅於殘邊方向施加柔化遮罩（全滿版無遮罩）。`1920×1080`／`1150×1050`／`1075×900` 說話之島達 100% 滿版（`bandX=0, bandY=0`），`1920×977` 最大化瀏覽器下 19/23 座城鎮 100% 滿版、說話之島僅餘單側 `71px` 窄柔邊。
+  - **右上常駐單排精簡 32px 增益列（`ui/l1-dock.js`、`styles/client-shell.css`）**：預設尺寸改為 `classic`（`32×32` 原圖、去額外外框與漸層倒數黑帶）、單排由右往左（`max-width: calc(100vw - 330px)`）、僅剩 `<= 60` 秒時顯示簡短秒數（`<= 10` 秒暖橘提示字色），右鍵選單首鈕改為 `原尺寸 32`。
+  - **驗證**：新增 `v4.0 Town Cover` 單元測試，雙簽章、`verify-all.mjs` 7/7 關全過（26 支、189/189、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`）與全 23 城實機切換自動掃描（`1920×977` 及 `1150×1050` 皆 `0` 名 NPC／名牌遭裁切）、16 顆圖示單排 32px 與 `<=60s` 角標驗收（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 實機回饋修復：下拉選單重複箭頭根治 × 高／方螢幕城鎮上下 100% 滿版（1213-1406 · Gemini）**：
   - **修復下拉選單重複箭頭（`styles/windows.css`）**：將組隊／技能／戰術內所有 `select`（`.l1-squad-quick-tactic`、`.l1-skill-tactic-sel`、`.l1-ally-skill-sel`、`.l1-tactic-sel` 等）由 `background` 簡寫改為 `background-color` 並明定 `background-repeat: no-repeat !important;` 與 `padding-right: 24px !important;`，根治 hover 時 `mod-theme-lineage.js` 的 `selectArrow` 水平平鋪一整排問題。

@@ -252,7 +252,7 @@ test('v4.0 Stage & Idle Dashboard: 全幅無黑邊延伸、村野常駐 Buff／�
   assert.equal(dashSnap.bosses[1].statusText, '冷卻 2:05');
 });
 
-test('v4.0 HUD Refactor: 右側預設 42px 狀態列切換尺寸與左側常駐三向縮放原地收折組隊窗', () => {
+test('v4.0 HUD Refactor: 右側預設經典 32px 單排狀態列切換尺寸與左側常駐三向縮放原地收折組隊窗', () => {
   const shellCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
   const winCss = readFileSync(join(ROOT, 'styles', 'windows.css'), 'utf8');
   const dockJs = readFileSync(join(ROOT, 'ui', 'l1-dock.js'), 'utf8');
@@ -337,7 +337,8 @@ test('v4.0 HUD Refactor: 右側預設 42px 狀態列切換尺寸與左側常駐�
   assert.equal(stReload.getState('community').pinned, true);
 
   // 4. 樣式與消除重複結構契約
-  assert.ok(shellCss.includes('#l1-buff-bar-win') && shellCss.includes('--l1-buff-size: 42px;'), '右側狀態列預設應為 42px 清晰方格');
+  assert.ok(shellCss.includes('#l1-buff-bar-win') && shellCss.includes('--l1-buff-size: 32px;'), '右側狀態列預設應為經典 32px 原圖尺寸');
+  assert.equal(shellCss.includes('max-width: 338px;'), false, '經典模式狀態列不可寫死 338px 迫使提早換行');
   assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'), '須保留原廠由右至左橫排換列');
   assert.ok(shellCss.includes('.l1-buff-cd') && shellCss.includes('.l1-buff-ctx-size-btn'), '須提供清晰倒數角標與右鍵尺寸切換鈕');
   assert.equal(shellCss.includes('#l1-buff-bar-head'), false, '不應保留突出狀態列握把方塊');
@@ -350,4 +351,40 @@ test('v4.0 HUD Refactor: 右側預設 42px 狀態列切換尺寸與左側常駐�
   assert.ok(winCss.includes('.compact-dual-vitals') && winCss.includes('15px !important'), '#squad-panel 血魔條須強制垂直堆疊與 15px 高度避免字體溢出');
   assert.ok(winCss.includes('l1_hp_bar_hd.png') && winCss.includes('l1_mp_bar_hd.png'), '#squad-panel 血魔條須改用天堂原廠貼圖');
   assert.ok(winMgrJs.includes('l1-squad-empty-hint') && winMgrJs.includes('renderTacticBody') && winMgrJs.includes('resetHudPositions'));
+});
+
+test('v4.0 Town Cover: 依 NPC 站位動態滿版裁切且所有 NPC 留在可視區', () => {
+  assert.equal(typeof Dock.computeTownCoverLayout, 'function');
+
+  // 1. 1920×838（1080p 全螢幕舞台）說話之島：完全滿版無殘邊
+  const talkingBounds = { xMin: 16, xMax: 90, yTop: 33, yBot: 91.5 };
+  const fhd = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 838, bounds: talkingBounds });
+  assert.equal(fhd.bandX, false);
+  assert.equal(fhd.bandY, false);
+  assert.equal(fhd.mapW, 1920);
+  assert.ok(Math.abs(fhd.mapW / fhd.mapH - 16 / 9) < 0.01);
+
+  // 2. 1920×735（極寬瀏覽器視窗）說話之島：僅左右有窄柔邊（單側 50~90px），上下不裁 NPC
+  const ultraTalking = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 735, bounds: talkingBounds });
+  assert.equal(ultraTalking.bandX, true);
+  assert.equal(ultraTalking.bandY, false);
+  const sideBand = (1920 - ultraTalking.mapW) / 2;
+  assert.ok(sideBand >= 50 && sideBand <= 90, `極寬說話之島單側柔邊應在 50-90px（實際 ${sideBand}px）`);
+
+  // 3. 1920×735 古魯丁（NPC 集中於 Y 42~82.5）：可直接完全滿版無柔邊
+  const gludinBounds = { xMin: 27, xMax: 72, yTop: 42, yBot: 82.5 };
+  const ultraGludin = Dock.computeTownCoverLayout({ stageW: 1920, stageH: 735, bounds: gludinBounds });
+  assert.equal(ultraGludin.bandX, false);
+  assert.equal(ultraGludin.bandY, false);
+  assert.equal(ultraGludin.mapW, 1920);
+
+  // 4. 1150×808 說話之島：左右極值 NPC 與上下極值 NPC 皆留在可視區內，且保持 16:9 不變形
+  const sqTalking = Dock.computeTownCoverLayout({ stageW: 1150, stageH: 808, bounds: talkingBounds });
+  assert.equal(sqTalking.bandX, false);
+  assert.equal(sqTalking.bandY, false);
+  assert.ok(Math.abs(sqTalking.mapW / sqTalking.mapH - 16 / 9) < 0.01);
+  assert.ok(sqTalking.x + (talkingBounds.xMin / 100) * sqTalking.mapW - 44 >= -1, '最左 NPC 不得被左緣裁切');
+  assert.ok(sqTalking.x + (talkingBounds.xMax / 100) * sqTalking.mapW + 44 <= 1150 + 1, '最右 NPC 不得被右緣裁切');
+  assert.ok(sqTalking.y + (talkingBounds.yTop / 100) * sqTalking.mapH - 80 >= Math.min(0, sqTalking.y), '最上 NPC 名牌不得超過安全區');
+  assert.ok(sqTalking.y + (talkingBounds.yBot / 100) * sqTalking.mapH <= 808, '最下 NPC 腳底不得落出視窗');
 });
