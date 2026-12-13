@@ -2567,6 +2567,8 @@ function switchTab(t, btn) {
 let _squadSigTeam = '';      // 🩹 v3.2.74 拆兩簽章：team 分頁(血/魔/經驗條·含寵物/召喚 HP 5%階)——變動才重建 team DOM
 let _squadSigSkill = '';     // 🩹 v3.2.74 skill 分頁(攻擊/治癒/轉換技能下拉＋自動維持勾選)——只看傭兵名單/等級，戰鬥中寵物/召喚掉血不重建→開啟的技能下拉不會被關掉（原用單一簽章·寵物/召喚每 tick 掉血→整面板重建→下拉自動收合）
 let _squadTab = 'team';      // 目前分頁：team / skill
+let _squadSkillOpenSlot = null;   // v4.0 手風琴：目前展開設定的傭兵槽位
+let _squadBuffOpenMap = {};       // v4.0 逐兵「自動維持技能」折疊區展開狀態
 let _autoCollapseInit = false;   // 自動化設定收合偏好只在首次套用
 
 // 依某個傭兵「自身的可學技能」產生攻擊／治癒下拉選項（比照 renderSkillSelects 過濾，但讀 ally 而非 player）
@@ -2590,18 +2592,26 @@ function _allySkillOptions(ally, kind, cur) {
     });
     return opts;
 }
-// 🆕 v3.0.97 傭兵「自動維持」勾選列：把受 _mercAutoOn 閘控制的技能（buff/召喚/團隊回復/淨化/持續傷害/立方）列成小勾選，逐兵開關。
+// 🆕 v3.0.97 傭兵「自動維持」折疊勾選列：把受 _mercAutoOn 閘控制的技能（buff/召喚/團隊回復/淨化/持續傷害/立方）收進折疊區，附全開／全關。
 //   勾選狀態＝_mercAutoOn(a,sid)（覆寫優先·否則來源角色快照）；toggle→setAllyAutoBuff。無此類技能→不顯示本列。
 function _allyAutoBuffChips(a) {
     let list = (typeof allyAutoCastableSkills === 'function') ? allyAutoCastableSkills(a) : [];
     if (!list.length) return '';
-    let s = a._slot;
+    let s = String(a._slot);
+    let onCnt = 0;
     let chips = list.map(it => {
         let on = (typeof _mercAutoOn === 'function') ? _mercAutoOn(a, it.sid) : false;
+        if (on) onCnt++;
         let name = (it.sid === 'sk_zombie' && a.eq && a.eq.shield && a.eq.shield.id === 'relic_necro_book') ? '骷髏復生' : it.n;
-        return `<label class="flex items-center gap-0.5 px-1 rounded border cursor-pointer" style="border-color:${on ? '#0891b2' : '#475569'};background:${on ? 'rgba(8,145,178,0.18)' : 'rgba(15,23,42,0.4)'};" title="自動維持 ${name}（${it.cat}）"><input type="checkbox" ${on ? 'checked' : ''} onchange="setAllyAutoBuff('${s}','${it.sid}',this.checked)" style="width:11px;height:11px;margin:0;"><span style="color:${on ? '#67e8f9' : '#94a3b8'};">${name}</span></label>`;
+        return `<label class="l1-ally-buff-chip${on ? ' is-on' : ''}" title="自動維持 ${name}（${it.cat}）"><input type="checkbox" ${on ? 'checked' : ''} onchange="setAllyAutoBuff('${s}','${it.sid}',this.checked)"><span>${name}</span></label>`;
     }).join('');
-    return `<div class="flex flex-col gap-0.5" style="margin-top:1px;"><span class="text-cyan-400 font-bold" style="font-size:10px;">自動維持（增益／召喚／回復／淨化）</span><div class="flex flex-wrap gap-1" style="font-size:10px;line-height:1.4;">${chips}</div></div>`;
+    let isOpen = !!_squadBuffOpenMap[s];
+    return `<details class="l1-ally-buff-details" data-buff-slot="${s}"${isOpen ? ' open' : ''} ontoggle="toggleAllyBuffDetails('${s}', this.open)">`
+        + `<summary class="l1-ally-buff-summary"><span>自動維持技能</span><span class="l1-ally-buff-cnt">已開 ${onCnt} / ${list.length}</span></summary>`
+        + `<div class="l1-ally-buff-body">`
+        + `<div class="l1-ally-buff-bar"><button type="button" class="l1-ally-buff-act" onclick="setAllyAllAutoBuff('${s}', true)">全開</button><button type="button" class="l1-ally-buff-act" onclick="setAllyAllAutoBuff('${s}', false)">全關</button></div>`
+        + `<div class="l1-ally-buff-grid">${chips}</div>`
+        + `</div></details>`;
 }
 
 function renderSquadPanel() {
@@ -2632,35 +2642,81 @@ function renderSquadPanel() {
         return;
     }
     panel.style.display = '';
-    let _sigAllies = allies.map(a => a._slot + ':' + (a._allyName || '') + ':' + (a._downed ? 'D' : '') + ':' + (a.lv || 1)).join('|');
-    let sigTeam = _sigAllies
-        + '||P:' + _pets.map(p => p.uid + ':' + p.lv + ':' + (p._downed ? 'D' : '') + ':' + Math.round(p.hp / Math.max(1, p.mhp) * 20) + ':' + Math.round(p.mp / Math.max(1, p.mmp) * 20) + ':' + Math.round((p.exp || 0) / Math.max(1, petExpReq(p.lv)) * 20) + ':' + (p.potPct || 0) + ':' + Math.ceil((p._reviveCd || 0) / 10)).join('|')
-        + '||S:' + ((typeof summonTeamSignature === 'function') ? summonTeamSignature() : '')   // team 分頁：名單/倒地/等級＋寵物/召喚血量(5%階)變動才重建
-        + '||G:' + ((typeof guardTeamSignature === 'function') ? guardTeamSignature() : '');   // 🏰 城堡護衛血量/倒地/復活倒數變動才重建
+    if (allies.length && !allies.some(a => String(a._slot) === String(_squadSkillOpenSlot))) {
+        _squadSkillOpenSlot = String(allies[0]._slot);
+    } else if (!allies.length) {
+        _squadSkillOpenSlot = null;
+    }
+    let _tacCmd = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function' && (!MOD_SQUAD_CMD.isEnabled || MOD_SQUAD_CMD.isEnabled())) ? MOD_SQUAD_CMD : null;
+    let _tacSum = _tacCmd ? _tacCmd.getCurrentStatusSummary('idle') : null;
+    let _tacPrefs = _tacSum && _tacSum.prefs;
     let _tacSig = '';
     try {
-        if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function') {
-            let _ts = MOD_SQUAD_CMD.getCurrentStatusSummary('idle');
-            let _tp = _ts && _ts.prefs;
-            _tacSig = '||T:' + (_ts && _ts.active ? '1' : '0') + ':' + (_tp ? _tp.healThresholdSource : 'm') + ':' + (_ts && _ts.effectiveConfig ? _ts.effectiveConfig.healThresholdPct : '') + ':' + allies.map(a => MOD_SQUAD_CMD.getMemberOrder(MOD_SQUAD_CMD.resolveMemberStableId(a, 'merc'))).join(',');
+        if (_tacCmd && _tacSum) {
+            _tacSig = '||T:' + (_tacSum.active ? '1' : '0')
+                + ':' + (_tacSum.effectiveTemplateId || 'balanced')
+                + ':' + (_tacSum.source || 'manual')
+                + ':' + (_tacPrefs ? _tacPrefs.templateId : 'balanced')
+                + ':' + (_tacPrefs ? _tacPrefs.healThresholdSource : 'm')
+                + ':' + (_tacSum.effectiveConfig ? _tacSum.effectiveConfig.healThresholdPct : '')
+                + ':' + allies.map(a => _tacCmd.getMemberOrder(_tacCmd.resolveMemberStableId(a, 'merc'))).join(',');
         }
     } catch (eTs) {}
-    let sigSkill = _sigAllies + '||E:' + allies.map(a => a.elfEle || '').join(',') + _tacSig;   // 🩹 v3.2.74 skill 分頁只看傭兵名單/等級/屬性/戰術狀態→戰鬥中寵物/召喚掉血不重建·開啟的技能下拉不被關
-    // 🧝 v3.8.5 追加 elfEle：來源妖精換屬性後 refreshAllyOnce 重建快照時名字/等級都沒變 → 簽章不動 → 技能下拉與自動維持勾選會停在舊屬性的清單（該隱藏的沒隱藏）
+    let _sigAllies = allies.map(a => a._slot + ':' + (a._allyName || '') + ':' + (a._downed ? 'D' : '') + ':' + (a.lv || 1)).join('|');
+    let sigTeam = _sigAllies
+        + _tacSig
+        + '||P:' + _pets.map(p => p.uid + ':' + p.lv + ':' + (p._downed ? 'D' : '') + ':' + Math.round(p.hp / Math.max(1, p.mhp) * 20) + ':' + Math.round(p.mp / Math.max(1, p.mmp) * 20) + ':' + Math.round((p.exp || 0) / Math.max(1, petExpReq(p.lv)) * 20) + ':' + (p.potPct || 0) + ':' + Math.ceil((p._reviveCd || 0) / 10)).join('|')
+        + '||S:' + ((typeof summonTeamSignature === 'function') ? summonTeamSignature() : '')   // team 分頁：名單/倒地/等級＋寵物/召喚血量(5%階)＋戰術摘要變動才重建
+        + '||G:' + ((typeof guardTeamSignature === 'function') ? guardTeamSignature() : '');   // 🏰 城堡護衛血量/倒地/復活倒數變動才重建
+    let _buffOpenSig = Object.keys(_squadBuffOpenMap).filter(k => _squadBuffOpenMap[k]).sort().join(',');
+    let sigSkill = _sigAllies + '||E:' + allies.map(a => a.elfEle || '').join(',') + '||O:' + (_squadSkillOpenSlot || '') + '||B:' + _buffOpenSig + _tacSig;   // 🩹 v3.2.74 skill 分頁不因寵物/召喚掉血重建
     let _squadRebuilt = false;
     if (sigTeam !== _squadSigTeam) {
         _squadSigTeam = sigTeam;
+        let _tacticStripHtml = '';
+        if (_tacCmd && _tacSum) {
+            let _selVal = (_tacPrefs && _tacPrefs.applyToIdle) ? (_tacPrefs.templateId || 'balanced') : 'off';
+            let _tplOpts = [
+                { id: 'off', label: '原版自由（不接管）' },
+                { id: 'balanced', label: '均衡推進' },
+                { id: 'burst', label: '極致輸出' },
+                { id: 'tank', label: '重裝坦克' },
+                { id: 'sustain', label: '高壓續航' },
+                { id: 'boss', label: 'BOSS 專攻' },
+                { id: 'custom', label: '自訂戰術' }
+            ].map(op => `<option value="${op.id}"${_selVal === op.id ? ' selected' : ''}>${op.label}</option>`).join('');
+            let _autoBadge = (_tacSum.active && _tacSum.source === 'auto')
+                ? `<span class="l1-squad-auto-tag" title="目前由自動切換規則套用：${(_tacSum.effectiveConfig && _tacSum.effectiveConfig.label) || _tacSum.effectiveTemplateId}">自動·${(_tacSum.effectiveConfig && _tacSum.effectiveConfig.label) || ''}</span>`
+                : '';
+            _tacticStripHtml = `<div class="l1-squad-tactic-strip">`
+                + `<span class="l1-squad-tactic-lbl">戰術</span>`
+                + `<select class="l1-squad-quick-tactic" title="快速切換隊伍戰術（選任一模板即自動接管）" onchange="setSquadQuickTactic(this.value)">${_tplOpts}</select>`
+                + _autoBadge
+                + `<button type="button" class="l1-squad-tactic-detail-btn" onclick="openSquadTacticTab()" title="開啟戰術細項與進階設定">細調</button>`
+                + `</div>`;
+        }
         let _emptyHint = (!_hasAnyUnit && _allowEmptyMobileTactic)
             ? '<div class="text-xs text-amber-200/80 p-2 border border-amber-900/60 bg-black/30">尚無出戰隊員，可切至上方「戰術」頁預先設定模板與策略。</div>'
             : '';
-        document.getElementById('squad-tab-team').innerHTML = _emptyHint + allies.map(a => {
+        document.getElementById('squad-tab-team').innerHTML = _tacticStripHtml + _emptyHint + allies.map(a => {
             let s = a._slot;
+            let _ordTagHtml = '';
+            if (_tacCmd) {
+                let _sid = _tacCmd.resolveMemberStableId(a, 'merc');
+                let _ord = _tacCmd.getMemberOrder(_sid);
+                if (_ord && _ord !== 'template') {
+                    let _ordLbl = (_tacCmd.MEMBER_ORDER_LABELS && _tacCmd.MEMBER_ORDER_LABELS[_ord]) || _ord;
+                    _ordTagHtml = `<span class="l1-squad-order-tag" title="個別戰術指令：${_ordLbl}">${_ordLbl}</span>`;
+                }
+            }
+            let _gearBtnHtml = `<button type="button" class="l1-squad-gear-btn" title="設定此隊員技能與指令" onclick="openAllySkillConfig('${s}')">技</button>`;
             if (a._downed) {   // 🤝 Phase 3：倒地→灰顯卡片。返生術＝手動鈕（消耗MP·無冷卻立即）；復活卷軸＝v2.6.6 改自動（15秒冷卻結束身上有卷軸即自動使用），此處只顯示狀態文字（不可點）。每幀更新。
                 return `<div class="bg-slate-900/70 border border-red-900 rounded p-2 flex items-center justify-between gap-2" style="opacity:0.85;">
-                    <div class="text-sm"><span class="font-bold text-slate-400">${a._allyName}</span> <span class="text-slate-600 text-xs">Lv.${a.lv || 1}</span> <span class="text-red-400 font-bold">【倒地】</span></div>
+                    <div class="text-sm flex items-center gap-1 min-w-0"><span class="font-bold text-slate-400 truncate">${a._allyName}</span> <span class="text-slate-600 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span> ${_ordTagHtml} <span class="text-red-400 font-bold whitespace-nowrap">【倒地】</span></div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button id="squad-rez-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#1e3a8a;border-color:#3b82f6;color:#bfdbfe;" onclick="reviveMercenary('${s}','rez')">返生術</button>
                         <span id="squad-revive-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#3f1d1d;border-color:#7f1d1d;color:#fca5a5;cursor:default;" title="倒地 15 秒後，若身上有復活卷軸將自動使用。">卷軸</span>
+                        ${_gearBtnHtml}
                     </div>
                 </div>`;
             }
@@ -2668,7 +2724,9 @@ function renderSquadPanel() {
                 <div class="ally-compact-head text-sm">
                     <span class="font-bold text-amber-200 ally-compact-name">${a._allyName}</span>
                     <span class="text-slate-400 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span>
+                    ${_ordTagHtml}
                     <div class="bar-bg ally-exp-bar"><div id="squad-exp-${s}" class="bar-fill bg-yellow-500" style="width:0%"></div><div id="squad-exp-txt-${s}" class="bar-text text-white">0%</div></div>
+                    ${_gearBtnHtml}
                 </div>
                 <div id="squad-status-${s}" class="text-xs" style="color:#fca5a5;line-height:1.2;"></div>
                 <div class="compact-dual-vitals">
@@ -2685,42 +2743,56 @@ function renderSquadPanel() {
     }
     if (sigSkill !== _squadSigSkill) {
         _squadSigSkill = sigSkill;
-        let _tacCmd = (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function') ? MOD_SQUAD_CMD : null;
-        let _tacSum = _tacCmd ? _tacCmd.getCurrentStatusSummary('idle') : null;
-        let _tacOverrideHeal = !!(_tacSum && _tacSum.active && _tacSum.prefs && _tacSum.prefs.healThresholdSource === 'template');
+        let _tacOverrideHeal = !!(_tacSum && _tacSum.active && _tacPrefs && _tacPrefs.healThresholdSource === 'template');
         let _tacEffHealPct = (_tacSum && _tacSum.effectiveConfig) ? _tacSum.effectiveConfig.healThresholdPct : 55;
         document.getElementById('squad-tab-skill').innerHTML = allies.map(a => {
-            let s = a._slot;
+            let s = String(a._slot);
+            let isOpen = (String(_squadSkillOpenSlot) === s);
             let hpPct = (a._healHpPct != null) ? a._healHpPct : 70;
             let potPct = (a._potHpPct != null) ? a._potHpPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
             let skillPct = (a._hpSkillPct != null) ? a._hpSkillPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
             let mpPct = (a._castMpPct != null) ? a._castMpPct : 0;   // 🆕 v2.6.27 施法MP門檻
-            let _orderHtml = '';
-            if (_tacCmd && _tacCmd.isEnabled && _tacCmd.isEnabled()) {
+            let _orderRowHtml = '';
+            let _ordSummary = '';
+            if (_tacCmd) {
                 let _sid = _tacCmd.resolveMemberStableId(a, 'merc');
                 let _curOrd = _tacCmd.getMemberOrder(_sid);
+                if (_curOrd && _curOrd !== 'template') {
+                    _ordSummary = (_tacCmd.MEMBER_ORDER_LABELS && _tacCmd.MEMBER_ORDER_LABELS[_curOrd]) || _curOrd;
+                }
                 let _caps = _tacCmd.getMemberCapabilities(a, 'merc', DB.skills);
                 let _opts = _tacCmd.VALID_MEMBER_ORDERS.map(ord => {
                     let _lbl = (_tacCmd.MEMBER_ORDER_LABELS && _tacCmd.MEMBER_ORDER_LABELS[ord]) || ord;
                     let _dis = _caps && _caps.disabledOrders && _caps.disabledOrders[ord];
                     return `<option value="${ord}"${_curOrd === ord ? ' selected' : ''}${_dis ? ' disabled' : ''}>${_dis ? (_lbl + '（不可用）') : _lbl}</option>`;
                 }).join('');
-                _orderHtml = `<select class="l1-skill-tactic-sel bg-slate-900 border border-amber-700 text-amber-200 px-1 py-0.5 rounded text-xs outline-none" title="個別戰術指令（與「戰術」頁同步）" onchange="setAllyTacticOrder('${String(_sid).replace(/'/g, "\\'")}', this.value)">${_opts}</select>`;
+                _orderRowHtml = `<div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">指令</span><select class="l1-ally-skill-sel l1-skill-tactic-sel" title="個別戰術指令（與「戰術」頁同步）" onchange="setAllyTacticOrder('${String(_sid).replace(/'/g, "\\'")}', this.value)">${_opts}</select></div>`;
             }
+            let _atkName = (a._atkSkill && DB.skills[a._atkSkill]) ? DB.skills[a._atkSkill].n : '普攻';
+            let _healName = (a._healSkill && DB.skills[a._healSkill]) ? DB.skills[a._healSkill].n : '';
+            let _summaryParts = [_atkName];
+            if (_healName) _summaryParts.push(_healName);
+            if (_ordSummary) _summaryParts.push(_ordSummary);
+            let _headSummaryHtml = !isOpen ? `<span class="l1-ally-skill-summary">${_summaryParts.join(' · ')}</span>` : '';
             let _healNoteHtml = (_tacOverrideHeal && a._healSkill)
-                ? `<div class="l1-skill-heal-override text-xs text-amber-300/90" style="padding-left:3.25rem;font-size:11px;">目前由戰術模板（${_tacEffHealPct}%）接管，此欄保留為隊員原值</div>`
+                ? `<div class="l1-skill-heal-override">目前由戰術模板（${_tacEffHealPct}%）接管，此欄保留為隊員原值</div>`
                 : '';
-            return `<div class="bg-slate-800/60 border border-slate-600 rounded p-2 flex flex-col gap-1">
-                <div class="flex items-center justify-between gap-2 text-sm font-bold text-amber-200"><span class="truncate">${a._allyName} <span class="text-slate-500 text-xs">Lv.${a.lv || 1} #${s}</span></span>${_orderHtml}</div>
-                <div class="flex items-center gap-1 text-xs"><span class="text-cyan-400 font-bold shrink-0" style="width:3rem;">攻擊技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-cyan-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyAtkSkill('${s}', this.value)">${_allySkillOptions(a, 'atk', a._atkSkill || '')}</select><span class="shrink-0 flex items-center text-blue-300 whitespace-nowrap" title="MP％ 高於此值才施放攻擊技（0 = 不限）。">MP&gt;<input type="number" min="0" max="100" value="${mpPct}" class="w-10 bg-slate-900 border border-blue-700 text-center text-white rounded" onchange="setAllyCastMp('${s}', this.value)">%</span></div>
-                <div class="flex items-center gap-1 text-xs"><span class="text-green-400 font-bold shrink-0" style="width:3rem;">治癒魔法</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-green-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyHealSkill('${s}', this.value)">${_allySkillOptions(a, 'heal', a._healSkill || '')}</select><span class="shrink-0 flex items-center text-green-300 whitespace-nowrap" title="HP％ 低於此值才施放治癒。">HP&lt;<input type="number" min="0" max="100" value="${hpPct}" class="w-10 bg-slate-900 border border-green-700 text-center text-white rounded" onchange="setAllyHealHp('${s}', this.value)">%</span></div>
+            let _bodyHtml = isOpen ? `<div class="l1-ally-skill-body">
+                ${_orderRowHtml}
+                <div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">攻擊技</span><select class="l1-ally-skill-sel" onchange="setAllyAtkSkill('${s}', this.value)">${_allySkillOptions(a, 'atk', a._atkSkill || '')}</select><span class="l1-ally-skill-pct" title="MP％ 高於此值才施放攻擊技（0 = 不限）。">MP&gt;<input type="number" min="0" max="100" value="${mpPct}" onchange="setAllyCastMp('${s}', this.value)">%</span></div>
+                <div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">治癒技</span><select class="l1-ally-skill-sel" onchange="setAllyHealSkill('${s}', this.value)">${_allySkillOptions(a, 'heal', a._healSkill || '')}</select><span class="l1-ally-skill-pct" title="HP％ 低於此值才施放治癒。">HP&lt;<input type="number" min="0" max="100" value="${hpPct}" onchange="setAllyHealHp('${s}', this.value)">%</span></div>
                 ${_healNoteHtml}
-                <div class="flex items-center gap-1 text-xs"><span class="text-purple-400 font-bold shrink-0" style="width:3rem;">轉換技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-purple-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyConvertSkill('${s}', this.value)">${_allySkillOptions(a, 'convert', a._convertSkill || '')}</select></div>
-                <div class="flex items-stretch gap-1 text-xs">
-                    <span class="flex-1 flex items-center justify-center gap-0.5 text-amber-400 bg-slate-900/40 border border-amber-800 rounded py-0.5" title="低於此％時，喝隊長設定的藥水回血。0 = 關閉。">HP&lt;<input type="number" min="0" max="100" value="${potPct}" class="w-10 bg-slate-900 border border-amber-700 text-center text-white rounded" onchange="setAllyPotHp('${s}', this.value)">%喝水</span>
-                    <span class="flex-1 flex items-center justify-center gap-0.5 text-rose-400 bg-slate-900/40 border border-rose-800 rounded py-0.5" title="低於此％時，暫停施放消耗 HP 的技能（龍騎士 HP 技／轉換技能／立方和諧），退回普攻。0 = 關閉。">HP&lt;<input type="number" min="0" max="100" value="${skillPct}" class="w-10 bg-slate-900 border border-rose-700 text-center text-white rounded" onchange="setAllyHpSkill('${s}', this.value)">%停技</span>
-                </div>
+                <div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">轉換技</span><select class="l1-ally-skill-sel" onchange="setAllyConvertSkill('${s}', this.value)">${_allySkillOptions(a, 'convert', a._convertSkill || '')}</select></div>
+                <div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">保命</span><div class="l1-ally-skill-safes"><span class="l1-ally-skill-pct" title="低於此％時，喝隊長設定的藥水回血。0 = 關閉。">喝水&lt;<input type="number" min="0" max="100" value="${potPct}" onchange="setAllyPotHp('${s}', this.value)">%</span><span class="l1-ally-skill-pct" title="低於此％時，暫停施放消耗 HP 的技能（龍騎士 HP 技／轉換技能／立方和諧），退回普攻。0 = 關閉。">停技&lt;<input type="number" min="0" max="100" value="${skillPct}" onchange="setAllyHpSkill('${s}', this.value)">%</span></div></div>
                 ${_allyAutoBuffChips(a)}
+            </div>` : '';
+            return `<div class="l1-ally-skill-card${isOpen ? ' is-open' : ''}">
+                <div class="l1-ally-skill-head" onclick="toggleAllySkillCard('${s}')">
+                    <span class="l1-ally-skill-caret">${isOpen ? '▾' : '▸'}</span>
+                    <span class="l1-ally-skill-name">${a._allyName} <em>Lv.${a.lv || 1} #${s}</em></span>
+                    ${_headSummaryHtml}
+                </div>
+                ${_bodyHtml}
             </div>`;
         }).join('');
         _squadRebuilt = true;
@@ -2795,9 +2867,103 @@ function setAllyAtkSkill(slot, val) { let a = _findAlly(slot); if (a) { a._atkSk
 function setAllyHealSkill(slot, val) { let a = _findAlly(slot); if (a) { a._healSkill = val || ''; saveGame(); } }   // _healSkill 儲存待 Phase 3 傭兵自動補血讀取
 function setAllyConvertSkill(slot, val) { let a = _findAlly(slot); if (a) { a._convertSkill = val || ''; saveGame(); } }   // 🔄 v2.6.4 轉換技能（type:'convert'／立方和諧）：即時生效（allyCubeTick/轉換施放路徑直接讀 ally._convertSkill）
 function setAllyHealHp(slot, val) { let a = _findAlly(slot); if (a) { a._healHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }
+function toggleAllySkillCard(slot) {
+    let s = String(slot || '');
+    _squadSkillOpenSlot = (_squadSkillOpenSlot === s) ? null : s;
+    _squadSigSkill = '';
+    try { renderSquadPanel(); } catch (e) {}
+}
+function toggleAllyBuffDetails(slot, open) {
+    let s = String(slot || '');
+    if (!s) return;
+    _squadBuffOpenMap[s] = !!open;
+}
+function setAllyAllAutoBuff(slot, on) {
+    let a = _findAlly(slot); if (!a) return;
+    let list = (typeof allyAutoCastableSkills === 'function') ? allyAutoCastableSkills(a) : [];
+    if (!list.length) return;
+    if (!a._autoBuff) a._autoBuff = {};
+    let needRecompute = false;
+    let needCalcStats = false;
+    list.forEach(it => {
+        let sid = it.sid;
+        a._autoBuff[sid] = !!on;
+        if (!on && a.buffs && (a.buffs[sid] || 0) > 0) {
+            let sk = DB.skills[sid];
+            a.buffs[sid] = 0;
+            if (sk && sk.haste) a.buffs.haste = 0;
+            needRecompute = true;
+        }
+        if ((typeof TEAM_AURA_SKILLS !== 'undefined' && TEAM_AURA_SKILLS.includes(sid)) || (DB.skills[sid] && DB.skills[sid].illuSummon)) {
+            needCalcStats = true;
+        }
+    });
+    if (needRecompute) {
+        try { if (typeof _allyLevelRecompute === 'function') _allyLevelRecompute(a); } catch (e) {}
+    }
+    if (needCalcStats) {
+        try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
+    }
+    try { saveGame(); } catch (e) {}
+    _squadBuffOpenMap[String(slot)] = true;
+    _squadSigSkill = '';
+    try { renderSquadPanel(); } catch (e) {}
+}
+function openAllySkillConfig(slot) {
+    _squadSkillOpenSlot = String(slot || '');
+    if (typeof window.L1_WIN_MGR !== 'undefined' && window.L1_WIN_MGR && typeof window.L1_WIN_MGR.isDesktopActive === 'function' && window.L1_WIN_MGR.isDesktopActive()) {
+        window.L1_WIN_MGR.open('community', 'skill');
+    } else {
+        switchSquadTab('skill');
+    }
+    _squadSigSkill = '';
+    try { renderSquadPanel(); } catch (e) {}
+}
+function openSquadTacticTab() {
+    if (typeof window.L1_WIN_MGR !== 'undefined' && window.L1_WIN_MGR && typeof window.L1_WIN_MGR.isDesktopActive === 'function' && window.L1_WIN_MGR.isDesktopActive()) {
+        window.L1_WIN_MGR.open('community', 'tactic');
+    } else {
+        switchSquadTab('tactic');
+    }
+}
+function setSquadQuickTactic(val) {
+    if (typeof MOD_SQUAD_CMD === 'undefined' || !MOD_SQUAD_CMD || typeof MOD_SQUAD_CMD.updatePrefs !== 'function') return;
+    let prevSum = (typeof MOD_SQUAD_CMD.getCurrentStatusSummary === 'function') ? MOD_SQUAD_CMD.getCurrentStatusSummary('idle') : null;
+    let prevActive = !!(prevSum && prevSum.active);
+    let prevEff = prevSum ? prevSum.effectiveTemplateId : '';
+    if (val === 'off') {
+        MOD_SQUAD_CMD.updatePrefs({ applyToIdle: false });
+        if (typeof MOD_SQUAD_CMD.clearIdleRuntimeState === 'function') MOD_SQUAD_CMD.clearIdleRuntimeState();
+    } else {
+        MOD_SQUAD_CMD.updatePrefs({ applyToIdle: true, templateId: val });
+        if (typeof MOD_SQUAD_CMD.markManualTemplateLogged === 'function') {
+            MOD_SQUAD_CMD.markManualTemplateLogged(val);
+        } else if (typeof MOD_SQUAD_CMD.clearIdleRuntimeState === 'function') {
+            MOD_SQUAD_CMD.clearIdleRuntimeState();
+        }
+        if (!prevActive || prevEff !== val) {
+            let nextCfg = (typeof MOD_SQUAD_CMD.getActiveTemplate === 'function') ? MOD_SQUAD_CMD.getActiveTemplate() : null;
+            let msg = '【隊伍戰術】已啟用「' + ((nextCfg && nextCfg.label) || val) + '」。';
+            if (typeof window.logCombat === 'function') window.logCombat(msg, 'info', 'mercenary');
+            else if (typeof window.addLog === 'function') window.addLog(msg, 'info');
+        }
+    }
+    _squadSigTeam = '';
+    _squadSigSkill = '';
+    try { renderSquadPanel(); } catch (e) {}
+    if (typeof window.L1_RENDER_TACTIC_BODY === 'function') {
+        try {
+            let commSlot = document.querySelector('#l1-win-community .l1-win-custom-slot');
+            if (commSlot && !commSlot.classList.contains('hidden')) window.L1_RENDER_TACTIC_BODY(commSlot);
+            let mobSlot = document.getElementById('squad-tab-tactic');
+            if (mobSlot && !mobSlot.classList.contains('hidden')) window.L1_RENDER_TACTIC_BODY(mobSlot);
+        } catch (e2) {}
+    }
+}
 function setAllyTacticOrder(stableId, ord) {
     if (typeof MOD_SQUAD_CMD !== 'undefined' && MOD_SQUAD_CMD && typeof MOD_SQUAD_CMD.setMemberOrder === 'function') {
         MOD_SQUAD_CMD.setMemberOrder(stableId, ord);
+        _squadSigTeam = '';
         _squadSigSkill = '';
         try { renderSquadPanel(); } catch (e) {}
         if (typeof window.L1_RENDER_TACTIC_BODY === 'function') {

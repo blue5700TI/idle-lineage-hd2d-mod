@@ -591,7 +591,7 @@
 
   function defaultHudPrefs() {
     return {
-      buffs: { x: null, y: null, vertical: false, hidden: false, size: 'classic' },
+      buffs: { x: null, y: null, vertical: false, hidden: false, size: 'lg', sizeExplicit: false },
     };
   }
 
@@ -608,7 +608,14 @@
           base.buffs.y = (typeof parsed.buffs.y === 'number' && Number.isFinite(parsed.buffs.y)) ? parsed.buffs.y : null;
           base.buffs.vertical = !!parsed.buffs.vertical;
           base.buffs.hidden = !!parsed.buffs.hidden;
-          base.buffs.size = BUFF_ICON_SIZES[parsed.buffs.size] ? parsed.buffs.size : 'classic';
+          var explicit = parsed.buffs.sizeExplicit === true;
+          if (explicit && BUFF_ICON_SIZES[parsed.buffs.size]) {
+            base.buffs.size = parsed.buffs.size;
+            base.buffs.sizeExplicit = true;
+          } else {
+            base.buffs.size = 'lg';
+            base.buffs.sizeExplicit = false;
+          }
         }
       }
     } catch (e) {}
@@ -932,7 +939,7 @@
   function applyBuffSizeFromPrefs() {
     if (!buffWinEl) return;
     var prefs = getHudPrefs();
-    var key = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'classic';
+    var key = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'lg';
     var px = BUFF_ICON_SIZES[key];
     buffWinEl.setAttribute('data-buff-size', key);
     if (buffWinEl.style && typeof buffWinEl.style.setProperty === 'function') {
@@ -950,7 +957,7 @@
       buffCtxMenuEl.setAttribute('role', 'menu');
       buffCtxMenuEl.innerHTML =
         '<div class="l1-buff-ctx-size-row">' +
-          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="原尺寸，移入查看倒數">經典 32</button>' +
+          '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="classic" title="精簡 32×32（移入顯示倒數）">小 32</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="md" title="圖示 36×36">中 36</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="lg" title="圖示 42×42">大 42</button>' +
           '<button type="button" class="l1-buff-ctx-size-btn" data-bsize="xl" title="圖示 48×48">特大 48</button>' +
@@ -967,6 +974,7 @@
           if (BUFF_ICON_SIZES[nextSz]) {
             var pSz = getHudPrefs();
             pSz.buffs.size = nextSz;
+            pSz.buffs.sizeExplicit = true;
             saveHudPrefs(pSz);
             applyBuffSizeFromPrefs();
             if (buffWinEl) {
@@ -1000,7 +1008,8 @@
           prefs.buffs.y = null;
           prefs.buffs.vertical = false;
           prefs.buffs.hidden = false;
-          prefs.buffs.size = 'classic';
+          prefs.buffs.size = 'lg';
+          prefs.buffs.sizeExplicit = false;
           saveHudPrefs(prefs);
           if (buffWinEl) {
             buffWinEl.classList.remove('is-vertical');
@@ -1034,7 +1043,7 @@
   function showBuffContextMenu(clientX, clientY) {
     var menu = ensureBuffContextMenu();
     var prefs = getHudPrefs();
-    var curSize = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'classic';
+    var curSize = (prefs.buffs && BUFF_ICON_SIZES[prefs.buffs.size]) ? prefs.buffs.size : 'lg';
     var szBtns = menu.querySelectorAll('[data-bsize]');
     for (var i = 0; i < szBtns.length; i++) {
       szBtns[i].classList.toggle('is-on', szBtns[i].getAttribute('data-bsize') === curSize);

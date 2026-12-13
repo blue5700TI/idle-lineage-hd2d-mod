@@ -113,7 +113,7 @@
       title: '組隊',
       width: 288,
       height: 430,
-      wideWidth: 440,
+      wideWidth: 392,
       wideHeight: 520,
       minWidth: 236,
       minHeight: 180,
@@ -576,6 +576,7 @@
   var assistCount = 0;
   var assistTimer = null;
   var editingRoleName = false;
+  var tacticFoldState = { adv: false, members: false };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -831,6 +832,15 @@
     hint.classList.toggle('hidden', isSkillView ? hasSkillUnits : hasTeamUnits);
   }
 
+  var TACTIC_TILE_SUBS = {
+    balanced: '跟隨隊長',
+    burst: '全力施法',
+    tank: '保護後排',
+    sustain: '優先急救',
+    boss: '鎖定首領',
+    custom: '自行微調'
+  };
+
   function renderTacticBody(slotEl) {
     if (!slotEl) return;
     var cmd = window.MOD_SQUAD_CMD;
@@ -845,14 +855,6 @@
     var order = Array.isArray(cmd.TEMPLATE_ORDER) ? cmd.TEMPLATE_ORDER : [];
     var tpls = cmd.SQUAD_TEMPLATES || {};
     var persist = summary.persistStatus || { ok: true, persistent: true, degraded: false, message: '' };
-
-    var sourceLabels = {
-      auto: '自動切換',
-      manual: '手動選擇',
-      hall_manual: '殿堂即時指令',
-      disabled: summary.enabled ? '未開啟放置聯動' : '模組已停用'
-    };
-    var sourceTag = sourceLabels[summary.source] || '手動選擇';
 
     // 彙整目前可指揮隊員（傭兵 / 出戰寵物 / 召喚獸；城堡護衛維持原行為）
     var liveUnits = [];
@@ -944,22 +946,23 @@
       var isEffective = summary.active && summary.effectiveTemplateId === tid;
       var label = esc(t.name || t.label || tid);
       var mark = isEffective && !isSelected ? ' · 自動' : '';
+      var subTxt = TACTIC_TILE_SUBS[tid] || ('治療 ' + t.healThresholdPct + '%');
       return '<button type="button" class="l1-win-tactic-btn is-tile' + (isSelected ? ' is-on' : '') + (isEffective && !isSelected ? ' is-auto-on' : '') + '" data-tactic-id="' + esc(tid) + '" title="' + esc(t.desc || '') + '">' +
         '<span class="l1-win-tactic-name">' + label + mark + '</span>' +
-        '<span class="l1-tactic-tile-sub">治療 ' + t.healThresholdPct + '%</span>' +
+        '<span class="l1-tactic-tile-sub">' + esc(subTxt) + '</span>' +
       '</button>';
     }).join('');
 
     var isCustomOn = prefs.templateId === cmd.CUSTOM_TEMPLATE_ID;
     var customCfg = prefs.custom || {};
     var customHeal = customCfg.healThresholdPct != null ? customCfg.healThresholdPct : 55;
-    cardsHtml += '<button type="button" class="l1-win-tactic-btn is-tile' + (isCustomOn ? ' is-on' : '') + '" data-tactic-id="custom" title="以目前模板為起點，自訂集火、優先救援、治療線（0 停用）與保留魔力比例。">' +
+    cardsHtml += '<button type="button" class="l1-win-tactic-btn is-tile' + (isCustomOn ? ' is-on' : '') + '" data-tactic-id="custom" title="以目前模板為起點，自訂集火、救援、治療線（0 停用）與保留魔力比例。">' +
       '<span class="l1-win-tactic-name">自訂戰術</span>' +
-      '<span class="l1-tactic-tile-sub">治療 ' + customHeal + '%</span>' +
+      '<span class="l1-tactic-tile-sub">' + TACTIC_TILE_SUBS.custom + '</span>' +
     '</button>';
 
     var activeDescText = isCustomOn
-      ? '自訂：以「' + esc((tpls[customCfg.baseTemplateId] && tpls[customCfg.baseTemplateId].label) || '均衡推進') + '」為起點，可微調集火、救援、治療線與保留魔力。'
+      ? '自訂：以「' + esc((tpls[customCfg.baseTemplateId] && tpls[customCfg.baseTemplateId].label) || '均衡推進') + '」為起點，可微調集火、治療線與保留魔力。'
       : esc((tpls[prefs.templateId] && tpls[prefs.templateId].desc) || effCfg.desc || '');
 
     var customEditorHtml = isCustomOn ? [
@@ -967,7 +970,6 @@
       '  <div class="l1-tactic-subhead">自訂參數</div>',
       '  <label class="l1-tactic-chk"><input type="checkbox" data-tactic-custom="focusLeader"' + (customCfg.focusLeader ? ' checked' : '') + '> 集火隊長目標</label>',
       '  <div class="l1-tactic-num-row"><span>治療線（0 停用）</span><input type="number" min="0" max="100" step="5" data-tactic-custom="healThresholdPct" value="' + esc(String(customHeal)) + '"><span>%</span></div>',
-      '  <div class="l1-tactic-note">優先救援與保留魔力由下方策略設定統一套用</div>',
       '</div>'
     ].join('') : '';
 
@@ -977,11 +979,13 @@
       })
     );
 
+    var customOrderCnt = 0;
     var membersHtml = '';
     if (!liveUnits.length) {
-      membersHtml = '<div class="l1-tactic-empty">等待隊員加入（可先預先設定模板與策略開關）</div>';
+      membersHtml = '<div class="l1-tactic-empty">等待隊員加入（可先預先設定模板）</div>';
     } else {
       membersHtml = liveUnits.map(function (u) {
+        if (u.order && u.order !== 'template') customOrderCnt += 1;
         var optsHtml = cmd.VALID_MEMBER_ORDERS.map(function (ord) {
           var lbl = (cmd.MEMBER_ORDER_LABELS && cmd.MEMBER_ORDER_LABELS[ord]) || ord;
           var disReason = u.caps && u.caps.disabledOrders && u.caps.disabledOrders[ord];
@@ -1012,42 +1016,53 @@
       }).join('');
     }
 
-    var activeValuesHtml = summary.active
-      ? '<div class="l1-tactic-eff-vals">治療：' + (prefs.healThresholdSource === 'template' ? (effCfg.healThresholdPct + '%［模板］') : '沿用隊員') +
-        ' ｜ 留魔：' + (effCfg.reserveMpPct || 0) + '%' +
-        ' ｜ 救援：' + (effCfg.priorityRescue ? '開' : '關') + '</div>'
-      : '';
+    var effLabel = effCfg.label || summary.effectiveTemplateId || '均衡推進';
+    var badgeText = !summary.enabled
+      ? '模組已停用'
+      : (!prefs.applyToIdle
+        ? '未啟用'
+        : (summary.source === 'auto' ? ('自動 · ' + effLabel) : ('已生效 · ' + effLabel)));
+    var badgeCls = !summary.enabled || !prefs.applyToIdle
+      ? 'is-disabled'
+      : (summary.source === 'auto' ? 'is-auto' : 'is-manual');
 
     var persistNoticeHtml = (persist.degraded || !persist.persistent) && persist.message
       ? '<div class="l1-tactic-warn">' + esc(persist.message) + '</div>'
       : '';
 
+    var advSummaryText = '進階策略（自動：' + (prefs.autoSwitch ? '開' : '關')
+      + ' · 治療：' + (prefs.healThresholdSource === 'template' ? '模板' : '沿用')
+      + ' · 留魔：' + (prefs.reserveMpPct || 0) + '%）';
+    var membersSummaryText = !liveUnits.length
+      ? '個別隊員指令（等待隊員加入）'
+      : ('個別隊員指令（' + liveUnits.length + ' 員 · ' + (customOrderCnt > 0 ? (customOrderCnt + ' 員個別設定') : '全員跟隨模板') + '）');
+
     slotEl.innerHTML = [
       '<div class="l1-win-tactic-wrap">',
-      '  <div class="l1-tactic-status-card">',
-      '    <div class="l1-tactic-status-top"><strong>目前生效：' + esc(effCfg.label || summary.effectiveTemplateId) + '</strong><span class="l1-tactic-badge is-' + esc(summary.source) + '">' + esc(sourceTag) + '</span></div>',
-      '    <div class="l1-tactic-status-reason">' + esc(summary.reason || '') + '</div>',
-      activeValuesHtml,
-      persistNoticeHtml,
+      '  <div class="l1-tactic-master-bar">',
+      '    <label class="l1-tactic-master-chk"><input type="checkbox" data-tactic-pref="applyToIdle"' + (prefs.applyToIdle ? ' checked' : '') + '> <span>啟用戰術接管</span></label>',
+      '    <span class="l1-tactic-badge ' + badgeCls + '">' + esc(badgeText) + '</span>',
       '  </div>',
+      persistNoticeHtml,
       '  <div class="l1-win-tactic-grid is-tile-grid">' + cardsHtml + '</div>',
       '  <div class="l1-tactic-active-desc">' + activeDescText + '</div>',
       customEditorHtml,
-      '  <div class="l1-tactic-opts-box">',
-      '    <div class="l1-tactic-subhead">策略與聯動設定</div>',
-      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="applyToIdle"' + (prefs.applyToIdle ? ' checked' : '') + '> 套用於放置（開啟後由戰術接管選敵與治療）</label>',
-      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="autoSwitch"' + (prefs.autoSwitch ? ' checked' : '') + '> 自動切換（低血 ≤30% → 首領 → 群怪 ≥5）</label>',
-      '    <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="priorityRescue"' + (prefs.priorityRescue ? ' checked' : '') + '> 優先救援（HP ≤ 25% 可動用保留魔力治療）</label>',
-      '    <div class="l1-tactic-num-row"><span>治療門檻來源</span><select class="l1-tactic-sel" data-tactic-pref="healThresholdSource">' +
-      '      <option value="member"' + (prefs.healThresholdSource !== 'template' ? ' selected' : '') + '>沿用隊員（含 0）</option>' +
-      '      <option value="template"' + (prefs.healThresholdSource === 'template' ? ' selected' : '') + '>跟隨模板治療線</option>' +
-      '    </select></div>',
-      '    <div class="l1-tactic-num-row"><span>保留魔力比例</span><input type="number" min="0" max="100" step="5" data-tactic-pref="reserveMpPct" value="' + esc(String(prefs.reserveMpPct || 0)) + '"><span>%</span></div>',
-      '  </div>',
-      '  <div class="l1-tactic-members-box">',
-      '    <div class="l1-tactic-subhead">個別指令速覽（與「技能」頁同步 · 護衛原行為）</div>',
-      membersHtml,
-      '  </div>',
+      '  <details class="l1-tactic-fold" data-tactic-fold="adv"' + (tacticFoldState.adv ? ' open' : '') + '>',
+      '    <summary class="l1-tactic-fold-summary">' + esc(advSummaryText) + '</summary>',
+      '    <div class="l1-tactic-fold-body">',
+      '      <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="autoSwitch"' + (prefs.autoSwitch ? ' checked' : '') + '> 自動切換（低血 ≤30% → 首領 → 群怪 ≥5）</label>',
+      '      <label class="l1-tactic-chk"><input type="checkbox" data-tactic-pref="priorityRescue"' + (prefs.priorityRescue ? ' checked' : '') + '> 優先救援（HP ≤ 25% 可動用保留魔力治療）</label>',
+      '      <div class="l1-tactic-num-row"><span>治療門檻來源</span><select class="l1-tactic-sel" data-tactic-pref="healThresholdSource">',
+      '        <option value="member"' + (prefs.healThresholdSource !== 'template' ? ' selected' : '') + '>沿用隊員（含 0）</option>',
+      '        <option value="template"' + (prefs.healThresholdSource === 'template' ? ' selected' : '') + '>跟隨模板治療線</option>',
+      '      </select></div>',
+      '      <div class="l1-tactic-num-row"><span>保留魔力比例</span><input type="number" min="0" max="100" step="5" data-tactic-pref="reserveMpPct" value="' + esc(String(prefs.reserveMpPct || 0)) + '"><span>%</span></div>',
+      '    </div>',
+      '  </details>',
+      '  <details class="l1-tactic-fold" data-tactic-fold="members"' + (tacticFoldState.members ? ' open' : '') + '>',
+      '    <summary class="l1-tactic-fold-summary">' + esc(membersSummaryText) + '</summary>',
+      '    <div class="l1-tactic-fold-body">' + membersHtml + '</div>',
+      '  </details>',
       '</div>',
     ].join('');
 
@@ -1065,12 +1080,23 @@
       persist.reason || ''
     ].join('|'));
 
+    slotEl.querySelectorAll('details[data-tactic-fold]').forEach(function (det) {
+      det.addEventListener('toggle', function () {
+        var key = det.getAttribute('data-tactic-fold');
+        if (key) tacticFoldState[key] = !!det.open;
+      });
+    });
+
     slotEl.onclick = function (ev) {
       var tBtn = ev.target && ev.target.closest('[data-tactic-id]');
       if (tBtn && typeof cmd.setActiveTemplateId === 'function') {
         var nextId = tBtn.getAttribute('data-tactic-id');
+        var prevActive = !!prefs.applyToIdle;
         var prevEff = summary.effectiveTemplateId;
         try {
+          if (!prevActive && typeof cmd.updatePrefs === 'function') {
+            cmd.updatePrefs({ applyToIdle: true });
+          }
           cmd.setActiveTemplateId(nextId);
           if (typeof cmd.markManualTemplateLogged === 'function') {
             cmd.markManualTemplateLogged(nextId);
@@ -1081,7 +1107,7 @@
           if (typeof window.renderSquadPanel === 'function') {
             try { window.renderSquadPanel(); } catch (_) {}
           }
-          if (prevEff !== nextId) {
+          if (!prevActive || prevEff !== nextId) {
             var nextCfg = cmd.getActiveTemplate();
             var msg = '【隊伍戰術】手動切換為「' + ((nextCfg && nextCfg.label) || nextId) + '」（已退出自動切換，下一次決策生效）。';
             if (typeof window.logCombat === 'function') window.logCombat(msg, 'info', 'mercenary');

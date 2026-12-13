@@ -7,10 +7,19 @@
 ## 目前狀態（2026-12-13 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核與全路徑實機複測）已完成並本機提交**，版本 `1213-1156`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 M2.8 或進入 M3。
-- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-1b9733a6d9b2`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋實機試玩精修）已完成並本機提交**，版本 `1213-1355`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
+- 單元測試與簽章基準：**26 支檔案、188 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d334e05bd517`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **M2.8 實機試玩介面精修：城鎮上下延展去硬切線 × 42px 狀態列 × 組隊／技能／戰術簡化整合（1213-1355 · Gemini）**：
+  - **城鎮全幅景深延展與四邊柔化（`styles/client-shell.css`）**：移除城鎮模式 `#map-view-panel.has-l1-ambient-town` 頂部 `38px` 留白並改寫 `#l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img`（刪除上下鏡像翻轉拼貼規則，改為同方向全幅 `cover` 模糊景深延伸），大幅減輕上下暗幕並補齊 `#town-npc-map` 四邊柔化遮罩，消除紅框處上下黑帶與水平硬切線。
+  - **右上狀態圖示放大預設 42px（`ui/l1-dock.js`、`styles/client-shell.css`、`tests/unit/v400-hud-and-parity.test.mjs`）**：預設尺寸由 `classic (32px)` 改回 `lg (42px)`，右鍵選單調整為 `小 32 / 中 36 / 大 42 / 特大 48` 並以 `sizeExplicit` 區分自動升級與手動選擇。
+  - **組隊視窗簡化與一體整合（`js/10-ui-tabs.js`、`ui/l1-window-manager.js`、`styles/windows.css`）**：
+    - 「隊伍」頁頂部新增單行「戰術快切條」（原版自由／6 套戰術＋自動徽章＋`細調` 直達鈕），隊員卡片標頭改為單行 Flex 並整合個別指令標籤與直切「技能」頁展開該員的 `技` 鈕；
+    - 「技能」頁改為「手風琴單卡展開＋統一古銅炭岩表單＋預設折疊之自動維持技能（含已開數量與全開／全關）」，調整 `community.wideWidth` 為 `392`；
+    - 「戰術」頁精簡為單行總開關（點選任一戰術磚自動開啟接管）＋ 2×3 簡明副標磚 ＋ 預設折疊「進階策略」與「個別隊員指令」。
+  - **驗證**：雙簽章、`verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）與獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 真實存檔完成 `1075×900`（隊伍／戰術／技能／全開全關／快切聯動）、`1280×800` 與 `1920×1080` 截圖目視驗收（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 深度稽核缺口修復與實機端對端複測（1213-1156 · Gemini）**：
   - **純決策與儲存／日誌契約（`mod/mod-squad-cmd.js`）**：修正 `getMemberCapabilities` 移除不存在的 `sk_knight_iron_guard`/`sk_warrior_taunt` 與虛構旗標，改讀 `TEAM_AURA_SKILLS`/`TEAM_SHARE_BUFFS`/`DISPEL_SKILL_IDS`/`GUARD_SKILL_IDS` 真實鍵名並驗證自動啟用開關與排除吸血攻擊技；實作 `persistStatusByScope` 隔離角色損毀警告不跨角殘留；統一自訂模式 `priorityRescue`/`reserveMpPct` 單一真相並繼承起點值；新增 `markManualTemplateLogged` 與 `initialized` 根治手動切模板重複印日誌；安全區狀態摘要即時清除殘留野外 `autoRule`；`buildIdleSnapshot()` 納入 `necroSkeletonList`。

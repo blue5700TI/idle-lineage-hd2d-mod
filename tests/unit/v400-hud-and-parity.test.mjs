@@ -252,7 +252,7 @@ test('v4.0 Stage & Idle Dashboard: 全幅無黑邊延伸、村野常駐 Buff／�
   assert.equal(dashSnap.bosses[1].statusText, '冷卻 2:05');
 });
 
-test('v4.0 HUD Refactor: 右側經典 32px 狀態列切換尺寸與左側常駐三向縮放原地收折組隊窗', () => {
+test('v4.0 HUD Refactor: 右側預設 42px 狀態列切換尺寸與左側常駐三向縮放原地收折組隊窗', () => {
   const shellCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
   const winCss = readFileSync(join(ROOT, 'styles', 'windows.css'), 'utf8');
   const dockJs = readFileSync(join(ROOT, 'ui', 'l1-dock.js'), 'utf8');
@@ -337,7 +337,7 @@ test('v4.0 HUD Refactor: 右側經典 32px 狀態列切換尺寸與左側常駐�
   assert.equal(stReload.getState('community').pinned, true);
 
   // 4. 樣式與消除重複結構契約
-  assert.ok(shellCss.includes('#l1-buff-bar-win') && shellCss.includes('--l1-buff-size: 32px;'), '右側狀態列預設應為 32px 原圖尺寸');
+  assert.ok(shellCss.includes('#l1-buff-bar-win') && shellCss.includes('--l1-buff-size: 42px;'), '右側狀態列預設應為 42px 清晰方格');
   assert.ok(shellCss.includes('flex-flow: row-reverse wrap;'), '須保留原廠由右至左橫排換列');
   assert.ok(shellCss.includes('.l1-buff-cd') && shellCss.includes('.l1-buff-ctx-size-btn'), '須提供清晰倒數角標與右鍵尺寸切換鈕');
   assert.equal(shellCss.includes('#l1-buff-bar-head'), false, '不應保留突出狀態列握把方塊');

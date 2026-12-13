@@ -1099,7 +1099,25 @@
     padding: 0 18px;
   }
 
+  html.l1-v4-client #squad-panel .ally-compact-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  html.l1-v4-client #squad-panel .ally-compact-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   html.l1-v4-client #squad-panel .ally-exp-bar {
+    flex: 1 1 48px;
+    min-width: 40px;
     height: 14px;
     border: 1px solid #816b49;
     background: #100e0c;
@@ -1128,13 +1146,361 @@
     border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
   }
 
+  /* ── 隊伍頁頂部「戰術快切條」、個別指令徽章與快速調整「技」按鈕 ── */
+  html.l1-v4-client #l1-win-community #squad-panel .l1-squad-tactic-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px !important;
+    background: linear-gradient(180deg, rgba(44, 34, 22, 0.92) 0%, rgba(19, 15, 11, 0.96) 100%) !important;
+    border: 1px solid #7d6541 !important;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-tactic-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: #e9cf96;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-quick-tactic {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 22px;
+    padding: 0 5px;
+    background: #14110d !important;
+    border: 1px solid #7d6644 !important;
+    color: #f5e5c0 !important;
+    font-family: var(--v4-font-pixel);
+    font-size: 11px !important;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-auto-tag {
+    padding: 1px 5px;
+    font-size: 10px;
+    line-height: 14px;
+    color: #ffe8a6;
+    background: rgba(77, 56, 22, 0.88);
+    border: 1px solid #caa456;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-tactic-detail-btn {
+    height: 22px;
+    padding: 0 7px !important;
+    font-size: 11px !important;
+    line-height: 20px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-order-tag {
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 14px;
+    color: #f3dfb0;
+    background: rgba(74, 53, 24, 0.82);
+    border: 1px solid #a8864b;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-squad-gear-btn {
+    width: 20px;
+    height: 18px;
+    padding: 0 !important;
+    font-size: 10.5px !important;
+    line-height: 16px;
+    text-align: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  /* ── 技能頁手風琴單卡展開 ＋ 統一古銅色表單 ＋ 折疊自動維持 ── */
+  html.l1-v4-client #l1-win-community #squad-panel #squad-tab-skill > .l1-ally-skill-card {
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: linear-gradient(180deg, rgba(46, 36, 24, 0.86) 0%, rgba(22, 18, 13, 0.92) 100%);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-card.is-open .l1-ally-skill-head {
+    border-bottom: 1px solid #594933;
+    background: linear-gradient(180deg, rgba(66, 49, 26, 0.88) 0%, rgba(30, 23, 15, 0.94) 100%);
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-head:hover {
+    filter: brightness(1.1);
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-caret {
+    font-size: 11px;
+    color: #e2be73;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f6e1ad;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-name em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 10.5px;
+    color: #b7a88e;
+    margin-left: 3px;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 10.5px;
+    color: #c4b59a;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-body {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 8px;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: #e6d8bc;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-lbl {
+    width: 44px;
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: #e1c487;
+    white-space: nowrap;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-sel {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 23px;
+    padding: 0 5px;
+    max-width: none !important;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-safes {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-pct {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    color: #d7c9af;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-skill-pct input[type="number"] {
+    width: 42px;
+    height: 22px;
+    padding: 0 3px;
+    text-align: center;
+  }
+
+  html.l1-v4-client #squad-panel .l1-skill-heal-override {
+    padding-left: 50px;
+    font-size: 10.5px;
+    color: #e4c178;
+    line-height: 1.3;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-details {
+    margin-top: 2px;
+    background: rgba(14, 12, 9, 0.78);
+    border: 1px solid #52432f;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #e4cc95;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-cnt {
+    font-weight: 400;
+    font-size: 10.5px;
+    color: #c2b296;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-body {
+    padding: 6px 7px;
+    border-top: 1px solid #423626;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-bar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-act {
+    height: 20px;
+    padding: 0 8px !important;
+    font-size: 10.5px !important;
+    line-height: 18px;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 5px;
+    background: rgba(20, 17, 13, 0.88);
+    border: 1px solid #4c3e2c;
+    font-size: 10.5px;
+    color: #b7a88e;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-chip.is-on {
+    background: rgba(84, 60, 26, 0.56);
+    border-color: #cda65b;
+    color: #fff2cf;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-chip input {
+    width: 12px;
+    height: 12px;
+    margin: 0;
+    accent-color: #c99d4b;
+    flex-shrink: 0;
+  }
+
+  html.l1-v4-client #squad-panel .l1-ally-buff-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* ── 組隊整合窗內「戰術」分頁 ── */
   html.l1-v4-client .l1-win-tactic-wrap {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 4px 2px;
+    gap: 7px;
+    padding: 3px 2px;
     font-family: var(--v4-font-pixel);
+  }
+
+  html.l1-v4-client .l1-tactic-master-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    background: rgba(20, 17, 13, 0.9);
+    border: 1px solid #66543a;
+  }
+
+  html.l1-v4-client .l1-tactic-master-chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f4dfab;
+    cursor: pointer;
+  }
+
+  html.l1-v4-client .l1-tactic-master-chk input {
+    accent-color: #c99d4b;
+    margin: 0;
+  }
+
+  html.l1-v4-client .l1-tactic-fold {
+    background: rgba(20, 17, 13, 0.86);
+    border: 1px solid #594b37;
+  }
+
+  html.l1-v4-client .l1-tactic-fold-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #e6cf9b;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  html.l1-v4-client .l1-tactic-fold-summary::after {
+    content: "▸";
+    font-size: 11px;
+    color: #c8b282;
+  }
+
+  html.l1-v4-client .l1-tactic-fold[open] > .l1-tactic-fold-summary::after {
+    content: "▾";
+  }
+
+  html.l1-v4-client .l1-tactic-fold-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  html.l1-v4-client .l1-tactic-fold-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px 8px;
+    border-top: 1px solid #453a2a;
   }
 
   html.l1-v4-client .l1-win-tactic-grid {
@@ -1599,4 +1965,269 @@
   font-size: 11px;
   color: #b4a690;
   padding: 4px 2px;
+}
+#squad-tab-tactic .l1-tactic-master-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(20, 17, 13, 0.92);
+  border: 1px solid #66543a;
+}
+#squad-tab-tactic .l1-tactic-master-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f4dfab;
+}
+#squad-tab-tactic .l1-tactic-master-chk input {
+  accent-color: #c99d4b;
+  margin: 0;
+}
+#squad-tab-tactic .l1-tactic-fold {
+  background: rgba(20, 17, 13, 0.9);
+  border: 1px solid #594b37;
+}
+#squad-tab-tactic .l1-tactic-fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6cf9b;
+  cursor: pointer;
+  list-style: none;
+}
+#squad-tab-tactic .l1-tactic-fold-summary::after {
+  content: "▸";
+  font-size: 11px;
+  color: #c8b282;
+}
+#squad-tab-tactic .l1-tactic-fold[open] > .l1-tactic-fold-summary::after {
+  content: "▾";
+}
+#squad-tab-tactic .l1-tactic-fold-summary::-webkit-details-marker {
+  display: none;
+}
+#squad-tab-tactic .l1-tactic-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid #453a2a;
+}
+
+/* 手機與非 v4shell 共同支援新版戰術快切條與手風琴技能卡 */
+#squad-panel .l1-squad-tactic-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  background: rgba(22, 18, 13, 0.92);
+  border: 1px solid #6b583d;
+}
+#squad-panel .l1-squad-tactic-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9cf96;
+  white-space: nowrap;
+}
+#squad-panel .l1-squad-quick-tactic {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  background: #14110d;
+  border: 1px solid #7d6644;
+  color: #f5e5c0;
+  font-size: 11px;
+}
+#squad-panel .l1-squad-auto-tag {
+  padding: 1px 5px;
+  font-size: 10px;
+  color: #ffe8a6;
+  background: rgba(77, 56, 22, 0.88);
+  border: 1px solid #caa456;
+  white-space: nowrap;
+}
+#squad-panel .l1-squad-tactic-detail-btn,
+#squad-panel .l1-squad-gear-btn,
+#squad-panel .l1-ally-buff-act {
+  background: linear-gradient(180deg, #5d4420 0%, #2d1f0d 100%);
+  border: 1px solid #c9a157;
+  color: #fff3d2;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+#squad-panel .l1-squad-order-tag {
+  padding: 0 4px;
+  font-size: 10px;
+  color: #f3dfb0;
+  background: rgba(74, 53, 24, 0.82);
+  border: 1px solid #a8864b;
+  white-space: nowrap;
+}
+#squad-panel .ally-compact-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+#squad-panel .ally-compact-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#squad-panel .ally-exp-bar {
+  flex: 1 1 48px;
+  min-width: 40px;
+}
+#squad-panel .l1-ally-skill-card {
+  border: 1px solid #66543a;
+  background: rgba(20, 17, 13, 0.9);
+}
+#squad-panel .l1-ally-skill-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+#squad-panel .l1-ally-skill-caret {
+  color: #e2be73;
+  font-size: 11px;
+}
+#squad-panel .l1-ally-skill-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f6e1ad;
+  white-space: nowrap;
+}
+#squad-panel .l1-ally-skill-name em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 10.5px;
+  color: #b7a88e;
+}
+#squad-panel .l1-ally-skill-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  color: #c4b59a;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#squad-panel .l1-ally-skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-top: 1px solid #453a2a;
+}
+#squad-panel .l1-ally-skill-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #e6d8bc;
+}
+#squad-panel .l1-ally-skill-lbl {
+  width: 44px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e1c487;
+  white-space: nowrap;
+}
+#squad-panel .l1-ally-skill-sel {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 23px;
+  background: #14110d;
+  border: 1px solid #8a724d;
+  color: #f5ebd4;
+  font-size: 11px;
+}
+#squad-panel .l1-ally-skill-safes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#squad-panel .l1-ally-skill-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: #d7c9af;
+  white-space: nowrap;
+}
+#squad-panel .l1-ally-skill-pct input[type="number"] {
+  width: 42px;
+  height: 22px;
+  background: #14110d;
+  border: 1px solid #8a724d;
+  color: #f5ebd4;
+  text-align: center;
+  font-size: 11px;
+}
+#squad-panel .l1-skill-heal-override {
+  padding-left: 50px;
+  font-size: 10.5px;
+  color: #e4c178;
+}
+#squad-panel .l1-ally-buff-details {
+  border: 1px solid #52432f;
+  background: rgba(14, 12, 9, 0.85);
+}
+#squad-panel .l1-ally-buff-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e4cc95;
+  cursor: pointer;
+}
+#squad-panel .l1-ally-buff-body {
+  padding: 6px 7px;
+  border-top: 1px solid #423626;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#squad-panel .l1-ally-buff-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+}
+#squad-panel .l1-ally-buff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+#squad-panel .l1-ally-buff-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  background: rgba(20, 17, 13, 0.88);
+  border: 1px solid #4c3e2c;
+  font-size: 10.5px;
+  color: #b7a88e;
+}
+#squad-panel .l1-ally-buff-chip.is-on {
+  background: rgba(84, 60, 26, 0.56);
+  border-color: #cda65b;
+  color: #fff2cf;
 }

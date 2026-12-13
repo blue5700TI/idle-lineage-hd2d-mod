@@ -389,34 +389,20 @@
     filter: brightness(0.84) contrast(1.06) saturate(0.84) sepia(0.08);
   }
 
-  /* 與可互動的地圖共用寬度，左右接續同一高度的屋頂和路面。 */
-  html.l1-v4-client #map-view-panel.has-l1-ambient-town {
-    --town-map-width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
+  /* 與可互動的地圖共用寬度，城鎮舞台保留全幅景深延伸且移除上下翻轉硬切線 */
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town,
+  html.l1-theme.l1-v4-client #game-screen #map-view-panel.has-l1-ambient-town {
+    padding-top: 0 !important;
+    --town-map-width: min(100vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9));
   }
 
   html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img {
-    inset: 40px 0 2px;
-    background-size: var(--town-map-width) 100%;
-    background-repeat: repeat-x;
-    background-position: center top;
-    transform: scaleX(-1);
-    filter: blur(2px) brightness(.69) saturate(.85);
-  }
-
-  /* 上沿先垂直翻轉，中央再翻回地圖方向，讓兩個頂角也能接上。 */
-  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::before,
-  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: inherit;
-    transform: translateY(-100%) scaleY(-1);
-  }
-
-  html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-img::after {
-    width: var(--town-map-width);
-    margin-inline: auto;
-    transform: translateY(-100%) scale(-1);
+    inset: -24px;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center center;
+    transform: none;
+    filter: blur(18px) brightness(0.80) saturate(0.95);
   }
 
   html.l1-v4-client #l1-stage-ambient .l1-ambient-vignette {
@@ -430,11 +416,11 @@
 
   html.l1-v4-client #l1-stage-ambient[data-ambient-mode="town"] .l1-ambient-vignette {
     background:
-      radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 56%, rgba(6, 5, 4, 0.28) 86%, rgba(4, 3, 4, 0.48) 100%),
-      linear-gradient(180deg, rgba(6, 5, 4, 0.36) 0%, rgba(0, 0, 0, 0) 12%, rgba(0, 0, 0, 0) 82%, rgba(8, 7, 6, 0.58) 100%);
+      radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 64%, rgba(6, 5, 4, 0.16) 90%, rgba(4, 3, 4, 0.28) 100%),
+      linear-gradient(180deg, rgba(6, 5, 4, 0.16) 0%, rgba(0, 0, 0, 0) 8%, rgba(0, 0, 0, 0) 90%, rgba(8, 7, 6, 0.22) 100%);
   }
 
-  /* ── 滿版城鎮安全區（頂部留白已由 #map-view-panel 承接，16:9 精準撐滿保 NPC 零走位） ── */
+  /* ── 滿版城鎮安全區（16:9 精準撐滿保 NPC 零走位，四邊柔化融入景深底圖） ── */
   html.l1-v4-client #town-view:not(.hidden),
   html.l1-theme.l1-v4-client #town-view:not(.hidden) {
     position: relative;
@@ -457,7 +443,7 @@
   html.l1-theme.l1-v4-client #town-npc-map {
     position: relative;
     aspect-ratio: 16 / 9;
-    width: var(--town-map-width, min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9)));
+    width: var(--town-map-width, min(100vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9)));
     height: auto;
     max-width: 100%;
     max-height: 100%;
@@ -471,8 +457,13 @@
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map,
   html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
     box-shadow: none !important;
-    mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent),
-      linear-gradient(transparent, #000 18px);
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
+      linear-gradient(180deg, transparent, #000 4.5%, #000 94.5%, transparent);
+    mask-image:
+      linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent),
+      linear-gradient(180deg, transparent, #000 4.5%, #000 94.5%, transparent);
+    -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
 
@@ -540,11 +531,11 @@
     box-sizing: border-box;
   }
 
-  /* 雙模式共用右上原廠極簡狀態陣列（預設 42×42 方格＋右鍵切換 36/42/48＋直接拖曳＋清晰簡短倒數角標） */
+  /* 雙模式共用右上原廠極簡狀態陣列（預設 42×42 方格＋右鍵切換 32/36/42/48＋直接拖曳＋清晰簡短倒數角標） */
   html.l1-v4-client #l1-buff-bar-win {
-    --l1-buff-size: 32px;
+    --l1-buff-size: 42px;
     position: fixed;
-    top: 58px;
+    top: 52px;
     right: 12px;
     left: auto;
     bottom: auto;
@@ -587,8 +578,8 @@
     display: flex;
     flex-flow: row-reverse wrap;
     align-content: flex-start;
-    gap: 3px;
-    max-width: calc((var(--l1-buff-size, 32px) + 3px) * 8);
+    gap: 4px;
+    max-width: calc((var(--l1-buff-size, 42px) + 4px) * 8);
     max-height: none;
     overflow: visible;
     padding: 0 !important;
@@ -606,8 +597,8 @@
   html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar,
   html.l1-theme.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
     flex-flow: column wrap;
-    max-height: min(calc((var(--l1-buff-size, 32px) + 3px) * 8),
-      max(var(--l1-buff-size), calc(100vh - var(--v4-dock-stage-clear) - 58px)));
+    max-height: min(calc((var(--l1-buff-size, 42px) + 4px) * 8),
+      max(var(--l1-buff-size), calc(100vh - var(--v4-dock-stage-clear) - 52px)));
     max-width: none;
   }
 
@@ -634,9 +625,9 @@
   html.l1-v4-client #status-icon-bar .status-icon {
     opacity: 1;
     position: relative !important;
-    width: var(--l1-buff-size, 32px) !important;
-    height: var(--l1-buff-size, 32px) !important;
-    flex: 0 0 var(--l1-buff-size, 32px) !important;
+    width: var(--l1-buff-size, 42px) !important;
+    height: var(--l1-buff-size, 42px) !important;
+    flex: 0 0 var(--l1-buff-size, 42px) !important;
     border: 1px solid #978465 !important;
     border-color: #c4ad83 #716047 #58462f #a39170 !important;
     border-radius: 0 !important;
