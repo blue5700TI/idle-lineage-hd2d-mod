@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-13 · Gemini）
+## 目前狀態（2026-12-19 · Gemini）
 
-- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，M2.7 備份標籤 `v4-m2.7`（`752f3bdbd`）。
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段＋介面整合＋深度稽核＋城鎮避讓與原廠縱向增益列精修）已完成並本機提交**，版本 `1213-1722`，未推送遠端。待使用者實機檢視畫面與實戰手感後，再決定是否標記 `v4-m2.8` 標籤／push 或規劃 M3。
-- 單元測試與簽章基準：**26 支檔案、190 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5c1cf0be9317`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，本機備份標籤 `v4-m2.7`（`752f3bdbd`）、`v4-m2.8`（`be02ab518`）。
+- **v4.0 M3.1（拆除 `mod-theme-lineage.js`＋城鎮／野外資料與舞台原生化＋`styles/{classic-theme,login-shrine}.css` 解耦＋封存 `sync-upstream.mjs`）已完成並本機提交**，版本 `1219-0149`，未推送遠端。下一步為 **M3.2**（14 項原生設定含逃生門摺疊區＋單一手機相容控制器＋淘汰舊三欄／冗餘外掛），待使用者確認後啟動。
+- 單元測試與簽章基準：**26 支檔案、191 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-f69977666ca1`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M3.1 拆解 `mod-theme-lineage.js` × 場景資料與舞台原生化 × 樣式解耦（1219-0149 · Gemini）**：
+  - **場景資料表原生化**：自 `mod/mod-theme-lineage.js` 抽離 23 座城鎮 HD 底圖／152 名 NPC 站位／雙流浪收購站位與量測基準至 `data/db-town-scenes.js`（`L1_TOWN_SCENES`），6 張野外 HD 底圖抽離至 `data/db-field-scenes.js`（`L1_FIELD_SCENES`），皆為 UMD 無條件雙掛且零讀寫 `localStorage`。
+  - **放置舞台控制器原生化（`ui/l1-stage-idle.js`）**：建立 `L1_STAGE_IDLE`，承接城鎮／野外底圖同步、NPC 站位與職業分色、名牌防重疊、流浪收購去透明點擊牆與前導 Emoji 清理；移除原本全頁 `document.body` 的重型 `MutationObserver`，改為精準監聽 `#town-npc-map`、`#battle-view` 與固定標題容器。
+  - **樣式解耦與巨獸退役**：抽出 `styles/login-shrine.css`（登入頁與選角石雕神龕）與 `styles/classic-theme.css`（全站象牙古銀石板基底，載於 `styles/client-shell.css` 之前，自動補齊 `../` 相對資源路徑），徹底移除 `styles/client-shell.css` 內 22 處 `html.l1-theme` 依賴與 `mod/mod-audio-fx.js` 4 處前綴；正式退役刪除 164.8 KB `mod/mod-theme-lineage.js`（清光原檔 855 個 `!important`）並封存 `scripts/sync-upstream.mjs` 至 `scripts/legacy-upstream/sync-upstream.mjs`。
+  - **驗證**：更新 `v300-lineage-ui`、`v300-rpg-theme`、`v300-shell-integrate`、`v400-hud-and-parity` 並於 `v400-save-compat` 新增 M3.1 真實存檔完整結構與零污染守門（26 支、191/191、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-f69977666ca1`）；無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機驗收登入主選單、選角神龕、說話之島 1600×900 鎖定避讓城鎮、說話之島港口野外戰鬥與 2D 討伐殿堂選王畫面並逐張目視截圖確認無退化（`0 pageerror`、遊戲資源 `0` 筆 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **M2.8 城鎮原畫鎖定 1600×900、視窗動態避讓 × 原廠縱向無字 32px 增益列（1213-1722 · Gemini）**：
   - **城鎮原畫不超限放大＋板岩留白＋視窗動態避讓（`ui/l1-dock.js`、`styles/client-shell.css`）**：`computeTownCoverLayout` 增設 `nativeW=1600` 上限與 `offsetX`/`offsetY` 支援，大螢幕鎖定原生 `1600×900` 清晰居中不再模糊放大；#l1-stage-ambient[data-ambient-mode="town"] 改鋪與底部底座一致之 `l1_slate_tile_hd.png?v=l1hd3` 深色板岩紋理並移除四邊模糊遮罩，留白方向補上古銅細框收邊；新增 `collectTownNpcPoints`（實測各 `.town-npc` 與 `.tn-label` 寬高）、`collectStageObstacleRects` 與 `chooseTownLayoutAvoiding`，依 `#l1-win-community`、`#l1-buff-bar-win` 與 `#map-view-panel > .panel-header` 動態平移／微縮（下限 `0.82*fitW`），並於 `syncBuffBarVisibility` 與拖曳結束觸發重算。
@@ -124,7 +130,10 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
 
 ### M3–M5 路線圖
 
-- **v4.0 M3（M2.8 驗收後）**：大掃除拆除 `mod-theme-lineage.js`（清光 855 個 `!important`）與 76 支 `afk-*.js` 瘦身收斂（135 檔 → ~30 檔，收斂為 14 項原生設定與單一手機相容控制器）。
+- **v4.0 M3（方案 A：不動原版 34 支 `js/*.js`，分 M3.1～M3.3 推進）**：
+  - ✅ **M3.1（已完成）**：拆除 `mod-theme-lineage.js`、抽離 `data/db-{town,field}-scenes.js` 與 `ui/l1-stage-idle.js`、建立 `styles/{classic-theme,login-shrine}.css` 並解除 `client-shell.css` 22 處 `l1-theme` 依賴、封存 `scripts/sync-upstream.mjs`。
+  - ⏳ **M3.2（下一步）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用判準）、淘汰 ~18 支舊三欄／已超越外掛。
+  - ⏳ **M3.3**：將 ~45 支 `afk-*` 精華原生併入 5 支 `core/` 模組（保留各逃生門開關 ID）、壓低殘餘 `!important` 並重整 `sw.js`／`verify-all.mjs`。
 - **v4.0 M4**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖覆蓋絕大多數高頻練功區）。
 - **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 

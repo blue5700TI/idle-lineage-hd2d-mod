@@ -6,10 +6,17 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const LINEAGE_THEME = require('../../mod/mod-theme-lineage.js');
+const LINEAGE_THEME = require('../../ui/l1-stage-idle.js');
+function readNativeThemeCss() {
+    return (
+        readFileSync(join(ROOT, 'styles', 'classic-theme.css'), 'utf8') +
+        '\n' +
+        readFileSync(join(ROOT, 'styles', 'login-shrine.css'), 'utf8')
+    );
+}
 
 test('v3.0-Phase3: buildThemeCss styles all 2D RPG HUD, hotbar, minimap, boss bar, modals and DEV console', () => {
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     const requiredSelectors = [
         '#mod-rpg-overlay',
         '#rpg-boot-loader',
@@ -36,25 +43,11 @@ test('v3.0-Phase3: buildThemeCss styles all 2D RPG HUD, hotbar, minimap, boss ba
     }
 });
 
-test('v3.0-Phase3: Phase 3 RPG rules stay scoped under html.l1-theme and never force display !important', () => {
-    const css = LINEAGE_THEME.buildThemeCss();
+test('v3.0-Phase3: Phase 3 RPG rules in native classic-theme.css have zero dependency and never force display !important', () => {
+    const css = readNativeThemeCss();
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
-
-    const p3Start = css.indexOf('/* Phase 3：2D 斜角 RPG HUD 與彈窗 */');
-    assert.ok(p3Start >= 0, 'Phase 3 marker comment must exist');
-    const p3Slice = css.slice(p3Start);
-    const p3Rules = p3Slice.split('}').map(s => s.trim()).filter(Boolean);
-    for (const block of p3Rules) {
-        const selectorPart = block.split('{')[0].trim();
-        const pureSelectors = selectorPart.replace(/\/\*[\s\S]*?\*\//g, '').trim();
-        if (!pureSelectors) continue;
-        for (const singleSel of pureSelectors.split(',')) {
-            assert.ok(
-                singleSel.trim().startsWith('html.l1-theme'),
-                `Selector must be scoped under html.l1-theme: ${singleSel.trim()}`
-            );
-        }
-    }
+    assert.equal(css.includes('html.l1-theme'), false, 'Native theme CSS must not depend on html.l1-theme');
+    assert.ok(css.includes('/* Phase 3：2D 斜角 RPG HUD 與彈窗 */'), 'Phase 3 RPG section must exist');
 });
 
 test('v3.0-Phase3: rpg-scene.js responsive rules and v2.4.1 badge compatibility remain intact', () => {
@@ -88,8 +81,8 @@ test('v3.0: boss halls align spawn/boss coordinates to arena altars with 1.25x c
         assert.equal(ISO.findPath(arena, exp.spawnU, exp.spawnV, 16, 12).found, true);
         assert.equal(arena.portals[0].label, '返回說話之島村外');
     }
-    const css = LINEAGE_THEME.buildThemeCss();
-    assert.ok(css.includes('html.l1-theme #mod-rpg-hud'));
+    const css = readNativeThemeCss();
+    assert.ok(css.includes('#mod-rpg-hud'));
     assert.ok(css.includes('backdrop-filter: none !important'));
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false);
 
@@ -238,7 +231,7 @@ test('v3.0-PhaseA~D: authentic Sprite.pak 1998 UI assets, 9-slice frame, spear s
     assert.ok(sceneSrc.includes('mapData.altarCenter.u'));
 
     // 確認主題 CSS 套用原廠石板與金屬管、無現代冷藍灰背景色殘留且無 display !important
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false);
     assert.equal(/:\s*#(?:292f39|555d6a)\b/i.test(css), false, 'Must not output modern cool blue-grey #292f39/#555d6a');
     assert.ok(css.includes('#rpg-l1-tooltip'));
@@ -345,7 +338,7 @@ test('v3.0-Tier1-HD: all 14 HD UI PNGs match exact dimensions, 9-slice 64/20 cut
     assert.ok(sceneSrc.includes('l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
     assert.ok(sceneSrc.includes('l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 /'));
 
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     assert.ok(css.includes('l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
     assert.ok(css.includes('l1_window_frame_thin_9slice_hd.png?v=l1hd2") 20 /'));
     assert.ok(css.includes('l1_bag_shell_hd.png?v=l1hd2'));
@@ -398,15 +391,15 @@ test('v3.0-Tier2-Login-HD: all 16 Tier-2 HD UI PNGs match dimensions, login plaq
         assert.equal(buf.readUInt32BE(20), eh, `${rel} expected height ${eh}`);
     }
 
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     assert.ok(css.includes('l1_login_plaque_primary_hd.png?v=l1hd3'));
     assert.ok(css.includes('l1_login_plaque_secondary_hd.png?v=l1hd3'));
     assert.ok(css.includes('l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch'));
     assert.ok(css.includes('l1_btn_active_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch'));
     assert.ok(css.includes('grid-template-columns: 1fr 1fr'));
-    assert.ok(css.includes('html.l1-theme #login-art-stage'));
-    assert.ok(css.includes('html.l1-theme #afk-plugin-panel .m-dex-entry-row button'));
-    assert.ok(css.includes('html.l1-theme #main-menu > p'));
+    assert.ok(css.includes('#login-art-stage'));
+    assert.ok(css.includes('#afk-plugin-panel .m-dex-entry-row button'));
+    assert.ok(css.includes('#main-menu > p'));
 
     const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
     for (const ref of [
@@ -534,11 +527,11 @@ test('v3.0-Town-HD-Backdrop: all 23 safe-zone HD-2D 1600x900 backdrops, castle/t
         assert.equal(sz.height, 900, `${rel} expected height 900`);
     }
 
-    const css = LINEAGE_THEME.buildThemeCss();
-    assert.ok(css.includes('html.l1-theme #map-view-panel > .panel-header'), 'Must style map panel header with slate');
-    assert.ok(css.includes('html.l1-theme #town-npc-map, html.l1-theme #battle-view.has-bg'), 'Must frame map viewport with bronze border');
-    assert.ok(css.includes('html.l1-theme .town-npc .tn-label'), 'Must style classical NPC nameplates');
-    assert.ok(css.includes('html.l1-theme .town-npc.wandering-player .tn-label'), 'Must style wandering player nameplates');
+    const css = readNativeThemeCss();
+    assert.ok(css.includes('#map-view-panel > .panel-header'), 'Must style map panel header with slate');
+    assert.ok(css.includes('#town-npc-map, #battle-view.has-bg'), 'Must frame map viewport with bronze border');
+    assert.ok(css.includes('.town-npc .tn-label'), 'Must style classical NPC nameplates');
+    assert.ok(css.includes('.town-npc.wandering-player .tn-label'), 'Must style wandering player nameplates');
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 
     // Test unencoded, URL-encoded (including fullwidth parentheses), silentcave alias, castle vs town disambiguation & fallback warm-overlay + full restore
@@ -647,7 +640,7 @@ test('v3.0-BossHall-Redesign: 5 HD 640x360 boss portraits, dual-column hall stag
         assert.ok(sceneSrc.includes(marker), `rpg-scene.js missing ${marker}`);
     }
 
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     assert.ok(css.includes('.rpg-hall-act-primary:not([disabled])'));
     assert.ok(css.includes('.rpg-hall-act-secondary:not([disabled])'));
     assert.ok(css.includes('[data-sandbox-tier].is-on'));
@@ -994,21 +987,21 @@ test('v3.0-MainUI-Overhaul: custom bronze selects, role-coded NPC nameplates, 9-
     assert.equal(LINEAGE_THEME.classifyNpcRole('寵物保管', '奧斯丁'), 'pet');
     assert.equal(LINEAGE_THEME.classifyNpcRole('祈禱', '席琳'), 'magic');
 
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     for (const marker of [
         'appearance: none !important;',
-        'html.l1-theme #map-view-panel > .panel-header > span::before',
-        'html.l1-theme #map-view-panel > .panel-header::after',
-        'html.l1-theme #map-view-panel > .panel-header select',
-        'html.l1-theme .town-npc.wandering-player .l1-buyer-hit',
-        'html.l1-theme #status-panel .status-compact-body',
-        'html.l1-theme #combat-log-panel .cf-pill',
-        'html.l1-theme #town-interaction-container#town-interaction-container',
-        'html.l1-theme .town-npc[data-l1-role="magic"]',
-        'html.l1-theme .town-npc[data-l1-role="craft"]',
-        'html.l1-theme .town-npc[data-l1-role="blackmarket"]',
-        'html.l1-theme #tab-content-panel [class*="bg-slate-"]',
-        'html.l1-theme .game-tooltip'
+        '#map-view-panel > .panel-header > span::before',
+        '#map-view-panel > .panel-header::after',
+        '#map-view-panel > .panel-header select',
+        '.town-npc.wandering-player .l1-buyer-hit',
+        '#status-panel .status-compact-body',
+        '#combat-log-panel .cf-pill',
+        '#town-interaction-container#town-interaction-container',
+        '.town-npc[data-l1-role="magic"]',
+        '.town-npc[data-l1-role="craft"]',
+        '.town-npc[data-l1-role="blackmarket"]',
+        '#tab-content-panel [class*="bg-slate-"]',
+        '.game-tooltip'
     ]) {
         assert.ok(css.includes(marker), `Theme CSS missing overhaul marker: ${marker}`);
     }
@@ -1070,14 +1063,14 @@ test('v3.0-Field-HD-And-Workbench-Polish: 6 HD field backdrops (1600x900), rever
     assert.equal(bvEl.getAttribute('data-l1-field'), null);
 
     // 驗證野外戰場 UI、內嵌工作台與彈窗去藍灰規則齊備
-    const css = LINEAGE_THEME.buildThemeCss();
+    const css = readNativeThemeCss();
     for (const marker of [
-        'html.l1-theme #battle-view .mob-hp-bar > div',
-        'html.l1-theme #battle-view .mob-badge-row span',
-        'html.l1-theme #battle-view #status-icon-bar:not(:empty)',
-        'html.l1-theme #mod-inline-pane [style*="#0f172a"]',
-        'html.l1-theme #mod-squad-cmd-host [style*="#0f172a"]',
-        'html.l1-theme #mod-vault-modal #mod-snap-now'
+        '#battle-view .mob-hp-bar > div',
+        '#battle-view .mob-badge-row span',
+        '#battle-view #status-icon-bar:not(:empty)',
+        '#mod-inline-pane [style*="#0f172a"]',
+        '#mod-squad-cmd-host [style*="#0f172a"]',
+        '#mod-vault-modal #mod-snap-now'
     ]) {
         assert.ok(css.includes(marker), `Theme CSS missing v3.0 field/workbench marker: ${marker}`);
     }

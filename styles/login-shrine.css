@@ -1,0 +1,156 @@
+/**
+ * styles/login-shrine.css — v4.0 登入主選單與選角石雕神龕原生古典樣式
+ *
+ * 自原 mod/mod-theme-lineage.js 抽離，無前置主題作用域門檻與 JS 動態注入。
+ */
+#login-art-stage {
+  border: 1px solid rgba(168,132,74,0.48) !important;
+  box-shadow: 0 0 0 1px rgba(10,8,5,0.96), 0 0 42px rgba(0,0,0,0.96), 0 0 20px rgba(154,116,58,0.18) !important;
+}
+#afk-toggles-entry {
+  background: linear-gradient(180deg, rgba(44,34,22,0.92) 0%, rgba(22,17,11,0.96) 100%) !important;
+  border: 1px solid #8f6f3e !important; border-top-color: #cca86c !important; border-radius: 1px !important;
+  color: #ebd39a !important; font-size: 12px !important; padding: 4px 10px !important; opacity: 0.9;
+  box-shadow: inset 0 1px 0 rgba(255,235,185,0.18), 0 2px 8px rgba(0,0,0,0.88) !important;
+  letter-spacing: 0.4px;
+}
+#afk-toggles-entry:hover { opacity: 1; border-color: var(--l1-gold-bright) !important; color: #fff4d6 !important; }
+#main-menu {
+  left: 44.5% !important; top: 61.5% !important; width: 39.5% !important;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
+  gap: clamp(7px, 0.9vw, 12px) clamp(8px, 1vw, 14px) !important;
+}
+#main-menu > button, #main-menu .m-dex-entry-row button,
+#main-menu .m-wiki-entry-row button, #main-menu #afk-stg-gear,
+#load-action-panel button, #creation-back-button, #btn-start {
+  border: 5px solid #6e675d !important; border-image: url("../rpg/ui/l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch !important; background-color: #262529 !important; border-radius: 0 !important; image-rendering: auto;
+  color: var(--l1-gold-bright) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.85) !important;
+}
+#main-menu > #btn-start-menu {
+  background: url("../rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;
+  border: 0 !important; border-image: none !important; box-shadow: none !important;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));
+  min-height: clamp(36px, 3.9vw, 48px) !important; padding: 0 12px !important;
+  color: #fff2cf !important; font-size: clamp(12px, 1.18vw, 17px) !important; letter-spacing: 1px;
+  image-rendering: auto;
+}
+#main-menu > #mod-login-rpg-btn {
+  margin-top: 0 !important;
+  background: url("../rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;
+  border: 0 !important; border-image: none !important; box-shadow: none !important;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));
+  min-height: clamp(36px, 3.9vw, 48px) !important; padding: 0 12px !important;
+  color: #efe4cc !important; font-size: clamp(12px, 1.15vw, 16px) !important; letter-spacing: 0.8px;
+  image-rendering: auto;
+}
+#main-menu > #btn-start-menu:hover, #main-menu > #mod-login-rpg-btn:hover {
+  filter: brightness(1.14) drop-shadow(0 0 8px rgba(242,202,110,0.45)); color: #fff9e6 !important;
+}
+#main-menu > #btn-vfx-toggle, #main-menu > #btn-vfxnum-toggle {
+  min-height: clamp(26px, 2.6vw, 33px) !important; padding: 2px 6px !important;
+  font-size: clamp(10.5px, 0.9vw, 13px) !important; color: #e8dcc0 !important;
+}
+#main-menu > p {
+  grid-column: 1 / -1; width: 100% !important; margin: 2px 0 0 0 !important;
+  padding: 6px 12px !important; box-sizing: border-box;
+  background: rgba(16,12,8,0.78) !important;
+  border: 1px solid rgba(182,142,76,0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255,232,167,0.12), 0 3px 10px rgba(0,0,0,0.88) !important;
+  color: #e6d8b8 !important; font-size: clamp(9.5px, 0.78vw, 12px) !important; line-height: 1.48 !important;
+  text-align: center; text-shadow: 0 1px 2px #000 !important;
+}
+#main-menu > div {
+  grid-column: 1 / -1; width: 100%;
+}
+#afk-plugin-panel .m-dex-entry-row button, #afk-plugin-panel .m-wiki-entry-row button,
+#afk-plugin-panel #afk-stg-gear {
+  background: linear-gradient(180deg, rgba(44,31,18,0.86) 0%, rgba(22,15,9,0.92) 100%) !important;
+  border: 1px solid rgba(186,144,74,0.68) !important; border-image: none !important; border-radius: 1px !important;
+  color: #f2dfb2 !important; text-shadow: 0 1px 2px #000 !important;
+  box-shadow: inset 0 1px 0 rgba(255,232,170,0.14), 0 2px 5px rgba(0,0,0,0.75) !important;
+}
+#afk-plugin-panel .m-dex-entry-main, #afk-plugin-panel .m-wiki-entry-main { padding-top: .2em !important; padding-bottom: .2em !important; }
+#afk-plugin-panel #afk-stg-gear { padding-top: .16em !important; padding-bottom: .16em !important; }
+#load-btn-enter, #btn-start {
+  border: 5px solid #b5945c !important; border-image: url("../rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch !important; background-color: #46331b !important; border-radius: 0 !important; image-rendering: auto;
+  color: #fff4d6 !important;
+}
+#main-menu button:hover, #afk-plugin-panel button:hover, #load-action-panel button:hover {
+  border-color: var(--l1-gold-bright) !important; filter: brightness(1.12);
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #main-menu {
+    left: 8% !important; top: 31% !important; width: 84% !important;
+    gap: 8px !important;
+  }
+  #main-menu > #btn-start-menu, #main-menu > #mod-login-rpg-btn {
+    min-height: 44px !important; font-size: 14px !important;
+  }
+}
+#afk-stg-menu {
+  background: linear-gradient(180deg, #2a292a 0%, #191819 100%) !important; border: 5px solid #8a8275 !important; border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 9px / 2px repeat !important; border-radius: 0 !important;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.94) !important;
+}
+#afk-stg-menu button { background: transparent !important; color: var(--l1-ink) !important; border-radius: 1px !important; }
+#afk-stg-menu button:hover { background: #312e2b !important; color: var(--l1-gold-bright) !important; }
+#load-select-panel { background: #030302 !important; }
+#load-slot-grid .afk-trad-cb, #load-slot-grid .afk-card-slotinfo {
+  visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
+}
+#load-slot-grid .load-slot-badge {
+  background: rgba(18,17,17,0.9) !important; border: 1px solid var(--l1-silver-mid) !important;
+  border-radius: 1px !important; color: var(--l1-gold-bright) !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.88) !important; text-shadow: 0 1px 2px #000 !important;
+}
+#load-slot-grid .load-slot-badge.load-badge-party {
+  border-color: var(--l1-silver-hi) !important; color: #f5e6be !important;
+}
+#load-action-panel {
+  left: 80.95% !important; top: 63.6% !important; width: 13.6% !important;
+  gap: clamp(3px, 0.45vw, 6px) !important;
+}
+#load-action-panel > button {
+  height: clamp(18px, 2.1vw, 25px) !important; font-size: clamp(9px, 0.9vw, 12px) !important;
+}
+#mod-load-slot-meta {
+  margin-top: 2px; padding: 4px 6px;
+  border: 1px solid rgba(176,168,155,0.5); border-radius: 1px;
+  background: linear-gradient(180deg, rgba(32,31,32,0.92) 0%, rgba(16,15,16,0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,248,232,0.12);
+  color: var(--l1-ink); font-family: Georgia, "Times New Roman", "Microsoft JhengHei", serif;
+  font-size: clamp(8px, 0.84vw, 11px); line-height: 1.35; text-shadow: 0 1px 2px #000;
+}
+#mod-load-slot-meta .mod-lsm-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8dec8; }
+#mod-load-slot-meta .mod-lsm-sub { color: #afa798; font-size: clamp(8px, 0.76vw, 10px); }
+#mod-load-slot-meta .mod-lsm-sherine { color: #e2a27d; }
+#mod-load-trad-btn {
+  margin-top: 4px; width: 100%; height: clamp(18px, 1.95vw, 23px) !important;
+  padding: 0 5px !important; font-size: clamp(8px, 0.78vw, 10.5px) !important;
+  font-weight: 700; letter-spacing: 0.3px;
+}
+#mod-load-trad-btn.is-on {
+  background: var(--l1-active-btn) !important; border-color: var(--l1-gold-bright) !important;
+  color: #fff4d6 !important; box-shadow: inset 0 0 6px rgba(242,229,198,0.22), 0 0 6px rgba(203,194,179,0.25) !important;
+}
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  #load-art-stage { height: auto !important; min-height: 1120px !important; padding-bottom: 24px !important; }
+  #load-action-panel { left: 12px !important; top: 854px !important; width: calc(100% - 24px) !important; gap: 10px !important; }
+  #load-action-panel > button { height: 48px !important; font-size: 14px !important; }
+  #mod-load-slot-meta { grid-column: 1 / -1; margin-top: 2px; padding: 8px 10px; font-size: 12px; }
+  #mod-load-trad-btn { height: 38px !important; font-size: 13px !important; }
+}
+#game-screen .panel {
+  border: 5px solid #8a8275 !important; border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 9px / 2px repeat !important; border-radius: 0 !important;
+  background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cg%20transform%3D%22translate(0%2C0)%20scale(1%2C1)%22%3E%3Cpath%20d%3D%22M1%2014%20L1%201%20L14%201%22%20fill%3D%22none%22%20stroke%3D%22%23cbc2b3%22%20stroke-width%3D%221.3%22%20opacity%3D%220.72%22%2F%3E%3Cpath%20d%3D%22M3%2010%20C3%205%205%203%2010%203%22%20fill%3D%22none%22%20stroke%3D%22%238a8275%22%20stroke-width%3D%221%22%20opacity%3D%220.82%22%2F%3E%3Ccircle%20cx%3D%222.5%22%20cy%3D%222.5%22%20r%3D%221.3%22%20fill%3D%22%23e6dfd2%22%20opacity%3D%220.82%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 2px 2px / 14px 14px no-repeat padding-box, url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cg%20transform%3D%22translate(18%2C0)%20scale(-1%2C1)%22%3E%3Cpath%20d%3D%22M1%2014%20L1%201%20L14%201%22%20fill%3D%22none%22%20stroke%3D%22%23cbc2b3%22%20stroke-width%3D%221.3%22%20opacity%3D%220.72%22%2F%3E%3Cpath%20d%3D%22M3%2010%20C3%205%205%203%2010%203%22%20fill%3D%22none%22%20stroke%3D%22%238a8275%22%20stroke-width%3D%221%22%20opacity%3D%220.82%22%2F%3E%3Ccircle%20cx%3D%222.5%22%20cy%3D%222.5%22%20r%3D%221.3%22%20fill%3D%22%23e6dfd2%22%20opacity%3D%220.82%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") calc(100% - 2px) 2px / 14px 14px no-repeat padding-box, url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cg%20transform%3D%22translate(0%2C18)%20scale(1%2C-1)%22%3E%3Cpath%20d%3D%22M1%2014%20L1%201%20L14%201%22%20fill%3D%22none%22%20stroke%3D%22%23cbc2b3%22%20stroke-width%3D%221.3%22%20opacity%3D%220.72%22%2F%3E%3Cpath%20d%3D%22M3%2010%20C3%205%205%203%2010%203%22%20fill%3D%22none%22%20stroke%3D%22%238a8275%22%20stroke-width%3D%221%22%20opacity%3D%220.82%22%2F%3E%3Ccircle%20cx%3D%222.5%22%20cy%3D%222.5%22%20r%3D%221.3%22%20fill%3D%22%23e6dfd2%22%20opacity%3D%220.82%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 2px calc(100% - 2px) / 14px 14px no-repeat padding-box, url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2218%22%20height%3D%2218%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cg%20transform%3D%22translate(18%2C18)%20scale(-1%2C-1)%22%3E%3Cpath%20d%3D%22M1%2014%20L1%201%20L14%201%22%20fill%3D%22none%22%20stroke%3D%22%23cbc2b3%22%20stroke-width%3D%221.3%22%20opacity%3D%220.72%22%2F%3E%3Cpath%20d%3D%22M3%2010%20C3%205%205%203%2010%203%22%20fill%3D%22none%22%20stroke%3D%22%238a8275%22%20stroke-width%3D%221%22%20opacity%3D%220.82%22%2F%3E%3Ccircle%20cx%3D%222.5%22%20cy%3D%222.5%22%20r%3D%221.3%22%20fill%3D%22%23e6dfd2%22%20opacity%3D%220.82%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") calc(100% - 2px) calc(100% - 2px) / 14px 14px no-repeat padding-box, url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat padding-box, linear-gradient(180deg, #242328 0%, #18171c 100%) padding-box;
+  box-shadow: inset 0 0 0 1px rgba(9,8,8,0.92), 0 10px 24px rgba(0,0,0,0.82);
+}
+#game-screen .panel-header {
+  background: linear-gradient(180deg, rgba(48,42,36,0.74) 0%, rgba(22,19,16,0.9) 100%), url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a18 !important;
+  border-bottom: 1px solid #8a6a38 !important;
+  border-top-left-radius: 0 !important; border-top-right-radius: 0 !important;
+  color: var(--l1-gold-bright) !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: inset 0 1px 0 rgba(255,244,214,0.16), inset 0 -1px 0 #090808 !important;
+}

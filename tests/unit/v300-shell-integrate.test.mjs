@@ -333,10 +333,10 @@ test('v3.0-Phase2: index.html and afk-plugin-block.html pair mod-shell-integrate
     const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
     const block = readFileSync(join(ROOT, 'scripts/afk-plugin-block.html'), 'utf8');
     for (const [label, src] of [['index.html', html], ['afk-plugin-block.html', block]]) {
-        const idxTheme = src.indexOf('mod/mod-theme-lineage.js');
+        const idxStage = src.indexOf('ui/l1-stage-idle.js');
         const idxShell = src.indexOf('mod/mod-shell-integrate.js');
         const idxBoot = src.indexOf('mod/mod-bootstrap.js');
-        assert.ok(idxTheme >= 0 && idxShell > idxTheme && idxBoot > idxShell, `${label} must load mod-theme-lineage -> mod-shell-integrate -> mod-bootstrap`);
+        assert.ok(idxStage >= 0 && idxShell > idxStage && idxBoot > idxShell, `${label} must load ui/l1-stage-idle -> mod-shell-integrate -> mod-bootstrap`);
     }
     assert.ok(SHELL && typeof SHELL.navigate === 'function');
     assert.ok(SHELL.SUBBAR_GROUPS.equip && SHELL.SUBBAR_GROUPS.audit && SHELL.SUBBAR_GROUPS.automation);

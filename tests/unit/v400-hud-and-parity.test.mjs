@@ -395,9 +395,9 @@ test('v4.0 Town Cover: 原畫不超限放大且動態避讓浮動視窗，所有
 
 test('v4.0 Town Avoid: chooseTownLayoutAvoiding 實測說話之島真實 NPC 點位避讓左側隊伍窗與右上增益列', () => {
   const talkingBounds = { xMin: 16, xMax: 90, yTop: 33, yBot: 91.5 };
-  const themeSrc = readFileSync(join(ROOT, 'mod', 'mod-theme-lineage.js'), 'utf8');
+  const themeSrc = readFileSync(join(ROOT, 'data', 'db-town-scenes.js'), 'utf8');
   const talkingBlock = themeSrc.match(/town_talking:\s*\{([\s\S]*?)\n\s*\}/);
-  assert.ok(talkingBlock, '須能從 mod-theme-lineage.js 解析 town_talking NPC 座標');
+  assert.ok(talkingBlock, '須能從 data/db-town-scenes.js 解析 town_talking NPC 座標');
   const talkingPoints = [];
   const ptRe = /:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]/g;
   let pm;

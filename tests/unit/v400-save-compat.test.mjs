@@ -129,3 +129,34 @@ test('v4.0 M0: 一體化分家守門（解鎖核心檔、保留資產邊界、�
     'stamp-sw-version 須涵蓋 v4.0 全目錄'
   );
 });
+
+test('v4.0 M3.1: mod-theme-lineage 退役、sync-upstream 封存、真實存檔完整結構與新模組零存檔污染守門', t => {
+  assert.equal(existsSync(join(ROOT, 'mod', 'mod-theme-lineage.js')), false, 'mod/mod-theme-lineage.js 應已退役');
+  assert.equal(existsSync(join(ROOT, 'scripts', 'sync-upstream.mjs')), false, 'scripts/sync-upstream.mjs 應已封存');
+  assert.equal(existsSync(join(ROOT, 'scripts', 'legacy-upstream', 'sync-upstream.mjs')), true, '應封存於 scripts/legacy-upstream/sync-upstream.mjs');
+
+  for (const rel of ['data/db-town-scenes.js', 'data/db-field-scenes.js', 'ui/l1-stage-idle.js']) {
+    const src = readFileSync(join(ROOT, rel), 'utf8');
+    assert.equal(src.includes('localStorage'), false, `${rel} 不可直接存取 localStorage`);
+    assert.equal(src.includes('lineage_idle_save_'), false, `${rel} 不可碰觸正式存檔鍵`);
+  }
+
+  const files = Array.from({ length: 7 }, (_, i) =>
+    join(ROOT, '.testdata', `fable5_save_${i + 1}_slot${i + 1}.json`));
+  if (!files.some(f => existsSync(f))) return t.skip('未安裝本機私有存檔');
+
+  const ctx = loadSaveSignerFromCore();
+  for (const file of files) {
+    if (!existsSync(file)) continue;
+    const raw = readFileSync(file, 'utf8');
+    const decoded = ctx._saveUnwrap(raw);
+    assert.ok(decoded.signed && decoded.ok, `${file} SIG1 驗章須通過`);
+    const data = JSON.parse(decoded.payload);
+    assert.ok(data && typeof data === 'object' && data.p && typeof data.p.cls === 'string', `${file} 須含合法角色職業`);
+    assert.ok(typeof data.p.lv === 'number' && data.p.lv >= 1, `${file} 須含合法等級`);
+    assert.ok(data.p.eq && typeof data.p.eq === 'object', `${file} 須含裝備結構`);
+    assert.ok(Array.isArray(data.p.inv), `${file} 須含背包陣列`);
+    assert.ok(data.wh && Array.isArray(data.wh.items), `${file} 須含倉庫陣列`);
+    assert.ok(Array.isArray(data.pets), `${file} 須含寵物陣列`);
+  }
+});

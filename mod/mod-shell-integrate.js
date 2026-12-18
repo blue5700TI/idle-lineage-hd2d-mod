@@ -930,10 +930,7 @@
 
     // ── ⑤-B 選角右側古典石刻銘牌（掛機地點 / 離線時間 / 傳統掉裝開關） ──────
     function isLineageThemeActive() {
-        if (root.MOD_LINEAGE_THEME && typeof root.MOD_LINEAGE_THEME.isEnabled === 'function') {
-            return !!root.MOD_LINEAGE_THEME.isEnabled();
-        }
-        return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('l1-theme'));
+        return true;
     }
 
     function escapeHtmlInline(s) {

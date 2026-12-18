@@ -3,12 +3,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import vm from 'node:vm';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
 const UI_PRESET = require('../../mod/mod-ui-preset.js');
-const LINEAGE_THEME = require('../../mod/mod-theme-lineage.js');
+const STAGE_IDLE = require('../../ui/l1-stage-idle.js');
+
+function readAllNativeThemeCss() {
+    return (
+        readFileSync(join(ROOT, 'styles', 'classic-theme.css'), 'utf8') +
+        '\n' +
+        readFileSync(join(ROOT, 'styles', 'login-shrine.css'), 'utf8')
+    );
+}
 
 test('v3.0-Phase1: mod-ui-preset defaults statlist/eqlist to false once and respects manual overrides', () => {
     const store = new Map();
@@ -24,7 +31,6 @@ test('v3.0-Phase1: mod-ui-preset defaults statlist/eqlist to false once and resp
         }
     };
 
-    // 首次套用：兩項均未設定，皆應預設關閉
     const first = UI_PRESET.applyClassicUiPreset(storage, toggles);
     assert.equal(first.applied, true);
     assert.deepEqual(first.changed, ['statlist', 'eqlist']);
@@ -32,14 +38,12 @@ test('v3.0-Phase1: mod-ui-preset defaults statlist/eqlist to false once and resp
     assert.equal(store.get('afk_toggle_eqlist'), '0');
     assert.equal(store.get(UI_PRESET.PRESET_KEY), '1');
 
-    // 玩家日後手動改回開啟，第二次呼叫絕不可覆蓋
     store.set('afk_toggle_statlist', '1');
     const second = UI_PRESET.applyClassicUiPreset(storage, toggles);
     assert.equal(second.applied, false);
     assert.equal(second.reason, 'already_applied');
     assert.equal(store.get('afk_toggle_statlist'), '1');
 
-    // 若玩家在套用前就先設定過 eqlist='1'，應保留其設定僅處理 statlist
     const store2 = new Map([['afk_toggle_eqlist', '1']]);
     const storage2 = {
         getItem: (k) => (store2.has(k) ? store2.get(k) : null),
@@ -53,71 +57,20 @@ test('v3.0-Phase1: mod-ui-preset defaults statlist/eqlist to false once and resp
     assert.equal(store2.get('afk_toggle_statlist'), '0');
 });
 
-test('v3.0-Phase1: mod-theme-lineage registers mod_lineage_theme safely and toggles html.l1-theme cleanly', () => {
-    const src = readFileSync(join(ROOT, 'mod/mod-theme-lineage.js'), 'utf8');
-    const regIdx = src.indexOf('AFK_TOGGLES.register(');
-    const enIdx = src.indexOf('AFK_TOGGLES.enabled(');
-    assert.ok(regIdx >= 0 && enIdx > regIdx, 'register must precede enabled check');
+test('v4.0-M3.1: native classic-theme.css & login-shrine.css have zero html.l1-theme dependency and zero display !important', () => {
+    const classicCss = readFileSync(join(ROOT, 'styles', 'classic-theme.css'), 'utf8');
+    const loginCss = readFileSync(join(ROOT, 'styles', 'login-shrine.css'), 'utf8');
+    const clientCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
 
-    function makeDoc() {
-        const clsSet = new Set();
-        const nodes = new Map();
-        const head = {
-            appendChild: (el) => { if (el && el.id) nodes.set(el.id, el); }
-        };
-        return {
-            head,
-            documentElement: {
-                classList: {
-                    add: (c) => clsSet.add(c),
-                    remove: (c) => clsSet.delete(c),
-                    has: (c) => clsSet.has(c)
-                }
-            },
-            getElementById: (id) => nodes.get(id) || null,
-            createElement: (tag) => ({
-                tagName: tag.toUpperCase(),
-                id: '',
-                textContent: '',
-                parentNode: head,
-                remove() { nodes.delete(this.id); }
-            }),
-            _hasClass: (c) => clsSet.has(c),
-            _nodes: nodes
-        };
-    }
-
-    // 模擬開關開啟
-    const docOn = makeDoc();
-    const ctxOn = {
-        console,
-        encodeURIComponent,
-        document: docOn,
-        AFK_TOGGLES: { register: () => {}, enabled: () => true }
-    };
-    ctxOn.window = ctxOn;
-    ctxOn.globalThis = ctxOn;
-    vm.runInNewContext(src, ctxOn);
-    assert.equal(docOn._hasClass('l1-theme'), true);
-    assert.ok(docOn.getElementById('mod-lineage-theme-css'));
-
-    // 模擬開關關閉
-    const docOff = makeDoc();
-    const ctxOff = {
-        console,
-        encodeURIComponent,
-        document: docOff,
-        AFK_TOGGLES: { register: () => {}, enabled: () => false }
-    };
-    ctxOff.window = ctxOff;
-    ctxOff.globalThis = ctxOff;
-    vm.runInNewContext(src, ctxOff);
-    assert.equal(docOff._hasClass('l1-theme'), false);
-    assert.equal(docOff.getElementById('mod-lineage-theme-css'), null);
+    assert.equal(classicCss.includes('l1-theme'), false, 'styles/classic-theme.css must not depend on html.l1-theme');
+    assert.equal(loginCss.includes('l1-theme'), false, 'styles/login-shrine.css must not depend on html.l1-theme');
+    assert.equal(clientCss.includes('l1-theme'), false, 'styles/client-shell.css must not depend on html.l1-theme');
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(classicCss), false, 'classic-theme.css must never force display !important');
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(loginCss), false, 'login-shrine.css must never force display !important');
 });
 
-test('v3.0-Phase1: buildThemeCss provides --l1-* bronze tokens, SVG corners, crimson close buttons & safe display rules', () => {
-    const css = LINEAGE_THEME.buildThemeCss();
+test('v3.0-Phase1: native theme CSS provides --l1-* bronze tokens, SVG corners, crimson close buttons & safe display rules', () => {
+    const css = readAllNativeThemeCss();
     for (const token of ['--l1-bg-abyss', '--l1-bg-stone', '--l1-bronze-mid', '--l1-bronze-hi', '--l1-gold-bright', '--l1-ink', '--l1-crimson-btn']) {
         assert.ok(css.includes(token), `Missing design token ${token}`);
     }
@@ -125,28 +78,37 @@ test('v3.0-Phase1: buildThemeCss provides --l1-* bronze tokens, SVG corners, cri
     assert.ok(css.includes('#mod-workbench-modal'), 'Must skin workbench modal');
     assert.ok(css.includes('#m-nav'), 'Must skin mobile nav bar');
     assert.ok(css.includes('body.afk-invlist .classic-inventory-viewport > .list-item'), 'Must skin list-mode bag rows');
-
-    // 嚴禁在主題樣式強制 display: ... !important 蓋掉 .hidden 切換
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
 });
 
-test('v3.0-Phase1: index.html and afk-plugin-block.html load mod-ui-preset before statlist/eqlist and include mod-theme-lineage', () => {
+test('v3.0-Phase1: index.html and afk-plugin-block.html load native scene databases and ui/l1-stage-idle without mod-theme-lineage', () => {
+    const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+    assert.ok(indexHtml.includes('styles/classic-theme.css'), 'index.html must load styles/classic-theme.css');
+    assert.ok(indexHtml.includes('styles/login-shrine.css'), 'index.html must load styles/login-shrine.css');
+    assert.ok(
+        indexHtml.indexOf('styles/classic-theme.css') < indexHtml.indexOf('styles/client-shell.css'),
+        'styles/classic-theme.css must load before styles/client-shell.css'
+    );
+
     for (const rel of ['index.html', 'scripts/afk-plugin-block.html']) {
         const html = readFileSync(join(ROOT, rel), 'utf8');
         const idxTog = html.indexOf('afk-toggles.js');
         const idxPreset = html.indexOf('mod/mod-ui-preset.js');
         const idxStat = html.indexOf('afk-statlist.js');
         const idxEq = html.indexOf('afk-eqlist.js');
-        const idxTheme = html.indexOf('mod/mod-theme-lineage.js');
+        const idxTownDb = html.indexOf('data/db-town-scenes.js');
+        const idxFieldDb = html.indexOf('data/db-field-scenes.js');
+        const idxStage = html.indexOf('ui/l1-stage-idle.js');
 
         assert.ok(idxTog >= 0 && idxPreset > idxTog, `${rel}: mod-ui-preset must load after afk-toggles`);
         assert.ok(idxStat > idxPreset && idxEq > idxPreset, `${rel}: mod-ui-preset must load before statlist and eqlist`);
-        assert.ok(idxTheme > idxPreset, `${rel}: must include mod-theme-lineage.js`);
+        assert.ok(idxTownDb > idxPreset && idxFieldDb > idxTownDb && idxStage > idxFieldDb, `${rel}: must load db-town-scenes -> db-field-scenes -> l1-stage-idle`);
+        assert.equal(html.includes('mod/mod-theme-lineage.js'), false, `${rel}: must not reference retired mod-theme-lineage.js`);
     }
 });
 
-test('v3.0-Phase1: new mod files follow UMD dual-mount and try/catch guard conventions', () => {
-    for (const rel of ['mod/mod-ui-preset.js', 'mod/mod-theme-lineage.js']) {
+test('v3.0-Phase1: native scene/stage modules follow UMD dual-mount and try/catch guard conventions', () => {
+    for (const rel of ['mod/mod-ui-preset.js', 'data/db-town-scenes.js', 'data/db-field-scenes.js', 'ui/l1-stage-idle.js']) {
         const src = readFileSync(join(ROOT, rel), 'utf8');
         assert.ok(src.includes("typeof module === 'object' && module.exports"), `${rel} missing CommonJS export`);
         assert.ok(src.includes("typeof window !== 'undefined'"), `${rel} missing window global mount`);
@@ -154,18 +116,18 @@ test('v3.0-Phase1: new mod files follow UMD dual-mount and try/catch guard conve
     }
 });
 
-test('v3.0: buildThemeCss clears modern overlays inside stone arches and skins #mod-load-slot-meta safely', () => {
-    const css = LINEAGE_THEME.buildThemeCss();
+test('v3.0: login-shrine.css clears modern overlays inside stone arches and skins #mod-load-slot-meta safely', () => {
+    const css = readFileSync(join(ROOT, 'styles', 'login-shrine.css'), 'utf8');
     assert.ok(css.includes('#load-slot-grid .afk-trad-cb'), 'Must hide modern checkbox inside stone arches');
     assert.ok(css.includes('#load-slot-grid .afk-card-slotinfo'), 'Must hide modern bottom pill inside stone arches');
     assert.ok(css.includes('#load-select-panel { background: #030302 !important; }'), 'Must frame load screen in pure dark border');
     assert.ok(css.includes('#mod-load-slot-meta'), 'Must style right-panel classical meta plaque');
     assert.ok(css.includes('#mod-load-trad-btn'), 'Must style right-panel traditional toggle button');
-    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Theme CSS must never force display !important');
+    assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false, 'Login shrine CSS must never force display !important');
 });
 
-test('v3.0-PhaseC: unified bone-silver tokens, 9-slice border-image with solid fallback, classic HP/MP palette & toggle restore', () => {
-    const css = LINEAGE_THEME.buildThemeCss();
+test('v3.0-PhaseC: unified bone-silver tokens, 9-slice border-image with solid fallback, classic HP/MP palette & stage restore', () => {
+    const css = readFileSync(join(ROOT, 'styles', 'classic-theme.css'), 'utf8');
     for (const token of [
         '--l1-slate-hi',
         '--l1-slate-mid',
@@ -179,21 +141,17 @@ test('v3.0-PhaseC: unified bone-silver tokens, 9-slice border-image with solid f
     ]) {
         assert.ok(css.includes(token), `Missing unified bone-silver token ${token}`);
     }
-    // 驗證 9-slice border-image 皆具備實色 border 安全回退與防舊快取版本號
-    assert.ok(css.includes('border: 5px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
-    assert.ok(css.includes('border: 6px solid #8a8275 !important; border-image: url("rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
-    // 驗證放置端血魔條統一採原廠深棗紅／復古灰紫藍漸層
+    assert.ok(css.includes('border: 5px solid #8a8275 !important; border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
+    assert.ok(css.includes('border: 6px solid #8a8275 !important; border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 /'));
     assert.ok(css.includes('#a81e1a 0%, #72110f 55%, #3d0807 100%'));
     assert.ok(css.includes('#585c87 0%, #393c62 55%, #20223d 100%'));
-    // 驗證 removeTheme 可完整還原（不殘留 class 與 style 標籤）
-    const removedIds = [];
-    const clsSet = new Set(['l1-theme']);
-    const fakeStyle = { id: LINEAGE_THEME.STYLE_ID, parentNode: { removeChild: (n) => removedIds.push(n.id) } };
+
+    // 驗證 L1_STAGE_IDLE.applyStage / removeStage 可安全還原
     const fakeDoc = {
-        documentElement: { classList: { remove: (c) => clsSet.delete(c) } },
-        getElementById: (id) => (id === LINEAGE_THEME.STYLE_ID ? fakeStyle : null)
+        documentElement: {},
+        getElementById: () => null,
+        querySelectorAll: () => []
     };
-    assert.equal(LINEAGE_THEME.removeTheme(fakeDoc), true);
-    assert.equal(clsSet.has('l1-theme'), false);
-    assert.deepEqual(removedIds, [LINEAGE_THEME.STYLE_ID]);
+    assert.equal(STAGE_IDLE.applyStage(fakeDoc), true);
+    assert.equal(STAGE_IDLE.removeStage(fakeDoc), true);
 });

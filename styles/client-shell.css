@@ -236,7 +236,7 @@
   }
 
   html.l1-v4-client #map-view-panel,
-  html.l1-theme.l1-v4-client #game-screen #map-view-panel {
+  html.l1-v4-client #game-screen #map-view-panel {
     position: relative;
     flex: 1 1 auto !important;
     width: 100%;
@@ -259,7 +259,7 @@
 
   /* ── 浮動精簡頂部地圖與模式導航條 ── */
   html.l1-v4-client #map-view-panel > .panel-header,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header {
+  html.l1-v4-client #map-view-panel > .panel-header {
     position: absolute;
     top: 8px;
     left: 50%;
@@ -284,13 +284,13 @@
   }
 
   html.l1-v4-client #map-view-panel > .panel-header::after,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header::after {
+  html.l1-v4-client #map-view-panel > .panel-header::after {
     display: none !important;
     content: none !important;
   }
 
   html.l1-v4-client #map-view-panel > .panel-header > span,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > span {
+  html.l1-v4-client #map-view-panel > .panel-header > span {
     display: inline-flex;
     align-items: center;
     gap: 6px !important;
@@ -304,7 +304,7 @@
   }
 
   html.l1-v4-client #map-view-panel > .panel-header > div,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > div {
+  html.l1-v4-client #map-view-panel > .panel-header > div {
     display: inline-flex !important;
     align-items: center;
     flex-wrap: nowrap;
@@ -313,8 +313,8 @@
 
   html.l1-v4-client #map-view-panel > .panel-header button,
   html.l1-v4-client #map-view-panel > .panel-header select,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace),
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header select {
+  html.l1-v4-client #map-view-panel > .panel-header > div > button:not(#btn-revive):not(#btn-revive-inplace),
+  html.l1-v4-client #map-view-panel > .panel-header select {
     height: 26px !important;
     min-height: 26px !important;
     padding: 0 8px !important;
@@ -326,21 +326,21 @@
   }
 
   html.l1-v4-client #map-view-panel > .panel-header #map-category,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header #map-category {
+  html.l1-v4-client #map-view-panel > .panel-header #map-category {
     min-width: 72px !important;
     max-width: 96px !important;
     padding: 0 22px 0 8px !important;
   }
 
   html.l1-v4-client #map-view-panel > .panel-header #map-select,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header #map-select {
+  html.l1-v4-client #map-view-panel > .panel-header #map-select {
     min-width: 152px !important;
     max-width: 240px !important;
     padding: 0 24px 0 8px !important;
   }
 
   html.l1-v4-client #map-view-panel > .panel-header #mod-inline-rpg-btn,
-  html.l1-theme.l1-v4-client #map-view-panel > .panel-header #mod-inline-rpg-btn {
+  html.l1-v4-client #map-view-panel > .panel-header #mod-inline-rpg-btn {
     background: linear-gradient(180deg, #6e4e24 0%, #3d2a12 58%, #24180a 100%) !important;
     border: 1px solid #dfb974 !important;
     color: #fff3d1 !important;
@@ -390,7 +390,7 @@
   }
 
   html.l1-v4-client #map-view-panel.has-l1-ambient-town,
-  html.l1-theme.l1-v4-client #game-screen #map-view-panel.has-l1-ambient-town {
+  html.l1-v4-client #game-screen #map-view-panel.has-l1-ambient-town {
     padding-top: 0 !important;
   }
 
@@ -416,7 +416,7 @@
 
   /* ── 滿版城鎮安全區（高／方螢幕上下 100% 滿版，寬螢幕僅左右邊緣柔化融入景深底圖） ── */
   html.l1-v4-client #town-view:not(.hidden),
-  html.l1-theme.l1-v4-client #town-view:not(.hidden) {
+  html.l1-v4-client #town-view:not(.hidden) {
     position: relative;
     z-index: 2;
     flex: 1 1 auto;
@@ -434,7 +434,7 @@
   }
 
   html.l1-v4-client #town-npc-map,
-  html.l1-theme.l1-v4-client #town-npc-map {
+  html.l1-v4-client #town-npc-map {
     position: relative;
     flex: 0 0 auto;
     aspect-ratio: auto !important;
@@ -451,7 +451,7 @@
   }
 
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-npc-map {
     box-shadow: none !important;
     -webkit-mask-image: none;
     mask-image: none;
@@ -459,7 +459,7 @@
 
   /* 依每座城鎮 NPC 站位與浮動視窗避讓動態計算的舞台配置；全幅無模糊遮罩，留白處以古銅細框收邊 */
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map {
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"] #town-npc-map {
     position: absolute !important;
     left: var(--town-map-x) !important;
     top: var(--town-map-y) !important;
@@ -476,13 +476,13 @@
   }
 
   html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"]:is([data-band-x="1"], [data-band-y="1"]) #town-npc-map,
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"]:is([data-band-x="1"], [data-band-y="1"]) #town-npc-map {
+  html.l1-v4-client #map-view-panel.has-l1-ambient-town #town-view[data-l1-cover="1"]:is([data-band-x="1"], [data-band-y="1"]) #town-npc-map {
     box-shadow: 0 0 0 1px rgba(154, 124, 72, 0.72), 0 0 0 2px #0c0a08, 0 8px 28px rgba(0, 0, 0, 0.88) !important;
   }
 
   /* ── 滿版野外放置戰場（維持原版 800×450 幾何比例並透過 --v4-battle-zoom 等比放大） ── */
   html.l1-v4-client #battle-view:not(.hidden):not(.area-fit),
-  html.l1-theme.l1-v4-client #battle-view.has-bg:not(.hidden):not(.area-fit) {
+  html.l1-v4-client #battle-view.has-bg:not(.hidden):not(.area-fit) {
     position: relative;
     z-index: 2;
     flex: 0 0 auto !important;
@@ -503,7 +503,7 @@
   }
 
   html.l1-v4-client #battle-view.area-fit:not(.hidden),
-  html.l1-theme.l1-v4-client #battle-view.area-fit.has-bg:not(.hidden) {
+  html.l1-v4-client #battle-view.area-fit.has-bg:not(.hidden) {
     position: relative;
     z-index: 2;
     flex: 0 0 auto !important;
@@ -527,8 +527,8 @@
   }
 
   html.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view:not(.hidden),
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.has-bg:not(.hidden),
-  html.l1-theme.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.area-fit:not(.hidden) {
+  html.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.has-bg:not(.hidden),
+  html.l1-v4-client #map-view-panel.has-l1-ambient-field #battle-view.area-fit:not(.hidden) {
     background-image: none !important;
     background-color: transparent !important;
     box-shadow: none !important;
@@ -582,7 +582,7 @@
   }
 
   html.l1-v4-client #l1-buff-bar-win #status-icon-bar,
-  html.l1-theme.l1-v4-client #l1-buff-bar-win #status-icon-bar {
+  html.l1-v4-client #l1-buff-bar-win #status-icon-bar {
     position: static !important;
     top: auto !important;
     right: auto !important;
@@ -608,7 +608,7 @@
   }
 
   html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar,
-  html.l1-theme.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
+  html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
     flex-flow: column wrap-reverse;
     gap: 2px;
     max-height: calc(100vh - var(--v4-dock-stage-clear) - 24px);
