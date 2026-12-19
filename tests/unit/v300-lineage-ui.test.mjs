@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const UI_PRESET = require('../../mod/mod-ui-preset.js');
+const UI_PRESET = require('../../core/game-settings.js').uiPreset;
 const STAGE_IDLE = require('../../ui/l1-stage-idle.js');
 
 function readAllNativeThemeCss() {
@@ -93,7 +93,7 @@ test('v3.0-Phase1: index.html and afk-plugin-block.html load native scene databa
     for (const rel of ['index.html', 'scripts/afk-plugin-block.html']) {
         const html = readFileSync(join(ROOT, rel), 'utf8');
         const idxTog = html.indexOf('afk-toggles.js');
-        const idxPreset = html.indexOf('mod/mod-ui-preset.js');
+        const idxPreset = html.indexOf('core/game-settings.js');
         const idxStat = html.indexOf('afk-statlist.js');
         const idxEq = html.indexOf('afk-eqlist.js');
         const idxTownDb = html.indexOf('data/db-town-scenes.js');
@@ -108,7 +108,7 @@ test('v3.0-Phase1: index.html and afk-plugin-block.html load native scene databa
 });
 
 test('v3.0-Phase1: native scene/stage modules follow UMD dual-mount and try/catch guard conventions', () => {
-    for (const rel of ['mod/mod-ui-preset.js', 'data/db-town-scenes.js', 'data/db-field-scenes.js', 'ui/l1-stage-idle.js']) {
+    for (const rel of ['core/game-settings.js', 'data/db-town-scenes.js', 'data/db-field-scenes.js', 'ui/l1-stage-idle.js', 'ui/mobile-compact.js']) {
         const src = readFileSync(join(ROOT, rel), 'utf8');
         assert.ok(src.includes("typeof module === 'object' && module.exports"), `${rel} missing CommonJS export`);
         assert.ok(src.includes("typeof window !== 'undefined'"), `${rel} missing window global mount`);

@@ -931,6 +931,201 @@
         stageObservers = [];
     }
 
+    // ── M3.2 原生收編：村莊名牌防出界（原 afk-npclabel.js）──────────────
+    var _npcLabelHooked = false;
+    function clampTownLabels(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function') return;
+        var map = d.getElementById('town-npc-map');
+        if (!map || (map.classList && map.classList.contains('hidden'))) return;
+        var mr = map.getBoundingClientRect ? map.getBoundingClientRect() : null;
+        if (!mr || !mr.width || mr.height < 60) return;
+        var PAD = 4;
+        var winW = (typeof window !== 'undefined' && window.innerWidth) || mr.right;
+        var winH = (typeof window !== 'undefined' && window.innerHeight) || mr.bottom;
+        var minX = Math.max(mr.left, 0) + PAD;
+        var maxX = Math.min(mr.right, winW) - PAD;
+        var minY = Math.max(mr.top, 0) + PAD;
+        var scale = (mr.width / (map.offsetWidth || mr.width)) || 1;
+        var npcs = map.querySelectorAll('.town-npc');
+        var i, el, l, r;
+        for (i = 0; i < npcs.length; i++) {
+            el = npcs[i]; l = el.querySelector('.tn-label');
+            if (!l) continue;
+            el.style.marginTop = '';
+            r = l.getBoundingClientRect();
+            if (!r.height || r.top >= minY) continue;
+            var need = (minY - r.top) / scale;
+            var er = el.getBoundingClientRect();
+            var room = (Math.min(mr.bottom, winH) - PAD - er.bottom) / scale;
+            var dy = Math.max(0, Math.min(need, room));
+            if (dy > 0.5) el.style.marginTop = Math.round(dy) + 'px';
+        }
+        for (i = 0; i < npcs.length; i++) {
+            l = npcs[i].querySelector('.tn-label');
+            if (!l) continue;
+            r = l.getBoundingClientRect();
+            if (r.height && r.top < minY) {
+                var cur = parseFloat(getComputedStyle(l).marginBottom) || 0;
+                l.style.marginBottom = (cur - (minY - r.top) / scale) + 'px';
+            }
+        }
+        for (i = 0; i < npcs.length; i++) {
+            l = npcs[i].querySelector('.tn-label');
+            if (!l) continue;
+            l.style.transform = '';
+            r = l.getBoundingClientRect();
+            if (!r.width || maxX <= minX) continue;
+            var dx = 0;
+            if (r.right > maxX) dx = maxX - r.right;
+            if (r.left + dx < minX) dx = minX - r.left;
+            if (dx) l.style.transform = 'translateX(calc(-50% + ' + Math.round(dx) + 'px))';
+        }
+    }
+
+    function initNpcLabelClamp(doc) {
+        if (_npcLabelHooked || typeof window === 'undefined') return;
+        if (window.AFK_TOGGLES) {
+            window.AFK_TOGGLES.register({
+                id: 'npclabel', name: '村莊名牌不出界', group: '遊戲介面', def: true,
+                desc: '村莊裡站得高或靠邊的 NPC，名字不會跑到畫面外'
+            });
+            if (!window.AFK_TOGGLES.enabled('npclabel')) return;
+        }
+        if (typeof window._resolveTownLabelOverlap !== 'function') return;
+        if (window._resolveTownLabelOverlap.__afkNpcLabel) { _npcLabelHooked = true; return; }
+        var orig = window._resolveTownLabelOverlap;
+        var burst = [];
+        function clampSoon() {
+            for (var bi = 0; bi < burst.length; bi++) clearTimeout(burst[bi]);
+            burst = [];
+            try { clampTownLabels(doc); } catch (e) {}
+            [120, 400, 900].forEach(function (ms) {
+                burst.push(setTimeout(function () { try { clampTownLabels(doc); } catch (e) {} }, ms));
+            });
+        }
+        window._resolveTownLabelOverlap = function () {
+            var res = orig.apply(this, arguments);
+            clampSoon();
+            return res;
+        };
+        window._resolveTownLabelOverlap.__afkNpcLabel = true;
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(function () { try { clampTownLabels(doc); } catch (e) {} }, 120);
+        });
+        _npcLabelHooked = true;
+    }
+
+    // ── M3.2 原生收編：首頁原作者署名＋左欄入口收納（原 afk-syncinfo.js / afk-skin.js）──
+    var _loginPanelReady = false;
+    function initLoginMetaAndPanel(doc) {
+        var d = doc || (typeof document !== 'undefined' ? document : null);
+        if (!d || typeof d.getElementById !== 'function' || _loginPanelReady) return;
+        if (typeof window !== 'undefined' && window.AFK_TOGGLES && !window.AFK_TOGGLES.enabled('skin')) return;
+        var menu = d.getElementById('main-menu');
+        if (!menu) return;
+        _loginPanelReady = true;
+
+        if (!d.getElementById('afk-syncinfo')) {
+            var foot = d.createElement('div');
+            foot.id = 'afk-syncinfo';
+            foot.innerHTML =
+                '<div class="afk-si-row"><span class="afk-si-author">原作者：<span class="afk-si-name">秋玥</span></span>' +
+                '（<a class="afk-si-link" href="https://shines871.github.io/idle-lineage-class/" target="_blank" rel="noopener">原版連結</a>）</div>' +
+                '<div class="afk-si-row afk-si-verrow" style="display:none"><span class="afk-si-ver"></span></div>' +
+                '<div class="afk-si-row afk-si-updrow" style="display:none"><span class="afk-si-upd"></span></div>';
+            menu.appendChild(foot);
+            var links = d.createElement('div');
+            links.id = 'afk-syncinfo-links';
+            links.innerHTML =
+                '<div class="afk-si-row"><a class="afk-si-link" href="https://forum.gamer.com.tw/C.php?bsn=84452&amp;snA=8362" target="_blank" rel="noopener">巴哈討論串</a>（本加掛版發布在 <a class="afk-si-link" href="https://forum.gamer.com.tw/Co.php?bsn=84452&amp;sn=37297" target="_blank" rel="noopener">301</a> 樓）</div>' +
+                '<div class="afk-si-row"><a class="afk-si-link" href="https://line.me/ti/g2/RRXPx6rMc8ZhxiuNSSziKtcjnhc2AXEPuIOpVA?utm_source=invitation&amp;utm_medium=link_copy&amp;utm_campaign=default" target="_blank" rel="noopener">[加入Line群討論]</a> <a class="afk-si-link" href="https://discord.gg/tMcpkK9yUZ" target="_blank" rel="noopener">[加入Discord群]</a></div>';
+            menu.appendChild(links);
+            if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && typeof fetch === 'function') {
+                fetch('version.json', { cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (j) {
+                        if (!j) return;
+                        var t = j.buildAt || j.upstreamAt || j.build || '';
+                        var updEl = foot.querySelector('.afk-si-upd');
+                        var updRow = foot.querySelector('.afk-si-updrow');
+                        if (t && updEl && updRow) {
+                            updEl.textContent = '版本 ' + t;
+                            updRow.style.display = '';
+                        }
+                    })
+                    .catch(function () {});
+            }
+        }
+
+        var FRAME_ORDER = ['#afk-syncinfo', '.m-dex-entry-row', '.m-wiki-entry-row', '#afk-syncinfo-links', '#afk-stg-wrap'];
+        var busy = false;
+        function isMobileNow() {
+            if (typeof window !== 'undefined' && window.L1_DEVICE && typeof window.L1_DEVICE.isMobileViewport === 'function') {
+                return window.L1_DEVICE.isMobileViewport();
+            }
+            if (d.body && d.body.classList && d.body.classList.contains('m-mobile')) return true;
+            try {
+                return (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || (window.innerWidth || 9999) <= 820;
+            } catch (e) { return false; }
+        }
+        function orderInto(host, els) {
+            var ok = true;
+            for (var i = 0; i < els.length; i++) {
+                if (els[i].parentElement !== host) { ok = false; break; }
+                if (i && typeof Node !== 'undefined' && !(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) { ok = false; break; }
+            }
+            if (!ok) els.forEach(function (el) { host.appendChild(el); });
+        }
+        function arrangeLoginPanel() {
+            if (busy) return;
+            busy = true;
+            try {
+                var els = [];
+                for (var i = 0; i < FRAME_ORDER.length; i++) {
+                    var found = d.querySelector(FRAME_ORDER[i]);
+                    if (found) els.push(found);
+                }
+                if (!els.length) return;
+                var stage = d.getElementById('login-art-stage');
+                if (isMobileNow() || !stage) {
+                    var oldPanel = d.getElementById('afk-plugin-panel');
+                    if (oldPanel) {
+                        while (oldPanel.firstChild) menu.appendChild(oldPanel.firstChild);
+                        oldPanel.remove();
+                    }
+                    if (stage) stage.classList.remove('afk-has-panel');
+                    orderInto(menu, els);
+                } else {
+                    var panel = d.getElementById('afk-plugin-panel');
+                    if (!panel) {
+                        panel = d.createElement('div');
+                        panel.id = 'afk-plugin-panel';
+                        stage.appendChild(panel);
+                    }
+                    stage.classList.add('afk-has-panel');
+                    orderInto(panel, els);
+                }
+            } catch (e) {} finally {
+                busy = false;
+            }
+        }
+
+        arrangeLoginPanel();
+        if (typeof MutationObserver === 'function') {
+            var mObs = new MutationObserver(arrangeLoginPanel);
+            mObs.observe(menu, { childList: true });
+            stageObservers.push(mObs);
+        }
+        var retries = 0;
+        var iv = setInterval(function () {
+            arrangeLoginPanel();
+            if (++retries > 16) clearInterval(iv);
+        }, 300);
+    }
+
     function applyStage(doc) {
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (!d || !d.documentElement) return false;
@@ -939,6 +1134,8 @@
         syncBattleViewBackdrop(d);
         decorateTownNpcRoles(d);
         hookTownLabelResolve(d);
+        initNpcLabelClamp(d);
+        initLoginMetaAndPanel(d);
         rebalanceTownLabels(d);
         startStageObservers(d);
         return true;

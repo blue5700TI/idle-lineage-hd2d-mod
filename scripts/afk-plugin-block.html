@@ -6,11 +6,9 @@
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
     <script src="afk-toggles.js"></script>
-    <script src="mod/mod-ui-preset.js"></script>
+    <script src="core/game-settings.js"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
-    <script src="afk-banner.js"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
-    <script src="afk-nobanner.js"></script>
     <!-- 存檔解壓快取：必須排在所有會讀 localStorage 的外掛之前（核心每殺一隻怪都重解壓一次血盟狀態） -->
     <script src="afk-lzcache.js"></script>
     <!-- afk-synccompress：存檔即時壓縮（預設關）——開啟後把 _lzSet 換回同步壓縮，根治登出/多開後存檔未壓縮爆滿。緊接 lzcache、在任何會存檔的外掛之前 -->
@@ -25,15 +23,8 @@
     <!-- 離線快速結算（自己 monkey-patch 包核心 saveGame/loadGame/changeMap/killMob/gainItem；搭配 maybeSpawnMobs 補丁） -->
     <script src="afk-offline.js"></script>
     <!-- 手機版面 / 返回鍵 -->
-    <script src="afk-mobile.js"></script>
-    <script src="afk-backnav.js"></script>
-    <script src="afk-battlehud.js"></script>
-    <script src="afk-mapbar.js"></script>
-    <script src="afk-nozoom.js"></script>
     <!-- afk-statusicon：手機狀態圖示縮小一半（純 CSS，只在窄畫面生效） -->
-    <script src="afk-statusicon.js"></script>
     <!-- afk-petui：手機寵物保管面板改兩排（純 CSS，只在窄畫面生效） -->
-    <script src="afk-petui.js"></script>
     <!-- 資訊頁 / 查詢頁 -->
     <script src="afk-slotinfo.js"></script>
     <script src="afk-loadslots.js"></script>
@@ -46,7 +37,6 @@
     <!-- 存檔空間警告：localStorage 用量 >80% 時首頁紅色警告(唯讀;與 afk-storage 同一套估算) -->
     <script src="afk-quotawarn.js"></script>
     <!-- 首頁公告卡（通用框架：檔頭 NOTICE 設成 null 就不顯示，要發公告時填一組設定即可） -->
-    <script src="afk-notice.js"></script>
     <script src="afk-history.js"></script>
     <script src="afk-reissueid.js"></script>
     <script src="afk-diag.js"></script>
@@ -79,8 +69,6 @@
     <script src="afk-eqlist.js"></script>
     <script src="afk-npclist.js"></script>
     <!-- afk-npclabel：村莊 NPC 名牌不要跑出畫面（包核心的名牌排版，補左右夾邊） -->
-    <script src="afk-npclabel.js"></script>
-    <script src="afk-mobname.js"></script>
     <script src="afk-trackinfo.js"></script>
     <!-- afk-trackmaps：追蹤選單補上選不到的圖（黑暗妖精聖地＝地獄奴隸唯一產地、傲慢之塔2~10樓、六張隱藏區域）；三批來歷不同,檔頭有表 -->
     <script src="afk-trackmaps.js"></script>
@@ -100,12 +88,10 @@
     <!-- 防手滑賣掉裝備：①物品視窗剛開的 450ms 不吃點擊（雙擊裝備失手時第二下會打在販賣上）②賣好裝備前先問；排在 afk-cursebatch 之後＝在最外層包 openModal -->
     <script src="afk-sellguard.js"></script>
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
-    <script src="afk-battlebuffs.js"></script>
+    <script src="ui/mobile-compact.js"></script>
     <!-- 手機戰鬥框下方的主動技能列：排在 afk-battlebuffs 之後 → 插入時看得到 #m-battle-buffs，才排得到它上面（那支關掉就直接接戰鬥框） -->
-    <script src="afk-skillbar.js"></script>
     <script src="afk-toast.js"></script>
     <!-- 手機長按 .tip-host 顯示原版資料框（倉庫清單由 afk-warehouse 自理，故排在它之前無妨） -->
-    <script src="afk-touchtip.js"></script>
     <!-- 關閉物品懸停資訊框（預設關;嫌 hover 擋路的人自行開啟;不印 hooks OK 故不在 smoke need 內） -->
     <script src="afk-notip.js"></script>
     <!-- afk-dollcursor：關閉魔法娃娃游標（預設關）——包 applyDollCursor；手機上那顆「點一下留下的光點」也是同一個東西，一起關 -->
@@ -126,9 +112,6 @@
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <script src="afk-pwa.js"></script>
     <script src="afk-sw.js"></script>
-    <script src="afk-syncinfo.js"></script>
-    <script src="afk-analytics.js"></script>
-    <script src="afk-skin.js"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
     <!-- ═══════════ 私人雙模式 RPG 擴充層（零建置載入；Phaser 採按需延遲載入） ═══════════ -->
     <script src="mod/mod-sandbox-rules.js"></script>

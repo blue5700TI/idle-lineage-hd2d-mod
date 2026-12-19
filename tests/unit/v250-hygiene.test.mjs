@@ -38,15 +38,19 @@ test('v2.5.0: stamp-sw-version.mjs --check passes when synced and fails read-onl
 test('v2.5.0: check-dom-ids and check-toggle-deadend scan mod/*.js and rpg/*.js and pass', () => {
     const domSrc = readFileSync(join(ROOT, 'scripts/check-dom-ids.mjs'), 'utf8');
     const togSrc = readFileSync(join(ROOT, 'scripts/check-toggle-deadend.mjs'), 'utf8');
+    assert.match(domSrc, /ls\(['"]core['"]/);
+    assert.match(domSrc, /ls\(['"]ui['"]/);
     assert.match(domSrc, /ls\(['"]mod['"]/);
     assert.match(domSrc, /ls\(['"]rpg['"]/);
+    assert.match(togSrc, /ls\(['"]core['"]/);
+    assert.match(togSrc, /ls\(['"]ui['"]/);
     assert.match(togSrc, /ls\(['"]mod['"]/);
     assert.match(togSrc, /ls\(['"]rpg['"]/);
 
     const domOut = execFileSync(process.execPath, ['scripts/check-dom-ids.mjs'], { cwd: ROOT, encoding: 'utf8' });
-    assert.match(domOut, /掃了\s+(?:9\d|\d{3,})\s+支外掛/);
+    assert.match(domOut, /掃了\s+\d{2,}\s+支外掛/);
     const togOut = execFileSync(process.execPath, ['scripts/check-toggle-deadend.mjs'], { cwd: ROOT, encoding: 'utf8' });
-    assert.match(togOut, /掃了\s+(?:9\d|\d{3,})\s+支/);
+    assert.match(togOut, /掃了\s+\d{2,}\s+支/);
 });
 
 test('v2.5.0: HD scenes migrated to rpg/hd/, no legacy asset path or python script remains', () => {

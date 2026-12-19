@@ -1112,3 +1112,15 @@ body.afk-invlist .classic-inventory-viewport > .list-item:has(.classic-item-flag
 #rpg-hall-close.rpg-l1-close-ear:hover, #rpg-report-close.rpg-l1-close-ear:hover, #rpg-exit-close.rpg-l1-close-ear:hover {
   background: url("../rpg/ui/l1_close_ear_hd.png?v=l1hd2") center / contain no-repeat !important; filter: brightness(1.24);
 }
+
+/* === M3.2 原生怪物名稱常駐模式（原 afk-mobname.js） === */
+body[data-afk-mobname="all"] #battle-view .mob-name { opacity: 1 !important; }
+body[data-afk-mobname="locked"] #battle-view .mob-target.active .mob-name { opacity: 1 !important; }
+body.m-mobile[data-afk-mobname="all"] #battle-view .mob-name span,
+body.m-mobile[data-afk-mobname="locked"] #battle-view .mob-target.active .mob-name span {
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  -webkit-line-clamp: unset !important;
+  display: inline-block;
+}

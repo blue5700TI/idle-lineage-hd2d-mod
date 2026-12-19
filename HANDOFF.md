@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-19 · Gemini）
+## 目前狀態（2026-12-20 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，本機備份標籤 `v4-m2.7`（`752f3bdbd`）、`v4-m2.8`（`be02ab518`）。
-- **v4.0 M3.1（拆除 `mod-theme-lineage.js`＋城鎮／野外資料與舞台原生化＋`styles/{classic-theme,login-shrine}.css` 解耦＋封存 `sync-upstream.mjs`）已完成並本機提交**，版本 `1219-0149`，未推送遠端。下一步為 **M3.2**（14 項原生設定含逃生門摺疊區＋單一手機相容控制器＋淘汰舊三欄／冗餘外掛），待使用者確認後啟動。
-- 單元測試與簽章基準：**26 支檔案、191 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-f69977666ca1`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **v4.0 M3.2（14 項原生「遊戲設定」含逃生門摺疊區＋單一手機相容控制器 `ui/mobile-compact.js`＋淘汰 19 支舊補丁）已完成並本機提交**，版本 `1220-0320`，未推送遠端。下一步為 **M3.3**（將剩餘 ~45 支 `afk-*` 精華按功能域分批原生併入 `core/` 並重整 `sw.js`／`verify-all`），待使用者確認後啟動。
+- 單元測試與簽章基準：**27 支檔案、194 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d21fed630395`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M3.2 14 項原生設定（含逃生門）× 單一手機相容控制器 × 淘汰 19 支舊補丁（1220-0320 · Gemini）**：
+  - **原生設定引擎（`core/game-settings.js`、`ui/l1-window-manager.js`、`styles/windows.css`、`styles/classic-theme.css`）**：落地 `v4-architecture-plan.md §3.3` 定案之 14 項直覺「遊戲設定」（音效音樂、離線 24h、三段畫質連動省電、遊戲內即時切換特效／傷害數字／怪物名稱顯示模式、自動買水、避王找王、賣裝上鎖保護、遠古遺物、傳統衝裝、跨職穿戴、智慧掛機、存檔同步壓縮、提示框／娃娃光點、視窗佈局與存檔工具箱），並嚴守 12/11 逃生門拍板保留預設摺疊之「進階：個別外掛開關（逃生門）」（`v4shell` 獨立置頂，沿用既有 `afk_toggle_*` 鍵位零遺失）；同時原生吸收 `mod/mod-ui-preset.js`（保留 `window.MOD_UI_PRESET` 與 `mod_classic_ui_preset_v1` 相容）與 `afk-mobname.js`（提供 `window.AFK_SETTINGS` 與 `data-afk-mobname` 樣式）。
+  - **單一手機相容控制器（`ui/mobile-compact.js`、`styles/mobile-compact.css`）**：整併 10 支零碎手機補丁（`afk-mobile`、`afk-backnav`、`afk-battlehud`、`afk-mapbar`、`afk-nozoom`、`afk-statusicon`、`afk-petui`、`afk-battlebuffs`、`afk-skillbar`、`afk-touchtip`），頂部統一定義 `window.L1_DEVICE`（`isMobileViewport`／`shouldUseDesktopClient`）與 `ui/l1-window-manager.js` 100% 數學互斥（絕不讀 `body.m-mobile`），並完整保留 10 個子模組獨立逃生門與 `window.__afkm` 相容介面。
+  - **有效功能原生收編與淘汰 19 支舊檔**：將 `afk-npclabel`（村莊名牌防出界）、`afk-syncinfo`（首頁原作者署名與版號）與 `afk-skin`（首頁左欄 `#afk-plugin-panel` 收納重排，移除廢棄雲朵徽章與跑馬燈死碼）原生收編進 `ui/l1-stage-idle.js` 與 `styles/login-shrine.css`；正式刪除 10 支手機補丁與 9 支過時／已收編補丁（`index.html` `<script>` 數由 140 降至 123 支）；城鎮倉庫與廢品記憶強化（`afk-warehouse`、`afk-whbatch`、`afk-junkmgr`）留待 M3.3 原生併入 `core/items-economy.js` 不閹割。
+  - **守門與驗證**：擴充 `scripts/check-dom-ids.mjs` 與 `scripts/check-toggle-deadend.mjs` 納管 `core/`、`ui/`、`audio/`、`data/`，新增 `tests/unit/v400-m32-settings-mobile.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（27 支、194/194、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d21fed630395`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977`（14 項設定與逃生門摺疊／展開、`v4shell` 置頂）、`820×1180`（平板直拿 100% 互斥）、`390×844`（手機收菜與原生樣式作用域）及 `1280×800`（關閉 `v4shell` 退回原版三欄逃生門）實機截圖目視驗收（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **v4.0 M3.1 拆解 `mod-theme-lineage.js` × 場景資料與舞台原生化 × 樣式解耦（1219-0149 · Gemini）**：
   - **場景資料表原生化**：自 `mod/mod-theme-lineage.js` 抽離 23 座城鎮 HD 底圖／152 名 NPC 站位／雙流浪收購站位與量測基準至 `data/db-town-scenes.js`（`L1_TOWN_SCENES`），6 張野外 HD 底圖抽離至 `data/db-field-scenes.js`（`L1_FIELD_SCENES`），皆為 UMD 無條件雙掛且零讀寫 `localStorage`。
@@ -132,8 +138,8 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
 
 - **v4.0 M3（方案 A：不動原版 34 支 `js/*.js`，分 M3.1～M3.3 推進）**：
   - ✅ **M3.1（已完成）**：拆除 `mod-theme-lineage.js`、抽離 `data/db-{town,field}-scenes.js` 與 `ui/l1-stage-idle.js`、建立 `styles/{classic-theme,login-shrine}.css` 並解除 `client-shell.css` 22 處 `l1-theme` 依賴、封存 `scripts/sync-upstream.mjs`。
-  - ⏳ **M3.2（下一步）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用判準）、淘汰 ~18 支舊三欄／已超越外掛。
-  - ⏳ **M3.3**：將 ~45 支 `afk-*` 精華原生併入 5 支 `core/` 模組（保留各逃生門開關 ID）、壓低殘餘 `!important` 並重整 `sw.js`／`verify-all.mjs`。
+  - ✅ **M3.2（已完成）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用 `L1_DEVICE` 互斥判準）、原生收編有效功能並淘汰 19 支舊檔。
+  - ⏳ **M3.3（下一步）**：將剩餘 ~45 支 `afk-*` 精華（含倉庫／廢品記憶）原生併入 5 支 `core/` 模組（保留各逃生門開關 ID）、整理 `mod/` 邊界與壓低殘餘 `!important` 並重整 `sw.js`／`verify-all.mjs`。
 - **v4.0 M4**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖覆蓋絕大多數高頻練功區）。
 - **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 

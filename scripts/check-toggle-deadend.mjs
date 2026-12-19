@@ -35,6 +35,9 @@ const catalogue = new Set([...tog.matchAll(/\{\s*id:\s*'([\w-]+)'/g)].map((m) =>
 
 const files = [
   ...ls('.', /^afk-.*\.js$/).filter((f) => f !== 'afk-toggles.js'),
+  ...ls('core', /\.js$/),
+  ...ls('ui', /\.js$/),
+  ...ls('audio', /\.js$/),
   ...ls('mod', /\.js$/),
   ...ls('rpg', /\.js$/),
 ];

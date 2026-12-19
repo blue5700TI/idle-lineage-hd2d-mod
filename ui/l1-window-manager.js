@@ -183,7 +183,7 @@
         { id: 'auto', label: '掛機自動化', domId: 'tab-automation' },
         { id: 'smartafk', label: '智慧掛機', wbSection: 'smartafk' },
         { id: 'sandbox', label: '魔改沙盒', wbSection: 'sandbox' },
-        { id: 'plugins', label: '系統與外掛', customRender: 'plugins' },
+        { id: 'plugins', label: '遊戲設定', customRender: 'plugins' },
       ],
     },
     {
@@ -598,13 +598,16 @@
 
   /**
    * 純函式：要不要啟用桌機全螢幕客戶端。
-   * 手機判準與 afk-mobile.js 的 detectMobile() 同一條（寬 ≥1024 且非行動 UA → 桌機；否則觸控／行動 UA／寬 ≤820 → 手機），
-   * 兩邊不一致時，平板直拿與手機橫拿會兩套版面同時套上（820×1180 實測：畫面混搭、日誌空白）。
-   * 刻意自己判、不讀 body.m-mobile：afk-mobile 可被玩家關掉，殼不能跟著改變行為（CLAUDE.md 基礎設施原則）。
+   * 與 ui/mobile-compact.js 匯出的 L1_DEVICE.isMobileViewport() 共享同一條判準
+   * （寬 ≥1024 且非行動 UA → 桌機；否則觸控／行動 UA／寬 ≤820 → 手機），
+   * 刻意不讀 body.m-mobile（手機殼可被玩家於逃生門獨立關掉），確保兩套版面 100% 互斥。
    */
   function shouldUseDesktopClient(env) {
     env = env || {};
     if (env.shellOff) return false;   // 玩家在外掛開關關掉「全螢幕客戶端版面」（逃生門）→ 一律走原本版面
+    if (typeof window !== 'undefined' && window.L1_DEVICE && typeof window.L1_DEVICE.shouldUseDesktopClient === 'function') {
+      return window.L1_DEVICE.shouldUseDesktopClient(env);
+    }
     var w = Number(env.width) || 0;
     if (w < DESKTOP_MIN_W) return false;
     var mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(String(env.userAgent || ''));
@@ -1222,6 +1225,14 @@
   }
 
   function renderPluginsBody(slotEl) {
+    if (window.L1_GAME_SETTINGS && typeof window.L1_GAME_SETTINGS.renderSettingsPanel === 'function') {
+      window.L1_GAME_SETTINGS.renderSettingsPanel(slotEl, {
+        triggerToolAction: triggerToolAction,
+        clickFirstAvailable: clickFirstAvailable,
+        resetLayout: resetLayout,
+      });
+      return;
+    }
     var modToggles = [];
     if (window.AFK_TOGGLES && typeof window.AFK_TOGGLES.list === 'function') {
       modToggles = window.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); });

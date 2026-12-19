@@ -1,0 +1,62 @@
+/**
+ * styles/mobile-compact.css — v4.0 M3.2 單一手機相容層原生樣式表
+ *
+ * 承接窄畫面與行動裝置專屬排版優化，透過 html.l1-mc-* 作用域保留各子項目逃生門，
+ * 且不依賴 body.m-mobile（關閉手機版面時窄畫面仍維持清晰不擠版）。
+ */
+
+/* 1. 手機狀態圖示縮小（原 afk-statusicon.js，逃生門：html.l1-mc-statusicon） */
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  html.l1-mc-statusicon #status-icon-bar {
+    gap: 2px;
+  }
+  html.l1-mc-statusicon #status-icon-bar .status-icon {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border-radius: 3px;
+  }
+  html.l1-mc-statusicon #status-icon-bar .status-icon--ally::after {
+    width: 4px;
+    height: 4px;
+    top: 0;
+    right: 0;
+  }
+
+  /* 2. 手機寵物保管兩排版面（原 afk-petui.js，逃生門：html.l1-mc-petui） */
+  html.l1-mc-petui [data-petui] > div:first-child {
+    max-height: 6em !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  html.l1-mc-petui [data-petui] > div:nth-child(2) {
+    gap: 2px 10px !important;
+    padding: 6px 8px !important;
+  }
+  html.l1-mc-petui [data-pet-storage-list] > div {
+    flex-wrap: wrap !important;
+  }
+  html.l1-mc-petui [data-pet-storage-list] > div > span:last-child {
+    flex: 0 0 100% !important;
+    max-width: none !important;
+    justify-content: flex-start !important;
+    margin-top: 4px;
+  }
+  html.l1-mc-petui [data-pet-storage-list] > div > span.flex-1 span.text-xs {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+  }
+
+  /* 3. 窄版「遊戲設定」14 項列自動換行，防按鈕溢出 */
+  .l1-gs-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .l1-gs-ctrl {
+    justify-content: flex-end;
+  }
+  .l1-gs-inline-ctrl.is-wrap {
+    max-width: none;
+    justify-content: flex-start;
+  }
+}
