@@ -7,10 +7,21 @@
 ## 目前狀態（2026-12-20 · Gemini）
 
 - 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，本機備份標籤 `v4-m2.7`（`752f3bdbd`）、`v4-m2.8`（`be02ab518`）。
-- **v4.0 M3.2（14 項原生「遊戲設定」含逃生門摺疊區＋單一手機相容控制器 `ui/mobile-compact.js`＋淘汰 19 支舊補丁）已完成並本機提交**，版本 `1220-0320`，未推送遠端。下一步為 **M3.3**（將剩餘 ~45 支 `afk-*` 精華按功能域分批原生併入 `core/` 並重整 `sw.js`／`verify-all`），待使用者確認後啟動。
-- 單元測試與簽章基準：**27 支檔案、194 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d21fed630395`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- **v4.0 M3 全階段（M3.1＋M3.2＋M3.3：底層大掃除與檔案瘦身）已完成並本機提交**，版本 `1220-0330`，未推送遠端。原根目錄 76 支 `afk-*.js` 已全面瘦身收斂（僅留 1 支不可停用逃生門地基 `afk-toggles.js`），164.8 KB `mod-theme-lineage.js` 已徹底退役，[index.html](index.html) 載入腳本由 140 支大減至 **72 支**（方案 A：不動原版 34 支 `js/*.js`）。待使用者檢視並決定是否標記 `v4-m3` 標籤／push 後，下一步進入 **v4.0 M4（野外練功區分區 HD-2D 大底圖大擴圖）**。
+- 單元測試與簽章基準：**28 支檔案、196 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M3.3 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組 × M3 大掃除收官（1220-0330 · Gemini）**：
+  - **6 支原生核心模組（均採 UMD 雙寫＋`try/catch`＋完整保留各自 `AFK_TOGGLES` 逃生門）**：
+    - `core/save-engine.js`（`L1_SAVE_ENGINE`，9 支：`lzcache`、`synccompress`、`clanroster`、`allyslim`、`storage`、`fullsave`、`quotawarn`、`reissueid`、`diag`）；
+    - `core/offline-engine.js`（`L1_OFFLINE_ENGINE`，5 支：`ui`、`extradata`、`offline`、`history`、`powersave`）；
+    - `core/world-systems.js`（`L1_WORLD_SYSTEMS`，18 支：`statpts`、`statlist`、`mercguard`、`squadsync`、`ancdrop`、`relicaffix`、`relicbatch`、`bossavoid`、`bossring`、`invlist`、`eqlist`、`npclist`、`trackinfo`、`trackmaps`、`relicguard`、`wpnfix`、`relicvariant`、`retrial`）；
+    - `core/items-economy.js`（`L1_ITEMS_ECONOMY`，13 支：`autobuy`、`junkmgr`、`bmprice`、`enhtarget`［順手修正註解 1 處禁用詞］、`attrbatch`、`cursebatch`、`sellguard`、`anyclass`、`locksafe`、`buyercompat`、`traditional`、`warehouse`、`whbatch`）；
+    - `core/codex-service.js`（`L1_CODEX_SERVICE`，11 支：`slotinfo`、`loadslots`［保留 `BAR_DATA_URI`］、`dex`、`training`、`itemsearch`、`toast`、`notip`、`dollcursor`、`dograce`、`pwa`［保留 `MOD_RPG.getKeepUrls`］、`sw`）；
+    - `core/wiki-codex.js`（`L1_WIKI_CODEX`，獨立原生小百科，原 450 KB `afk-wiki.js`）。
+  - **根目錄大瘦身與守門更新**：刪除 57 支已整併之 `afk-*.js`（根目錄 76 支 `afk-*.js` 僅留逃生門地基 `afk-toggles.js`），`index.html` `<script>` 總數由 140 支降至 **72 支**；更新 `scripts/verify-all.mjs` 第 4/7 關與第 7/7 關錨點指向 `core/codex-service.js`，新增 `tests/unit/v400-m33-core-consolidation.test.mjs`。
+  - **驗證**：雙簽章與 `verify-all.mjs` 7/7 關全過（28 支、196/196、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977` 全路徑實測（6 支 `core/` 全掛載、掉落圖鑑彈窗開關、共用倉庫 656 件＋可穿篩選／紅底／批次擴充、條列背包 691 件＋搜尋＋廢品標記、說話之島港口野外實戰＋立即存檔＋重載後角色與 656 件倉庫 100% 無損保留）並目視通過倉庫與背包截圖（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
 
 - **v4.0 M3.2 14 項原生設定（含逃生門）× 單一手機相容控制器 × 淘汰 19 支舊補丁（1220-0320 · Gemini）**：
   - **原生設定引擎（`core/game-settings.js`、`ui/l1-window-manager.js`、`styles/windows.css`、`styles/classic-theme.css`）**：落地 `v4-architecture-plan.md §3.3` 定案之 14 項直覺「遊戲設定」（音效音樂、離線 24h、三段畫質連動省電、遊戲內即時切換特效／傷害數字／怪物名稱顯示模式、自動買水、避王找王、賣裝上鎖保護、遠古遺物、傳統衝裝、跨職穿戴、智慧掛機、存檔同步壓縮、提示框／娃娃光點、視窗佈局與存檔工具箱），並嚴守 12/11 逃生門拍板保留預設摺疊之「進階：個別外掛開關（逃生門）」（`v4shell` 獨立置頂，沿用既有 `afk_toggle_*` 鍵位零遺失）；同時原生吸收 `mod/mod-ui-preset.js`（保留 `window.MOD_UI_PRESET` 與 `mod_classic_ui_preset_v1` 相容）與 `afk-mobname.js`（提供 `window.AFK_SETTINGS` 與 `data-afk-mobname` 樣式）。
@@ -139,8 +150,8 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
 - **v4.0 M3（方案 A：不動原版 34 支 `js/*.js`，分 M3.1～M3.3 推進）**：
   - ✅ **M3.1（已完成）**：拆除 `mod-theme-lineage.js`、抽離 `data/db-{town,field}-scenes.js` 與 `ui/l1-stage-idle.js`、建立 `styles/{classic-theme,login-shrine}.css` 並解除 `client-shell.css` 22 處 `l1-theme` 依賴、封存 `scripts/sync-upstream.mjs`。
   - ✅ **M3.2（已完成）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用 `L1_DEVICE` 互斥判準）、原生收編有效功能並淘汰 19 支舊檔。
-  - ⏳ **M3.3（下一步）**：將剩餘 ~45 支 `afk-*` 精華（含倉庫／廢品記憶）原生併入 5 支 `core/` 模組（保留各逃生門開關 ID）、整理 `mod/` 邊界與壓低殘餘 `!important` 並重整 `sw.js`／`verify-all.mjs`。
-- **v4.0 M4**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖覆蓋絕大多數高頻練功區）。
+  - ✅ **M3.3（已完成）**：將剩餘 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組（保留各逃生門開關 ID 與地基 `afk-toggles.js`），根目錄 76 支 `afk-*.js` 收斂至 1 支、`index.html` 腳本降至 72 支，同步更新 `verify-all.mjs` 錨點與 28 支測試全過。
+- **v4.0 M4（下一步）**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖寫入 `data/db-field-scenes.js` 覆蓋絕大多數高頻練功區）。
 - **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 
 ## 注意

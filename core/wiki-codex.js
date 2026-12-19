@@ -1,3 +1,30 @@
+/**
+ * core/wiki-codex.js — v4.0 原生遊戲小百科系統（原 afk-wiki.js）
+ *
+ * v4.0 M3.3 原生核心整併模組（UMD，瀏覽器端無條件雙寫 window.L1_WIKI_CODEX）。
+ * 整併清單（依嚴格執行順序，並完整保留各自 AFK_TOGGLES 獨立逃生門）：
+ *   afk-wiki.js
+ */
+(function (root, factory) {
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root && typeof window !== 'undefined') {
+            root.L1_WIKI_CODEX = api;
+        }
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_WIKI_CODEX] init error:', e);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+    'use strict';
+
+    var MODULES = ["wiki"];
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    // ── [M3.3 整併區段：afk-wiki.js] ─────────────────────────────────────
+    try {
 /* ============================================================================
  * afk-wiki.js — 小百科(玩家用)
  *
@@ -4950,3 +4977,13 @@
     document.head.appendChild(s);
   }
 })();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_WIKI_CODEX:afk-wiki.js]', e);
+    }
+    }
+
+    return {
+        MODULES: MODULES,
+        count: MODULES.length
+    };
+});

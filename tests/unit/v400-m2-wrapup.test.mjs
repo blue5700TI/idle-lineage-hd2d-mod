@@ -123,7 +123,7 @@ test('v4.0 M2 收尾: 立即存檔先確認角色已載入；村莊條列式不�
     assert.ok(/\.cls\s*&&/.test(m[0]), f + ' 的 saveNow 必須先確認 player.cls 才存檔');
   }
 
-  const npc = readFileSync(join(ROOT, 'afk-npclist.js'), 'utf8');
+  const npc = readFileSync(join(ROOT, 'core/world-systems.js'), 'utf8');
   assert.ok(npc.includes("'html:not(.l1-v4-client) body.afk-npclist #town-npc-map{display:none!important;}'"), '只在非桌機客戶端藏地圖');
   assert.ok(npc.includes("'html.l1-v4-client #afk-npclist{display:none;}'"), '桌機客戶端藏列表');
   assert.ok(/function isDesktopClient\(\)\s*\{\s*return document\.documentElement\.classList\.contains\('l1-v4-client'\);/.test(npc), '以 html.l1-v4-client 判桌機客戶端');

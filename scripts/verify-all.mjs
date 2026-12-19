@@ -55,8 +55,7 @@ try {
     ...listFiles('audio', /\.js$/),
     ...listFiles('mod', /\.js$/),
     ...listFiles('rpg', /\.js$/),
-    'afk-loadslots.js',
-    'afk-pwa.js',
+    'afk-toggles.js',
     'sw.js',
     ...listFiles('scripts', /\.mjs$/),
   ].filter((rel) => existsSync(join(ROOT, rel)));
@@ -102,8 +101,8 @@ try {
   // 7. 共名檔私有錨點與資產邊界檢查
   console.log('\n▶ 7/7 共名檔私有錨點與資產邊界檢查');
   const anchors = [
-    { file: 'afk-loadslots.js', test: (s) => s.includes('BAR_DATA_URI'), desc: 'BAR_DATA_URI 四圓章雕花條' },
-    { file: 'afk-pwa.js', test: (s) => s.includes('MOD_RPG.getKeepUrls'), desc: 'MOD_RPG.getKeepUrls 保留清單' },
+    { file: 'core/codex-service.js', test: (s) => s.includes('BAR_DATA_URI'), desc: 'BAR_DATA_URI 四圓章雕花條' },
+    { file: 'core/codex-service.js', test: (s) => s.includes('MOD_RPG.getKeepUrls'), desc: 'MOD_RPG.getKeepUrls 保留清單' },
     { file: 'sw.js', test: (s) => s.includes('\\/rpg\\/arenas\\/'), desc: '/rpg/arenas/ 實景大底圖快取規則' },
     { file: 'sw.js', test: (s) => s.includes('rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle'), desc: 'rpg-*-bundle 預烘焙圖集快取規則' },
     { file: 'sw.js', test: (s) => s.includes('\\/rpg\\/hd\\/'), desc: '/rpg/hd/ 高清場景貼圖快取規則' },

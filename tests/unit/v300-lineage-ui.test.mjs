@@ -94,14 +94,13 @@ test('v3.0-Phase1: index.html and afk-plugin-block.html load native scene databa
         const html = readFileSync(join(ROOT, rel), 'utf8');
         const idxTog = html.indexOf('afk-toggles.js');
         const idxPreset = html.indexOf('core/game-settings.js');
-        const idxStat = html.indexOf('afk-statlist.js');
-        const idxEq = html.indexOf('afk-eqlist.js');
+        const idxWorld = html.indexOf('core/world-systems.js');
         const idxTownDb = html.indexOf('data/db-town-scenes.js');
         const idxFieldDb = html.indexOf('data/db-field-scenes.js');
         const idxStage = html.indexOf('ui/l1-stage-idle.js');
 
-        assert.ok(idxTog >= 0 && idxPreset > idxTog, `${rel}: mod-ui-preset must load after afk-toggles`);
-        assert.ok(idxStat > idxPreset && idxEq > idxPreset, `${rel}: mod-ui-preset must load before statlist and eqlist`);
+        assert.ok(idxTog >= 0 && idxPreset > idxTog, `${rel}: game-settings must load after afk-toggles`);
+        assert.ok(idxWorld > idxPreset, `${rel}: game-settings must load before world-systems (statlist/eqlist)`);
         assert.ok(idxTownDb > idxPreset && idxFieldDb > idxTownDb && idxStage > idxFieldDb, `${rel}: must load db-town-scenes -> db-field-scenes -> l1-stage-idle`);
         assert.equal(html.includes('mod/mod-theme-lineage.js'), false, `${rel}: must not reference retired mod-theme-lineage.js`);
     }

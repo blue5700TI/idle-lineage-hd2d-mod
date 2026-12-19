@@ -108,12 +108,12 @@ test('v4.0 M3.2: 19 支退役舊補丁已清除且原生設定與單一手機層
     assert.ok(indexHtml.includes('core/game-settings.js'), 'index.html 須載入 core/game-settings.js');
     assert.ok(indexHtml.includes('ui/mobile-compact.js'), 'index.html 須載入 ui/mobile-compact.js');
     assert.ok(
-        indexHtml.indexOf('core/game-settings.js') < indexHtml.indexOf('afk-statlist.js'),
-        'core/game-settings.js 須早於 afk-statlist.js 載入以套用首次原廠預設'
+        indexHtml.indexOf('core/game-settings.js') < indexHtml.indexOf('core/world-systems.js'),
+        'core/game-settings.js 須早於 core/world-systems.js (statlist/eqlist) 載入以套用首次原廠預設'
     );
     assert.ok(
-        indexHtml.indexOf('ui/mobile-compact.js') > indexHtml.indexOf('afk-trackinfo.js'),
-        'ui/mobile-compact.js 須晚於 afk-trackinfo.js 載入以完整鏡射手機戰鬥狀態列'
+        indexHtml.indexOf('ui/mobile-compact.js') > indexHtml.indexOf('core/world-systems.js'),
+        'ui/mobile-compact.js 須晚於 core/world-systems.js (trackinfo) 載入以完整鏡射手機戰鬥狀態列'
     );
     assert.equal(MC.SUBMODULES.length, 10, 'ui/mobile-compact.js 應整併全部 10 個手機子模組');
 });

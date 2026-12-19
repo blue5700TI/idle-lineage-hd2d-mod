@@ -1,3 +1,480 @@
+/**
+ * core/offline-engine.js — v4.0 原生離線結算、共用圖層、擴充資料與省電引擎
+ *
+ * v4.0 M3.3 原生核心整併模組（UMD，瀏覽器端無條件雙寫 window.L1_OFFLINE_ENGINE）。
+ * 整併清單（依嚴格執行順序，並完整保留各自 AFK_TOGGLES 獨立逃生門）：
+ *   afk-ui.js, afk-extradata.js, afk-offline.js, afk-history.js, afk-powersave.js
+ */
+(function (root, factory) {
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root && typeof window !== 'undefined') {
+            root.L1_OFFLINE_ENGINE = api;
+        }
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE] init error:', e);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+    'use strict';
+
+    var MODULES = ["ui","extradata","offline","history","powersave"];
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    // ── [M3.3 整併區段：afk-ui.js] ─────────────────────────────────────
+    try {
+/*
+ * afk-ui.js — 統一自製彈窗:全域接管 window.alert
+ *
+ * 為什麼:原生 alert 在 iOS Safari 會被「抑制連續彈窗」,且外觀與遊戲不統一。
+ *   alert 是「純通知、無回傳值」,可安全地全域換成自製非阻塞彈窗,原作者所有 alert 自動套用。
+ *   ※ confirm/prompt 會「同步回傳」使用者的選擇,自製彈窗本質非同步、無法 drop-in 取代,
+ *     不在本檔處理(要換得逐個攔按鈕重寫流程,如登出/倉庫的做法)。
+ *
+ * 行為:接管後 alert(msg) → 置中深色卡片 + 「確定」鈕(沿用登出視窗樣式)。
+ *   多則 alert 自動排隊依序顯示。關閉:點確定 / 點背景 / Enter / Esc。
+ *   保留原生 alert 作為極早期(DOM 未就緒)的兜底。
+ *
+ * 優雅降級:document.body 不存在時退回原生 alert,不影響遊戲。
+ * 純接管 window.alert + 自注 DOM/CSS,無「必須命中的原作者 DOM 掛點」,故不列入 smoke-hooks。
+ */
+
+// ── 全站唯一的瀏覽歷史層管理器(window.AFK_NAV;AFK_UI.openLayer/closeLayer 是它的別名) ──────
+//
+// 為什麼要「唯一」:popstate 是 window 級事件——任何一次 history.back() 都會通知**所有**監聽器。
+//   過去彈窗(afk-ui)、返回鍵(afk-backnav)、掉落查詢、小百科各自管一套「計數器 + 抑制旗標」,
+//   而抑制旗標只擋得住「自己發的 back」,擋不住別人發的 → 在掉落查詢裡跳個提示視窗再關掉,
+//   掉落查詢就會把別人的 back 當成自己的、把計數器減掉卻沒退掉自己那格歷史 → 留下一格沒人認領的
+//   死歷史。每跑一輪多留一格,玩家最後得按好幾下返回鍵才離得開 PWA(而且按下去畫面毫無反應)。
+//
+// 作法:改用「序號對齊」取代計數器+旗標。每壓一層就給一個遞增序號寫進 history.state.afkNav,
+//   popstate 時**只看目前歷史停在第幾號**,把序號比它大的層全部關掉。誰發的 back 都算得對、
+//   重複觸發也冪等,因此不需要任何抑制旗標。
+//
+// 用法:h = AFK_NAV.push(closeFn) 開層;主動關(✕/點背景/按鈕)呼叫 AFK_NAV.pop(h)。
+//   跨頁交接(掉落查詢↔小百科 互相切換,共用同一格歷史):來源 AFK_NAV.handoff(h),目的地 AFK_NAV.claim()。
+(function () {
+  var N = (window.AFK_NAV = window.AFK_NAV || {});
+  if (N._init) return;
+  N._init = true;
+
+  var stack = [];        // LIFO:每層 { seq, close };與「基準點以上的歷史格」一一對應
+  var seq = 0;           // 全站共用的遞增序號(寫進 history.state.afkNav)
+  var parked = null;     // handoff 暫存的層(等對方 claim)
+  var pendingBack = 0, flushing = false;
+
+  function curSeq() { try { return (history.state && history.state.afkNav) || 0; } catch (e) { return 0; } }
+
+  // 把「還沒發出的 back」集中到下一個 task 一次發:同一輪事件裡連關兩層時,
+  //   history.back() 是非同步的,逐次比對歷史位置會誤判(第二次看到的還是舊位置)。
+  function scheduleBack(n) {
+    pendingBack += n;
+    if (flushing) return;
+    flushing = true;
+    setTimeout(function () {
+      var k = pendingBack; pendingBack = 0; flushing = false;
+      if (k > 0) { try { history.go(-k); } catch (e) {} }
+    }, 0);
+  }
+
+  N.push = function (closeFn) {
+    var h = { seq: ++seq, close: (typeof closeFn === 'function') ? closeFn : function () {} };
+    stack.push(h);
+    // 有還沒發出的 back → 一退一進互相抵銷,就地換掉那格的擁有者即可(跨頁切換走這條,不會多留歷史)
+    if (pendingBack > 0) { pendingBack--; try { history.replaceState({ afkNav: h.seq }, ''); } catch (e) {} }
+    else { try { history.pushState({ afkNav: h.seq }, ''); } catch (e) {} }
+    return h;
+  };
+
+  N.pop = function (h) {
+    var i = h ? stack.indexOf(h) : -1;
+    if (i < 0) return;
+    var doomed = stack.splice(i);        // 自己與壓在自己上面的層一起收(歷史格是連續的)
+    for (var k = doomed.length - 1; k >= 0; k--) { try { doomed[k].close(); } catch (e) {} }
+    scheduleBack(doomed.length);
+  };
+
+  N.top = function () { return stack.length ? stack[stack.length - 1] : null; };
+  N.depth = function () { return stack.length; };
+  // 跨頁交接:來源不關歷史、把層寄放著,目的地 claim 後改指向自己的關閉函式(整段切換只佔一格歷史)
+  N.handoff = function (h) { if (h && stack.indexOf(h) >= 0) parked = h; };
+  N.claim = function (closeFn) {
+    var h = parked; parked = null;
+    if (!h || stack.indexOf(h) < 0) return null;
+    if (typeof closeFn === 'function') h.close = closeFn;
+    return h;
+  };
+
+  window.addEventListener('popstate', function () {
+    var cur = curSeq();
+    // ⚠ 先把要關的層全部從 stack 摘下來再逐一 close():close() 裡可能又 push 新層
+    //   (如返回鍵從創角退回角色選擇後要重新押一格),邊走邊關會把剛押的那格立刻again關掉。
+    var doomed = [];
+    while (stack.length && stack[stack.length - 1].seq > cur) doomed.push(stack.pop());
+    for (var i = 0; i < doomed.length; i++) { try { doomed[i].close(); } catch (e) {} }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !stack.length) return;
+    e.preventDefault();
+    N.pop(N.top());
+  });
+
+  // 相容既有呼叫端(afk-storage / afk-diag / afk-history / afk-mobname / afk-reissueid / afk-battlehud / afk-pwa)
+  var U = (window.AFK_UI = window.AFK_UI || {});
+  U.openLayer = function (closeFn) { return N.push(closeFn); };
+  U.closeLayer = function (layer) { return N.pop(layer); };
+})();
+
+(function () {
+  var nativeAlert = (typeof window.alert === 'function') ? window.alert.bind(window) : null;
+  var queue = [];
+  var modal = null, msgEl = null, okBtn = null, showing = false, layer = null;
+
+  function injectCss() {
+    if (document.getElementById('afk-ui-css')) return;
+    var s = document.createElement('style');
+    s.id = 'afk-ui-css';
+    s.textContent = [
+      '#afk-alert-modal{display:none;position:fixed;inset:0;top:var(--orig-bar-h,0px);z-index:10000;background:rgba(2,6,23,0.7);align-items:center;justify-content:center;padding:24px;}',
+      '#afk-alert-modal.open{display:flex;}',
+      '#afk-alert-card{width:min(360px,92vw);background:#0f172a;border:1px solid #334155;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);}',
+      '#afk-alert-msg{color:#e2e8f0;font-size:15px;line-height:1.7;text-align:center;margin-bottom:18px;word-break:break-word;}',
+      '#afk-alert-ok{display:block;width:100%;padding:11px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit;border:1px solid #d97706;background:#b45309;color:#fff;}',
+      '#afk-alert-ok:active{background:#92400e;}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function build() {
+    injectCss();
+    modal = document.createElement('div');
+    modal.id = 'afk-alert-modal';
+    modal.innerHTML =
+      '<div id="afk-alert-card">' +
+        '<div id="afk-alert-msg"></div>' +
+        '<button id="afk-alert-ok" type="button">確定</button>' +
+      '</div>';
+    document.body.appendChild(modal);
+    msgEl = modal.querySelector('#afk-alert-msg');
+    okBtn = modal.querySelector('#afk-alert-ok');
+    okBtn.addEventListener('click', requestClose);
+    modal.addEventListener('click', function (e) { if (e.target === modal) requestClose(); });   // 點背景關閉
+    document.addEventListener('keydown', function (e) {                                          // Enter 關閉(Esc / 返回鍵交給 AFK_UI 共用管理器)
+      if (showing && e.key === 'Enter') { e.preventDefault(); requestClose(); }
+    });
+  }
+  // 主動關(確定鈕 / 點背景 / Enter):走 AFK_UI 退一格歷史並觸發 dismiss;沒有 AFK_UI 時直接 dismiss
+  function requestClose() {
+    if (!showing) return;
+    if (layer && window.AFK_UI) AFK_UI.closeLayer(layer); else dismiss();
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function showNext() {
+    if (showing || !queue.length) return;
+    if (!modal) build();
+    showing = true;
+    var msg = queue.shift();
+    msgEl.innerHTML = esc(msg).replace(/\n/g, '<br>');   // 原生 alert 的 \n 換行 → <br>;內容先逸出避免 HTML 注入
+    modal.classList.add('open');
+    layer = window.AFK_UI ? AFK_UI.openLayer(dismiss) : null;   // 壓一層 → 手機返回鍵 / ESC 可關
+    try { okBtn.focus(); } catch (e) {}
+  }
+
+  // 實際收起(由 AFK_UI 在返回鍵 / closeLayer 時呼叫;不自行動歷史)
+  function dismiss() {
+    if (!showing) return;
+    showing = false;
+    layer = null;
+    modal.classList.remove('open');
+    if (queue.length) setTimeout(showNext, 0);   // 還有排隊的下一則接著顯示
+  }
+
+  window.alert = function (msg) {
+    if (!document.body) { if (nativeAlert) nativeAlert(msg); return; }   // 極早期(body 未就緒)退回原生
+    queue.push(msg == null ? '' : msg);
+    showNext();
+  };
+
+  console.log('[AFK-ui] hooks OK(window.alert 已接管為自製彈窗)');
+})();
+
+// ── 共用「確認彈窗」AFK_UI.confirm(opts) ─────────────────────────────
+//   opts:{ title, message, okText='確定', cancelText='取消', danger=false, requireText, onOk, onCancel, onDismiss }
+//   requireText='某句話' → 視窗多一個輸入框,打對那句話之前「確定」按不下去(擋手滑點過去)。
+//     不傳＝完全維持原本行為(沒有輸入框、確定一開始就能按)。
+//   非阻塞(confirm 無法同步回傳,故用 callback):確定→onOk();取消鈕→onCancel()。
+//   點背景/ESC/返回鍵=「沒做決定」→ onDismiss();沒給 onDismiss 才退回 onCancel()(與舊行為相容)。
+//   ⚠ 兩個鈕代表「二選一」(如靈魂之球選哪把魔杖)時務必給 onDismiss,否則誤觸背景會幫玩家做掉決定。
+//   深色雙鈕卡片,沿用 alert 卡片樣式;透過 AFK_UI.openLayer 壓一層→手機返回鍵/ESC 可關。
+//   優雅降級:document.body 未就緒退回原生 confirm。
+(function () {
+  var U = (window.AFK_UI = window.AFK_UI || {});
+  var modal = null, titleEl, msgEl, reqEl, reqLabel, inputEl, okBtn, cancelBtn, layer = null, showing = false, cb = {}, pendingOk = false, decided = false;
+  var reqText = '';   // 非空＝要先打對這句話才解鎖「確定」
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function syncOk() { okBtn.disabled = !!reqText && inputEl.value.trim() !== reqText; }
+
+  function injectCss() {
+    if (document.getElementById('afk-confirm-css')) return;
+    var s = document.createElement('style');
+    s.id = 'afk-confirm-css';
+    s.textContent = [
+      '#afk-confirm-modal{display:none;position:fixed;inset:0;top:var(--orig-bar-h,0px);z-index:10001;background:rgba(2,6,23,0.7);align-items:center;justify-content:center;padding:24px;}',
+      '#afk-confirm-modal.open{display:flex;}',
+      // 直向 flex＋標題/輸入框/按鈕固定、只有訊息區捲動:訊息長一點(或畫面矮一點)時,
+      //   底部按鈕永遠留在畫面上。`max-height:100%` 是相對 modal 的內容區,而 modal 已經
+      //   讓開橫幅(top:--orig-bar-h)並留了 24px padding → 不必自己重算橫幅高度。
+      //   (320x568 這種小螢幕實測會超出畫面、按不到「確定」;同 afk-toggles 面板的作法。)
+      '#afk-confirm-card{width:min(380px,92vw);max-height:100%;display:flex;flex-direction:column;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);}',
+      '#afk-confirm-title{flex:none;color:#f8fafc;font-size:16px;font-weight:bold;text-align:center;margin-bottom:10px;}',
+      '#afk-confirm-msg{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;color:#cbd5e1;font-size:14px;line-height:1.7;text-align:center;margin-bottom:18px;word-break:break-word;}',
+      '#afk-confirm-req{flex:none;margin:0 0 16px;color:#cbd5e1;font-size:13px;text-align:left;line-height:1.6;}',
+      '#afk-confirm-req b{color:#fbbf24;}',
+      // ⚠ font-size 一定要 ≥16px:iOS Safari 對小於 16px 的輸入框會在 focus 時自動放大整頁,之後縮不回去。
+      '#afk-confirm-input{width:100%;margin-top:7px;box-sizing:border-box;background:#0b1222;border:1px solid #334155;color:#e2e8f0;border-radius:8px;padding:9px 11px;font-size:16px;font-family:inherit;}',
+      '#afk-confirm-btns{flex:none;display:flex;gap:10px;}',
+      '.afk-confirm-btn{flex:1;padding:11px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit;border:1px solid;}',
+      '.afk-confirm-btn:disabled{opacity:.4;cursor:not-allowed;}',
+      '#afk-confirm-cancel{border-color:#475569;background:#334155;color:#e2e8f0;}',
+      '#afk-confirm-cancel:active{background:#1e293b;}',
+      '#afk-confirm-ok{border-color:#d97706;background:#b45309;color:#fff;}',
+      '#afk-confirm-ok:active{background:#92400e;}',
+      '#afk-confirm-ok.danger{border-color:#dc2626;background:#b91c1c;}',
+      '#afk-confirm-ok.danger:active{background:#991b1b;}'
+    ].join('');
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function build() {
+    injectCss();
+    modal = document.createElement('div');
+    modal.id = 'afk-confirm-modal';
+    modal.innerHTML =
+      '<div id="afk-confirm-card">' +
+        '<div id="afk-confirm-title"></div>' +
+        '<div id="afk-confirm-msg"></div>' +
+        '<div id="afk-confirm-req"><span id="afk-confirm-reqlabel"></span>' +
+          '<input id="afk-confirm-input" type="text" autocomplete="off" spellcheck="false"></div>' +
+        '<div id="afk-confirm-btns">' +
+          '<button id="afk-confirm-cancel" class="afk-confirm-btn" type="button"></button>' +
+          '<button id="afk-confirm-ok" class="afk-confirm-btn" type="button"></button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    titleEl = modal.querySelector('#afk-confirm-title');
+    msgEl = modal.querySelector('#afk-confirm-msg');
+    reqEl = modal.querySelector('#afk-confirm-req');
+    reqLabel = modal.querySelector('#afk-confirm-reqlabel');
+    inputEl = modal.querySelector('#afk-confirm-input');
+    okBtn = modal.querySelector('#afk-confirm-ok');
+    cancelBtn = modal.querySelector('#afk-confirm-cancel');
+    okBtn.addEventListener('click', function () { closeWith(true); });
+    cancelBtn.addEventListener('click', function () { closeWith(false); });
+    inputEl.addEventListener('input', syncOk);
+    inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !okBtn.disabled) closeWith(true); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) dismiss(); });   // 點背景=沒做決定
+  }
+  // 按鈕:記下選擇(decided)→走 AFK_UI 退一格歷史並觸發 doClose
+  function closeWith(ok) {
+    if (!showing) return;
+    pendingOk = ok; decided = true;
+    if (layer && U.closeLayer) U.closeLayer(layer); else doClose();
+  }
+  // 點背景:不記選擇 → doClose 走 onDismiss
+  function dismiss() {
+    if (!showing) return;
+    if (layer && U.closeLayer) U.closeLayer(layer); else doClose();
+  }
+  // 實際收起(由 AFK_UI 於返回鍵/ESC/closeLayer 呼叫;返回鍵/ESC 未經 closeWith→decided=false)
+  function doClose() {
+    if (!showing) return;
+    showing = false;
+    modal.classList.remove('open');
+    var fn = decided ? (pendingOk ? cb.onOk : cb.onCancel) : (cb.onDismiss || cb.onCancel);
+    layer = null; cb = {}; pendingOk = false; decided = false;
+    if (typeof fn === 'function') { try { fn(); } catch (e) {} }
+  }
+  U.confirm = function (opts) {
+    opts = opts || {};
+    if (!document.body) {   // 極早期(body 未就緒)退回原生視窗
+      var head = (opts.title ? opts.title + '\n' : '') + (opts.message || '');
+      // requireText 是一道閘,退化路徑也要保留(用 prompt),否則這條路等於不必打字就能確定
+      var pass = opts.requireText
+        ? String(window.prompt(head + '\n\n請輸入「' + opts.requireText + '」以繼續') || '').trim() === opts.requireText
+        : window.confirm(head);
+      if (pass) { if (opts.onOk) opts.onOk(); } else { if (opts.onCancel) opts.onCancel(); }
+      return;
+    }
+    if (!modal) build();
+    if (showing) return;   // 一次只顯示一個
+    showing = true; pendingOk = false; decided = false;
+    cb = { onOk: opts.onOk, onCancel: opts.onCancel, onDismiss: opts.onDismiss };
+    titleEl.innerHTML = esc(opts.title || '確認');
+    titleEl.style.display = (opts.title === '') ? 'none' : '';
+    msgEl.innerHTML = esc(opts.message || '').replace(/\n/g, '<br>');
+    msgEl.style.textAlign = opts.align === 'left' ? 'left' : '';   // 預設維持置中;條列式訊息傳 align:'left'(置中的條列折行後會歪掉)
+    // 每次開啟都重設:視窗是建一次重複用的,不清會把上一次打過的字留著＝下次一開就已解鎖
+    reqText = opts.requireText || '';
+    reqEl.style.display = reqText ? '' : 'none';
+    inputEl.value = '';
+    if (reqText) { reqLabel.innerHTML = '請輸入 <b>' + esc(reqText) + '</b> 才能繼續：'; inputEl.placeholder = reqText; }
+    syncOk();
+    okBtn.textContent = opts.okText || '確定';
+    cancelBtn.textContent = opts.cancelText || '取消';
+    okBtn.classList.toggle('danger', !!opts.danger);
+    modal.classList.add('open');
+    layer = U.openLayer ? U.openLayer(doClose) : null;   // ESC/返回鍵/背景=取消
+    try { okBtn.focus(); } catch (e) {}
+  };
+})();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE:afk-ui.js]', e);
+    }
+
+    // ── [M3.3 整併區段：afk-extradata.js] ─────────────────────────────────────
+    try {
+/*
+ * afk-extradata.js — 小百科(afk-wiki) 與 掉落查詢(afk-dex) 共用的「手動補充」資料。
+ *
+ * 純資料外掛:只定義全域 window.AFK_EXTRA,不掛 DOM、不依賴遊戲函式、最先載入。
+ * 讀的人(dex/wiki)都自己判斷存在與否 → 這支沒載到時兩邊照常運作,只是少了手動補充(優雅降級)。
+ *
+ * 維護原則(重要):
+ *   只放「無法從遊戲 DB 動態算」的手動補充。能動態算的別搬進來——
+ *   製作配方讀 CRAFT_RECIPES / DEMONKING_RECIPES、掉落讀 MOB_DROPS、數值讀 DB.items、
+ *   召喚分級讀 summonTierByLevel…那些維持各自動態讀取,免得這份清單變一堆會過時的死資料。
+ *
+ * 以後要補一件裝備的取得方式 / 一個法術的白話,改這一支就好,dex 跟 wiki 兩邊同時生效。
+ */
+(function () {
+  window.AFK_EXTRA = {
+
+    // ── 🗺️ 統一地圖名解析（唯一一份；afk-dex / afk-wiki / js/offline.js(核心) / afk-slotinfo 都呼叫這份）──
+    //   涵蓋：風木地監、遺忘之島、時空裂痕、隱藏狩獵區域(HIDDEN_AREA_NAMES)、攀登(pride_fN / pride_a_b)、
+    //   選單地圖(MAP_REGIONS 的 t 優先，其次 MAP_CATEGORIES)、攻城(SIEGE_CITY)、村莊(DB.towns)；查不到回 id。
+    //   ⭐ 以後作者新增「不在 MAP_CATEGORIES 的地圖類型」只要改這一處，四支外掛同時生效（免再逐份補）。
+    //   讀的是遊戲執行期全域，外掛載入順序不影響（呼叫時才求值）。
+    mapName: function (id) {
+      try {
+        if (!id || typeof id !== 'string') return id || '?';
+        if (id === 'afk_dummy') return '木人場';   // 🥊 木人場(afk-training 外掛假地圖):選角畫面/離線摘要等顯示中文,不露 afk_dummy
+        if (id === 'windwood_dungeon') return '風木地監';
+        if (id === 'oblivion_island') return '遺忘之島';
+        if (id === 'oblivion_travel') return '遺忘之島途中';
+        if (id === 'rift_battle') return '時空裂痕';
+        if (id === 'arena_pvp') return '決鬥競技場';   // ⚔️ 上游 v3.7.4 存檔 PvP 用圖(不在 MAP_CATEGORIES,查不到中文名)
+        if (typeof SANCTUARY_MAP_NAMES !== 'undefined' && SANCTUARY_MAP_NAMES[id]) return SANCTUARY_MAP_NAMES[id];   // 🌑 黑暗妖精聖地 3 隱藏圖（js/11 定義）
+        if (typeof HIDDEN_AREA_NAMES !== 'undefined' && HIDDEN_AREA_NAMES[id]) return HIDDEN_AREA_NAMES[id];   // 🏛️ 隱藏狩獵區域
+        if (typeof ANTHARAS_AREA_NAMES !== 'undefined' && ANTHARAS_AREA_NAMES[id]) return ANTHARAS_AREA_NAMES[id];   // 🐉 侵蝕的安塔瑞斯巢穴 4 區（js/05 定義，不在 MAP_CATEGORIES）
+        if (typeof SiegeV2 !== 'undefined' && SiegeV2.stages) {   // 🏰 攻城戰 v2 各階段戰場（js/30 定義，不在 MAP_CATEGORIES / SIEGE_CITY）
+          for (var si = 0; si < SiegeV2.stages.length; si++) if (SiegeV2.stages[si].map === id) return SiegeV2.stages[si].mapName;   // 讀上游自己的 stage 表→作者補其他城的階段時自動跟上
+        }
+        var pf = /^pride_f(\d+)$/.exec(id); if (pf) return '傲慢之塔 ' + pf[1] + ' 樓';
+        var pr = /^pride_(\d+)_(\d+)$/.exec(id); if (pr) return '傲慢之塔 ' + pr[1] + '~' + pr[2] + ' 樓（直接挑戰）';
+        // 🗺️ MAP_REGIONS 的 t 優先於 MAP_CATEGORIES：地圖改版後選單顯示的是前者(較精確,如「奇岩城鎮/奇岩周邊」都叫「奇岩」)，
+        //    照後者顯示會與玩家在選單看到的對不起來，兩張不同的圖還會顯示成同一個名字。
+        if (typeof MAP_REGIONS !== 'undefined') {
+          for (var ri = 0; ri < MAP_REGIONS.length; ri++) {
+            var rms = MAP_REGIONS[ri].maps || [];
+            for (var rj = 0; rj < rms.length; rj++) if (rms[rj].v === id && rms[rj].t) return rms[rj].t;
+          }
+        }
+        if (typeof MAP_CATEGORIES !== 'undefined') {
+          for (var c in MAP_CATEGORIES) { var l = MAP_CATEGORIES[c]; for (var i = 0; i < l.length; i++) if (l[i].v === id) return l[i].t; }
+        }
+        if (typeof SIEGE_CITY !== 'undefined') {
+          for (var k in SIEGE_CITY) { var s = SIEGE_CITY[k]; if (s.outer === id) return s.outerName; if (s.inner === id) return s.innerName; if (s.castle === id) return s.castleName; }
+        }
+        if (typeof DB !== 'undefined' && DB.towns && DB.towns[id]) return DB.towns[id].n;
+      } catch (e) {}
+      return id;
+    },
+
+    // ── 🗺️ 地圖所屬「領域」(新版地圖選單左側分組;讀 MAP_REGIONS)；查不到(隱藏區/攻城等)回 '' ──
+    mapRegion: function (id) {
+      try {
+        if (id && typeof MAP_REGIONS !== 'undefined') {
+          for (var i = 0; i < MAP_REGIONS.length; i++) {
+            var r = MAP_REGIONS[i], ms = r.maps || [];
+            for (var j = 0; j < ms.length; j++) if (ms[j].v === id) return r.label;
+          }
+        }
+      } catch (e) {}
+      return '';
+    },
+    // ── 地圖名前面帶「領域」(地圖改版後給新人找圖用):「領域·地圖名」；無領域就只回名 ──
+    //   [name] 只是 mapName 查不到時的備援(村莊那邊傳 DB.towns 的名字);查得到一律以 mapName 為準,
+    //   否則村莊會退回 DB.towns 的舊名(「奇岩」)、跟地圖選單的「奇岩城鎮」對不起來。
+    //   有領域就一律冠上,不因「名稱裡已經有領域名」而省略(「古魯丁·古魯丁周邊」照寫)——
+    //   格式一致,玩家一眼就知道前面那段是選單左邊要選的領域。
+    mapNameWithRegion: function (id, name) {
+      var nm = this.mapName(id); if (nm === id && name) nm = name;
+      var reg = this.mapRegion(id);
+      return reg ? (reg + '·' + nm) : nm;
+    },
+
+    // ── 物品取得方式(特殊、可控的取得鏈;一般抽獎/掉落不放這,交給掉落查詢動態呈現)──
+    //   key   = 物品 id
+    //   short = 掉落查詢物品卡用的簡短一行
+    //   chain = 小百科傳說裝備頁用的完整鏈(可含 <br>;連前置道具的掉落來源都寫清楚)
+    itemAcquire: {
+      // 🦴 席琳遺骸 8 部位：怪物不掉、不可製作、商店沒有 → 只能靠這兩條路（同一段文字，逐件掛上）
+      rem_claw:  { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_eye:   { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_blood: { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_flesh: { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_heart: { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_bone:  { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_fang:  { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      rem_scale: { short: '席琳神殿「伊奧」用席琳結晶 ×1 兌換（詞綴隨機一種）。' },
+      doll_bag: {
+        short: '向威頓村「魔法娃娃商人」用重複的「銀卡」兌換（1:1，需該怪卡片圖鑑已開到金階）。打開隨機獲得一隻一～二階魔法娃娃。',
+      },
+      doll_box_high: {
+        short: '向威頓村「魔法娃娃商人」用重複的「金卡」兌換（1:1，需該怪卡片圖鑑已開到金階）。打開隨機獲得二～四階魔法娃娃（80% 二階／18% 三階／2% 四階）。',
+      },
+      mat_holy_relic: {
+        short: '持有「死亡騎士之印記」時，在拉斯塔巴德區域擊敗任何怪 0.1% 掉落；印記由拉斯塔巴德地監「長老．X」怪掉（各約 3%）。',
+      },
+      wpn_baphomet_wand: {
+        short: '用「靈魂之球」喚回「失去魔力的巴風特魔杖」（繼承其席琳套裝效果）',
+        chain: '帶著「失去魔力的巴風特魔杖」對「靈魂之球」使用即可喚回（會繼承原杖的席琳套裝效果）。<br>・失去魔力的巴風特魔杖：打「巴風特」約 0.1%、「炎魔的巴風特」約 0.0001%。<br>・靈魂之球：打「鬼魂／紅鬼魂」各約 0.01%。',
+      },
+      wpn_baless: {
+        short: '用「靈魂之球」喚回「失去魔力的巴列斯魔杖」（繼承其席琳套裝效果）',
+        chain: '帶著「失去魔力的巴列斯魔杖」對「靈魂之球」使用即可喚回（會繼承原杖的席琳套裝效果）。<br>・失去魔力的巴列斯魔杖：打「巴列斯」約 1%、「炎魔的巴列斯」約 0.0001%。<br>・靈魂之球：打「鬼魂／紅鬼魂」各約 0.01%。',
+      },
+      // 🏝️ 沙哈之箭:裝備「沙哈之弓」時自動帶有的無限專用箭(不可存倉/販售/複製),非獨立取得
+      wpn_shaha_arrow: { short: '裝備「沙哈之弓」時自動附帶的無限專用箭，不需另外取得（無法存倉、販售、複製）。' },
+      // 🎓 試煉成品(15/30/45 級 TRIAL_Q 與 50 級 TRIAL_50_CFG 的獎勵)不在此手動維護:
+      //    dex 的 trialSourceOf 直接讀遊戲 config 自動產生來源說明(上游改規則自動跟上)。
+      //    舊的手動條目(v3.0.78 接取制前「硬寫 render 函式」時代補的)已整批移除——
+      //    內容停在舊制(1% 機率/二選一),與現行「接取後必掉、一次領全部」全部矛盾。
+      wpn_11:           { short: '角色創建時的起始武器（黑暗妖精／王族），無法另外取得' },
+      amr_jacket:       { short: '角色創建時的起始防具，無法另外取得' },
+    },
+
+    // ── 武器特性的白話對照(掉落查詢物品卡 + 小百科傳說武器共用)──
+    //   weaponTraitEff: 武器 d.eff → 特性白話
+    weaponTraitEff: { combo: '連擊', cleave: '切割', pierce: '穿透', crush: '重擊／粉碎', moonburst: '月光爆裂', mp_drain: '命中恢復 MP', dice_death: '即死', magicburst: '魔爆', magicstrike: '魔擊', haste: '自我加速' },
+    //   weaponTagTrait: 武器種類(getWeaponTags) → 內建特性(有些特性看種類、不寫在 eff)
+    weaponTagTrait: { '單手劍': '反擊', '武士刀': '居合', '匕首': '出血', '矛': '出血', '雙刀': '連擊', '鋼爪': '連擊', '雙手劍': '切割', '雙手鈍器': '重擊／粉碎' },
+  };
+  console.log('[AFK-extradata] loaded — AFK_EXTRA 共用資料就緒（itemAcquire / weaponTraitEff）。');
+})();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE:afk-extradata.js]', e);
+    }
+
+    // ── [M3.3 整併區段：afk-offline.js] ─────────────────────────────────────
+    try {
 /* ============================================================================
  * js/offline.js — 離線掛機(核心模組;關閉瀏覽器也能結算掛機收益)
  *
@@ -1781,3 +2258,570 @@
 
   console.log('[AFK] hooks OK — 離線掛機(外掛)已啟用(上限 ' + CAP_HOURS + ' 小時，撞死即停，存活回原狩獵圖，分段檢查點防中斷)。');
 })();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE:afk-offline.js]', e);
+    }
+
+    // ── [M3.3 整併區段：afk-history.js] ─────────────────────────────────────
+    try {
+/* ============================================================================
+ * afk-history.js — 首頁「⚙ 設定」選單 → 離線掛機歷史紀錄
+ *
+ * 把「📜 離線掛機紀錄」註冊成首頁設定選單的一項(選單本身由 afk-storage 渲染)。
+ * 點開後彈出 modal,把每個存檔位角色「最近 5 筆離線掛機」列成可比較的卡片:
+ *   時間範圍(關閉→登入、真實時長)、地點、經驗/金錢(含 /10分 平均)、升級、
+ *   獲得道具(依品階上色)、擊殺各怪數量(多→少)。
+ *
+ * 上方工具列可:① 選只看某個存檔位 / 全部;② 多選要顯示哪些欄位(經驗/金錢/道具/擊殺),方便整理。
+ *
+ * 資料來源:js/offline.js(核心離線掛機)結算離線時寫進的 localStorage 鍵 afk_hist_<slot>(陣列)。
+ * 角色身分:呼叫遊戲全域 slotSummary(n) 唯讀讀存檔摘要(名稱/職業/等級),讀不到就只顯示存檔位。
+ *
+ * 🔒 對玩家存檔唯讀:只讀 afk_hist_<slot> 與存檔摘要,絕不寫入遊戲存檔、不呼叫 saveGame、不碰任何遊戲資料。
+ *           (顯示偏好——存檔篩選 / 排序 / 欄位多選——會存進我們自己的 afk_hist_prefs 記住,跨開啟保留;這是外掛自己的 key,與遊戲存檔無關。)
+ *
+ * 優雅降級:抓不到 #main-menu 就安靜停用,不影響遊戲。
+ * 掛接:在 index.html 的 </body> 前加一行 <script src="afk-history.js"></script>
+ * ========================================================================== */
+(function () {
+  'use strict';
+  if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('history')) return;   // 🎚️ 外掛開關:關掉就透明放行原版行為
+
+  function ready(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+
+  var HIST_RE = /^afk_hist_(\d+)$/;
+  var CLS_NAME = { knight: '騎士', mage: '法師', elf: '妖精', dark: '黑暗妖精', illusion: '幻術士', dragon: '龍騎士', warrior: '戰士', royal: '王族' };
+  var FIELD_DEFS = [{ k: 'exp', label: '經驗' }, { k: 'gold', label: '金錢' }, { k: 'items', label: '道具' }, { k: 'kills', label: '擊殺' }, { k: 'perf', label: '結算耗時' }];
+
+  // ----- 顯示偏好(存進外掛自己的 afk_hist_prefs 記住,不碰遊戲存檔):看哪個存檔位、排序方式、顯示哪些欄位 -----
+  var slotFilter = 'all';
+  var sortMode = 'slot';   // 'slot'=依存檔分組(預設);'time'=全部攤平依時間新→舊
+  var fState = { exp: true, gold: true, items: true, kills: true, perf: false };   // perf(結算耗時)＝診斷向,預設關,由工具列開關開啟
+
+  var PREFS_KEY = 'afk_hist_prefs';
+  function loadPrefs() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PREFS_KEY));
+      if (!p || typeof p !== 'object') return;
+      if (typeof p.slotFilter === 'string') slotFilter = p.slotFilter;   // 存檔已無紀錄時 renderToolbar 會自動回退 'all'
+      if (p.sortMode === 'slot' || p.sortMode === 'time') sortMode = p.sortMode;
+      if (p.fState && typeof p.fState === 'object') FIELD_DEFS.forEach(function (f) { if (typeof p.fState[f.k] === 'boolean') fState[f.k] = p.fState[f.k]; });
+    } catch (e) {}
+  }
+  function savePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ slotFilter: slotFilter, sortMode: sortMode, fState: fState })); } catch (e) {}
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  function fmtNum(n) { try { return (n || 0).toLocaleString(); } catch (e) { return '' + (n || 0); } }
+
+  // epoch ms → 本地時間「M月D日 HH:mm」(玩家裝置在地時間=他離線/登入的當地時刻)
+  function fmtClock(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '?';
+    var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hh + ':' + mm;
+  }
+  // 時長(ms)→「X 時 Y 分」/「X 分」/「X 秒」
+  function fmtDur(ms) {
+    var totalMin = Math.floor(ms / 60000);
+    if (totalMin < 1) return Math.max(1, Math.round(ms / 1000)) + ' 秒';
+    var h = Math.floor(totalMin / 60), m = totalMin % 60;
+    if (h <= 0) return m + ' 分';
+    return h + ' 時' + (m ? ' ' + m + ' 分' : '');
+  }
+  // 平均效率(對齊遊戲「經驗/10分、金幣/10分」);分母用「實際結算時間 settledMs」才不會被 24h 上限/陣亡稀釋
+  function per10(val, settledMs) {
+    if (!settledMs || settledMs <= 0) return 0;
+    return Math.floor(val / (settledMs / 600000));
+  }
+
+  // 掃 localStorage 取得「有離線紀錄」的存檔位(由小到大),每個附 records
+  function collectSlots() {
+    var slots = [];
+    for (var k in localStorage) {
+      if (!Object.prototype.hasOwnProperty.call(localStorage, k)) continue;
+      var m = HIST_RE.exec(k);
+      if (!m) continue;
+      var recs = [];
+      try { recs = JSON.parse(localStorage.getItem(k)) || []; } catch (e) { recs = []; }
+      if (!Array.isArray(recs) || !recs.length) continue;
+      slots.push({ slot: m[1], recs: recs });
+    }
+    slots.sort(function (a, b) { return (+a.slot) - (+b.slot); });
+    return slots;
+  }
+
+  // 角色摘要(唯讀讀存檔);回 { name, cls(中文) } 或 null
+  function slotInfo(slot) {
+    var sum = null;
+    try { if (typeof slotSummary === 'function') sum = slotSummary(slot); } catch (e) {}
+    if (!sum) return null;
+    var cls = sum.cls || ''; if (CLS_NAME[cls]) cls = CLS_NAME[cls];
+    return { name: sum.name || '未命名', cls: cls, lv: sum.lv || 1 };
+  }
+  function slotHeadHTML(slot, count) {
+    var info = slotInfo(slot);
+    var title = info
+      ? '存檔 ' + slot + ' · <span class="m-hist-cname">' + esc(info.name) + '</span> <span class="m-hist-cmeta">' + esc(info.cls) + ' Lv.' + info.lv + '</span>'
+      : '存檔 ' + slot;
+    return '<div class="m-hist-slot-head">' + title + '<span class="m-hist-count">最近 ' + count + ' 筆</span></div>';
+  }
+  // 存檔下拉選項的純文字標籤(option 不放 HTML)
+  function slotOptLabel(slot) {
+    var info = slotInfo(slot);
+    return info ? ('存檔 ' + slot + ' · ' + info.name + '（' + info.cls + ' Lv.' + info.lv + '）') : ('存檔 ' + slot);
+  }
+
+  function kindBadge(r) {
+    var kind = r.kind;
+    if (kind === 'climb') return '<span class="m-hist-badge bg-sky">攀登</span>';
+    if (kind === 'oblivion') return '<span class="m-hist-badge bg-teal">遺忘之島</span>';
+    // 🐍 KING_ROOMS 同時涵蓋「軍王之室」與「祭壇」(底比斯/提卡爾)兩種鑰匙房——offline 一律記 kind='king',
+    //    但祭壇不是軍王之室。地點名(r.map)已含正確字樣(…祭壇 / …軍王之室),直接依它標對的 badge(也修好舊紀錄)。
+    if (kind === 'king') {
+      var label = (r.map && r.map.indexOf('祭壇') >= 0) ? '祭壇' : '軍王之室';
+      return '<span class="m-hist-badge bg-amber">' + label + '</span>';
+    }
+    return '';
+  }
+
+  // 依時間排序時,卡片內標出這筆是哪個存檔/角色(依存檔分組時已有區塊標題,不需要)
+  function cardSlotTag(slot) {
+    var info = slotInfo(slot);
+    var t = info
+      ? '存檔 ' + slot + ' · <span class="m-hist-cname">' + esc(info.name) + '</span> <span class="m-hist-cmeta">' + esc(info.cls) + ' Lv.' + info.lv + '</span>'
+      : '存檔 ' + slot;
+    return '<div class="m-hist-cardslot">' + t + '</div>';
+  }
+
+  function recordCard(r, slotTagHTML) {
+    var html = '<div class="m-hist-card">';
+    if (slotTagHTML) html += slotTagHTML;   // 時間排序模式:標出來自哪個存檔/角色
+    // 時間列(永遠顯示)
+    html += '<div class="m-hist-time">🕒 <b>' + fmtClock(r.closeTs) + '</b> → <b>' + fmtClock(r.loginTs) + '</b>'
+      + '<span class="m-hist-dur">（共 ' + fmtDur(r.realMs) + '）</span>';
+    if (r.capped) html += '<span class="m-hist-flag flag-cap" title="離線超過 24 小時,實際只結算到上限">已達 24h 上限</span>';
+    if (r.died) html += '<span class="m-hist-flag flag-died">陣亡</span>';
+    html += '</div>';
+    // 地點(永遠顯示)
+    html += '<div class="m-hist-map">📍 ' + esc(r.map || '?') + ' ' + kindBadge(r) + '</div>';
+    // 經驗 / 升級 / 金錢(升級跟著「經驗」一起開關)
+    var stats = [];
+    if (fState.exp && r.exp > 0) stats.push('<span class="m-hist-stat"><span class="lbl">經驗</span> <b class="v-exp">+' + fmtNum(r.exp) + '</b>'
+      + '<span class="avg">平均 ' + fmtNum(per10(r.exp, r.settledMs)) + ' / 10分</span></span>');
+    if (fState.exp && r.lv > 0) stats.push('<span class="m-hist-stat"><span class="lbl">升級</span> <b class="v-lv">+' + r.lv + ' 級</b></span>');
+    if (fState.gold && r.gold > 0) stats.push('<span class="m-hist-stat"><span class="lbl">金錢</span> <b class="v-gold">+' + fmtNum(r.gold) + '</b>'
+      + '<span class="avg">平均 ' + fmtNum(per10(r.gold, r.settledMs)) + ' / 10分</span></span>');
+    if (stats.length) html += '<div class="m-hist-stats">' + stats.join('') + '</div>';
+    // ⏱ 結算耗時：診斷向，預設關，由工具列「結算耗時」開關開啟；舊紀錄無此資料則不顯示。
+    //   組成改用「遊戲時間」講給玩家聽：完整模擬＝逐格真跑的那段、快轉＝其餘快速結算的那段（合計＝這次補跑的遊戲時間）。
+    if (fState.perf && r.settleMs != null) {
+      var _simMs = (r.simTicks || 0) * 100;                          // 每拍＝100ms 遊戲時間
+      var _fastMs = Math.max(0, (r.settledMs || 0) - _simMs);        // 其餘＝快轉掉的遊戲時間
+      var _why = '';
+      try { if (r.fastWhy && window.__afk && __afk.fastWhyText) _why = __afk.fastWhyText(r.fastWhy); } catch (e) {}
+      // 「每個事件多貴」與「存檔占多少」——分辨慢在「算太多次」還是「卡在存檔」,兩者要修的地方完全不同
+      var _cost = [];
+      if (r.fastEvents) _cost.push('快轉事件 ' + fmtNum(r.fastEvents) + ' 個，平均 ' + (r.settleMs / r.fastEvents).toFixed(2) + ' 毫秒');
+      if (r.ckptMs != null && r.ckptN) _cost.push('中途存檔 ' + r.ckptN + ' 次共 ' + (r.ckptMs / 1000).toFixed(1) + ' 秒（占 ' + Math.round(r.ckptMs / Math.max(1, r.settleMs) * 100) + '%）');
+      // 背景／等畫面／切片分佈：分辨「每次都貴一點」和「大部分很快但卡了幾次超大的」
+      if (r.hiddenMs) _cost.push('切到背景 ' + (r.hiddenMs / 1000).toFixed(1) + ' 秒');
+      if (r.paceMs != null) _cost.push('等畫面 ' + (r.paceMs / 1000).toFixed(1) + ' 秒');
+      if (r.sliceN) _cost.push('最久一段 ' + r.sliceMax + ' 毫秒');
+      if (r.settleSeq) _cost.push('本次開啟第 ' + r.settleSeq + ' 次結算');
+      html += '<div class="m-hist-perf">⏱ 結算耗時 ' + (r.settleMs / 1000).toFixed(1) + ' 秒（完整模擬 ' + fmtDur(_simMs) + ' · 快轉 ' + fmtDur(_fastMs) + '）'
+        + (_why ? '<br>└ ' + esc(_why) : '')
+        + (_cost.length ? '<br>└ ' + esc(_cost.join(' · ')) : '') + '</div>';
+    }
+    // 道具(依品階上色)
+    if (fState.items && r.items && r.items.length) {
+      var its = r.items.map(function (it) {
+        return '<span class="m-hist-item ' + esc(it.c || 'text-slate-200') + '">' + esc(it.n) + ' ×' + fmtNum(it.cnt) + '</span>';
+      }).join('');
+      html += '<div class="m-hist-row"><span class="m-hist-rowlbl">道具</span><span class="m-hist-rowval">' + its + '</span></div>';
+    }
+    // 擊殺:顯示一律「多 → 少」(不管儲存順序,先複製再排序、不動原陣列)
+    if (fState.kills && r.kills && r.kills.length) {
+      var ks = r.kills.slice().sort(function (a, b) { return b.cnt - a.cnt; }).map(function (k) {
+        return '<span class="m-hist-kill">' + esc(k.n) + ' ×' + fmtNum(k.cnt) + '</span>';
+      }).join('');
+      html += '<div class="m-hist-row"><span class="m-hist-rowlbl">擊殺</span><span class="m-hist-rowval">' + ks + '</span></div>';
+    }
+    if (r.keysUsed > 0) html += '<div class="m-hist-keys">🔑 消耗軍王的鑰匙 ' + r.keysUsed + ' 把</div>';
+    html += '</div>';
+    return html;
+  }
+
+  // 工具列:存檔下拉 + 欄位多選 chips。slotFilter / fState 變動時只重畫清單。
+  function renderToolbar() {
+    var tb = document.getElementById('m-hist-toolbar');
+    if (!tb) return;
+    var slots = collectSlots();
+    if (slotFilter !== 'all' && !slots.some(function (s) { return s.slot === slotFilter; })) slotFilter = 'all';   // 選的存檔已無紀錄 → 回全部
+    var opts = '<option value="all">全部存檔</option>';
+    slots.forEach(function (s) { opts += '<option value="' + s.slot + '">' + esc(slotOptLabel(s.slot)) + '</option>'; });
+    var chips = FIELD_DEFS.map(function (f) {
+      return '<span class="m-hist-chip' + (fState[f.k] ? ' on' : '') + '" data-field="' + f.k + '">' + f.label + '</span>';
+    }).join('');
+    tb.innerHTML =
+      '<div class="m-hist-tb-row"><span class="m-hist-tb-lbl">存檔</span>' +
+        '<select id="m-hist-slot-sel" class="m-hist-sel">' + opts + '</select></div>' +
+      '<div class="m-hist-tb-row"><span class="m-hist-tb-lbl">排序</span>' +
+        '<select id="m-hist-sort-sel" class="m-hist-sel">' +
+          '<option value="slot">依存檔分組</option>' +
+          '<option value="time">依時間（新 → 舊）</option>' +
+        '</select></div>' +
+      '<div class="m-hist-tb-row"><span class="m-hist-tb-lbl">顯示</span>' +
+        '<div class="m-hist-chips">' + chips + '</div></div>';
+    var sel = tb.querySelector('#m-hist-slot-sel');
+    sel.value = slotFilter;
+    sel.addEventListener('change', function () { slotFilter = this.value; savePrefs(); renderList(); });
+    var sortSel = tb.querySelector('#m-hist-sort-sel');
+    sortSel.value = sortMode;
+    sortSel.addEventListener('change', function () { sortMode = this.value; savePrefs(); renderList(); });
+    tb.querySelectorAll('.m-hist-chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        var k = this.getAttribute('data-field');
+        fState[k] = !fState[k];
+        this.classList.toggle('on', fState[k]);
+        savePrefs();
+        renderList();
+      });
+    });
+  }
+
+  function renderList() {
+    var list = document.getElementById('m-hist-list');
+    if (!list) return;
+    var slots = collectSlots().filter(function (s) { return slotFilter === 'all' || s.slot === slotFilter; });
+    if (!slots.length) {
+      list.innerHTML = '<div class="m-hist-none">目前還沒有任何離線掛機紀錄。<br>離線掛機並重新登入結算後,這裡就會逐筆累積(每個角色保留最近 5 筆)。</div>';
+      return;
+    }
+    if (sortMode === 'time') {
+      // 全部攤平,依「登入(結算)時間」新 → 舊排;跨存檔時每張卡標出來自哪個角色(單一存檔篩選時不必標)
+      var flat = [];
+      slots.forEach(function (s) { s.recs.forEach(function (r) { flat.push({ slot: s.slot, r: r }); }); });
+      flat.sort(function (a, b) { return (b.r.loginTs || b.r.closeTs || 0) - (a.r.loginTs || a.r.closeTs || 0); });
+      var showTag = (slotFilter === 'all');
+      var thtml = '';
+      flat.forEach(function (x) { thtml += recordCard(x.r, showTag ? cardSlotTag(x.slot) : ''); });
+      list.innerHTML = thtml;
+      return;
+    }
+    var html = '';
+    slots.forEach(function (s) {
+      html += '<div class="m-hist-slot">' + slotHeadHTML(s.slot, s.recs.length);
+      s.recs.forEach(function (r) { html += recordCard(r); });
+      html += '</div>';
+    });
+    list.innerHTML = html;
+  }
+
+  var _layer = null;
+  function openModal() {
+    var m = document.getElementById('m-hist-modal'); if (!m) return;
+    renderToolbar();
+    renderList();
+    m.classList.add('open');
+    _layer = window.AFK_UI ? AFK_UI.openLayer(hideModal) : null;
+  }
+  function hideModal() { var m = document.getElementById('m-hist-modal'); if (m) m.classList.remove('open'); _layer = null; }
+  function closeModal() { if (_layer && window.AFK_UI) AFK_UI.closeLayer(_layer); else hideModal(); }
+
+  function buildModal() {
+    if (document.getElementById('m-hist-modal')) return;
+    var modal = document.createElement('div');
+    modal.id = 'm-hist-modal';
+    modal.innerHTML =
+      '<div id="m-hist-card">' +
+        '<div id="m-hist-head">' +
+          '<span id="m-hist-title">📜 離線掛機紀錄</span>' +
+          '<button id="m-hist-close" title="關閉">✕</button>' +
+        '</div>' +
+        '<div id="m-hist-body">' +
+          '<div id="m-hist-toolbar"></div>' +
+          '<div id="m-hist-list"></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    document.getElementById('m-hist-close').addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  }
+
+  function injectCSS() {
+    if (document.getElementById('m-hist-style')) return;
+    var s = document.createElement('style');
+    s.id = 'm-hist-style';
+    s.textContent = [
+      '#m-hist-modal{display:none;position:fixed;inset:0;top:var(--orig-bar-h,0px);z-index:1000;background:rgba(2,6,23,0.82);align-items:flex-start;justify-content:center;padding:24px 12px;font-family:system-ui,"Segoe UI",sans-serif;}',
+      '#m-hist-modal.open{display:flex;}',
+      '#m-hist-card{width:min(620px,96vw);max-height:calc(100dvh - var(--orig-bar-h,0px) - 48px);display:flex;flex-direction:column;background:#0f172a;border:1px solid #334155;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;}',
+      '#m-hist-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #1e293b;flex:0 0 auto;}',
+      '#m-hist-title{font-size:16px;font-weight:bold;color:#fff;}',
+      '#m-hist-close{width:34px;height:34px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;border-radius:8px;font-size:15px;cursor:pointer;line-height:1;}',
+      '#m-hist-close:active{background:#334155;}',
+      '#m-hist-body{flex:1 1 auto;overflow-y:auto;padding:14px;}',
+      // 工具列:吸頂,滑動清單時固定在上方
+      '#m-hist-toolbar{position:sticky;top:0;z-index:2;background:#0f172a;margin:-14px -14px 12px;padding:12px 14px;border-bottom:1px solid #1e293b;display:flex;flex-direction:column;gap:8px;}',
+      '.m-hist-tb-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+      '.m-hist-tb-lbl{color:#94a3b8;font-size:12px;flex:0 0 auto;width:30px;}',
+      '.m-hist-sel{flex:1 1 auto;min-width:0;background:#1e293b;border:1px solid #334155;color:#e2e8f0;border-radius:7px;padding:6px 9px;font-size:13px;font-family:inherit;}',
+      '.m-hist-chips{display:flex;flex-wrap:wrap;gap:6px;}',
+      '.m-hist-chip{cursor:pointer;user-select:none;font-size:12.5px;border-radius:999px;padding:4px 13px;border:1px solid #334155;background:#1e293b;color:#64748b;}',
+      '.m-hist-chip.on{background:#1d4ed8;border-color:#3b82f6;color:#fff;font-weight:bold;}',
+      '.m-hist-none{color:#94a3b8;text-align:center;padding:26px 10px;font-size:14px;line-height:1.8;}',
+      '.m-hist-slot{margin-bottom:18px;}',
+      '.m-hist-slot:last-child{margin-bottom:0;}',
+      '.m-hist-slot-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px;color:#e2e8f0;font-weight:bold;padding:0 2px 7px;border-bottom:1px solid #1e293b;margin-bottom:9px;}',
+      '.m-hist-cname{color:#fcd34d;}',
+      '.m-hist-cmeta{color:#94a3b8;font-weight:normal;font-size:12px;}',
+      '.m-hist-count{flex:0 0 auto;color:#64748b;font-size:11.5px;font-weight:normal;}',
+      '.m-hist-card{background:#111c30;border:1px solid #1e293b;border-radius:9px;padding:10px 11px;margin-bottom:9px;}',
+      '.m-hist-card:last-child{margin-bottom:0;}',
+      '.m-hist-cardslot{font-size:12.5px;color:#e2e8f0;font-weight:bold;margin-bottom:7px;padding-bottom:6px;border-bottom:1px dashed #334155;}',
+      '.m-hist-time{font-size:13px;color:#cbd5e1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;}',
+      '.m-hist-time b{color:#e2e8f0;}',
+      '.m-hist-dur{color:#7dd3fc;}',
+      '.m-hist-flag{font-size:11px;font-weight:bold;border-radius:6px;padding:1px 7px;}',
+      '.flag-cap{background:rgba(180,83,9,.22);color:#fcd34d;border:1px solid #b45309;}',
+      '.flag-died{background:rgba(220,38,38,.18);color:#fca5a5;border:1px solid #b91c1c;}',
+      '.m-hist-map{font-size:13.5px;color:#fda4af;margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}',
+      '.m-hist-badge{font-size:11px;font-weight:bold;border-radius:6px;padding:1px 7px;color:#0f172a;}',
+      '.m-hist-badge.bg-sky{background:#7dd3fc;}',
+      '.m-hist-badge.bg-teal{background:#5eead4;}',
+      '.m-hist-badge.bg-amber{background:#fcd34d;}',
+      '.m-hist-stats{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;}',
+      '.m-hist-stat{font-size:13px;color:#cbd5e1;display:inline-flex;align-items:baseline;gap:5px;}',
+      '.m-hist-stat .lbl{color:#94a3b8;font-size:12px;}',
+      '.m-hist-stat .v-exp{color:#c4b5fd;}',
+      '.m-hist-stat .v-gold{color:#fde047;}',
+      '.m-hist-stat .v-lv{color:#86efac;}',
+      '.m-hist-stat .avg{color:#64748b;font-size:11.5px;margin-left:3px;}',
+      '.m-hist-perf{color:#64748b;font-size:11.5px;margin-top:4px;}',
+      '.m-hist-row{display:flex;gap:8px;margin-top:8px;font-size:13px;}',
+      '.m-hist-rowlbl{flex:0 0 auto;color:#94a3b8;font-size:12px;padding-top:1px;}',
+      '.m-hist-rowval{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:4px 8px;}',
+      '.m-hist-item{font-weight:bold;}',
+      '.m-hist-kill{color:#e2e8f0;}',
+      '.m-hist-keys{margin-top:7px;font-size:12.5px;color:#fcd34d;}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function init() {
+    var menu = document.getElementById('main-menu');
+    if (!menu) { console.warn('[AFK-history] 找不到 #main-menu,離線紀錄停用。'); return; }
+    loadPrefs();   // 還原上次的顯示偏好(存檔篩選/排序/欄位)
+    injectCSS();
+    buildModal();
+    // 註冊進首頁「⚙ 設定」選單(由 afk-storage 渲染合併;此處只負責 add 一項)
+    window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it); } };
+    AFK_SETTINGS.add({ label: '📜 離線掛機紀錄', onClick: openModal });
+    console.log('[AFK-history] hooks OK — 離線掛機紀錄已加入首頁設定選單。');
+  }
+
+  ready(init);
+})();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE:afk-history.js]', e);
+    }
+
+    // ── [M3.3 整併區段：afk-powersave.js] ─────────────────────────────────────
+    try {
+/**
+ * afk-powersave.js — 省電模式（補回我方原本核心的省電選項＋光暈濾鏡開關）
+ *
+ * 上游首頁原生已有「✨戰鬥特效」「🔢傷害數字」兩顆開關（__vfxOff / __vfxNumOff）。本檔再加兩個：
+ *   ① 關戰鬥動畫：把 8fps sprite ticker 推進的動畫關掉（怪/玩家/傭兵/寵物/召喚 sprite 不再逐幀動）。
+ *   ② 關閉光暈與濾鏡：注入覆寫樣式拔掉常駐的 GPU 熱點（全域圖片濾鏡、鎖定光暈、物品光暈動畫、
+ *      modal 背景模糊…）。手機發熱的主力是這些每幀重算的 filter，詳見 docs/perf-battery.md。
+ * 純包核心函式＋注入 CSS、不動核心；設定存本機（per 裝置的效能偏好，不進存檔）。
+ *
+ * ⚠️ 刻意沒有「節流 updateUI / renderMobs」這種選項：實測省 4%／−2%~8% ＝等於沒省，加狠到 250~500ms
+ * 也一樣（畫面照樣每秒合成 57 幀，少算幾次「要畫什麼」省不到電）。數據見 docs/perf-battery.md。
+ *
+ * 入口：首頁「⚙ 其他功能 → 🔋 省電模式」面板勾選。關掉本外掛(開關) → 完全回原版。
+ */
+(function () {
+    'use strict';
+    if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('powersave')) return;   // 🎚️ 外掛開關
+
+    // on() 掛在 sprite ticker 與怪物卡渲染的熱路徑上（每秒數十次），不能每次同步讀 localStorage。
+    // 唯一寫入者是本檔 set()（面板勾選），快取不會過期。
+    var _ps = {};
+    function on(k) {
+        if (k in _ps) return _ps[k];
+        try { return (_ps[k] = localStorage.getItem('afk_ps_' + k) === '1'); } catch (e) { return false; }
+    }
+    function set(k, v) { try { localStorage.setItem('afk_ps_' + k, v ? '1' : '0'); } catch (e) {} _ps[k] = !!v; }
+
+    // ① 關戰鬥動畫：包住 8fps ticker 會呼叫的 sprite 函式，開啟時直接 no-op（畫面停在當前幀、不再逐幀動）。
+    //   _petAnimApply=寵物/召喚物 sprite(js/22 自己的 ticker,已改間接呼叫讓 wrapper 生效);漏包它=關動畫後召喚物照樣跑(踩過)。
+    ['_mobAnimApply', '_allySpritesApply', '_playerMorphApply', '_petAnimApply'].forEach(function (fn) {
+        if (typeof window[fn] === 'function' && !window[fn].__afkPs) {
+            var o = window[fn];
+            window[fn] = function () { if (on('noanim')) return; return o.apply(this, arguments); };
+            window[fn].__afkPs = true;
+        }
+    });
+
+    // ①-b 關動畫時,怪物卡的初始圖要改要「待機首幀」而不是「登場動畫首幀」。
+    //   核心戰鬥渲染呼叫 mobStillImg(name, img, preferSpawn=true) → 初始 src = spawn_0.png,
+    //   本來會在下一個 8fps tick 被 _mobAnimApply 換成真正的幀;動畫關掉後那步不跑 → 圖就凍在 spawn_0。
+    //   而破土/從骨堆爬起那類登場動畫的第 0 幀是**全透明的**(實測 骷髏/史巴托/殘暴的史巴托/被侵蝕的安塔瑞斯 0%、
+    //   林德拜爾 0.15%、巨大骷髏 0.32%、安塔瑞斯 0.43%)→ 玩家看到的是「這隻怪沒有圖」。
+    //   順帶解掉另一個副作用:動畫關著時幀檔探測不會跑,mobStillImg 會對「根本沒有登場動畫」的 530 隻怪
+    //   每次重繪都固定要一次 spawn_0.png(404)。
+    if (typeof window.mobStillImg === 'function' && !window.mobStillImg.__afkPs) {
+        var _origStill = window.mobStillImg;
+        window.mobStillImg = function (name, staticUrl, preferSpawn) {
+            return _origStill.call(this, name, staticUrl, on('noanim') ? false : preferSpawn);
+        };
+        window.mobStillImg.__afkPs = true;
+    }
+
+    // ② 關閉光暈與濾鏡：鏡射上游選擇器覆寫、靠「後載入者勝出」而**不用 !important**——
+    //    功能性 filter（剪影怪 brightness(0)、reduced-motion 的 !important 靜態光）的勝負關係才不會被打亂。
+    var NOFX_CSS = [
+        /* 全遊戲每張 <img> 的常駐濾鏡：任一張 8fps 換幀都整層重算，是最大範圍的 GPU 熱點 */
+        '#game-screen img, #creation-screen img, #battle-view img { filter: none; }',
+        /* 鎖定紅光暈疊在 8fps 換幀的 sprite 上 → 拔掉。不補任何替代標示：打誰不影響操作，
+           要看正在打誰有 afk-mobname 的「鎖定中常駐顯示」，在怪圖上加框反而礙眼。 */
+        '#battle-view.has-bg .mob-target.active .mob-img-inner { filter: none; }',
+        '#battle-view.has-bg .mob-target.active .mob-img-inner.mob-shadow-tint { filter: brightness(0); }',
+        /* 物品/怪物光暈：drop-shadow 動畫每幀重算；靜態多層光也一併拔（背包開著就是整片） */
+        '.legend-glow, .mana-glow, .relic-glow, .bless-glow, .curse-glow, .ancient-glow,',
+        '.anc-bless-glow, .ancient-glow-strong, .bless-glow-strong, .tri-glow,',
+        '.attr-glow-fr5, .attr-glow-wa5, .attr-glow-wi5, .attr-glow-ea5,',
+        '.sherine-glow-icon, .rem-slot-dim .sherine-glow-icon, .grace-glow { animation: none; filter: none; }',
+        '.c-sherine { animation: none; }',
+        '.attr-glow-fr1, .attr-glow-fr2, .attr-glow-fr3, .attr-glow-fr4,',
+        '.attr-glow-wa1, .attr-glow-wa2, .attr-glow-wa3, .attr-glow-wa4,',
+        '.attr-glow-wi1, .attr-glow-wi2, .attr-glow-wi3, .attr-glow-wi4,',
+        '.attr-glow-ea1, .attr-glow-ea2, .attr-glow-ea3, .attr-glow-ea4 { filter: none; }',
+        /* 遺物星芒/遺骸與套裝掃光/稀有掉落脈動：停動畫、留靜態（掃光比照上游 reduced-motion 的降級寫法） */
+        '.classic-icon-box:has(.relic-glow)::before, .classic-icon-box:has(.relic-glow)::after,',
+        '.equipment-visual-slot:has(.relic-glow)::before, .equipment-visual-slot:has(.relic-glow)::after,',
+        '.relic-glow-wrap::before, .relic-glow-wrap::after { animation: none; }',
+        '.rem-slot-lit::after, .set-slot-lit::after { animation: none; transform: none; opacity: .18; width: 100%; }',
+        '#sys-log .sys-item-gain .sys-drop-rare { animation: none; }',
+        /* 日誌 inline 色字的整批 filter：最多 150 個 span，每秒插入訊息時整段跟著重繪 */
+        '#combat-log [style*="color:"], #sys-log [style*="color:"] { filter: none; }',
+        /* 頭目狂暴：拔本體 drop-shadow 呼吸與 blur 氣焰（最貴的兩層），保留地面紅環當狂暴標示 */
+        '#battle-view .mob-target.mob-raging .mob-img-wrap { animation: none; }',
+        '#battle-view .mob-target.mob-raging .mob-img-inner::before { display: none; }',
+        /* modal 的全螢幕背景模糊：底下戰鬥還在 8fps 換幀，開著就每幀重算整片模糊 */
+        ':is(#autosell-rule-modal, #autosell-preview-modal, #poly-modal, #osiris-box-modal,',
+        '    #summon-select-overlay, #pet-evo-overlay, #pet-gear-overlay,',
+        '    #pvp-arena-modal, #pvp-result-modal,',
+        '    #card-book, #equip-book, #misc-book, #relic-book, #collection-panel) { backdrop-filter: none; }',
+        '.backdrop-blur-sm { backdrop-filter: none; -webkit-backdrop-filter: none; }'
+    ].join('\n');
+    function applyNofx() {
+        var el = document.getElementById('afk-ps-nofx');
+        if (on('nofx')) {
+            if (!el) {
+                el = document.createElement('style'); el.id = 'afk-ps-nofx'; el.textContent = NOFX_CSS;
+                (document.head || document.documentElement).appendChild(el);
+            }
+        } else if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+    applyNofx();
+
+    // ── 首頁設定面板 ──
+    window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it); } };
+    AFK_SETTINGS.add({ label: '🔋 省電模式', onClick: openPanel });
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+    // ── 原版本來就有的四個開關,收進同一個面板 ─────────────────────
+    // 音樂/音效在遊戲中的音量列、戰鬥特效/傷害數字在標題畫面,分散在三個地方,而玩家想省電時
+    // 是「四個一起關」。這裡**不另存一份設定**——一律讀寫核心自己的狀態並呼叫核心的 setter,
+    // 所以原本那三處的顯示會跟著變、關掉本外掛也不會留下孤兒設定。
+    // 勾選＝省電(該效果關閉),與上面兩項語意一致。
+    var CORE = {
+        vfx:    { get: function () { return !window.__vfxOff; },
+                  set: function (want) { if (!!window.__vfxOff === !want) return; toggleVfxPref(); } },
+        vfxnum: { get: function () { return !window.__vfxNumOff; },
+                  set: function (want) { if (!!window.__vfxNumOff === !want) return; toggleVfxNumPref(); } },
+        bgm:    { get: function () { return !!(window._bgmCfg && _bgmCfg.on); },
+                  set: function (want) { setBgmOn(want); try { _bgmSyncUI(); } catch (e) {} } },
+        sfx:    { get: function () { return !!(window._sfxCfg && _sfxCfg.on); },
+                  set: function (want) { setSfxOn(want); try { _sfxSyncUI(); } catch (e) {} } }
+    };
+    // 核心少了哪一支就不列那一列(上游改版時安靜少一項,不會整個面板壞掉)
+    function coreReady(k) {
+        try {
+            if (k === 'vfx') return typeof toggleVfxPref === 'function';
+            if (k === 'vfxnum') return typeof toggleVfxNumPref === 'function';
+            if (k === 'bgm') return typeof setBgmOn === 'function' && typeof _bgmCfg === 'object';
+            if (k === 'sfx') return typeof setSfxOn === 'function' && typeof _sfxCfg === 'object';
+        } catch (e) {}
+        return false;
+    }
+
+    function openPanel() {
+        if (document.getElementById('afk-ps-overlay')) return;
+        var ov = document.createElement('div');
+        ov.id = 'afk-ps-overlay';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.66);display:flex;align-items:flex-start;justify-content:center;padding:calc(var(--orig-bar-h,0px) + 14px) 12px calc(12px + env(safe-area-inset-bottom, 0px));';
+        if (window.AFK_TOGGLES && AFK_TOGGLES.applyBannerPad) AFK_TOGGLES.applyBannerPad(ov);   // 開啟當下實測橫幅高度覆寫 padding-top
+        // 由上而下＝省電效果由大到小。**順序照實測排,不是照直覺**(2026-08-05 實測,數據與方法見 docs/perf-battery.md):
+        //   關動畫 24~37% > 光暈濾鏡 22~25% > 特效 16~17% >> 傷害數字 0。
+        //   傷害數字實測 0% 仍留著:那是上游自己的開關(__vfxNumOff),標題畫面本來就有,拿掉這一列
+        //   只會讓「省電模式」跟標題畫面兩邊不一致,不是我們能決定的東西。
+        //   音樂/音效無頭環境量不到(沒有使用者手勢→不會播),排最後是依「音訊解碼常駐且切背景不停」推估。
+        var opts = [
+            { k: 'noanim', name: '關閉戰鬥動畫', desc: '怪物/玩家/傭兵/寵物/召喚的逐幀動畫停止（傷害/戰鬥數值不變）' },
+            { k: 'nofx', name: '關閉光暈與濾鏡', desc: '裝備與怪物的發光、畫面濾鏡等裝飾效果關閉' },
+            { core: 'vfx', name: '關閉戰鬥特效', desc: '不再播放技能與攻擊的特效動畫' },
+            { core: 'vfxnum', name: '關閉傷害數字', desc: '不再跳出傷害/治療的浮動數字' },
+            { core: 'bgm', name: '關閉背景音樂', desc: '同遊戲中音量列的音樂開關' },
+            { core: 'sfx', name: '關閉音效', desc: '同遊戲中音量列的音效開關' }
+        ].filter(function (o) { return !o.core || coreReady(o.core); });
+        var rows = opts.map(function (o) {
+            var checked = o.core ? !CORE[o.core].get() : on(o.k);   // 核心那四項:勾選＝該效果關閉
+            var attr = o.core ? ('data-pscore="' + o.core + '"') : ('data-ps="' + o.k + '"');
+            return '<label style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #1e293b;border-radius:10px;margin-bottom:8px;cursor:pointer;background:#0b1222;">'
+                + '<input type="checkbox" ' + attr + ' ' + (checked ? 'checked' : '') + ' style="width:18px;height:18px;flex:none;accent-color:#22c55e;">'
+                + '<span><span style="font-weight:600;">' + esc(o.name) + '</span><span style="display:block;font-size:11px;color:#94a3b8;margin-top:2px;">' + esc(o.desc) + '</span></span></label>';
+        }).join('');
+        var card = document.createElement('div');
+        // max-height:100% 是相對「遮罩扣掉 padding 後」的高度 —— 橫幅讓位(applyBannerPad 改的是同一個 padding)
+        // 自動吃得到,不必再自己算 dvh。清單自己捲,標題與「完成」永遠留在畫面上。
+        card.style.cssText = 'background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:14px;max-width:460px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.6);';
+        card.innerHTML = '<div style="padding:16px 18px;border-bottom:1px solid #1e293b;flex:0 0 auto;"><div style="font-size:17px;font-weight:700;">🔋 省電模式</div>'
+            + '<div style="font-size:12px;color:#94a3b8;margin-top:3px;">由上往下省電效果遞減，覺得耗電或卡就從上面開始勾；不影響任何遊戲數值。</div></div>'
+            + '<div style="padding:12px 14px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">' + rows + '</div>'
+            + '<div style="padding:12px 16px;border-top:1px solid #1e293b;text-align:right;flex:0 0 auto;"><button id="afk-ps-close" style="background:#0ea5e9;border:none;color:#04263a;font-weight:700;border-radius:8px;padding:8px 16px;cursor:pointer;">完成</button></div>';
+        ov.appendChild(card); document.body.appendChild(ov);
+        function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+        ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+        card.querySelector('#afk-ps-close').addEventListener('click', close);
+        card.querySelectorAll('input[data-ps]').forEach(function (cb) {
+            cb.addEventListener('change', function () { set(cb.getAttribute('data-ps'), cb.checked); applyNofx(); });
+        });
+        card.querySelectorAll('input[data-pscore]').forEach(function (cb) {
+            // 勾選＝省電＝把該效果關掉 → 傳給核心的是「要不要開啟」,所以取反
+            cb.addEventListener('change', function () {
+                try { CORE[cb.getAttribute('data-pscore')].set(!cb.checked); } catch (e) {}
+            });
+        });
+    }
+
+    try { console.log('[AFK-powersave] hooks OK — 省電模式（關動畫/關光暈濾鏡）已就緒。'); } catch (e) {}
+})();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[L1_OFFLINE_ENGINE:afk-powersave.js]', e);
+    }
+    }
+
+    return {
+        MODULES: MODULES,
+        count: MODULES.length
+    };
+});
