@@ -4,13 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-20 · Gemini）
+## 目前狀態（2026-12-24 · Gemini）
 
-- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已完整備份 `private-mod` 與 `v3.0-stable` 標籤，本機備份標籤 `v4-m2.7`（`752f3bdbd`）、`v4-m2.8`（`be02ab518`）。
-- **v4.0 M3 全階段（M3.1＋M3.2＋M3.3：底層大掃除與檔案瘦身）已完成並本機提交**，版本 `1220-0330`，未推送遠端。原根目錄 76 支 `afk-*.js` 已全面瘦身收斂（僅留 1 支不可停用逃生門地基 `afk-toggles.js`），164.8 KB `mod-theme-lineage.js` 已徹底退役，[index.html](index.html) 載入腳本由 140 支大減至 **72 支**（方案 A：不動原版 34 支 `js/*.js`）。待使用者檢視並決定是否標記 `v4-m3` 標籤／push 後，下一步進入 **v4.0 M4（野外練功區分區 HD-2D 大底圖大擴圖）**。
-- 單元測試與簽章基準：**28 支檔案、196 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已同步 `v4-unified`（`ca87c903f`）及標籤 `v3.0-stable`、`v4-m2.8`（`be02ab518`）、`v4-m3`（`ca87c903f`）。
+- **v4.0 M4（野外練功區分區 HD-2D 大底圖大擴圖：新增 10 張 `1600×900` 主題大底圖＋140+ 鍵名多對一映射＋零閃爍原生查表）已完成並本機提交**，版本 `1224-2218`，未推送遠端。下一步為 **v4.0 M5（滿版放置野外戰場「動態演出升級」）**，待使用者確認後啟動。
+- 單元測試與簽章基準：**29 支檔案、198 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M4 野外練功區分區 HD-2D 大底圖大擴圖（1224-2218 · Gemini）**：
+  - **10 張全新 `1600×900` 暗黑寫實 2:1 斜角分區大底圖（`rpg/arenas/field_*_hd.jpg`）**：新增深層地監（`deep_dungeon`）、象牙塔（`ivory_tower`）、海音水下／伊娃王國（`heine_water`）、龍之谷深處地監（`dragon_dungeon`）、傲慢之塔中高層（`pride_upper`）、歐瑞雪原與冰晶雪壁（`oren_snow`）、風木荒漠與蟻洞沙窟（`desert_ant`）、夢幻之島秘境（`dream_island`）、遺忘之島與海賊荒岸（`forgotten_island`）、拉斯塔巴德／魔族暗黑聖殿（`dark_citadel`）；全 10 張皆通過中央 `35%–70% × 42%–82%` 戰鬥站立帶離線疊合總覽圖逐張目視體檢。
+  - **多對一主題映射與 `O(1)` 零閃爍查表（`data/db-field-scenes.js`、`ui/l1-stage-idle.js`、`js/13-shop-save.js`、`ui/l1-dock.js`）**：連同既有 6 張構成 **16 大區域主題圖庫**，覆蓋全遊戲 **140+ 個**高頻野外／地監／高塔／副本檔名鍵；於 `js/13-shop-save.js` `applyAreaBackground()` 改為原生同步查表並直接觸發 `L1_DOCK.syncStageAmbientBackdrop()`，徹底根除 `updateUI()` 重寫舊圖與 `#l1-stage-ambient` 之間的閃爍競態，並保留 `l1_stage_idle` 逃生門可逆還原。
+  - **驗證**：新增 `tests/unit/v400-m4-field-backdrops.test.mjs`（驗證 16 張 JPEG 實存與 SOF 尺寸 `1600×900`、130+ 鍵名與精準查表可逆性），雙簽章與 `verify-all.mjs` 7/7 關全過（29 支、198/198、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`）；無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機連切全 10 大新區域地圖全數 `visible: true, matched: true`（`0 pageerror`、`0` 筆 HTTP 404），並親眼目視通過象牙塔 6F、伊娃王國、傲慢之塔 51~60F 與歐瑞雪原實戰截圖。**未實機驗證**：實體手機、整夜掛機。
 
 - **v4.0 M3.3 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組 × M3 大掃除收官（1220-0330 · Gemini）**：
   - **6 支原生核心模組（均採 UMD 雙寫＋`try/catch`＋完整保留各自 `AFK_TOGGLES` 逃生門）**：
@@ -151,8 +156,8 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
   - ✅ **M3.1（已完成）**：拆除 `mod-theme-lineage.js`、抽離 `data/db-{town,field}-scenes.js` 與 `ui/l1-stage-idle.js`、建立 `styles/{classic-theme,login-shrine}.css` 並解除 `client-shell.css` 22 處 `l1-theme` 依賴、封存 `scripts/sync-upstream.mjs`。
   - ✅ **M3.2（已完成）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用 `L1_DEVICE` 互斥判準）、原生收編有效功能並淘汰 19 支舊檔。
   - ✅ **M3.3（已完成）**：將剩餘 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組（保留各逃生門開關 ID 與地基 `afk-toggles.js`），根目錄 76 支 `afk-*.js` 收斂至 1 支、`index.html` 腳本降至 72 支，同步更新 `verify-all.mjs` 錨點與 28 支測試全過。
-- **v4.0 M4（下一步）**：野外練功區分區 HD-2D 大底圖大擴圖（8–10 張主題底圖寫入 `data/db-field-scenes.js` 覆蓋絕大多數高頻練功區）。
-- **v4.0 M5**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
+- ✅ **v4.0 M4（已完成）**：新增 10 張 `1600×900` 分區 HD-2D 野外大底圖（與既有 6 張共 16 大區域覆蓋 140+ 鍵名），`applyAreaBackground()` 原生同步查表零閃爍並全過站立帶離線體檢與實機切圖驗收。
+- **v4.0 M5（下一步）**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 
 ## 注意
 

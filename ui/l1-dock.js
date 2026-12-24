@@ -2949,6 +2949,7 @@
     chooseTownLayoutAvoiding: chooseTownLayoutAvoiding,
     clampHudPosition: clampHudPosition,
     extractBgUrl: extractBgUrl,
+    syncStageAmbientBackdrop: syncStageAmbientBackdrop,
     buildPartyHudSnapshot: buildPartyHudSnapshot,
     formatIdleDashboardSnapshot: formatIdleDashboardSnapshot,
     resolveQuickSlotView: resolveQuickSlotView,

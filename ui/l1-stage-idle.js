@@ -799,24 +799,31 @@
         }
         var decoded = bg;
         try { decoded = decodeURIComponent(bg); } catch (e) {}
-        for (var fname in FIELD_HD_BACKDROPS) {
-            if (!Object.prototype.hasOwnProperty.call(FIELD_HD_BACKDROPS, fname)) continue;
-            var hdUrl = FIELD_HD_BACKDROPS[fname];
-            var hdFile = hdUrl.split('/').pop().split('?')[0];
-            if (decoded.indexOf(hdFile) >= 0) {
-                if (typeof bv.setAttribute === 'function') bv.setAttribute('data-l1-field', fname);
-                return false;
+        var urlMatches = decoded.match(/url\(\s*['"]?([^)'"]+)['"]?\s*\)/gi);
+        var lastUrl = urlMatches && urlMatches.length ? urlMatches[urlMatches.length - 1] : decoded;
+        var pathOnly = lastUrl.replace(/^url\(\s*['"]?|['"]?\s*\)$/gi, '').split('?')[0];
+        var baseName = pathOnly.split('/').pop();
+
+        // 若已是 HD 野外底圖，直接冪等返回（不重寫 style）
+        if (baseName && /^field_[a-z0-9_]+_hd\.jpg$/i.test(baseName)) {
+            if (typeof bv.getAttribute === 'function' && !bv.getAttribute('data-l1-field')) {
+                if (typeof bv.setAttribute === 'function') bv.setAttribute('data-l1-field', baseName);
             }
-            if (decoded.indexOf('/' + fname) >= 0 || decoded.indexOf('"' + fname) >= 0 || decoded.indexOf("'" + fname) >= 0 || decoded.indexOf(fname) >= 0) {
-                if (typeof bv.setAttribute === 'function') {
-                    bv.setAttribute('data-l1-orig-battle-bg', bg);
-                    bv.setAttribute('data-l1-field', fname);
-                } else {
-                    bv._l1OrigBattleBg = bg;
-                }
-                bv.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.06), rgba(10, 8, 6, 0.22)), url("' + hdUrl + '")';
-                return true;
+            return false;
+        }
+
+        // O(1) 精準檔名查表（避免短檔名誤搶長檔名，如「沙漠.jpg」誤搶「底比斯 沙漠.jpg」）
+        var matchedKey = (baseName && Object.prototype.hasOwnProperty.call(FIELD_HD_BACKDROPS, baseName)) ? baseName : '';
+        if (matchedKey) {
+            var hdUrl = FIELD_HD_BACKDROPS[matchedKey];
+            if (typeof bv.setAttribute === 'function') {
+                bv.setAttribute('data-l1-orig-battle-bg', bg);
+                bv.setAttribute('data-l1-field', matchedKey);
+            } else {
+                bv._l1OrigBattleBg = bg;
             }
+            bv.style.backgroundImage = 'linear-gradient(rgba(10, 8, 6, 0.06), rgba(10, 8, 6, 0.22)), url("' + hdUrl + '")';
+            return true;
         }
         if (typeof bv.removeAttribute === 'function') bv.removeAttribute('data-l1-field');
         return false;

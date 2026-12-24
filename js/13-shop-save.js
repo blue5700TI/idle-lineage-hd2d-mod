@@ -122,8 +122,33 @@ function applyAreaBackground() {
         let _s1920 = areaBg1920(_nm);   // 🖼️ v3.2.80 新版 1920×1080 同名場景圖(同步判定·優先於分類 fallback)
         if (_s1920) { useSrc = _s1920; useFit = true; }
         else if (fbImg) { let _fb = upgradeAreaPath(fbImg); useSrc = _fb.indexOf('/') >= 0 ? _fb : `assets/background/${_fb}`; useFit = !AREA_BG_NOFIT.has(fbImg); }   // ⚔️ 預設 area-fit，僅舊 castle.png/Rift.png 例外；🖼️ fallback 圖亦經 upgradeAreaPath 升級 1920×1080(若有新圖)
-        if (useSrc) { bv.style.backgroundImage = `url("${useSrc}")`; bv.style.backgroundSize = useFit ? 'cover' : ''; bv.classList.toggle('area-fit', useFit); bv.classList.add('has-bg'); }   // 🖥️ 條狀比例背景改 cover＋area-fit(戰鬥框由 flex 吃滿地圖面板·背景滿版置中裁切)、其餘清空 inline 回退 CSS 的 cover
-        else { bv.style.backgroundImage = ''; bv.style.backgroundSize = ''; bv.classList.remove('area-fit'); bv.classList.remove('has-bg'); }
+        if (useSrc) {
+            let _hdApplied = false;
+            if (typeof window !== 'undefined' && window.L1_FIELD_SCENES && window.L1_FIELD_SCENES.FIELD_HD_BACKDROPS
+                && (!window.L1_STAGE_IDLE || typeof window.L1_STAGE_IDLE.isEnabled !== 'function' || window.L1_STAGE_IDLE.isEnabled())) {
+                let _rawBase = '';
+                try { _rawBase = decodeURIComponent(useSrc).split('?')[0].split('/').pop(); } catch (_eDec) { _rawBase = String(useSrc).split('?')[0].split('/').pop(); }
+                let _hdUrl = _rawBase && window.L1_FIELD_SCENES.FIELD_HD_BACKDROPS[_rawBase];
+                if (_hdUrl) {
+                    let _targetBg = `linear-gradient(rgba(10, 8, 6, 0.06), rgba(10, 8, 6, 0.22)), url("${_hdUrl}")`;
+                    bv.setAttribute('data-l1-orig-battle-bg', `url("${useSrc}")`);
+                    bv.setAttribute('data-l1-field', _rawBase);
+                    if (bv.style.backgroundImage !== _targetBg) bv.style.backgroundImage = _targetBg;
+                    _hdApplied = true;
+                }
+            }
+            if (!_hdApplied) {
+                bv.removeAttribute('data-l1-field');
+                bv.style.backgroundImage = `url("${useSrc}")`;
+            }
+            bv.style.backgroundSize = useFit ? 'cover' : '';
+            bv.classList.toggle('area-fit', useFit);
+            bv.classList.add('has-bg');
+        }   // 🖥️ 條狀比例背景改 cover＋area-fit(戰鬥框由 flex 吃滿地圖面板·背景滿版置中裁切)、其餘清空 inline 回退 CSS 的 cover
+        else { bv.style.backgroundImage = ''; bv.style.backgroundSize = ''; bv.removeAttribute('data-l1-field'); bv.classList.remove('area-fit'); bv.classList.remove('has-bg'); }
+    }
+    if (typeof window !== 'undefined' && window.L1_DOCK && typeof window.L1_DOCK.syncStageAmbientBackdrop === 'function') {
+        try { window.L1_DOCK.syncStageAmbientBackdrop(); } catch (_eAmb) {}
     }
     let tv = document.getElementById('town-view');
     if (tv) {
