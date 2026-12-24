@@ -1,0 +1,65 @@
+/* 保留原生怪物節點、點擊與血條。座標相對於 800×450，隨客戶端等比縮放。 */
+html.l1-v4-client #battle-view.area-fit[data-m5] #mob-list {
+    position: absolute;
+    right: 1%;
+    bottom: 15%;
+    width: 57% !important;
+    gap: 4px;
+}
+html.l1-v4-client #battle-view[data-m5] #mob-list .mob-target { min-width: 0; }
+#battle-view[data-m5] :is(.party-sprite, #player-morph-sprite) { pointer-events: none; }
+#battle-view[data-m5] #pet-layer { z-index: 29 !important; }
+.m5-arrows {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 35;
+}
+html:has(#battle-view[data-m5="eco"]) #vfx-layer :is(.vfx-spell, .vfx-arrow, .vfx-blood) { display: none; }
+html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display: none; }
+.m5-loot {
+    position: absolute;
+    z-index: 35;
+    pointer-events: none;
+    translate: -50% -100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    white-space: nowrap;
+    color: #f8edcc;
+    font: bold 12px/1.4 "Microsoft JhengHei", sans-serif;
+    text-shadow: -1px -1px 1px #130c07, 1px 1px 1px #130c07, 0 0 4px #000;
+    max-width: 126px;
+
+}
+.m5-loot[data-rank="rare"] { color: #85eaff; }
+.m5-loot[data-rank="legend"] { color: #ffca55; }
+.m5-loot[data-rank="relic"] { color: #f5a4ff; }
+.m5-loot img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+.m5-loot::before, .m5-loot::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: 0;
+    width: 30px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 10px currentColor, inset 0 0 5px currentColor;
+}
+.m5-loot::before {
+    width: 8px;
+    height: 78px;
+    background: linear-gradient(transparent, currentColor);
+    box-shadow: 0 0 14px currentColor;
+    opacity: .88;
+    border-bottom: 2px solid white;
+}
+.m5-loot:not([data-rank="normal"])::before {
+    width: 14px;
+    height: 96px;
+    background: linear-gradient(transparent, currentColor 72%, #fff);
+    box-shadow: 0 0 18px currentColor;
+}
+.m5-loot[data-rank="normal"]::before { height: 40px; opacity: .45; }
+[data-m5="eco"] .m5-loot::before, [data-m5="eco"] .m5-loot::after { display: none; }

@@ -188,6 +188,7 @@ function gainItem(id, cnt=1, silent=false, forceNormal=false, affixOld=false, de
     if(DB.items[id] && DB.items[id].grantSkills) { calcStats(); renderSkillSelects(); }   // 取得授予技能的頭盔：立即生效
     
     if(typeof auditTrackGain === 'function') auditTrackGain(itemInfo);   // 統計：掉落計數
+    try { if (_vfxLootCtx && _lootMobInfo) window.L1_FIELD_FX?.loot(_lootMobInfo.uid, d, cnt); } catch (e) {}
     try { if (_vfxLootCtx && d && d.gachaWeight === 1 && typeof vfxRareDrop === 'function') vfxRareDrop(d.n); } catch(e){}   // ✨ VFX：潘朵拉權重=1 的稀有掉落金色閃光
     try {
         if (_deferCatchupUi) deferCatchupAutoSort();

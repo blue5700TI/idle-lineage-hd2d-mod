@@ -1466,6 +1466,7 @@ function _petAnimApply() {
         let layer = _petLayerEl();
         if (!host || !layer) return;
         let outs = (typeof player !== 'undefined' && player && player.cls) ? petsOutList() : [];
+        const petCount = outs.length;
         if (typeof summonRenderList === 'function') outs = outs.concat(summonRenderList());   // 🧙 v3.2.19 召喚物 v2 共用寵物圖層（同欄位協定：uid/form/_px/_py/_dir/_animAct/_downed）
         if (typeof guardRenderList === 'function') outs = outs.concat(guardRenderList());   // 🏰 城堡護衛 v2 共用寵物圖層（同欄位協定·八方向 assets/anim/<form>/d<dir>）
         let show = _petInWild() && !(bv && bv.classList.contains('hidden'));
@@ -1473,9 +1474,12 @@ function _petAnimApply() {
         layer.querySelectorAll('[data-pet]').forEach(el => { if (!show || !outs.some(p => p.uid === el.getAttribute('data-pet'))) el.remove(); });
         if (!show) return;
         let hostRect = host.getBoundingClientRect();
-        for (let p of outs) {
+        for (const [i, p] of outs.entries()) {
             if (!p._downed) _petWanderStep(p, host, hostRect);   // 倒地/死亡殘影不再移動（v3.2.19 修：原本倒地仍會閒晃漂移）
+            const field = window.L1_FIELD_STAGE;
+            const placed = field?.mode && i < petCount;
             let dir = (p._dir != null) ? p._dir : 6;
+            if (placed) dir = field.pet(_petSpriteEl(layer, p), i, p, dir);
             let gfxForm = p.formGfx || p.form;   // 👑 v3.2.25 動態別名：顯示名≠圖檔資料夾（精靈王借用強力精靈圖·強力精靈改用一般精靈圖）
             let a = _pet8Cache[gfxForm + '#' + dir];
             if (a === undefined) _pet8Probe(gfxForm, dir);
@@ -1486,8 +1490,10 @@ function _petAnimApply() {
                 if (!a || a === 'probing') continue;
             } else p._dirLoaded = dir;
             let el = _petSpriteEl(layer, p);
-            el.style.left = (p._px * 100) + '%';
-            el.style.top = (p._py * 100) + '%';
+            if (!placed) {
+                el.style.left = (p._px * 100) + '%';
+                el.style.top = (p._py * 100) + '%';
+            }
             // 動作選擇：倒地=death 末幀 hold；單次動作(attack/skill/hurt/death)播完回 walk/idle
             let act = null, f = 0;
             if (p._downed) {
@@ -1501,11 +1507,12 @@ function _petAnimApply() {
                 } else p._animAct = null;
             }
             if (act === null) {
-                let seq = (p._moving && a.walk) ? a.walk : a.idle;
-                act = (p._moving && a.walk) ? 'walk' : 'idle';
+                let seq = (!placed && p._moving && a.walk) ? a.walk : a.idle;
+                act = (!placed && p._moving && a.walk) ? 'walk' : 'idle';
                 let ofs = 0; { let s = String(p.uid); for (let j = 0; j < s.length; j++) ofs += s.charCodeAt(j); }
                 f = (Math.floor(Date.now() / (1000 / PET_ANIM_FPS)) + ofs) % seq.length;
             }
+            if (placed && field.mode === 'eco' && !p._downed) { act = 'idle'; f = 0; }
             let seq = a[act]; if (!seq || !seq[f]) continue;
             let im = el.querySelector('.pet-body'), sh = el.querySelector('.pet-shadow');
             if (im.src !== seq[f].src) im.src = seq[f].src;

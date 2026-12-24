@@ -1,5 +1,6 @@
 # 放置天堂｜雙模式 RPG・HD-2D 私人魔改版開發規格（v3.3・對齊 v1.6.0 真實架構與 `/grill-me` 三部曲決議）
 
+- **v4.0 M5 已完成（2026-12-24）**　滿版放置野外戰場新增動態站位、衝刺、傭兵羽箭、法術對位與掉寶光柱，沿用三段畫質。驗收記錄見 [HANDOFF.md](HANDOFF.md)。
 - **文件版本**：v3.3（2026-11-30）。承接 `v1.6.0`（`RPG-05` 同行協戰）實作成果，納入 `/grill-me` 訪談定案之 `v1.7.0`–`v1.9.0` 三部曲詳細規格。
 - **基底專案**：[pp771007 加掛版](https://github.com/pp771007/idle-lineage-class)（鎖定 commit `5dda7e9d193d745e5a5e4dd29c6eacc224a05517`，`app 3.4.10`）；原作：[shines871 經典版](https://github.com/shines871/idle-lineage-class)（`GAME_VERSION v3.9`）；UI/UX 參考：[lostshin 舒適版](https://lostshin.github.io/idle-lineage-class/)。
 - **現行實作狀態**：**`v0.1`–`v1.9.0` 主線三部曲全數完成並通過實機與單元測試驗收（`43/43` 全過）**（詳見 [PROJECT_STATUS.md](file:///c:/lineage-hd2d/PROJECT_STATUS.md)）。

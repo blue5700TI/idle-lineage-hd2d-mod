@@ -4,13 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-24 · Gemini）
+## 目前狀態（2026-12-24 · Codex）
 
-- 目前開發分支 **`v4-unified`**（由 `v3.0-stable` 標籤 `abc40340c` 分出）；遠端 `mod`（blue5700TI/idle-lineage-hd2d-mod）已同步 `v4-unified`（`ca87c903f`）及標籤 `v3.0-stable`、`v4-m2.8`（`be02ab518`）、`v4-m3`（`ca87c903f`）。
-- **v4.0 M4（野外練功區分區 HD-2D 大底圖大擴圖：新增 10 張 `1600×900` 主題大底圖＋140+ 鍵名多對一映射＋零閃爍原生查表）已完成並本機提交**，版本 `1224-2218`，未推送遠端。下一步為 **v4.0 M5（滿版放置野外戰場「動態演出升級」）**，待使用者確認後啟動。
-- 單元測試與簽章基準：**29 支檔案、198 項全過**（`node scripts/verify-all.mjs` 7/7 關 PASS、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`、`git diff --check` 零空白錯誤）。因 `sw.js` 刻意不 `skipWaiting`，本機開 `http://127.0.0.1:8766` 檢視前請先關閉所有舊分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5 滿版野外動態演出已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1224-2322`**，`CODE_VERSION: code-79430d4f7ce5`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（30 支、203/203、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5 滿版放置野外戰場動態演出（1224-2322 · Codex）**
+  - `ui/l1-field-stage.js`、`ui/l1-field-fx.js`、`styles/l1-field-stage.css` 接上既有精靈時鐘。主角與傭兵依武器分排，寵物跟隨，近戰連擊從目前位置續接。沿用八方向羽箭與原廠法術，擊殺 UID 與實際入袋物品配對才播光柱。行動版與關閉全螢幕殼沿用舊版配置。
+  - 畫質沿用三檔。未指定畫質時，單純啟用省電選項外掛不代表玩家已選省電。明確選擇及舊版關動畫偏好優先。原版特效節點數會影響受擊粒子的亂數呼叫次數，傭兵箭必須維持獨立圖層，省電以隱藏名額維持原版特效計數。未改攻擊公式、Tick、存檔格式、assets/ 或 public/。
+  - 隔離 Chrome 載入真實測試存檔，組隊使用法師、妖精、騎士與測試加入的牧羊犬。檢查 16 張底圖、1280×800 連拍、1920×977、390×844、三檔切換、回城清場。以測試程式指定地圖、強化目標血量及觸發特效，並非全部透過 UI 自然遭遇。未驗實體手機、整夜掛機。
+  - 以相同快照、固定亂數及正式普攻 Tick 分支，比對 v4-m4 原始演出函式與 M5 三檔。120 Tick、0.19 秒攻速，隊友與寵物每 6 Tick 觸發攻擊，四組均為主角普攻 63 次、總傷害 13,698、DPS 1,141.5、亂數呼叫 2,758 次，逐擊差異 0。新增 `tests/unit/v400-m5-field.test.mjs` 守住小數節拍、站位、連擊、掉落、箭層隔離與省電清理。
 
 - **v4.0 M4 野外練功區分區 HD-2D 大底圖大擴圖（1224-2218 · Gemini）**：
   - **10 張全新 `1600×900` 暗黑寫實 2:1 斜角分區大底圖（`rpg/arenas/field_*_hd.jpg`）**：新增深層地監（`deep_dungeon`）、象牙塔（`ivory_tower`）、海音水下／伊娃王國（`heine_water`）、龍之谷深處地監（`dragon_dungeon`）、傲慢之塔中高層（`pride_upper`）、歐瑞雪原與冰晶雪壁（`oren_snow`）、風木荒漠與蟻洞沙窟（`desert_ant`）、夢幻之島秘境（`dream_island`）、遺忘之島與海賊荒岸（`forgotten_island`）、拉斯塔巴德／魔族暗黑聖殿（`dark_citadel`）；全 10 張皆通過中央 `35%–70% × 42%–82%` 戰鬥站立帶離線疊合總覽圖逐張目視體檢。
@@ -70,59 +75,7 @@
   - **2D 討伐殿堂與經典／手機介面補完（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`ui/l1-window-manager.js`、`index.html`、`js/10-ui-tabs.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`、`mod/mod-workbench.js`）**：殿堂補齊 `uidToStableId` 對照、手動待命停補血、同伴獨立 `effMode` 牽引上限、護衛不重設既有合法目標與 `cycleHallTacticManualOrAuto`（切過待命再點或右鍵恢復自動）；戰術 UI 消除自訂重複欄位、護衛排除自身、修復每秒自動刷新 `commSt.subTab === 'tactic'`（消滅 `domWinMap` 錯誤），並於手機／非 `v4shell` 新增黑鐵古銅「戰術」頁籤（區分 `戰績換裝` 與 `戰術` 雙頁無衝突）。
   - **驗證**：新增 `tests/unit/v400-m28-tactics.test.mjs` `M2.8-Audit1`~`M2.8-Audit5` 與修正 EOF 空行，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 實測 `1075×841`（去重單筆日誌、待命不攻且 Buff 照減、純支援法師治療且不攻、保留魔力 30% 攔截一般施法／HP ≤ 25% 救援放行、自動切換即時刷新狀態卡、回村清暫態、SIG1 無 `_lastVictimId`、Slot 1 損毀不污染 Slot 4、逃生門不重置冷卻、以及免費練習 2D 殿堂實戰切換「護衛 → 手·待命 → 護衛」恢復自動）、`1024×600` 與手機 `390×844` 戰術頁切換（`0 pageerror`、遊戲資源 `0` 筆 404，僅 Browser 自動對 `/favicon.ico` 回 404）。**未實機驗證**：實體手機、整夜掛機。
 
-- **M2.8 戰術與技能頁介面整合精修（1213-0202 · Gemini）**：依使用者回饋維持「隊伍／技能／戰術」三頁並職責整合——戰術頁 6 套模板收斂為 2×3 精簡金屬磚（一屏直接露出「策略與聯動設定」），個別隊員指令收成精簡單行速覽並補上 `Lv.` 與 `#槽位` 區分同名角色；「技能」頁每位傭兵卡片標題列右側直接整合戰術指令下拉（與戰術頁雙向即時同步），且當放置聯動採用「跟隨模板」治療線時於治癒魔法下方顯示暗金接管提示而不改寫 `_healHpPct`。通過雙簽章、`verify-all.mjs` 7/7 關（183/183）與獨立無頭 Chrome `1075×841` 雙頁截圖驗收（`0 pageerror`）。
-
-- **M2.8 共用隊伍戰術系統（A/B/C 三階段，1213-0150 · Gemini）**：
-  - **階段 A（純決策引擎與放置傭兵接入）**：於 `mod/mod-squad-cmd.js` 實作無 DOM／無副作用純決策函式 `evaluateTacticsDecision`、`canSpendMpForSkill`、版本化按「模式 × 角色穩定身分」隔離儲存（`mod_squad_tactics_prefs_v2_*`，沙盒獨立、設定損毀安全回退、只讀舊模板作初值）、5 模板＋自訂、保留魔力與優先救援（HP ≤ 25% 緊急動用保留量）以及每秒一次自動切換與 5 秒遲滯解除；接通 `js/06-status-allies.js`（目標覆寫不污染玩家目標、治療門檻來源沿用隊員／跟隨模板且絕不寫回 `_healHpPct`、等值比較 `pct <= thr`、治療線 0 停用、待命與支援不主動攻擊）、`js/04-combat-attack.js`（記錄非存檔威脅來源 `_lastVictimId`）與 `js/13-shop-save.js`（SIG1 副本剝除 `_lastVictimId`）。
-  - **階段 B（寵物、召喚獸與 2D 討伐殿堂個別指令接入）**：接通 `js/22-pets.js`（待命／目標／保留魔力）與 `js/23-summons.js`（臨時召喚指令只留記憶體不落盤、離場即清；城堡護衛保留原行為）；擴充 `rpg/rpg-combat.js`（`set_tactic_profile`、`clear_manual_tactic`、不重設既有目標、手動即時指令優先、等值治療線與 0 停用）與 `rpg/rpg-scene.js`（攜帶 `stableId`/`sourceHealHpPct`、進場與每秒同步戰術意圖、沙盒獨立與勝敗清除暫態）。
-  - **階段 C（經典戰術介面與驗證）**：翻新 `ui/l1-window-manager.js` 的 `renderTacticBody` 與 `styles/windows.css`（黑鐵古銅石板生效摘要卡、5 模板＋自訂參數編輯、首次升級預設關閉「套用於放置」與「自動切換」、治療門檻來源、保留魔力比例、個別隊員指令列與缺乏能力停用原因、無隊員顯示「等待隊員加入」，並修正 `<input>` `blur`/`change` 同步重繪 DOM 競態）；新增 `tests/unit/v400-m28-tactics.test.mjs`（8 項全過），通過雙簽章與 `verify-all.mjs` 7/7 關（26 支、183/183）。以獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 真實存檔副本（不動使用者內建瀏覽器第 6、7 格）驗收 `1075×841`（3 名真實傭兵：法師／妖精／騎士，含騎士支援停用、野外待命不攻擊與跟隨模板攻擊冷卻推進、重載保留、換角隔離、外掛開關回退）、`1024×600` 與 `390×844`（`0 pageerror`、新資源 `0` 筆 404）。實體手機與整夜掛機仍待驗證。
-
-- **1213-0116** 左側組隊僅保留隊伍、技能、戰術。血盟與競技移至戰績與社交（Alt+J），同時修正開其他視窗時隱藏隊伍內容的問題。
-
-- **1213-0105** 增益列預設經典 32px，每排 10 個，移入才顯示倒數。保留 36/42/48px 常駐倒數選項。在 1075×841 以第 6、7 格測試副本確認。內建瀏覽器已修正選檔元件，使用者只要第 6、7 格，勿再匯入其他角色。
-
-- **M2.7 桌面介面精修（1212-2359）** 共用石板標題、金屬頁籤和按鈕，組隊高度收緊、經驗條放大、套裝光效限於底邊。狀態圖示調整倒數與預設位置。村莊以相同地圖比例鏡射延伸背景，NPC 座標不變。實體手機及整夜掛機仍待驗證。
-
-- **M2.6 真實存檔驗收（1212-2347）** 透過 8766 的獨立 Chrome 工作階段匯入 7 份 SIG1，共用資料取第 7 格。已驗過逐格登入、野外、儲存和重載、倉庫 656 項分類與存取、9 隻寵物與出戰、裝備重算、王族 3 名傭兵、單人正式討伐勝敗結算及返回。修復本尊未組隊時誤帶沙盒隊友、經驗門檻錯用副本表、空隊提示與 NPC 關閉鈕遭遮擋、特效蓋住浮窗。新增本機私有存檔驗章、匯入格式與欄位往復測試，無夾具時跳過。掛機僅量測 183 秒及離線 1 分鐘，未驗證整夜或實體手機。保留殿堂原有人數上限（傭兵 3、寵物 2、召喚 3）。
-
-- **M2.5 介面精修（本機 1212-1435）** 使用者希望保留原廠質感。沿用古銀、暗金與石板素材，組隊頁依人數調整高度，手動尺寸優先。修正窄版日誌換列、手機導覽延遲、地圖選單遮擋、返回雙欄時篩選消失。修正舊存檔頭像、NPC 陰影、怪物登場與八方向疊圖路徑。獨立 Chrome 測試存檔驗過 390、821、906、1180、1280 寬度來回切換、野外擊殺與重載保留位置尺寸，最後一輪無 404 或頁面錯誤。未測實體手機。待使用者看過畫面再決定備份與 M3。
-
-- **（`v4-unified` · Gemini）v4.0 右側 42px 狀態列切換尺寸 × 左側原廠常駐可移動三向縮放組隊視窗（`#l1-win-community`）**：
-  - **左側原廠常駐完整組隊窗（`ui/l1-window-manager.js`、`styles/windows.css`、`ui/l1-dock.js`）**：進遊戲登入（`#game-screen` 顯示且非 2D 殿堂）後由 `syncPinnedWindows()` 自動常駐於左側 `[12, 48]`（選角／標題頁與 2D 殿堂自動隱藏，`Esc` 不誤關常駐窗）；標題列精簡為 `組隊`＋即時人數徽章 `#l1-comm-party-count`（`單人` / `N員`）、原地 `26px` 收折／展開（`─`/`＋`）與 `✕` 取消常駐（第 5 顆系統鈕可重喚）；取消 `is-compact-mode` 改為原廠半透明骨銀雙線細框＋5 平級直達頁籤（`隊伍`/`技能`/`戰術`/`血盟`/`競技`）並隱藏 `#squad-panel > .panel-header` 與 `#squad-body > div:first-child` 重複結構，所有 `.l1-win` 補齊右緣 `.l1-win-resize-e`、底緣 `.l1-win-resize-s` 與右下 `.l1-win-resize` 三向縮放（最小 `236×180`）及位置／尺寸／收折／釘選持久化（`l1_v4_win_pos_v1`）；修正切至 `戰術`/`血盟`/`競技` 時主迴圈 `renderSquadPanel()` 清掉 inline 樣式殘留問題（`#squad-panel.hidden { display: none !important; }`）。
-  - **右側狀態列圖示放大與清晰倒數（`ui/l1-dock.js`、`styles/client-shell.css`）**：`BUFF_ICON_SIZES = { md: 36, lg: 42, xl: 48 }` 預設放大至 `42×42px`（無握把，左鍵本體直拖），右鍵選單 `#l1-buff-ctx-menu` 頂部新增「`中 36` / `大 42` / `特大 48`」切換＋直橫排＋歸位＋隱藏（雙擊左下 `#l1-status-card` 恢復），倒數角標 `.l1-buff-cd` 提升至 `11px` 粗體深描邊；`#l1-shared-buff-dock` 同步避讓至 `top: 176px`。
-  - **驗證**：更新 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、171/171、`FORBIDDEN_HITS=0`、`code-0d9a0d41779e`）；於 `1920×1080` 以 Page 1 Slot 4（Lv.84 王族＋2 協力傭兵）兩輪實機驗收並親眼檢視 5 張截圖：進遊戲自動常駐、`42×42px` → 右鍵切換 `48×48px` → 直拖位移歸位、右緣拉大 `450px` 再右下角縮回 `250px`、`26px` 原地收折與展開、`15px` 血魔條不溢字、以及 `戰術`/`血盟`/`競技` 頁籤徹底隱藏 `#squad-panel`（`0 console.error`、新資源 `0` 筆 HTTP 404）。
-
-- **（`v4-unified` · Gemini）v4.0 全幅無黑邊村野融合 × 左側同行隊伍／右側狀態列 × 雙欄日誌與放置戰情儀表板**：
-  - **全幅無黑邊舞台延伸與村野狀態列同步（`ui/l1-dock.js`、`styles/client-shell.css`）**：於 `#map-view-panel` 最底層建立唯讀鏡像層 `#l1-stage-ambient`（不改寫 `#battle-view.style.backgroundImage`，保留 `mod-theme-lineage.js` 可逆同步與 6 張 HD 野外升級機制）——野外以 `cover`（`center 68%`）全寬鋪滿、未重繪 1998 舊圖套暗黑暖古銅調色；村莊保留 16:9 精準 NPC 座標並將左右擴展為同圖模糊景深延伸（`blur(14px) brightness(0.68)`）＋水平羽化遮罩消除左右死黑邊；移除村莊隱藏 `#status-icon-bar` 規則使增益圖示列於村莊與野外雙常駐。
-  - **螢幕左側「同行隊伍明細」HUD（`ui/l1-dock.js`、`styles/client-shell.css`）**：於桌機放置模式（`#col-center`）新增與右側狀態列對稱之 `#l1-stage-party-hud`，依 `buildPartyHudSnapshot` 即時彙整血盟傭兵、寵物、召喚獸與城堡護衛之等級與血魔條（雙重 `Math.floor`），支援收合、點擊標題開啟血盟視窗與倒地盟友一鍵「返生」；切入 2D 殿堂自動隱藏。
-  - **雙欄日誌與右下「效率／戰利／殿堂」戰情儀表板（`ui/l1-dock.js`、`styles/client-shell.css`、`rpg/rpg-scene.js`）**：桌機放置模式（`>= 1180px`）啟用 `.is-dual-chat`（左 58% 戰鬥日誌＋過濾／右 42% 系統掉寶或世界頻道，雙邊獨立暫停且修正高速連發時捲動位置誤判 `已暫停`）；右下於放置模式改為 `效率 / 戰利 / 殿堂` 三頁儀表板（匯入 `MOD_ANALYTICS`、滑動 60 秒即時率、`MOD_BAG_CORE` 清倉提醒、主力藥水／箭矢警戒、最近掉落與 5 大 BOSS 冷卻，點任一王經 `options.selectedBossId` 直開 2D 鎖定該王），進入 2D 自動切回單欄「討伐」與經典 `F1–F3 / F5–F12` 戰鬥技能快捷列；關閉 `v4shell` 或縮窄時 100% 還原原 DOM。
-  - **驗證**：擴充 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、170/170、`FORBIDDEN_HITS=0`），並於 `1920×1080`（說話之島港口／說話之島村莊／效率・戰利・殿堂三頁）與 `1280×800`（點選克特進 2D 殿堂自動平 A）完成真實存檔實機驗證（`0 console.error`、`0` 筆新資源 404）。
-
-- **（`v4-unified` · Gemini）v4.0 全寬雙龍 HUD、F5–F12 經典消耗品／技能熱鍵與放置／2D 討伐殿堂完全共通升級**：
-  - **全寬自適應底座與聊天室可讀性（`styles/tokens.css`、`styles/client-shell.css`、`ui/l1-dock.js`、`ui/l1-window-manager.js`）**：`#l1-shared-dock` 改為 `100%` 視窗全寬（`--v4-dock-h: 246px`、`DOCK_CLEAR_H = 242`），5 段 SVG `#l1-dragon-crest` 搭配 `.l1-dragon-seg { overflow: hidden }` 伸縮兩側血魔軌條並鎖住中央與兩端龍頭比例零變形；聊天室擴大至 `199px` 顯示 7–9 行、支援上捲自動鎖定、`暫停/繼續` 與 `▼ 回最新`（`setMode`/`switchDockChatTab` 切換時重置鎖定防誤判），野外 `--v4-battle-zoom` 上限調整至 `2.4`。
-  - **F1–F3 回歸經典《天堂 1》F5–F12 快捷鍵與 10 號系統鈕補「角色裝備」（`ui/l1-dock.js`、`styles/client-shell.css`）**：24 格熱鍵盤全面改為真實藥水（依角色設定切換白／橙／紅水）、加速水／精餅／慎水／行走加速、變身卷軸、回城／瞬移卷軸與職業主動技能並綁定鍵盤 `F5–F12`；底部系統列移除重複之 8 號 `bosshall` 改設 `equip`（`角色裝備 (Alt+E)`）。
-  - **放置端 ⇄ 2D BOSS 討伐殿堂數值／隊伍／藥水／Buff 全共通（`rpg/rpg-combat.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-scene.js`）**：完整繼承本尊物理命中／傷乘區（`extraHit`、`wpnEnFinalMult`、`rlFuryMult`、屬性剋制、雙刀／鋼爪／重擊、`equipExtraAtk`/`offhandRatio`）、閃避魔防與減傷（`er`、`mrMult`、全屬性抗性、`dmgReduceMult`、動態減傷 Buff）、真實隊伍（血盟同伴、`petDerive` 寵物、`_sumDeriveAny` 召喚獸）與背包藥水自動喝水＋`consumePotion` 扣庫存（免費練習於 F11／狀態欄顯示專屬藥水圖示與 `∞` 且不耗庫存）；本尊進場隱藏假人 `Lv.35/55/75` 鈕、預設選難度 `authentic`（`原版真身`）且進戰場自動鎖王平 A（`autoCombat=true`），保留右上 `#status-icon-bar` 並於開啟選王／戰報／離開彈窗時自動隱藏防遮擋（`l1-rpg-modal-open`）且支援 Flex 滾動，空名統一 fallback 為 `'冒險者'`。
-  - **驗證**：新增 `tests/unit/v400-hud-and-parity.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（25 支、169/169）；於 `1920×1080` 與 `1280×800` 載入 `.testdata/fable5_save_4_slot4.json`（Lv.84 王族＋血盟騎士＋杜賓狗）實機驗證 0 筆新資源 404，雙龍底座滿版無誤、免費練習實戰可自動順砍黑長者。
-
-- **（`v4-unified` 本地已提交 · Claude）v4.0 M1/M2 收尾四項**（清單與做法見下方「M1/M2 收尾」）：平板直拿／手機橫拿不再兩套版面混搭、桌機城鎮顯示 HD 地圖、裝備與背包開窗自動錯開、立即存檔先確認角色已載入。新增 `tests/unit/v400-m2-wrapup.test.mjs`；`smoke-hooks.mjs` 第一／二／四輪加驗「`html.l1-v4-client` 與 `body.m-mobile` 互斥」（換回修正前的殼會重現問題，已確認擋得住）。用 `.testdata/` 7 份真實存檔（王族 691 件背包、倉庫 656 件）跑無頭瀏覽器實測：主選單（未載入角色）按底座的立即存檔，存檔一個 byte 都沒變、進遊戲後存檔照常寫入且職業／等級／裝備／背包品項與原檔一致、開關全部 10 個視窗不改金幣與背包、0 頁面錯誤（腳本 `.scratch/classic-hud-verify/v4-wrapup-realsave.mjs`）。
-
-- **（`v4-unified` 本地已提交 · Gemini）v4.0 M2 2D 討伐殿堂無縫融入主舞台 × 統一音景引擎 × 10 磚領域視窗系統化重組**：
-  - **統一音景與模式編排**：新增 `audio/audio-engine.js`（`L1_AUDIO`）整合 `js/17-audio.js`、`mod/mod-audio-fx.js`（保持 `v300-audio-polish` 相容）與 2D 殿堂 5 王 BGM，具嚴格 `rpgBgmLocked` 防疊音與 JSON `fb5_sfx`/`fb5_bgm` 預設靜音管理；新增 `core/mode-controller.js`（`L1_MODE_CTRL`）原生編排 `IDLE ↔ RPG` 切換、寫入鎖與離線游標推進。
-  - **10 磚領域視窗系統化重組（`ui/l1-window-manager.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`）**：對齊 `l1_menu_icons_hd.png`（5×2）為 `stats / equip / bag / skill / community / journal / codex / assistant / settings / system` 10 大領域視窗，淘汰雜湊 `workbench` 視窗並將配裝模擬／鍛造清倉／效率統計／智慧掛機／魔改沙盒／隊伍戰術內嵌各領域子分頁（保留 `WORKBENCH_ALIAS` 向後相容路由）；搶救 `#afk-isearch` 入袋窗（手機端自動無損還原）、支援角色狀態行內改名、`#m-afk-navrow` 隱藏與補齊 `MOD_PRIVATE_HUB`／`#m-afk-nav-*` 真實 ID。
-  - **共用雙龍 HUD 與圖示化 F1–F3 快捷盤（`ui/l1-dock.js`、`styles/client-shell.css`）**：桌面放置端 F1–F3 2×4 全面圖示化（含動態手動技能）、新增「討伐」對話分頁與 `L1_DOCK.setMode('idle' | 'rpg', adapter)` 接管；修正 `#town-view` 頂部 38px 留白避免地圖條遮擋 NPC 名牌。
-  - **2D 討伐殿堂無縫嵌入（`rpg/rpg-scene.js`、`styles/client-shell.css`）**：桌機完整客戶端模式掛入 `#l1-rpg-stage`（`.is-embedded`），顯示 `#rpg-embedded-topbar`（0 Emoji）並與共用雙龍底座／右上 `#l1-shared-buff-dock` 同步，且將嵌入選王／戰報／離開彈窗約束於 `bottom: 38px` 舞台安全區內避開底座龍頭遮擋（保留登入頁與手機回退）。
-  - **野外戰場比例與底座五項治本精修（`styles/client-shell.css`、`ui/l1-dock.js`）**：
-    - `#map-view-panel` 承接頂部 38px 地圖條留白；`#battle-view.area-fit` 鎖定 `800×450` 與 `#mob-list` `242px` 原版幾何並依舞台空間自動計算 `--v4-battle-zoom`（`[1.0, 2.0]`）等比放大，人怪距離與特效比例恢復精準（武器 `screen`／影子 `multiply` 零黑框）；
-    - `#status-icon-bar` 桌機期掛進 `#col-center` 脫離放大並恢復原版 `row-reverse wrap` 右上橫排換列（手機版無損歸位 `#battle-view`）；
-    - 右下 `#l1-right-frame` 鎖定 `grid-template-rows: 152px 38px`，確保 10 格系統金磚（`32px`）完整露出不被擠出底緣，並修正 F1 `傳送術` 原地替換 `teleport` 保留第 8 格 `立即存檔`；
-    - 左下 `#l1-status-card` 加強 `minmax(0, 1fr)`／`overflow: hidden` 防撐爆與 `formatCompactGold` 破億／破千萬單位精簡（懸停完整顯示千分位），保住「音效」「音樂」雙鈕完整不裁切；底座寬版石板材質＋古銅邊線收口。
-  - 新增 `tests/unit/v400-m2-unified.test.mjs`，完成雙簽章與 `verify-all.mjs` 7/7 關（`161/161`、`FORBIDDEN_HITS=0`），並完成城鎮／殿堂與 `說話之島港口` 野外戰鬥多斷點（`1280×800`、`1280×1080`、`390×844`）實機瀏覽器驗收（`0 console.error`、新資源 `0` 筆 404；另上游既有舊圖如 `assets/npc/*/idle_s_0.png`、`assets/anim/*/spawn_0.png` 缺檔 404 非本次引入）。
-
-- **（`v4-unified` 本地已提交 · Gemini）v4.0 M1 全螢幕經典 PC《天堂》客戶端原生殼 × 共用底部雙龍 HUD × 可拖曳多視窗系統**：
-  - 新增原生樣式設計系統 `styles/tokens.css`、`styles/client-shell.css`、`styles/windows.css`（無現代冷藍灰，採用 `Cubic_11.woff2`、HD 雙龍角血魔橫樑、9-Slice 古銀石板框與 10 格暖羊皮金磚系統鈕）。
-  - 新增 `ui/l1-window-manager.js`（UMD）：桌機（`>= 769px`）啟用 `html.l1-v4-client` 全螢幕客戶端模式，打破舊三欄改為滿版 16:9 城鎮／野外舞台＋頂部單排浮動古銅地圖條；提供 9 大可拖曳多視窗（狀態／裝備／背包／技能／隊伍／血盟社交統計／收藏圖鑑大典／私人工作台／設定系統）支援多窗並排（如狀態＋裝備、背包＋倉庫）、拖曳四邊夾限、點擊置頂、位置記憶（`l1_v4_win_pos_v1`）、縮小至右上收納列與 `Esc` 逐層關閉；縮至手機直式（`<= 768px`）無損歸位原 DOM。
-  - 新增 `ui/l1-dock.js`（UMD）：全站共用底部原廠雙龍 HUD（左圓徽狀態座＋中雙龍血魔與三合一古典聊天室長矛捲軸＋右 F1–F3 快捷盤與 10 格暖羊皮系統鈕），直接讀取詞彙全域 `player`/`mapState` 雙重 `Math.floor` 整數同步、即時切換 `Safety zone`/`Combat zone` 與魔龍頭戰意紅光，並雙向同步音效／音樂靜音開關。
-  - 新增 `tests/unit/v400-client-shell.test.mjs`，完成雙簽章、`verify-all.mjs` 7/7 關（`156/156`）與真實角色 `1280×800`／`1024×800`／`1280×1080`／`390×844` 四斷點實機瀏覽器驗收（`0 console.error`、新資源 `0` 筆 404）。
+較早的交接紀錄見 `git show v4-m4:HANDOFF.md`。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
@@ -157,7 +110,7 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
   - ✅ **M3.2（已完成）**：建立 `core/game-settings.js`（14 項原生設定＋預設摺疊「進階：個別外掛開關」逃生門）、整併 10 支手機補丁為單一 `ui/mobile-compact.js`＋`styles/mobile-compact.css`（與桌機殼共用 `L1_DEVICE` 互斥判準）、原生收編有效功能並淘汰 19 支舊檔。
   - ✅ **M3.3（已完成）**：將剩餘 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組（保留各逃生門開關 ID 與地基 `afk-toggles.js`），根目錄 76 支 `afk-*.js` 收斂至 1 支、`index.html` 腳本降至 72 支，同步更新 `verify-all.mjs` 錨點與 28 支測試全過。
 - ✅ **v4.0 M4（已完成）**：新增 10 張 `1600×900` 分區 HD-2D 野外大底圖（與既有 6 張共 16 大區域覆蓋 140+ 鍵名），`applyAreaBackground()` 原生同步查表零閃爍並全過站立帶離線體檢與實機切圖驗收。
-- **v4.0 M5（下一步）**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
+- ✅ **v4.0 M5（已完成）**：滿版放置野外戰場動態演出升級（主角＋傭兵＋寵物真實站位、揮砍羽箭法術特效與掉寶光柱）。
 
 ## 注意
 

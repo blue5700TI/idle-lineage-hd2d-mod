@@ -57,6 +57,7 @@ function _vfxLayer() {
     return l;
 }
 function _vfxClearAll() {   // 🎚️ v3.0.73 換地圖/回城即清空狩獵區殘留特效（死亡殘影 vfx-ghost／法術 vfx-spell／冰凍／怪技能特效）→上一張地圖尚在播放的死亡動畫不會殘留、蓋到村莊或新地圖介面。冰凍/怪技能追蹤 dict 一併清鍵避免孤兒元素。
+    window.L1_FIELD_STAGE?.clear();
     for (let cleanup of Array.from(_vfxCleanups)) { try { cleanup(); } catch (e) {} }
     _vfxPending = [];
     _vfxLastKillRect = null;
@@ -204,6 +205,25 @@ function _preloadDeathFx(name, n) {
 //    WAAPI onfinish 暫停、保險 setTimeout 被 Chrome 節流到每分鐘 1 次 → 特效元素「只進不出」越積越多。
 //    隱藏時本來就看不見，跳過生成對特效表現零影響；配合檔尾 visibilitychange→_vfxClearAll() 立即釋放已存在的。
 function _vfxMute() { return !!(window.__vfxOff || (typeof document !== 'undefined' && document.hidden) || (typeof state !== 'undefined' && state.ff)); }
+// 原版以 childElementCount 決定是否抽取受擊粒子亂數。省電時只保留名額與壽命，
+// 不下載法術影格、不逐幀更新。和正常特效共用換圖清理與重複施法防護。
+function _reserveFieldFx(layer, count, duration, registry, key) {
+    const slots = [];
+    for (let i = 0; i < count; i++) {
+        const slot = document.createElement('span');
+        slot.hidden = true;
+        slots.push(slot);
+        layer.appendChild(slot);
+    }
+    const timer = setTimeout(() => cleanup(), duration);
+    const cleanup = _vfxTrackCleanup(() => {
+        clearTimeout(timer);
+        slots.forEach(slot => slot.remove());
+        if (registry && registry[key] === cleanup) delete registry[key];
+    });
+    if (registry) registry[key] = cleanup;
+}
+
 function playSpellFx(skn, mob, caster) {
     let cleanup = null;
     try {
@@ -221,6 +241,11 @@ function playSpellFx(skn, mob, caster) {
         let r = box.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return;
         let layer = _vfxLayer();
         if (layer.childElementCount > 220) return;   // 洗版保護
+        if (window.L1_FIELD_STAGE?.mode === 'eco' && !cfg.proj) {
+            // 不改動既有命中、施法或掉落流程。
+            const count = 1 + Number(!!(cfg.shadowPrefix || cfg.shadowDirPrefix)) + (cfg.layers?.length || 0);
+            return _reserveFieldFx(layer, count, cfg.n * Math.round(1000 / (cfg.fps || 14)), _spellFxActive, fxKey);
+        }
         let nodes = [], timer = null, frame = null;
         cleanup = _vfxTrackCleanup(() => {
             if (timer !== null) clearInterval(timer);
@@ -241,11 +266,25 @@ function playSpellFx(skn, mob, caster) {
             let _bv0 = document.getElementById('battle-view'); let _br0 = _bv0 && _bv0.getBoundingClientRect();
             let _pr0 = (caster && typeof _partyMemberRect === 'function') ? _partyMemberRect(caster) : ((typeof _pmCasterRect === 'function') ? _pmCasterRect() : null);
             let _ox0 = _pr0 ? (_pr0.left + _pr0.width * 0.5) : (_br0 ? (_br0.left + _br0.width * 0.5) : ax);
-            let _oy0 = _pr0 ? (_pr0.top + _pr0.height * 0.35) : (_br0 ? (_br0.top + _br0.height * 0.98) : (ay + 120));
+            let _oy0 = _pr0 ? (_pr0.top + _pr0.height * (window.L1_FIELD_STAGE?.mode ? .54 : .35)) : (_br0 ? (_br0.top + _br0.height * 0.98) : (ay + 120));
             let _deg = (Math.atan2(ax - _ox0, -(ay - _oy0)) * 180 / Math.PI + 360) % 360;   // 0=正上·順時針
             let _sel = _pickFxDir(cfg.dirs, Math.round(_deg / 45) % 8);
             _effPrefix = cfg.dirPrefix + _sel.idx; _flipX = _sel.flip;
             if (cfg.shadowDirPrefix) _shadowPrefix = cfg.shadowDirPrefix + _sel.idx;
+        }
+        let projectile;
+        if (cfg.proj) {
+            const br = document.getElementById('battle-view')?.getBoundingClientRect();
+            const pr = caster ? _partyMemberRect(caster) : _pmCasterRect();
+            const ox = pr ? pr.left + pr.width / 2 : br ? br.left + br.width / 2 : ax;
+            const oy = pr ? pr.top + pr.height * (window.L1_FIELD_STAGE?.mode ? .54 : .35)
+                : br ? br.top + br.height * .98 : ay + 120;
+            const dur = Math.max(140, Math.min(380, Math.hypot(ax - ox, ay - oy) / 1600 * 1000));
+            if (window.L1_FIELD_STAGE?.mode === 'eco') {
+                cleanup();
+                return _reserveFieldFx(layer, 1, dur, _spellFxActive, fxKey);
+            }
+            projectile = { ox, oy, dur };
         }
         let frames = _preloadFxFrames(cfg.dir, _effPrefix, cfg.n);
         let shadowFrames = _shadowPrefix ? _preloadFxFrames(cfg.dir, _shadowPrefix, cfg.n) : null;
@@ -282,17 +321,11 @@ function playSpellFx(skn, mob, caster) {
         // 🎯 v3.0.5 投射物「飛行」：proj 型特效由施法者飛向目標命中點(ax,ay)·途中循環播放幀·抵達即消失(取代原地疊播·符合「取代丟出去的投射物」)。
         //    施法者優先用傳入的隊伍成員 sprite；未傳時才以玩家變身 sprite／戰鬥區底部中央為起點。
         if (cfg.proj) {
-            let bv = document.getElementById('battle-view');
-            let br = bv && bv.getBoundingClientRect();
-            let pr = (caster && typeof _partyMemberRect === 'function') ? _partyMemberRect(caster) : ((typeof _pmCasterRect === 'function') ? _pmCasterRect() : null);
-            let ox = pr ? (pr.left + pr.width * 0.5) : (br ? (br.left + br.width * 0.5) : ax);                       // 施法者水平＝變身 sprite 中央·退回戰鬥區中央
-            let oy = pr ? (pr.top + pr.height * 0.35) : (br ? (br.top + br.height * 0.98) : (ay + (fxH || 40) * 3));  // 施法者垂直＝sprite 胸口·退回戰鬥區底部(玩家視角)
-            let axf = (cfg.ax != null ? cfg.ax : 0.5), ayf = (cfg.ay != null ? cfg.ay : 0.5);   // 投射物錨點(哪一點沿路徑走)
+            const { ox, oy, dur } = projectile;
+            let axf = (cfg.ax != null ? cfg.ax : 0.5), ayf = (cfg.ay != null ? cfg.ay : 0.5);
             let el = mkImg(first.src, null, cfg.blend);
             if (_flipX) el.style.transform = 'scaleX(-1)';   // 🎯 4向左側：水平鏡射（NW←NE鏡射·W←E鏡射）
             el.style.left = (ox - fxW * axf) + 'px'; el.style.top = (oy - fxH * ayf) + 'px';   // 立即置於起點(避免首幀閃在終點)
-            let dist = Math.hypot(ax - ox, ay - oy);
-            let dur = Math.max(140, Math.min(380, dist / 1600 * 1000));         // 飛行時間依距離(近140ms~遠380ms)
             let frameDur = 1000 / (cfg.fps || 12);
             let _now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
             let t0 = _now();
@@ -427,6 +460,9 @@ function playSelfFx(skn, anchorRect) {   // 🩹 v3.0.95 第2參 anchorRect（�
         let refH = (_mr0 && _mr0.height > 0) ? _mr0.height : r.height;
         let layer = _vfxLayer();
         if (layer.childElementCount > 220) return;
+        if (window.L1_FIELD_STAGE?.mode === 'eco') {
+            return _reserveFieldFx(layer, 1, cfg.n * Math.round(1000 / (cfg.fps || 14)), _selfFxActive, _fxKey);
+        }
         let frames = _preloadFxFrames(cfg.dir, cfg.prefix, cfg.n);
         let first = frames[0];
         let _arFallback = !(first.naturalWidth && first.naturalHeight);   // 🩹 首播未解碼→退 1·解碼後重算一次
@@ -483,7 +519,7 @@ function _partyMemberRect(who) {
         if (!who) return null;
         if (who === player) return (typeof _pmCasterRect === 'function') ? _pmCasterRect() : null;
         let st = _allySpriteStates[String(who._slot)];
-        if (st && st.el && st.el.isConnected) { let r = st.el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return r; }
+        if (st && st.el && st.el.isConnected) { let r = (st.imgs?.bd || st.el).getBoundingClientRect(); if (r.width > 0 && r.height > 0) return r; }
     } catch (e) {}
     return null;
 }
@@ -760,6 +796,7 @@ function vfxKill(mob) {
         let _anc = _mobImgAnchor(box.querySelector('img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2)'));   // 🎯 v2.6.45 錨到怪物實體視覺中心(非方框中心)→爆裂/數字落在怪身上
         let bcx = r.left + r.width / 2, bcy = r.top + r.height / 2;   // 方框幾何中心(殘影全圖覆蓋用)
         let cx = r.left + r.width * _anc.hc, cy = r.top + r.height * _anc.vc;   // 怪物身體中心(爆裂環/核心/粒子用)
+        try { window.L1_FIELD_FX?.kill(mob.uid, r, _anc); } catch (e) {}
         _vfxLastKillRect = { left: r.left, top: r.top, width: r.width, height: r.height };   // 供稀有掉落閃光定位
         let layer = _vfxLayer();
         // 🩸 致命一擊的傷害數字：死怪在下一幀渲染前已被 settleDeadMobs 移除→渲染側 HP-delta 抓不到，故在此(格子 DOM 仍在)補顯示，使龍騎士等「一/二擊秒殺」也看得到傷害
@@ -1024,21 +1061,27 @@ let _arrowFxCache = {};       // dir(0-7) → Image（預載·避免首發閃爍
 function playArrowFx(who, target, delayMs) {
     try {
         if (_vfxMute() || !who || !target) return;   // 🚀 v3.2.65 補跑期間不生成箭矢（避免回前景爆量）
-        if (who !== player) return;   // 🏹 v3.2.65 傭兵/隊員 sprite 位置動態難可靠對位（發射點常錯位）→僅玩家射出可見箭矢，傭兵不播（傷害判定不受影響）
+        const field = window.L1_FIELD_STAGE?.mode;
+        if (who !== player && (!field || field === 'eco')) return;
         let wpn = (who.eq && who.eq.wpn) ? DB.items[who.eq.wpn.id] : null;
         if (!wpn || !wpn.isBow) return;   // 非弓（含空手/近戰）→ 不射箭
         let fire = () => {
+            if (_vfxMute() || field !== window.L1_FIELD_STAGE?.mode) return;
             let rect = _vfxSlotRect(target.uid); if (!rect) return;
-            let layer = _vfxLayer(); if (layer.childElementCount > 120) return;
+            const base = _vfxLayer();
+            const layer = who === player ? base : window.L1_FIELD_FX.arrowLayer(base.parentElement);
+            if (layer.childElementCount > 120) return;
+            if (field === 'eco') return _reserveFieldFx(layer, 1, ARROW_FX_MS);
             // 發射點：射手 sprite 的上半身；無 sprite（舊檔無 avatar／職業動畫未載入）→ 戰鬥區底部中央
             let sx, sy, sr = _partyMemberRect(who);
-            if (sr) { sx = sr.left + sr.width / 2; sy = sr.top + sr.height * 0.35; }
+            if (sr) { sx = sr.left + sr.width / 2; sy = sr.top + sr.height * (field ? .54 : .35); }
+            else if (who !== player) return;
             else {
                 let bv = document.getElementById('battle-view'), br = bv && bv.getBoundingClientRect();
                 if (!br || br.width === 0) return;
                 sx = br.left + br.width / 2; sy = br.bottom - 10;
             }
-            let tx = rect.left + rect.width / 2, ty = rect.top + rect.height * 0.45;
+            let tx = rect.left + rect.width / 2, ty = rect.top + rect.height * (field ? .62 : .45);
             // 🏹 v3.2.12 依射手→目標螢幕向量選 8 方向箭圖（箭頭即朝目標）
             let _dir = (typeof _vec2dir === 'function') ? _vec2dir(tx - sx, ty - sy) : 0;
             let img = _arrowFxCache[_dir]; if (!img) return;
@@ -2186,6 +2229,7 @@ function _playerMorphTrigger(k, skId) {   // js/04 attack／castSkill·manualCas
     let form = _playerBattleForm(); if (!form) return;
     let st = _pmState;
     if (st.act === 'death') return;   // 死亡鎖定：復活前不接受任何動作（最高權重）
+    if (k === 'attack') window.L1_FIELD_STAGE?.attack(player, st.el, player._faceTgtUid, 0);
     let newP = _PM_PRIO[k] || 0, curP = _pmCurActivePrio();   // 🎬 v3.0.106 依權重決定是否打斷（hurt>skill>attack）
     if (newP < curP) { if (k === 'attack') st.pendAtk = true; return; }   // 權重較低→不打斷（attack 排隊·hurt/skill 直接略過）
     if (k === 'skill') st.skGen = (skId === 'sk_warrior_roar');   // 🗡️ v3.0.70 戰士咆哮用「通用」skill 動作（CSV 規則）·其餘技能優先武器專屬 wskill
@@ -2398,7 +2442,7 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
             _pmState.moving = false; _pmState.mx = null;   // mx 清空＝開關切回 true 時重新以固定站位起步
             _pmState.el.style.left = 'calc(' + _pp.x + ' - ' + Math.round(_pw / 2) + 'px)';
             _pmState.el.style.bottom = (_pp.b - _playerMorphYOffset(form)) + 'px';
-            _pmState.el.style.zIndex = String(30 - _pp.b);
+            _pmState.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? 25 - Math.floor(_pp.b / 9) : 30 - _pp.b);
         }
     }
     // 🧭 v3.7.65 朝向：移動中已由 _playerMoveStep 依移動向量寫入 player._faceD（走路面向前進方向）→ 只有停下時才轉向攻擊目標
@@ -2431,6 +2475,7 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
         if (base) { act = mv ? 'walk' : 'idle'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % base.length; _useW = false; }
     }
     if (act === null) return;
+    if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
     let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
     let I = _pmState.imgs;
     if (!I.cr && _pmState.el) {
@@ -2458,6 +2503,8 @@ if (typeof manualCast === 'function' && !manualCast._pmWrapped) {
 //    且 8 名成員時第 5 順位起 bottom≥38 → zIndex 轉負 → 沉到 #mob-list（in-flow）之下被怪物卡蓋住＝王族第 4~7 名傭兵在狩獵區看不見。
 //    改為「玩家＋傭兵依招募順序站固定位置」：玩家＋傭兵1~3 前排（bottom 2·z 28）·傭兵4~7 後排（bottom 26·z 4=站後面有景深）·永不跳位、zIndex 恆為正。
 function _partySpritePos() {
+    const field = window.L1_FIELD_STAGE;
+    if (field?.mode) return field.formation(player.allies || [], field.ranged);
     let five = true; try { five = (typeof backSlotsActive !== 'function') || backSlotsActive(); } catch (e) {}
     return five ? { P: { x: '45.5%', b: 2 }, A: [{ x: '23%', b: 2 }, { x: '66%', b: 2 }, { x: '83.5%', b: 2 }, { x: '28%', b: 26 }, { x: '51%', b: 26 }, { x: '70.5%', b: 26 }, { x: '7%', b: 26 }] }
                 : { P: { x: '39%', b: 2 },   A: [{ x: '28%', b: 2 }, { x: '62%', b: 2 }, { x: '72%', b: 2 }, { x: '33.5%', b: 26 }, { x: '57%', b: 26 }, { x: '77.5%', b: 26 }, { x: '23%', b: 26 }] };
@@ -2468,6 +2515,11 @@ function _allySpriteTrigger(ally, k, skId) {   // js/06 掛點：allyAttackOnce�
         if (!ally || ally._slot == null) return;
         let st = _allySpriteStates[String(ally._slot)];
         if (!st || st.act === 'death') return;
+        if (k === 'attack' && window.L1_FIELD_STAGE?.mode) {
+            const index = player.allies.indexOf(ally);
+            const lane = (1 + Math.floor(index / 2)) * (index % 2 ? 1 : -1);
+            window.L1_FIELD_STAGE.attack(ally, st.el, ally._faceTgtUid, lane);
+        }
         if (st.act === 'skill' && k === 'attack') {   // 🔮 v3.0.96 鏡像玩家(v3.0.94)：技能動畫優先——攻擊排隊(pendAtk)到技能播完才播（傭兵受擊走 HP-delta 本就不打斷施法）
             let a = _morphBattleCache[st.key];
             let seq = (a && a !== 'probing') ? ((!st.skGen && a.wskill) ? a.wskill : a.skill) : null;
@@ -2489,6 +2541,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
     }
     if (!inBattle) return;
+    const positions = _partySpritePos().A;
     allies.forEach((ally, i) => {
         if (!ally) return;
         let form = _actorBattleForm(ally, i > 0);   // 傭兵變身優先；未變身才使用原職業動畫
@@ -2521,7 +2574,10 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         } else if (st.el.parentElement !== bv) bv.appendChild(st.el);
         let w = (a.idle && a.idle[0]) ? a.idle[0].naturalWidth : 100;
         st.el.style.width = w + 'px';
-        { let _ps = _partySpritePos().A, _pp = _ps[Math.min(i, _ps.length - 1)]; st.el.style.left = 'calc(' + _pp.x + ' - ' + Math.round(w / 2) + 'px)'; st.el.style.bottom = _pp.b + 'px'; st.el.style.zIndex = String(30 - _pp.b); }   // 每輪更新（隊員順位/地圖版面 5格↔3格 可能變）；🤝 v3.6.89 固定站位＝依招募順序（前排 0~2·後排 3~6）
+        const pos = positions[Math.min(i, positions.length - 1)];
+        st.el.style.left = 'calc(' + pos.x + ' - ' + Math.round(w / 2) + 'px)';
+        st.el.style.bottom = pos.b + 'px';
+        st.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? 25 - Math.floor(pos.b / 9) : 30 - pos.b);
         if (CLASS_ANIM_8DIR.has(ally.avatar) || MORPH_ANIM_3DIR.has(_actorMorphName(ally) || '')) _classFacing8(ally, st.el);   // 🧭 職業／變身皆依攻擊目標更新朝向（傭兵固定站位不走位→恆為目標朝向）
         // 動作＋幀（同主玩家邏輯·wskill 武器專屬 skill 優先·咆哮通用）
         let act = null, f = 0, _useW = false;
@@ -2546,6 +2602,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
         if (act === null && a.idle) { act = 'idle'; f = (Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) + i * 3) % a.idle.length; _useW = false; }   // 隊員間錯相（+i*3）
         if (act === null) return;
+        if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
         let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
         if (st.imgs.bd.src !== seq[f].src) st.imgs.bd.src = seq[f].src;
         let ss = (act === 'skill' && _useW) ? a.shadow.wskill : a.shadow[act];
@@ -2558,7 +2615,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
     });
 }
-setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { _mobAnimApply(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
+setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { window.L1_FIELD_STAGE?.sync(); } catch (e) {} try { _mobAnimApply(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
 
 // 🌙 v3.6.03 掛網記憶體釋放：切到背景的瞬間清空 #vfx-layer 全部特效元素＋冰凍/怪技能追蹤 dict。
 //    背景分頁的移除管線全數停擺（animationend 不觸發·WAAPI onfinish 暫停·setTimeout 節流至 1/分鐘），

@@ -239,7 +239,8 @@
         var tg = toggles || (root && root.AFK_TOGGLES) || null;
         var q = safeGetLS(storage, RPG_QUALITY_KEY);
         if (q === 'classic_hd2d' || q === 'classic' || q === 'eco') return q;
-        if (tg && typeof tg.enabled === 'function' && tg.enabled('powersave')) {
+        // 外掛預設啟用只代表提供省電選項。舊玩家明確關閉動畫時才沿用省電檔。
+        if (safeGetLS(storage, 'afk_ps_noanim') === '1' && tg && typeof tg.enabled === 'function' && tg.enabled('powersave')) {
             return 'eco';
         }
         return 'classic_hd2d';
@@ -255,6 +256,7 @@
         if (root && root.MOD_RPG && typeof root.MOD_RPG.setQuality === 'function') {
             try { root.MOD_RPG.setQuality(valid); } catch (e) {}
         }
+        if (root && root.L1_FIELD_STAGE) root.L1_FIELD_STAGE.sync();
         return valid;
     }
 
