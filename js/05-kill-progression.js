@@ -461,7 +461,7 @@ function killMob(idx) {
     }
 
     // === 🔥 炎魔友好度（隱藏值）：於魔族神殿擊殺任意敵人 +1（用於解鎖炎魔謁見所；需先完成 50 級試煉才能進入魔族神殿） ===
-    if (mapState.current === 'demon_temple') player.flameAffinity = (player.flameAffinity || 0) + 1;
+    if (mapState.current === 'demon_temple') { let _fa0 = player.flameAffinity || 0; player.flameAffinity = _fa0 + 1; if (typeof mapAccessOnAffinity === 'function') mapAccessOnAffinity(_fa0, player.flameAffinity); }
 
     // === 攻城敵人：1% 機率額外掉落一件「攜帶物」（抽法同潘朵拉，裝備可能已強化）===
     if (mob.siegeEnemy && !mob.trollPlayer && !mob.siegeV2) pledgeBonusDrop(mob);   // 城戰 V2 守軍由城戰獎勵系統結算，不沿用 V1 的 1% 攜帶物掉落

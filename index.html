@@ -19,9 +19,9 @@
     <link rel="stylesheet" href="css/tailwind-built.css?v=c0926cfba4"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <!-- v4.0 全螢幕經典《天堂》客戶端原生樣式 -->
     <link rel="stylesheet" href="styles/tokens.css?v=229de0cc7e">
-    <link rel="stylesheet" href="styles/classic-theme.css?v=d0e7f1382c">
+    <link rel="stylesheet" href="styles/classic-theme.css?v=a0299a4c93">
     <link rel="stylesheet" href="styles/login-shrine.css?v=a86084ab80">
-    <link rel="stylesheet" href="styles/client-shell.css?v=260d2a4ec2">
+    <link rel="stylesheet" href="styles/client-shell.css?v=ac5047f68d">
     <link rel="stylesheet" href="styles/l1-field-stage.css?v=7350e94105">
     <link rel="stylesheet" href="styles/windows.css?v=5678410793">
     <link rel="stylesheet" href="styles/mobile-compact.css?v=0b37577a2c">
@@ -239,6 +239,7 @@
             <option value="special">特殊</option>
         </select>
         <select id="map-select" class="bg-slate-800 border border-slate-600 text-white px-3 py-1.5 text-base rounded outline-none" onchange="changeMap()"></select>
+        <button type="button" id="map-lock-hint" class="hidden" aria-haspopup="true" aria-expanded="false" aria-controls="map-lock-pop"></button>
         <span id="pride-floor-indicator" class="hidden text-rose-200 font-bold text-base px-3 py-1.5 whitespace-nowrap"></span>
         <span id="merc-role-hint" class="hidden text-amber-300 font-bold text-base px-3 py-1.5 whitespace-nowrap" title="受僱為其他角色的傭兵期間只能停留在安全區，非安全區一律無法前往；請由僱主解散傭兵後才能再次出發。">目前擔任隊員中</span>
                 </div>
@@ -569,13 +570,13 @@
 <script src="js/02-stats-recompute.js?v=58d8f7220b.8.39-relic-runtime"></script>
     <script src="js/03-combat-core.js?v=59e925248e.8.39-relic-runtime"></script>
     <script src="js/04-combat-attack.js?v=cd27a60d10.8.39-relic-runtime"></script>
-<script src="js/05-kill-progression.js?v=00e21724c1.8.34-merc-trial-class-loot"></script>
+<script src="js/05-kill-progression.js?v=c133045726.8.34-merc-trial-class-loot"></script>
     <script src="js/06-status-allies.js?v=ed19541f5c.8.39-relic-runtime"></script>
     <script src="js/07-skills-cast.js?v=4fd4b0a386.8.26-flywing-relics"></script>
 <script src="js/08-items-equip.js?v=110394e520.8.38-relic-completion"></script>
 <script src="js/09-vfx-render.js?v=bb8e5cfd74.8.35-runtime-cleanup"></script>
     <script src="js/10-ui-tabs.js?v=f05225e41a.8.38-relic-completion"></script>
-<script src="js/11-world-map.js?v=90d271a61a.8.17-item-stack-source"></script>
+<script src="js/11-world-map.js?v=94da0a20aa.8.17-item-stack-source"></script>
 <script src="js/12-npc-quests.js?v=22235affad.8.36-save-integrity"></script>
 <script src="js/13-shop-save.js?v=8f41157fc4.8.37-item-transactions"></script>
 <script src="js/14-craft-pandora.js?v=45e146de96.8.37-item-transactions"></script>
@@ -589,7 +590,7 @@
     <script src="js/23-summons.js?v=4dc7f1fdcc.8.23-sherine-set-rework"></script>
     <script src="js/22-pets.js?v=a09bf26a61.8.23-sherine-set-rework"></script>
     <script src="js/24-pandora-relic-market.js?v=86fa1204d0.8.35-runtime-cleanup"></script>
-    <script src="js/25-clan-system.js?v=c78fb35df2.8.7-social-private"></script>
+    <script src="js/25-clan-system.js?v=c1e3489ca2.8.7-social-private"></script>
     <script src="js/26-world-channel.js?v=f88c1183fa.8.35-runtime-cleanup"></script>
 <script src="js/28-pvp-arena.js?v=3448feb9f9.7.89-stage33-host-sign"></script>
 <script src="js/29-siege-v2-data.js?v=eae6887df7.7.63-siege-v2"></script>
@@ -695,7 +696,7 @@
     <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
     <script src="audio/audio-engine.js?v=a19a8bb39d"></script>
     <script src="core/mode-controller.js?v=63935a8df7"></script>
-    <script src="ui/l1-window-manager.js?v=9c6709796d"></script>
+    <script src="ui/l1-window-manager.js?v=fbc7e39385"></script>
     <script src="ui/l1-dock.js?v=db8a88ecac"></script>
     <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>

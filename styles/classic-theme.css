@@ -1124,3 +1124,17 @@ body.m-mobile[data-afk-mobname="locked"] #battle-view .mob-target.active .mob-na
   -webkit-line-clamp: unset !important;
   display: inline-block;
 }
+
+/* M5.4 非 v4 殼之未開放地點提示鈕最小樣式 */
+#map-lock-hint {
+  padding: 2px 8px;
+  font-size: 12px;
+  color: #f3d58e;
+  background: #2b2217;
+  border: 1px solid #a9864e;
+  border-radius: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#map-lock-hint.hidden { display: none; }
+#map-lock-hint:hover { border-color: #f2cf84; color: #fff2cc; }

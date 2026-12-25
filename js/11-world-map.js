@@ -303,6 +303,200 @@ function mapOptDisabled(m) {
     if (typeof m.prideReq === 'number' && !prideHasTalisman(m.prideReq)) return true;
     return false;
 }
+function _mapItemName(id) {
+    try { return (DB && DB.items && DB.items[id] && DB.items[id].n) ? DB.items[id].n : id; } catch (e) { return id; }
+}
+function _mapItemCount(id) {
+    if (!player || !Array.isArray(player.inv)) return 0;
+    let total = 0;
+    for (let i = 0; i < player.inv.length; i++) {
+        let it = player.inv[i];
+        if (it && it.id === id) total += Math.max(1, it.cnt || 1);
+    }
+    return total;
+}
+function _mapEscHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+function mapLockReasons(m) {
+    let out = [];
+    if (!m) return out;
+    if (m.disabled) out.push('需先攻破城門');
+    if (m.v && !String(m.v).startsWith('town_') && typeof mercRoleSafeAreaOnly === 'function' && mercRoleSafeAreaOnly()) {
+        out.push('擔任其他角色的隊員期間只能停留安全區');
+    }
+    if (m.classicHide && player.classicMode) out.push('經典模式不開放此地點');
+    if (m.needKey && _mapItemCount(m.needKey) < 1) {
+        out.push('需要「' + _mapItemName(m.needKey) + '」×1（進入時消耗）');
+    }
+    if (m.questReq === 'demonTemple' && !player.demonTempleOpen) {
+        let cfg = (typeof TRIAL_50_CFG !== 'undefined' && TRIAL_50_CFG) ? TRIAL_50_CFG[player.cls] : null;
+        if (!cfg || !Array.isArray(cfg.stages) || !cfg.stages.length) {
+            out.push('需完成 50 級試煉');
+        } else {
+            let n = cfg.stages.length;
+            let s = Math.floor(Number(player.trialStage) || 0);
+            let lv = Math.floor(Number(player.lv) || 1);
+            let npc = cfg.npc || '迪嘉勒廷';
+            if (s <= 0) {
+                if (lv < 50) out.push('需 Lv50 後向' + npc + '接取 50 級試煉（目前 Lv' + lv + '）');
+                else out.push('需向' + npc + '接取 50 級試煉');
+            } else if (s <= n) {
+                let st = cfg.stages[s - 1];
+                let need = Math.max(1, st.cnt || 1);
+                let held = _mapItemCount(st.id);
+                let doneTail = held >= need ? '，已備齊，請交給' + npc : '';
+                out.push('50 級試煉 ' + (s - 1) + '/' + n + '：交付「' + st.nm + '」' + held + '/' + need + '（' + st.hint + '）' + doneTail);
+            } else {
+                out.push('需完成 50 級試煉');
+            }
+        }
+    }
+    if (m.keyHoldReq && _mapItemCount(m.keyHoldReq) < 1) {
+        out.push('需持有「' + _mapItemName(m.keyHoldReq) + '」（不消耗）');
+    }
+    if (m.affinityReq && (player.flameAffinity || 0) < m.affinityReq) {
+        out.push('炎魔友好度 ' + Math.floor(player.flameAffinity || 0) + '/' + m.affinityReq + '（在魔族神殿擊殺怪物累積）');
+    }
+    if (m.prideReq === 'jenis' && !player.prideBeatJenis) {
+        out.push('需在傲慢之塔 10 樓擊敗扭曲的潔尼斯女王');
+    }
+    if (typeof m.prideReq === 'number' && !prideHasTalisman(m.prideReq)) {
+        out.push('需持有傲慢之塔 ' + m.prideReq + '~' + (m.prideReq + 9) + ' 樓傳送符、支配符或移動卷軸');
+    }
+    return out;
+}
+function _mapDisplayName(v, fallback) {
+    if (typeof MAP_REGIONS !== 'undefined' && Array.isArray(MAP_REGIONS)) {
+        for (let i = 0; i < MAP_REGIONS.length; i++) {
+            let found = MAP_REGIONS[i].maps.find(x => x.v === v);
+            if (found && found.t) return found.t;
+        }
+    }
+    let ce = mapEntryOf(v);
+    return (ce && ce.t) || fallback || v;
+}
+let _mapLockPopSig = '';
+let _mapLockBound = false;
+function _mapLockClosePop(returnFocus) {
+    let pop = document.getElementById('map-lock-pop');
+    let btn = document.getElementById('map-lock-hint');
+    if (pop) pop.classList.add('hidden');
+    if (btn) {
+        btn.setAttribute('aria-expanded', 'false');
+        if (returnFocus) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
+    }
+}
+function _mapLockEnsurePop() {
+    let pop = document.getElementById('map-lock-pop');
+    if (!pop) {
+        pop = document.createElement('div');
+        pop.id = 'map-lock-pop';
+        pop.className = 'hidden';
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', '未開放地點');
+        pop.setAttribute('aria-live', 'polite');
+        document.body.appendChild(pop);
+    }
+    if (!_mapLockBound && typeof document !== 'undefined') {
+        _mapLockBound = true;
+        document.addEventListener('click', function (e) {
+            let p = document.getElementById('map-lock-pop');
+            let b = document.getElementById('map-lock-hint');
+            if (!p || p.classList.contains('hidden')) return;
+            if (p.contains(e.target) || (b && b.contains(e.target))) return;
+            _mapLockClosePop(false);
+        }, true);
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            let p = document.getElementById('map-lock-pop');
+            if (!p || p.classList.contains('hidden')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            _mapLockClosePop(true);
+        }, true);
+        window.addEventListener('resize', function () {
+            let p = document.getElementById('map-lock-pop');
+            if (p && !p.classList.contains('hidden')) _mapLockPositionPop();
+        });
+    }
+    return pop;
+}
+function _mapLockPositionPop() {
+    let pop = document.getElementById('map-lock-pop');
+    let btn = document.getElementById('map-lock-hint');
+    if (!pop || !btn) return;
+    let r = btn.getBoundingClientRect();
+    let vw = window.innerWidth || 1280;
+    let vh = window.innerHeight || 800;
+    pop.style.left = '0px';
+    pop.style.top = (r.bottom + 4) + 'px';
+    let pr = pop.getBoundingClientRect();
+    let left = Math.min(Math.max(8, r.right - pr.width), Math.max(8, vw - pr.width - 8));
+    let top = r.bottom + 4;
+    if (top + pr.height > vh - 8 && r.top - pr.height - 4 >= 8) top = r.top - pr.height - 4;
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(Math.max(8, top)) + 'px';
+}
+function _mapLockBindBtn(btn) {
+    if (!btn || btn.dataset.lockBound === '1') return;
+    btn.dataset.lockBound = '1';
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        let pop = _mapLockEnsurePop();
+        let open = pop.classList.contains('hidden');
+        if (!open) { _mapLockClosePop(false); return; }
+        updateMapLockHint(true);
+        pop.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        _mapLockPositionPop();
+    });
+}
+function updateMapLockHint(forceRender) {
+    let btn = document.getElementById('map-lock-hint');
+    let catSel = document.getElementById('map-category');
+    if (!btn || !catSel) return;
+    _mapLockBindBtn(btn);
+    let cat = catSel.value;
+    let reg = (typeof MAP_REGIONS !== 'undefined' && Array.isArray(MAP_REGIONS)) ? MAP_REGIONS.find(r => r.key === cat) : null;
+    let catLabel = reg ? reg.label : (cat === 'siege' ? '攻城' : (catSel.options && catSel.selectedIndex >= 0 ? catSel.options[catSel.selectedIndex].text : cat));
+    let locked = regionMapList(cat).filter(m => !(m.classicHide && player.classicMode) && mapOptDisabled(m));
+    if (!locked.length) {
+        if (!btn.classList.contains('hidden')) btn.classList.add('hidden');
+        if (btn.textContent !== '') btn.textContent = '';
+        _mapLockClosePop(false);
+        _mapLockPopSig = '';
+        return;
+    }
+    let nextText = '🔒 ' + locked.length;
+    let label = '本地區有 ' + locked.length + ' 個地點尚未開放，按下查看條件與進度';
+    if (btn.textContent !== nextText) btn.textContent = nextText;
+    if (btn.title !== label) btn.title = label;
+    if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
+    if (btn.classList.contains('hidden')) btn.classList.remove('hidden');
+    let pop = document.getElementById('map-lock-pop');
+    if (forceRender || (pop && !pop.classList.contains('hidden'))) {
+        let items = locked.map(m => ({ name: m.t || m.v, reasons: mapLockReasons(m) }));
+        let sig = catLabel + '|' + JSON.stringify(items);
+        if (forceRender || sig !== _mapLockPopSig) {
+            _mapLockPopSig = sig;
+            pop = _mapLockEnsurePop();
+            pop.innerHTML =
+                '<div class="mlock-head">未開放地點（' + _mapEscHtml(catLabel) + '）</div>' +
+                '<div class="mlock-list">' +
+                items.map(it =>
+                    '<div class="mlock-item">' +
+                    '<div class="mlock-name">' + _mapEscHtml(it.name) + '</div>' +
+                    it.reasons.map(rs => '<div class="mlock-reason">・' + _mapEscHtml(rs) + '</div>').join('') +
+                    '</div>'
+                ).join('') +
+                '</div>';
+            if (!pop.classList.contains('hidden')) _mapLockPositionPop();
+        }
+    }
+}
 function populateMapSelect(cat) {
     let sel = document.getElementById('map-select'); if (!sel) return;
     sel.innerHTML = '';
@@ -311,12 +505,68 @@ function populateMapSelect(cat) {
         if (m.classicHide && player.classicMode) return;   // 🔥 經典模式：隱藏席琳神殿（連選項都不顯示）
         let o = document.createElement('option');
         o.value = m.v; o.textContent = m.t;
-        if (mapOptDisabled(m)) { o.disabled = true; o.style.color = '#64748b'; }
+        if (mapOptDisabled(m)) {
+            o.disabled = true;
+            o.style.color = '#64748b';
+            o.title = mapLockReasons(m).join('\n');
+        }
         else if (m.c) o.style.color = m.c;
         sel.appendChild(o);
     });
+    updateMapLockHint();
+}
+// 即時比對現有下拉 option 的可用狀態，不重建選單、不改選中值、不觸發傳送
+function syncMapSelectAvailability() {
+    let catSel = document.getElementById('map-category');
+    let sel = document.getElementById('map-select');
+    let unlocked = [];
+    if (catSel && sel && sel.options) {
+        let list = regionMapList(catSel.value);
+        let byVal = new Map();
+        for (let i = 0; i < list.length; i++) byVal.set(list[i].v, list[i]);
+        for (let i = 0; i < sel.options.length; i++) {
+            let o = sel.options[i];
+            let m = byVal.get(o.value);
+            if (!m) continue;
+            let dis = mapOptDisabled(m);
+            if (o.disabled !== dis) {
+                o.disabled = dis;
+                o.style.color = dis ? '#64748b' : (m.c || '');
+                if (!dis) unlocked.push(m);
+            }
+            let nextTitle = dis ? mapLockReasons(m).join('\n') : '';
+            if (o.title !== nextTitle) o.title = nextTitle;
+        }
+    }
+    updateMapLockHint();
+    return unlocked;
+}
+function mapAccessOnAffinity(before, after) {
+    let b = Number(before) || 0, a = Number(after) || 0;
+    let crossed = [];
+    let seen = new Set();
+    for (let cat in MAP_CATEGORIES) {
+        let arr = MAP_CATEGORIES[cat] || [];
+        for (let i = 0; i < arr.length; i++) {
+            let m = arr[i];
+            if (!m || !m.affinityReq || seen.has(m.v)) continue;
+            if (b < m.affinityReq && a >= m.affinityReq) {
+                seen.add(m.v);
+                crossed.push(m);
+            }
+        }
+    }
+    if (!crossed.length) return;
+    syncMapSelectAvailability();
+    let opened = crossed.filter(m => !mapOptDisabled(m));
+    if (opened.length) {
+        let names = opened.map(m => _mapDisplayName(m.v, m.t)).join('、');
+        let threshold = Math.max.apply(null, opened.map(m => m.affinityReq));
+        logSys('<span class="text-amber-300 font-bold">🔥 炎魔友好度已達 ' + threshold + '，現在可從地圖選單前往：' + names + '。</span>');
+    }
 }
 function onMapCategoryChange() {
+    _mapLockClosePop(false);
     // 切換分類時，重建右側清單並讓人物一併移動到該分類的第一個可選地圖
     let cat = document.getElementById('map-category').value;
     populateMapSelect(cat);
@@ -407,6 +657,7 @@ function openCustomSelectPopup(sel) {
         var row = document.createElement('div');
         row.className = 'cdd-opt' + (o.disabled ? ' cdd-disabled' : '') + (idx === sel.selectedIndex ? ' cdd-sel' : '');
         row.textContent = o.textContent;
+        if (o.title) row.title = o.title;
         if (o.style && o.style.color) row.style.color = o.style.color;
         if (!o.disabled) row.addEventListener('click', function () {
             if (_cddFresh()) return;   // 🔧 開啟手勢殘留 click 落在彈出層選項上（彈出層蓋住點擊點時）→ 冷卻窗內不誤選
@@ -1137,7 +1388,12 @@ function changeMap(force) {
         if (!force && _tgt && _tgt !== mapState.current) {
             let _def = null;
             for (let _cat in MAP_CATEGORIES) { let _e = (MAP_CATEGORIES[_cat] || []).find(m => m.v === _tgt); if (_e) { _def = _e; break; } }
-            if (_def && mapOptDisabled(_def)) { syncMapSelectors(); logSys('<span class="text-red-400">尚未滿足進入條件，無法前往該地點。</span>'); return; }
+            if (_def && mapOptDisabled(_def)) {
+                syncMapSelectors();
+                let _rs = mapLockReasons(_def);
+                logSys('<span class="text-red-400">尚未滿足進入條件' + (_rs.length ? '：' + _rs.join('；') : '，無法前往該地點。') + '</span>');
+                return;
+            }
         }
     }
     // 🔑 需鑰匙地圖（如魔獸軍王之室）：實際進入時消耗 1 把鑰匙；缺鑰匙則擋下並還原選單
@@ -1180,7 +1436,9 @@ function changeMap(force) {
     }
     if (_changeTarget !== mapState.current && typeof npcClanOnLeaveBattleArea === 'function') npcClanOnLeaveBattleArea(!force);
     if (typeof giltasKeepOnLeave === 'function' && document.getElementById('map-select').value !== mapState.current) giltasKeepOnLeave();   // 🌑 v3.4.16 離開受詛咒聖地（回村/戰敗復活/切圖統一經此·helper 自帶地圖 gate）→ 吉爾塔斯 HP 保留判定＋提示
+    let _prevMapForWh = mapState.current;
     mapState.current = document.getElementById('map-select').value;
+    if (_prevMapForWh !== mapState.current) _mapLockClosePop(false);
     if (!mapState.current.startsWith('town_')) player.lastBattleMap = mapState.current;   // 🔧 記住最後所在的戰鬥地圖，供村莊「出發」按鈕一鍵返回
     { let _c = mapRegionOf(mapState.current); if(_c) { if(!player.lastMapByCat) player.lastMapByCat = {}; player.lastMapByCat[_c] = mapState.current; } }   // 記住各「地區」分類最後到過的地圖（與下拉同鍵）
     mapState.mobs = [null, null, null, null, null];
@@ -1229,6 +1487,8 @@ function changeMap(force) {
         
         // 關閉可能開啟著的互動面板，渲染 NPC 列表
         closeNpcInteraction();
+        // 成功換到另一座安全區才收合倉庫；同城換 NPC、原地重整或被擋下的傳送都保留
+        if (_prevMapForWh !== mapState.current) { try { if (typeof closeWarehouseWindow === 'function') closeWarehouseWindow(); } catch (e) {} }
         renderTownNPCs(mapState.current);
     } else {
         try { closeNpcInteraction(); } catch (e) {}   // 🗼 v3.2.89 離開安全區→關閉可能開著的 NPC 浮動視窗(position:fixed 不會隨 town-view 隱藏·如傲慢之塔入口)
@@ -1659,6 +1919,7 @@ function interactNPC(npcId, townId) {
     if ((npc.id === 'npc_esti' || npc.id === 'npc_tros') && typeof clanNpcVisible === 'function' && !clanNpcVisible(npc.id, townId)) return;
     if (npc.classicHide && player.classicMode) return;   // 🔥 經典模式：漢 不可互動（縱深防護，正常情況卡片已不渲染；v3.0.77 碧恩經典可用）
     if (npc.classicOnly && !player.classicMode) return;   // 🕊️ 經典限定 NPC（聖使阿卡塔）：一般模式不可互動（縱深防護，渲染層已過濾）
+    if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false);
     _activePanel = null;   // 開啟新面板：先清除自動刷新標記，由對應 render 視需要重新設定
 
     // 🔧 v2.6.77 倉庫 NPC：浮動倉庫直接覆蓋在村莊 NPC 清單上，不切入舊式 NPC 互動畫面
@@ -1784,6 +2045,7 @@ function interactNPC(npcId, townId) {
 }
 
 function closeNpcInteraction() {
+    if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(true);
     // ⚠️ 勿在此關閉浮動倉庫視窗：本函式在城鎮內「切換 NPC 面板」時也會被呼叫，
     //    那樣會變成點任何一個 NPC 都把倉庫關掉。倉庫的關閉點在 changeMap 的「離開安全區」分支。
     document.getElementById('town-interaction-container').classList.add('hidden');
@@ -2300,6 +2562,7 @@ function renderTownNPCMap(townId) {
 
 // 🗼🌀 v3.2.89 開啟城鎮浮動視窗並注入任意內容（傲慢之塔／時空裂痕入口共用·與 interactNPC 同一個 #town-interaction-container 浮動視窗）
 function openTownFloatWindow(name, title, renderFn) {
+    if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false);
     if (typeof _activePanel !== 'undefined') _activePanel = null;
     let c = document.getElementById('town-npc-container'); if (c) c.classList.add('hidden');
     let tic = document.getElementById('town-interaction-container');
@@ -2375,3 +2638,8 @@ function _townNpcAnimTick() {
     }
 }
 setInterval(_townNpcAnimTick, 125);   // 8fps 站立循環
+setInterval(() => {
+    try {
+        if (typeof player !== 'undefined' && player && player.cls && !document.hidden) syncMapSelectAvailability();
+    } catch (e) {}
+}, 1000);

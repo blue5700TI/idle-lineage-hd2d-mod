@@ -2312,3 +2312,92 @@ html.l1-v4-client #l1-sys-tools button.l1-sys-btn { width: 100%; }
         transform-origin: 0 0;
     }
 }
+
+/* M5.4 地圖列未開放地點提示鈕與彈出說明 */
+html.l1-v4-client #map-view-panel > .panel-header #map-lock-hint {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+    line-height: 24px !important;
+    white-space: nowrap;
+    color: #f3d58e;
+    background: linear-gradient(180deg, #3c2f1d 0%, #1e170e 100%);
+    border: 1px solid #a9864e;
+    border-radius: 2px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.18), 0 1px 3px rgba(0, 0, 0, 0.72);
+}
+html.l1-v4-client #map-view-panel > .panel-header #map-lock-hint:hover,
+html.l1-v4-client #map-view-panel > .panel-header #map-lock-hint[aria-expanded="true"] {
+    border-color: #f2cf84;
+    color: #fff2cc;
+    filter: brightness(1.12);
+}
+html.l1-v4-client #map-view-panel > .panel-header #map-lock-hint:focus-visible {
+    outline: 2px solid #f5d388;
+    outline-offset: 1px;
+}
+#map-lock-pop {
+    position: fixed;
+    z-index: 1000;
+    width: min(360px, calc(100vw - 16px));
+    max-height: min(62vh, 420px);
+    overflow-y: auto;
+    padding: 10px 12px;
+    color: #ede2c9;
+    background: linear-gradient(180deg, rgba(28, 22, 16, 0.97) 0%, rgba(16, 13, 10, 0.98) 100%);
+    border: 1px solid #b49055;
+    border-top-color: #e6c67e;
+    border-radius: 2px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 238, 190, 0.14);
+    font-size: 12px;
+    line-height: 1.5;
+}
+#map-lock-pop.hidden { display: none; }
+#map-lock-pop .mlock-head {
+    font-weight: 700;
+    color: #f8dfa3;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(180, 144, 85, 0.45);
+}
+#map-lock-pop .mlock-list { display: flex; flex-direction: column; gap: 7px; }
+#map-lock-pop .mlock-item {
+    padding: 5px 7px;
+    background: rgba(255, 236, 190, 0.04);
+    border-left: 2px solid #a9864e;
+}
+#map-lock-pop .mlock-name { font-weight: 700; color: #fce8b2; margin-bottom: 2px; }
+#map-lock-pop .mlock-reason { color: #d6cab0; font-size: 11.5px; }
+
+/* M5.4 NPC 指向：腳底選取光圈與名牌高亮，以校正後腳點（.town-npc 底邊中點）為準，不改定位與點擊區 */
+html.l1-v4-client #town-npc-map .town-npc::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    z-index: 1;
+    width: clamp(26px, 92%, 92px);
+    aspect-ratio: 5 / 2;
+    transform: translate(-50%, 50%);
+    border-radius: 50%;
+    border: 1.5px solid var(--l1-role-dot, #f2d07e);
+    background: radial-gradient(ellipse at center, rgba(255, 236, 180, .20) 0%, rgba(255, 226, 150, .08) 55%, transparent 72%);
+    box-shadow: 0 0 6px var(--l1-role-glow, rgba(242, 202, 110, .6)), inset 0 0 5px var(--l1-role-glow, rgba(242, 202, 110, .45));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .12s ease;
+}
+html.l1-v4-client #town-npc-map .town-npc:not(.wandering-player):hover::before,
+html.l1-v4-client #town-npc-map .town-npc.wandering-player:has(.l1-buyer-hit:hover, .tn-label:hover)::before {
+    opacity: 1;
+}
+html.l1-v4-client #town-npc-map .town-npc:hover,
+html.l1-v4-client #town-npc-map .town-npc.wandering-player:has(.l1-buyer-hit:hover, .tn-label:hover) {
+    transform: translate(-50%, -100%);
+}
+html.l1-v4-client #town-npc-map .town-npc:hover .tn-label .tn-name {
+    color: #fff6d6 !important;
+    text-shadow: 1px 1px 0 #000, 0 0 6px rgba(255, 214, 120, .85) !important;
+}

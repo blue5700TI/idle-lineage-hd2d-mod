@@ -1837,12 +1837,53 @@ function clanNpcDisplayName() {
     return clanLeaderDisplayName(player);
 }
 
+// 由 Alt+J 血盟開啟宣戰面板：暫收原視窗、浮窗置頂，結束時還原開啟狀態與焦點
+let _clanSiegeSession = null;
 function clanOpenSiegePanel() {
     let info = clanGetModeInfo(player);
     if (!info) { alert('你尚未加入血盟。'); return; }
     if (!clanCanSiege(player)) { alert('此模式沒有創立血盟的王族，無法攻城。'); return; }
     if (typeof openTownFloatWindow !== 'function' || typeof openSiegeSelect !== 'function') return;
+    clanSiegeEndSession(false);
+    let panel = document.getElementById('town-interaction-container');
+    if (panel && panel.parentElement && panel.parentElement.id === 'town-view') document.body.appendChild(panel);
+    let wm = window.L1_WIN_MGR, returnFocus = document.activeElement;
+    let snap = (wm && wm.isOpen && wm.isOpen('journal') && wm.suspendWindow) ? wm.suspendWindow('journal', 'siege') : null;
     openTownFloatWindow(clanLeaderDisplayName(player), '血盟', el => openSiegeSelect(info.faction, el));
+    if (panel) {
+        panel.classList.add('is-siege-modal');
+        panel.style.zIndex = String(Math.max(40, (wm && wm.getTopZ ? wm.getTopZ() : 0) + 1));
+    }
+    _clanSiegeSession = { snap, returnFocus };
+    let first = panel && panel.querySelector('#interaction-content button:not([disabled])');
+    try { (first || document.getElementById('town-interaction-close')).focus({ preventScroll: true }); } catch (e) {}
+}
+
+function clanSiegeEndSession(restore) {
+    let s = _clanSiegeSession;
+    if (!s) return;
+    _clanSiegeSession = null;
+    let panel = document.getElementById('town-interaction-container');
+    if (panel) {
+        panel.classList.remove('is-siege-modal');
+        panel.style.zIndex = '';
+    }
+    let wm = window.L1_WIN_MGR;
+    if (s.snap && wm) {
+        if (restore && typeof wm.resumeWindow === 'function') wm.resumeWindow(s.snap);
+        else if (!restore && typeof wm.releaseWindow === 'function') wm.releaseWindow(s.snap);
+    }
+    if (restore) {
+        try {
+            if (s.returnFocus && s.returnFocus.isConnected && typeof s.returnFocus.focus === 'function') {
+                s.returnFocus.focus({ preventScroll: true });
+            } else {
+                let win = document.getElementById('l1-win-journal');
+                let target = win && (win.querySelector('button:not([disabled]), [tabindex]:not([tabindex="-1"])') || win);
+                if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+            }
+        } catch (e) {}
+    }
 }
 
 function clanEsc(value) {

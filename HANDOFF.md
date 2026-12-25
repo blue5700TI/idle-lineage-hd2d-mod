@@ -4,12 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-25 · Codex）
+## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.3 城鎮 NPC 地形定位精修已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1200`**，`CODE_VERSION: code-fb831cd2a95f`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（31 支、211/211、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.4（P0～P2）宣戰視窗置頂、資格即時同步、跨城收合倉庫、未開放原因與 NPC 指向光圈已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1425`**，`CODE_VERSION: code-459a0e445985`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（32 支、215/215、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5.4 宣戰視窗置頂、資格即時同步、跨城收合倉庫、未開放原因與 NPC 指向光圈（1225-1425 · Antigravity，基準 3b75327b2）**
+  - P0-1：`ui/l1-window-manager.js` 新增 `suspend`／`resume`／`release` 與 `getTopZ`，`js/25-clan-system.js` 的 `clanOpenSiegePanel` 暫收血盟視窗（不出現在收納列）並將宣戰面板置頂、野外亦可開啟；關閉或宣戰切圖還原開啟狀態與焦點，改開其他 NPC 轉成一般縮小。
+  - P0-2 & P1-4：`js/11-world-map.js` 新增 `syncMapSelectAvailability`、`mapAccessOnAffinity`（`js/05-kill-progression.js` 友好度跨門檻立即放行並通知一次，不重建選單也不觸發傳送）與每秒狀態比對；新增 `mapLockReasons` 搭配 `#map-lock-hint`（`🔒 N` 按鈕與 `#map-lock-pop` 彈窗，僅於內容變化時寫入 DOM），`index.html`、`styles/client-shell.css` 與 `styles/classic-theme.css` 同步支援滑鼠／鍵盤／觸控與打包版 `title`。
+  - P1-3 & P2：`changeMap` 城鎮分支僅於成功換到另一座安全區時收合倉庫（同城換 NPC 或失敗保留）；`styles/client-shell.css` 新增純 CSS 腳底選取光圈（`pointer-events: none`）與名稱高亮，取消 hover `scale` 位移。未改 `TOWN_GROUND`、`alignTownFeet`、`l1-dock`、攻速、掉落或解鎖門檻。
+  - 驗收與未覆蓋：隔離 Chrome 載入真實 SIG1 存檔於 `2200×1940`／`1280×800`／`390×844` 實測全過（`pageErrors=0`、`httpFails=0`），包含三城（肯特／風木／海音）依序攻城獲勝且一次只持有一城、法師魔族神殿真實累積友好度 `48 → 1008`（跨 1000 當下放行且僅通知 1 則、直入炎魔謁見所 5/5 NPC 通過）、銀騎士村與奇岩存取 17 金幣與 `+6 匕首`、同條件 19 城回歸 `1280×800` 0 差異及 `2200×1940` 18/19 城 0 差異（燃柳村 2 名 NPC 整組平移 `191px`，推斷為動態收購者觸發既有避讓）。詳細對照與未覆蓋清單（實體手機、整夜掛機、王族依規則不可見血盟 NPC、隔離王族設定檔缺槽 7、未逐城重跑商人公會、被擋下傳送採模擬路徑）見 `.scratch/m54-verify/M54-report.html`。
 
 - **v4.0 M5.3 城鎮 NPC 地形定位精修（1225-1200 · Codex，基準 1d5090975）**
   - `js/11-world-map.js` 的 TOWN_GROUND 對應 23 張現用原圖，以 NPC ID 定位，包含入口、互斥盟主與雙收購者。按待機首幀可見範圍定位腳底、名牌與點擊區。換底圖或加角色時需重查腳點。
@@ -67,11 +73,6 @@
   - **原廠 32×32 縱向無字增益列（`ui/l1-dock.js`、`styles/client-shell.css`、`styles/windows.css`）**：#l1-buff-bar-win 移至 `top: 10px; right: 10px;`（縮小視窗收納列 `#l1-win-tray` 避讓至 `right: 52px;`）；預設改為 `vertical: true`（`orientExplicit: false` 兼容舊存檔）搭配 `flex-flow: column wrap-reverse; gap: 2px;`，右鍵切換「切換為橫向排列／切換為縱向排列」；`classic` 尺寸全面清空 `syncBuffCountdownBadges()` 秒數角標文字並移除圖示陰影，僅保留滑鼠懸停原生提示查看剩餘秒數。
   - **驗證**：更新 `tests/unit/v400-hud-and-parity.test.mjs` 並獨立新增 `v4.0 Town Avoid` 測試，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、190/190、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5c1cf0be9317`）；無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`，`mapW <= 1600px`）及全 23 城於 `1920×977` 與 `1150×1050` 自動掃描（皆 `over1600=false`、`0` 筆裁切、`0` 筆與 `#l1-win-community`／`#l1-buff-bar-win` 重疊）、縱向 1 欄 16 顆 `32×32` 圖示 `cdTexts=[]`（`0 pageerror`、`0 HTTP>=400`），並逐張目視檢視截圖確認分離乾淨。**未實機驗證**：實體手機、整夜掛機。
 
-- **M2.8 城鎮動態裁切滿版 × 右上常駐單排精簡 32px 原圖增益列（1213-1612 · Claude）**：
-  - **依 NPC 站位動態放大裁切（`ui/l1-dock.js`、`styles/client-shell.css`）**：新增純函式 `computeTownCoverLayout` 與 `collectTownNpcBounds`／`syncTownCoverLayout`，在維持 `16:9` 原比例且將每座城鎮可見 NPC＋名牌安全納入可視框內的前提下最大化放大裁切並將 `--town-map-{w,h,x,y}` 寫入 `#town-view`（防迴圈），僅於殘邊方向施加柔化遮罩（全滿版無遮罩）。`1920×1080`／`1150×1050`／`1075×900` 說話之島達 100% 滿版（`bandX=0, bandY=0`），`1920×977` 最大化瀏覽器下 19/23 座城鎮 100% 滿版、說話之島僅餘單側 `71px` 窄柔邊。
-  - **右上常駐單排精簡 32px 增益列（`ui/l1-dock.js`、`styles/client-shell.css`）**：預設尺寸改為 `classic`（`32×32` 原圖、去額外外框與漸層倒數黑帶）、單排由右往左（`max-width: calc(100vw - 330px)`）、僅剩 `<= 60` 秒時顯示簡短秒數（`<= 10` 秒暖橘提示字色），右鍵選單首鈕改為 `原尺寸 32`。
-  - **驗證**：新增 `v4.0 Town Cover` 單元測試，雙簽章、`verify-all.mjs` 7/7 關全過（26 支、189/189、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`）與全 23 城實機切換自動掃描（`1920×977` 及 `1150×1050` 皆 `0` 名 NPC／名牌遭裁切）、16 顆圖示單排 32px 與 `<=60s` 角標驗收（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.0 一體化重組總方針（2026-12-09 核准）**：正式脫鉤上游鏡像，維持零建置純靜態原生架構與 100% 繼承 `SIG1` 正式存檔；採全螢幕經典 PC《天堂》客戶端風格（桌機為主、手機直式維持精簡收菜相容）、可拖曳多視窗、雙模式共用主舞台與底部雙龍 HUD、全數保留原版子系統、76 支 `afk-*` 外掛逐步瘦身並收斂為 14 項直覺設定，採 M0–M5 六階段漸進落地（詳見 `docs/v4-architecture-plan.md`）。
@@ -113,3 +114,4 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
 - 原廠精靈原檔在 `.scratch/og_lineage/`（gitignore，從 `Downloads/og_lineage.rar` 解出），驗收腳本在 `.scratch/classic-hud-verify/`。
 - **桌機殼與手機殼的判準是一對鏡像**：`ui/l1-window-manager.js` 的 `shouldUseDesktopClient` ⇄ `afk-mobile.js` 的 `detectMobile()`。M3 要收斂成「單一手機相容控制器」時，兩邊必須一起改（`smoke` 會擋兩殼同時套上）；殼不可改讀 `body.m-mobile`（那支能被玩家關掉）。
 - `.testdata/` 已放 7 份真實存檔（gitignore，來源見 `Documents\fable5_save_*`），驗存檔／背包／倉庫相關改動先用它；`playwright` 裝在 `.scratch/classic-hud-verify/node_modules`，跑 smoke 要先把 `scripts/smoke-hooks.mjs` 複製成那裡的 `_smoke-hooks.mjs` 再從 repo 根目錄執行。
+- `L1_WIN_MGR.suspendWindow` 期間被暫收的視窗不會出現在收納列；`#map-lock-hint` 位於地圖列，所以 `L1_STAGE_IDLE` 的監聽會看到它，只在內容改變時才寫入 DOM。

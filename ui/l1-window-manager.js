@@ -369,6 +369,8 @@
         shaded: !!(sv && sv.shaded && d.allowShade),
         // 開窗當下算出的避讓位置：只用到這次關窗為止、不寫入位置記憶（別的視窗開關時才不會跟著跳）
         autoPos: null,
+        // 由置頂模態面板暫收的來源標記；非空時隱藏且不列在縮小收納列
+        suspendedBy: null,
       };
     }
 
@@ -414,6 +416,7 @@
       if (!st) return null;
       st.open = true;
       st.minimized = false;
+      st.suspendedBy = null;
       if (subTab) st.subTab = subTab;
       return focus(id);
     }
@@ -424,6 +427,7 @@
       st.open = false;
       st.minimized = false;
       st.autoPos = null;
+      st.suspendedBy = null;
       order = order.filter(function (x) { return x !== id; });
       return st;
     }
@@ -470,11 +474,44 @@
           map[k].open = false;
           map[k].minimized = false;
           map[k].autoPos = null;
+          map[k].suspendedBy = null;
           closed.push(k);
         }
       }
       order = [];
       return closed;
+    }
+
+    // 暫收：等同縮小，但標記來源、不出現在收納列
+    function suspend(id, tag) {
+      var st = map[id];
+      if (!st || !st.open || st.minimized) return null;
+      var top = getTopId();
+      var snap = { id: id, tag: tag || 'modal', subTab: st.subTab, wasTop: top === id, prevTop: top };
+      st.minimized = true;
+      st.suspendedBy = snap.tag;
+      order = order.filter(function (x) { return x !== id; });
+      return snap;
+    }
+
+    // 還原開啟狀態、分頁與疊放順序；期間玩家自行關閉或還原就不動
+    function resume(snap) {
+      var st = snap && map[snap.id];
+      if (!st || st.suspendedBy !== snap.tag) return false;
+      st.suspendedBy = null;
+      if (!st.open || !st.minimized) return false;
+      st.minimized = false;
+      if (snap.subTab) st.subTab = snap.subTab;
+      focus(snap.id);
+      var pt = snap.prevTop && map[snap.prevTop];
+      if (!snap.wasTop && pt && pt.open && !pt.minimized) focus(snap.prevTop);
+      return true;
+    }
+
+    // 結束暫收但不還原（轉成一般縮小，收納列會出現）
+    function release(snap) {
+      var st = snap && map[snap.id];
+      if (st && st.suspendedBy === snap.tag) st.suspendedBy = null;
     }
 
     function setPos(id, x, y) {
@@ -546,6 +583,9 @@
       toggle: toggle,
       focus: focus,
       minimize: minimize,
+      suspend: suspend,
+      resume: resume,
+      release: release,
       closeTopmost: closeTopmost,
       closeTopmostNonPinned: closeTopmostNonPinned,
       closeAll: closeAll,
@@ -1650,6 +1690,8 @@
     var mins = store.getMinimizedIds();
     var html = [];
     for (var i = 0; i < mins.length; i++) {
+      var mst = store.getState(mins[i]);
+      if (mst && mst.suspendedBy) continue;
       var def = DEF_MAP[mins[i]];
       if (!def) continue;
       html.push('<button type="button" class="l1-tray-chip is-min" data-restore="' + def.id + '" title="點擊還原視窗">' + def.title + '</button>');
@@ -2410,6 +2452,33 @@
     toggle: toggleWindow,
     closeAll: closeAll,
     resetLayout: resetLayout,
+    suspendWindow: function (id, tag) {
+      if (!store || !activeDesktop) return null;
+      var snap = store.suspend(id, tag);
+      if (snap) syncAllWindows();
+      return snap;
+    },
+    resumeWindow: function (snap) {
+      if (!store) return false;
+      var ok = store.resume(snap);
+      syncAllWindows();
+      return ok;
+    },
+    releaseWindow: function (snap) {
+      if (!store) return;
+      store.release(snap);
+      syncAllWindows();
+    },
+    getTopZ: function () {
+      var maxZ = BASE_Z;
+      if (!store) return maxZ;
+      var ids = store.getOpenIds();
+      for (var i = 0; i < ids.length; i++) {
+        var st = store.getState(ids[i]);
+        if (st && st.zIndex > maxZ) maxZ = st.zIndex;
+      }
+      return maxZ;
+    },
     isDesktopActive: function () { return activeDesktop; },
     isOpen: function (id) {
       var r = resolveWindowTarget(id);
