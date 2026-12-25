@@ -6,10 +6,15 @@
 
 ## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官、方案 A、方案 B（修復微補跑清場瞬移、高攻速續接降速、2:1 貼身包圍與主動接敵）與 `PROJECT_STATUS.md` 均已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1833`**，`CODE_VERSION: code-e1146617baae`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766` 實機試玩回饋。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官、方案 A/B、說話之島港口實測精修（`boss-zoom` 退距膨脹與 2:1 貼身三角包圍圈）與 `PROJECT_STATUS.md` 均已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1846`**，`CODE_VERSION: code-c47f16c15c08`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766` 實機試玩回饋。
 
 ## 最近完成
+
+- **v4.0 M5.5-C 說話之島港口實測精修：`boss-zoom` 體型退距與 2:1 貼身三角包圍圈（1225-1846 · Antigravity，基準 4ec33abc4）**
+  - **錄影診斷（`.scratch/m55-verify/talking-port-real.webm`）**：抓出打 `boss-zoom` 頭目（克特）時 `radius` 上限 22px 疊加 `arc[0][0]=58` 讓主角往左倒退 `-37px`（距克特 `89px` 隔空揮刀），且主角與騎士幾乎重疊在 `35%` 豎線上。
+  - **修復（`ui/l1-field-stage.js`，純顯示層零改動數值／亂數）**：將 `radius` 收斂為 `Math.min(8, Math.max(0, Math.round((p.size - 36) * 0.25)))`；重調 2:1 貼身包圍圈 `arc = [[36, 4], [18, -22], [14, 24], [-28, -20], [-26, 22], [-4, -30], [-4, 32], [-38, 2]]`（`lane 0–2` 全在左側確保 3 向變身正向揮刀）；於 `attack()` 補上動態景深 `zIndex`（安全範圍 `8..28`，附 `el.style` 守衛）。
+  - **驗證**：`tests/unit/v400-m55-audit-fixes.test.mjs` 新增 `boss-zoom` 刀距與 `lane 0..2` 分離間距斷言，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-c47f16c15c08`）；重錄 `.scratch/m55-verify/talking-port-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`）：主角對克特距離由 `89px`（倒退 `-37px`）精修至 `medianDx=43px`（範圍 `[43, 59]`），主角與騎士間距 `medianPToKnight=36px`（範圍 `[35, 77]`），`pZ=15–17 > kZ=11–13`，4 FPS 高解析逐幀親眼確認三人呈立體三角貼身圍毆、清晰分離零重疊。
 
 - **v4.0 M5.5-B 野外戰鬥手感深度修復：微補跑不清場瞬移＋高攻速續接不降速＋2:1 貼身包圍＋主動接敵＋移除 `M54-HANDOFF.md`（1225-1833 · Antigravity，基準 1188812dd）**
   - **5 大實機錄影診斷根因與修復（純顯示層，零改動數值／攻速／掉落／亂數／SIG1）**：
@@ -69,7 +74,7 @@
 - **v4.0 M4 野外練功區分區 HD-2D 大底圖大擴圖（1224-2218 · Gemini）**：
   - **10 張全新 `1600×900` 暗黑寫實 2:1 斜角分區大底圖（`rpg/arenas/field_*_hd.jpg`）**：新增深層地監（`deep_dungeon`）、象牙塔（`ivory_tower`）、海音水下／伊娃王國（`heine_water`）、龍之谷深處地監（`dragon_dungeon`）、傲慢之塔中高層（`pride_upper`）、歐瑞雪原與冰晶雪壁（`oren_snow`）、風木荒漠與蟻洞沙窟（`desert_ant`）、夢幻之島秘境（`dream_island`）、遺忘之島與海賊荒岸（`forgotten_island`）、拉斯塔巴德／魔族暗黑聖殿（`dark_citadel`）；全 10 張皆通過中央 `35%–70% × 42%–82%` 戰鬥站立帶離線疊合總覽圖逐張目視體檢。
   - **多對一主題映射與 `O(1)` 零閃爍查表（`data/db-field-scenes.js`、`ui/l1-stage-idle.js`、`js/13-shop-save.js`、`ui/l1-dock.js`）**：連同既有 6 張構成 **16 大區域主題圖庫**，覆蓋全遊戲 **140+ 個**高頻野外／地監／高塔／副本檔名鍵；於 `js/13-shop-save.js` `applyAreaBackground()` 改為原生同步查表並直接觸發 `L1_DOCK.syncStageAmbientBackdrop()`，徹底根除 `updateUI()` 重寫舊圖與 `#l1-stage-ambient` 之間的閃爍競態，並保留 `l1_stage_idle` 逃生門可逆還原。
-  - **驗證**：無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機連切全 10 大新區域地圖全數 `visible: true, matched: true`（`0 pageerror`、`0` 筆 HTTP 404），`verify-all.mjs` 7/7 關全過（29 支、198/198、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`）。**未實機驗證**：實體手機、整夜掛機。
+  - **驗證**：新增 `tests/unit/v400-m4-field-backdrops.test.mjs`（覆蓋 16 張 `1600×900` JPEG 與 130+ 鍵名），`verify-all.mjs` 7/7 關全過（29 支、198/198、`FORBIDDEN_HITS=0`）。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

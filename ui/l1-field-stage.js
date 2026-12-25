@@ -127,8 +127,8 @@
     }
     function point(uid) { return points.get(String(uid)); }
 
-    // 主角居左前穩距不疊羅漢，近戰隊友以 2:1 斜角橢圓貼身圍毆（上下／側翼包夾，不揮空氣）。
-    const arc = [[58, 4], [46, -24], [44, 28], [8, -32], [6, 36], [86, -14], [84, 20], [-38, -22]];
+    // 主角居正左近身刀距，近戰隊友以 2:1 斜角三角／多向貼身包夾（lane 0–2 均在左側保 3 向變身正向揮刀）。
+    const arc = [[36, 4], [18, -22], [14, 24], [-28, -20], [-26, 22], [-4, -30], [-4, 32], [-38, 2]];
     function walking(el) {
         const a = motions.get(el);
         return !!a?.contact.long && a.currentTime >= a.contact.back;
@@ -165,12 +165,17 @@
         const r = el.getBoundingClientRect();
         const [reach, shift] = arc[lane] || arc[0];
         const p = point(uid);
-        const radius = p ? Math.min(22, Math.max(0, p.size - 26)) : 0;
+        const radius = p ? Math.min(8, Math.max(0, Math.round((p.size - 36) * 0.25))) : 0;
         const dx = ((p?.cx ?? (target.left + target.width / 2)) - r.left - r.width / 2) / zoom - reach - radius;
         const dy = ((p?.foot ?? (target.top + target.height * .76)) - r.bottom) / zoom + 49 + shift;
         const classic = mode === 'classic';
         const x = classic ? Math.max(0, Math.min(24, dx)) : Math.max(-115, dx);
         const y = classic ? 0 : Math.max(-165, Math.min(128, dy));
+        if (!classic && el.style) {
+            const baseB = parseFloat(el.style.bottom) || 77;
+            const effB = baseB - y;
+            el.style.zIndex = String(Math.max(8, Math.min(28, 25 - Math.floor(effB / 9))));
+        }
         const at = extra => (x + extra) + 'px ' + y + 'px';
         const [fx, fy] = from.split(' ').map(parseFloat);
         const distance = Math.hypot(x, y);

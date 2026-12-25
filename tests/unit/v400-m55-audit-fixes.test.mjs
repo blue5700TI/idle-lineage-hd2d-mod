@@ -254,4 +254,50 @@ test('M5.5-B 高攻速續接不降速、engage 主動接敵與微補跑不清場
   // 3) 源碼守門：js/03-combat-core.js 僅於背景或長補跑(>=1s)才執行 _vfxClearAll()
   const core = read('js/03-combat-core.js');
   assert.match(core, /if \(_hidden \|\| owed >= 10\)\s*\{\s*try\s*\{\s*if \(typeof _vfxClearAll === 'function'\) _vfxClearAll\(\)/);
+
+  // 4) 大體型 boss-zoom（如克特 size=90）貼身三角包圍圈：不退距膨脹、lane 0..2 兩兩間距 >= 22px 且皆在左側
+  const body = {
+    complete: true, naturalWidth: 100, naturalHeight: 120, src: 'idle_0.png',
+    alt: '克特',
+    getBoundingClientRect: () => ({ left: 500, top: 180, width: 100, height: 120 }),
+  };
+  ctx._mobImgAnchor = () => ({ hc: .5, vc: .1, bc: .85 });
+  const bossSlot = {
+    dataset: { uid: '99' },
+    style: { getPropertyValue() {}, setProperty() {} },
+    getBoundingClientRect: () => ({ left: 500, top: 180, width: 100 }),
+    querySelector: () => ({ classList: { contains: () => false }, querySelector: () => body }),
+  };
+  view.querySelectorAll = (sel) => (sel === '.mob-target[data-uid]' ? [bossSlot] : []);
+  ctx._vfxSlotRect = () => ({ left: 500, top: 180, width: 100, height: 120 });
+  stage.align();
+  const bp = stage.point(99);
+  assert.ok(bp && bp.size >= 80, 'boss-zoom 樣本高度應 >= 80px');
+  const lanePos = [];
+  for (const lane of [0, 1, 2]) {
+    curFrom = 'none';
+    const laneEl = {
+      isConnected: true, style: { bottom: '77px' },
+      getBoundingClientRect: () => ({ left: 260, width: 100, bottom: 373 }),
+      animate(frames) {
+        const m = { frames, currentTime: 0, playState: 'running', cancel() { this.cancelled = true; } };
+        motions.push(m);
+        return m;
+      },
+    };
+    stage.attack(actor, laneEl, 99, lane);
+    const m = motions.at(-1);
+    const finalCx = 310 + m.contact.x;
+    const finalY = m.contact.y;
+    lanePos.push({ lane, finalCx, finalY });
+    assert.ok(finalCx < bp.cx, `lane ${lane} 應在怪物左側維持 3 向變身正向揮刀`);
+  }
+  const leadGap = bp.cx - lanePos[0].finalCx;
+  assert.ok(leadGap >= 35 && leadGap <= 52, `主角對 boss-zoom 刀距應在 35–52px，實際 ${leadGap}`);
+  for (let i = 0; i < lanePos.length; i++) {
+    for (let j = i + 1; j < lanePos.length; j++) {
+      const d = Math.hypot(lanePos[i].finalCx - lanePos[j].finalCx, lanePos[i].finalY - lanePos[j].finalY);
+      assert.ok(d >= 22, `lane ${i} 與 lane ${j} 間距應 >= 22px，實際 ${d.toFixed(1)}`);
+    }
+  }
 });
