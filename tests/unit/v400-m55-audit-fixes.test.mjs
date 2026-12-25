@@ -148,3 +148,52 @@ test('M5.5 手機讓位、NPC 浮窗層級、Escape 鏈與效能守衛', () => {
   assert.ok(fsSrc.includes('cancelAnimationFrame(pendingAlign)'));
   assert.ok(fsSrc.includes("quality === 'eco'"));
 });
+
+test('M5.5-A 近戰常駐前線、自然步行節奏與前進邁步狀態', () => {
+  const motions = [];
+  let curFrom = 'none';
+  const view = {
+    dataset: {}, children: [], contains: () => true, removeAttribute() { delete this.dataset.m5; },
+    appendChild(n) { this.children.push(n); },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 450 }),
+  };
+  const sprite = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 260, width: 100, bottom: 373 }),
+    animate(frames, opts) {
+      const m = { frames, duration: opts.duration, currentTime: 0, cancel() { this.cancelled = true; } };
+      motions.push(m);
+      return m;
+    },
+  };
+  const ctx = vm.createContext({
+    document: { querySelector: () => view, addEventListener() {} },
+    state: {}, mapState: { current: 'zone_10' }, DB: { items: {} },
+    _vfxSlotRect: () => ({ left: 560, top: 200, width: 100, height: 140 }),
+    getComputedStyle: () => ({ translate: curFrom }),
+    L1_GAME_SETTINGS: { getQualityMode: () => 'classic_hd2d' },
+  });
+  ctx.window = ctx;
+  vm.runInContext(read('ui/l1-field-stage.js'), ctx);
+  const stage = ctx.L1_FIELD_STAGE;
+  stage.sync();
+  const actor = { d: { aspd: 0.25 } };
+
+  // 長距離接敵：均速步行、常駐前線 >= 2000ms、前進中 approaching === true
+  stage.attack(actor, sprite, 1, 0);
+  const mLong = motions.at(-1);
+  assert.ok(mLong.contact.approach >= 150, '長距離 approach 應 >= 150ms');
+  assert.ok(mLong.contact.back - mLong.contact.approach >= 2000, '近戰打完應常駐前線 >= 2000ms');
+  assert.equal(mLong.frames[0].easing, 'linear', '前進段應採線性均速步行');
+  mLong.currentTime = 20;
+  assert.equal(stage.approaching(sprite), true);
+  mLong.currentTime = mLong.contact.approach;
+  assert.equal(stage.approaching(sprite), false);
+
+  // 原地貼怪連砍（距離 <= 14px）：approach <= 30ms、不觸發邁步
+  curFrom = mLong.contact.x + 'px ' + mLong.contact.y + 'px';
+  stage.attack(actor, sprite, 1, 0);
+  const mStay = motions.at(-1);
+  assert.ok(mStay.contact.approach <= 30, '原地續砍 approach 應 <= 30ms');
+  assert.equal(stage.approaching(sprite), false);
+});

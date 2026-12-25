@@ -3,8 +3,8 @@
     'use strict';
     const motions = new Map();
     let scene, quality, map;
-    // 後排從左取、前排從右取。滿編時每個人仍有獨立的腳底錨點。
-    const slots = [[21,112],[23,44],[28,155],[29,8],[29,91],[41,32],[40,130]];
+    // 後排從左取、前排從右取。滿編時每個人仍有獨立的腳底錨點（前排近戰微前移貼近接敵線）。
+    const slots = [[21,112],[23,44],[28,155],[29,8],[43,92],[46,32],[45,132]];
     function formation(allies, ranged) {
         let left = 0, right = slots.length - 1;
         const A = allies.slice(0, slots.length).map(actor => {
@@ -12,7 +12,7 @@
             if (scene?.hasAttribute?.('data-tall')) return { x: x + '%', b: Math.round(13 + b * 1.22) };
             return { x: x + '%', b };
         });
-        return { P: { x: '35%', b: scene?.hasAttribute?.('data-tall') ? 98 : 77 }, A };
+        return { P: { x: '40%', b: scene?.hasAttribute?.('data-tall') ? 98 : 77 }, A };
     }
 
     function ranged(actor) {
@@ -133,6 +133,12 @@
         const a = motions.get(el);
         return !!a?.contact.long && a.currentTime >= a.contact.back;
     }
+    function approaching(el) {
+        const a = motions.get(el);
+        if (!a || !a.contact.stepWalk) return false;
+        const t = a.currentTime || 0;
+        return t >= 0 && t < a.contact.approach - 16;
+    }
     function contactDelay(uid) {
         if (quality !== 'classic_hd2d') return;
         for (const a of motions.values()) {
@@ -168,18 +174,22 @@
         const at = extra => (x + extra) + 'px ' + y + 'px';
         const [fx, fy] = from.split(' ').map(parseFloat);
         const distance = Math.hypot(x, y);
-        const approach = classic ? 55 : Math.min(185, 58 + Math.hypot(x - (fx || 0), y - (fy || 0)) * .36);
-        const back = classic ? 180 : approach + Math.min(520, Math.max(200, (actor.d?.aspd || .5) * 1000 + 25));
-        const duration = classic ? 260 : back + Math.min(330, 120 + distance * .5);
+        const moveDist = Math.hypot(x - (fx || 0), y - (fy || 0));
+        const inPlace = !classic && moveDist <= 14;
+        // 方案 A：均速步行換怪（不再 0.15s 滑冰飄移）＋打完常駐前線 2.4 秒（清場才走回隊形）
+        const approach = classic ? 55 : (inPlace ? 18 : Math.min(460, Math.max(120, Math.round(moveDist * 1.45))));
+        const lunge = classic ? 10 : (inPlace ? 4 : 5);
+        const back = classic ? 180 : approach + 2400;
+        const duration = classic ? 260 : back + Math.min(720, Math.max(260, Math.round(distance * 2.1)));
         const a = el.animate([
-            { translate: from, offset: 0, easing: 'ease-out' },
+            { translate: from, offset: 0, easing: classic ? 'ease-out' : 'linear' },
             { translate: at(0), offset: approach / duration },
-            { translate: at(10), offset: (approach + 42) / duration, easing: 'ease-out' },
+            { translate: at(lunge), offset: (approach + 42) / duration, easing: 'ease-out' },
             { translate: at(1), offset: (approach + 114) / duration },
-            { translate: at(0), offset: back / duration, easing: 'cubic-bezier(.32,.15,.68,.85)' },
+            { translate: at(0), offset: back / duration, easing: classic ? 'cubic-bezier(.32,.15,.68,.85)' : 'linear' },
             { translate: 'none', offset: 1 }
         ], { duration });
-        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), long: distance > 165 };
+        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk: !classic && moveDist > 26, long: distance > 165 };
         if (!classic) root.L1_FIELD_WALK?.move(el, a);
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };
@@ -200,6 +210,6 @@
             target.top + target.height * .76 - r.top - r.height * y / 100);
     }
 
-    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, walking, contactDelay, pet, get mode() { return quality; } };
+    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, walking, approaching, contactDelay, pet, get mode() { return quality; } };
     root.document?.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 })(window);

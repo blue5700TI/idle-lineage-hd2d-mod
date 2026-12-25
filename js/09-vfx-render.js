@@ -2496,7 +2496,10 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
         if (base) { act = mv ? 'walk' : 'idle'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % base.length; _useW = false; }
     }
     if (act === null) return;
-    if (act === 'idle' && a.walk?.length && window.L1_FIELD_STAGE?.walking(_pmState.el)) {
+    if (a.walk?.length && act !== 'death' && (
+        window.L1_FIELD_STAGE?.approaching?.(_pmState.el) ||
+        (act === 'idle' && window.L1_FIELD_STAGE?.walking?.(_pmState.el))
+    )) {
         act = 'walk'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % a.walk.length;
     }
     if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
@@ -2626,7 +2629,10 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
         if (act === null && a.idle) { act = 'idle'; f = (Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) + i * 3) % a.idle.length; _useW = false; }   // 隊員間錯相（+i*3）
         if (act === null) return;
-        if (act === 'idle' && a.walk?.length && window.L1_FIELD_STAGE?.walking(st.el)) {
+        if (a.walk?.length && act !== 'death' && (
+            window.L1_FIELD_STAGE?.approaching?.(st.el) ||
+            (act === 'idle' && window.L1_FIELD_STAGE?.walking?.(st.el))
+        )) {
             act = 'walk'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % a.walk.length;
         }
         if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }

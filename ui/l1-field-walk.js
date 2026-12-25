@@ -65,8 +65,9 @@
             const returning = t >= back;
             const vx = returning ? -x : dx, vy = returning ? -y : dy;
             const pack = packs.get(prefix);
-            if (pack && (returning || t < approach - 8) && Math.hypot(vx, vy) > 12) {
-                const step = Math.floor((returning ? t - back : t) / (returning ? 76 : 42)) % 4;
+            const showWalk = (returning && Math.hypot(x, y) > 20) || (t < approach - 12 && Math.hypot(dx, dy) > 24);
+            if (pack && showWalk && Math.hypot(vx, vy) > 12) {
+                const step = Math.floor((returning ? t - back : t) / (returning ? 96 : 88)) % 4;
                 const f = pack.frames[_vec2dir(vx, vy) * 4 + step];
                 if (canvas.dataset.frame !== f.key) {
                     canvas.width = f.w;

@@ -6,10 +6,14 @@
 
 ## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官修復（7 項 P0 + 核心 P1）已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1609`**，`CODE_VERSION: code-cd55f65bdd91`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、219/219、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官＋方案 A 近戰常駐前線步行調校已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1732`**，`CODE_VERSION: code-cfa236aa17d7`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、220/220、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5.5-A 野外近戰常駐前線＋自然步行換怪＋全職業前進邁步（1225-1732 · Antigravity，基準 c28fcb5f5）**
+  - 純顯示層調校（零改動戰鬥公式、攻速、掉落、亂數與存檔）：`ui/l1-field-stage.js` 將前排近戰初始站位微前移、前進／回程改 `linear` 均速步行（長距 `120–460ms`、原地貼怪續砍 `18ms`、揮刀前傾減半）、打完常駐前線 **2.4 秒**消除溜溜球往返，並新增 `approaching(el)`；`ui/l1-field-walk.js` 將 8 向死騎步頻調沉穩至 `88ms`／`96ms` 並加位移門檻；`js/09-vfx-render.js` 讓玩家與全職業隊員前進換怪亦播放 `walk` 幀。
+  - 驗證：新增 `M5.5-A` 單元測試，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**220/220**、`FORBIDDEN_HITS=0`、`code-cfa236aa17d7`）；重錄滿編 7 人實戰影片 `.scratch/m55-verify/v4-real-combat.webm`（`11.25 MB`、`27.7s`、`pageErrors=0`、`consoleErrors=0`、`httpFails=0`），以 `4 FPS` 高解析逐幀確認古魯丁地監 5F 與象牙塔 6F 均穩守前線圍毆、羽箭／掉寶清晰、回城瞬間清場零殘留。
 
 - **v4.0 M5.5 發版前健檢收官修復（7 項 P0 + 核心 P1）（1225-1609 · Antigravity，基準 7cbe646bc）**
   - **存檔安全與沙盒隔離**：`js/13-shop-save.js` `_flushSaveNow()` 新增 `window.__l1SuppressCloseFlush` 抑制還原後重整蓋回舊角；`mod/mod-sandbox-rules.js` 補攔截 `Storage.prototype.clear`（僅清 `mod_sandbox_v1__*`）；`core/save-engine.js`（`afk-fullsave` 排除沙盒鍵與硬擋、`afk-reissueid` 沙盒硬擋＋警告精簡、`afk-storage` 匯出 `AFK_STORAGE.openModal`＋白話化文案）與 `mod/mod-snapshots.js`（寫入失敗回傳 `write_failed`、沙盒封鎖刪除與解鎖）；`mod/mod-bootstrap.js`／`mod/mod-shell-integrate.js` 同步停用沙盒刪除鈕；`core/offline-engine.js` 改包 `_lsGet`/`_lsSet` 不再二次覆寫 `Storage.prototype`；`scripts/afk-plugin-block.html` 補掛 3 支 `ui/l1-field-*.js`。
