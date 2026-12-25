@@ -301,3 +301,16 @@ test('M5.5-B 高攻速續接不降速、engage 主動接敵與微補跑不清場
     }
   }
 });
+
+test('橫幅讓位：彈窗清單與手機層一致、基礎設施不可關', () => {
+    const css = read('styles/banner-offset.css');
+    const mobile = read('ui/mobile-compact.js');
+    for (const name of ['DEFAULT_MODAL_HOSTS', 'DEFAULT_MODAL_BOXES']) {
+        const list = mobile.match(new RegExp(`var ${name} = '([^']+)'`))[1];
+        assert.ok(css.includes(`:is(${list})`), `styles/banner-offset.css 的彈窗清單須與 ${name} 一致`);
+    }
+    const base = read('afk-toggles.js');
+    assert.ok(base.includes('window.AFK_BANNER = {') && !mobile.includes('window.AFK_BANNER = {'), '橫幅讓位須留在不可停用的 afk-toggles.js');
+    assert.match(read('js/00-data.js'), /appendChild\(bar\);\s+if \(window\.AFK_BANNER\)/, '橫幅掛上後須立刻重量高度');
+    assert.ok(!base.includes("id: 'nobanner'"), '已退役的開關不可留在面板');
+});

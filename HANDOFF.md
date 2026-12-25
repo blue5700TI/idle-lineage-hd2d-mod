@@ -4,12 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-25 · Antigravity）
+## 目前狀態（2026-12-26 · Claude Code）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官、方案 A/B、說話之島港口實測精修（`boss-zoom` 退距膨脹與 2:1 貼身三角包圍圈）與 `PROJECT_STATUS.md` 均已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1846`**，`CODE_VERSION: code-c47f16c15c08`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766` 實機試玩回饋。
+- 開發分支 **`v4-unified`**。遠端 `mod/v4-unified` 已在 `54aee7af9`（先前寫「未推送」有誤）；之後的 commit 都只在本機，沒有使用者明確同意不可 push。
+- 版本 **`1226-0249`**，`CODE_VERSION: code-8db653bc77bb`。`verify-all.mjs` 7/7（33 支、**222/222**）與 `smoke-hooks.mjs` 皆通過。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **橫幅讓位修復與冒煙測試復活（1226-0249 · Claude Code，基準 54aee7af9）**
+  - 線上版（非官方網域）頂端會有「非官方轉載」橫幅，M3.2 移除 `afk-banner.js` 後沒有人再設 `--orig-bar-h`，畫面頂端被蓋住；`127.0.0.1` 沒有橫幅所以一直沒發現。量測改放 `afk-toggles.js` 檔尾（腳本數維持 75 支上限），規則在 `styles/banner-offset.css`，桌機殼的 fixed 元素在 `client-shell.css`／`windows.css` 原地讀變數。
+  - 開關面板移除已無作用的「隱藏非官方版本橫幅」；「怪物名稱顯示」開關接回原生設定。
+  - `smoke-hooks.mjs` 移除 6 支退役外掛、改用假網域驗真橫幅、新增桌機殼讓位檢查，可直接從根目錄執行。
+  - 實測（真實存檔）：桌機 1280×800 與 iPhone 13 的首頁／城鎮／野外、iPad 直拿的首頁／城鎮，頂端無控制項被蓋。未測：實體手機、有橫幅時的 2D 討伐殿堂。
 
 - **v4.0 M5.5-C 說話之島港口實測精修：`boss-zoom` 體型退距與 2:1 貼身三角包圍圈（1225-1846 · Antigravity，基準 4ec33abc4）**
   - **錄影診斷（`.scratch/m55-verify/talking-port-real.webm`）**：抓出打 `boss-zoom` 頭目（克特）時 `radius` 上限 22px 疊加 `arc[0][0]=58` 讓主角往左倒退 `-37px`（距克特 `89px` 隔空揮刀），且主角與騎士幾乎重疊在 `35%` 豎線上。
@@ -90,6 +97,9 @@
 
 ## 下一步候選（v4.0 路線圖）
 
+- 戰鬥動態景深疑似沒生效：`ui/l1-field-stage.js` `attack()` 設的 `zIndex` 會被 `js/09-vfx-render.js` 每 125ms 的站位更新蓋回（讀碼推得，未實機確認）。
+- `docs/`、`/prepush` 仍引用大量已不存在的 `afk-*.js`；`.github/workflows/sync-upstream.yml` 仍呼叫已封存的腳本。
+
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 
 已完成 [戰術規格](docs/v4-m2.8-tactics.md) A、B、C 三階段實作與獨立測試副本驗收（版本 `1213-0150`，未推送）。實體手機與整夜掛機仍待驗證；待使用者實機檢視畫面與實戰手感後，再決定微調或進入 M3。
@@ -116,5 +126,5 @@ Claude 12/11 實測發現的五項，全部處理完（本地 commit）：
 - `v4-unified` 分支起已解除 `js/`、`css/`、`index.html` 唯讀鎖，但仍嚴禁修改 `assets/`、`public/` 且 push 前務必經使用者親口同意。
 - 原廠精靈原檔在 `.scratch/og_lineage/`（gitignore，從 `Downloads/og_lineage.rar` 解出），驗收腳本在 `.scratch/classic-hud-verify/`。
 - **桌機殼與手機殼的判準是一對鏡像**：`ui/l1-window-manager.js` 的 `shouldUseDesktopClient` ⇄ `afk-mobile.js` 的 `detectMobile()`。M3 要收斂成「單一手機相容控制器」時，兩邊必須一起改（`smoke` 會擋兩殼同時套上）；殼不可改讀 `body.m-mobile`（那支能被玩家關掉）。
-- `.testdata/` 已放 7 份真實存檔（gitignore，來源見 `Documents\fable5_save_*`），驗存檔／背包／倉庫相關改動先用它；`playwright` 裝在 `.scratch/classic-hud-verify/node_modules`，跑 smoke 要先把 `scripts/smoke-hooks.mjs` 複製成那裡的 `_smoke-hooks.mjs` 再從 repo 根目錄執行。
+- `.testdata/` 已放 7 份真實存檔（gitignore，來源見 `Documents\fable5_save_*`），驗存檔／背包／倉庫相關改動先用它；`playwright` 裝在 `.scratch/classic-hud-verify/node_modules`，`node scripts/smoke-hooks.mjs` 會自己去那裡找，從 repo 根目錄直接執行即可。
 - `L1_WIN_MGR.suspendWindow` 期間被暫收的視窗不會出現在收納列；`#map-lock-hint` 位於地圖列，所以 `L1_STAGE_IDLE` 的監聽會看到它，只在內容改變時才寫入 DOM。

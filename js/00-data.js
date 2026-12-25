@@ -3922,6 +3922,7 @@ function _origEnforce() {
       + '<a href="' + url + '" style="color:#ffcf5a;font-weight:bold;text-decoration:underline">'
       + 'shines871.github.io/idle-lineage-class</a>';
     document.body.appendChild(bar);
+    if (window.AFK_BANNER) window.AFK_BANNER.remeasure();   // 版面讓位（afk-toggles.js）
   } catch (_) {}
 }
 

@@ -57,4 +57,4 @@ Android Chrome 的「自動深色主題」只對**沒宣告自己支援深色**�
 
 橫幅 z-index 是 int 上限、壓得過任何外掛,而各外掛認橫幅是**比對文字**(`/shines871|官方|非官方|轉載/`,見 findBanner)——**沒文字的假橫幅在偵測邏輯眼中不存在**,只測得到「z-index 硬蓋」,驗不到「量測→讓位」那條路徑(smoke 第三輪的假橫幅原本就漏了文字,已補)。
 
-判準:元素釘死在頂端 → ①讓位讀 `--orig-bar-h` / `AFK_BANNER`(afk-banner 提供、不可停用),真的要自己量就照 findBanner 那組特徵 ②測試裡的假橫幅要有文字。
+判準:元素釘死在頂端 → ①讓位讀 `--orig-bar-h` / `AFK_BANNER`(afk-toggles.js 檔尾提供、不可停用),真的要自己量就照 findBanner 那組特徵 ②測試裡的假橫幅要有文字。

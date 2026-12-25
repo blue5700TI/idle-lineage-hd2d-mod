@@ -10,7 +10,7 @@
   /* 多視窗浮動層（不擋底下滿版舞台互動，僅視窗本體接收點擊） */
   html.l1-v4-client #l1-win-layer {
     position: fixed;
-    inset: 0 0 var(--v4-dock-stage-clear) 0;
+    inset: var(--orig-bar-h, 0px) 0 var(--v4-dock-stage-clear) 0;
     z-index: 32;
     pointer-events: none;
     overflow: hidden;
@@ -19,7 +19,7 @@
   /* 右上角縮小視窗收納列 */
   html.l1-v4-client #l1-win-tray {
     position: fixed;
-    top: 10px;
+    top: calc(10px + var(--orig-bar-h, 0px));
     right: 52px;
     z-index: 28;
     display: flex;
@@ -64,7 +64,7 @@
     pointer-events: auto;
     min-width: 300px;
     max-width: calc(100vw - 24px);
-    max-height: calc(100vh - var(--v4-dock-stage-clear) - 18px);
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 18px);
     background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a1c;
     border: 10px solid #8a7e6e;
     border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 10px repeat;
@@ -668,12 +668,12 @@
   /* ── NPC 互動視窗：在滿版城鎮上方呈現居中古典 9-Slice 浮窗，不擠掉城鎮風景 ── */
   html.l1-v4-client #town-interaction-container:not(.hidden) {
     position: fixed;
-    top: 52px;
+    top: calc(52px + var(--orig-bar-h, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 40;
     width: min(760px, calc(100vw - 48px));
-    max-height: calc(100vh - var(--v4-dock-stage-clear) - 72px);
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 72px);
     margin: 0;
     background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a1c;
     border: 10px solid #8a7e6e;

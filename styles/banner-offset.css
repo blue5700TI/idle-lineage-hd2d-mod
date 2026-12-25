@@ -1,0 +1,51 @@
+/* ============================================================================
+ * styles/banner-offset.css — 非官方轉載橫幅讓位
+ *
+ * --orig-bar-h 與 body.afk-bar 由 afk-toggles.js 量測寫入；沒有橫幅時本檔全部不生效。
+ * 桌機全螢幕殼自己的 fixed 元素（舞台、視窗層、增益列…）在 client-shell.css／windows.css
+ * 原地讀 --orig-bar-h；這裡只放所有殼共用的全螢幕容器與彈窗。
+ * ========================================================================== */
+body.afk-bar #app-stage,
+body.afk-bar #creation-screen {
+  top: var(--orig-bar-h) !important;
+  height: calc(100% - var(--orig-bar-h)) !important;
+}
+
+body.afk-bar #load-select-panel:not(.hidden) {
+  top: var(--orig-bar-h);
+  height: calc(100vh - var(--orig-bar-h));
+}
+
+/* 以 100vh 推寬度的 4:3 畫面：扣掉橫幅才不會上下溢出 */
+body.afk-bar #login-art-stage,
+body.afk-bar #creation-panel:not(.hidden),
+body.afk-bar #load-art-stage {
+  width: min(100vw, calc((100vh - var(--orig-bar-h)) * 4 / 3));
+}
+
+/* #game-screen 只有在手機幾何才是 fixed；桌機三欄時它是 absolute，關在已讓位的 #app-stage 裡，不可再讓一次 */
+@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
+  body.afk-bar #creation-screen { overflow-y: auto !important; }
+  body.afk-bar #game-screen {
+    top: var(--orig-bar-h) !important;
+    height: calc(100% - var(--orig-bar-h)) !important;
+  }
+}
+
+/* 桌機／平板幾何的彈窗；手機幾何由 ui/mobile-compact.js 負責。清單要與它的 DEFAULT_MODAL_* 一致（單元測試把關） */
+@media (min-width: 769px) and (min-height: 521px) {
+  body.afk-bar :is(#autosell-rule-modal, #autosell-preview-modal, #poly-modal, #osiris-box-modal, #summon-select-overlay, #pet-evo-overlay, #pet-gear-overlay, #card-book, #equip-book, #misc-book, #relic-book, #collection-panel, #offline-reward-modal) {
+    padding-top: var(--orig-bar-h) !important;
+  }
+  body.afk-bar :is(#autosell-rule-modal .as-box, #autosell-preview-modal > div, #poly-modal > div, #osiris-box-modal > div, #summon-select-overlay > div, #pet-evo-overlay > div, #pet-gear-overlay > div, #card-book > div, #equip-book > div, #misc-book > div, #relic-book > div, #collection-panel > div, #offline-reward-modal > div) {
+    max-height: calc(100dvh - var(--orig-bar-h) - 16px) !important;
+  }
+  html:not(.l1-v4-client) body.afk-bar #town-interaction-container:not(.hidden) {
+    top: calc(50% + var(--orig-bar-h) / 2) !important;
+    max-height: calc(92vh - var(--orig-bar-h)) !important;
+  }
+  body.afk-bar #equipment-window:not(.equipment-window-embedded) .equipment-window-frame {
+    top: calc(50% + var(--orig-bar-h) / 2) !important;
+    max-height: calc(100dvh - 16px - var(--orig-bar-h)) !important;
+  }
+}

@@ -764,15 +764,16 @@
   var idleRateSamples = [];
   var lastRateRoleKey = '';
 
-  function clampHudPosition(x, y, boxW, boxH, vpW, vpH) {
+  function clampHudPosition(x, y, boxW, boxH, vpW, vpH, topInset) {
     var w = Math.max(0, Number(boxW) || 0);
     var h = Math.max(0, Number(boxH) || 0);
     var sw = Math.max(320, Number(vpW) || 1280);
     var sh = Math.max(480, Number(vpH) || 800);
     var maxX = Math.max(6, sw - w - 6);
-    var maxY = Math.max(44, sh - 246 - h - 6);
+    var minY = 44 + (Number(topInset) || 0);
+    var maxY = Math.max(minY, sh - 246 - h - 6);
     var cx = Math.max(6, Math.min(maxX, Number(x) || 0));
-    var cy = Math.max(44, Math.min(maxY, Number(y) || 0));
+    var cy = Math.max(minY, Math.min(maxY, Number(y) || 0));
     return { x: Math.round(cx), y: Math.round(cy) };
   }
 
@@ -836,7 +837,7 @@
       var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
       var bw = (rect && rect.width > 0) ? rect.width : (el.offsetWidth || 216);
       var bh = (rect && rect.height > 0) ? rect.height : (el.offsetHeight || 60);
-      var clamped = clampHudPosition(p.x, p.y, bw, bh, window.innerWidth || 1280, window.innerHeight || 800);
+      var clamped = clampHudPosition(p.x, p.y, bw, bh, window.innerWidth || 1280, window.innerHeight || 800, window.AFK_BANNER ? window.AFK_BANNER.bottom() : 0);
       el.style.left = clamped.x + 'px';
       el.style.top = clamped.y + 'px';
       el.style.right = 'auto';
@@ -882,7 +883,7 @@
       if (!moved && Math.hypot(dx, dy) < 5) return;
       moved = true;
       el.classList.add('is-dragging');
-      var c = clampHudPosition(origLeft + dx, origTop + dy, boxW, boxH, window.innerWidth || 1280, window.innerHeight || 800);
+      var c = clampHudPosition(origLeft + dx, origTop + dy, boxW, boxH, window.innerWidth || 1280, window.innerHeight || 800, window.AFK_BANNER ? window.AFK_BANNER.bottom() : 0);
       el.style.left = c.x + 'px';
       el.style.top = c.y + 'px';
       el.style.right = 'auto';
@@ -895,7 +896,7 @@
       try { if (ev && handleEl.releasePointerCapture) handleEl.releasePointerCapture(ev.pointerId); } catch (eRel) {}
       if (moved) {
         var r2 = el.getBoundingClientRect();
-        var c2 = clampHudPosition(r2.left, r2.top, r2.width || boxW, r2.height || boxH, window.innerWidth || 1280, window.innerHeight || 800);
+        var c2 = clampHudPosition(r2.left, r2.top, r2.width || boxW, r2.height || boxH, window.innerWidth || 1280, window.innerHeight || 800, window.AFK_BANNER ? window.AFK_BANNER.bottom() : 0);
         el.style.left = c2.x + 'px';
         el.style.top = c2.y + 'px';
         el.style.right = 'auto';

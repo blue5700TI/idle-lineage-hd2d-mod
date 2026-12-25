@@ -632,7 +632,7 @@
 
   function getStageViewport() {
     var vw = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
-    var vh = typeof window !== 'undefined' ? Math.max(300, (window.innerHeight || 800) - DOCK_CLEAR_H) : 614;
+    var vh = typeof window !== 'undefined' ? Math.max(300, (window.innerHeight || 800) - DOCK_CLEAR_H - (window.AFK_BANNER ? window.AFK_BANNER.bottom() : 0)) : 614;
     return { width: vw, height: vh };
   }
 

@@ -105,7 +105,6 @@
         { id: 'synccompress', name: '存檔即時壓縮', desc: '避免存檔爆掉害角色或倉庫消失；代價是存檔時多花一點時間', group: '系統與其他', def: false },
         { id: 'powersave', name: '省電模式', desc: '省電選項：降低畫面更新頻率、關動畫、關光暈濾鏡、關特效與音效', group: '系統與其他' },
         { id: 'skin', name: '首頁外掛入口/資訊', desc: '整理首頁的外掛入口，並顯示原作者連結與最後同步原版的時間', group: '系統與其他' },
-        { id: 'nobanner', name: '隱藏非官方版本橫幅', desc: '藏掉頂端那條「非官方轉載版本」橫幅，把畫面空間讓回來', group: '系統與其他', def: false },
         { id: 'offline', name: '離線快速結算', desc: '關掉遊戲回來自動結算掛機收益', group: '遊戲玩法' },
         { id: 'traditional', name: '傳統模式(偽)', desc: '打到或做出來的裝備自帶隨機強化值（在選角卡右上角逐角色開關）', group: '遊戲玩法' },
         { id: 'dograce', name: '賽狗場', desc: '賭哪隻狗第一，押金幣或龍鑽、中了自動入袋（自動化分頁開啟）', group: '遊戲玩法' },
@@ -323,4 +322,55 @@
     syncEntryVisibility();
     setInterval(function () { if (!document.hidden) syncEntryVisibility(); }, 1000);   // 背景分頁看不到畫面，量測/校正純浪費
     try { console.log('[AFK-toggles] ready'); } catch (e) {}
+})();
+
+/**
+ * 「非官方轉載橫幅」讓位（基礎設施，無開關、不可被玩家關掉）
+ *
+ * js/00-data.js 的 _origEnforce 在非官方網域會蓋一條 fixed 橫幅（z-index 是 int 上限，壓不過）。
+ * 本支只做一件事：量橫幅高度 → 設 --orig-bar-h 與 body.afk-bar，版面規則在 styles/banner-offset.css
+ * 與各原生樣式裡讀這個變數。沒有橫幅（官方網域／localhost／file://）→ 變數不設，等同 0。
+ *
+ * 🚨 放在本檔是因為它最先載入且不可停用；不可搬進手機層或任何可關的模組：關掉那支，頂端就會整排被橫幅蓋住（踩過兩次）。
+ * ⚠️ 本機看不到橫幅；要驗請跑 scripts/smoke-hooks.mjs（用假網域讓真橫幅出現）。
+ */
+(function () {
+    'use strict';
+    var bar = null, observer = null, height = 0;
+
+    function apply() {
+        var h = bar && bar.isConnected ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+        if (h === height) return;
+        height = h;
+        var root = document.documentElement;
+        if (h) root.style.setProperty('--orig-bar-h', h + 'px');
+        else root.style.removeProperty('--orig-bar-h');
+        if (document.body) document.body.classList.toggle('afk-bar', h > 0);
+        // 城鎮底圖、浮動視窗等以 JS 算高度的版面都聽 resize，借它重排一次。只在高度真的變了才發，不會循環。
+        window.dispatchEvent(new Event('resize'));
+    }
+
+    // _origEnforce 掛上（或重掛）橫幅後會呼叫；彈窗開啟前也可主動呼叫。
+    function remeasure() {
+        var el = document.getElementById('_orig_pbar');
+        if (el !== bar) {
+            if (observer) { observer.disconnect(); observer = null; }
+            bar = el;
+            // 橫幅會隨寬度換行，高度要跟著變
+            if (el && typeof ResizeObserver === 'function') {
+                observer = new ResizeObserver(apply);
+                observer.observe(el);
+            }
+        }
+        apply();
+    }
+
+    window.AFK_BANNER = {
+        el: function () { return bar; },
+        bottom: function () { return height; },
+        remeasure: remeasure
+    };
+
+    remeasure();
+    console.log('[AFK-banner] hooks OK — 橫幅讓位已就緒。');
 })();

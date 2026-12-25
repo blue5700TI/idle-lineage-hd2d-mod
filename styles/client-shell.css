@@ -15,7 +15,7 @@
   /* 全螢幕主殼：取代舊三欄 16px 邊距 flex 容器 */
   html.l1-v4-client #game-screen:not(.hidden) {
     position: fixed;
-    inset: 0;
+    inset: var(--orig-bar-h, 0px) 0 0 0;
     display: block;
     padding: 0;
     gap: 0;
@@ -37,7 +37,7 @@
   /* 滿版主舞台容器（預留底部雙龍底座高度，讓雙龍角優雅探出舞台底緣） */
   html.l1-v4-client #col-center {
     position: fixed;
-    top: 0;
+    top: var(--orig-bar-h, 0px);
     left: 0;
     right: 0;
     bottom: var(--v4-dock-stage-clear);
@@ -438,7 +438,7 @@
     position: relative;
     flex: 0 0 auto;
     aspect-ratio: auto !important;
-    width: var(--town-map-width, min(106vw, calc((100vh - var(--v4-dock-stage-clear)) * 16 / 9)));
+    width: var(--town-map-width, min(106vw, calc((100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear)) * 16 / 9)));
     height: 100%;
     max-width: none !important;
     max-height: 100%;
@@ -487,7 +487,7 @@
     z-index: 2;
     flex: 0 0 auto !important;
     aspect-ratio: 16 / 9;
-    width: min(100vw, calc((100vh - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
+    width: min(100vw, calc((100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 42px) * 16 / 9));
     height: auto;
     max-width: 100%;
     max-height: 100%;
@@ -548,7 +548,7 @@
   html.l1-v4-client #l1-buff-bar-win {
     --l1-buff-size: 32px;
     position: fixed;
-    top: 10px;
+    top: calc(10px + var(--orig-bar-h, 0px));
     right: 10px;
     left: auto;
     bottom: auto;
@@ -611,13 +611,13 @@
   html.l1-v4-client #l1-buff-bar-win.is-vertical #status-icon-bar {
     flex-flow: column wrap-reverse;
     gap: 2px;
-    max-height: calc(100vh - var(--v4-dock-stage-clear) - 24px);
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 24px);
     max-width: none;
   }
 
   html.l1-v4-client #l1-shared-buff-dock:not(:empty) {
     position: fixed;
-    top: 48px;
+    top: calc(48px + var(--orig-bar-h, 0px));
     right: 12px;
     left: auto;
     bottom: auto;

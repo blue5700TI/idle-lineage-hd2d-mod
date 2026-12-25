@@ -21,9 +21,10 @@
     <link rel="stylesheet" href="styles/tokens.css?v=a76c34ab4a">
     <link rel="stylesheet" href="styles/classic-theme.css?v=25d2638b30">
     <link rel="stylesheet" href="styles/login-shrine.css?v=0e669c4512">
-    <link rel="stylesheet" href="styles/client-shell.css?v=6a88e3cf9a">
+    <link rel="stylesheet" href="styles/client-shell.css?v=df4b2adc9e">
     <link rel="stylesheet" href="styles/l1-field-stage.css?v=7350e94105">
-    <link rel="stylesheet" href="styles/windows.css?v=69f73f31d2">
+    <link rel="stylesheet" href="styles/windows.css?v=578f74c396">
+    <link rel="stylesheet" href="styles/banner-offset.css?v=68be996f13">
     <link rel="stylesheet" href="styles/mobile-compact.css?v=0b37577a2c">
 </head>
 <body class="h-screen w-screen overflow-hidden">
@@ -590,7 +591,7 @@
     </script>
 
     <script src="js/anim-manifest.js?v=8168f3d2c7.8.12-necro-relics"></script>
-    <script src="js/00-data.js?v=736c6b5a49.9-update-notes"></script>
+    <script src="js/00-data.js?v=9d15a5fa90.9-update-notes"></script>
 <script src="js/01-drops-config.js?v=b048b4f328.8.38-relic-completion"></script>
 <script src="js/02-stats-recompute.js?v=58d8f7220b.8.39-relic-runtime"></script>
     <script src="js/03-combat-core.js?v=fb3b8da1da.8.39-relic-runtime"></script>
@@ -629,8 +630,8 @@
          無開關：這是顯示正確性，不是功能。實測 forceDarkModeEnabled+darkModeImagePolicy=smart 可重現、加這行即解。 -->
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
-    <script src="afk-toggles.js?v=23235b39a4"></script>
-    <script src="core/game-settings.js?v=0789faf1cd"></script>
+    <script src="afk-toggles.js?v=876ae739f5"></script>
+    <script src="core/game-settings.js?v=b5ac24e271"></script>
     <!-- v4.0 M3.3 原生核心整併層（57 支原 afk-* 精華收斂為 6 支核心模組＋單一手機相容層） -->
     <script src="core/save-engine.js?v=e2340641cb"></script>
     <script src="core/offline-engine.js?v=373f4492c0"></script>
@@ -639,8 +640,6 @@
     <script src="ui/mobile-compact.js?v=be25986ce9"></script>
     <script src="core/codex-service.js?v=bb17af5398"></script>
     <script src="core/wiki-codex.js?v=75154bbad4"></script>
-    <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
-    <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
     <!-- 存檔解壓快取：必須排在所有會讀 localStorage 的外掛之前（核心每殺一隻怪都重解壓一次血盟狀態） -->
     <!-- afk-synccompress：存檔即時壓縮（預設關）——開啟後把 _lzSet 換回同步壓縮，根治登出/多開後存檔未壓縮爆滿。緊接 lzcache、在任何會存檔的外掛之前 -->
     <!-- afk-clanroster：血盟名冊瘦身——名冊只增不減（上限一萬筆），而野外 PVP 每生一個對手就整包讀改寫一次，越玩越慢。排在 synccompress 之後（它包 _lzSet，我們包 _clanWriteState，互不干擾） -->
@@ -721,8 +720,8 @@
     <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
     <script src="audio/audio-engine.js?v=a19a8bb39d"></script>
     <script src="core/mode-controller.js?v=63935a8df7"></script>
-    <script src="ui/l1-window-manager.js?v=950af63c4d"></script>
-    <script src="ui/l1-dock.js?v=91b94ab1a6"></script>
+    <script src="ui/l1-window-manager.js?v=d784709449"></script>
+    <script src="ui/l1-dock.js?v=417664a731"></script>
     <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>
 </html>

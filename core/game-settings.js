@@ -229,7 +229,10 @@
         safeSetLS(storage, MOBNAME_KEY, valid);
         var d = doc || (typeof document !== 'undefined' ? document : null);
         if (d && d.body) {
-            d.body.setAttribute('data-afk-mobname', valid);
+            // 逃生門「怪物名稱顯示」關掉時一律用原版行為；玩家選的模式照存，開回來就恢復
+            var tg = root && root.AFK_TOGGLES;
+            var on = !tg || typeof tg.enabled !== 'function' || tg.enabled('mobname');
+            d.body.setAttribute('data-afk-mobname', on ? valid : 'vanilla');
         }
         return valid;
     }
