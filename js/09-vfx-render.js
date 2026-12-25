@@ -1542,6 +1542,7 @@ function _renderMobsImpl() {
         } catch(e) {}
         try { vfxBossRage(m); } catch(e) {}
     }
+    try { window.L1_FIELD_STAGE?.align(); } catch (e) {}
     try { _vfxFlush(); } catch(e){}   // ✨ VFX：格子重建後生成飄動傷害數字
 }
 
@@ -2500,6 +2501,7 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
     }
     if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
     let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
+    window.L1_FIELD_WALK?.bind(_pmState.el, form.domKey, act);
     let I = _pmState.imgs;
     if (!I.cr && _pmState.el) {
         let cr = document.createElement('img'); cr.className = 'pm-castle-crown'; cr.src = 'assets/ui/castle-crown.gif?v=v3.6.22'; cr.alt = ''; cr.draggable = false; cr.style.visibility = 'hidden';
@@ -2629,6 +2631,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
         if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
         let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
+        window.L1_FIELD_WALK?.bind(st.el, form.domKey, act);
         if (st.imgs.bd.src !== seq[f].src) st.imgs.bd.src = seq[f].src;
         let ss = (act === 'skill' && _useW) ? a.shadow.wskill : a.shadow[act];
         if (ss && ss.length) { let sf = f < ss.length ? f : (f % ss.length); if (st.imgs.sh.style.visibility === 'hidden') st.imgs.sh.style.visibility = ''; if (st.imgs.sh.src !== ss[sf].src) st.imgs.sh.src = ss[sf].src; }
@@ -2640,7 +2643,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
     });
 }
-setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { window.L1_FIELD_STAGE?.sync(); } catch (e) {} try { _mobAnimApply(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
+setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { window.L1_FIELD_STAGE?.sync(); } catch (e) {} try { _mobAnimApply(); window.L1_FIELD_STAGE?.align(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
 
 // 🌙 v3.6.03 掛網記憶體釋放：切到背景的瞬間清空 #vfx-layer 全部特效元素＋冰凍/怪技能追蹤 dict。
 //    背景分頁的移除管線全數停擺（animationend 不觸發·WAAPI onfinish 暫停·setTimeout 節流至 1/分鐘），

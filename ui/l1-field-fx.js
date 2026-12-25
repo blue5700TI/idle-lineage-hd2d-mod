@@ -20,10 +20,12 @@
             const value = el.querySelector('.vfx-dmg-value') || el;
             value.textContent = (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : n) + ' (' + item.count + ')';
         }
-        el.style.left = anchor.cx + 'px';
-        el.style.top = Math.max(24, anchor.top + [anchor.h * .17, -45, -80, -112][lane]) + 'px';
+        const p = root.L1_FIELD_STAGE?.point(anchor.uid);
+        const size = Math.min(1.45, Math.max(1, root.innerWidth / 1500 || 1));
+        el.style.left = (p?.cx ?? anchor.cx) + 'px';
+        el.style.top = Math.max(24, (p?.top ?? anchor.top) - [16, 40, 68, 93][lane] * size) + 'px';
         el.style.animationName = 'm5-number';
-        el.style.fontSize = (miss ? 13 : big ? 21 : 17) + 'px';
+        el.style.fontSize = (miss ? 13 : big ? 21 : 17) * size + 'px';
         el.style.zIndex = '99';
         numbers.set(key, item);
         return () => {

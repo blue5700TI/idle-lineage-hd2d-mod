@@ -621,7 +621,8 @@
     var killsHr = useFallbackRate && fb
       ? Number(fb.killsPerMin || 0) * 60
       : Number(a15 && a15.killsPerHr != null ? a15.killsPerHr : 0);
-    var killsPerMin = Math.max(0, killsHr / 60);
+    // 線上統計的擊殺也包含補跑，牆鐘秒數無法代表補跑的遊戲時間。
+    var killsPerMin = Math.max(0, fb?.tickKillsPerMin ?? (killsHr / 60));
 
     var expReq = safeFloor(ctx.expReq, 0);
     var curExp = safeFloor(p && p.exp, 0);
@@ -1472,7 +1473,7 @@
       stageW: W,
       stageH: H,
       aspect: 16 / 9,
-      nativeW: 1600,
+      nativeW: Math.max(1600, Math.ceil(H * 16 / 9)),
       bounds: npcData.bounds,
       points: npcData.points,
       obstacles: obstacles,
@@ -2090,9 +2091,11 @@
     var lv = safeFloor(p.lv, 1);
     var exp = safeFloor(p.exp, 0);
     var gold = safeFloor(p.gold, 0);
-    var kills = safeFloor(p.kills != null ? p.kills : 0, 0);
+    var ticks = typeof state !== 'undefined' ? state.ticks : null;
+    var audit = typeof _audit !== 'undefined' ? _audit : null;
+    var kills = safeFloor(audit?.kills ?? p.kills, 0);
     var last = idleRateSamples.length ? idleRateSamples[idleRateSamples.length - 1] : null;
-    if (rKey !== lastRateRoleKey || (last && lv < last.lv)) {
+    if (rKey !== lastRateRoleKey || (last && (lv < last.lv || ticks < last.ticks || kills < last.kills || last.auditStart !== audit?.start))) {
       idleRateSamples = [];
       lastRateRoleKey = rKey;
       last = null;
@@ -2103,7 +2106,7 @@
         if (lv === last.lv) cumExp += Math.max(0, exp - last.exp);
         else if (lv > last.lv) cumExp += Math.max(0, (last.req > 0 ? last.req - last.exp : 0) + exp);
       }
-      idleRateSamples.push({ ts: now, lv: lv, exp: exp, req: expReq, cumExp: cumExp, gold: gold, kills: kills });
+      idleRateSamples.push({ ts: now, lv: lv, exp: exp, req: expReq, cumExp: cumExp, gold: gold, kills: kills, ticks: ticks, auditStart: audit?.start });
       while (idleRateSamples.length > 45 || (idleRateSamples.length > 2 && (now - idleRateSamples[0].ts) > 65000)) {
         idleRateSamples.shift();
       }
@@ -2120,6 +2123,8 @@
       expPerHour: Math.round((dExp / spanSec) * 3600),
       goldPerHour: Math.round((dGold / spanSec) * 3600),
       killsPerMin: (dKills / spanSec) * 60,
+      tickKillsPerMin: audit && newest.ticks > first.ticks
+        ? dKills * 600 / (newest.ticks - first.ticks) : null,
     };
   }
 

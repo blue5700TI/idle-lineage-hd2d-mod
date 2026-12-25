@@ -2288,3 +2288,20 @@ html:not(.l1-v4-client) #l1-shared-buff-dock,
 html:not(.l1-v4-client) #rpg-embedded-topbar {
   display: none;
 }
+
+html.l1-v4-client #pandora-banner {
+    top: calc(48px * var(--v4-ui-scale, 1) + 10px) !important;
+    max-width: min(58vw, 700px);
+}
+html.l1-v4-client #l1-sys-tools {
+    min-width: 0;
+    width: 100%;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+html.l1-v4-client #l1-sys-tools button.l1-sys-btn { width: 100%; }
+@media (min-width: 1600px) and (max-aspect-ratio: 4/3) {
+    html.l1-v4-client #town-view[data-l1-cover] .town-npc {
+        scale: 1.12;
+        transform-origin: 0 0;
+    }
+}

@@ -106,3 +106,45 @@ html:has(#battle-view[data-m5]) #vfx-layer :is(.vfx-selffx, .vfx-mobskill) { opa
 .m5-loot[data-rank="normal"]::before { height: 21px; opacity: .32; }
 .m5-loot[data-rank="normal"]::after { opacity: .4; width: 18px; }
 [data-m5="eco"] .m5-loot::before, [data-m5="eco"] .m5-loot::after { display: none; }
+
+/* M5.2 以同一個腳底原點交替呈現原精靈和八向圖集。 */
+#battle-view[data-m5] [data-stride] > img { opacity: 0; }
+.m52-walk {
+    position: absolute;
+    pointer-events: none;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 2px 1px #120c07a0);
+}
+#battle-view[data-m5] #mob-list .mob-target[data-uid] {
+    padding-bottom: 30px !important;
+    overflow: visible;
+}
+#battle-view[data-m5] #mob-list .mob-target[data-uid] :is(.mob-img-wrap + div, .mob-hp-bar) {
+    position: absolute;
+    width: max-content;
+    visibility: var(--meter-ready, hidden);
+    top: calc(var(--mob-foot) + 8px);
+    left: var(--mob-cx);
+    translate: -50% 0;
+    pointer-events: none;
+    z-index: 4;
+}
+#battle-view[data-m5] #mob-list .mob-target[data-uid] .mob-img-wrap + div {
+    top: calc(var(--mob-foot) + 16px);
+}
+/* 前排出手微幅踏前，後排保留射擊距離。沿用原圖換幀時機。 */
+#battle-view[data-m5="classic_hd2d"] .mob-front .mob-img-wrap {
+    transition: translate 110ms ease-out;
+}
+#battle-view[data-m5="classic_hd2d"] .mob-front .mob-img-wrap:has(img[alt]:not([alt=""])[src*="/attack_"]) {
+    translate: -6px 0;
+}
+#battle-view[data-m5] #mob-list .mob-target .mob-badge-row { z-index: 4; }
+#battle-view[data-m5] #mob-list .mob-back { translate: 0 -13px; }
+#battle-view[data-m5] #mob-list .mob-target:nth-child(4) { translate: 0 -31px; }
+html.l1-v4-client #battle-view[data-m5][data-tall] #mob-list {
+    bottom: 22%;
+    right: 2%;
+}
+#battle-view[data-m5][data-tall] #mob-list .mob-back { translate: 0 -38px; }
+#battle-view[data-m5][data-tall] #mob-list .mob-target:nth-child(4) { translate: 0 -58px; }

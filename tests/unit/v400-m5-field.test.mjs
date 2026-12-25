@@ -221,3 +221,54 @@ test('連續掉寶十二格不重疊且一般物品不擠掉稀有物', () => {
     assert.equal(view.children.length, 12);
     assert.equal(new Set(view.children.map(n => n.style.left + '/' + n.style.top)).size, 12);
 });
+
+test('兩套死騎圖集均有完整八向四幀及裁邊定位', () => {
+    for (const [pack, prefix] of [['boot', 'dk8'], ['extra', 'fdk8']]) {
+        const { frames, meta } = JSON.parse(read('rpg/rpg-' + pack + '-bundle.json'));
+        for (let d = 0; d < 8; d++) for (let i = 0; i < 4; i++) {
+            const key = prefix + '_d' + d + '_walk_' + i;
+            const { frame, sourceSize: size, spriteSourceSize: trim } = frames[key];
+            const m = meta.metrics[key];
+            const x = m.originX * size.w - trim.x, y = m.originY * size.h - trim.y;
+            assert.ok(x >= 0 && x <= frame.w && y > 0 && y <= frame.h + 1, key);
+        }
+    }
+});
+
+test('狀態重繪解碼空檔仍沿用腳底定位，傷害避開整列名稱與徽章', () => {
+    const { ctx, stage, view, fx } = stageFixture();
+    const body = { complete: true, naturalWidth: 100, naturalHeight: 100, src: 'idle_0.png',
+        getBoundingClientRect: () => ({ left: 400, top: 200, width: 108, height: 108 }) };
+    ctx._mobImgAnchor = () => ({ hc: .5, vc: .5, bc: .8 });
+    const slot = { dataset: { uid: '9' }, style: { getPropertyValue() {}, setProperty(k, v) { this[k] = v; } },
+        getBoundingClientRect: () => ({ left: 400, top: 135, width: 108 }),
+        querySelector: () => ({ querySelector: () => body }) };
+    view.querySelectorAll = () => [slot];
+    stage.align();
+    assert.equal(stage.point(9).foot, 284);
+    body.complete = false;
+    stage.align();
+    assert.equal(slot.style['--mob-foot'], '149px');
+    ctx.performance = { now: () => 0 };
+    const el = { style: {} };
+    fx.number(el, { uid: 9, top: 200 }, 100, 'normal', false);
+    assert.ok(parseFloat(el.style.top) < 135);
+    stage.clear();
+    assert.equal(stage.point(9), undefined);
+});
+
+test('補跑擊殺速率以相同期間的遊戲 Tick 為準，重置統計後重新取樣', () => {
+    const dock = read('ui/l1-dock.js');
+    const start = dock.indexOf('  function sampleIdleRates(');
+    const ctx = vm.createContext({ state: { ticks: 40 }, _audit: { kills: 0, start: 1 },
+        safeFloor: Math.floor, Date: { now: () => ctx.now }, now: 1000 });
+    vm.runInContext('let idleRateSamples = [], lastRateRoleKey;\n' + dock.slice(start, dock.indexOf('\n  }', start) + 4), ctx);
+    const p = { cls: 'knight', lv: 80, exp: 1, gold: 2 };
+    assert.equal(ctx.sampleIdleRates(p, 100), null);
+    ctx.now += 4000;
+    ctx.state.ticks += 600;
+    ctx._audit.kills += 90;
+    assert.equal(ctx.sampleIdleRates(p, 100).tickKillsPerMin, 90);
+    ctx._audit.start++;
+    assert.equal(ctx.sampleIdleRates(p, 100), null);
+});

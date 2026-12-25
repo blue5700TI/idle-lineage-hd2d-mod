@@ -61,6 +61,8 @@
 
     // 預熱 Phaser 主程式與預烘焙圖集（務必讀盡 ArrayBuffer 釋放 HTTP Cache 寫入鎖，並依序錯開頻寬）
     function warmupRpgAssets() {
+        // 省電時不在放置畫面預載 RPG。實際進場仍由 start 路徑載入。
+        if (root.L1_GAME_SETTINGS?.getQualityMode() === 'eco') return Promise.resolve(null);
         if (warmupPromise) return warmupPromise;
         var p = ensurePhaserLoaded();
         warmupPromise = p.then(function (lib) {
@@ -78,7 +80,7 @@
                 'rpg/hd/tiles/stone_wall_hd.webp'
             ];
             Promise.all(bootPrefetch.map(drainFetch)).then(function () {
-                if (activeSession) return null;
+                if (activeSession || root.L1_GAME_SETTINGS?.getQualityMode() === 'eco') return null;
                 var compPrefetch = [];
                 if (BUNDLES.companionsJson) compPrefetch.push(BUNDLES.companionsJson);
                 if (BUNDLES.companionsPng) compPrefetch.push(BUNDLES.companionsPng);
@@ -86,7 +88,7 @@
             }).then(function () {
                 if (activeSession) return;
                 setTimeout(function () {
-                    if (activeSession) return;
+                    if (activeSession || root.L1_GAME_SETTINGS?.getQualityMode() === 'eco') return;
                     var extraPrefetch = [
                         BUNDLES.extraJson,
                         BUNDLES.extraPng,

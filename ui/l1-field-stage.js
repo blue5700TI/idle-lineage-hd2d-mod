@@ -9,9 +9,10 @@
         let left = 0, right = slots.length - 1;
         const A = allies.slice(0, slots.length).map(actor => {
             const [x, b] = slots[ranged(actor) ? left++ : right--];
+            if (scene?.hasAttribute?.('data-tall')) return { x: x + '%', b: Math.round(13 + b * 1.22) };
             return { x: x + '%', b };
         });
-        return { P: { x: '35%', b: 77 }, A };
+        return { P: { x: '35%', b: scene?.hasAttribute?.('data-tall') ? 98 : 77 }, A };
     }
 
     function ranged(actor) {
@@ -20,9 +21,19 @@
     }
 
     function clear() {
-        for (const a of motions.values()) a.cancel();
+        for (const [el, a] of motions) { a.cancel(); root.L1_FIELD_WALK?.stop(el); }
         motions.clear();
+        points.clear();
         root.L1_FIELD_FX?.clear();
+    }
+
+    // 格子重建時先保留血條空間，解碼完成後在下一次繪製前定位。
+    let pendingAlign = 0;
+    function onImageLoad(event) {
+        if (pendingAlign || !event.target.matches?.('.mob-img-inner img[alt]:not([alt=""])')) return;
+        const uid = event.target.closest('.mob-target')?.dataset.uid;
+        if (!uid || points.get(uid)?.metrics) return;
+        pendingAlign = requestAnimationFrame(() => { pendingAlign = 0; align(); });
     }
 
     function sync() {
@@ -31,18 +42,70 @@
         const id = view && mapState.current;
         if (scene !== view || quality !== next || map !== id) {
             clear();
+            scene?.removeEventListener?.('load', onImageLoad, true);
             scene?.removeAttribute('data-m5');
+            scene?.removeAttribute('data-tall');
+            scene?.removeAttribute('data-m5-solo');
             scene = view;
             quality = next;
             map = id;
-            if (scene && quality) scene.dataset.m5 = quality;
+            if (scene && quality) {
+                scene.dataset.m5 = quality;
+                scene.addEventListener?.('load', onImageLoad, true);
+            }
         }
         scene?.toggleAttribute?.('data-m5-solo', quality === 'classic_hd2d' && !player.allies?.length);
+        scene?.toggleAttribute?.('data-tall', root.innerHeight > root.innerWidth * .75);
         return quality;
     }
 
+    // 腳底、狀態列與傷害共用同一次量測。只移動顯示層，不改怪物的判定或存檔。
+    const points = new Map();
+    function align() {
+        if (!quality || !scene) return;
+        const previous = new Map(points);
+        points.clear();
+        const zoom = scene.getBoundingClientRect().width / 800;
+        if (!zoom) return;
+        const updates = [];
+        for (const slot of scene.querySelectorAll('.mob-target[data-uid]')) {
+            const box = slot.querySelector('.mob-img-inner');
+            const body = box?.querySelector('img[alt]:not([alt=""])');
+            if (!box || !body) continue;
+            const outer = slot.getBoundingClientRect();
+            const uid = slot.dataset.uid;
+            const prior = previous.get(uid);
+            const idle = typeof _mobAnimCache === 'undefined' ? null : _mobAnimCache[body.alt]?.idle?.[0];
+            const top = outer.top; // 狀態與名稱皆在卡片內，數字由上緣往上排。
+            // 每次更新狀態時格子可能整個換掉。圖片解碼前沿用同隻怪的相對座標。
+            let metrics = prior?.metrics;
+            const ref = idle?.naturalWidth && idle.naturalWidth === body.naturalWidth ? idle : body;
+            if (body.complete && body.naturalWidth && (!metrics || (metrics.provisional && (ref === idle || body.src.includes('idle_'))))) {
+                const a = _mobImgAnchor(ref);
+                const r = body.getBoundingClientRect();
+                const h = Math.min(r.height / zoom - 8, (r.width / zoom - 8) * body.naturalHeight / body.naturalWidth);
+                if (h > 0) metrics = {
+                    foot: (r.top + r.height / 2 - outer.top) / zoom + (a.bc - .5) * h,
+                    cx: (r.left + r.width / 2 - outer.left) / zoom + (a.hc - .5) * h * body.naturalWidth / body.naturalHeight,
+                    size: (a.bc - a.vc) * h,
+                    provisional: ref !== idle && !body.src.includes('idle_') && box.classList.contains('mob-anim')
+                };
+            }
+            const cx = outer.left + (metrics ? metrics.cx * zoom : outer.width / 2);
+            points.set(uid, { metrics, top, cx, size: metrics?.size || 26,
+                foot: metrics && outer.top + metrics.foot * zoom });
+            if (metrics) updates.push([slot, Math.round(metrics.foot), Math.round(metrics.cx)]);
+        }
+        for (const [slot, foot, cx] of updates) {
+            if (!slot.style.getPropertyValue('--meter-ready')) slot.style.setProperty('--meter-ready', 'visible');
+            if (slot.style.getPropertyValue('--mob-foot') !== foot + 'px') slot.style.setProperty('--mob-foot', foot + 'px');
+            if (slot.style.getPropertyValue('--mob-cx') !== cx + 'px') slot.style.setProperty('--mob-cx', cx + 'px');
+        }
+    }
+    function point(uid) { return points.get(String(uid)); }
+
     // 主角固定在中央，近戰傭兵交錯包圍。遠攻不占接敵位置。
-    const arc = [[38, 8], [68, -38], [65, 54], [113, -11], [115, 38], [32, -78], [153, -54], [153, 70]];
+    const arc = [[44, 0], [78, -55], [73, 58], [126, -14], [128, 46], [32, -91], [164, -68], [169, 84]];
     function walking(el) {
         const a = motions.get(el);
         return !!a?.contact.long && a.currentTime >= a.contact.back;
@@ -72,15 +135,17 @@
         last?.cancel();
         const r = el.getBoundingClientRect();
         const [reach, shift] = arc[lane] || arc[0];
-        const dx = Math.max(0, (target.left + target.width / 2 - r.left - r.width / 2) / zoom - reach);
-        const dy = (target.top + target.height * .76 - r.bottom) / zoom + 49 + shift;
+        const p = point(uid);
+        const radius = p ? Math.min(22, Math.max(0, p.size - 26)) : 0;
+        const dx = ((p?.cx ?? (target.left + target.width / 2)) - r.left - r.width / 2) / zoom - reach - radius;
+        const dy = ((p?.foot ?? (target.top + target.height * .76)) - r.bottom) / zoom + 49 + shift;
         const classic = mode === 'classic';
-        const x = classic ? Math.min(24, dx) : dx;
+        const x = classic ? Math.max(0, Math.min(24, dx)) : Math.max(-115, dx);
         const y = classic ? 0 : Math.max(-165, Math.min(128, dy));
         const at = extra => (x + extra) + 'px ' + y + 'px';
         const [fx, fy] = from.split(' ').map(parseFloat);
         const distance = Math.hypot(x, y);
-        const approach = classic ? 55 : Math.min(160, 48 + Math.hypot(x - (fx || 0), y - (fy || 0)) * .32);
+        const approach = classic ? 55 : Math.min(185, 58 + Math.hypot(x - (fx || 0), y - (fy || 0)) * .36);
         const back = classic ? 180 : approach + Math.min(520, Math.max(200, (actor.d?.aspd || .5) * 1000 + 25));
         const duration = classic ? 260 : back + Math.min(330, 120 + distance * .5);
         const a = el.animate([
@@ -91,7 +156,8 @@
             { translate: at(0), offset: back / duration, easing: 'cubic-bezier(.32,.15,.68,.85)' },
             { translate: 'none', offset: 1 }
         ], { duration });
-        a.contact = { uid, approach, back, long: distance > 165 };
+        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), long: distance > 165 };
+        if (!classic) root.L1_FIELD_WALK?.move(el, a);
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };
     }
@@ -111,6 +177,6 @@
             target.top + target.height * .76 - r.top - r.height * y / 100);
     }
 
-    root.L1_FIELD_STAGE = { sync, clear, formation, ranged, attack, walking, contactDelay, pet, get mode() { return quality; } };
+    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, walking, contactDelay, pet, get mode() { return quality; } };
     root.document?.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 })(window);
