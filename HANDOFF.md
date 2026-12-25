@@ -6,10 +6,13 @@
 
 ## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官＋方案 A 近戰常駐前線步行調校已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1732`**，`CODE_VERSION: code-cfa236aa17d7`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、220/220、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官＋方案 A 近戰常駐前線步行調校已完成，並已補寫 `PROJECT_STATUS.md`（涵蓋 v3.0 收官至 v4.0 M5.5 完整里程碑與發版檢查清單），本機提交、未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1732`**，`CODE_VERSION: code-cfa236aa17d7`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、220/220、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766`（PID 29288 運行中）實機試玩並回報微調項目。
 
 ## 最近完成
+
+- **補寫 `PROJECT_STATUS.md` 準備 v4.0 發版（1225 · Antigravity，基準 1a6774d8b）**
+  - 補齊 `v3.0-classic-hud`、`SPR-02`（長老／克特）、`v3.0-ui`（`v3.0-stable`）與 `v4.0 M0`～`M5.5 + 方案 A` 完整里程碑、原生分層架構／資源盤點（`core/` 8、`ui/` 7、`data/` 2、`styles/` 7、`audio/` 1、`rpg/arenas/` 43 張、5 組圖集）、發版前檢查清單與未實機覆蓋項，並將底部啟動步驟更新為 `v4-unified` 現行 `127.0.0.1:8766` 說明。未修改任何程式碼與簽章檔，亦未動根目錄未追蹤檔 `M54-HANDOFF.md`。
 
 - **v4.0 M5.5-A 野外近戰常駐前線＋自然步行換怪＋全職業前進邁步（1225-1732 · Antigravity，基準 c28fcb5f5）**
   - 純顯示層調校（零改動戰鬥公式、攻速、掉落、亂數與存檔）：`ui/l1-field-stage.js` 將前排近戰初始站位微前移、前進／回程改 `linear` 均速步行（長距 `120–460ms`、原地貼怪續砍 `18ms`、揮刀前傾減半）、打完常駐前線 **2.4 秒**消除溜溜球往返，並新增 `approaching(el)`；`ui/l1-field-walk.js` 將 8 向死騎步頻調沉穩至 `88ms`／`96ms` 並加位移門檻；`js/09-vfx-render.js` 讓玩家與全職業隊員前進換怪亦播放 `walk` 幀。
@@ -68,24 +71,7 @@
     - `core/codex-service.js`（`L1_CODEX_SERVICE`，11 支：`slotinfo`、`loadslots`［保留 `BAR_DATA_URI`］、`dex`、`training`、`itemsearch`、`toast`、`notip`、`dollcursor`、`dograce`、`pwa`［保留 `MOD_RPG.getKeepUrls`］、`sw`）；
     - `core/wiki-codex.js`（`L1_WIKI_CODEX`，獨立原生小百科，原 450 KB `afk-wiki.js`）。
   - **根目錄大瘦身與守門更新**：刪除 57 支已整併之 `afk-*.js`（根目錄 76 支 `afk-*.js` 僅留逃生門地基 `afk-toggles.js`），`index.html` `<script>` 總數由 140 支降至 **72 支**；更新 `scripts/verify-all.mjs` 第 4/7 關與第 7/7 關錨點指向 `core/codex-service.js`，新增 `tests/unit/v400-m33-core-consolidation.test.mjs`。
-  - **驗證**：雙簽章與 `verify-all.mjs` 7/7 關全過（28 支、196/196、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977` 全路徑實測（6 支 `core/` 全掛載、掉落圖鑑彈窗開關、共用倉庫 656 件＋可穿篩選／紅底／批次擴充、條列背包 691 件＋搜尋＋廢品標記、說話之島港口野外實戰＋立即存檔＋重載後角色與 656 件倉庫 100% 無損保留）並目視通過倉庫與背包截圖（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
-
-- **v4.0 M3.2 14 項原生設定（含逃生門）× 單一手機相容控制器 × 淘汰 19 支舊補丁（1220-0320 · Gemini）**：
-  - **原生設定引擎（`core/game-settings.js`、`ui/l1-window-manager.js`、`styles/windows.css`、`styles/classic-theme.css`）**：落地 `v4-architecture-plan.md §3.3` 定案之 14 項直覺「遊戲設定」（音效音樂、離線 24h、三段畫質連動省電、遊戲內即時切換特效／傷害數字／怪物名稱顯示模式、自動買水、避王找王、賣裝上鎖保護、遠古遺物、傳統衝裝、跨職穿戴、智慧掛機、存檔同步壓縮、提示框／娃娃光點、視窗佈局與存檔工具箱），並嚴守 12/11 逃生門拍板保留預設摺疊之「進階：個別外掛開關（逃生門）」（`v4shell` 獨立置頂，沿用既有 `afk_toggle_*` 鍵位零遺失）；同時原生吸收 `mod/mod-ui-preset.js`（保留 `window.MOD_UI_PRESET` 與 `mod_classic_ui_preset_v1` 相容）與 `afk-mobname.js`（提供 `window.AFK_SETTINGS` 與 `data-afk-mobname` 樣式）。
-  - **單一手機相容控制器（`ui/mobile-compact.js`、`styles/mobile-compact.css`）**：整併 10 支零碎手機補丁（`afk-mobile`、`afk-backnav`、`afk-battlehud`、`afk-mapbar`、`afk-nozoom`、`afk-statusicon`、`afk-petui`、`afk-battlebuffs`、`afk-skillbar`、`afk-touchtip`），頂部統一定義 `window.L1_DEVICE`（`isMobileViewport`／`shouldUseDesktopClient`）與 `ui/l1-window-manager.js` 100% 數學互斥（絕不讀 `body.m-mobile`），並完整保留 10 個子模組獨立逃生門與 `window.__afkm` 相容介面。
-  - **有效功能原生收編與淘汰 19 支舊檔**：將 `afk-npclabel`（村莊名牌防出界）、`afk-syncinfo`（首頁原作者署名與版號）與 `afk-skin`（首頁左欄 `#afk-plugin-panel` 收納重排，移除廢棄雲朵徽章與跑馬燈死碼）原生收編進 `ui/l1-stage-idle.js` 與 `styles/login-shrine.css`；正式刪除 10 支手機補丁與 9 支過時／已收編補丁（`index.html` `<script>` 數由 140 降至 123 支）；城鎮倉庫與廢品記憶強化（`afk-warehouse`、`afk-whbatch`、`afk-junkmgr`）留待 M3.3 原生併入 `core/items-economy.js` 不閹割。
-  - **守門與驗證**：擴充 `scripts/check-dom-ids.mjs` 與 `scripts/check-toggle-deadend.mjs` 納管 `core/`、`ui/`、`audio/`、`data/`，新增 `tests/unit/v400-m32-settings-mobile.test.mjs`，雙簽章與 `verify-all.mjs` 7/7 關全過（27 支、194/194、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-d21fed630395`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977`（14 項設定與逃生門摺疊／展開、`v4shell` 置頂）、`820×1180`（平板直拿 100% 互斥）、`390×844`（手機收菜與原生樣式作用域）及 `1280×800`（關閉 `v4shell` 退回原版三欄逃生門）實機截圖目視驗收（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
-
-- **v4.0 M3.1 拆解 `mod-theme-lineage.js` × 場景資料與舞台原生化 × 樣式解耦（1219-0149 · Gemini）**：
-  - **場景資料表原生化**：自 `mod/mod-theme-lineage.js` 抽離 23 座城鎮 HD 底圖／152 名 NPC 站位／雙流浪收購站位與量測基準至 `data/db-town-scenes.js`（`L1_TOWN_SCENES`），6 張野外 HD 底圖抽離至 `data/db-field-scenes.js`（`L1_FIELD_SCENES`），皆為 UMD 無條件雙掛且零讀寫 `localStorage`。
-  - **放置舞台控制器原生化（`ui/l1-stage-idle.js`）**：建立 `L1_STAGE_IDLE`，承接城鎮／野外底圖同步、NPC 站位與職業分色、名牌防重疊、流浪收購去透明點擊牆與前導 Emoji 清理；移除原本全頁 `document.body` 的重型 `MutationObserver`，改為精準監聽 `#town-npc-map`、`#battle-view` 與固定標題容器。
-  - **樣式解耦與巨獸退役**：抽出 `styles/login-shrine.css`（登入頁與選角石雕神龕）與 `styles/classic-theme.css`（全站象牙古銀石板基底，載於 `styles/client-shell.css` 之前，自動補齊 `../` 相對資源路徑），徹底移除 `styles/client-shell.css` 內 22 處 `html.l1-theme` 依賴與 `mod/mod-audio-fx.js` 4 處前綴；正式退役刪除 164.8 KB `mod/mod-theme-lineage.js`（清光原檔 855 個 `!important`）並封存 `scripts/sync-upstream.mjs` 至 `scripts/legacy-upstream/sync-upstream.mjs`。
-  - **驗證**：更新 `v300-lineage-ui`、`v300-rpg-theme`、`v300-shell-integrate`、`v400-hud-and-parity` 並於 `v400-save-compat` 新增 M3.1 真實存檔完整結構與零污染守門（26 支、191/191、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-f69977666ca1`）；無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機驗收登入主選單、選角神龕、說話之島 1600×900 鎖定避讓城鎮、說話之島港口野外戰鬥與 2D 討伐殿堂選王畫面並逐張目視截圖確認無退化（`0 pageerror`、遊戲資源 `0` 筆 404）。**未實機驗證**：實體手機、整夜掛機。
-
-- **M2.8 城鎮原畫鎖定 1600×900、視窗動態避讓 × 原廠縱向無字 32px 增益列（1213-1722 · Gemini）**：
-  - **城鎮原畫不超限放大＋板岩留白＋視窗動態避讓（`ui/l1-dock.js`、`styles/client-shell.css`）**：`computeTownCoverLayout` 增設 `nativeW=1600` 上限與 `offsetX`/`offsetY` 支援，大螢幕鎖定原生 `1600×900` 清晰居中不再模糊放大；#l1-stage-ambient[data-ambient-mode="town"] 改鋪與底部底座一致之 `l1_slate_tile_hd.png?v=l1hd3` 深色板岩紋理並移除四邊模糊遮罩，留白方向補上古銅細框收邊；新增 `collectTownNpcPoints`（實測各 `.town-npc` 與 `.tn-label` 寬高）、`collectStageObstacleRects` 與 `chooseTownLayoutAvoiding`，依 `#l1-win-community`、`#l1-buff-bar-win` 與 `#map-view-panel > .panel-header` 動態平移／微縮（下限 `0.82*fitW`），並於 `syncBuffBarVisibility` 與拖曳結束觸發重算。
-  - **原廠 32×32 縱向無字增益列（`ui/l1-dock.js`、`styles/client-shell.css`、`styles/windows.css`）**：#l1-buff-bar-win 移至 `top: 10px; right: 10px;`（縮小視窗收納列 `#l1-win-tray` 避讓至 `right: 52px;`）；預設改為 `vertical: true`（`orientExplicit: false` 兼容舊存檔）搭配 `flex-flow: column wrap-reverse; gap: 2px;`，右鍵切換「切換為橫向排列／切換為縱向排列」；`classic` 尺寸全面清空 `syncBuffCountdownBadges()` 秒數角標文字並移除圖示陰影，僅保留滑鼠懸停原生提示查看剩餘秒數。
-  - **驗證**：更新 `tests/unit/v400-hud-and-parity.test.mjs` 並獨立新增 `v4.0 Town Avoid` 測試，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、190/190、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-5c1cf0be9317`）；無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`，`mapW <= 1600px`）及全 23 城於 `1920×977` 與 `1150×1050` 自動掃描（皆 `over1600=false`、`0` 筆裁切、`0` 筆與 `#l1-win-community`／`#l1-buff-bar-win` 重疊）、縱向 1 欄 16 顆 `32×32` 圖示 `cdTexts=[]`（`0 pageerror`、`0 HTTP>=400`），並逐張目視檢視截圖確認分離乾淨。**未實機驗證**：實體手機、整夜掛機。
+  - **驗證**：新增 `tests/unit/v400-m33-core-consolidation.test.mjs` 等 6 支原生核心模組收官，雙簽章與 `verify-all.mjs` 7/7 關全過（28 支、196/196、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977` 全路徑實測（6 支 `core/` 全掛載、掉落圖鑑彈窗開關、共用倉庫 656 件＋可穿篩選／紅底／批次擴充、條列背包 691 件＋搜尋＋廢品標記、說話之島港口野外實戰＋立即存檔＋重載後角色與 656 件倉庫 100% 無損保留）並目視通過倉庫與背包截圖（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
