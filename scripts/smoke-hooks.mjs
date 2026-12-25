@@ -8,7 +8,17 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { chromium, devices } from 'playwright';
+import { createRequire } from 'node:module';
+
+// playwright 不進 repo:CI 裝在根目錄,本機裝在 .scratch/classic-hud-verify/(見 HANDOFF.md)
+function loadPlaywright() {
+  for (const from of ['./package.json', './.scratch/classic-hud-verify/package.json']) {
+    try { return createRequire(join(process.cwd(), from))('playwright'); } catch (e) { /* 試下一個 */ }
+  }
+  console.error('冒煙測試跑不起來:找不到 playwright。請在 .scratch/classic-hud-verify/ 執行 npm i playwright。');
+  process.exit(1);
+}
+const { chromium, devices } = loadPlaywright();
 
 const PORT = 8799;
 const MIME = {
@@ -36,7 +46,9 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(PORT, r));
 
-const browser = await chromium.launch();
+// 橫幅只在「非官方網域」出現,127.0.0.1 看不到 → 用假網域指回本機,讓遊戲自己掛出真的橫幅來驗
+const BANNER_URL = `http://lineage.test:${PORT}/index.html`;
+const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP lineage.test 127.0.0.1'] });
 const logs = [];
 // 「檔案沒載完」與「外掛沒掛上」看起來一模一樣(都是那支外掛沒印 hooks OK),但要修的地方完全不同。
 // 每頁都收 pageerror / requestfailed,失敗時先印這兩份 → 不必再靠重跑猜是不是假紅。
@@ -44,7 +56,8 @@ const pageErrs = [], netFails = [];
 const watch = (pg) => {
   pg.on('console', (m) => logs.push(m.text()));
   pg.on('pageerror', (e) => pageErrs.push(String(e.message).split('\n')[0].slice(0, 140)));
-  pg.on('requestfailed', (q) => netFails.push(q.url().split('/').pop().split('?')[0] + ' ← ' + ((q.failure() && q.failure().errorText) || '?')));
+  // 音檔被中止是正常的(換曲/重整會取消串流),算進來只會誤導判讀
+  pg.on('requestfailed', (q) => /\.(mp3|ogg|wav)(\?|$)/.test(q.url()) || netFails.push(q.url().split('/').pop().split('?')[0] + ' ← ' + ((q.failure() && q.failure().errorText) || '?')));
 };
 
 // 各外掛的開機 log:'[AFK] hooks OK' / '[AFK-mobile] hooks OK' / …(集中定義,goto 後輪詢等待 + 最後判定共用)
@@ -53,7 +66,7 @@ const watch = (pg) => {
 // afk-battlehud 桌機也會 init(只是 CSS 讓它不顯示)→ 放 need 即可;它取代的是核心手機版 #mobile-vitals。
 // afk-touchtip 只在觸控裝置 init(桌機有 hover,本來就不該掛)→ 桌機那輪永遠等不到,必須放手機輪。
 const needMobileOnly = ['[AFK-touchtip]'];
-const need = ['[AFK]', '[AFK-banner]', '[AFK-nobanner]','[AFK-lzcache]', '[AFK-synccompress]', '[AFK-clanroster]', '[AFK-allyslim]', '[AFK-dollcursor]', '[AFK-mobile]', '[AFK-backnav]', '[AFK-battlehud]', '[AFK-mapbar]', '[AFK-nozoom]', '[AFK-statusicon]', '[AFK-petui]', '[AFK-trackinfo]', '[AFK-trackmaps]', '[AFK-relicguard]', '[AFK-wpnfix]', '[AFK-relicvariant]', '[AFK-enhtarget]', '[AFK-retrial]', '[AFK-attrbatch]', '[AFK-cursebatch]', '[AFK-battlebuffs]', '[AFK-skillbar]', '[AFK-slotinfo]', '[AFK-dex]', '[AFK-wiki]', '[AFK-syncinfo]', '[AFK-statpts]', '[AFK-statlist]', '[AFK-pwa]', '[AFK-storage]', '[AFK-fullsave]', '[AFK-quotawarn]', '[AFK-notice]', '[AFK-history]', '[AFK-reissueid]', '[AFK-diag]', '[AFK-mobname]', '[AFK-npclabel]', '[AFK-training]', '[AFK-junkmgr]', '[AFK-bossavoid]', '[AFK-mercguard]', '[AFK-squadsync]', '[AFK-ancdrop]', '[AFK-relicaffix]', '[AFK-relicbatch]', '[AFK-bmprice]', '[AFK-itemsearch]', '[AFK-eqlist]', '[AFK-npclist]', '[AFK-whbatch]', '[AFK-anyclass]', '[AFK-locksafe]', '[AFK-buyercompat]', '[AFK-sellguard]', '[AFK-skin]'];
+const need = ['[AFK]', '[AFK-banner]','[AFK-lzcache]', '[AFK-synccompress]', '[AFK-clanroster]', '[AFK-allyslim]', '[AFK-dollcursor]', '[AFK-mobile]', '[AFK-backnav]', '[AFK-battlehud]', '[AFK-mapbar]', '[AFK-nozoom]', '[AFK-statusicon]', '[AFK-petui]', '[AFK-trackinfo]', '[AFK-trackmaps]', '[AFK-relicguard]', '[AFK-wpnfix]', '[AFK-relicvariant]', '[AFK-enhtarget]', '[AFK-retrial]', '[AFK-attrbatch]', '[AFK-cursebatch]', '[AFK-battlebuffs]', '[AFK-skillbar]', '[AFK-slotinfo]', '[AFK-dex]', '[AFK-wiki]', '[AFK-statpts]', '[AFK-statlist]', '[AFK-pwa]', '[AFK-storage]', '[AFK-fullsave]', '[AFK-quotawarn]', '[AFK-history]', '[AFK-reissueid]', '[AFK-diag]', '[AFK-training]', '[AFK-junkmgr]', '[AFK-bossavoid]', '[AFK-mercguard]', '[AFK-squadsync]', '[AFK-ancdrop]', '[AFK-relicaffix]', '[AFK-relicbatch]', '[AFK-bmprice]', '[AFK-itemsearch]', '[AFK-eqlist]', '[AFK-npclist]', '[AFK-whbatch]', '[AFK-anyclass]', '[AFK-locksafe]', '[AFK-buyercompat]', '[AFK-sellguard]'];
 const seen = (list) => list.every((n) => logs.some((l) => l.includes(n) && l.includes('hooks OK')));
 
 // ⚠ 不用 waitUntil:'networkidle':作者新版(.49 起)加了背景音樂 assets/bgm/*.mp3，<audio> 媒體串流會讓網路
@@ -236,25 +249,14 @@ const octx = await browser.newContext({ ...devices['iPhone 13'], ...SMOKE_CTX })
 const opage = await octx.newPage();
 watch(opage);
 await skipUiPreset(opage);
-await opage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
+await opage.goto(BANNER_URL, { waitUntil: 'domcontentloaded' });
 await opage.evaluate(() => localStorage.setItem('afk_toggle_mobile', '0'));
 await opage.reload({ waitUntil: 'domcontentloaded' });
+await opage.waitForSelector('#_orig_pbar', { timeout: 15000 });
 await opage.waitForTimeout(3000);
-// 模擬線上的非官方橫幅(本機沒有;逃生門必須避開它)
-await opage.evaluate(() => {
-  if (document.getElementById('_orig_pbar')) return;
-  const d = document.createElement('div');
-  d.id = '_orig_pbar';
-  d.style.cssText = 'position:fixed;left:0;right:0;top:0;height:92px;background:#123;z-index:2147483647;';   // z-index 要用線上實測值(遊戲橫幅是 int 上限);設低了會蓋不住按鈕、測不出遮蔽
-  // ⚠ 文字不可省:外掛認橫幅是靠文字比對(/shines871|官方|非官方|轉載/,見 afk-mobile/afk-battlehud 的 findBanner)。
-  //   沒文字的假橫幅在偵測邏輯眼中根本不存在 → 只測得到「z-index 硬蓋」,完全驗不到「量測→讓位」那條路徑。
-  d.textContent = '這是非官方轉載版本，前往官方最新版：shines871.github.io/idle-lineage-class';
-  document.body.appendChild(d);
-});
-await opage.waitForTimeout(1500);
 const toggleOffProblems = await opage.evaluate(() => {
   const bad = [];
-  // 橫幅讓位:必須由 afk-banner(不可停用)提供 → 關掉「手機版面」後依然要生效。
+  // 橫幅讓位:必須由 afk-toggles.js(不可停用)提供 → 關掉「手機版面」後依然要生效。
   //   歷史成因:讓位整組寫在 afk-mobile 裡,平板玩家為了換回三欄把它關掉 → 頂端(冒險地圖標題/黑市/瞬移/右欄分頁)
   //   全被橫幅蓋住(2026-07-23 回報)。
   const barH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--orig-bar-h')) || 0;
@@ -277,6 +279,31 @@ const toggleOffProblems = await opage.evaluate(() => {
     const el = document.querySelector(sel);
     if (!el) { bad.push(nm + '不存在'); continue; }
     if (el.getBoundingClientRect().height <= 0) bad.push(nm + '高度為 0(被收進桌機 Modal?)');
+  }
+  return bad;
+});
+
+// --- 第三輪之二:桌機全螢幕殼 + 真橫幅 ---
+//   殼的舞台、視窗層、收納列、增益列都是 position:fixed,不會跟著 #app-stage 往下移,要各自讀 --orig-bar-h。
+//   127.0.0.1 沒有橫幅,少了這輪就完全測不到(v4 整併掉 afk-banner.js 後曾整組失效)。
+const bctx = await browser.newContext({ ...SMOKE_CTX, viewport: { width: 1280, height: 800 } });
+const bpage = await bctx.newPage();
+watch(bpage);
+await skipUiPreset(bpage);
+await bpage.goto(BANNER_URL, { waitUntil: 'domcontentloaded' });
+await bpage.waitForSelector('#_orig_pbar', { timeout: 15000 });
+await bpage.waitForTimeout(3000);
+await checkShell(bpage, '桌機 1280×800(有橫幅)', true);
+const deskBannerProblems = await bpage.evaluate(() => {
+  const bad = [];
+  const bottom = document.getElementById('_orig_pbar').getBoundingClientRect().bottom;
+  // 不進遊戲也能量:讓 #game-screen 暫時顯示,只看幾何,不碰角色與存檔
+  document.getElementById('game-screen').classList.remove('hidden');
+  for (const id of ['app-stage', 'creation-screen', 'game-screen', 'col-center', 'l1-win-layer', 'l1-win-tray', 'l1-buff-bar-win']) {
+    const el = document.getElementById(id);
+    if (!el) { bad.push(`#${id} 不存在`); continue; }
+    const top = parseFloat(getComputedStyle(el).top);
+    if (!(top >= bottom)) bad.push(`#${id} 的 top(${top}px)沒讓開橫幅(底端 ${bottom}px)`);
   }
   return bad;
 });
@@ -492,6 +519,12 @@ if (bmProblems.length) {
   die();
 }
 
+if (deskBannerProblems.length) {
+  console.error('冒煙測試失敗:桌機全螢幕殼的頂端被「非官方轉載」橫幅蓋住:');
+  for (const p of deskBannerProblems) console.error('  ' + p);
+  console.error('  判準:殼裡的 position:fixed 元素要自己把 top 加上 var(--orig-bar-h, 0px)。');
+  die();
+}
 if (toggleOffProblems.length) {
   console.error('冒煙測試失敗:關掉「手機版面」外掛後,手機上的逃生門/入口不見了(玩家會無法把外掛開回來):');
   for (const p of toggleOffProblems) console.error('  ' + p);

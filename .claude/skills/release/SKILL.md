@@ -19,6 +19,7 @@ tag 與標題**與 `.github/workflows/sync-upstream.yml` 的自動發版同一�
 1. **確認狀態乾淨且已上線**
    - `git fetch origin && git status`：工作區要乾淨、本地不落後 origin/main。
    - 有未 push 的改動 → 先走 `/prepush` + push、等 GitHub Pages 上線，再回來發版（發版對象必須是線上已生效的內容）。
+   - `node scripts/verify-all.mjs --release` 必須 8 關全過(含真瀏覽器冒煙測試),紅了就停。
 
 2. **取兩個變數**
    ```bash

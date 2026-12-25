@@ -10,6 +10,8 @@
  *   5. 全套單元測試：tests/unit/*.test.mjs
  *   6. 台灣在地禁用詞掃描（確保 FORBIDDEN_HITS=0）
  *   7. 共名檔私有錨點與資產邊界檢查
+ *
+ * 加 --release(push／發版前)會再跑第 8 項:scripts/smoke-hooks.mjs 真瀏覽器冒煙測試。
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -126,6 +128,11 @@ try {
     process.exit(1);
   }
   console.log('✅ 共名檔私有錨點與資產邊界檢查全數通過。');
+  if (process.argv.includes('--release')) {
+    runStep('8/8 真瀏覽器冒煙測試', ['scripts/smoke-hooks.mjs']);
+  } else {
+    console.log('ℹ️ 未跑冒煙測試；push／發版前請改跑 node scripts/verify-all.mjs --release');
+  }
   console.log('\n🎉 verify-all 全數關卡 PASS！');
 } catch (err) {
   console.error('\n❌ verify-all 中止：', err && err.message ? err.message : err);

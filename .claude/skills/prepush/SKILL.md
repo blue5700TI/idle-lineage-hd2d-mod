@@ -22,10 +22,10 @@ disable-model-invocation: true
 3. **重算 sw.js 版本**(PWA 偵測更新靠這個)
    - `node scripts/stamp-sw-version.mjs`
 
-4. **冒煙測試**(確認外掛都掛得上、沒被改壞)
-   - `node scripts/smoke-hooks.mjs` → 要看到「冒煙測試通過」、exit 0。
+4. **完整驗證＋冒煙測試**(確認外掛都掛得上、沒被改壞)
+   - `node scripts/verify-all.mjs --release` → 8 關全過、看到「冒煙測試通過」、exit 0。
    - 紅了代表某外掛 hook 失效(遊戲碼被改到 / 外掛自己改壞)，回報是哪支。
-   - **smoke 沒有任何自動排程在跑，這裡就是 push 前唯一的把關點，不可跳過。**(同步上游走 `/sync-upstream` 時腳本內也會跑一次。)
+   - **smoke 沒有任何自動排程在跑，這裡就是 push 前唯一的把關點，不可跳過。**
 
 5. **衝突標記把關**(rebase 沒解乾淨會壞整頁)
    - `grep -nE "^<<<<<<<|^=======|^>>>>>>>" index.html sw.js afk-*.js` 必須為空。
