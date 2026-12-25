@@ -11,6 +11,10 @@
 
 ## 最近完成
 
+- **工具與規範維護：`load-testsave` 原生 `LZ1:` 壓縮＋雙軌 E2E 手冊與規則（1225 · Antigravity）**
+  - `scripts/load-testsave.mjs` 的 `slotSaveToKeys`／`injectKeys` 原生採用遊戲 `LZ1:`（`LZString.compressToUTF16`）壓縮，新增 `strict` 失敗拋錯與預設警告（不再靜默吞掉 `QuotaExceededError`）；實機 Playwright 7 槽真實存檔（`fable5_save_1..7`）全數寫入成功且 `localStorage` 總量僅 **547,061 字元**（原未壓縮會爆 5 MB 掉第 7 槽黑妖），`_lzGet`／`_saveUnwrap` 7/7 零錯誤。
+  - `.agents/skills/mod-real-e2e-verify/` 更新為雙軌 E2E（純 UI 子代理 × 本機 Playwright `references/playwright-real-save.md`）；`GEMINI.md` 增補 1 條 `L1_STAGE_IDLE` 輪詢 Diff 守衛與跨場景置頂視窗掛載護欄。`node scripts/verify-all.mjs` 7/7（215/215、`FORBIDDEN_HITS=0`）通過。
+
 - **v4.0 M5.4 宣戰視窗置頂、資格即時同步、跨城收合倉庫、未開放原因與 NPC 指向光圈（1225-1425 · Antigravity，基準 3b75327b2）**
   - P0-1：`ui/l1-window-manager.js` 新增 `suspend`／`resume`／`release` 與 `getTopZ`，`js/25-clan-system.js` 的 `clanOpenSiegePanel` 暫收血盟視窗（不出現在收納列）並將宣戰面板置頂、野外亦可開啟；關閉或宣戰切圖還原開啟狀態與焦點，改開其他 NPC 轉成一般縮小。
   - P0-2 & P1-4：`js/11-world-map.js` 新增 `syncMapSelectAvailability`、`mapAccessOnAffinity`（`js/05-kill-progression.js` 友好度跨門檻立即放行並通知一次，不重建選單也不觸發傳送）與每秒狀態比對；新增 `mapLockReasons` 搭配 `#map-lock-hint`（`🔒 N` 按鈕與 `#map-lock-pop` 彈窗，僅於內容變化時寫入 DOM），`index.html`、`styles/client-shell.css` 與 `styles/classic-theme.css` 同步支援滑鼠／鍵盤／觸控與打包版 `title`。

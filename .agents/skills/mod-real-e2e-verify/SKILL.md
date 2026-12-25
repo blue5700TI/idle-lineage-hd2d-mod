@@ -1,19 +1,26 @@
 ---
 name: mod-real-e2e-verify
 description: >-
-  Use this skill when verifying newly added or modified mod/ or afk-*.js feature modules
-  on http://127.0.0.1:8766 to ensure real-save data injection, core path triggering,
-  AFK_TOGGLES fallback checks, and strict no-empty-state acceptance.
+  Use this skill when verifying newly added or modified v4 native UI (ui/, js/, styles/)
+  or mod/ / afk-*.js feature modules via either the built-in browser subagent (pure UI on
+  http://127.0.0.1:8766) or local Playwright scripts with .testdata/ real multi-slot saves,
+  ensuring real-save data injection, core path triggering, AFK_TOGGLES fallback checks,
+  and strict no-empty-state acceptance.
 ---
 
-# `mod/` 功能模組真實存檔實機驗收程序
+# 實機真實存檔 E2E 驗收程序（雙軌：純 UI 子代理 × 本機 Playwright）
 
-新增或修改 `mod/`、`afk-*.js` 功能模組後，交付前透過本流程搭配 `browser` 子代理完成實機驗收，嚴禁只在未載入角色、空清單或按鈕停用畫面宣告通過。
+新增或修改 `ui/`、`js/`、`styles/`、`mod/` 或 `afk-*.js` 功能後，交付前須透過本流程完成真實存檔實機驗收，嚴禁只在未載入角色、空清單或按鈕停用畫面宣告通過。
 
-## 步驟 1：前置真實資料注入（純 UI 上傳夾具與減免確認彈窗原則）
+## 驗收雙軌選擇
+
+- **軌道 A（內建 `browser` 子代理／純 UI）**：適用單次快速互動檢核、避免另寫腳本時；依下方步驟 1–4 執行，維持禁用 `page.evaluate` 與純 UI 上傳夾具原則。
+- **軌道 B（本機 Playwright 自動化＋`.testdata/` 真實多槽存檔）**：適用大範圍回歸、近方形高解析（如 `2200×1940`）與多視口批次截圖、虛擬時鐘長流程（如好感度累積）或需同時載入 7 槽真實存檔之驗收；撰寫 `.scratch/` 腳本前**必須讀取** [references/playwright-real-save.md](./references/playwright-real-save.md)。
+
+## 步驟 1：軌道 A 前置真實資料注入（純 UI 上傳夾具與減免確認彈窗原則）
 
 > **環境限制與減免彈窗原則**：
-> - 內建 `browser` 子代理（`webview_browser`）禁止 `page.evaluate` 與直接讀寫 `localStorage`，本機亦無 Playwright；**全程須採純 UI 操作與檔案上傳注入**，切勿於子代理指令中要求執行 JS。
+> - 內建 `browser` 子代理（`webview_browser`）禁止 `page.evaluate` 與直接讀寫 `localStorage`；**軌道 A 全程須採純 UI 操作與檔案上傳注入**，切勿於子代理指令中要求執行 JS。若需腳本化多槽存檔、高解析或跨城批次回歸，請改走軌道 B（見 `./references/playwright-real-save.md`）。
 > - 因瀏覽器安全護欄對檔案上傳（`Allow upload ...`）即使在 `Turbo` 模式下仍會每次跳出確認視窗，須嚴守以下原則：
 >   1. **純測 2D 斜角 RPG／BOSS 討伐殿堂（不涉放置端正式存檔互通或工作台模組）時，禁止觸發檔案上傳**：直接點擊 `#mod-btn-open-rpg` 使用內建沙盒戰力（`Lv.55 死騎盟主`／`Lv.75 亞丁盟主`＋預設同行隊伍）進場實測，達成 0 上傳確認彈窗。
 >   2. **需測放置端真實存檔或正式互通時，先確認瀏覽器內是否已留存有效測試角色（如 `測驗盟主 Lv.55`）**：若已存在直接沿用或重新整理，嚴禁每輪測試重複透過 `#m-fsv-imp` 上傳。同一個 Playwright script 執行期間請於單一任務內一次跑完；若任務已完成仍需多視口切圖、`page.screenshot` 或統計 `HTTP >= 400`，**勿對已結束之 `browser` 子代理呼叫 `send_message`**（會退化為無腳本能力的 action-only 模式），應直接以 `invoke_subagent` 啟動全新 `browser` 子代理（並重跑步驟 1.1 複製夾具至 `uploads/`）。

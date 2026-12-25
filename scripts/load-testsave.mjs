@@ -57,16 +57,24 @@ export async function slotSaveToKeys(page, { raw, slot = 1 } = {}) {
     const d = JSON.parse(u.payload);
     const c = {};
     for (const k in d) if (k !== 'wh' && k !== 'pets') c[k] = d[k];   // wh/pets 是共用桶,不屬於存檔位
+    // 頁面已載入遊戲腳本，直接轉為遊戲原生 'LZ1:' UTF-16 壓縮格式，確保多槽合併灌入不觸頂 5 MB 配額
+    const pack = (str) => {
+      try {
+        if (typeof LZString !== 'undefined' && typeof LZString.compressToUTF16 === 'function') {
+          return 'LZ1:' + LZString.compressToUTF16(str);
+        }
+      } catch (e) {}
+      return 'RAW:' + str;
+    };
     const out = {};
-    if (d.wh) { try { out[whKey(d.p)] = 'RAW:' + JSON.stringify({ items: d.wh.items || [], gold: d.wh.gold || 0 }); } catch (e) {} }
-    out['lineage_idle_save_' + slot] = 'RAW:' + _saveWrap(JSON.stringify(c));
+    if (d.wh) { try { out[whKey(d.p)] = pack(JSON.stringify({ items: d.wh.items || [], gold: d.wh.gold || 0 })); } catch (e) {} }
+    out['lineage_idle_save_' + slot] = pack(_saveWrap(JSON.stringify(c)));
     // 離線結算要知道「關遊戲時人在哪張圖」——單存檔位的檔沒有 afk_map_<slot>,從 blob 的 ms.current 補
     const map = d.ms && d.ms.current;
     if (map) out['afk_map_' + slot] = map;
     return { out };
   }, { raw, slot });
   if (r.err) throw new Error(r.err);
-  // 'RAW:' 前綴是為了讓 injectKeys 知道「這份還沒壓縮」——壓縮交給遊戲自己的 _lzSet 在頁面內做
   return r.out;
 }
 
@@ -75,19 +83,39 @@ export async function slotSaveToKeys(page, { raw, slot = 1 } = {}) {
  * 要在**與遊戲同 origin、但還沒載入遊戲**的頁面上跑(如 scripts/afk-plugin-block.html),
  * 否則遊戲會先用空 localStorage 跑起來。
  *   offlineHours 有給 → 順便把 afk_ts_<slot> 設成「現在 − N 小時」,載入該格就會觸發離線結算。
+ *   strict: true → 任一 key 觸發配額或寫入失敗時拋出例外（預設印出警告並回傳成功筆數以維持相容）。
  */
-export async function injectKeys(page, { keys, slot = 1, offlineHours = 0 } = {}) {
-  return page.evaluate(({ keys, slot, offlineHours }) => {
+export async function injectKeys(page, { keys, slot = 1, offlineHours = 0, strict = false } = {}) {
+  const res = await page.evaluate(({ keys, slot, offlineHours }) => {
     localStorage.clear();
+    const canPack = typeof LZString !== 'undefined' && typeof LZString.compressToUTF16 === 'function';
+    const shouldPack = (k) => k.indexOf('lineage_idle_save_') === 0 || k.indexOf('lineage_idle_warehouse') === 0;
     let n = 0;
+    const skipped = [];
     for (const k in keys) {
       let v = keys[k];
       if (typeof v === 'string' && v.slice(0, 4) === 'RAW:') v = v.slice(4);
-      try { localStorage.setItem(k, v); n++; } catch (e) { /* 配額爆了就跳過該筆,其餘照灌 */ }
+      if (typeof v === 'string' && v.slice(0, 4) !== 'LZ1:' && canPack && shouldPack(k)) {
+        try { v = 'LZ1:' + LZString.compressToUTF16(v); } catch (e) {}
+      }
+      try {
+        localStorage.setItem(k, v);
+        n++;
+      } catch (e) {
+        skipped.push({ key: k, chars: typeof v === 'string' ? v.length : 0, err: String(e && e.name || e) });
+      }
     }
-    if (offlineHours > 0) localStorage.setItem('afk_ts_' + slot, String(Date.now() - offlineHours * 3600 * 1000));
-    return n;
+    if (offlineHours > 0) {
+      try { localStorage.setItem('afk_ts_' + slot, String(Date.now() - offlineHours * 3600 * 1000)); } catch (e) {}
+    }
+    return { n, skipped };
   }, { keys, slot, offlineHours });
+  if (res.skipped.length) {
+    const detail = res.skipped.map((s) => `${s.key}(${s.chars} chars: ${s.err})`).join(', ');
+    if (strict) throw new Error('[load-testsave] localStorage 寫入失敗：' + detail);
+    console.warn('[load-testsave] ⚠ localStorage 寫入失敗（可能超出配額），略過：' + detail);
+  }
+  return res.n;
 }
 
 export async function loadTestSave(page, opts = {}) {
