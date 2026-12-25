@@ -251,7 +251,7 @@
   }
 
   html.l1-v4-client .l1-win-subtab {
-    border-image: url("../rpg/ui/l1_btn_9slice_hd.png") 16 fill / 5px stretch;
+    border-image: url("../rpg/ui/l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch;
     text-shadow: 1px 1px #090808;
     height: 24px;
     padding: 0 9px;
@@ -270,7 +270,7 @@
   }
 
   html.l1-v4-client .l1-win-subtab.is-on {
-    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3");
     color: #fff3d2;
     background: linear-gradient(180deg, #664c27 0%, #2f2211 100%);
     border-color: #dfc07d;
@@ -646,7 +646,7 @@
   }
 
   html.l1-v4-client .l1-win-tool-btn {
-    border-image: url("../rpg/ui/l1_btn_9slice_hd.png") 16 fill / 5px stretch;
+    border-image: url("../rpg/ui/l1_btn_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch;
     text-shadow: 1px 1px #090808;
     height: 25px;
     padding: 0 9px;
@@ -671,7 +671,7 @@
     top: 52px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 36;
+    z-index: 40;
     width: min(760px, calc(100vw - 48px));
     max-height: calc(100vh - var(--v4-dock-stage-clear) - 72px);
     margin: 0;
@@ -836,7 +836,7 @@
   }
 
   html.l1-v4-client #l1-win-community .l1-win-subtab.is-on {
-    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3");
   }
 
   html.l1-v4-client #l1-win-community .l1-win-body {
@@ -990,7 +990,7 @@
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill.bg-red-600,
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="dc2626"],
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="ef4444"] {
-    background-image: url("../rpg/ui/l1_hp_bar_hd.png?v=l1hd1") !important;
+    background-image: url("../rpg/ui/l1_hp_bar_hd.png?v=l1hd3") !important;
     background-color: #a61e1a !important;
   }
 
@@ -999,7 +999,7 @@
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill.bg-sky-500,
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="2563eb"],
   html.l1-v4-client #squad-panel .compact-team-bar .bar-fill[style*="3b82f6"] {
-    background-image: url("../rpg/ui/l1_mp_bar_hd.png?v=l1hd1") !important;
+    background-image: url("../rpg/ui/l1_mp_bar_hd.png?v=l1hd3") !important;
     background-color: #1f4d99 !important;
   }
 
@@ -1153,7 +1153,7 @@
   }
 
   html.l1-v4-client .l1-squad-empty-actions .l1-win-tool-btn:hover {
-    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png");
+    border-image-source: url("../rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3");
   }
 
   /* ── 隊伍頁頂部「戰術快切條」、個別指令徽章與快速調整「技」按鈕 ── */

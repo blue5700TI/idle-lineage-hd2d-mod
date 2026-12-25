@@ -270,24 +270,31 @@
         if (!rec) return { ok: false, reason: 'not_found' };
 
         var entries = JSON.parse(rec.payloadJson);
-        localStorage.clear();
+        if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;
         var restored = 0;
-        var keys = Object.keys(entries);
-        for (var i = 0; i < keys.length; i++) {
-            var k = keys[i];
-            var v = entries[k];
-            // 使用 _lzSetStoredRaw 避免寫明文撐爆配額或被舊 Worker 回蓋
-            if (typeof _lzSetStoredRaw === 'function') {
-                _lzSetStoredRaw(k, v);
-            } else {
-                localStorage.setItem(k, v);
+        try {
+            localStorage.clear();
+            var keys = Object.keys(entries);
+            for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                var v = entries[k];
+                // 使用 _lzSetStoredRaw 避免寫明文撐爆配額或被舊 Worker 回蓋
+                if (typeof _lzSetStoredRaw === 'function') {
+                    if (_lzSetStoredRaw(k, v) === false) throw new Error('write_failed');
+                } else {
+                    localStorage.setItem(k, v);
+                }
+                restored++;
             }
-            restored++;
+        } catch (eWrite) {
+            if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
+            return { ok: false, reason: 'write_failed', restoredKeys: restored };
         }
         return { ok: true, id: id, restoredKeys: restored, checksum: rec.checksum };
     }
 
     async function deleteSnapshot(id) {
+        if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var db = await openDb();
         try {
             await new Promise(function (resolve, reject) {
@@ -303,6 +310,7 @@
     }
 
     async function setLocked(id, locked) {
+        if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var db = await openDb();
         try {
             var rec = await new Promise(function (resolve, reject) {

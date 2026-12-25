@@ -380,14 +380,24 @@ function _mapDisplayName(v, fallback) {
 }
 let _mapLockPopSig = '';
 let _mapLockBound = false;
-function _mapLockClosePop(returnFocus) {
+let _mapLockLayer = null;
+function _mapLockHidePop(returnFocus) {
     let pop = document.getElementById('map-lock-pop');
     let btn = document.getElementById('map-lock-hint');
     if (pop) pop.classList.add('hidden');
+    _mapLockLayer = null;
     if (btn) {
         btn.setAttribute('aria-expanded', 'false');
         if (returnFocus) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
     }
+}
+function _mapLockClosePop(returnFocus) {
+    let layer = _mapLockLayer;
+    _mapLockLayer = null;
+    if (layer && window.AFK_UI && typeof window.AFK_UI.closeLayer === 'function') {
+        try { window.AFK_UI.closeLayer(layer); } catch (e) {}
+    }
+    _mapLockHidePop(returnFocus);
 }
 function _mapLockEnsurePop() {
     let pop = document.getElementById('map-lock-pop');
@@ -431,14 +441,23 @@ function _mapLockPositionPop() {
     let r = btn.getBoundingClientRect();
     let vw = window.innerWidth || 1280;
     let vh = window.innerHeight || 800;
+    let barH = 0, navH = 0;
+    try {
+        let cs = getComputedStyle(document.documentElement);
+        barH = parseFloat(cs.getPropertyValue('--orig-bar-h')) || 0;
+        navH = parseFloat(cs.getPropertyValue('--m-nav-h')) || 0;
+    } catch (e) {}
+    let topMin = barH + 8;
+    let bottomMax = Math.max(topMin + 80, vh - navH - 8);
     pop.style.left = '0px';
     pop.style.top = (r.bottom + 4) + 'px';
     let pr = pop.getBoundingClientRect();
     let left = Math.min(Math.max(8, r.right - pr.width), Math.max(8, vw - pr.width - 8));
     let top = r.bottom + 4;
-    if (top + pr.height > vh - 8 && r.top - pr.height - 4 >= 8) top = r.top - pr.height - 4;
+    if (top + pr.height > bottomMax && r.top - pr.height - 4 >= topMin) top = r.top - pr.height - 4;
+    else if (top + pr.height > bottomMax) top = Math.max(topMin, bottomMax - pr.height);
     pop.style.left = Math.round(left) + 'px';
-    pop.style.top = Math.round(Math.max(8, top)) + 'px';
+    pop.style.top = Math.round(Math.max(topMin, top)) + 'px';
 }
 function _mapLockBindBtn(btn) {
     if (!btn || btn.dataset.lockBound === '1') return;
@@ -451,6 +470,9 @@ function _mapLockBindBtn(btn) {
         updateMapLockHint(true);
         pop.classList.remove('hidden');
         btn.setAttribute('aria-expanded', 'true');
+        if (window.AFK_UI && typeof window.AFK_UI.openLayer === 'function' && !_mapLockLayer) {
+            try { _mapLockLayer = window.AFK_UI.openLayer(function () { _mapLockHidePop(true); }); } catch (eLy) {}
+        }
         _mapLockPositionPop();
     });
 }
@@ -948,6 +970,7 @@ function startSiege(faction, city) {
     player.siege = { active:true, city:city, gateKilled:false, towerKilled:false, endTime: Date.now() + 30*60*1000, kills:0, result:null, cooldownUntil:0, accCdUntil:accCdUntil, npcDefenderClanId:_defender ? _defender.id : null };
     let _defenderMsg = _defender ? `守城方為 NPC 血盟【${typeof clanEsc === 'function' ? clanEsc(_defender.name) : _defender.name}】，敵軍重生速度加倍。` : '';
     logSys(`⚔ <span class="text-red-300 font-bold">攻城戰開始！</span>限時 30 分鐘。${_defenderMsg}攻破【${cfg.gate}】後進攻【${cfg.innerName}】，於時限內擊殺【${cfg.tower}】即可獲勝！`);
+    if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false);
     setMapSelectors(cfg.outer);
     changeMap(true);
     updateUI();
@@ -1930,8 +1953,15 @@ function interactNPC(npcId, townId) {
     }
 
     // 🏘️ v3.2.88 NPC 功能改浮動視窗(position:fixed·z 高於地圖)：不再隱藏地圖，視窗直接浮在動態 NPC 之上（比照倉庫）
-    document.getElementById('town-interaction-container').classList.remove('hidden');
-    document.getElementById('town-interaction-container').classList.add('flex');
+    if ((npc.id === 'npc_esti' || npc.id === 'npc_tros') && typeof clanSuspendJournalForNpc === 'function') {
+        clanSuspendJournalForNpc();
+    }
+    let _ticEl = document.getElementById('town-interaction-container');
+    if (_ticEl && document.documentElement.classList.contains('l1-v4-client') && _ticEl.parentNode !== document.body) {
+        document.body.appendChild(_ticEl);
+    }
+    _ticEl.classList.remove('hidden');
+    _ticEl.classList.add('flex');
     
     document.getElementById('interaction-npc-name').innerText = ((npc.id === 'npc_esti' || npc.id === 'npc_tros') && typeof clanNpcDisplayName === 'function') ? clanNpcDisplayName() : npc.n;
     document.getElementById('interaction-npc-title').innerText = `[${npc.title}]`;
@@ -2620,6 +2650,9 @@ function _scheduleTownLabelResolve() {
 }
 
 function _townNpcAnimTick() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('l1-mode-rpg')) return;
+    if (typeof window !== 'undefined' && window.L1_GAME_SETTINGS && typeof window.L1_GAME_SETTINGS.getQualityMode === 'function' && window.L1_GAME_SETTINGS.getQualityMode() === 'eco') return;
     let tv = document.getElementById('town-view');
     if (!tv || tv.classList.contains('hidden')) return;
     let map = document.getElementById('town-npc-map');

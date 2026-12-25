@@ -6,10 +6,16 @@
 
 ## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.4（P0～P2）宣戰視窗置頂、資格即時同步、跨城收合倉庫、未開放原因與 NPC 指向光圈已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1425`**，`CODE_VERSION: code-459a0e445985`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（32 支、215/215、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官修復（7 項 P0 + 核心 P1）已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1609`**，`CODE_VERSION: code-cd55f65bdd91`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、219/219、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5.5 發版前健檢收官修復（7 項 P0 + 核心 P1）（1225-1609 · Antigravity，基準 7cbe646bc）**
+  - **存檔安全與沙盒隔離**：`js/13-shop-save.js` `_flushSaveNow()` 新增 `window.__l1SuppressCloseFlush` 抑制還原後重整蓋回舊角；`mod/mod-sandbox-rules.js` 補攔截 `Storage.prototype.clear`（僅清 `mod_sandbox_v1__*`）；`core/save-engine.js`（`afk-fullsave` 排除沙盒鍵與硬擋、`afk-reissueid` 沙盒硬擋＋警告精簡、`afk-storage` 匯出 `AFK_STORAGE.openModal`＋白話化文案）與 `mod/mod-snapshots.js`（寫入失敗回傳 `write_failed`、沙盒封鎖刪除與解鎖）；`mod/mod-bootstrap.js`／`mod/mod-shell-integrate.js` 同步停用沙盒刪除鈕；`core/offline-engine.js` 改包 `_lsGet`/`_lsSet` 不再二次覆寫 `Storage.prototype`；`scripts/afk-plugin-block.html` 補掛 3 支 `ui/l1-field-*.js`。
+  - **SW 底圖保命與效能節流**：`rpg/rpg-scene.js` `getKeepUrls()` 納入全 23 張城鎮＋全 16 張野外大底圖（共 129 URL 去重）；`sw.js` `reconcileCode()` 補齊 `rpg/ui/` 與字型版本淘汰；統一 `styles/tokens.css`（`cubic11v1500`）與 `styles/windows.css`（`l1hd3`）；`ui/l1-dock.js` 止血城鎮 260ms 重複重排（`document.hidden` 守衛、進/換城才重算、狀態實變才排 `scheduleTownCoverLayout`、CSS 變數快取、`ambientObserver.disconnect()`、resize rAF 節流、戰情儀表板按分頁計算與 `data-open-sub="analytics"`）；`ui/l1-field-stage.js` 省電略過與 UID/寬度未變略過 `getBoundingClientRect()` 並取消 `pendingAlign`；`index.html` 登入頁 rAF 休眠與省電停預載；`js/11-world-map.js` 城鎮 NPC 8fps 守 `document.hidden`／RPG／省電。
+  - **手機讓位、浮窗層級與 UX**：`ui/mobile-compact.js` 內建完整 `MODAL_HOSTS`/`MODAL_BOXES`（移除失效 `AFK_BANNER` 假選擇器）並讓手機 `#map-lock-hint` 壓回兩排；`ui/l1-window-manager.js` 將 `#town-interaction-container` 統一掛 `document.body`（`z-index: 40`）＋統一由上而下 `Escape` 關閉鏈＋切離桌機清孤兒 `suspendedBy`＋正規化無效 `subTab`；`js/25-clan-system.js` 固定宣戰面板層級並新增 `clanSuspendJournalForNpc()`（非王族開 `Alt+J` 點血盟 NPC 同步暫收）；`js/11-world-map.js` `startSiege()` 開戰前先 `clanSiegeEndSession(false)`、`returnToCharacterSelect()` 補關宣戰／NPC／倉庫／未開放清單；`styles/client-shell.css` 手機 `#map-lock-pop` 升至 `z-index: 9650` 且扣 `--orig-bar-h`/`--m-nav-h` 並接 `AFK_UI.openLayer`；`styles/classic-theme.css` 平板 `#map-lock-hint` 併排；`styles/login-shrine.css` `#main-menu:not(.hidden)`；`core/game-settings.js` 第 7 項修正為 `modalguard`/`sellconfirm`、第 14 項接線 `AFK_STORAGE.openModal`、白話文案與中文化提示。
+  - **驗證**：新增 `tests/unit/v400-m55-audit-fixes.test.mjs`，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、219/219、`FORBIDDEN_HITS=0`、`code-cd55f65bdd91`）。實機 Playwright（`2200×1940`、`390×844`、`820×1180`）：`pageErrors=[]`、`httpFails=[]`、`keepUrls`（23 城鎮＋16 野外＋4 殿堂＋1 字型）、`townIdle2s.styleMutations=0`、`npcTopAndEsc`（`BODY`、`zIndex=40`、`topMostHit=true`）、`warehouseEsc`、`settingsAndDash`、`returnToCharSelect` 全關、`sandboxClear`、`mobile390`（`btnWidth=113`、`alignedWithSelect=true`、`popZ=9650`、`popBottom=594 < navTop=802`、`hasRealModalHosts=true`）、`tablet820`（`alignedWithSelect=true`、`mutualExclusive=true`）。**未覆蓋**：實體手機、整夜掛機。
 
 - **工具與規範維護：`load-testsave` 原生 `LZ1:` 壓縮＋雙軌 E2E 手冊與規則（1225 · Antigravity）**
   - `scripts/load-testsave.mjs` 的 `slotSaveToKeys`／`injectKeys` 原生採用遊戲 `LZ1:`（`LZString.compressToUTF16`）壓縮，新增 `strict` 失敗拋錯與預設警告（不再靜默吞掉 `QuotaExceededError`）；實機 Playwright 7 槽真實存檔（`fable5_save_1..7`）全數寫入成功且 `localStorage` 總量僅 **547,061 字元**（原未壓縮會爆 5 MB 掉第 7 槽黑妖），`_lzGet`／`_saveUnwrap` 7/7 零錯誤。

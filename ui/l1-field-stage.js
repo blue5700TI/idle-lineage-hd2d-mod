@@ -20,7 +20,14 @@
         return !!(w?.isBow || w?.ranged || w?.qigu || actor?.cls === 'mage' || (w && isWandWeapon(w)));
     }
 
+    let pendingAlign = 0;
+    let lastAlignSig = '';
     function clear() {
+        if (pendingAlign) {
+            try { cancelAnimationFrame(pendingAlign); } catch (e) {}
+            pendingAlign = 0;
+        }
+        lastAlignSig = '';
         for (const [el, a] of motions) { a.cancel(); root.L1_FIELD_WALK?.stop(el); }
         motions.clear();
         points.clear();
@@ -28,11 +35,11 @@
     }
 
     // 格子重建時先保留血條空間，解碼完成後在下一次繪製前定位。
-    let pendingAlign = 0;
     function onImageLoad(event) {
         if (pendingAlign || !event.target.matches?.('.mob-img-inner img[alt]:not([alt=""])')) return;
         const uid = event.target.closest('.mob-target')?.dataset.uid;
         if (!uid || points.get(uid)?.metrics) return;
+        lastAlignSig = '';
         pendingAlign = requestAnimationFrame(() => { pendingAlign = 0; align(); });
     }
 
@@ -62,13 +69,29 @@
     // 腳底、狀態列與傷害共用同一次量測。只移動顯示層，不改怪物的判定或存檔。
     const points = new Map();
     function align() {
-        if (!quality || !scene) return;
+        if (!quality || !scene || quality === 'eco') return;
+        const slotEls = scene.querySelectorAll('.mob-target[data-uid]');
+        const sw = scene.clientWidth || 0;
+        let allReady = slotEls.length > 0 && sw > 0;
+        const sigParts = [sw];
+        for (let i = 0; i < slotEls.length; i++) {
+            const s = slotEls[i];
+            const uid = s.dataset.uid;
+            sigParts.push(uid);
+            const pt = points.get(uid);
+            if (!pt || !pt.metrics || pt.metrics.provisional || !s.style.getPropertyValue('--meter-ready')) {
+                allReady = false;
+            }
+        }
+        const sig = sigParts.join('|');
+        if (allReady && sig === lastAlignSig) return;
+        lastAlignSig = sig;
         const previous = new Map(points);
         points.clear();
-        const zoom = scene.getBoundingClientRect().width / 800;
+        const zoom = (sw || scene.getBoundingClientRect().width) / 800;
         if (!zoom) return;
         const updates = [];
-        for (const slot of scene.querySelectorAll('.mob-target[data-uid]')) {
+        for (const slot of slotEls) {
             const box = slot.querySelector('.mob-img-inner');
             const body = box?.querySelector('img[alt]:not([alt=""])');
             if (!box || !body) continue;

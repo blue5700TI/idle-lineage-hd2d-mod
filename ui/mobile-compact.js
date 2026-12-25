@@ -134,10 +134,11 @@
     //   兩型的 100dvh 都不知道橫幅與導覽 → A 型改 top/height，B 型改容器 padding + 內卡 max-height。
     //   ⚠ B 型光改容器 padding 不夠：內卡比 padding 後的剩餘空間高時，flex 置中會「上下均分溢出」，
     //     頂端照樣鑽進橫幅底下(自動賣出規則的標題/Close 被蓋就是這樣來的)——必須同時壓內卡 max-height。
-    // 彈窗清單由 afk-banner 單一維護(桌機幾何那組規則也吃同一份)；本支只在手機幾何下重用。
-    //   (afk-banner 不可被停用，正常一定拿得到；取不到時退成不匹配任何元素的選擇器，避免產出無效 CSS)
-    var MODAL_HOSTS = (window.AFK_BANNER && AFK_BANNER.MODAL_HOSTS) || '#afk-no-such-element';
-    var MODAL_BOXES = (window.AFK_BANNER && AFK_BANNER.MODAL_BOXES) || '#afk-no-such-element';
+    // 彈窗清單直接內建維護（M3.3 已移除 afk-banner.js），若外部有掛載 AFK_BANNER 則優先沿用。
+    var DEFAULT_MODAL_HOSTS = '#autosell-rule-modal, #autosell-preview-modal, #poly-modal, #osiris-box-modal, #summon-select-overlay, #pet-evo-overlay, #pet-gear-overlay, #card-book, #equip-book, #misc-book, #relic-book, #collection-panel, #offline-reward-modal';
+    var DEFAULT_MODAL_BOXES = '#autosell-rule-modal .as-box, #autosell-preview-modal > div, #poly-modal > div, #osiris-box-modal > div, #summon-select-overlay > div, #pet-evo-overlay > div, #pet-gear-overlay > div, #card-book > div, #equip-book > div, #misc-book > div, #relic-book > div, #collection-panel > div, #offline-reward-modal > div';
+    var MODAL_HOSTS = (window.AFK_BANNER && AFK_BANNER.MODAL_HOSTS) || DEFAULT_MODAL_HOSTS;
+    var MODAL_BOXES = (window.AFK_BANNER && AFK_BANNER.MODAL_BOXES) || DEFAULT_MODAL_BOXES;
     // 上游 css/style.css「手機版面」那條 media query 的原文條件。凡是要覆寫上游手機規則的，都必須包進同一條——
     //   本檔 detectMobile() 只要 pointer:coarse 就算手機，範圍比它大(觸控平板在我們眼中是手機、在上游眼中是桌機)，
     //   裸寫 body.m-mobile 會讓平板拿到「我們的手機規則 + 上游的桌機幾何」的混搭版。
@@ -168,6 +169,7 @@
             + '@media ' + MOBILE_GEOM_MQ + '{\n'
             + '  body.m-mobile #warehouse-window-frame, body.m-mobile #item-modal:not(.hidden), body.m-mobile #town-interaction-container:not(.hidden){ top: calc(8px + var(--orig-bar-h, 0px)) !important; height: calc(100dvh - 16px - var(--orig-bar-h, 0px) - var(--m-nav-h, 0px)) !important; }\n'
             + '}\n'
+            + 'body.m-mobile #town-interaction-container:not(.hidden){ max-height: calc(100dvh - var(--orig-bar-h, 0px) - var(--m-nav-h, 0px) - 24px) !important; }\n'
             //   ③ B 型·置中彈窗容器(含內聯 position:fixed 與 .fixed.inset-0 兩種都有的)：padding 夾安全區 + 內卡壓 max-height。
             + 'body.m-mobile :is(' + MODAL_HOSTS + '){ padding-top: calc(var(--orig-bar-h, 0px) + 8px) !important; padding-bottom: calc(var(--m-nav-h, 0px) + 8px) !important; }\n'
             + 'body.m-mobile :is(' + MODAL_BOXES + '){ max-height: calc(100dvh - var(--orig-bar-h, 0px) - var(--m-nav-h, 0px) - 16px) !important; }\n'
@@ -1191,7 +1193,10 @@
          基準用「1/3 - gap」而不是 flex:1 1 0:basis 0 的話換行判斷用的是 min-content(≈0),
          下拉會被塞進第一排的空隙裡,反而跟按鈕混在一起。3 顆按鈕剛好吃滿一排 → 下拉必定換行。
          實測最長地圖名「拉斯塔巴德地下洞穴1樓」137px,併排後可用 180px,不會被截斷。 */
-      HDR + ' > div > button{flex:1 1 calc(33.333% - 4px) !important;min-width:0 !important;padding:4px 6px !important;}',
+      HDR + ' > div > button:not(#map-lock-hint){flex:1 1 calc(33.333% - 4px) !important;min-width:0 !important;padding:4px 6px !important;}',
+      HDR + ' #map-category{flex:0 1 calc(34% - 4px) !important;min-width:86px !important;}',
+      HDR + ' #map-select{flex:1 1 0 !important;min-width:110px !important;}',
+      'body.m-mobile ' + HDR + ' #map-lock-hint,' + HDR + ' #map-lock-hint{flex:0 0 auto !important;width:auto !important;min-width:0 !important;padding:4px 8px !important;white-space:nowrap !important;}',
       /* 復活鈕要緊急點且標籤長 → 不參與擠壓,獨佔整排 */
       HDR + ' #btn-revive,' + HDR + ' #btn-revive-inplace{flex:1 0 100% !important;}',
       '}'

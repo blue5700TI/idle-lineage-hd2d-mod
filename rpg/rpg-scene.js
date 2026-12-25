@@ -203,8 +203,28 @@
             'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8',
             'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
-        for (var hi = 0; hi < hdAssets.length; hi++) urls.push(hdAssets[hi]);
-        return urls;
+        var seen = new Set();
+        var merged = [];
+        var addUrl = function (u) {
+            if (!u || seen.has(u)) return;
+            seen.add(u);
+            merged.push(u);
+        };
+        for (var ui = 0; ui < urls.length; ui++) addUrl(urls[ui]);
+        for (var hi = 0; hi < hdAssets.length; hi++) addUrl(hdAssets[hi]);
+        // 一併納入全 23 張城鎮與全 16 張野外大底圖，防止 SW reconcileCode() 開頁 1.5s 後誤刪
+        try {
+            var townSrc = (typeof window !== 'undefined' && window.L1_TOWN_SCENES && window.L1_TOWN_SCENES.TOWN_HD_BACKDROPS) || null;
+            if (townSrc) {
+                Object.keys(townSrc).forEach(function (k) { addUrl(townSrc[k]); });
+            }
+            var fieldScenes = (typeof window !== 'undefined' && window.L1_FIELD_SCENES) || null;
+            var fieldSrc = fieldScenes && (fieldScenes.FIELD_THEME_ASSETS || fieldScenes.FIELD_HD_BACKDROPS || null);
+            if (fieldSrc) {
+                Object.keys(fieldSrc).forEach(function (k) { addUrl(fieldSrc[k]); });
+            }
+        } catch (eSc) {}
+        return merged;
     }
 
     var activeSession = null;

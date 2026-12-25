@@ -729,6 +729,13 @@
   var lastHotbarSig = '';
   var lastIdleDashAt = 0;
   var lastIdleDashSig = '';
+  var lastBagEvalAt = 0;
+  var lastBagEvalKey = '';
+  var lastBagEvalVal = null;
+  var bossHallLedgerCache = null;
+  var lastTownCoverKey = '';
+  var lastBuffVisKey = '';
+  var resizeRaf = 0;
   var dockMode = 'idle'; // 'idle' | 'rpg'
   var rpgAdapter = null;
   var attachedRpgLogEl = null;
@@ -1293,13 +1300,18 @@
   function syncBuffBarVisibility() {
     if (!buffWinEl) return;
     var bar = document.getElementById('status-icon-bar');
-    var hasIcons = !!(bar && bar.children && bar.children.length > 0);
+    var cnt = (bar && bar.children) ? bar.children.length : 0;
+    var hasIcons = cnt > 0;
     var prefs = getHudPrefs();
     var isHidden = !!(prefs.buffs && prefs.buffs.hidden);
     buffWinEl.classList.toggle('is-empty', !hasIcons);
     buffWinEl.classList.toggle('is-user-hidden', isHidden);
     if (hasIcons && !isHidden) syncBuffCountdownBadges();
-    scheduleTownCoverLayout();
+    var visKey = (hasIcons ? '1' : '0') + '|' + (isHidden ? '1' : '0') + '|' + cnt + '|' + (prefs.buffs && prefs.buffs.vertical ? 'v' : 'h') + '|' + (prefs.buffs && prefs.buffs.size || '');
+    if (visKey !== lastBuffVisKey) {
+      lastBuffVisKey = visKey;
+      scheduleTownCoverLayout();
+    }
   }
 
   function restoreStatusBarToBattle() {
@@ -1442,6 +1454,7 @@
   }
 
   function clearTownCoverLayout() {
+    lastTownCoverKey = '';
     var tv = document.getElementById('town-view');
     if (!tv) return;
     tv.removeAttribute('data-l1-cover');
@@ -1489,6 +1502,9 @@
       layout.y = 0;
       layout.bandY = false;
     }
+    var coverKey = [layout.mapW, layout.mapH, layout.x, layout.y, layout.bandX ? 1 : 0, layout.bandY ? 1 : 0].join('|');
+    if (coverKey === lastTownCoverKey) return;
+    lastTownCoverKey = coverKey;
     tv.style.setProperty('--town-map-w', layout.mapW + 'px');
     tv.style.setProperty('--town-map-h', layout.mapH + 'px');
     tv.style.setProperty('--town-map-x', layout.x + 'px');
@@ -1559,12 +1575,12 @@
           imgLayer.style.backgroundImage = tUrl ? ('url("' + tUrl.replace(/"/g, '\\"') + '")') : '';
         }
       }
-      ambientEl.setAttribute('data-ambient-mode', 'town');
-      ambientEl.setAttribute('data-ambient-hd', '1');
-      panel.classList.add('has-l1-ambient-town');
-      panel.classList.remove('has-l1-ambient-field');
-      syncTownCoverLayout();
+      if (ambientEl.getAttribute('data-ambient-mode') !== 'town') ambientEl.setAttribute('data-ambient-mode', 'town');
+      if (ambientEl.getAttribute('data-ambient-hd') !== '1') ambientEl.setAttribute('data-ambient-hd', '1');
+      if (!panel.classList.contains('has-l1-ambient-town')) panel.classList.add('has-l1-ambient-town');
+      if (panel.classList.contains('has-l1-ambient-field')) panel.classList.remove('has-l1-ambient-field');
       if (enteredTown || changedTown) {
+        syncTownCoverLayout();
         if (townCoverTimer) { clearTimeout(townCoverTimer); townCoverTimer = null; }
         townCoverTimer = setTimeout(function () {
           townCoverTimer = null;
@@ -1624,9 +1640,17 @@
       panel.classList.remove('has-l1-ambient-field');
       panel.classList.remove('has-l1-ambient-town');
     }
+    if (ambientObserver) {
+      try { ambientObserver.disconnect(); } catch (eAo) {}
+      ambientObserver = null;
+    }
     if (townCoverObserver) {
       try { townCoverObserver.disconnect(); } catch (eTo) {}
       townCoverObserver = null;
+    }
+    if (townCoverRaf) {
+      try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(townCoverRaf); } catch (eRf) {}
+      townCoverRaf = 0;
     }
     if (townCoverTimer) {
       clearTimeout(townCoverTimer);
@@ -2162,9 +2186,12 @@
     var order = (api && Array.isArray(api.BOSS_ORDER)) ? api.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt'];
     var catalog = (api && api.BOSS_CATALOG) ? api.BOSS_CATALOG : null;
     var fallbackNames = { blackelder: '黑長者', baphomet: '巴風特', dk: '死騎王', elder: '長老', kurt: '克特' };
-    var ledger = null;
+    var ledger = bossHallLedgerCache;
     try {
-      if (api && typeof api.createBossHallLedger === 'function') ledger = api.createBossHallLedger();
+      if (!ledger && api && typeof api.createBossHallLedger === 'function') {
+        ledger = api.createBossHallLedger();
+        bossHallLedgerCache = ledger;
+      }
     } catch (eL) {}
     var nowMs = Date.now();
     var out = [];
@@ -2203,18 +2230,27 @@
     var a15 = null;
     var aSes = null;
     try {
-      if (typeof window !== 'undefined' && window.MOD_ANALYTICS && typeof window.MOD_ANALYTICS.summarize === 'function') {
-        a15 = window.MOD_ANALYTICS.summarize({ windowKey: '15m', sourceMode: 'idle' });
+      if ((curIdleTab === 'eff' || curIdleTab === 'loot') && typeof window !== 'undefined' && window.MOD_ANALYTICS && typeof window.MOD_ANALYTICS.summarize === 'function') {
+        if (curIdleTab === 'eff') a15 = window.MOD_ANALYTICS.summarize({ windowKey: '15m', sourceMode: 'idle' });
         aSes = window.MOD_ANALYTICS.summarize({ windowKey: 'session', sourceMode: 'idle' });
       }
     } catch (eAn) {}
 
-    var bagEval = null;
-    try {
-      if (typeof window !== 'undefined' && window.MOD_BAG_CORE && typeof window.MOD_BAG_CORE.evaluateDisposition === 'function') {
-        bagEval = window.MOD_BAG_CORE.evaluateDisposition(p.inv || [], p.eq || {}, {}, {});
-      }
-    } catch (eBg) {}
+    var bagEval = lastBagEvalVal;
+    if (curIdleTab === 'eff') {
+      try {
+        var invArr = p.inv || [];
+        var bagKey = (p.cls || '') + '|' + invArr.length + '|' + (p.gold || 0);
+        if (force || bagKey !== lastBagEvalKey || (now - lastBagEvalAt) >= 2000 || !lastBagEvalVal) {
+          if (typeof window !== 'undefined' && window.MOD_BAG_CORE && typeof window.MOD_BAG_CORE.evaluateDisposition === 'function') {
+            bagEval = window.MOD_BAG_CORE.evaluateDisposition(invArr, p.eq || {}, {}, {});
+            lastBagEvalVal = bagEval;
+            lastBagEvalKey = bagKey;
+            lastBagEvalAt = now;
+          }
+        }
+      } catch (eBg) {}
+    }
 
     var setPotSel = document.getElementById('set-pot');
     var setPotThr = document.getElementById('set-hp-pot');
@@ -2252,8 +2288,8 @@
       autoPotPct: autoPct,
       isRanged: isRanged,
       arrowCount: arrowCnt,
-      fallbackDrops: extractRecentSysDrops(),
-      bossList: buildLiveBossCooldowns(),
+      fallbackDrops: curIdleTab === 'loot' ? extractRecentSysDrops() : [],
+      bossList: curIdleTab === 'boss' ? buildLiveBossCooldowns() : [],
       nowMs: now,
     });
 
@@ -2265,12 +2301,12 @@
       var ef = snap.eff;
       dash.innerHTML =
         '<div class="l1-dash-grid">' +
-          '<div class="l1-dash-card" data-open-win="journal" data-open-sub="eff" data-tip="開啟效率統計與時段明細">' +
+          '<div class="l1-dash-card" data-open-win="journal" data-open-sub="analytics" data-tip="開啟效率統計與時段明細">' +
             '<div class="l1-dash-lbl">經驗效率</div>' +
             '<div class="l1-dash-val is-gold">' + escHtml(ef.expPerHourText) + '</div>' +
             '<div class="l1-dash-sub">預估升級：' + escHtml(ef.etaText) + '</div>' +
           '</div>' +
-          '<div class="l1-dash-card" data-open-win="journal" data-open-sub="eff" data-tip="開啟打寶收益明細">' +
+          '<div class="l1-dash-card" data-open-win="journal" data-open-sub="analytics" data-tip="開啟打寶收益明細">' +
             '<div class="l1-dash-lbl">金幣淨收</div>' +
             '<div class="l1-dash-val">' + escHtml(ef.goldPerHourText) + '</div>' +
             '<div class="l1-dash-sub">擊殺速率：' + escHtml(ef.killsPerMinText) + '</div>' +
@@ -2298,7 +2334,7 @@
         : '<div class="l1-dash-loot-none">尚未錄得掉落道具・持續狩獵後即時彙整</div>';
       dash.innerHTML =
         '<div class="l1-dash-loot-wrap">' +
-          '<div class="l1-dash-loot-bar" data-open-win="journal" data-open-sub="eff" title="點擊開啟完整戰報紀錄">' +
+          '<div class="l1-dash-loot-bar" data-open-win="journal" data-open-sub="analytics" title="點擊開啟完整戰報紀錄">' +
             '<span>擊殺 <strong>' + escHtml(lt.killsText) + '</strong></span>' +
             '<span>金幣 <strong>' + escHtml(lt.goldText) + '</strong></span>' +
             '<span>經驗 <strong>' + escHtml(lt.expText) + '</strong></span>' +
@@ -2503,6 +2539,7 @@
   }
 
   function syncHudValues() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (!dockEl || !window.L1_WIN_MGR || !window.L1_WIN_MGR.isDesktopActive()) return;
     if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.getSnapshot === 'function') {
       applyRpgSnapToDock(rpgAdapter.getSnapshot());
@@ -2937,7 +2974,14 @@
         syncAudioButtons();
       });
     }
-    window.addEventListener('resize', syncModeAttach);
+    window.addEventListener('resize', function () {
+      if (resizeRaf) return;
+      var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+      resizeRaf = raf(function () {
+        resizeRaf = 0;
+        syncModeAttach();
+      });
+    });
     if (!syncTimer) {
       syncTimer = window.setInterval(syncHudValues, 260);
     }

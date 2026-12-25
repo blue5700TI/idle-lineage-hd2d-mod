@@ -1025,11 +1025,15 @@
     }
     wrap('killMob', 'kill'); wrap('spawnMob', 'spawn'); wrap('_clanReadState', 'clan'); wrap('saveGame', 'save');
     try {
-      var proto = Object.getPrototypeOf(localStorage) || Storage.prototype;
-      var g = proto.getItem, s = proto.setItem;
-      proto.getItem = function (k) { var v = g.call(this, k); seg.lsGet++; seg.lsGetKB += (v ? v.length : 0) / 1024; return v; };
-      proto.setItem = function (k, v) { seg.lsSet++; return s.call(this, k, v); };
-      undo.push(function () { proto.getItem = g; proto.setItem = s; });
+      var origLsGet = window._lsGet, origLsSet = window._lsSet;
+      if (typeof origLsGet === 'function') {
+        window._lsGet = function (k) { var v = origLsGet.apply(this, arguments); seg.lsGet++; seg.lsGetKB += (v ? v.length : 0) / 1024; return v; };
+        undo.push(function () { window._lsGet = origLsGet; });
+      }
+      if (typeof origLsSet === 'function') {
+        window._lsSet = function (k, v) { seg.lsSet++; return origLsSet.apply(this, arguments); };
+        undo.push(function () { window._lsSet = origLsSet; });
+      }
     } catch (e) {}
     seg.done = function () { undo.forEach(function (f) { try { f(); } catch (e) {} }); undo = []; };
     return seg;

@@ -99,7 +99,7 @@
             title: '賣裝防手滑與上鎖保護',
             desc: '強化裝備與上鎖道具禁止誤賣、誤熔與誤丟，並維持流浪收購向下相容',
             kind: 'toggles',
-            toggles: ['sellguard', 'locksafe', 'buyercompat']
+            toggles: ['modalguard', 'sellconfirm', 'locksafe', 'buyercompat']
         },
         {
             id: 'anc_relic',
@@ -139,7 +139,7 @@
             id: 'synccompress',
             num: 12,
             title: '存檔即時同步壓縮',
-            desc: '每次寫入即時 LZ 壓縮存檔，大幅降低大存檔與多角色空間占用（預設關閉）',
+            desc: '存檔時同步壓縮，減少大存檔與多角色空間占用（預設關閉）',
             kind: 'toggles',
             toggles: ['synccompress'],
             defaultOff: true
@@ -529,7 +529,10 @@
                 else if (act === 'reloadNow' && typeof location !== 'undefined') location.reload();
                 else if (act === 'vault' && typeof ctx.triggerToolAction === 'function') ctx.triggerToolAction('openVault');
                 else if (act === 'console' && typeof ctx.triggerToolAction === 'function') ctx.triggerToolAction('openConsole');
-                else if (act === 'stgSize' && typeof ctx.clickFirstAvailable === 'function') ctx.clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
+                else if (act === 'stgSize') {
+                    if (root.AFK_STORAGE && typeof root.AFK_STORAGE.openModal === 'function') root.AFK_STORAGE.openModal();
+                    else if (typeof ctx.clickFirstAvailable === 'function') ctx.clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
+                }
                 else if (act === 'wbFull' && root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open();
                 else if (act === 'resetPos' && typeof ctx.resetLayout === 'function') ctx.resetLayout();
             });
@@ -546,8 +549,13 @@
         slotEl.querySelectorAll('[data-v4-mod-toggle]').forEach(function (chk) {
             chk.addEventListener('change', function () {
                 var id = chk.getAttribute('data-v4-mod-toggle');
+                var label = id;
+                if (tg && typeof tg.list === 'function') {
+                    var found = tg.list().find(function (t) { return t && t.id === id; });
+                    if (found && found.name) label = found.name;
+                }
                 if (tg && typeof tg.set === 'function') tg.set(id, !!chk.checked);
-                setHint('已更新「' + id + '」，重新整理頁面後生效', true);
+                setHint('已更新「' + label + '」，重新整理頁面後生效', true);
             });
         });
     }

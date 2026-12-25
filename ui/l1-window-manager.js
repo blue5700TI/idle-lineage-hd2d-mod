@@ -754,7 +754,7 @@
       window.MOD_WORKBENCH.mountSection(sectionKey, slot, finalOpts);
       wbMountedByWin[winId] = sectionKey;
     } catch (e) {
-      slot.innerHTML = '<div class="l1-win-empty">工作台分頁載入失敗，請點選「完整大窗展開」。</div>';
+      slot.innerHTML = '<div class="l1-win-empty">工作台分頁載入失敗，請關閉視窗重試或重新整理頁面。</div>';
     }
   }
 
@@ -1322,7 +1322,10 @@
         if (act === 'allToggles' && window.AFK_TOGGLES && typeof window.AFK_TOGGLES.openPanel === 'function') window.AFK_TOGGLES.openPanel();
         else if (act === 'vault') triggerToolAction('openVault');
         else if (act === 'console') triggerToolAction('openConsole');
-        else if (act === 'stgSize') clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
+        else if (act === 'stgSize') {
+          if (window.AFK_STORAGE && typeof window.AFK_STORAGE.openModal === 'function') window.AFK_STORAGE.openModal();
+          else clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
+        }
         else if (act === 'wbFull' && window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.open === 'function') window.MOD_WORKBENCH.open();
         else if (act === 'resetPos') resetLayout();
       });
@@ -1410,7 +1413,7 @@
     var html = [
       '<div class="l1-sys-menu">',
       '  <button type="button" class="l1-sys-menu-btn is-primary" data-sysact="saveNow"><strong>立即存檔</strong><span>寫入目前角色正式進度至本機</span></button>',
-      '  <button type="button" class="l1-sys-menu-btn" data-sysact="openVault"><strong>存檔保險箱</strong><span>管理 IndexedDB 版本快照備份與還原</span></button>',
+      '  <button type="button" class="l1-sys-menu-btn" data-sysact="openVault"><strong>存檔保險箱</strong><span>管理本機版本快照備份與還原</span></button>',
       '  <button type="button" class="l1-sys-menu-btn" data-sysact="openFullSave"><strong>整包備份／還原</strong><span>匯出或匯入全部角色與倉庫資料檔</span></button>',
       '  <button type="button" class="l1-sys-menu-btn" data-sysact="openConsole"><strong>魔改總控台</strong><span>檢視診斷報表與擴充模組開關</span></button>',
       '  <button type="button" class="l1-sys-menu-btn" data-sysact="resetLayout"><strong>重設視窗位置</strong><span>將全部浮動視窗歸位至預設並排位置</span></button>',
@@ -1605,11 +1608,12 @@
     if (def.subTabs && def.subTabs.length) {
       var btns = winEl.querySelectorAll('.l1-win-subtab');
       var activeSpec = def.subTabs[0];
-      for (var bi = 0; bi < btns.length; bi++) {
-        btns[bi].classList.toggle('is-on', btns[bi].getAttribute('data-sub') === st.subTab);
-      }
       for (var si = 0; si < def.subTabs.length; si++) {
         if (def.subTabs[si].id === st.subTab) activeSpec = def.subTabs[si];
+      }
+      if (st.subTab !== activeSpec.id) st.subTab = activeSpec.id;
+      for (var bi = 0; bi < btns.length; bi++) {
+        btns[bi].classList.toggle('is-on', btns[bi].getAttribute('data-sub') === activeSpec.id);
       }
 
       // 先處理背包搜尋框可見性
@@ -2054,6 +2058,12 @@
         }
       }
     }
+    // 統一將 NPC 互動視窗掛載於 document.body，避免被 #col-center (z-index:1) 堆疊上下文鎖死在浮動視窗底下
+    var tic = document.getElementById('town-interaction-container');
+    if (tic && tic.parentNode !== document.body) {
+      saveOrigAnchor(tic);
+      document.body.appendChild(tic);
+    }
   }
 
   function wrapSwitchTab() {
@@ -2087,6 +2097,13 @@
       refreshAssistantBadgeAndBody(false);
     } else {
       activeDesktop = false;
+      try { if (typeof window.clanSiegeEndSession === 'function') window.clanSiegeEndSession(false); } catch (eCs) {}
+      if (store) {
+        for (var wi = 0; wi < WINDOW_DEFS.length; wi++) {
+          var wst = store.getState(WINDOW_DEFS[wi].id);
+          if (wst && wst.suspendedBy) wst.suspendedBy = null;
+        }
+      }
       unmountAllWorkbenches();
       document.documentElement.classList.remove('l1-v4-client');
       restoreAllNodes();
@@ -2301,8 +2318,34 @@
       }
       var rpgOverlay = document.getElementById('mod-rpg-overlay');
       if (rpgOverlay && rpgOverlay.style.display !== 'none' && !rpgOverlay.classList.contains('is-embedded')) return;
+      var vaultModal = document.getElementById('mod-vault-modal');
+      if (vaultModal) {
+        vaultModal.remove();
+        ev.preventDefault();
+        return;
+      }
+      var consoleModal = document.getElementById('mod-console-modal');
+      if (consoleModal) {
+        consoleModal.remove();
+        ev.preventDefault();
+        return;
+      }
       var itemModal = document.getElementById('item-modal');
-      if (itemModal && !itemModal.classList.contains('hidden')) return;
+      if (itemModal && !itemModal.classList.contains('hidden')) {
+        if (typeof window.closeItemModal === 'function') {
+          window.closeItemModal();
+          ev.preventDefault();
+        }
+        return;
+      }
+      var whWin = document.getElementById('warehouse-window');
+      if (whWin && !whWin.classList.contains('hidden')) {
+        if (typeof window.closeWarehouseWindow === 'function') {
+          window.closeWarehouseWindow();
+          ev.preventDefault();
+          return;
+        }
+      }
       var npcBox = document.getElementById('town-interaction-container');
       if (npcBox && !npcBox.classList.contains('hidden')) {
         if (typeof window.closeNpcInteraction === 'function') {
@@ -2414,7 +2457,15 @@
     store = createWindowStateStore(WINDOW_DEFS, window.localStorage);
     window.L1_RENDER_TACTIC_BODY = renderTacticBody;
     syncViewportMode();
-    window.addEventListener('resize', syncViewportMode);
+    var wmResizeRaf = 0;
+    window.addEventListener('resize', function () {
+      if (wmResizeRaf) return;
+      var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+      wmResizeRaf = raf(function () {
+        wmResizeRaf = 0;
+        syncViewportMode();
+      });
+    });
     window.addEventListener('keydown', onKeyDown);
     if (!assistTimer) {
       assistTimer = window.setInterval(function () {

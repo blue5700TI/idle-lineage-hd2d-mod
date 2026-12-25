@@ -564,8 +564,8 @@
     user-select: none;
   }
 
-  /* NPC 互動視窗佔用舞台中央，兩側浮窗不能攔截標題與關閉鈕。 */
-  html.l1-v4-client:not(.l1-mode-rpg):has(#town-view:not(.hidden) #town-interaction-container:not(.hidden))
+  /* NPC 互動視窗佔用舞台中央，兩側浮窗不能攔截標題與關閉鈕（容器已統一掛於 body）。 */
+  html.l1-v4-client:not(.l1-mode-rpg):has(#town-interaction-container:not(.hidden))
     :is(#l1-buff-bar-win, #l1-win-community) {
     visibility: hidden;
   }
@@ -2355,6 +2355,10 @@ html.l1-v4-client #map-view-panel > .panel-header #map-lock-hint:focus-visible {
     line-height: 1.5;
 }
 #map-lock-pop.hidden { display: none; }
+body.m-mobile #map-lock-pop {
+    z-index: 9650;
+    max-height: min(calc(100dvh - var(--orig-bar-h, 0px) - var(--m-nav-h, 0px) - 24px), 420px);
+}
 #map-lock-pop .mlock-head {
     font-weight: 700;
     color: #f8dfa3;

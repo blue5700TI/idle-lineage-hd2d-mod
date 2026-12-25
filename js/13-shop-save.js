@@ -481,6 +481,7 @@ setInterval(function(){
 //    __fb5CloseFlush＝繞過下方 saveGame 的「補跑期間延後存檔」閘（背景節流喚醒間 _tickDebt 常 ≥100ms，
 //    不繞過＝最終進度不落地）。旗標名沿用 v3.7.31，由此處設定與清除。
 function _flushSaveNow(){
+    if(typeof window !== 'undefined' && window.__l1SuppressCloseFlush) return;
     if(typeof player === 'undefined' || !player || !player.cls || typeof saveGame !== 'function') return;
     if(typeof window !== 'undefined') window.__fb5CloseFlush = true;
     try { saveGame(); } catch(e) {}
@@ -985,6 +986,10 @@ function returnToCharacterSelect(){
 
     if(typeof stopGameTimers === 'function') stopGameTimers();
     if(typeof state !== 'undefined' && state) state.running = false;
+    try { if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false); } catch(e) {}
+    try { if (typeof closeNpcInteraction === 'function') closeNpcInteraction(); } catch(e) {}
+    try { if (typeof closeWarehouseWindow === 'function') closeWarehouseWindow(); } catch(e) {}
+    try { if (typeof _mapLockClosePop === 'function') _mapLockClosePop(false); } catch(e) {}
     try { _roleSessionForget(); } catch(e) {}
     try { if(typeof _vfxClearAll === 'function') _vfxClearAll(); } catch(e) {}
 

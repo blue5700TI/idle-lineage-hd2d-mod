@@ -160,8 +160,9 @@ select option:checked { background-color: #543e21; color: #fff5dc; }
     padding: 0 26px 0 9px !important; font-size: 12.5px !important;
     font-family: var(--l1-pixel-font) !important; box-sizing: border-box !important;
   }
-  #map-view-panel > .panel-header #map-category { flex: 1 1 38%; max-width: none !important; min-width: 110px; }
-  #map-view-panel > .panel-header #map-select { flex: 1 1 56%; max-width: none !important; min-width: 148px; }
+  #map-view-panel > .panel-header #map-category { flex: 0 1 32%; max-width: none !important; min-width: 110px; }
+  #map-view-panel > .panel-header #map-select { flex: 1 1 0; max-width: none !important; min-width: 148px; }
+  #map-view-panel > .panel-header #map-lock-hint { order: 4; flex: 0 0 auto !important; }
 }
 @media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
   #map-view-panel > .panel-header > span { font-size: 0 !important; line-height: 0 !important; }

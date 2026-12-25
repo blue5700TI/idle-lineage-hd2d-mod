@@ -29,8 +29,8 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-459a0e445985';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1225-1425'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-cd55f65bdd91';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1225-1609'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
@@ -109,6 +109,8 @@ async function reconcileCode(keep) {
   const hasBundleInKeep = keep.some((u) => /rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle/.test(String(u)));
   const hasBackdropInKeep = keep.some((u) => /\/?rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)/.test(String(u)));
   const hasHdInKeep = keep.some((u) => /\/?rpg\/hd\/.+\.webp/.test(String(u)));
+  const hasRpgUiInKeep = keep.some((u) => /\/?rpg\/ui\/[^/]+\.(?:png|jpg|webp)/.test(String(u)));
+  const hasFontInKeep = keep.some((u) => /\/?rpg\/ui\/fonts\/[^/]+\.(?:woff2?|ttf|otf)/.test(String(u)));
   const hasPhaserInKeep = keep.some((u) => /phaser\.min\.js/.test(String(u)));
   const cache = await openNamedCache(CODE_CACHE);
   for (const req of await cache.keys()) {
@@ -117,10 +119,14 @@ async function reconcileCode(keep) {
     const isBundle = /\/rpg\/rpg-(?:boot|extra|companions|zone-[a-z0-9-]+)-bundle\.(?:png|json)$/.test(u.pathname);
     const isBackdrop = /\/rpg\/arenas\/[a-z0-9_-]+\.(?:jpg|webp|png)$/.test(u.pathname);
     const isRpgHd = /\/rpg\/hd\/.+\.webp$/.test(u.pathname);
-    if (!/\.(?:js|css)$/.test(u.pathname) && !isBundle && !isBackdrop && !isRpgHd) continue;
+    const isRpgUi = /\/rpg\/ui\/[^/]+\.(?:png|jpg|webp)$/.test(u.pathname);
+    const isFont = /\/rpg\/ui\/fonts\/[^/]+\.(?:woff2?|ttf|otf)$/.test(u.pathname);
+    if (!/\.(?:js|css)$/.test(u.pathname) && !isBundle && !isBackdrop && !isRpgHd && !isRpgUi && !isFont) continue;
     if (isBundle && !hasBundleInKeep) continue;
     if (isBackdrop && !hasBackdropInKeep) continue;
     if (isRpgHd && !hasHdInKeep) continue;
+    if (isRpgUi && !hasRpgUiInKeep) continue;
+    if (isFont && !hasFontInKeep) continue;
     if (/\/vendor\/phaser\.min\.js$/.test(u.pathname) && !hasPhaserInKeep) continue;
     if (!keepSet.has(u.pathname + u.search)) await cache.delete(req);
   }

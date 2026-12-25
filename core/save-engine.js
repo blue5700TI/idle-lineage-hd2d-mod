@@ -616,26 +616,20 @@
     var html = '';
     html += '<div class="m-stg-total">' +
       '目前共用 <b>' + fmtKB(data.total) + '</b>' +
-      '<span class="m-stg-cap">（約佔 ~5 MB 上限的 ' + pctCap.toFixed(1) + '%）</span>' +
+      '<span class="m-stg-cap">（約佔儲存空間上限的 ' + pctCap.toFixed(1) + '%）</span>' +
       '<div class="m-stg-capbar"><div class="m-stg-capbar-fill" style="width:' + Math.min(100, pctCap).toFixed(1) + '%"></div></div>' +
       '</div>';
 
     // ⚠️ 未壓縮存檔警示:正常所有存檔都應是「已壓縮(LZ1)」。若有一批停在「未壓縮(SIG1)」,
     //    代表背景壓縮沒生效,同一份資料佔用會膨脹 ~10 倍 → 這才是空間被吃光的元凶。
     if (data.rawChars > 0) {
-      html += '<div class="m-stg-warn">⚠ 其中 <b>' + fmtKB(data.rawChars) + '</b> 的存檔是「<b>未壓縮</b>」狀態' +
-        '（下方標紅 <span class="m-stg-form m-stg-form-raw">未壓縮</span> 的項目）。正常會自動壓縮成原本的約 1/10,' +
-        '壓縮沒生效時空間會被灌爆。可到左上角 <b>🎚️ 外掛</b> 打開 <b>「存檔即時壓縮」</b>,'
-        + '之後每次存檔都會當場壓好(不再留未壓縮),佔用縮到約 1/10。<br>'
-        + '<b>缺點</b>:壓縮改成存檔的當下做,每次存檔會多花一點時間'
-        + '(桌機約 0.02~0.1 秒幾乎無感;手機大存檔可能到 0.4 秒,存檔瞬間偶爾會小卡一下)。'
-        + '空間沒問題的人不用開。</div>';
+      html += '<div class="m-stg-warn">⚠ 其中 <b>' + fmtKB(data.rawChars) + '</b> 為<b>未壓縮</b>存檔，可至「<b>系統設定 → 進階相容開關</b>」開啟「<b>存檔即時同步壓縮</b>」以大幅減少空間占用（存檔當下可能略微卡頓）。</div>';
     }
 
     if (data.rows.length) html += '<button id="m-stg-copy" class="m-stg-copybtn">📋 複製完整清單</button>';
 
     if (!data.rows.length) {
-      html += '<div class="m-stg-empty">localStorage 目前是空的（沒有任何存檔）。</div>';
+      html += '<div class="m-stg-empty">本機目前沒有任何存檔。</div>';
     } else {
       html += '<div class="m-stg-list">';
       data.rows.forEach(function (r) {
@@ -823,6 +817,7 @@
     });
     // 點選單外面就收起來
     document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) closeMenu(); });
+    window.AFK_STORAGE = { openModal: openModal, closeModal: closeModal };
 
     console.log('[AFK-storage] hooks OK — 首頁設定鈕(檢查存檔大小)已啟用。');
   }
@@ -924,11 +919,20 @@
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
   }
 
+  function isSandboxNow() {
+    try { return !!(window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive()); }
+    catch (e) { return false; }
+  }
+
   // 檔案裡只有三個「我們自己寫的」欄位:format(認得是不是我們的檔)、exportedAt(給玩家確認)、
-  // keyCount(檔案有沒有被截斷)。keys 內容一律原封不動,不解析、不認識、不判斷。
+  // keyCount(檔案有沒有被截斷)。keys 內容一律原封不動,不解析、不認識、不判斷（僅排除沙盒鍵避免污染正式備份）。
   function buildPack() {
     var keys = {}, n = 0;
-    lsKeys().forEach(function (k) { var v = localStorage.getItem(k); if (v != null) { keys[k] = v; n++; } });
+    lsKeys().forEach(function (k) {
+      if (k.indexOf('mod_sandbox_v1') === 0) return;
+      var v = localStorage.getItem(k);
+      if (v != null) { keys[k] = v; n++; }
+    });
     return { format: FORMAT, schema: SCHEMA, exportedAt: new Date().toISOString(), keyCount: n, keys: keys };
   }
 
@@ -966,6 +970,7 @@
   }
 
   function doExport() {
+    if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再匯出正式備份。', true); return Promise.resolve(null); }
     var fname = 'idle-lineage-backup-' + stamp() + '.json';
     var text;
     try { text = JSON.stringify(buildPack()); }
@@ -1053,6 +1058,7 @@
   }
 
   function startRestore() {
+    if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再還原備份。', true); return; }
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json,application/json';
@@ -1083,9 +1089,13 @@
   }
 
   function runApply(pack) {
+    if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再還原備份。', true); return; }
     note('還原中…請不要關掉頁面。');
+    try { if (typeof stopGameTimers === 'function') stopGameTimers(); } catch (e) {}
+    if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;
     var r = applyPack(pack);
     if (!r.ok) {
+      if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
       note('❌ 還原沒有完成（' + r.err + '）。這台裝置的資料現在是不完整的，請重新匯入一次備份檔，或改用空間比較夠的裝置。', true);
       return;
     }
@@ -1183,6 +1193,13 @@
     if (_layer) return;
     var m = document.getElementById('m-fsv-modal'); if (!m) return;
     document.getElementById('m-fsv-body').innerHTML = renderBody();
+    if (isSandboxNow()) {
+      note('⚠ 魔改沙盒進行中，請先退出沙盒再進行備份或還原。', true);
+      ['m-fsv-exp', 'm-fsv-imp', 'm-fsv-gen', 'm-fsv-use'].forEach(function (bid) {
+        var el = document.getElementById(bid);
+        if (el) el.disabled = true;
+      });
+    }
     var e1 = document.getElementById('m-fsv-exp');
     if (e1) e1.addEventListener('click', function () {
       doExport().then(function (b) { if (b) note('✅ 已匯出：' + b.fname); });
@@ -1342,10 +1359,7 @@
       menu.insertBefore(el, menu.firstChild);
     }
     el.innerHTML = '<div style="font-weight:700;font-size:14px;color:#fca5a5;margin-bottom:4px;">⚠️ 存檔空間快滿了（已用約 ' + Math.round(pct) + '%）</div>'
-      + '瀏覽器給這個遊戲的儲存空間快用完了，<b>滿了之後新的進度會存不進去，角色或倉庫資料可能會消失</b>。'
-      + '<br><b>先試這個</b>：到「⚙ 設定 → 檢查存檔大小」看看，若有很多<b>未壓縮</b>的存檔，'
-      + '就到左上角<b>🎚️ 外掛</b>打開<b>「存檔即時壓縮」</b>，佔用能縮到約 1/10（代價是每次存檔會多花一點時間壓縮）。'
-      + '<br><span style="color:#fca5a5;">還是不夠的話，再<b>刪掉幾個不玩的角色</b>釋放空間（想留下的角色可先在選角畫面點「匯出進度」存成備份檔）。</span>';
+      + '空間滿了之後新進度會存不進去。可至「系統設定 → 檢查存檔大小」確認，並到「<b>進階相容開關</b>」開啟「<b>存檔即時同步壓縮</b>」減少空間占用；若仍不足請先匯出並清理不玩的角色。';
   }
 
   // 只在首頁可見時計算(全掃 localStorage 有成本);每次「回到首頁」重算一次
@@ -1502,6 +1516,9 @@
   // ── 換發本體 ──────────────────────────────────────────────────────────────
   //   回傳 {ok, steps:[...], error}。任何一步寫入失敗就 ok:false,呼叫端據此提示玩家。
   function reissue(plan) {
+    if (typeof window !== 'undefined' && window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive()) {
+      return { ok: false, error: '魔改沙盒進行中，請先退出沙盒再執行換發身分證。', steps: [] };
+    }
     var bySlot = {}, byOldSeed = {}, claim = {};
     plan.forEach(function (e) {
       bySlot[String(e.slot)] = e;
@@ -1764,6 +1781,13 @@
     var body = document.getElementById('m-rid-body');
     var foot = document.getElementById('m-rid-foot');
 
+    if (typeof window !== 'undefined' && window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive()) {
+      body.innerHTML = '<div class="m-rid-warn"><b>請先退出魔改沙盒再操作</b><br>沙盒啟動期間禁止換發角色身分碼。</div>';
+      foot.innerHTML = '';
+      show();
+      return;
+    }
+
     // 已載入角色時嚴禁執行:磁碟換新碼而記憶體還是舊碼 → 該格從此靜默存不進去。
     //   ⚠️ 核心是 `let player`(js/01:1264),let 宣告的全域「不會」掛上 window ——
     //      寫成 window.player 會恆為 undefined、這道保護等於沒有(測試抓到過)。一律用 typeof 判。
@@ -1792,50 +1816,24 @@
     }).join('');
 
     body.innerHTML =
-      '<div class="m-rid-stop"><b>🛑 大部分玩家用不到這個功能,也不需要用。</b><br>' +
-      '它會<b>改寫你每一格存檔</b>,而且<b>沒有復原鈕</b>。本功能要配合遊戲內部的存檔格式運作,' +
-      '<b>遊戲改版後格式若有變動,有可能導致存檔損毀</b>——動手前請務必先把<b>所有角色</b>匯出成檔案。<br>' +
-      '只有在你曾經用匯出/匯入複製過角色、' +
-      '而且正遇到下面其中一種狀況時才需要:<br>' +
-      '<ul id="m-rid-ul"><li>匯入存檔時被擋下,出現「<b>相同角色已存在於存檔 N</b>」</li>' +
-      '<li>寵物在不同角色之間互相搶,或是<b>放生鈕、收回鈕整個不見</b></li>' +
-      '<li>血盟貢獻度、盟主身分好像和另一個角色<b>共用</b></li></ul>' +
-      '沒有上述狀況的話,請直接關掉這個視窗,不要動它。</div>' +
-
-      '<div class="m-rid-h">這是什麼</div>' +
-      '<div class="m-rid-box">遊戲用一組看不見的「身分碼」分辨每個角色。用匯出/匯入複製出來的角色會共用同一組碼,' +
-      '在遊戲眼中就是<b>同一個人</b>——寵物歸屬、血盟成員、傭兵都會互相打架,而且相同的存檔再也匯入不進來' +
-      '(會出現「相同角色已存在」)。<br><br>本功能<b>把每一格都換發一組全新的身分碼</b>。換完之後:' +
-      '<br>• 各格身分互相獨立,寵物/血盟/傭兵不再打架<br>' +
-      '• 你手上的舊備份檔全部變成「陌生人」,<b>同一份存檔可以重複匯入成不同角色</b></div>' +
+      '<div class="m-rid-stop"><b>🛑 大部分玩家不需要使用此功能。</b><br>' +
+      '本操作會不可復原地改寫每一格存檔；僅在匯出/匯入複製角色導致「身分碼重複、寵物或血盟共用」時使用。</div>' +
 
       '<div class="m-rid-h">目前狀況（' + plan.length + ' 個角色' +
         (dupCount ? '，其中 <span class="m-rid-dup">' + dupCount + ' 格身分碼重複</span>' : '') + '）</div>' +
       '<div class="m-rid-box">' + rows + '</div>' +
 
-      '<div class="m-rid-h">⚠️ 換發後會有這些影響</div>' +
+      '<div class="m-rid-h">⚠️ 換發影響</div>' +
       '<div class="m-rid-warn"><ul id="m-rid-ul">' +
-      '<li><b>寵物</b>——出戰中的寵物會跟著改掛到新身分,正常可用。但若名冊裡有<b>判斷不出屬於哪一格</b>的寵物,' +
-      '會一律先<b>收回保管</b>(不會消失,自己重新出戰即可)。</li>' +
-      '<li><b>血盟</b>——血盟本身、名稱、陣營、等級都不受影響,下次載入角色會自動重新加入。' +
-      '但同一組舊碼被多格共用時,<b>成員記錄(含貢獻度)只會保留給格號最小的那一格</b>,其餘各格貢獻度從 0 開始' +
-      '(貢獻度不足 5 點時開不了血盟 Buff,捐一點金幣就補回來)。<b>盟主身分</b>同樣只留給格號最小的那格。</li>' +
-      '<li><b>傭兵</b>——<b>所有招募中的傭兵都會被解除</b>(換發後身分全部獨立,舊招募關係一併清掉,' +
-      '順帶解決「角色卡在受僱身份、出不了安全區」的死結)。各角色之後到傭兵面板即可<b>重新招募</b>' +
-      '(免費);每個傭兵的<b>喝水/技能設定會被記住、累積經驗會結算入帳</b>,不吃虧。</li>' +
-      '<li><b>其他分頁</b>——如果你在別的分頁或另一台裝置開著同一個角色,那邊會停止寫入存檔' +
-      '(這是刻意的保護)。換發後請把其他分頁全部關掉重開。</li>' +
-      '<li><b>離線收益</b>——暫存資料會跟著改掛新身分。但<b>身分碼重複的那幾格</b>因為分不出暫存屬於誰,' +
-      '會直接清掉,最多少算幾分鐘的背景時間(離線收益本身記在存檔裡,不受影響)。</li>' +
-      '<li><b>安塔瑞斯每日通關</b>——今天已通關的紀錄會跟著改掛新身分，不會因此多打一次。</li>' +
-      '<li><b>不受影響</b>——等級、裝備、背包、金幣、倉庫、收集冊、離線掛機紀錄完全不動。</li>' +
+      '<li><b>寵物</b>：可判斷歸屬者改掛新身分，不明者暫時收回保管。</li>' +
+      '<li><b>血盟</b>：撞碼時貢獻與盟主只保留給格號最小的一格，其餘角色需重新捐獻累積。</li>' +
+      '<li><b>傭兵</b>：解除全部招募關係並結算累積經驗，飲水與技能設定保留。</li>' +
+      '<li><b>其他分頁</b>：完成後請關閉其他舊分頁再重新進入。</li>' +
+      '<li><b>不受影響</b>：等級、裝備、背包、金幣、倉庫與收集冊。</li>' +
       '</ul></div>' +
 
-      '<div class="m-rid-h">動手前請先匯出所有角色</div>' +
-      '<div class="m-rid-warn">這個動作<b>沒有復原鈕</b>,而且會<b>改寫每一格存檔</b>。' +
-      '遊戲改版後存檔格式若有變動,<b>有可能導致存檔損毀</b>——一旦發生,只有你自己的備份檔救得回來。<br>' +
-      '請先回主選單用原本的<b>「匯出存檔」</b>,把<b>每一個角色</b>都存成檔案再繼續。' +
-      '<br>(換發後這些備份檔依然能匯入,而且會被當成全新的角色。)</div>';
+      '<div class="m-rid-h">動手前請先備份所有角色</div>' +
+      '<div class="m-rid-warn">請先回到主選單使用「匯出存檔」逐格備份，確認完成後再勾選並輸入下方文字。</div>';
 
     // 兩道閘(勾選已備份 + 手動打字)才解鎖。打字這關沿用上游刪角的作法(js/13:844 要求輸入角色名),
     //   目的就是讓「手滑點到」不可能執行到底。

@@ -280,6 +280,7 @@
         var origGet = Storage.prototype.getItem;
         var origSet = Storage.prototype.setItem;
         var origRemove = Storage.prototype.removeItem;
+        var origClear = Storage.prototype.clear;
 
         Storage.prototype.getItem = function (key) {
             var k = String(key || '');
@@ -305,6 +306,20 @@
                 return origRemove.call(this, SANDBOX_PREFIX + k);
             }
             return origRemove.call(this, key);
+        };
+
+        Storage.prototype.clear = function () {
+            if (typeof root.localStorage !== 'undefined' && this === root.localStorage && redirectOn) {
+                if (exiting) return;
+                var toDel = [];
+                for (var i = 0; i < this.length; i++) {
+                    var k = this.key(i);
+                    if (typeof k === 'string' && k.indexOf(SANDBOX_PREFIX) === 0) toDel.push(k);
+                }
+                for (var j = 0; j < toDel.length; j++) origRemove.call(this, toDel[j]);
+                return;
+            }
+            return origClear.call(this);
         };
 
         Storage.prototype.__modSandboxPatched = true;

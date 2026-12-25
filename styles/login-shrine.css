@@ -15,7 +15,7 @@
   letter-spacing: 0.4px;
 }
 #afk-toggles-entry:hover { opacity: 1; border-color: var(--l1-gold-bright) !important; color: #fff4d6 !important; }
-#main-menu {
+#main-menu:not(.hidden) {
   left: 44.5% !important; top: 61.5% !important; width: 39.5% !important;
   display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
   gap: clamp(7px, 0.9vw, 12px) clamp(8px, 1vw, 14px) !important;
@@ -81,7 +81,7 @@
   border-color: var(--l1-gold-bright) !important; filter: brightness(1.12);
 }
 @media (max-width: 600px) and (orientation: portrait) {
-  #main-menu {
+  #main-menu:not(.hidden) {
     left: 8% !important; top: 31% !important; width: 84% !important;
     gap: 8px !important;
   }

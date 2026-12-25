@@ -125,7 +125,7 @@
                             '  </div>',
                             '  <div style="display:flex;gap:6px">',
                             '    <button data-act="restore" data-id="' + escHtml(s.id) + '" ' + (sandboxNow ? 'disabled title="請先退出魔改沙盒再操作" ' : '') + 'style="background:#b45309;color:#fff;border:none;border-radius:5px;padding:4px 8px;cursor:' + (sandboxNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sandboxNow ? '0.45' : '1') + '">還原</button>',
-                            '    <button data-act="del" data-id="' + escHtml(s.id) + '" style="background:#334155;color:#f87171;border:none;border-radius:5px;padding:4px 8px;cursor:pointer;font-size:11px">刪除</button>',
+                            '    <button data-act="del" data-id="' + escHtml(s.id) + '" ' + (sandboxNow ? 'disabled title="請先退出魔改沙盒再操作" ' : '') + 'style="background:#334155;color:#f87171;border:none;border-radius:5px;padding:4px 8px;cursor:' + (sandboxNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sandboxNow ? '0.45' : '1') + '">刪除</button>',
                             '  </div>',
                             '</div>'
                         ].join('');
@@ -172,6 +172,11 @@
                 var id = btn.getAttribute('data-id');
                 var act = btn.getAttribute('data-act');
                 if (act === 'del') {
+                    if (isSandboxRunning()) {
+                        statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active;
+                        statusEl.style.color = '#fbbf24';
+                        return;
+                    }
                     await root.MOD_SNAPSHOTS.deleteSnapshot(id);
                     await render();
                 } else if (act === 'restore') {

@@ -18,12 +18,12 @@
     <link rel="stylesheet" href="css/floating-ui.css?v=f9232e9e67.5.100-audit-tail">
     <link rel="stylesheet" href="css/tailwind-built.css?v=c0926cfba4"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <!-- v4.0 全螢幕經典《天堂》客戶端原生樣式 -->
-    <link rel="stylesheet" href="styles/tokens.css?v=229de0cc7e">
-    <link rel="stylesheet" href="styles/classic-theme.css?v=a0299a4c93">
-    <link rel="stylesheet" href="styles/login-shrine.css?v=a86084ab80">
-    <link rel="stylesheet" href="styles/client-shell.css?v=ac5047f68d">
+    <link rel="stylesheet" href="styles/tokens.css?v=a76c34ab4a">
+    <link rel="stylesheet" href="styles/classic-theme.css?v=25d2638b30">
+    <link rel="stylesheet" href="styles/login-shrine.css?v=0e669c4512">
+    <link rel="stylesheet" href="styles/client-shell.css?v=6a88e3cf9a">
     <link rel="stylesheet" href="styles/l1-field-stage.css?v=7350e94105">
-    <link rel="stylesheet" href="styles/windows.css?v=5678410793">
+    <link rel="stylesheet" href="styles/windows.css?v=69f73f31d2">
     <link rel="stylesheet" href="styles/mobile-compact.css?v=0b37577a2c">
 </head>
 <body class="h-screen w-screen overflow-hidden">
@@ -48,7 +48,7 @@
             <button onclick="openLoadSelect()" id="btn-start-menu" class="btn text-xl w-72 py-4 bg-blue-700 hover:bg-blue-600 border-blue-500">開始遊戲</button>
             <button onclick="toggleVfxPref()" id="btn-vfx-toggle" class="btn text-base w-72 py-2.5 bg-slate-700 hover:bg-slate-600 border-slate-500">✨ 戰鬥特效：開啟</button>
             <button onclick="toggleVfxNumPref()" id="btn-vfxnum-toggle" class="btn text-base w-72 py-2.5 bg-slate-700 hover:bg-slate-600 border-slate-500">🔢 傷害數字：開啟</button>
-            <p class="text-xs text-slate-500 -mt-2 w-72 text-center">效果較弱/卡頓的裝置可關閉戰鬥特效；「傷害數字」可獨立關閉、其餘特效保留（開始前設定，遊戲中不再提供）</p>
+            <p class="text-xs text-slate-500 -mt-2 w-72 text-center">效果較弱/卡頓的裝置可關閉戰鬥特效；「傷害數字」可獨立關閉、其餘特效保留（進遊戲後亦可於系統設定隨時調整）</p>
         </div>
 
         <div id="login-meta-layer">
@@ -144,29 +144,54 @@
     <script>
       // 登入頁逐幀動畫：273.png～300.png，使用相對路徑，GitHub Pages 可直接部署。
       (function(){
-        var first=273,last=300,frame=first,lastAt=0,stepMs=90,ready=false;
+        var first=273,last=300,frame=first,lastAt=0,stepMs=90,ready=false,preloadStarted=false,rafId=0;
         var base='public/assets/login/';
-        // 首頁 BGM 優先；頁面載入完成後再逐張載入動畫，避免 28 張圖片同時與音樂搶讀取／解碼資源。
+        function isLoginActive(){
+          var screen=document.getElementById('creation-screen');
+          if(!screen||screen.classList.contains('hidden')||document.hidden) return false;
+          if(window.L1_GAME_SETTINGS&&typeof window.L1_GAME_SETTINGS.getQualityMode==='function'&&window.L1_GAME_SETTINGS.getQualityMode()==='eco') return false;
+          return true;
+        }
+        // 首頁 BGM 優先；頁面載入完成且登入畫面可見、非省電模式時再逐張載入動畫。
         function preloadFrame(n){
           if(n>last){ready=true;return;}
+          if(!isLoginActive()){preloadStarted=false;return;}
           var p=new Image();
           p.onload=p.onerror=function(){preloadFrame(n+1);};
           p.src=base+n+'.png';
         }
-        function beginPreload(){setTimeout(function(){preloadFrame(first+1);},1800);}
-        if(document.readyState==='complete') beginPreload();
-        else window.addEventListener('load',beginPreload,{once:true});
+        function beginPreload(){
+          if(preloadStarted||ready||!isLoginActive()) return;
+          preloadStarted=true;
+          setTimeout(function(){ if(isLoginActive()) preloadFrame(first+1); else preloadStarted=false; },1800);
+        }
         function animateLogin(now){
-          var screen=document.getElementById('creation-screen');
+          rafId=0;
+          if(!isLoginActive()) return;
           var img=document.getElementById('login-anim-image');
-          if(ready&&img&&screen&&!screen.classList.contains('hidden')&&now-lastAt>=stepMs){
+          if(ready&&img&&now-lastAt>=stepMs){
             frame=frame>=last?first:frame+1;
             img.src=base+frame+'.png';
             lastAt=now;
           }
-          requestAnimationFrame(animateLogin);
+          rafId=requestAnimationFrame(animateLogin);
         }
-        requestAnimationFrame(animateLogin);
+        function syncLoginAnim(){
+          if(isLoginActive()){
+            beginPreload();
+            if(!rafId) rafId=requestAnimationFrame(animateLogin);
+          } else if(rafId){
+            cancelAnimationFrame(rafId);
+            rafId=0;
+          }
+        }
+        if(document.readyState==='complete') syncLoginAnim();
+        else window.addEventListener('load',syncLoginAnim,{once:true});
+        document.addEventListener('visibilitychange',syncLoginAnim);
+        var screenEl=document.getElementById('creation-screen');
+        if(screenEl&&typeof MutationObserver!=='undefined'){
+          new MutationObserver(syncLoginAnim).observe(screenEl,{attributes:true,attributeFilter:['class']});
+        }
       })();
     </script>
 
@@ -576,9 +601,9 @@
 <script src="js/08-items-equip.js?v=110394e520.8.38-relic-completion"></script>
 <script src="js/09-vfx-render.js?v=bb8e5cfd74.8.35-runtime-cleanup"></script>
     <script src="js/10-ui-tabs.js?v=f05225e41a.8.38-relic-completion"></script>
-<script src="js/11-world-map.js?v=94da0a20aa.8.17-item-stack-source"></script>
+<script src="js/11-world-map.js?v=743414b56e.8.17-item-stack-source"></script>
 <script src="js/12-npc-quests.js?v=22235affad.8.36-save-integrity"></script>
-<script src="js/13-shop-save.js?v=8f41157fc4.8.37-item-transactions"></script>
+<script src="js/13-shop-save.js?v=3e1cbe4d67.8.37-item-transactions"></script>
 <script src="js/14-craft-pandora.js?v=45e146de96.8.37-item-transactions"></script>
 <script src="js/15-cards.js?v=0c6f17786d.8.37-item-transactions"></script>
 <script src="js/16-equip-book.js?v=75c8aeffa0.8.38-relic-completion"></script>
@@ -590,7 +615,7 @@
     <script src="js/23-summons.js?v=4dc7f1fdcc.8.23-sherine-set-rework"></script>
     <script src="js/22-pets.js?v=a09bf26a61.8.23-sherine-set-rework"></script>
     <script src="js/24-pandora-relic-market.js?v=86fa1204d0.8.35-runtime-cleanup"></script>
-    <script src="js/25-clan-system.js?v=c1e3489ca2.8.7-social-private"></script>
+    <script src="js/25-clan-system.js?v=cb3687f302.8.7-social-private"></script>
     <script src="js/26-world-channel.js?v=f88c1183fa.8.35-runtime-cleanup"></script>
 <script src="js/28-pvp-arena.js?v=3448feb9f9.7.89-stage33-host-sign"></script>
 <script src="js/29-siege-v2-data.js?v=eae6887df7.7.63-siege-v2"></script>
@@ -605,13 +630,13 @@
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
     <script src="afk-toggles.js?v=23235b39a4"></script>
-    <script src="core/game-settings.js?v=deba8ce7d7"></script>
+    <script src="core/game-settings.js?v=0789faf1cd"></script>
     <!-- v4.0 M3.3 原生核心整併層（57 支原 afk-* 精華收斂為 6 支核心模組＋單一手機相容層） -->
-    <script src="core/save-engine.js?v=573c2c3cef"></script>
-    <script src="core/offline-engine.js?v=69ae8ccb08"></script>
+    <script src="core/save-engine.js?v=e2340641cb"></script>
+    <script src="core/offline-engine.js?v=373f4492c0"></script>
     <script src="core/world-systems.js?v=278f05ed68"></script>
     <script src="core/items-economy.js?v=544365cbe4"></script>
-    <script src="ui/mobile-compact.js?v=604ea79624"></script>
+    <script src="ui/mobile-compact.js?v=be25986ce9"></script>
     <script src="core/codex-service.js?v=bb17af5398"></script>
     <script src="core/wiki-codex.js?v=75154bbad4"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
@@ -663,9 +688,9 @@
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
     <!-- ═══════════ 私人雙模式 RPG 擴充層（v0.1–v0.2 零建置載入；Phaser 採按需延遲載入） ═══════════ -->
-    <script src="mod/mod-sandbox-rules.js?v=1fc1371772"></script>
+    <script src="mod/mod-sandbox-rules.js?v=6e1f98dc9a"></script>
     <script src="mod/mod-writer-lock.js?v=0ccc0897ca"></script>
-    <script src="mod/mod-snapshots.js?v=10a55aa6bd"></script>
+    <script src="mod/mod-snapshots.js?v=0319de130f"></script>
     <script src="mod/mod-bench.js?v=46ba778936"></script>
     <script src="rpg/iso-math.js?v=e6142a04c2"></script>
     <script src="rpg/map-prototype.js?v=79a4e6b320"></script>
@@ -674,7 +699,7 @@
     <script src="rpg/rpg-save-bridge.js?v=78601a9bf5"></script>
     <script src="rpg/dev-console.js?v=0993e83571"></script>
     <script src="rpg/rpg-bundle-manifest.js?v=b7b6fc9e89"></script>
-    <script src="rpg/rpg-scene.js?v=1ded916fd5"></script>
+    <script src="rpg/rpg-scene.js?v=54263dc6ce"></script>
     <script src="mod/mod-analytics.js?v=ab4bfddd0d"></script>
     <script src="mod/mod-bag-core.js?v=5aef45a730"></script>
     <script src="mod/mod-comfort-ux.js?v=311a82fdda"></script>
@@ -688,16 +713,16 @@
     <script src="ui/l1-stage-idle.js?v=5095e619a3"></script>
     <script src="ui/l1-field-fx.js?v=f855144c4e"></script>
     <script src="ui/l1-field-walk.js?v=b49de868ac"></script>
-    <script src="ui/l1-field-stage.js?v=542ec18886"></script>
+    <script src="ui/l1-field-stage.js?v=370833b7b4"></script>
     <script src="mod/mod-audio-fx.js?v=2d786b32d6"></script>
-    <script src="mod/mod-shell-integrate.js?v=0ab2fbe4f1"></script>
-    <script src="mod/mod-bootstrap.js?v=7d6592b8e4"></script>
+    <script src="mod/mod-shell-integrate.js?v=160bafa895"></script>
+    <script src="mod/mod-bootstrap.js?v=12cc5ea882"></script>
     <!-- ═══════════ 私人雙模式 RPG 擴充層 END ═══════════ -->
     <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
     <script src="audio/audio-engine.js?v=a19a8bb39d"></script>
     <script src="core/mode-controller.js?v=63935a8df7"></script>
-    <script src="ui/l1-window-manager.js?v=fbc7e39385"></script>
-    <script src="ui/l1-dock.js?v=db8a88ecac"></script>
+    <script src="ui/l1-window-manager.js?v=950af63c4d"></script>
+    <script src="ui/l1-dock.js?v=91b94ab1a6"></script>
     <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>
 </html>

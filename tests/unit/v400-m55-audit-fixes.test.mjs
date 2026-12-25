@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+
+const require = createRequire(import.meta.url);
+const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+const GS = require('../../core/game-settings.js');
+const TOWN_SCENES = require('../../data/db-town-scenes.js');
+const FIELD_SCENES = require('../../data/db-field-scenes.js');
+
+test('M5.5 SW reconcileCode 保留全部城鎮/野外/殿堂大底圖並淘汰舊 rpg/ui', async () => {
+  const swSrc = read('sw.js');
+  const start = swSrc.indexOf('async function reconcileCode(keep)');
+  const end = swSrc.indexOf('// 舊制 code-<hash> 桶收尾:', start);
+  assert.ok(start >= 0 && end > start, '找不到 reconcileCode');
+  const fnSrc = swSrc.slice(start, end) + '\n}';
+
+  const deleted = [];
+  const entries = [];
+  const origin = 'http://127.0.0.1:8766';
+  const townUrls = [...new Set(Object.values(TOWN_SCENES.TOWN_HD_BACKDROPS))];
+  const fieldUrls = [...new Set(Object.values(FIELD_SCENES.FIELD_THEME_ASSETS))];
+  const keep = [
+    ...townUrls,
+    ...fieldUrls,
+    'rpg/arenas/arena_baphomet.jpg?v=1',
+    'rpg/ui/l1_btn_9slice_hd.png?v=l1hd3',
+    'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500',
+  ];
+  for (const u of keep) entries.push(origin + '/' + u);
+  entries.push(origin + '/rpg/ui/l1_btn_9slice_hd.png?v=l1hd1');
+  entries.push(origin + '/rpg/ui/fonts/Cubic_11.woff2?v=l1f1');
+
+  const cache = {
+    keys: async () => entries.map((url) => ({ url })),
+    delete: async (req) => { deleted.push(req.url); },
+  };
+  const ctx = {
+    self: { location: { origin, href: origin + '/sw.js' } },
+    CODE_CACHE: 'code-fixed',
+    openNamedCache: async () => cache,
+    URL,
+    Set,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fnSrc, ctx);
+  await ctx.reconcileCode(keep);
+
+  assert.equal(townUrls.length, 23, '應涵蓋全 23 張城鎮大底圖');
+  assert.equal(fieldUrls.length, 16, '應涵蓋全 16 張野外大底圖');
+  assert.deepEqual(
+    deleted.sort(),
+    [
+      origin + '/rpg/ui/fonts/Cubic_11.woff2?v=l1f1',
+      origin + '/rpg/ui/l1_btn_9slice_hd.png?v=l1hd1',
+    ],
+    '僅應刪除舊版 UI 與字型，不得誤刪任何大底圖'
+  );
+
+  // rpg-scene.js getKeepUrls 必須整合 TOWN_HD_BACKDROPS 與 FIELD_THEME_ASSETS
+  const rpgSrc = read('rpg/rpg-scene.js');
+  assert.ok(rpgSrc.includes('TOWN_HD_BACKDROPS') && rpgSrc.includes('FIELD_THEME_ASSETS'));
+});
+
+test('M5.5 沙盒 Storage.prototype.clear 與快照/備份/身分證防護', () => {
+  const sbSrc = read('mod/mod-sandbox-rules.js');
+  assert.ok(sbSrc.includes('var origClear = Storage.prototype.clear;'));
+  assert.ok(sbSrc.includes('Storage.prototype.clear = function ()'));
+  assert.ok(sbSrc.includes('SANDBOX_PREFIX'));
+
+  const saveEng = read('core/save-engine.js');
+  assert.ok(saveEng.includes("k.indexOf('mod_sandbox_v1') === 0"));
+  assert.ok(saveEng.includes('window.__l1SuppressCloseFlush = true;'));
+  assert.ok(saveEng.includes('window.AFK_STORAGE = { openModal: openModal, closeModal: closeModal };'));
+  assert.ok(saveEng.includes('魔改沙盒進行中，請先退出沙盒再執行換發身分證。'));
+
+  const snapSrc = read('mod/mod-snapshots.js');
+  assert.ok(snapSrc.includes('window.__l1SuppressCloseFlush = true;'));
+  assert.ok(snapSrc.includes("reason: 'write_failed'"));
+  assert.ok(snapSrc.match(/async function deleteSnapshot[\s\S]{0,120}isSandboxActive\(\)/));
+  assert.ok(snapSrc.match(/async function setLocked[\s\S]{0,120}isSandboxActive\(\)/));
+
+  const bootSrc = read('mod/mod-bootstrap.js');
+  const shellSrc = read('mod/mod-shell-integrate.js');
+  assert.ok(bootSrc.includes('data-act="del"') && bootSrc.includes('if (isSandboxRunning())'));
+  assert.ok(shellSrc.includes('data-iv-act="del"') && shellSrc.includes("if (act === 'del') {"));
+});
+
+test('M5.5 關頁抑制、回選角清浮窗、攻城開戰防彈窗與設定接線', () => {
+  const shopSrc = read('js/13-shop-save.js');
+  assert.ok(shopSrc.includes('window.__l1SuppressCloseFlush'));
+  const retIdx = shopSrc.indexOf('function returnToCharacterSelect()');
+  const retBody = shopSrc.slice(retIdx, shopSrc.indexOf('function renderLoadSelect()', retIdx));
+  assert.ok(retBody.includes('clanSiegeEndSession(false)'));
+  assert.ok(retBody.includes('closeNpcInteraction()'));
+  assert.ok(retBody.includes('closeWarehouseWindow()'));
+  assert.ok(retBody.includes('_mapLockClosePop(false)'));
+
+  const worldSrc = read('js/11-world-map.js');
+  const siegeIdx = worldSrc.indexOf('function startSiege(');
+  const siegeBody = worldSrc.slice(siegeIdx, worldSrc.indexOf('function endSiege(', siegeIdx));
+  assert.ok(siegeBody.indexOf('clanSiegeEndSession(false)') < siegeBody.indexOf('changeMap(true)'));
+
+  const item7 = GS.SETTINGS_SPEC.find((s) => s.num === 7);
+  assert.deepEqual(item7.toggles, ['modalguard', 'sellconfirm', 'locksafe', 'buyercompat']);
+
+  const blockHtml = read('scripts/afk-plugin-block.html');
+  assert.ok(blockHtml.includes('ui/l1-field-fx.js'));
+  assert.ok(blockHtml.includes('ui/l1-field-walk.js'));
+  assert.ok(blockHtml.includes('ui/l1-field-stage.js'));
+
+  const offlineSrc = read('core/offline-engine.js');
+  assert.equal(offlineSrc.includes('proto.getItem = function'), false, '離線剖析不得再二次覆寫 Storage.prototype');
+});
+
+test('M5.5 手機讓位、NPC 浮窗層級、Escape 鏈與效能守衛', () => {
+  const mobSrc = read('ui/mobile-compact.js');
+  assert.equal(mobSrc.includes('#afk-no-such-element'), false, '不得再退化為假選擇器');
+  assert.ok(mobSrc.includes('#autosell-rule-modal'));
+  assert.ok(mobSrc.includes('button:not(#map-lock-hint)'));
+
+  const loginCss = read('styles/login-shrine.css');
+  assert.ok(loginCss.includes('#main-menu:not(.hidden)'));
+
+  const shellCss = read('styles/client-shell.css');
+  assert.ok(shellCss.includes('body.m-mobile #map-lock-pop'));
+  assert.ok(shellCss.includes('z-index: 9650;'));
+  assert.ok(shellCss.includes(':has(#town-interaction-container:not(.hidden))'));
+
+  const winCss = read('styles/windows.css');
+  assert.equal(winCss.includes('l1_hp_bar_hd.png?v=l1hd1'), false);
+  assert.equal(winCss.includes('l1_mp_bar_hd.png?v=l1hd1'), false);
+  assert.equal(winCss.includes('url("../rpg/ui/l1_btn_9slice_hd.png")'), false);
+
+  const tokCss = read('styles/tokens.css');
+  assert.ok(tokCss.includes('Cubic_11.woff2?v=cubic11v1500'));
+
+  const dockSrc = read('ui/l1-dock.js');
+  assert.equal(dockSrc.includes('data-open-sub="eff"'), false, '戰情儀表板不可再指向不存在的 eff 子分頁');
+  assert.ok(dockSrc.includes('document.hidden) return;'));
+  assert.ok(dockSrc.includes('ambientObserver.disconnect()'));
+  assert.ok(dockSrc.includes('lastTownCoverKey'));
+  assert.ok(dockSrc.includes('lastBuffVisKey'));
+
+  const fsSrc = read('ui/l1-field-stage.js');
+  assert.ok(fsSrc.includes('cancelAnimationFrame(pendingAlign)'));
+  assert.ok(fsSrc.includes("quality === 'eco'"));
+});

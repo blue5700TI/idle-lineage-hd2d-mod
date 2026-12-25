@@ -1852,11 +1852,19 @@ function clanOpenSiegePanel() {
     openTownFloatWindow(clanLeaderDisplayName(player), '血盟', el => openSiegeSelect(info.faction, el));
     if (panel) {
         panel.classList.add('is-siege-modal');
-        panel.style.zIndex = String(Math.max(40, (wm && wm.getTopZ ? wm.getTopZ() : 0) + 1));
+        panel.style.zIndex = document.documentElement.classList.contains('l1-v4-client') ? '41' : '';
     }
     _clanSiegeSession = { snap, returnFocus };
     let first = panel && panel.querySelector('#interaction-content button:not([disabled])');
     try { (first || document.getElementById('town-interaction-close')).focus({ preventScroll: true }); } catch (e) {}
+}
+
+// 非王族點擊歐瑞／海音血盟 NPC 時比照宣戰面板暫收 Alt+J，避免視窗疊蓋與失焦
+function clanSuspendJournalForNpc() {
+    let wm = window.L1_WIN_MGR, returnFocus = document.activeElement;
+    if (!wm || !wm.isOpen || !wm.isOpen('journal') || !wm.suspendWindow) return;
+    let snap = wm.suspendWindow('journal', 'siege');
+    if (snap) _clanSiegeSession = { snap, returnFocus };
 }
 
 function clanSiegeEndSession(restore) {

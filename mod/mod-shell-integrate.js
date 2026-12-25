@@ -650,7 +650,7 @@
                         + '<div style="color:#94a3b8;font-size:11px">' + esc(t) + '｜' + esc(s.roleName) + (s.roleLv ? ' Lv.' + s.roleLv : '') + '</div></div>'
                         + '<div style="display:flex;gap:5px;flex-shrink:0">'
                         + '  <button type="button" data-iv-act="restore" data-iv-id="' + esc(s.id) + '" ' + (sbNow ? 'disabled ' : '') + 'style="background:#b45309;color:#fff;border:1px solid #f59e0b;border-radius:4px;padding:3px 8px;cursor:' + (sbNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sbNow ? '0.45' : '1') + '">還原</button>'
-                        + '  <button type="button" data-iv-act="del" data-iv-id="' + esc(s.id) + '" style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:11px">刪除</button>'
+                        + '  <button type="button" data-iv-act="del" data-iv-id="' + esc(s.id) + '" ' + (sbNow ? 'disabled ' : '') + 'style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:4px;padding:3px 8px;cursor:' + (sbNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sbNow ? '0.45' : '1') + '">刪除</button>'
                         + '</div></div>';
                 }).join('');
             } catch (err) {
@@ -680,6 +680,7 @@
             var id = btn.getAttribute('data-iv-id');
             var act = btn.getAttribute('data-iv-act');
             if (act === 'del') {
+                if (isSandboxRunning()) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; return; }
                 await root.MOD_SNAPSHOTS.deleteSnapshot(id);
                 await loadList();
             } else if (act === 'restore') {
