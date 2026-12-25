@@ -2299,6 +2299,13 @@ html.l1-v4-client #l1-sys-tools {
     grid-template-columns: repeat(10, minmax(0, 1fr));
 }
 html.l1-v4-client #l1-sys-tools button.l1-sys-btn { width: 100%; }
+/* 小型舞台保留名牌與前後排角色的間距。 */
+@media (max-height: 900px), (max-width: 1350px) {
+    html.l1-v4-client #town-view[data-l1-cover] .town-npc {
+        scale: .79;
+        transform-origin: 0 0;
+    }
+}
 @media (min-width: 1600px) and (max-aspect-ratio: 4/3) {
     html.l1-v4-client #town-view[data-l1-cover] .town-npc {
         scale: 1.12;

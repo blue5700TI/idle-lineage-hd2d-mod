@@ -6,10 +6,15 @@
 
 ## 目前狀態（2026-12-25 · Codex）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.2 八向行走與近方形畫面修復已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-0958`**，`CODE_VERSION: code-aaae2ef94038`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（30 支、209/209、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.3 城鎮 NPC 地形定位精修已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1200`**，`CODE_VERSION: code-fb831cd2a95f`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（31 支、211/211、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5.3 城鎮 NPC 地形定位精修（1225-1200 · Codex，基準 1d5090975）**
+  - `js/11-world-map.js` 的 TOWN_GROUND 對應 23 張現用原圖，以 NPC ID 定位，包含入口、互斥盟主與雙收購者。按待機首幀可見範圍定位腳底、名牌與點擊區。換底圖或加角色時需重查腳點。
+  - `ui/l1-dock.js` 與 `styles/client-shell.css` 維持滿版，面板避讓導致空白時同步延展底圖與座標。2200×1940 全部維持原圖比例。未改戰鬥、存檔、assets 或 public。
+  - 隔離 Chrome 載入真實 SIG1 王族與六名協力角色，直接切換城鎮渲染，逐城比對 46 張前後圖。修後 144 個可見對象皆無重疊、出界或中心點遮擋。另用黑暗妖精搭配模擬雙收購及盟主條件，2200×1940 與 1280×800 各 198 個對象通過。未逐城測傳送與交易。
 
 - **v4.0 M5.2 八向死騎、戰場資訊與近方形畫面（1225-0958 · Codex，基準 a13893fe8）**
   - 放置 HD 模式的主角與傭兵跨步、回位共用 RPG 既有 dk8／fdk8 八向四幀與裁邊原點，烈焰版沿用專案著色。攻擊等動作仍用原變身序列。圖集未就緒沿用原精靈，省電略過 RPG 背景預載，冷啟動確認兩套圖集 0 請求。
@@ -66,11 +71,6 @@
   - **依 NPC 站位動態放大裁切（`ui/l1-dock.js`、`styles/client-shell.css`）**：新增純函式 `computeTownCoverLayout` 與 `collectTownNpcBounds`／`syncTownCoverLayout`，在維持 `16:9` 原比例且將每座城鎮可見 NPC＋名牌安全納入可視框內的前提下最大化放大裁切並將 `--town-map-{w,h,x,y}` 寫入 `#town-view`（防迴圈），僅於殘邊方向施加柔化遮罩（全滿版無遮罩）。`1920×1080`／`1150×1050`／`1075×900` 說話之島達 100% 滿版（`bandX=0, bandY=0`），`1920×977` 最大化瀏覽器下 19/23 座城鎮 100% 滿版、說話之島僅餘單側 `71px` 窄柔邊。
   - **右上常駐單排精簡 32px 增益列（`ui/l1-dock.js`、`styles/client-shell.css`）**：預設尺寸改為 `classic`（`32×32` 原圖、去額外外框與漸層倒數黑帶）、單排由右往左（`max-width: calc(100vw - 330px)`）、僅剩 `<= 60` 秒時顯示簡短秒數（`<= 10` 秒暖橘提示字色），右鍵選單首鈕改為 `原尺寸 32`。
   - **驗證**：新增 `v4.0 Town Cover` 單元測試，雙簽章、`verify-all.mjs` 7/7 關全過（26 支、189/189、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 完成 5 視口（`1920×977`/`1920×1080`/`1280×800`/`1150×1050`/`1075×900`）與全 23 城實機切換自動掃描（`1920×977` 及 `1150×1050` 皆 `0` 名 NPC／名牌遭裁切）、16 顆圖示單排 32px 與 `<=60s` 角標驗收（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
-
-- **M2.8 實機回饋修復：下拉選單重複箭頭根治 × 高／方螢幕城鎮上下 100% 滿版（1213-1406 · Gemini）**：
-  - **修復下拉選單重複箭頭（`styles/windows.css`）**：將組隊／技能／戰術內所有 `select`（`.l1-squad-quick-tactic`、`.l1-skill-tactic-sel`、`.l1-ally-skill-sel`、`.l1-tactic-sel` 等）由 `background` 簡寫改為 `background-color` 並明定 `background-repeat: no-repeat !important;` 與 `padding-right: 24px !important;`，根治 hover 時 `mod-theme-lineage.js` 的 `selectArrow` 水平平鋪一整排問題。
-  - **高／方螢幕城鎮上下 100% 滿版（`styles/client-shell.css`）**：解除 `#town-npc-map` 鎖死 `aspect-ratio: 16/9` 與 `margin: 0 auto` 靠左退化，改為由 `#town-view` 對稱置中（`margin: 0;`）且高度撐滿 `100%`、`--town-map-width` 上限 `106vw`＋僅左右邊緣柔化遮罩，消滅 `1150×1050` 等方型視窗上下模糊黑帶並保最右 `拉比安尼 製作` 完整入鏡。
-  - **驗證**：雙簽章、`verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 於 `1150×1050` 實機 `hover` 戰術／技能／戰術頁全數 `select` 驗證 `no-repeat` 單箭頭並目視確認城鎮上下滿版零黑帶（`left: -34`、`拉比安尼` `right: 1073 < 1150`），同步驗過 `1280×800` 與 `1920×1080`（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

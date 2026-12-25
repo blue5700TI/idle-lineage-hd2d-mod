@@ -1918,177 +1918,209 @@ function _npcWeaponFrames(key) {   // 🔥 火焰/武器疊層幀(idle_w_N)：�
     return arr;
 }
 
-// 🏘️ v3.2.90 逐城手工站位表（依 1920×1080 背景圖逐張檢視空地標定·%座標＝腳點·避開建築/牆面/水面/樓梯/柱台）
-//   順序＝由中央往外；NPC 數超過表長時回繞並向右下微移。未列城鎮(3攻城城堡=無專屬圖)走 fallback 置中帶。
-// 🏘️ v3.3.28 逐城依 1920×1080 背景圖重排（用戶要求「站位分開·不站在正常人不該站的地方·各有生活感」）：
-//   每格 index 對應 DB.towns[town].npcs 的順序（vis 過濾後）→ 依 NPC 身分放到地標旁（商人靠攤位/店門、倉庫靠庫房、
-//   鐵匠靠鍛造爐、港口靠碼頭、試煉靠大殿階梯…）；全部落在可行走地面（路面/廣場/沙地/甲板），避開水域/屋頂/岩漿/水晶。
-const TOWN_NPC_SPOTS = {
-    // 銀騎士村莊：格林=左長屋店門前｜高特=右穀倉貨車旁｜茉莉=左下工作棚｜芬=箭靶訓練場｜喬爾=武器架旁｜瑞奇=大宅門前｜雷德=水井邊
-    town_silver_knight: [[20, 60], [79, 56], [39, 77], [25, 80], [52, 36], [64, 36], [41, 36]],   // 🎯 v3.4.79 茉莉(製作·第3位)[16,75]→[39,77]：右下移出圍欄工作區到中央廣場（用戶箭頭指示）
-    // 說話之島：吉倫=左上大屋門廊｜巴辛=水井邊｜朵琳=左中小屋門前｜潘朵拉=中央大屋遮陽棚攤位｜拉達爾=漁棚前院草地(v3.3.32勿站進棚內)｜法林=曬網架旁｜萊恩=沙灘小船邊｜詹姆/甘特=主路上｜尤麗婭=大屋門前｜拉比安尼=右下茅屋前
-    town_talking: [[24, 40], [48, 40], [20, 63], [51, 82], [82, 41], [67, 34], [60, 23], [38, 62], [45, 75], [62, 89], [80, 88]],   // 🏦 v3.4.78 朵琳(倉庫·第3位)[14,57]→[20,63]：右下移出屋前台階到空地（用戶箭頭指示）
-    // 妖精森林：埃爾頻=左階梯下空地｜艾爾=主殿門前｜琳達=舞台前｜艾利溫=右側林間石徑｜那翰/娜魯帕=林間空地｜精靈女皇(override)｜精靈=花圃間｜安特(override釘右上)｜潘/芮克妮=空地｜布拉伯=右下屋門廊｜羅賓孫=左下樹屋平台｜迷幻森林之母=右中開闊地(巨石像)
-    town_elf: [[30, 48], [42, 33], [57, 30], [72, 34], [22, 60], [69, 49], [48, 62], [44, 74], [84, 43], [55, 70], [30, 72], [84, 74], [15, 88], [63, 63]],   // 🎯 艾利溫右移出安特點擊範圍；羅賓孫(第13位)維持圓形木平台
-    // 奇岩城鎮：邁爾/范吉爾/愛弗特=右下市集攤棚各一攤｜溫諾=攤棚上方廣場路面(v3.3.32勿站攤頂)｜莫麗雅/海克特=噴泉兩側｜哈巴特=公會階梯前｜倫提斯=左教堂門廊｜賽巴斯=右上綠籬步道｜蘇瑞耳=圓頂庫房右側街面(v3.3.32勿貼圓頂)
-    town_giran: [[69, 81], [81, 56], [88, 79], [57, 88], [38, 66], [54, 66], [66, 42], [19, 39], [58, 33], [24, 84]],   // 🎯 v3.4.79 倫提斯(製作·第8位)[14,36]→[19,39] 移出教堂門廊到路面＋蘇瑞耳(倉庫·第10位)[22,81]→[24,84] 移出圓頂庫房牆邊（用戶箭頭指示）
-    // 海音城鎮(運河水都)：比特=左下通往碼頭的街面｜哈金=上排庫房前街面｜傭兵公會=右上建築左側路面｜琉米埃爾=花壇右下路面(勿站上花壇)｜多文=中央廣場｜依詩蒂=橋頭左側廣場(勿站上橋)｜依斯巴=木棧碼頭板上(港口)
-    town_heine: [[29, 67], [41, 26], [56, 29], [22, 41], [50, 50], [62, 45], [28, 88]],
-    // 亞丁城鎮(白石王都)：拉溫=左宅邸前｜恬金=右上宮殿階梯｜烏普尼=噴泉台階旁｜諾斯=中央羅盤地磚｜包武=右下拱廊前｜聖使阿卡塔=左上迴廊前(經典限定)
-    town_aden: [[19, 62], [76, 30], [64, 48], [42, 68], [69, 77], [31, 40]],
-    // 歐瑞村莊(雪山村·v3.3.32 依用戶截圖箭頭校正四點全下到路面)：畢伍德=右屋前雪路｜希林=上方倉庫門前地面｜傭兵公會=村中央｜伊貝爾賓=左屋前空地(勿站台階)｜大衛=右屋角前雪路｜特羅斯=左下柴堆路口
-    town_oren: [[63, 52], [53, 29], [45, 55], [33, 49], [77, 59], [22, 72]],
-    // 燃柳村莊：歐斯=鍛造屋前院(火爐鐵砧旁)
-    town_gludio: [[62, 36]],
-    // 古魯丁村莊(港口村)：巴魯特=廣場中左空地｜凱倫=左側藍屋大宅前石板路｜露西=左下攤棚前路面｜傭兵公會=廣場中右｜奧斯丁=水井左下石地
-    //   ⚠️[50,58] 是叫賣玩家固定點（TOWN_WANDERING_BUYER_SPOTS.town_gludin 同座標），NPC 一律避開。
-    town_gludin: [[38, 58], [23, 46], [33, 81], [70, 55], [48, 36]],
-    // 威頓村莊(火山村)：馬沙=大宅階梯前｜漢=村中央｜客盧亞=左上屋簷攤棚｜宙斯之熔岩高崙=左下鍛造爐(自家熔爐)｜魔法娃娃商人=右下屋前｜艾斯倫=右側貨箱堆旁｜多魯嘉貝爾=下方村口(副本入口)｜米米=左中攤位｜萊利的輔佐官=右上宅邸前（🐉 v3.7.57·573×323 扁平圖·橫向間距≥10%≈57px）
-    town_witon: [[70, 37], [48, 52], [27, 40], [13, 72], [66, 79], [77, 48], [38, 84], [24, 57], [88, 30]],
-    // 希培利亞(天空神殿)：倉管=左上殿門階梯｜史菲爾=上方大殿門前｜巴特爾=右側步道橋頭｜希蓮恩=中央圓形圖紋
-    town_hyperia: [[15, 32], [48, 24], [68, 56], [48, 55]],
-    // 象牙塔：帕羅=左階梯平台｜塔拉斯=上廳地磚(v3.3.32勿站上層平台)｜塔斯=星紋左側｜巴耶斯=右書牆前｜碧恩=右上水晶祭壇階下(賦屬)｜迪嘉勒廷=大階梯底｜迪泰特=中央星紋｜神秘的魔法師=閱讀角書桌右側地磚(v3.3.32勿站桌區)
-    town_ivory_tower: [[20, 60], [35, 31], [38, 55], [78, 50], [76, 28], [62, 32], [52, 58], [89, 76]],
-    // 🌑 長老會議廳(環形議場·v3.3.33)：真‧冥皇丹特斯=上方大門前階台(骸骨王座坐像)｜亞提利歐=中央星紋右側石板
-    town_elder_council: [[50, 38], [63, 60]],
-    // 席琳神殿(圓形劇場遺跡)：席琳=劇場圓台中央(祈禱)｜伊奧=十字路星紋｜菈克希絲=左上拱門前；避開四處水池
-    town_sherine: [[67, 48], [42, 64], [16, 33]],
-    // 沉默洞穴(黑妖地城)：史克瓦提=左圓頂殿門廊｜雷亞斯=右上樓閣門前｜賽帝亞=大階梯底｜庫普=廣場左｜可羅蘭斯=左下禮拜堂前｜倫得=中央星紋｜康=右下高台走道｜布魯迪卡=廣場右；避開水晶簇/吊橋
-    town_silent: [[19, 44], [72, 37], [36, 35], [40, 58], [35, 80], [52, 50], [78, 68], [63, 60]],
-    // 貝希摩斯(熔岩要塞)：倉管=左閘門房｜森帕爾=大階梯底｜皮爾=右走道方尖碑旁｜普洛凱爾=中央紋章
-    town_behemoth: [[28, 44], [55, 32], [66, 62], [44, 56]],
-    // 炎魔謁見所：炎魔之影=中央紋章｜小惡魔=左下台階｜炎魔鐵匠=左壁爐火(鍛造)｜輔佐官=紅毯王座階下；避開岩漿
-    town_flame_audience: [[48, 60], [24, 80], [18, 42], [70, 32]],
-    // 海賊島村莊：波尼=沙灘小屋遮陽棚攤位前｜庫得=左高腳倉庫棧橋樓梯下(木桶堆)｜希米哲=右側水井邊
-    town_pirate_village: [[50, 28], [28, 40], [73, 36]],
-    // 傲慢之塔1樓：雜貨商人=左召喚法陣邊｜巴姆特=右階梯底｜入口告示=中央菱形法陣
-    town_pride: [[24, 62], [72, 48], [49, 58]],
-    // 時空裂痕入口：入口告示=中央圓形石紋
-    town_rift: [[48, 58], [30, 50], [66, 46]],
-    // 🏰 v3.3.9 三攻城城堡（用戶新補背景圖·依圖避開牆壁/水池/柱子/王座/側房家具）
-    // 🏰 三座城堡：每格對應原始 NPC 索引，最後一格預留叫賣玩家。避免 vis 過濾後或叫賣玩家加入時，_townNpcLayout 回繞到前排造成重疊。
-    //   各點均落在大廳的石地或地毯，避開牆面、柱子、欄杆、桌椅與水池；實際同時顯示的 NPC 最短間距約 8% 以上。
-    //   肯特：盟主索引 6/7 由下方 override 共用王座前位置；奧貝勒與叫賣玩家另有獨立安全點。
-    town_kent_castle: [[42, 37], [65, 36], [43, 52], [66, 54], [48, 67], [61, 61], [50, 35], [50, 35], [54, 47], [72, 64]],
-    //   風木：盟主索引 3/4 共用祭壇前位置；其餘人員分站左右石地與下方地毯，避開兩側軍械架和下方會議桌。
-    town_windwood_castle: [[37, 43], [61, 43], [40, 57], [48, 35], [48, 35], [60, 59], [48, 72]],
-    //   海音（🏰 v3.6.02 依用戶截圖重排：原 5 點擠 x58-70/y42-66 全落在中央斜拱廊牆頂 → 散開到四方開闊地）：
-    //   須凡=南側廣場展示桌旁｜哈金=拱廊西南側廣場（[80,56]實測落在拱門洞正中·柱間夾人→移出）｜傭兵公會=東南大廣場｜
-    //   海音神官隊長=禮拜堂長椅前（神官↔禮拜堂）｜盟主=王座水池平台右側石地（階梯上方·避池避渠）｜
-    //   帝倫=左側迴廊（水渠以西·避開雙立柱）｜末格叫賣=大廣場星紋旁。⚠️中央斜拱廊牆基線≈y=0.7(x−52)+38（x52→72）·牆面再往上約 10%，此帶全禁站。
-    town_heine_castle: [[52, 84], [76, 62], [68, 72], [66, 34], [42, 22], [42, 22], [27, 48], [66, 54]]
+// M5.3 以原底圖的寬高百分比記錄腳底。每個點逐圖核對，包含模式限定角色與兩位收購者。
+// 依詩蒂與特羅斯互斥，共用盟主位置。換圖時請一併複查地形。
+const TOWN_GROUND = {
+    town_silver_knight: { // 銀騎士村
+        npc_glin: [30.8, 53.2], npc_wh_silver: [68.4, 56.1], npc_moli: [41.2, 70.3],
+        npc_finn: [30, 75.2], npc_joel: [51.8, 42.6], npc_ricky: [63.6, 44.9],
+        npc_red: [39.7, 41.1], npc_ally_silver_knight: [65.1, 68.4],
+        buyers: [[44.6, 55.7], [55.2, 60.4]]
+    },
+    town_kent_castle: { // 肯特城
+        npc_nikki: [42.7, 37.5], npc_wh_kent: [64.9, 37.7], npc_ally_b: [46.3, 47],
+        npc_ismael: [64.5, 48.9], npc_pandora: [50.1, 71.8], npc_kent_guard: [54.1, 59.7],
+        npc_esti: [54.3, 38.3], npc_tros: [54.3, 38.3], npc_obel: [54.1, 48.9],
+        buyers: [[41.5, 56.4], [60.4, 77.3]]
+    },
+    town_windwood_castle: { // 風木城
+        npc_landish: [35.5, 41.9], npc_wh_windwood: [62, 40.9], npc_ww_guard: [41.7, 55.9],
+        npc_esti: [48.5, 40], npc_tros: [48.5, 40], npc_hert: [58.4, 59.5],
+        npc_ally_windwood_castle: [32.4, 63.6],
+        buyers: [[48.8, 66.3], [49.1, 82.4]]
+    },
+    town_heine_castle: { // 海音城
+        npc_suvan: [57.8, 56.6], npc_wh_heine: [74.1, 65.7], npc_ally_heinec: [65.8, 67.8],
+        npc_heine_guard: [45.6, 33.3], npc_esti: [47.4, 23.1], npc_tros: [47.4, 23.1],
+        npc_diren: [27.8, 44.9],
+        buyers: [[32.6, 35.2], [75.6, 51.9]]
+    },
+    town_talking: { // 說話之島
+        npc_gilen: [29.5, 47], npc_basin: [50.2, 45.1], npc_wh_talking: [26.5, 63.6],
+        npc_pandora: [47.1, 77.7], npc_ladal: [69, 46.2], npc_falin: [59, 39.2],
+        npc_ryan: [58.1, 28], npc_james: [37.2, 57.8], npc_gunter: [38.9, 72.9],
+        npc_yuria: [58.9, 85.8], npc_rabiani: [49.9, 69.1], npc_ally_talking: [45.7, 58],
+        buyers: [[55.3, 51.7], [31.5, 79]]
+    },
+    town_elf: { // 妖精森林
+        npc_elpin: [38.7, 52.1], npc_wh_elf: [46.3, 39.9], npc_linda: [56.7, 38.4],
+        npc_elion: [65.7, 35.1], npc_nalien: [25.5, 60.5], npc_narupa: [67.7, 50.8],
+        npc_elfqueen: [49.5, 56.9], npc_elf: [42.3, 70.8], npc_ent: [77.5, 53.2],
+        npc_pan: [53.5, 71.3], npc_rekne: [35.1, 64.4], npc_brabo: [69, 62.5],
+        npc_robinson: [30.1, 68.2], npc_mother: [61.1, 62.5], npc_ally_elf: [68.1, 76.1],
+        buyers: [[51.8, 48.1], [37.4, 78.8]]
+    },
+    town_gludin: { // 古魯丁村莊
+        npc_arena: [34.9, 56.4], npc_wh_gludin: [25.1, 47.2], npc_lucy: [37.6, 71.8],
+        npc_ally_gludin: [65.5, 56.1], npc_austin: [47.1, 37.5],
+        buyers: [[47.4, 57], [55.9, 69.1]]
+    },
+    town_gludio: { // 燃柳村
+        npc_os: [58.8, 39.4], npc_ally_gludio: [62.2, 62.9],
+        buyers: [[46.1, 50.4], [51.3, 69.5]]
+    },
+    town_giran: { // 奇岩
+        npc_meyer: [60.6, 79.2], npc_wino: [77.7, 62.5], npc_vangil: [70.3, 52.7],
+        npc_evert: [51.8, 86.7], npc_moliya: [32.5, 63.8], npc_hector: [53.1, 71.7],
+        npc_herbert: [62.6, 39.3], npc_lentis: [29.4, 39.7], npc_sebas: [49.4, 30.2],
+        npc_wh_giran: [29.9, 75.6], npc_ally_giran: [65.9, 60.9],
+        buyers: [[39.1, 78.3], [41.3, 34.6]]
+    },
+    town_heine: { // 海音
+        npc_bit: [28.2, 49.6], npc_wh_heine: [42.3, 31.6], npc_ally_heine: [56.2, 37.9],
+        npc_lumiel: [26.9, 33.9], npc_duwen: [49.7, 51.9], npc_esti: [61.2, 45.1],
+        npc_isba: [22.4, 51.9],
+        buyers: [[41, 49.1], [46.6, 64]]
+    },
+    town_oren: { // 歐瑞村莊
+        npc_piwood: [62.2, 55.3], npc_wh_oren: [51, 37.1], npc_ally_oren: [46.4, 56.8],
+        npc_ibelbin: [34.4, 53.4], npc_david: [74, 60.6], npc_tros: [37.5, 70.8],
+        buyers: [[55.5, 71.8], [44.5, 84.1]]
+    },
+    town_aden: { // 亞丁
+        npc_lawen: [25.4, 57.6], npc_wh_aden: [67.7, 25.4], npc_upni: [56.5, 48.5],
+        npc_norse: [42, 65.9], npc_baowu: [65.3, 69.3], npc_arkata: [33.9, 39.4],
+        npc_ally_aden: [49.4, 80.7],
+        buyers: [[55.5, 66.7], [31.7, 74.4]]
+    },
+    town_elder_council: { // 長老會議廳
+        npc_dantes_lord: [50, 36.2], npc_atelier: [63.6, 58.9], npc_ally_elder_council: [74.2, 69.5],
+        buyers: [[40.7, 63.3], [54.8, 74.6]]
+    },
+    town_pride: { // 傲慢之塔入口
+        npc_pride_shop: [24.1, 60.2], npc_bamut: [66.5, 50.4], npc_ally_pride: [38.6, 69.5],
+        _pride_entrance: [50.9, 57.2],
+        buyers: [[59.8, 71.8], [43, 42.8]]
+    },
+    town_rift: { // 時空裂痕入口
+        npc_ally_rift: [64.3, 51.9], _rift_entrance: [47.5, 55.5],
+        buyers: [[35.7, 47.7], [54.9, 67.2]]
+    },
+    town_ivory_tower: { // 象牙塔
+        npc_paro: [28, 54.9], npc_taras: [38.7, 33.5], npc_tas: [38.2, 57.4],
+        npc_bayes: [75.7, 56.3], npc_bian: [66.5, 45.7], npc_digallatin: [53.1, 34],
+        npc_dytite: [52.2, 58], npc_mystic_mage: [65.5, 67.3], npc_ally_ivory_tower: [58.4, 78.8],
+        buyers: [[46, 73.9], [30.9, 43]]
+    },
+    town_witon: { // 威頓村
+        npc_masha: [66.8, 43.4], npc_han: [50, 50.8], npc_keluya: [34.9, 45.9],
+        npc_zeus_golem: [29.6, 72.5], npc_doll_merchant: [50.5, 77.5], npc_wh_witon: [76.6, 52],
+        npc_doruga_bell: [42.6, 87], npc_mimi: [24.6, 57.2], npc_riley_aide: [56.4, 33.5],
+        npc_ally_witon: [64.4, 60.4],
+        buyers: [[41.5, 67.3], [50.5, 67.5]]
+    },
+    town_sherine: { // 席琳神殿
+        npc_sherine: [66.7, 44.9], npc_io: [45.9, 66.1], npc_ally_sherine: [34.8, 65],
+        buyers: [[55.4, 70.3], [33.3, 46.4]]
+    },
+    town_silent: { // 沉默洞穴
+        npc_skvati: [25.1, 56.6], npc_wh_silent: [64.6, 40.5], npc_saedia: [40.7, 41.7],
+        npc_kupu: [40.4, 59.3], npc_kororanz: [33.7, 65], npc_runde: [50.7, 51.3],
+        npc_kang: [64, 67.2], npc_brudica: [57.2, 36.6], npc_ally_silent: [55.2, 73.1],
+        buyers: [[48.5, 64], [30.4, 45.5]]
+    },
+    town_hyperia: { // 希培利亞村莊
+        npc_wh_hyperia: [28.5, 40.7], npc_sphere: [47.4, 23.1], npc_bartel: [64.8, 53],
+        npc_shenien: [47.1, 52.7], npc_ally_hyperia: [51.9, 66.7],
+        buyers: [[35.7, 57], [52.8, 38.8]]
+    },
+    town_behemoth: { // 貝希摩斯
+        npc_wh_behemoth: [34.5, 49.4], npc_sempal: [52.8, 36.9], npc_pir: [61.1, 56.6],
+        npc_procel: [46.3, 58.3], npc_ally_behemoth: [68.6, 40.5],
+        buyers: [[46.1, 71], [56.5, 67.2]]
+    },
+    town_flame_audience: { // 炎魔謁見所
+        npc_flame_shadow: [47.6, 58], npc_imp: [30, 71.4], npc_flame_smith: [27.2, 50.2],
+        npc_flame_aide: [59.1, 38.6], npc_ally_flame_audience: [63.3, 71.4],
+        buyers: [[39.8, 41.5], [56, 48.7]]
+    },
+    town_pirate_village: { // 海賊島村莊
+        npc_boni: [44.5, 39.2], npc_wh_pirate: [34.2, 45.1], npc_shimizhe: [70.6, 39.6],
+        npc_ally_pirate_village: [41.8, 60],
+        buyers: [[54, 54.2], [64.2, 64.2]]
+    },
 };
-// 🏴 叫賣玩家只會在這些安全區出現。獨立保留站位，避免在原始 NPC 格位用盡後回繞並貼近人物或落到場景物件上。
-const TOWN_WANDERING_BUYER_SPOTS = {
-    town_silver_knight: [55, 60], town_talking: [53, 60], town_elf: [54, 48], town_gludio: [50, 60], town_gludin: [50, 58],
-    town_giran: [48, 48], town_heine: [43, 64], town_oren: [54, 70], town_aden: [60, 62],
-    town_elder_council: [38, 60], town_pride: [62, 70], town_rift: [30, 50], town_ivory_tower: [69, 63],
-    town_witon: [52, 68], town_silent: [54, 72], town_hyperia: [57, 68], town_behemoth: [52, 72],
-    town_pirate_village: [56, 58]
-};
-// 同城出現兩位收購者時，第二位從已驗證的原收購點周圍挑選空位；實際選點還會避開當前城鎮的所有 NPC。
-const TOWN_WANDERING_BUYER_OFFSETS = [[0, 0], [-12, 0], [12, 0], [0, -14], [0, 14], [-12, -10], [12, -10], [-12, 10], [12, 10]];
-const TOWN_WANDERING_BUYER_MIN_GAP = 12;   // 以 800×450 地圖換算，至少約 54px 的垂直／96px 的水平腳點距離。
-// 🌳 v3.2.92 逐 NPC 站位覆蓋（少數巨型 NPC 佔位過大會遮住鄰居點擊→釘固定角落）：townId → { npcId: [x%, y%(腳點)] }
-//   安特(spr 847)＝110×145px 巨樹人·放正中央會蓋住兩側 NPC 的點擊熱區→改釘右上角(y=43 使 145px 身體＋名牌完整落在 450px 地圖內不被裁)
-const TOWN_NPC_POS_OVERRIDE = {
-    // 安特(847·110×145)釘右上角；精靈女皇(854·11×19極小)原站在迷幻森林之母(2725·88×96 石像)正上方被 100% 蓋住→移到安特讓出的中央空位(可點)
-    town_elf: { npc_ent: [84, 43], npc_elfqueen: [48, 62] },
-    // 🌲 v3.3.28 移除海音琉米埃爾覆蓋（v3.3.6 針對舊背景中央大樹·新運河圖已改由 TOWN_NPC_SPOTS index 對位＝植樹花壇旁）
-    // 🏰 v3.3.10 三城堡盟主(依詩蒂/特羅斯·只顯示其一)釘在王座/祭壇前中央·其餘主要 NPC 由 TOWN_NPC_SPOTS 上移聚集靠近；兩 id 同座標(擇一顯示)
-    town_kent_castle: { npc_esti: [50, 35], npc_tros: [50, 35] },      // 肯特城：王座頂端中央(藍地毯上緣)
-    town_windwood_castle: { npc_esti: [48, 35], npc_tros: [48, 35] },  // 風木城：祭壇頂端中央(綠十字毯上緣)
-    town_heine_castle: { npc_esti: [42, 22], npc_tros: [42, 22] },     // 海音城：王座水池平台右側石地（v3.6.02 隨站位重排上移·舊點[48,35]在階梯下混入人群）
-    town_pride: { _pride_entrance: [49, 58] },                          // 新增公會後仍維持原入口告示位置
-    town_rift: { _rift_entrance: [48, 58] }                             // 新增公會後仍維持原入口告示位置
-};
-// 每個安全區都提供同一個隊員管理入口。既有公會不動；缺少者在地圖初始化時補入，避免把同一份 NPC 資料散落到各城鎮清單。
-const ALLY_GUILD_TOWN_SPOTS = {
-    town_silver_knight: [70, 72], town_windwood_castle: [31, 70], town_talking: [43, 52], town_elf: [75, 78],
-    town_gludio: [72, 60], town_giran: [75, 68], town_aden: [48, 84], town_elder_council: [74, 70],
-    town_pride: [31, 75], town_rift: [66, 46], town_ivory_tower: [68, 84], town_witon: [64, 58],
-    town_sherine: [28, 72], town_silent: [64, 74], town_hyperia: [73, 65], town_behemoth: [75, 52],
-    town_flame_audience: [65, 74], town_pirate_village: [28, 70]
-};
+
 function ensureTownAllyGuilds() {
     if (!DB || !DB.towns) return;
-    Object.keys(ALLY_GUILD_TOWN_SPOTS).forEach(townId => {
+    Object.keys(TOWN_GROUND).forEach(townId => {
         let town = DB.towns[townId];
         if (!town || !Array.isArray(town.npcs) || town.npcs.some(npc => npc && npc.type === 'ally')) return;
         let id = 'npc_ally_' + townId.replace(/^town_/, '');
         town.npcs.push({ id:id, n:'傭兵公會', title:'協力', type:'ally', d:'傭兵公會替你牽起命運的絲線，召喚其他存檔位的角色一起作戰，並可管理出戰隊員的裝備與專屬任務。' });
-        let overrides = TOWN_NPC_POS_OVERRIDE[townId] || (TOWN_NPC_POS_OVERRIDE[townId] = {});
-        overrides[id] = ALLY_GUILD_TOWN_SPOTS[townId];
     });
 }
 ensureTownAllyGuilds();
-function _townNpcLayout(n, townId) {
-    if (n <= 0) return [];
-    let spots = TOWN_NPC_SPOTS[townId];
-    let out = [];
-    if (spots && spots.length) {
-        for (let i = 0; i < n; i++) {
-            let s = spots[i % spots.length], wrap = Math.floor(i / spots.length);
-            out.push({ x: Math.min(92, s[0] + wrap * 3), y: Math.min(90, s[1] + wrap * 2) });   // 回繞時往右下微移避免完全重疊
+
+// 以首張身體圖的下緣校正透明留白，整組同步移動，待機換幀時不重新取樣。
+const townFootOffsets = new Map();
+function alignTownFeet(img) {
+    const el = img.parentElement;
+    if (!el || !img.naturalWidth) return;
+    const key = img.src.replace(/idle_\d+\.png$/, '');
+    if (!townFootOffsets.has(key)) {
+        const canvas = document.createElement('canvas');
+        const w = canvas.width = img.naturalWidth;
+        const h = canvas.height = img.naturalHeight;
+        try {
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const pixels = ctx.getImageData(0, 0, w, h).data;
+            let bottom = -1, top = h, left = w, right = -1, footL = w, footR = -1;
+            for (let y = h - 1; y >= 0; y--) {
+                for (let x = 0; x < w; x++) {
+                    if (pixels[(y * w + x) * 4 + 3] < 96) continue;
+                    if (bottom < 0) bottom = y;
+                    if (y >= bottom - 4) {
+                        footL = Math.min(footL, x);
+                        footR = Math.max(footR, x);
+                    }
+                    top = y;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+            townFootOffsets.set(key, bottom < 0 ? null : {
+                width: right - left + 1, height: bottom - top + 1,
+                x: (footL + footR + 1) / 2, top
+            });
+        } catch {
+            townFootOffsets.set(key, null); // 本機檔案限制讀取像素時沿用原錨點
         }
-        return out;
     }
-    // fallback（無專屬圖的攻城城堡等）：置中格狀
-    let cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * 1.7))));
-    let rows = Math.ceil(n / cols);
-    let per = [], rem = n, left = rows;
-    for (let r = 0; r < rows; r++) { let c = Math.ceil(rem / left); per.push(c); rem -= c; left--; }
-    let colStep = 15, rowStep = 16, yc = 60, idx = 0;
-    for (let r = 0; r < rows; r++) {
-        let m = per[r];
-        let y0 = yc + (r - (rows - 1) / 2) * rowStep;
-        for (let j = 0; j < m; j++, idx++) {
-            let x = 50 + (j - (m - 1) / 2) * colStep + ((idx * 37) % 5 - 2) * 0.35;
-            let y = y0 + ((idx * 29) % 3 - 1) * 0.3;
-            out.push({ x: Math.max(8, Math.min(92, x)), y: Math.max(22, Math.min(90, y)) });
-        }
+    const box = townFootOffsets.get(key);
+    if (!box) return;
+    // 名牌、點擊區和後備陰影以可見尺寸定位。原尺寸圖層共用同一個偏移，保留王冠錨點。
+    el.style.width = box.width + 'px';
+    el.style.height = box.height + 'px';
+    const art = document.createElement('span');
+    art.className = 'tn-art';
+    art.style.cssText = 'position:absolute;pointer-events:none;width:' + img.naturalWidth +
+        'px;left:' + (box.width / 2 - box.x) + 'px;top:' + (-box.top) + 'px';
+    el.querySelectorAll('img').forEach(layer => art.appendChild(layer));
+    el.appendChild(art);
+    if (el.classList.contains('wandering-player')) {
+        const hit = document.createElement('span');
+        hit.className = 'l1-buyer-hit';
+        hit.style.cssText = 'width:100%;height:100%';
+        el.appendChild(hit);
     }
-    return out;
 }
 
-function _townNpcMapPoint(npc, index, pos, overrides) {
-    let ov = overrides[npc.id];
-    return ov ? { x: ov[0], y: ov[1] } : (pos[npc._spotIdx != null ? npc._spotIdx : index] || { x: 50, y: 60 });
-}
-
-function _townPointDistance(a, b) {
-    // 地圖為 16:9，x 軸每 1% 的實際像素約為 y 軸的 1.78 倍。
-    return Math.hypot((a.x - b.x) * (16 / 9), a.y - b.y);
-}
-
-function _townWanderingBuyerPositions(vis, townId, pos, overrides) {
-    let base = TOWN_WANDERING_BUYER_SPOTS[townId];
-    if (!base) return {};
-    let occupied = vis
-        .filter(npc => !npc._wanderer)
-        .map((npc, index) => _townNpcMapPoint(npc, index, pos, overrides));
-    let buyers = vis
-        .filter(npc => npc._wanderer)
-        .sort((a, b) => (a.currency === 'gold' ? 1 : 0) - (b.currency === 'gold' ? 1 : 0));
-    let out = {};
-
-    buyers.forEach((npc, index) => {
-        let candidates = TOWN_WANDERING_BUYER_OFFSETS.map(offset => ({
-            x: Math.max(8, Math.min(92, base[0] + offset[0])),
-            y: Math.max(22, Math.min(90, base[1] + offset[1]))
-        }));
-        let gapOf = point => occupied.length
-            ? Math.min.apply(null, occupied.map(other => _townPointDistance(point, other)))
-            : Infinity;
-        let baseGap = gapOf(candidates[0]);
-        // 單一 NPC 或第一位仍優先原本手工確認過的安全點；只有已太靠近既有 NPC 時才避讓。
-        let best = (index === 0 && baseGap >= TOWN_WANDERING_BUYER_MIN_GAP)
-            ? candidates[0]
-            : candidates.reduce((picked, point) => gapOf(point) > gapOf(picked) ? point : picked, candidates[0]);
-        out[npc.id] = best;
-        occupied.push(best);   // 第二位同時避開第一位，避免立繪與名牌互相吃掉點擊。
-    });
-    return out;
+function townSpriteReady(event) {
+    event.currentTarget.dataset.idleReady = '1';
+    alignTownFeet(event.currentTarget);
+    _scheduleTownLabelResolve();
 }
 
 // 城鎮地圖背景：沿用 TOWN_BG_1920/SPECIAL_TOWN_BG/TOWN_AREA_BG 解析，但用較淡遮罩(場景清楚)
@@ -2168,7 +2200,7 @@ function renderTownNPCMap(townId) {
         return true;
     }).map(npc => {
         if ((npc.id === 'npc_esti' || npc.id === 'npc_tros') && typeof clanNpcDisplayName === 'function') {
-            return Object.assign({}, npc, { n:clanNpcDisplayName(), _sourceSpotIdx:(td.npcs || []).indexOf(npc) });
+            return Object.assign({}, npc, { n:clanNpcDisplayName() });
         }
         return npc;
     });
@@ -2186,26 +2218,17 @@ function renderTownNPCMap(townId) {
         }
     } catch (e) {}
     if (!vis.length) return;
-    // ⚠️ 站位要以「NPC 在未過濾 td.npcs 中的原始索引」對位，不能用過濾後的順序。
-    //    否則像威頓村的 npc_han（classicHide、位於索引 1 非末尾）在經典模式被濾掉時，
-    //    其後所有 NPC 的手工站位會整體前移一格、最後一格閒置。虛擬 NPC（塔/裂痕入口、叫賣玩家）續接末尾。
-    {
-        let _base = (td.npcs || []).length, _extra = 0;
-        vis.forEach(npc => {
-            let _oi = Number.isInteger(npc._sourceSpotIdx) ? npc._sourceSpotIdx : (td.npcs || []).indexOf(npc);
-            npc._spotIdx = (_oi >= 0) ? _oi : (_base + (_extra++));
-        });
-    }
-    let _spotN = vis.reduce((m, npc) => Math.max(m, (npc._spotIdx || 0) + 1), 0);
-    let pos = _townNpcLayout(_spotN, townId);
-    let ovr = TOWN_NPC_POS_OVERRIDE[townId] || {};
-    let buyerPositions = _townWanderingBuyerPositions(vis, townId, pos, ovr);
+    const ground = TOWN_GROUND[townId];
+    let buyerIndex = 0;
     let used = new Set();
     // 🔒 v3.2.99 先把所有「專屬/固定/角色」sprite 佔位，避免池分配的 NPC 搶走稍後才出現的固定 NPC 的圖
     //   （例：肯特城堡 奧貝勒固定 1049，若 伊賽馬利 先抽到 1049 就會撞臉；先預留固定圖 → 池分配自動避開）
     vis.forEach(npc => { let fk = npc._spr || NPC_SPR_FIXED[npc.id] || NPC_SPR_ROLE[npc.type]; if (fk) used.add(fk); });
     vis.forEach((npc, i) => {
-        let p = (npc._wanderer && buyerPositions[npc.id]) || _townNpcMapPoint(npc, i, pos, ovr);
+        const point = ground && (npc._wanderer ? ground.buyers[buyerIndex++] : ground[npc.id]);
+        // 新增地圖或角色尚未設定站位時仍可互動。
+        const [x, y] = point || [30 + i % 5 * 10, 45 + Math.floor(i / 5) * 14];
+        const p = { x, y };
         // 玩家 NPC 使用 classanim 的無武器 idle（三方向隨機·由 wanderingBuyerSpriteData 依 id 決定），本體與影子各自同步播放。
         if (npc._wanderer && typeof wanderingBuyerSpriteData === 'function') {
             let spr = wanderingBuyerSpriteData(npc);
@@ -2213,6 +2236,7 @@ function renderTownNPCMap(townId) {
             let shadow0 = spr.shadows && spr.shadows[0] ? spr.shadows[0].src : '';
             let el = document.createElement('div');
             el.className = 'town-npc wandering-player';
+            el.dataset.npcId = npc.id;
             el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.zIndex = Math.round(p.y * 10);
             let align = (typeof pvpClampAlignment === 'function') ? pvpClampAlignment(npc.alignmentValue) : Math.max(-32767, Math.min(32767, Math.round(Number(npc.alignmentValue) || 0)));
             let nameHtml = (typeof pvpNameHtml === 'function') ? pvpNameHtml(npc.n, align, 'tn-name') : '<span class="tn-name">' + npc.n + '</span>';
@@ -2230,7 +2254,7 @@ function renderTownNPCMap(townId) {
             let crownImg = el.querySelector('.tn-castle-crown');
             if (crownImg) bodyImg.addEventListener('load', () => _townCastleCrownAlign(crownImg, bodyImg));
             if (crownImg) setTimeout(() => _townCastleCrownAlign(crownImg, bodyImg), 0);
-            bodyImg.addEventListener('load', _scheduleTownLabelResolve, { once: true });
+            bodyImg.addEventListener('load', townSpriteReady, { once: true });
             _townNpcSprites.push({
                 img: bodyImg,
                 crown: crownImg,
@@ -2246,6 +2270,7 @@ function renderTownNPCMap(townId) {
         let cat = NPC_SPR[key] || NPC_SPR['1256'];
         let el = document.createElement('div');
         el.className = 'town-npc';
+        el.dataset.npcId = npc.id;
         el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.zIndex = Math.round(p.y * 10);
         let crownHtml = _townCastleCrownHtml(npc);
         if (crownHtml) el.classList.add('has-castle-crown');
@@ -2264,7 +2289,7 @@ function renderTownNPCMap(townId) {
         let crownImg = el.querySelector('.tn-castle-crown');
         if (crownImg) bodyImg.addEventListener('load', () => _townCastleCrownAlign(crownImg, bodyImg));
         if (crownImg) setTimeout(() => _townCastleCrownAlign(crownImg, bodyImg), 0);
-        bodyImg.addEventListener('load', _scheduleTownLabelResolve, { once: true });   // 🏷️ 圖片載入拿到真實高度後再排名牌
+        bodyImg.addEventListener('load', townSpriteReady, { once: true });
         let wImg = cat.w ? el.querySelector('.tn-weapon') : null;   // 🔥 火焰疊層與本體同步推進
         _townNpcSprites.push({ img: bodyImg, crown: crownImg, wimg: wImg, wframes: (cat.w ? _npcWeaponFrames(key) : null), frames: _npcFrames(key), phase: (i * 3) % 8, last: -1 });
     });
@@ -2339,7 +2364,7 @@ function _townNpcAnimTick() {
     if (!_townNpcSprites.length) return;
     let t = Date.now();
     for (const s of _townNpcSprites) {
-        if (!s.frames || !s.frames.length) continue;
+        if (!s.img.dataset.idleReady || !s.frames || !s.frames.length) continue;
         let fi = (Math.floor(t / 125) + s.phase) % s.frames.length;
         if (fi !== s.last) {
             s.last = fi;

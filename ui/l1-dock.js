@@ -1473,11 +1473,22 @@
       stageW: W,
       stageH: H,
       aspect: 16 / 9,
-      nativeW: Math.max(1600, Math.ceil(H * 16 / 9)),
+      nativeW: Math.max(W, 1600, Math.ceil(H * 16 / 9)),
       bounds: npcData.bounds,
       points: npcData.points,
       obstacles: obstacles,
     });
+    // 避讓面板或極端長寬比迫使鏡頭縮小時，底圖和腳點以同一座標系補足短邊。
+    if (layout.mapW < W) {
+      layout.mapW = W;
+      layout.x = 0;
+      layout.bandX = false;
+    }
+    if (layout.mapH < H) {
+      layout.mapH = H;
+      layout.y = 0;
+      layout.bandY = false;
+    }
     tv.style.setProperty('--town-map-w', layout.mapW + 'px');
     tv.style.setProperty('--town-map-h', layout.mapH + 'px');
     tv.style.setProperty('--town-map-x', layout.x + 'px');
