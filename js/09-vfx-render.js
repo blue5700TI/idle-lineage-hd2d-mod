@@ -2649,7 +2649,26 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
     });
 }
-setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { window.L1_FIELD_STAGE?.sync(); } catch (e) {} try { _mobAnimApply(); window.L1_FIELD_STAGE?.align(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
+function _fieldStageEngage() {
+    const stage = window.L1_FIELD_STAGE;
+    if (!stage?.engage || !stage.mode || stage.mode === 'eco') return;
+    const entries = [];
+    if (_pmState?.el && _pmState.act !== 'death' && typeof player !== 'undefined' && player && !player.dead && (player.hp || 0) > 0) {
+        entries.push({ actor: player, el: _pmState.el, uid: player._faceTgtUid, lane: 0 });
+    }
+    const allies = (typeof player !== 'undefined' && player && player.allies) || [];
+    let meleeLane = 1;
+    for (const ally of allies) {
+        if (!ally || stage.ranged(ally)) continue;
+        const st = _allySpriteStates[String(ally._slot)];
+        if (st?.el && st.act !== 'death' && !ally._downed && (ally.curHp || 0) > 0) {
+            entries.push({ actor: ally, el: st.el, uid: ally._faceTgtUid, lane: meleeLane });
+        }
+        meleeLane++;
+    }
+    stage.engage(entries);
+}
+setInterval(() => { if (!document.hidden && !(typeof catchupActive === 'function' && catchupActive())) { try { window.L1_FIELD_STAGE?.sync(); } catch (e) {} try { _mobAnimApply(); window.L1_FIELD_STAGE?.align(); } catch (e) {} try { _updateFreezeFx(); } catch (e) {} try { _updateMobSkillFx(); } catch (e) {} try { _allySpritesApply(); } catch (e) {} try { _playerMorphApply(); } catch (e) {} try { _fieldStageEngage(); } catch (e) {} } }, Math.floor(1000 / MOB_ANIM_FPS));
 
 // 🌙 v3.6.03 掛網記憶體釋放：切到背景的瞬間清空 #vfx-layer 全部特效元素＋冰凍/怪技能追蹤 dict。
 //    背景分頁的移除管線全數停擺（animationend 不觸發·WAAPI onfinish 暫停·setTimeout 節流至 1/分鐘），

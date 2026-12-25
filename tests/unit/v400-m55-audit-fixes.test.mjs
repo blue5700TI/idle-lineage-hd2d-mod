@@ -190,10 +190,68 @@ test('M5.5-A 近戰常駐前線、自然步行節奏與前進邁步狀態', () =
   mLong.currentTime = mLong.contact.approach;
   assert.equal(stage.approaching(sprite), false);
 
-  // 原地貼怪連砍（距離 <= 14px）：approach <= 30ms、不觸發邁步
+  // 原地貼怪連砍（距離 <= 18px）：approach <= 30ms、lunge === 0 不前後抽搐、不觸發邁步
   curFrom = mLong.contact.x + 'px ' + mLong.contact.y + 'px';
   stage.attack(actor, sprite, 1, 0);
   const mStay = motions.at(-1);
   assert.ok(mStay.contact.approach <= 30, '原地續砍 approach 應 <= 30ms');
+  assert.equal(mStay.frames[2].translate, mStay.frames[1].translate, '原地續砍 lunge 應為 0 不抽搐');
   assert.equal(stage.approaching(sprite), false);
+});
+
+test('M5.5-B 高攻速續接不降速、engage 主動接敵與微補跑不清場守門', () => {
+  const motions = [];
+  let curFrom = 'none';
+  const liveSlots = [{ dataset: { uid: '1' } }];
+  const view = {
+    dataset: {}, children: [], contains: () => true, removeAttribute() { delete this.dataset.m5; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 450 }),
+    querySelectorAll: (sel) => (sel === '.mob-target[data-uid]' ? liveSlots : []),
+  };
+  const sprite = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 260, width: 100, bottom: 373 }),
+    animate(frames) {
+      const m = { frames, currentTime: 0, playState: 'running', cancel() { this.cancelled = true; } };
+      motions.push(m);
+      return m;
+    },
+  };
+  const ctx = vm.createContext({
+    document: { querySelector: () => view, addEventListener() {} },
+    state: {}, mapState: { current: 'zone_39' }, DB: { items: {} },
+    _vfxSlotRect: () => ({ left: 660, top: 200, width: 100, height: 140 }),
+    getComputedStyle: () => ({ translate: curFrom }),
+    L1_GAME_SETTINGS: { getQualityMode: () => 'classic_hd2d' },
+  });
+  ctx.window = ctx;
+  vm.runInContext(read('ui/l1-field-stage.js'), ctx);
+  const stage = ctx.L1_FIELD_STAGE;
+  stage.sync();
+  const actor = { d: { aspd: 0.15 } };
+
+  // 1) 同目標高攻速續接：沿用剩餘抵達時間，絕不拖慢成阿基里斯效應
+  stage.attack(actor, sprite, 1, 0);
+  const m1 = motions.at(-1);
+  assert.ok(m1.contact.approach >= 150 && m1.contact.approach <= 280, '長距離 approach 應介於 150–280ms');
+  m1.currentTime = 140;
+  curFrom = '120px -20px';
+  stage.attack(actor, sprite, 1, 0);
+  const m2 = motions.at(-1);
+  assert.ok(
+    Math.abs(m2.contact.approach - (m1.contact.approach - 140)) <= 2,
+    `續接 approach(${m2.contact.approach}) 應等於剩餘抵達時間(${m1.contact.approach - 140})`
+  );
+
+  // 2) engage()：未追蹤或換目標時主動接敵；已在追蹤同目標時不重複重置
+  const beforeEngage = motions.length;
+  stage.engage([{ actor, el: sprite, uid: '1', lane: 0 }]);
+  assert.equal(motions.length, beforeEngage, '已在追蹤同目標時 engage 不應重置動畫');
+  liveSlots.push({ dataset: { uid: '2' } });
+  stage.engage([{ actor, el: sprite, uid: '2', lane: 0 }]);
+  assert.equal(motions.length, beforeEngage + 1, '目標切換時 engage 應立即主動接敵');
+
+  // 3) 源碼守門：js/03-combat-core.js 僅於背景或長補跑(>=1s)才執行 _vfxClearAll()
+  const core = read('js/03-combat-core.js');
+  assert.match(core, /if \(_hidden \|\| owed >= 10\)\s*\{\s*try\s*\{\s*if \(typeof _vfxClearAll === 'function'\) _vfxClearAll\(\)/);
 });

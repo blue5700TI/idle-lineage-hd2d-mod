@@ -127,8 +127,8 @@
     }
     function point(uid) { return points.get(String(uid)); }
 
-    // 主角固定在中央，近戰傭兵交錯包圍。遠攻不占接敵位置。
-    const arc = [[44, 0], [78, -55], [73, 58], [126, -14], [128, 46], [32, -91], [164, -68], [169, 84]];
+    // 主角居左前穩距不疊羅漢，近戰隊友以 2:1 斜角橢圓貼身圍毆（上下／側翼包夾，不揮空氣）。
+    const arc = [[58, 4], [46, -24], [44, 28], [8, -32], [6, 36], [86, -14], [84, 20], [-38, -22]];
     function walking(el) {
         const a = motions.get(el);
         return !!a?.contact.long && a.currentTime >= a.contact.back;
@@ -137,7 +137,7 @@
         const a = motions.get(el);
         if (!a || !a.contact.stepWalk) return false;
         const t = a.currentTime || 0;
-        return t >= 0 && t < a.contact.approach - 16;
+        return t >= 0 && t < a.contact.approach - 35;
     }
     function contactDelay(uid) {
         if (quality !== 'classic_hd2d') return;
@@ -175,12 +175,29 @@
         const [fx, fy] = from.split(' ').map(parseFloat);
         const distance = Math.hypot(x, y);
         const moveDist = Math.hypot(x - (fx || 0), y - (fy || 0));
-        const inPlace = !classic && moveDist <= 14;
-        // 方案 A：均速步行換怪（不再 0.15s 滑冰飄移）＋打完常駐前線 2.4 秒（清場才走回隊形）
-        const approach = classic ? 55 : (inPlace ? 18 : Math.min(460, Math.max(120, Math.round(moveDist * 1.45))));
-        const lunge = classic ? 10 : (inPlace ? 4 : 5);
-        const back = classic ? 180 : approach + 2400;
-        const duration = classic ? 260 : back + Math.min(720, Math.max(260, Math.round(distance * 2.1)));
+        const sameLive = !classic && last && last.playState !== 'finished' && last.contact?.uid === uid
+            && Math.hypot(x - last.contact.x, y - last.contact.y) <= 18;
+        const lastT = sameLive ? (last.currentTime || 0) : 0;
+        const stillWalking = sameLive && lastT < last.contact.approach;
+        const inPlace = !classic && moveDist <= 18;
+        let approach;
+        if (classic) {
+            approach = 55;
+        } else if (inPlace) {
+            approach = 12;
+        } else if (stillWalking) {
+            // 高攻速連砍續接同目標：嚴格沿用原定剩餘抵達時間，絕不重算拖慢成阿基里斯效應
+            approach = Math.max(16, Math.round(last.contact.approach - lastT));
+        } else if (moveDist <= 26) {
+            approach = Math.max(45, Math.round(moveDist * 2.2));
+        } else {
+            // 俐落跑向目標（150–280ms 抵達，跟得上滿編高傷與高攻速節奏）
+            approach = Math.min(280, Math.max(150, Math.round(moveDist * 0.85)));
+        }
+        const lunge = classic ? 10 : (inPlace ? 0 : 2);
+        const back = classic ? 180 : approach + 2800;
+        const duration = classic ? 260 : back + Math.min(680, Math.max(240, Math.round(distance * 1.9)));
+        const stepWalk = stillWalking ? !!(last.contact.stepWalk && approach > 45) : (!classic && moveDist > 26);
         const a = el.animate([
             { translate: from, offset: 0, easing: classic ? 'ease-out' : 'linear' },
             { translate: at(0), offset: approach / duration },
@@ -189,10 +206,36 @@
             { translate: at(0), offset: back / duration, easing: classic ? 'cubic-bezier(.32,.15,.68,.85)' : 'linear' },
             { translate: 'none', offset: 1 }
         ], { duration });
-        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk: !classic && moveDist > 26, long: distance > 165 };
+        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk, long: distance > 165 };
         if (!classic) root.L1_FIELD_WALK?.move(el, a);
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };
+    }
+
+    function engage(entries) {
+        if (!quality || quality === 'eco' || !scene || document.hidden || state.ff || root.__vfxOff || !Array.isArray(entries) || !entries.length) return;
+        const slots = scene.querySelectorAll?.('.mob-target[data-uid]') || [];
+        if (!slots.length) return;
+        const liveUids = new Set();
+        let firstLiveUid = null;
+        for (const s of slots) {
+            const u = s?.dataset?.uid;
+            if (u == null || u === '') continue;
+            const k = String(u);
+            if (!liveUids.size) firstLiveUid = u;
+            liveUids.add(k);
+        }
+        if (!liveUids.size) return;
+        for (const entry of entries) {
+            if (!entry) continue;
+            const { actor, el, uid, lane } = entry;
+            if (!actor || !el || !el.isConnected || ranged(actor)) continue;
+            const targetUid = (uid != null && liveUids.has(String(uid))) ? uid : firstLiveUid;
+            const cur = motions.get(el);
+            if (!cur || cur.playState === 'finished' || String(cur.contact?.uid) !== String(targetUid) || (cur.currentTime || 0) >= cur.contact.back) {
+                attack(actor, el, targetUid, lane);
+            }
+        }
     }
 
     function pet(el, i, pet, dir) {
@@ -210,6 +253,6 @@
             target.top + target.height * .76 - r.top - r.height * y / 100);
     }
 
-    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, walking, approaching, contactDelay, pet, get mode() { return quality; } };
+    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, engage, walking, approaching, contactDelay, pet, get mode() { return quality; } };
     root.document?.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 })(window);

@@ -6,10 +6,19 @@
 
 ## 目前狀態（2026-12-25 · Antigravity）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官＋方案 A 近戰常駐前線步行調校已完成，並已補寫 `PROJECT_STATUS.md`（涵蓋 v3.0 收官至 v4.0 M5.5 完整里程碑與發版檢查清單），本機提交、未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1225-1732`**，`CODE_VERSION: code-cfa236aa17d7`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、220/220、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766`（PID 29288 運行中）實機試玩並回報微調項目。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5.5 發版前健檢收官、方案 A、方案 B（修復微補跑清場瞬移、高攻速續接降速、2:1 貼身包圍與主動接敵）與 `PROJECT_STATUS.md` 均已完成並本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-1833`**，`CODE_VERSION: code-e1146617baae`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。目前等待使用者於 `127.0.0.1:8766` 實機試玩回饋。
 
 ## 最近完成
+
+- **v4.0 M5.5-B 野外戰鬥手感深度修復：微補跑不清場瞬移＋高攻速續接不降速＋2:1 貼身包圍＋主動接敵＋移除 `M54-HANDOFF.md`（1225-1833 · Antigravity，基準 1188812dd）**
+  - **5 大實機錄影診斷根因與修復（純顯示層，零改動數值／攻速／掉落／亂數／SIG1）**：
+    1. `js/03-combat-core.js`：`_vfxClearAll()` 改為僅於背景或長補跑（`_hidden || owed >= 10`，`>=1s`）清場，根治前景微掉幀每 ~1s 把近戰全體瞬移回左側起點與蒸發傷害數字。
+    2. `ui/l1-field-stage.js`：重寫高攻速同目標續接（嚴格沿用剩餘抵達時間 `last.contact.approach - lastT`、消除阿基里斯效應）；長距跑速調俐落（`150–280ms`）；重調 2:1 斜角貼身包圍橢圓 `arc`（主角拉開至 `58, 4` 不疊羅漢，隊友上下／側翼貼身包夾不揮空氣）；原地連砍 `lunge = 0` 去抽搐；`approaching()` 提前 `35ms` 交棒揮刀幀；新增純視覺 `engage(entries)`。
+    3. `ui/l1-field-walk.js`：同步調整 8 向死騎步頻為前進 `64ms`／回程 `82ms`、提前 `35ms` 交棒攻擊精靈。
+    4. `js/09-vfx-render.js`：8fps ticker 新增 `_fieldStageEngage()` 主動補接敵（不重置已在追蹤同目標之動畫）。
+    5. 依使用者指示移除根目錄未追蹤之歷史交接檔 `M54-HANDOFF.md`。
+  - **驗證**：新增 `M5.5-B` 單元測試，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-e1146617baae`）；重錄滿編 7 人實戰影片 `.scratch/m55-verify/v4-real-combat-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`、戰鬥期間 `inCombatClears=[]` **0 次誤清場**、古魯丁地監 5F 打死亡騎士 `medianDist=71px`、`p90Dist=72px`、`farOver220Count=0`），以 `4 FPS` 高解析逐幀親眼驗收象牙塔 6F、古魯丁地監 5F 與奇岩安全區均流暢自然、零瞬移零殘留。
 
 - **補寫 `PROJECT_STATUS.md` 準備 v4.0 發版（1225 · Antigravity，基準 1a6774d8b）**
   - 補齊 `v3.0-classic-hud`、`SPR-02`（長老／克特）、`v3.0-ui`（`v3.0-stable`）與 `v4.0 M0`～`M5.5 + 方案 A` 完整里程碑、原生分層架構／資源盤點（`core/` 8、`ui/` 7、`data/` 2、`styles/` 7、`audio/` 1、`rpg/arenas/` 43 張、5 組圖集）、發版前檢查清單與未實機覆蓋項，並將底部啟動步驟更新為 `v4-unified` 現行 `127.0.0.1:8766` 說明。未修改任何程式碼與簽章檔，亦未動根目錄未追蹤檔 `M54-HANDOFF.md`。
@@ -60,18 +69,7 @@
 - **v4.0 M4 野外練功區分區 HD-2D 大底圖大擴圖（1224-2218 · Gemini）**：
   - **10 張全新 `1600×900` 暗黑寫實 2:1 斜角分區大底圖（`rpg/arenas/field_*_hd.jpg`）**：新增深層地監（`deep_dungeon`）、象牙塔（`ivory_tower`）、海音水下／伊娃王國（`heine_water`）、龍之谷深處地監（`dragon_dungeon`）、傲慢之塔中高層（`pride_upper`）、歐瑞雪原與冰晶雪壁（`oren_snow`）、風木荒漠與蟻洞沙窟（`desert_ant`）、夢幻之島秘境（`dream_island`）、遺忘之島與海賊荒岸（`forgotten_island`）、拉斯塔巴德／魔族暗黑聖殿（`dark_citadel`）；全 10 張皆通過中央 `35%–70% × 42%–82%` 戰鬥站立帶離線疊合總覽圖逐張目視體檢。
   - **多對一主題映射與 `O(1)` 零閃爍查表（`data/db-field-scenes.js`、`ui/l1-stage-idle.js`、`js/13-shop-save.js`、`ui/l1-dock.js`）**：連同既有 6 張構成 **16 大區域主題圖庫**，覆蓋全遊戲 **140+ 個**高頻野外／地監／高塔／副本檔名鍵；於 `js/13-shop-save.js` `applyAreaBackground()` 改為原生同步查表並直接觸發 `L1_DOCK.syncStageAmbientBackdrop()`，徹底根除 `updateUI()` 重寫舊圖與 `#l1-stage-ambient` 之間的閃爍競態，並保留 `l1_stage_idle` 逃生門可逆還原。
-  - **驗證**：新增 `tests/unit/v400-m4-field-backdrops.test.mjs`（驗證 16 張 JPEG 實存與 SOF 尺寸 `1600×900`、130+ 鍵名與精準查表可逆性），雙簽章與 `verify-all.mjs` 7/7 關全過（29 支、198/198、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`）；無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機連切全 10 大新區域地圖全數 `visible: true, matched: true`（`0 pageerror`、`0` 筆 HTTP 404），並親眼目視通過象牙塔 6F、伊娃王國、傲慢之塔 51~60F 與歐瑞雪原實戰截圖。**未實機驗證**：實體手機、整夜掛機。
-
-- **v4.0 M3.3 57 支 `afk-*` 精華原生整併進 6 支 `core/` 模組 × M3 大掃除收官（1220-0330 · Gemini）**：
-  - **6 支原生核心模組（均採 UMD 雙寫＋`try/catch`＋完整保留各自 `AFK_TOGGLES` 逃生門）**：
-    - `core/save-engine.js`（`L1_SAVE_ENGINE`，9 支：`lzcache`、`synccompress`、`clanroster`、`allyslim`、`storage`、`fullsave`、`quotawarn`、`reissueid`、`diag`）；
-    - `core/offline-engine.js`（`L1_OFFLINE_ENGINE`，5 支：`ui`、`extradata`、`offline`、`history`、`powersave`）；
-    - `core/world-systems.js`（`L1_WORLD_SYSTEMS`，18 支：`statpts`、`statlist`、`mercguard`、`squadsync`、`ancdrop`、`relicaffix`、`relicbatch`、`bossavoid`、`bossring`、`invlist`、`eqlist`、`npclist`、`trackinfo`、`trackmaps`、`relicguard`、`wpnfix`、`relicvariant`、`retrial`）；
-    - `core/items-economy.js`（`L1_ITEMS_ECONOMY`，13 支：`autobuy`、`junkmgr`、`bmprice`、`enhtarget`［順手修正註解 1 處禁用詞］、`attrbatch`、`cursebatch`、`sellguard`、`anyclass`、`locksafe`、`buyercompat`、`traditional`、`warehouse`、`whbatch`）；
-    - `core/codex-service.js`（`L1_CODEX_SERVICE`，11 支：`slotinfo`、`loadslots`［保留 `BAR_DATA_URI`］、`dex`、`training`、`itemsearch`、`toast`、`notip`、`dollcursor`、`dograce`、`pwa`［保留 `MOD_RPG.getKeepUrls`］、`sw`）；
-    - `core/wiki-codex.js`（`L1_WIKI_CODEX`，獨立原生小百科，原 450 KB `afk-wiki.js`）。
-  - **根目錄大瘦身與守門更新**：刪除 57 支已整併之 `afk-*.js`（根目錄 76 支 `afk-*.js` 僅留逃生門地基 `afk-toggles.js`），`index.html` `<script>` 總數由 140 支降至 **72 支**；更新 `scripts/verify-all.mjs` 第 4/7 關與第 7/7 關錨點指向 `core/codex-service.js`，新增 `tests/unit/v400-m33-core-consolidation.test.mjs`。
-  - **驗證**：新增 `tests/unit/v400-m33-core-consolidation.test.mjs` 等 6 支原生核心模組收官，雙簽章與 `verify-all.mjs` 7/7 關全過（28 支、196/196、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-a46adab4c4f8`）；無頭 Chrome 載入 `.testdata/` 真實存檔完成 `1920×977` 全路徑實測（6 支 `core/` 全掛載、掉落圖鑑彈窗開關、共用倉庫 656 件＋可穿篩選／紅底／批次擴充、條列背包 691 件＋搜尋＋廢品標記、說話之島港口野外實戰＋立即存檔＋重載後角色與 656 件倉庫 100% 無損保留）並目視通過倉庫與背包截圖（`0 pageerror`、`0` 筆 HTTP 404）。**未實機驗證**：實體手機、整夜掛機。
+  - **驗證**：無頭 Chrome 載入 `.testdata/` 真實存檔於 `1920×977` 實機連切全 10 大新區域地圖全數 `visible: true, matched: true`（`0 pageerror`、`0` 筆 HTTP 404），`verify-all.mjs` 7/7 關全過（29 支、198/198、`FORBIDDEN_HITS=0`、`CODE_VERSION: code-29246ce79ee4`）。**未實機驗證**：實體手機、整夜掛機。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
