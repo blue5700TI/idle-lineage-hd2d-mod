@@ -37,7 +37,24 @@
             map = id;
             if (scene && quality) scene.dataset.m5 = quality;
         }
+        scene?.toggleAttribute?.('data-m5-solo', quality === 'classic_hd2d' && !player.allies?.length);
         return quality;
+    }
+
+    // 主角固定在中央，近戰傭兵交錯包圍。遠攻不占接敵位置。
+    const arc = [[38, 8], [68, -38], [65, 54], [113, -11], [115, 38], [32, -78], [153, -54], [153, 70]];
+    function walking(el) {
+        const a = motions.get(el);
+        return !!a?.contact.long && a.currentTime >= a.contact.back;
+    }
+    function contactDelay(uid) {
+        if (quality !== 'classic_hd2d') return;
+        for (const a of motions.values()) {
+            const hit = a.contact;
+            if (uid !== hit.uid || hit.used || a.currentTime > hit.approach + 80) continue;
+            hit.used = true;
+            return Math.max(0, hit.approach + 32 - a.currentTime);
+        }
     }
 
     function attack(actor, el, uid, lane) {
@@ -54,21 +71,27 @@
         const from = motions.has(el) ? getComputedStyle(el).translate : 'none';
         last?.cancel();
         const r = el.getBoundingClientRect();
-        const reach = 41 + 14 * Math.abs(lane);
+        const [reach, shift] = arc[lane] || arc[0];
         const dx = Math.max(0, (target.left + target.width / 2 - r.left - r.width / 2) / zoom - reach);
-        const dy = (target.top + target.height * .76 - r.bottom) / zoom + 46 + lane * 32;
+        const dy = (target.top + target.height * .76 - r.bottom) / zoom + 49 + shift;
         const classic = mode === 'classic';
         const x = classic ? Math.min(24, dx) : dx;
-        const y = classic ? 0 : Math.max(-115, Math.min(64, dy));
-        const at = (extra) => (x + extra) + 'px ' + y + 'px';
-        const duration = classic ? 260 : Math.min(850, Math.max(440, (actor.d?.aspd || .5) * 1000 + 180));
+        const y = classic ? 0 : Math.max(-165, Math.min(128, dy));
+        const at = extra => (x + extra) + 'px ' + y + 'px';
+        const [fx, fy] = from.split(' ').map(parseFloat);
+        const distance = Math.hypot(x, y);
+        const approach = classic ? 55 : Math.min(160, 48 + Math.hypot(x - (fx || 0), y - (fy || 0)) * .32);
+        const back = classic ? 180 : approach + Math.min(520, Math.max(200, (actor.d?.aspd || .5) * 1000 + 25));
+        const duration = classic ? 260 : back + Math.min(330, 120 + distance * .5);
         const a = el.animate([
             { translate: from, offset: 0, easing: 'ease-out' },
-            { translate: at(0), offset: .22 },
-            { translate: at(9), offset: .34 },
-            { translate: at(0), offset: .7, easing: 'ease-in-out' },
+            { translate: at(0), offset: approach / duration },
+            { translate: at(10), offset: (approach + 42) / duration, easing: 'ease-out' },
+            { translate: at(1), offset: (approach + 114) / duration },
+            { translate: at(0), offset: back / duration, easing: 'cubic-bezier(.32,.15,.68,.85)' },
             { translate: 'none', offset: 1 }
         ], { duration });
+        a.contact = { uid, approach, back, long: distance > 165 };
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };
     }
@@ -88,6 +111,6 @@
             target.top + target.height * .76 - r.top - r.height * y / 100);
     }
 
-    root.L1_FIELD_STAGE = { sync, clear, formation, ranged, attack, pet, get mode() { return quality; } };
+    root.L1_FIELD_STAGE = { sync, clear, formation, ranged, attack, walking, contactDelay, pet, get mode() { return quality; } };
     root.document?.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 })(window);

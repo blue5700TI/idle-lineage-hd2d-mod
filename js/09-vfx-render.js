@@ -306,18 +306,28 @@ function playSpellFx(skn, mob, caster) {
             top = (ay - fxH * (cfg.ay != null ? cfg.ay : 0.9)) + 'px';
         };
         _computeGeom();
+        // 以實際身體中心保留輪廓，地面型法術仍依原有腳底座標播放。
+        const protectTarget = el => {
+            if (cfg.proj || !window.L1_FIELD_STAGE?.mode) return;
+            const x = ax - parseFloat(left), y = r.top + r.height * _anc.vc - parseFloat(top);
+            el.style.maskImage = 'radial-gradient(ellipse ' + r.height * .29 + 'px ' + r.height * .35 +
+                'px at ' + x + 'px ' + y + 'px, #0002 35%, #0006 70%, #000c 100%), linear-gradient(#0006 ' +
+                (r.top - parseFloat(top)) + 'px, #000 ' + (y + r.height * .15) + 'px)';
+            el.style.maskComposite = 'intersect';
+        };
         let mkImg = (src, extraCls, blend) => {
             let el = document.createElement('img');
             el.className = 'vfx-spell' + (extraCls ? ' ' + extraCls : '');
             el.dataset.fxkey = fxKey;
             el.src = src;
             el.style.width = fxW + 'px'; el.style.height = fxH + 'px'; el.style.left = left; el.style.top = top;
+            protectTarget(el);
             if (blend) el.style.mixBlendMode = blend;
             layer.appendChild(el);
             nodes.push(el);
             return el;
         };
-        let _applyGeom = (elm) => { if (elm) { elm.style.width = fxW + 'px'; elm.style.height = fxH + 'px'; elm.style.left = left; elm.style.top = top; } };
+        let _applyGeom = (elm) => { if (elm) { elm.style.width = fxW + 'px'; elm.style.height = fxH + 'px'; elm.style.left = left; elm.style.top = top; protectTarget(elm); } };
         // 🎯 v3.0.5 投射物「飛行」：proj 型特效由施法者飛向目標命中點(ax,ay)·途中循環播放幀·抵達即消失(取代原地疊播·符合「取代丟出去的投射物」)。
         //    施法者優先用傳入的隊伍成員 sprite；未傳時才以玩家變身 sprite／戰鬥區底部中央為起點。
         if (cfg.proj) {
@@ -469,7 +479,9 @@ function playSelfFx(skn, anchorRect) {   // 🩹 v3.0.95 第2參 anchorRect（�
         let ar = _arFallback ? 1 : (first.naturalWidth / first.naturalHeight);
         let fxH, fxW, left, top;
         let _geom = () => {
-            fxH = refH * (cfg.h || 0.5); fxW = fxH * ar;
+            fxH = refH * (cfg.h || 0.5);
+            if (window.L1_FIELD_STAGE?.mode) fxH = Math.min(fxH, refH * .38, refH * .48 / ar);
+            fxW = fxH * ar;
             let pr = anchorRect || ((typeof _pmCasterRect === 'function') ? _pmCasterRect() : null);   // 🧝 v3.0.49 玩家變身 sprite 顯示中→特效錨定 sprite 身上（水平置中）；v3.0.95 顯式錨點優先
             if (pr) {
                 left = (pr.left + pr.width / 2 - fxW / 2) + 'px';
@@ -680,7 +692,8 @@ function _vfxFlush() {
         for (const it of reads) {
             let cx = it.cx, cy = it.top + it.h * 0.45;
             // 🩸 傷害數字＝玩家最在意的資訊、單一輕量文字節點→放寬上限至 200，使快速/多段攻擊(龍騎士、AoE、傭兵/召喚同時打)也穩定顯示，不再整批被略過
-            if (layer.childElementCount < 200) _vfxNumber(cx + (Math.random() * 26 - 13), it.top + it.h * 0.40, it.p.dmg, it.p.ele, it.p.big);
+            if (layer.childElementCount < 200) _vfxNumber(cx + (Math.random() * 26 - 13), it.top + it.h * 0.40, it.p.dmg, it.p.ele, it.p.big, { ...it, uid: it.p.uid });
+            try { window.L1_FIELD_FX?.impact(it.p.uid, cx, cy); } catch (e) {}
             // ⛔ v3.0.104 取消「白光打擊特效」（命中衝擊環 _vfxImpact + 火花）：改由命中濺血當唯一命中回饋（舊 _vfxImpact 衝擊環死碼已於 v3.5.48 清除·如需恢復可從 GitHub 版本庫找回）
             if (!window.__vfxOff && layer.childElementCount < 150) _vfxBlood(cx, cy, it.p.big);   // 🩸 v3.0.103 命中濺血（小顆·無殘留）：純特效·輕量小 div 故上限放寬至 150
         }
@@ -698,9 +711,9 @@ function vfxMiss(mob) {
     if (r.width === 0) return;
     let layer = _vfxLayer();
     if (layer.childElementCount >= 200) return;
-    _vfxNumber(r.left + r.width / 2 + (Math.random() * 18 - 9), r.top + r.height * 0.40, '未命中', 'miss');
+    _vfxNumber(r.left + r.width / 2 + (Math.random() * 18 - 9), r.top + r.height * 0.40, '未命中', 'miss', false, { uid: mob.uid, cx: r.left + r.width / 2, top: r.top, h: r.height });
 }
-function _vfxNumber(x, y, dmg, ele, big) {
+function _vfxNumber(x, y, dmg, ele, big, anchor) {
     if (window.__vfxNumOff) return;   // 🔢 v3.0.2 「只關傷害數字」獨立開關：關掉所有飄動傷害數字(致命/非致命皆走此唯一渲染點)·其餘特效不受影響
     let el = document.createElement('div');
     let isMiss = ele === 'miss';
@@ -720,9 +733,14 @@ function _vfxNumber(x, y, dmg, ele, big) {
     } else {
         el.textContent = dmgText;
     }
+    let release;
+    if (anchor && window.L1_FIELD_STAGE?.mode) {
+        try { release = window.L1_FIELD_FX?.number(el, anchor, dmg, ele, big); } catch (e) {}
+    }
     _vfxLayer().appendChild(el);
-    el.addEventListener('animationend', () => el.remove(), { once: true });
-    _vfxTimeout(() => { if (el.parentNode) el.remove(); }, 1400);
+    const remove = () => { release?.(); el.remove(); };
+    el.addEventListener('animationend', remove, { once: true });
+    _vfxTimeout(remove, 1400);
 }
 // 🩸 v3.0.103 命中濺血：命中點噴數顆小紅血滴（帶重力弧線→淡出·無殘留貼花·怪物不變色）。爆擊/重擊噴更多。純裝飾·吃 window.__vfxOff。顆粒小、不上 box-shadow 保持不搶眼。
 const _VFX_BLOOD_COLORS = ['#7f1d1d', '#991b1b', '#b91c1c', '#dc2626', '#ef4444'];
@@ -796,7 +814,7 @@ function vfxKill(mob) {
         let _anc = _mobImgAnchor(box.querySelector('img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2)'));   // 🎯 v2.6.45 錨到怪物實體視覺中心(非方框中心)→爆裂/數字落在怪身上
         let bcx = r.left + r.width / 2, bcy = r.top + r.height / 2;   // 方框幾何中心(殘影全圖覆蓋用)
         let cx = r.left + r.width * _anc.hc, cy = r.top + r.height * _anc.vc;   // 怪物身體中心(爆裂環/核心/粒子用)
-        try { window.L1_FIELD_FX?.kill(mob.uid, r, _anc); } catch (e) {}
+        try { window.L1_FIELD_FX?.kill(mob.uid, r, _anc); window.L1_FIELD_FX?.impact(mob.uid, cx, cy); } catch (e) {}
         _vfxLastKillRect = { left: r.left, top: r.top, width: r.width, height: r.height };   // 供稀有掉落閃光定位
         let layer = _vfxLayer();
         // 🩸 致命一擊的傷害數字：死怪在下一幀渲染前已被 settleDeadMobs 移除→渲染側 HP-delta 抓不到，故在此(格子 DOM 仍在)補顯示，使龍騎士等「一/二擊秒殺」也看得到傷害
@@ -805,7 +823,7 @@ function vfxKill(mob) {
           let _kbig = mob._vfxBig; mob._vfxBig = false;   // 'crit'|'heavy'：致命擊的爆擊/重擊旗標仍在(渲染未重設)
           if (_kdmg > 0 && layer.childElementCount < 200) {
               let _kele = (mob.justHit && mob.justHit !== true) ? mob.justHit : 'normal';
-              _vfxNumber(cx + (Math.random() * 26 - 13), r.top + r.height * Math.max(0.12, _anc.vc - 0.30), _kdmg, _kele, _kbig);   // 🎯 v2.6.45 數字浮於怪身上方(相對身體中心·非固定 0.40 方框位)
+              _vfxNumber(cx + (Math.random() * 26 - 13), r.top + r.height * Math.max(0.12, _anc.vc - 0.30), _kdmg, _kele, _kbig, { uid: mob.uid, cx, top: r.top, h: r.height });   // 🎯 v2.6.45 數字浮於怪身上方(相對身體中心·非固定 0.40 方框位)
           }
         }
         let color = mob.boss ? '#ffd54f' : '#ff8a5c';
@@ -1092,6 +1110,8 @@ function playArrowFx(who, target, delayMs) {
             let dx = tx - sx, dy = ty - sy;
             el.animate(
                 [ { transform: 'translate(-50%,-50%)', opacity: .95 },
+                  ...(field === 'classic_hd2d' ? [{ transform: 'translate(calc(-50% + ' + dx / 2 +
+                      'px), calc(-50% + ' + (dy / 2 - Math.min(12, Math.hypot(dx, dy) * .035)) + 'px))', opacity: 1 }] : []),
                   { transform: 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))', opacity: 1 } ],
                 { duration: ARROW_FX_MS, easing: 'cubic-bezier(.35,.05,.6,1)' }
             ).onfinish = () => el.remove();
@@ -2475,6 +2495,9 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
         if (base) { act = mv ? 'walk' : 'idle'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % base.length; _useW = false; }
     }
     if (act === null) return;
+    if (act === 'idle' && a.walk?.length && window.L1_FIELD_STAGE?.walking(_pmState.el)) {
+        act = 'walk'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % a.walk.length;
+    }
     if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
     let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
     let I = _pmState.imgs;
@@ -2516,8 +2539,7 @@ function _allySpriteTrigger(ally, k, skId) {   // js/06 掛點：allyAttackOnce�
         let st = _allySpriteStates[String(ally._slot)];
         if (!st || st.act === 'death') return;
         if (k === 'attack' && window.L1_FIELD_STAGE?.mode) {
-            const index = player.allies.indexOf(ally);
-            const lane = (1 + Math.floor(index / 2)) * (index % 2 ? 1 : -1);
+            const lane = 1 + player.allies.filter(a => !window.L1_FIELD_STAGE.ranged(a)).indexOf(ally);
             window.L1_FIELD_STAGE.attack(ally, st.el, ally._faceTgtUid, lane);
         }
         if (st.act === 'skill' && k === 'attack') {   // 🔮 v3.0.96 鏡像玩家(v3.0.94)：技能動畫優先——攻擊排隊(pendAtk)到技能播完才播（傭兵受擊走 HP-delta 本就不打斷施法）
@@ -2602,6 +2624,9 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         }
         if (act === null && a.idle) { act = 'idle'; f = (Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) + i * 3) % a.idle.length; _useW = false; }   // 隊員間錯相（+i*3）
         if (act === null) return;
+        if (act === 'idle' && a.walk?.length && window.L1_FIELD_STAGE?.walking(st.el)) {
+            act = 'walk'; f = Math.floor(Date.now() / (1000 / MOB_ANIM_FPS)) % a.walk.length;
+        }
         if (window.L1_FIELD_STAGE?.mode === 'eco' && act !== 'death') { act = 'idle'; f = 0; _useW = false; }
         let seq = (act === 'skill' && _useW) ? a.wskill : a[act]; if (!seq || !seq[f]) return;
         if (st.imgs.bd.src !== seq[f].src) st.imgs.bd.src = seq[f].src;

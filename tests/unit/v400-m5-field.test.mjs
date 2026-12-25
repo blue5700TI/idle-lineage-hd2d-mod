@@ -53,7 +53,7 @@ function stageFixture() {
     const ctx = vm.createContext({
         document: {
             querySelector: () => view, addEventListener() {},
-            createElement: () => ({ style: {}, dataset: {}, appendChild() {}, remove() {}, animate: sprite.animate })
+            createElement: () => ({ style: {}, dataset: {}, appendChild(child) { if (child.textContent) this.textContent = child.textContent; }, remove() {}, animate: sprite.animate })
         },
         state: {}, mapState: { current: 'zone_10' }, DB: { items: {} },
         _vfxSlotRect: () => ({ left: 400, top: 200, width: 100, height: 140 }),
@@ -168,4 +168,56 @@ test('傭兵連射不擠占原版特效名額，省電時保留主角的特效�
     assert.equal(base.children[0].hidden, true);
     expire();
     assert.equal(base.childElementCount, 0);
+});
+
+test('近戰分站、長距回程與命中閃光只讀取演出時間', () => {
+    const { stage, actor, sprite, ctx, motions, set } = stageFixture();
+    ctx._vfxSlotRect = () => ({ left: 680, top: 200, width: 100, height: 140 });
+    const points = new Set();
+    for (let lane = 0; lane < 8; lane++) {
+        stage.attack(actor, sprite, 9, lane);
+        const a = motions.at(-1);
+        points.add(a.frames[1].translate);
+        assert.ok(a.frames.every((f, i) => !i || f.offset > a.frames[i - 1].offset));
+        a.currentTime = 0;
+        assert.equal(stage.walking(sprite), false);
+        assert.equal(stage.contactDelay(8), undefined);
+        assert.ok(stage.contactDelay(9) > 0);
+        assert.equal(stage.contactDelay(9), undefined);
+        a.currentTime = a.contact.back;
+        assert.equal(stage.walking(sprite), true);
+    }
+    assert.equal(points.size, 8);
+    set('eco');
+    assert.equal(stage.walking(sprite), false);
+});
+
+test('傷害分流、固定合計窗口及舊節點清理不影響新數字', () => {
+    const { fx, ctx } = stageFixture();
+    let now = 0;
+    ctx.performance = { now: () => now };
+    const show = (ele, dmg) => {
+        const el = { style: {}, textContent: String(dmg), querySelector: () => null };
+        el.release = fx.number(el, { uid: 7, cx: 600, top: 220, h: 100 }, dmg, ele, false);
+        return el;
+    };
+    const first = show('normal', 100);
+    now = 200;
+    const sum = show('normal', 70);
+    assert.equal(first.style.visibility, 'hidden');
+    assert.equal(sum.textContent, '170 (2)');
+    assert.notEqual(show('fire', 40).style.top, sum.style.top);
+    first.release();
+    now = 320;
+    assert.equal(show('normal', 90).textContent, '90');
+    assert.equal(sum.style.visibility, 'hidden');
+});
+
+test('連續掉寶十二格不重疊且一般物品不擠掉稀有物', () => {
+    const { fx, view } = stageFixture();
+    fx.kill(7, { left: 430, top: 220, width: 80, height: 120 }, { hc: .5, bc: .8 });
+    for (let i = 0; i < 12; i++) fx.loot(7, { n: '寶物', legend: true }, 1);
+    fx.loot(7, { n: '普通', gachaWeight: 10 }, 1);
+    assert.equal(view.children.length, 12);
+    assert.equal(new Set(view.children.map(n => n.style.left + '/' + n.style.top)).size, 12);
 });

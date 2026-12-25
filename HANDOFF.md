@@ -4,12 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-24 · Codex）
+## 目前狀態（2026-12-25 · Codex）
 
-- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5 滿版野外動態演出已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
-- 版本 **`1224-2322`**，`CODE_VERSION: code-79430d4f7ce5`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（30 支、203/203、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`**。M4 基準為 `91e3bc1e1`（`v4-m4`、`mod/v4-unified`）。**M5 與 M5.1 戰場演出精修已完成，僅本機提交，未推送**。沒有使用者明確同意不可 push。
+- 版本 **`1225-0034`**，`CODE_VERSION: code-416f828e96bd`。雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（30 支、206/206、`FORBIDDEN_HITS=0`）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 
 ## 最近完成
+
+- **v4.0 M5.1 戰場演出精修（1225-0034 · Codex，基準 abf1a2937）**
+  - P0 近戰依實際近戰人數分站，目標輪廓遮罩、輔助特效縮小，傷害分流。300 ms 內同類傷害顯示合計值，括號為筆數。舊數字隱藏但照原時程釋放，避免改變粒子亂數。
+  - P1 主角腳圈、單人 HD 放大 8%、接敵停留、命中閃光與依距離回位。長距回程閒置時優先使用既有行走幀，無行走幀的死亡騎士變身保留原姿勢。P2 羽箭弧線與亮尾、掉寶 4 欄 3 列優先保留稀有物，光柱仍在擊殺點。
+  - 隔離 Chrome 載入 SIG1 測試副本，古魯丁地監 5 樓檢查 Lv84 王族、騎士單練與四人／六人隊加 Lv59 高等牧羊犬，三檔切換及回城。自然戰鬥前後連拍的怪物和施法時點有差異。手機僅測瀏覽器窄版，未測整夜掛機。
+  - 另以同一快照、固定亂數、高血量目標、正式普攻分支跑 120 Tick，傭兵與寵物每 6 Tick 出手。v4-m4 原始演出函式與 M5.1 三檔逐擊差異 0。原存檔間隔約 0.28266 秒時主角 42 次、總傷害 12,458、亂數 2,044 次。指定 0.19 秒時 63 次、總傷害 14,996、亂數 2,159 次。未改戰鬥時鐘、公式、存檔與資產。
 
 - **v4.0 M5 滿版放置野外戰場動態演出（1224-2322 · Codex）**
   - `ui/l1-field-stage.js`、`ui/l1-field-fx.js`、`styles/l1-field-stage.css` 接上既有精靈時鐘。主角與傭兵依武器分排，寵物跟隨，近戰連擊從目前位置續接。沿用八方向羽箭與原廠法術，擊殺 UID 與實際入袋物品配對才播光柱。行動版與關閉全螢幕殼沿用舊版配置。
@@ -68,14 +74,6 @@
     - 「技能」頁改為「手風琴單卡展開＋統一古銅炭岩表單＋預設折疊之自動維持技能（含已開數量與全開／全關）」，調整 `community.wideWidth` 為 `392`；
     - 「戰術」頁精簡為單行總開關（點選任一戰術磚自動開啟接管）＋ 2×3 簡明副標磚 ＋ 預設折疊「進階策略」與「個別隊員指令」。
   - **驗證**：雙簽章、`verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）與獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 真實存檔完成 `1075×900`（隊伍／戰術／技能／全開全關／快切聯動）、`1280×800` 與 `1920×1080` 截圖目視驗收（`0 pageerror`、`0` 筆新 404）。**未實機驗證**：實體手機、整夜掛機。
-
-- **M2.8 深度稽核缺口修復與實機端對端複測（1213-1156 · Gemini）**：
-  - **純決策與儲存／日誌契約（`mod/mod-squad-cmd.js`）**：修正 `getMemberCapabilities` 移除不存在的 `sk_knight_iron_guard`/`sk_warrior_taunt` 與虛構旗標，改讀 `TEAM_AURA_SKILLS`/`TEAM_SHARE_BUFFS`/`DISPEL_SKILL_IDS`/`GUARD_SKILL_IDS` 真實鍵名並驗證自動啟用開關與排除吸血攻擊技；實作 `persistStatusByScope` 隔離角色損毀警告不跨角殘留；統一自訂模式 `priorityRescue`/`reserveMpPct` 單一真相並繼承起點值；新增 `markManualTemplateLogged` 與 `initialized` 根治手動切模板重複印日誌；安全區狀態摘要即時清除殘留野外 `autoRule`；`buildIdleSnapshot()` 納入 `necroSkeletonList`。
-  - **放置端全路徑與生命週期清理（`js/06-status-allies.js`、`js/23-summons.js`、`js/11-world-map.js`、`js/13-shop-save.js`）**：補齊 7 處漏網 `getTarget()`（魔杖共鳴補償、立方 `mrdown`、粉碎能量、固定異常、屠宰者、心靈破壞、魔力奪取）；`allyMaintainBuffs` 改為待命時照常遞減 Buff 秒數／變身且僅擋新增施放並檢查保留魔力；補齊 `shareTeamBuffs` 保留魔力與心靈破壞 `mpDmgPct` 估算；落實高壓續航／優先救援先補血再淨化或 HoT；修正純支援／呼喚盟友行為與 `necroSkeletonTick` 戰術接入；`changeMap`／`loadGame` 清空戰術暫態與快取。
-  - **2D 討伐殿堂與經典／手機介面補完（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`ui/l1-window-manager.js`、`index.html`、`js/10-ui-tabs.js`、`styles/windows.css`、`mod/mod-shell-integrate.js`、`mod/mod-workbench.js`）**：殿堂補齊 `uidToStableId` 對照、手動待命停補血、同伴獨立 `effMode` 牽引上限、護衛不重設既有合法目標與 `cycleHallTacticManualOrAuto`（切過待命再點或右鍵恢復自動）；戰術 UI 消除自訂重複欄位、護衛排除自身、修復每秒自動刷新 `commSt.subTab === 'tactic'`（消滅 `domWinMap` 錯誤），並於手機／非 `v4shell` 新增黑鐵古銅「戰術」頁籤（區分 `戰績換裝` 與 `戰術` 雙頁無衝突）。
-  - **驗證**：新增 `tests/unit/v400-m28-tactics.test.mjs` `M2.8-Audit1`~`M2.8-Audit5` 與修正 EOF 空行，雙簽章與 `verify-all.mjs` 7/7 關全過（26 支、188/188、`FORBIDDEN_HITS=0`）；獨立無頭 Chrome 連 `127.0.0.1:8766` 載入 `.testdata/` 實測 `1075×841`（去重單筆日誌、待命不攻且 Buff 照減、純支援法師治療且不攻、保留魔力 30% 攔截一般施法／HP ≤ 25% 救援放行、自動切換即時刷新狀態卡、回村清暫態、SIG1 無 `_lastVictimId`、Slot 1 損毀不污染 Slot 4、逃生門不重置冷卻、以及免費練習 2D 殿堂實戰切換「護衛 → 手·待命 → 護衛」恢復自動）、`1024×600` 與手機 `390×844` 戰術頁切換（`0 pageerror`、遊戲資源 `0` 筆 404，僅 Browser 自動對 `/favicon.ico` 回 404）。**未實機驗證**：實體手機、整夜掛機。
-
-較早的交接紀錄見 `git show v4-m4:HANDOFF.md`。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

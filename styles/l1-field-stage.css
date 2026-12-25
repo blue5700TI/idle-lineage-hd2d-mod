@@ -18,30 +18,72 @@ html.l1-v4-client #battle-view[data-m5] #mob-list .mob-target { min-width: 0; }
 }
 html:has(#battle-view[data-m5="eco"]) #vfx-layer :is(.vfx-spell, .vfx-arrow, .vfx-blood) { display: none; }
 html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display: none; }
+#battle-view[data-m5-solo] #player-morph-sprite {
+    scale: 1.08;
+    transform-origin: 50% calc(100% - 49px);
+}
+#battle-view[data-m5="classic_hd2d"] #player-morph-sprite::before {
+    content: "";
+    position: absolute;
+    bottom: 42px;
+    left: 50%;
+    translate: -50% 0;
+    width: 47px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #ffe19cc4;
+    box-shadow: inset 0 0 6px #f6bd5766, 0 0 5px #ffa53666;
+}
+@keyframes m5-number {
+    from { opacity: .8; transform: translate(-50%, -50%) scale(.9); }
+    15%, 72% { opacity: 1; transform: translate(-50%, calc(-50% - 4px)); }
+    to { opacity: 0; transform: translate(-50%, calc(-50% - 11px)); }
+}
+.m5-impact {
+    position: fixed;
+    z-index: 36;
+    pointer-events: none;
+    width: 32px;
+    height: 32px;
+    translate: -50% -50%;
+    rotate: 22deg;
+    background: radial-gradient(#fff, #ffe38a 36%, #ff9336);
+    clip-path: polygon(50% 0, 57% 42%, 100% 50%, 57% 58%, 50% 100%, 43% 58%, 0 50%, 43% 42%);
+}
+html:has(#battle-view[data-m5="classic_hd2d"]) .vfx-arrow {
+    filter: drop-shadow(-5px 0 1px #ffe5a3b0) drop-shadow(0 1px 2px #291505);
+}
+html:has(#battle-view[data-m5]) #vfx-layer :is(.vfx-selffx, .vfx-mobskill) { opacity: .53; }
 .m5-loot {
     position: absolute;
     z-index: 35;
     pointer-events: none;
     translate: -50% -100%;
     display: flex;
-    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 140px;
+    height: 23px;
+    background: linear-gradient(90deg, transparent, #140e09c9 15% 85%, transparent);
     align-items: center;
     white-space: nowrap;
     color: #f8edcc;
     font: bold 12px/1.4 "Microsoft JhengHei", sans-serif;
     text-shadow: -1px -1px 1px #130c07, 1px 1px 1px #130c07, 0 0 4px #000;
-    max-width: 126px;
 
 }
 .m5-loot[data-rank="rare"] { color: #85eaff; }
 .m5-loot[data-rank="legend"] { color: #ffca55; }
 .m5-loot[data-rank="relic"] { color: #f5a4ff; }
-.m5-loot img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+.m5-loot span { overflow: hidden; text-overflow: ellipsis; }
+.m5-loot img { flex: none; order: -1; width: 17px; height: 17px; object-fit: contain; image-rendering: pixelated; }
 .m5-loot::before, .m5-loot::after {
     content: "";
     position: absolute;
     z-index: -1;
-    bottom: 0;
+    left: calc(50% + var(--loot-x));
+    translate: -50% 0;
+    bottom: calc(0px - var(--loot-y));
     width: 30px;
     height: 8px;
     border-radius: 50%;
@@ -61,5 +103,6 @@ html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display
     background: linear-gradient(transparent, currentColor 72%, #fff);
     box-shadow: 0 0 18px currentColor;
 }
-.m5-loot[data-rank="normal"]::before { height: 40px; opacity: .45; }
+.m5-loot[data-rank="normal"]::before { height: 21px; opacity: .32; }
+.m5-loot[data-rank="normal"]::after { opacity: .4; width: 18px; }
 [data-m5="eco"] .m5-loot::before, [data-m5="eco"] .m5-loot::after { display: none; }
