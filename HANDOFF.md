@@ -13,6 +13,11 @@
 
 ## 最近完成
 
+- **v4.1 發版前工具收官：修復 4 支過時維護腳本、強化 push 守門與對齊 README／update-wiki（1226-1404 · Gemini，基準 46c235fe3）**
+  - `scripts/audit-exchange-coverage.mjs` 改讀 `core/wiki-codex.js`＋`core/codex-service.js`（實跑 5/5 兌換結構全數命中）；`scripts/profile-offline.mjs` 補 `.scratch/classic-hud-verify` Playwright 與系統 Chrome 自動回退（實跑驗證通過）；`scripts/build-load-bar.mjs` 寫回目標改指 `core/codex-service.js`；`.claude/hooks/prepush-guard.mjs` 強化偵測完整路徑 `git.exe push` 與 `git -C ... push`（5/5 攔截放行實測通過）。
+  - 更新 `README.md`（對齊本專案 `blue5700ti.github.io/idle-lineage-hd2d-mod/` 與 v4.1 雙模式介紹）與 `.claude/skills/update-wiki/SKILL.md`（脫鉤舊上游 clone 改為本 repo 流程）。
+  - **`node scripts/verify-all.mjs --release` 8/8 全綠（35 支、258/258、`FORBIDDEN_HITS=0`）**，已達發版就緒狀態，待使用者明確核准後執行 `git push`。
+
 - **v4.1 V2：2D 討伐殿堂滿編 7 傭兵團戰 × 天堂原味主動技 × 原版多表／卡片掉寶完整收官（1226-1404 · Gemini × Claude Opus 5.6，基準 f21e99b9a）**
   - **原版 7 傭兵＋12 同行滿編團戰（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-boss-hall.js`）**：對齊原版 `js/06-status-allies.js` `allyActiveCap()`（非王族 3、王族 `3 + floor(魅力/15)` 封頂 **7 名傭兵**，外加寵物 ≤2、召喚獸 ≤3，總同行上限升至 **12 名**）；引擎實作雙層扇形站位（近戰內弧／遠法外弧，並修正舊跟隨角度 180° 偏差）；英雄難度導入同行血池縮放 `computeHeroicPartyHpMult`（0 傭 `×1.00`～7 傭 `×2.54`，選王介面公開顯示，原版真身與體驗版血量維持不動），且 3 傭以上同伴吃英雄紅圈係數升為 `0.78`；新增 **`[V]` 隊伍散開躲紅圈**（3.5s 撤出紅圈半徑＋1.8 格、4.5s 冷卻、再按提前歸位）。
   - **天堂經典主動技與相消術（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-save-bridge.js`）**：新增 **`[Q]` 瞬間移動卷軸**（3.6 格最遠可走格、無無敵幀、4s 冷卻、紅圈瞬出等圈落再追防回頭吃圈、正式模式實扣背包 `scroll_teleport`）；不再進場寫死聖結界減傷，改為 **`[E]` 職業限時主動護盾**（`聖結界` 8s 減傷 35%、`反擊屏障` 6s 減傷＋反打、`絕對屏障` 5s 無傷禁攻可提前解除）；英雄黑長者／巴風特／死騎 ≤60% HP 新增可斷招紫圈 **【集體相消術】**（未斷驅散加速／光環／非絕對屏障護盾並印出「你全身上下感到涼意。」）。
@@ -75,12 +80,6 @@
   - `scripts/load-testsave.mjs` 的 `slotSaveToKeys`／`injectKeys` 原生採用遊戲 `LZ1:`（`LZString.compressToUTF16`）壓縮，新增 `strict` 失敗拋錯與預設警告（不再靜默吞掉 `QuotaExceededError`）；實機 Playwright 7 槽真實存檔（`fable5_save_1..7`）全數寫入成功且 `localStorage` 總量僅 **547,061 字元**（原未壓縮會爆 5 MB 掉第 7 槽黑妖），`_lzGet`／`_saveUnwrap` 7/7 零錯誤。
   - `.agents/skills/mod-real-e2e-verify/` 更新為雙軌 E2E（純 UI 子代理 × 本機 Playwright `references/playwright-real-save.md`）；`GEMINI.md` 增補 1 條 `L1_STAGE_IDLE` 輪詢 Diff 守衛與跨場景置頂視窗掛載護欄。`node scripts/verify-all.mjs` 7/7（215/215、`FORBIDDEN_HITS=0`）通過。
 
-- **v4.0 M5.4 宣戰視窗置頂、資格即時同步、跨城收合倉庫、未開放原因與 NPC 指向光圈（1225-1425 · Antigravity，基準 3b75327b2）**
-  - P0-1：`ui/l1-window-manager.js` 新增 `suspend`／`resume`／`release` 與 `getTopZ`，`js/25-clan-system.js` 的 `clanOpenSiegePanel` 暫收血盟視窗（不出現在收納列）並將宣戰面板置頂、野外亦可開啟；關閉或宣戰切圖還原開啟狀態與焦點，改開其他 NPC 轉成一般縮小。
-  - P0-2 & P1-4：`js/11-world-map.js` 新增 `syncMapSelectAvailability`、`mapAccessOnAffinity`（`js/05-kill-progression.js` 友好度跨門檻立即放行並通知一次，不重建選單也不觸發傳送）與每秒狀態比對；新增 `mapLockReasons` 搭配 `#map-lock-hint`（`🔒 N` 按鈕與 `#map-lock-pop` 彈窗，僅於內容變化時寫入 DOM），`index.html`、`styles/client-shell.css` 與 `styles/classic-theme.css` 同步支援滑鼠／鍵盤／觸控與打包版 `title`。
-  - P1-3 & P2：`changeMap` 城鎮分支僅於成功換到另一座安全區時收合倉庫（同城換 NPC 或失敗保留）；`styles/client-shell.css` 新增純 CSS 腳底選取光圈（`pointer-events: none`）與名稱高亮，取消 hover `scale` 位移。未改 `TOWN_GROUND`、`alignTownFeet`、`l1-dock`、攻速、掉落或解鎖門檻。
-  - 驗收與未覆蓋：隔離 Chrome 載入真實 SIG1 存檔於 `2200×1940`／`1280×800`／`390×844` 實測全過（`pageErrors=0`、`httpFails=0`），包含三城（肯特／風木／海音）依序攻城獲勝且一次只持有一城、法師魔族神殿真實累積友好度 `48 → 1008`（跨 1000 當下放行且僅通知 1 則、直入炎魔謁見所 5/5 NPC 通過）、銀騎士村與奇岩存取 17 金幣與 `+6 匕首`、同條件 19 城回歸 `1280×800` 0 差異及 `2200×1940` 18/19 城 0 差異。另已完成四項補測（`8795` 隔離埠）：(1) 證實未壓縮寫入第 7 格觸發 `QuotaExceededError`（`4,824,615` 字元），改 `_lzSet` 後 7/7 槽全載入、王族滿編 6 名隊友、黑暗妖精實測沉默洞穴 9 NPC 與光圈零位移；(2) 非王族（黑暗妖精）點歐瑞 `npc_tros` 正常開啟宣戰且未暫收 `Alt+J`（註：若玩家同時自行開著 `Alt+J` 再點地圖 NPC，`Alt+J` 仍會疊在浮窗上方，屬既有非 session 行為）；(3) 暈眩與零注入受僱隊員雙路徑經真實 UI 觸發擋傳皆保留倉庫；(4) 燃柳村 0 名收購者連進 3 次皆 `-726px`／`1039.09`，1／2 名收購者皆 `-535px`／`1230.09`（精準差 `+191px`、相對距離恆為 `72.96, 388.95`），證實來自既有 `chooseTownLayoutAvoiding()`。剩餘未覆蓋：實體手機、整夜掛機、未逐城重跑 23 位商人公會、無龍騎士存檔／稀有材料兌換。詳見 `.scratch/m54-verify/M54-report.html`。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.1 討伐殿堂設計原則（2026-12-26 拍板）**：保留原版真身血量不動、拒絕「戰力自適應血池／魂系無敵翻滾／強制減傷護盾／純百分比紅圈」；以天堂原味「大招吃真實攻速揮擊＋全王蓄力斷招 3 秒 `1.5×` 破綻＋DB 紅圈傷害與藥水霜化＋完整全表掉寶／英雄雙骰／10 場大寶保底」拉滿打王與拼掉寶爽感。
@@ -96,9 +95,8 @@
 
 ## 下一步候選（v4.0 路線圖）
 
-- **待使用者決定是否正式發版**：目前 `v4-unified` 已通過 `verify-all.mjs --release` 8/8 全檢（含真瀏覽器冒煙），可經使用者同意後推送 `v4-unified`／更新 GitHub Pages 發布分支（`private-mod`）並打 `v4.0` 標籤。
+- **待使用者親口核准發版推送**：`v4-unified` 已通過 `verify-all.mjs --release` 8/8（258/258）且舊工具腳本全數收清；待使用者確認要推送 `mod/v4-unified` 及是否同步更新 GitHub Pages 發布分支（`private-mod`）與打 `v4.1` 標籤。
 - **v4.1 V2 已全數收官**；後續新玩法候選：第 6 位終局 BOSS「吉爾塔斯」（血壁空間隨機反射近戰／遠程／魔法）、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區。
-- **次優先工具維護（本次清查發現，不影響遊戲執行）**：`scripts/audit-exchange-coverage.mjs`（仍讀 `afk-dex.js`）、`scripts/profile-offline.mjs`（未相容 `.scratch/classic-hud-verify` Playwright）、`scripts/build-load-bar.mjs`（輸出目標仍指 `afk-loadslots.js`）、`.claude/skills/update-wiki/SKILL.md` 及 `prepush-guard.mjs` 對完整路徑 `git.exe push` 偵測缺口。
 - **v4.1+ 新玩法候選**：討伐殿堂新增經典第 6 王、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區與原創 BOSS。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）

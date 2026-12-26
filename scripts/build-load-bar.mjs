@@ -5,7 +5,7 @@
  *   外框、雙金線、內凹暗盤與 1/2/3/4 古典斜體字完全比照原圖 public/assets/login/load.png 質感。
  * 用法：node scripts/build-load-bar.mjs
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -375,11 +375,11 @@ const outFile = join('mod', 'load-page-bar-4.png');
 writePng(outFile, OUT_W, OUT_H, out);
 console.log(`[build-load-bar] 已輸出 ${outFile} (${OUT_W}x${OUT_H})`);
 
-// 同步將 Base64 Data URI 寫入 afk-loadslots.js 佔位區塊（若存在）
+// 同步將 Base64 Data URI 寫入 core/codex-service.js 佔位區塊（v4.0 已收編原 afk-loadslots.js）
 try {
   const b64 = readFileSync(outFile).toString('base64');
   const dataUri = 'data:image/png;base64,' + b64;
-  const targetJs = 'afk-loadslots.js';
+  const targetJs = existsSync('core/codex-service.js') ? 'core/codex-service.js' : 'afk-loadslots.js';
   const jsSrc = readFileSync(targetJs, 'utf8');
   const markerRe = /(\/\*\s*LOAD_BAR_DATA_URI_START\s*\*\/\s*[\r\n]+\s*var BAR_DATA_URI = )'[^']*'(;\s*[\r\n]+\s*\/\*\s*LOAD_BAR_DATA_URI_END\s*\*\/)/;
   if (markerRe.test(jsSrc)) {
@@ -390,7 +390,7 @@ try {
     }
   }
 } catch (err) {
-  console.warn('[build-load-bar] 同步 afk-loadslots.js 時略過：', err.message);
+  console.warn('[build-load-bar] 同步選角分頁條 Data URI 時略過：', err.message);
 }
 
 // ── 4. 產出 3× 上下對照圖到 scratch 供人工檢查 ──

@@ -16,7 +16,9 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const jsFiles = existsSync('js') ? readdirSync('js').filter((n) => /\.js$/.test(n)) : [];
-const dex = existsSync('afk-dex.js') ? readFileSync('afk-dex.js', 'utf8') : '';
+// v4.0 起掉落查詢（buildTrialBy）已收編進 core/wiki-codex.js 與 core/codex-service.js（向下相容舊 afk-dex.js）
+const dexTargets = ['core/wiki-codex.js', 'core/codex-service.js', 'afk-dex.js'].filter((p) => existsSync(p));
+const dex = dexTargets.map((p) => readFileSync(p, 'utf8')).join('\n');
 
 // 已知「非發裝備兌換」的結構,排除掉免得每次都當誤報跳出來(確認過不是掉落查詢來源的才放這)。
 const KNOWN_NON_ITEM = new Set(['PLEDGE_CFG']);   // 血盟設定,非物品兌換
@@ -35,9 +37,10 @@ const rows = [...seen.entries()]
 const missing = rows.filter((r) => !r.inDex);
 
 console.log('=== 兌換/任務結構 → 掉落查詢(buildTrialBy)覆蓋稽核 ===');
-console.log(`共 ${rows.length} 個結構;其中 ${missing.length} 個「afk-dex 未引用」(可能漏接,或本就非發裝備結構→人工判斷):\n`);
+console.log(`比對來源：${dexTargets.join(', ') || '(無)'}`);
+console.log(`共 ${rows.length} 個結構;其中 ${missing.length} 個「掉落查詢未引用」(可能漏接,或本就非發裝備結構→人工判斷):\n`);
 for (const r of missing) console.log('  ⚠️  ' + r.name.padEnd(26) + r.file);
-console.log('\n已接進 afk-dex 的:');
+console.log('\n已接進掉落查詢的:');
 for (const r of rows.filter((r) => r.inDex)) console.log('  ✅  ' + r.name);
 
 // 給 CI/workflow 用:有「未引用」時 exit 0 但印出警告(不擋,只提醒,因為會有合理的誤報)。

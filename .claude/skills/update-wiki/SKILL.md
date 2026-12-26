@@ -1,42 +1,29 @@
 ---
 name: update-wiki
-description: 放置天堂小百科/掉落查詢的更新 SOP — diff 驅動、逐檔逐頁機械式對照「上游遊戲資料的變動」(錨點=wiki-checkpoint 的 reconciledUpstreamCommit,diff 在上游 clone 做,上限=已同步到的 syncedUpstreamCommit),補進 afk-wiki.js / afk-dex.js / afk-extradata.js,測過再更新 checkpoint。當使用者說「更新小百科」「同步小百科」「補小百科內容」或 /update-wiki 時使用。
+description: 放置天堂小百科／掉落查詢的更新 SOP（v4.0 一體化原生版）— diff 驅動、逐檔逐頁機械式對照本專案 `js/` 與 `rpg/` 遊戲資料變動，同步補進 `core/wiki-codex.js` 與 `core/codex-service.js`，實測後更新版本簽章。當使用者說「更新小百科」「同步小百科」「補小百科內容」或 /update-wiki 時使用。
 disable-model-invocation: true
 ---
 
-# /update-wiki — 小百科更新 SOP(純上游鏡像架構版)
+# /update-wiki — 小百科更新 SOP（v4.0 一體化原生版）
 
-對應 CLAUDE.md「📚 小百科/掉落查詢維護」。**這是 diff 驅動、機械式逐項對照的流程,絕不可憑印象判斷「前面做過了」就跳步**(踩過漏整個模式)。
+> **v4.0 架構備註**：自 `v4-unified` 分支起，本專案已正式脫鉤 `pp771007`／`shines871` 上游鏡像機制，原 `afk-wiki.js`、`afk-dex.js`、`afk-extradata.js` 已原生收編進 `core/wiki-codex.js` 與 `core/codex-service.js`。本 SOP 改以本 repo `js/` 的實際變動為準（不再依賴外部上游 clone）。
 
-架構=純上游鏡像+外掛(2026-07-19 起):遊戲資料的變動來源**只有上游同步**,所以 diff 一律在**上游 clone**(`D:/otherPersonRepos/idle-lineage-class`)做,錨點記「上游 commit」:
-- **BASE**:`wiki-checkpoint.json` 的 `reconciledUpstreamCommit`(小百科已反映到哪個上游 commit)。
-- **TARGET**:`upstream-checkpoint.json` 的 `syncedUpstreamCommit`(遊戲現在鏡像到哪)。**只能對齊到這裡**——上游更新但還沒 sync 的部分,遊戲裡沒有,不要提前寫進小百科(先跑 /sync-upstream)。
+**這是 diff 驅動、機械式逐項對照的流程，絕不可憑印象判斷「前面做過了」就跳步。**
 
-## 鐵則(動手前先記住)
+## 鐵則（動手前先記住）
 
-- 🔴 **先 `git fetch origin && git pull --rebase origin main`**(本 repo,別的 session/裝置可能推過),並 `git -C <clone> fetch` 確認 clone 不是舊的。
-- 🔴 **diff 要整段逐項勾過**,即使覺得做過了也要看完。
-- 🔴 **diff 不只看「新增的資料定義」,更要看「既有公式/機制被改」**——機制改動不會以新 `sk_`/`item` 出現,純掃新增一定漏。重點讀 `js/02-stats`、`js/04-combat`、`js/01-drops`、`js/05-kill` 裡**被修改的成對 `-`/`+` 行**。
-- 🔴 **同一主題的 wiki 內容可能同時存在兩處:「資料陣列」(如 `COMBAT_SECTIONS`)和「自寫 render 函式」(如 `renderMode` 自己 inline 建表)。改了 grep 命中的那處 ≠ 改完。** 判準:改完**一定要 render 實測那一頁**(步驟 5),不能只靠 Edit 成功就當完成(踩過)。
-- 🔴 上游 commit message 全是「1」,一律讀 diff 本身。
-
-## ⚠️ 轉換期一次性任務(做完把 checkpoint note 裡的旗標拿掉)
-
-2026-07-19 改鏡像架構時,遊戲一口氣進了**所有**上游功能——包含舊「選擇性移植」時代各輪**未移植/略過**的項目(它們從沒進過小百科)。首次跑本 skill 時,除了 BASE..TARGET diff,還要:
-1. 翻 `upstream-reviews/*.md` 四份報告的「移植進度總表/移植狀態欄」,列出所有 **未移植/使用者略過** 的項目——這些現在都在遊戲裡了,逐項確認小百科/掉落查詢有沒有反映,沒有就照本 SOP 補。
-2. 完成後在 `wiki-checkpoint.json` 的 note 註明「舊報告未移植項已全數掃過」,之後的輪次就不用再翻舊報告。
+- 🔴 **嚴禁使用 `wsl git`**；於 Windows 根目錄 `C:\lineage-hd2d` 一律呼叫原生 `& 'C:\Program Files\Git\cmd\git.exe'` 檢視 diff。
+- 🔴 **diff 要整段逐項勾過**，即使覺得做過了也要看完。
+- 🔴 **diff 不只看「新增的資料定義」，更要看「既有公式／機制被改」**——機制改動不會以新 `sk_`/`item` 出現，純掃新增一定漏。重點讀 `js/02-stats`、`js/04-combat`、`js/01-drops`、`js/05-kill` 裡**被修改的成對 `-`/`+` 行**。
+- 🔴 **同一主題的 wiki 內容可能同時存在兩處：「資料陣列」（如 `COMBAT_SECTIONS`）和「自寫 render 函式」。改完一定要 render 實測那一頁**，不能只靠編輯成功就當完成。
 
 ## 步驟
 
-1. **同步 + 取錨點**
-   - `git fetch origin && git pull --rebase origin main`;`git -C <clone> fetch origin --quiet`。
-   - BASE=`wiki-checkpoint.json` 的 `reconciledUpstreamCommit`;TARGET=`upstream-checkpoint.json` 的 `syncedUpstreamCommit`(別用 git log 猜)。BASE==TARGET 且無轉換期任務 → 回報「無需更新」結束。
+1. **列出上次更新小百科後所有變動的遊戲檔（不挑）**
+   - `& 'C:\Program Files\Git\cmd\git.exe' diff <BASE_SHA>..HEAD --stat -- js/ rpg/`
+   - 執行 `node scripts/audit-exchange-coverage.mjs` 檢查是否有新增的 `*_(REWARDS|EX|CFG|REQS)` 兌換結構尚未納入掉落查詢。
 
-2. **列出所有變動的檔(不挑)**
-   - `git -C <clone> diff BASE..TARGET --stat -- js/ css/`
-   - 清單上每個有變的檔都要讀,不可只挑「看起來有新東西」的。
-
-3. **逐檔讀完整 diff,照「檔 → 負責頁」對照表歸位**(`git -C <clone> diff BASE..TARGET -- js/<檔>`,新增的 `+` 與修改的 `-`/`+` 成對都讀):
+2. **逐檔讀完整 diff，照「檔 → 負責頁」對照表歸位**（對應 `core/wiki-codex.js` 與 `core/codex-service.js`）：
 
    | 改到的檔 | 看什麼 | 對應頁 / dex |
    |---|---|---|

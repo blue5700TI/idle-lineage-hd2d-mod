@@ -33,12 +33,27 @@
  * ========================================================================== */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 import { listTestSaves, readTestSave, isFullBackup, fullBackupKeys, slotSaveToKeys, injectKeys } from './load-testsave.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+async function loadChromium() {
+  try {
+    const mod = await import('playwright');
+    return mod.chromium;
+  } catch {
+    const scratchPkg = join(ROOT, '.scratch/classic-hud-verify/package.json');
+    if (existsSync(scratchPkg)) {
+      const req = createRequire(scratchPkg);
+      return req('playwright').chromium;
+    }
+    throw new Error('找不到 playwright（請於根目錄或 .scratch/classic-hud-verify 安裝 playwright）');
+  }
+}
+const chromium = await loadChromium();
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
@@ -131,7 +146,12 @@ function installProbes(extra) {
 }
 
 // ── 主流程：一格一個全新分頁（重複用同一頁會讓計時器/監聽疊加，數字全污染）──
-const browser = await chromium.launch();
+let browser;
+try {
+  browser = await chromium.launch();
+} catch {
+  browser = await chromium.launch({ channel: 'chrome' });
+}
 const results = [];
 
 // 單存檔位的檔要先借一個載入好遊戲的分頁,用遊戲自己的 _saveWrap 包成 localStorage 格式

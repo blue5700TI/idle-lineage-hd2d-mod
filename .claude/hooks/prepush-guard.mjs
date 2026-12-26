@@ -37,9 +37,10 @@ let data = {};
 try { data = JSON.parse(raw); } catch {}
 
 const cmd = data?.tool_input?.command || '';
-// 只攔 git push;其餘指令直接放行
+// 只攔 git push（包含完整路徑 git.exe、加引號或帶 -C/-c 等全域旗標之呼叫）；其餘指令直接放行
 // ⚠ Bash 與 PowerShell 兩個工具都要收:只收 Bash 的話,同一道 git push 改用 PowerShell 下就整個繞過去,把關等於沒有(實測過)
-if (!/^(Bash|PowerShell)$/.test(data?.tool_name || '') || !/\bgit\s+push\b/.test(cmd)) process.exit(0);
+const GIT_PUSH_RE = /(?:^|[\s&|;('"])(?:[^\s'"&|;()]*[\\/])?git(?:\.exe)?['"]?(?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--git-dir(?:=\S+|\s+\S+)|--work-tree(?:=\S+|\s+\S+)|--no-pager))*\s+push(?=$|\s)/i;
+if (!/^(Bash|PowerShell)$/.test(data?.tool_name || '') || !GIT_PUSH_RE.test(cmd)) process.exit(0);
 
 // ── 0. 使用者同意閘 ─────────────────────────────────────────
 //   「內容夠不夠格上線」與「誰決定要上線」是兩件事,下面所有把關只管前者。
