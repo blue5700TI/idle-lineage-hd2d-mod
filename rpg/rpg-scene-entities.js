@@ -714,6 +714,25 @@
                             }
                         }
                         ctx.hud.appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！' + (ev.staggerSec > 0 ? ' ' + ev.mobName + ' 露出破綻 ' + ev.staggerSec + 's，全隊傷害提高' + stgMultTxt + '！' : ''), '#fde047');
+                    } else if (ev.type === 'boss_part_broken') {
+                        ctx.hud.rpgSfx.playCue('boss_break');
+                        ctx.hud.rpgSfx.playCue('victory_fanfare');
+                        var pbPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var pbTitle = ev.actionLabel || ('破壞' + (ev.partName || '弱點部位'));
+                        this.spawnFloatingText(pbPos.x, pbPos.y - 104, '✦ 部位破壞！【' + pbTitle + '】', '#fef08a', 20);
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: pbPos.x, y: pbPos.y, radiusPx: 148, color: 0xfacc15, ttl: 0.65, maxTtl: 0.65 });
+                            this.activeVfx.push({ kind: 'shock_ring', x: pbPos.x, y: pbPos.y, radiusPx: 92, color: 0xfef08a, ttl: 0.45, maxTtl: 0.45 });
+                            this.activeVfx.push({ kind: 'lens_flare', x: pbPos.x, y: pbPos.y - 42, color: 0xfef08a, size: 54, ttl: 0.42, maxTtl: 0.42 });
+                            this.spawnPhysicsSparks(pbPos.x, pbPos.y - 34, 0xfde047, 28, { speed: 210, upVel: 165, ttl: 0.62 });
+                            this.spawnDynamicLight(pbPos.x, pbPos.y - 18, 0xfacc15, 260, 0.85, { intensity: 0.82 });
+                            if (this.cameras && this.cameras.main) {
+                                this.cameras.main.shake(180, 0.0052);
+                                this.cameras.main.flash(140, 255, 244, 180, false);
+                            }
+                        }
+                        ctx.hud.showToast('✦ 部位破壞！' + pbTitle + '（' + (ev.effectDesc || '') + '）', '#fde047');
+                        ctx.hud.appendLog('✦ 部位破壞！【' + pbTitle + '】生效：' + (ev.effectDesc || '') + (ev.bonusSigil > 0 ? '（擊殺時額外獲得討伐印記 +' + ev.bonusSigil + '）' : ''), '#fef08a');
                     } else if (ev.type === 'player_status_applied') {
                         var stAppPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                         if (ev.status === 'pot_frost') {

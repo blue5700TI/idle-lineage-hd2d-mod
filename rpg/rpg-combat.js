@@ -278,6 +278,17 @@
     var GILTAS_WALL_CAP_PCT = 0.35;
     var GILTAS_WALL_MIN_GAP_SEC = 16.0; // DB 冷卻 160 tick
     var GILTAS_WALL_RADIUS = 2.6; // 只供畫面顯示，站在圈內不受傷
+    // 部位破壞（限本場）：斷招破綻期間累積傷害打滿門檻即破壞，對應招式永久削弱
+    var PART_BREAK_MIN_HP = 220;
+    var PART_BREAK_STAGGER_SEC = 1.5; // 破壞瞬間至少保留這麼久的破綻
+    var PART_BROKEN_CAST_DMG_MULT = Object.freeze({ blackelder: 0.85, baphomet: 0.85, elder: 0.85 });
+    var DK_BROKEN_QUAKE_RADIUS_MULT = 0.72;
+    var DK_BROKEN_ATK_DMG_MULT = 0.85;
+    var BAPHOMET_BROKEN_RADIUS_MULT = 0.75;
+    var ELDER_BROKEN_CHANNEL_EXTRA_SEC = 0.8;
+    var KURT_BROKEN_STANCE_REFLECT = 0.125;
+    var GILTAS_BROKEN_WALL_REFLECT = 0.20;
+    var GILTAS_BROKEN_WALL_SEC = 4.5;
     var GILTAS_WALL_KINDS = Object.freeze(['melee', 'ranged', 'magic']);
     var GILTAS_WALL_LABELS = Object.freeze({ melee: '近距離', ranged: '遠距離', magic: '魔法' });
     var GILTAS_METEOR_RADIUS = 2.2;
@@ -1018,7 +1029,7 @@
                 oathCastTimeScale: bossStats ? (Number(bossStats.oathCastTimeScale) || 1) : 1,
                 stationaryBoss: stationaryBoss,
                 hitboxRadius: stationaryBoss ? GILTAS_MELEE_REACH : 0, // 體型巨大：離中心這麼近就算打得到（0＝一般體型）
-                reflectWall: null, // 血壁空間 { kind, until, duration }
+                reflectWall: null, // 血壁空間 { kind, until, duration, ratio }
                 reflectWallReadyAt: 0,
                 lastReflectKind: null,
                 isPhantom: !!sp.isPhantom,
@@ -1056,8 +1067,78 @@
                 preciseUntil: 0,
                 preciseAmp: 0,
                 hurtFlash: 0,
-                phase: rng() * Math.PI * 2
+                phase: rng() * Math.PI * 2,
+                partBreak: isBoss ? createPartBreak(sp, maxHp) : null
             };
+        }
+
+        // 可破壞部位只有殿堂主王有；野外頭目與召喚物都是 null
+        function createPartBreak(sp, bossMaxHp) {
+            if (!map || !map.isBossHall || !bossHallApi || typeof bossHallApi.getBossSpec !== 'function') return null;
+            var spec = bossHallApi.getBossSpec(sp.bossId || sp.mobId);
+            var part = spec && spec.mobId === sp.mobId ? spec.breakablePart : null;
+            if (!part) return null;
+            return {
+                id: part.id, name: part.name, actionLabel: part.actionLabel, effectDesc: part.effectDesc,
+                maxHp: partBreakMaxHp(part, bossMaxHp), dmg: 0, broken: false
+            };
+        }
+
+        function partBreakMaxHp(part, bossMaxHp) {
+            return Math.max(PART_BREAK_MIN_HP, Math.round(bossMaxHp * (part.thresholdRatio || 0.08)));
+        }
+
+        // 王補滿血重新開打（脫戰歸位、重生）：部位一併復原，門檻依目前血池重算
+        function resetPartBreak(mob) {
+            if (!mob.partBreak) return;
+            mob.partBreak.maxHp = partBreakMaxHp(bossHallApi.getBossSpec(mob.bossId).breakablePart, mob.maxHp);
+            mob.partBreak.dmg = 0;
+            mob.partBreak.broken = false;
+        }
+
+        function isPartBroken(mob) {
+            return !!(mob.partBreak && mob.partBreak.broken);
+        }
+
+        function partCastDmgMult(mob) {
+            return isPartBroken(mob) ? (PART_BROKEN_CAST_DMG_MULT[mob.mobId] || 1) : 1;
+        }
+
+        function isFormalHall() {
+            return !!(liveSyncMode && hallConfig.formalMode);
+        }
+
+        // 只有斷招後的破綻期間打得動部位
+        function applyPartBreakDamage(mob, actualDmg) {
+            var pb = mob.partBreak;
+            if (!pb || pb.broken || !(mob.staggerUntil > state.simTimeSec) || !(actualDmg > 0)) return;
+            pb.dmg = Math.min(pb.maxHp, pb.dmg + actualDmg);
+            if (pb.dmg < pb.maxHp) return;
+            pb.broken = true;
+            mob.staggerUntil = Math.max(mob.staggerUntil, state.simTimeSec + PART_BREAK_STAGGER_SEC);
+            // 已經在進行中的招式也立刻吃到削弱（預警圈大小與詠唱時間不中途改變）
+            if (mob.reflectWall && mob.reflectWall.until > state.simTimeSec) mob.reflectWall.ratio = GILTAS_BROKEN_WALL_REFLECT;
+            if (mob.mobId === 'kurt' && mob.castState && mob.castState.stunKind === 'stun') mob.castState.stunOnHit = 0;
+            if (mob.mobId === 'blackelder' && mob.waveQueue > 0) mob.waveQueue -= 1;
+            emit({
+                type: 'boss_part_broken', mobUid: mob.uid, mobName: mob.name, bossId: bossHallApi.getBossSpec(mob.bossId).id,
+                partId: pb.id, partName: pb.name, actionLabel: pb.actionLabel, effectDesc: pb.effectDesc,
+                u: mob.u, v: mob.v, bonusSigil: isFormalHall() && mob.difficultyTag !== 'practice' ? 1 : 0
+            });
+        }
+
+        function getBossPartBreak() {
+            for (var i = 0; i < state.mobs.length; i++) {
+                var m = state.mobs[i];
+                var pb = m.partBreak;
+                if (!pb || m.state === MOB_STATES.DEAD) continue;
+                return {
+                    mobUid: m.uid, bossId: bossHallApi.getBossSpec(m.bossId).id,
+                    id: pb.id, name: pb.name, actionLabel: pb.actionLabel, effectDesc: pb.effectDesc,
+                    dmg: pb.dmg, maxHp: pb.maxHp, pct: Math.floor(pb.dmg / pb.maxHp * 100), broken: pb.broken
+                };
+            }
+            return null;
         }
 
         function setLiveSyncMode(flag) {
@@ -1128,6 +1209,7 @@
                 m.partyHpMult = hallConfig.partyHpScale ? computeHeroicPartyHpMult(countMercs(true)) : 1;
                 m.maxHp = Math.round(m._baseHeroicMaxHp * m.partyHpMult);
                 m.hp = m.maxHp;
+                if (m.partBreak && m.partBreak.dmg === 0) resetPartBreak(m); // 血池變了，門檻跟著變
             }
         }
 
@@ -1388,10 +1470,16 @@
                         bossId: mob.bossId || mob.mobId,
                         difficulty: mob.difficultyTag,
                         gradeRank: hallReport.grade ? hallReport.grade.rank : null,
-                        formalMode: !!(liveSyncMode && hallConfig.formalMode),
-                        oathIds: state.bossHall.oaths
+                        formalMode: isFormalHall(),
+                        oathIds: state.bossHall.oaths,
+                        partBroken: isPartBroken(mob)
                     });
                 }
+                var pb = mob.partBreak;
+                hallReport.partBreak = pb ? {
+                    broken: pb.broken, partId: pb.id, partName: pb.name,
+                    actionLabel: pb.actionLabel, effectDesc: pb.effectDesc, dmg: pb.dmg, maxHp: pb.maxHp
+                } : null;
             }
             var sigilReward = hallReport && hallReport.sigilReward;
 
@@ -1446,6 +1534,10 @@
             emit({ type: 'boss_reflect_wall_end', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], reason: reason, u: mob.u, v: mob.v });
         }
 
+        function wallReflectRatio(mob) {
+            return isPartBroken(mob) ? GILTAS_BROKEN_WALL_REFLECT : GILTAS_WALL_REFLECT;
+        }
+
         // 血壁空間：本次傷害屬於被反射的那一系就彈回攻擊者。直接扣攻擊者的血、不再走 damageMob，因此不會遞迴
         function applyReflectWall(mob, rawDmg, meta) {
             var rw = mob.reflectWall;
@@ -1458,7 +1550,7 @@
                 if (!comp || comp.state === COMPANION_STATES.DOWNED) return;
             }
             // 單次上限為攻擊者最大生命的 35%，一次爆擊不會直接把滿血的人彈死
-            var dmg = Math.max(1, Math.min(Math.round(rawDmg * GILTAS_WALL_REFLECT), Math.floor((comp || player).mhp * GILTAS_WALL_CAP_PCT)));
+            var dmg = Math.max(1, Math.min(Math.round(rawDmg * (rw.ratio || wallReflectRatio(mob))), Math.floor((comp || player).mhp * GILTAS_WALL_CAP_PCT)));
             if (comp) {
                 damageCompanion(comp, dmg, mob);
             } else if (isAbsBarrierOn()) {
@@ -1486,7 +1578,7 @@
                 if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
                 if (mob.reflectWall && dmg < mob.hp) applyReflectWall(mob, rawForReflect, meta); // 最後一擊不反彈，避免同歸於盡
                 if (stanceOn && meta.melee) {
-                    var reflectDmg = Math.max(1, Math.round(rawForReflect * KURT_STANCE_REFLECT));
+                    var reflectDmg = Math.max(1, Math.round(rawForReflect * (isPartBroken(mob) ? KURT_BROKEN_STANCE_REFLECT : KURT_STANCE_REFLECT)));
                     var srcUidR = meta.sourceUid || 'player';
                     if (srcUidR === 'player') {
                         reflectDmg = damagePlayer(reflectDmg, mob);
@@ -1498,6 +1590,7 @@
                     emit({ type: 'boss_stance_reflect', mobUid: mob.uid, mobName: mob.name, sourceUid: srcUidR, dmg: reflectDmg, u: mob.u, v: mob.v });
                 }
             }
+            var actualDmg = Math.min(dmg, mob.hp);
             mob.hp = Math.max(0, mob.hp - dmg);
             mob.hurtFlash = 0.18;
 
@@ -1527,6 +1620,7 @@
                 dmgEv.skillId = meta.skillId;
             }
             emit(dmgEv);
+            applyPartBreakDamage(mob, actualDmg);
 
             if (mob.hp <= 0) {
                 settleMobKill(mob);
@@ -3491,8 +3585,9 @@
             var pool = GILTAS_WALL_KINDS.filter(function (k) { return k !== mob.lastReflectKind; });
             var kind = pool[Math.floor(rng() * pool.length)];
             mob.lastReflectKind = kind;
-            mob.reflectWall = { kind: kind, until: state.simTimeSec + GILTAS_WALL_SEC, duration: GILTAS_WALL_SEC };
-            emit({ type: 'boss_reflect_wall_start', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], duration: GILTAS_WALL_SEC, u: mob.u, v: mob.v });
+            var wallSec = isPartBroken(mob) ? GILTAS_BROKEN_WALL_SEC : GILTAS_WALL_SEC;
+            mob.reflectWall = { kind: kind, until: state.simTimeSec + wallSec, duration: wallSec, ratio: wallReflectRatio(mob) };
+            emit({ type: 'boss_reflect_wall_start', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], duration: wallSec, u: mob.u, v: mob.v });
         }
 
         function getBossReflectWall() {
@@ -3568,6 +3663,8 @@
             var castKind = null;
             var dotOnHit = null;
             var silenceOnHit = 0;
+            var partBroken = isPartBroken(mob);
+            var extraCastSec = 0;
 
             if (mob.mobId === GILTAS_MOB_ID) {
                 var gCycle = enraged ? GILTAS_CYCLE_ENRAGED : GILTAS_CYCLE;
@@ -3627,7 +3724,7 @@
                     dur = 1.35;
                     colorKind = 'fire';
                     mob.castCd = (enraged ? 4.2 : 5.8) * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.0, fxKey: 'fx_flame_quake', colorKind: colorKind }];
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.0 * (partBroken ? DK_BROKEN_QUAKE_RADIUS_MULT : 1), fxKey: 'fx_flame_quake', colorKind: colorKind }];
                 }
             } else if (mob.mobId === 'kurt') {
                 var kCycle = mob.castCycle % 3;
@@ -3641,14 +3738,15 @@
                 }
                 var dToTgt = dist2D(mob.u, mob.v, targetEnt.u, targetEnt.v);
                 if (kCycle === 0 && dToTgt <= KURT_BASH_RANGE) {
-                    skn = '盾擊';
+                    // 盾碎了就只剩同範圍、同傷害的重擊，不再暈眩
+                    skn = partBroken ? '重擊' : '盾擊';
                     dur = 0.8;
                     colorKind = 'shield';
-                    stunOnHit = KURT_BASH_STUN_SEC;
+                    stunOnHit = partBroken ? 0 : KURT_BASH_STUN_SEC;
                     stunKind = 'stun';
                     castDmgMult = KURT_BASH_DMG_MULT;
                     mob.castCd = 4.5 * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: KURT_BASH_RADIUS, fxKey: 'fx_stun', colorKind: 'shield' }];
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: KURT_BASH_RADIUS, fxKey: partBroken ? 'fx_earthquake' : 'fx_stun', colorKind: 'shield' }];
                 } else if (enraged && (mob.judgmentToggle = !mob.judgmentToggle)) {
                     var jPick = pickRandomPartyTarget(mob, 11) || targetEnt;
                     skn = '審判落雷';
@@ -3680,6 +3778,7 @@
                     skn = '雷電能量';
                     dur = mob.difficultyTag === 'heroic' ? 2.0 : 2.4;
                     channel = true;
+                    if (partBroken) extraCastSec = ELDER_BROKEN_CHANNEL_EXTRA_SEC;
                     castDmgMult = ELDER_CHANNEL_DMG_MULT;
                     mob.castCd = 5.6 * cdMult;
                     zones = [{ u: mob.u, v: mob.v, radius: ELDER_CHANNEL_RADIUS, fxKey: 'fx_thunder_storm', colorKind: 'lightning' }];
@@ -3696,7 +3795,7 @@
                     dur = 1.4;
                     if (!forcedStormWave) {
                         mob.castCycle += 1;
-                        mob.waveQueue = 2;
+                        mob.waveQueue = partBroken ? 1 : 2; // 首波之外的追加波數
                         mob.waveDelayTimer = 1.9;
                         mob.castCd = 6.4 * cdMult;
                     }
@@ -3729,14 +3828,14 @@
                 }
             } else {
                 skn = enraged ? '震裂術' : '地裂術';
-                var radB = enraged ? 3.4 : 2.4;
+                var radB = (enraged ? 3.4 : 2.4) * (partBroken ? BAPHOMET_BROKEN_RADIUS_MULT : 1);
                 var fxB = enraged ? 'fx_quake_burst' : 'fx_earthquake';
                 mob.castCd = (enraged ? 3.8 : 6.0) * cdMult;
                 zones = [{ u: targetEnt.u, v: targetEnt.v, radius: radB, fxKey: fxB, colorKind: 'fire' }];
             }
 
             var baseDur = dur;
-            dur = scaleCastSec(mob, dur);
+            dur = scaleCastSec(mob, dur) + extraCastSec;
             if (followLockAt > 0) followLockAt -= baseDur - dur; // 審判落雷定住後的逃生時間（0.5 秒）不跟著縮短
 
             var mainZ = zones[0] || { u: targetEnt.u, v: targetEnt.v, radius: 2.4, fxKey: 'fx_earthquake', colorKind: colorKind };
@@ -3794,7 +3893,7 @@
                 ? base * (0.85 + rng() * 0.3)
                 : (isTrueForm ? rollRange(rng, 110, 195) : rollRange(rng, 32, 58));
             if (mob.difficultyTag === 'heroic') roll *= HEROIC_CAST_MULT;
-            return Math.max(1, Math.round(roll * (mob.castDmgScale || 1) * (castDmgMult || 1)));
+            return Math.max(1, Math.round(roll * (mob.castDmgScale || 1) * (castDmgMult || 1) * partCastDmgMult(mob)));
         }
 
         function stepMobs(dtSec) {
@@ -3831,6 +3930,7 @@
                         m.stunUntil = 0;
                         m.staggerUntil = 0;
                         m.guardUntil = 0;
+                        resetPartBreak(m);
                         m.reflectWallReadyAt = 0;
                         m.stateTimer = 1.5;
                         if (m.role === 'boss') resetBossPerf();
@@ -3859,6 +3959,7 @@
                         m.hp = m.maxHp;
                         m.state = MOB_STATES.IDLE;
                         m.stateTimer = 1.5;
+                        resetPartBreak(m);
                         if (m.role === 'boss') resetBossPerf();
                     }
                     continue;
@@ -3928,7 +4029,7 @@
                             var pReduce = (player.dmgReduceMult != null && player.dmgReduceMult > 0) ? player.dmgReduceMult : 1;
                             var castDmg = Math.max(6, Math.floor((Math.max(8, baseCastRoll * mrMit * attrMit - drFlat)) * pReduce));
                             var isHeroicCast = m.difficultyTag === 'heroic';
-                            if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * (HEROIC_CAST_MIN_HP_PCT * (m.castFloorScale || 1))));
+                            if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * (HEROIC_CAST_MIN_HP_PCT * (m.castFloorScale || 1)) * partCastDmgMult(m)));
                             var rawCastDmg = castDmg;
                             castDmg = shieldedDmg(castDmg);
                             totalVampDrain += castDmg;
@@ -4130,6 +4231,7 @@
                         m.attackCd = Math.max(0.6, m.atkSpd * 0.75);
                         var defTarget = atkTgt.isCompanion ? buildCompanionWithAura(aEnt) : aEnt;
                         var mh = computeMobHit(rng, m, defTarget);
+                        if (mh.hit && m.mobId === 'dk' && isPartBroken(m)) mh.dmg = Math.max(1, Math.round(mh.dmg * DK_BROKEN_ATK_DMG_MULT));
                         emit({
                             type: 'mob_attack',
                             mobUid: m.uid,
@@ -4418,6 +4520,7 @@
                 },
                 player: getAilmentSecs(),
                 bossReflectWall: getBossReflectWall(),
+                bossPartBreak: getBossPartBreak(),
                 oaths: state.bossHall.oaths.slice(),
                 oathPotionLimit: state.bossHall.potionLimit,
                 oathPotionLeft: state.bossHall.potionLimit > 0 ? Math.max(0, state.bossHall.potionLimit - state.bossHall.potionsUsed) : null,
@@ -4437,6 +4540,7 @@
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
                 bossReflectWall: tac.bossReflectWall,
+                bossPartBreak: tac.bossPartBreak,
                 oaths: tac.oaths,
                 oathPotionLimit: tac.oathPotionLimit,
                 oathPotionLeft: tac.oathPotionLeft,

@@ -6,11 +6,17 @@
 
 ## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.2.0`** 標籤已推至 `954048f53`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1729`）；開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.3.0 討伐印記定向兌換 × 三條血盟誓約 × 傭兵助戰引導**，尚未 push，待使用者明確同意）。
-- 本地版本 **`1226-1927`**，`CODE_VERSION: code-aa0937fbedca`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（40 支單元測試 **334/334**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.3.0`** 標籤已推至 `9feac64c1`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1927`）；開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.4.0 六王破綻部位破壞 × 放置端「王蹤情報」免冷卻**，尚未 push，待使用者明確同意）。
+- 本地版本 **`1226-1954`**，`CODE_VERSION: code-7fe272bcdf64`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（41 支單元測試 **357/357**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.4.0 操作爽感 × 雙模式真聯動：六王破綻部位破壞 ＋ 放置端「王蹤情報」免冷卻（1226-1954 · Gemini × Claude Opus 5.6，基準 9feac64c1）**
+  - **六王《Monster Hunter》破綻部位破壞（`rpg/rpg-boss-hall.js`、`rpg/rpg-combat.js`）**：六王各配 1 個專屬可破壞招牌部位（門檻 8% 實際血池，隨傭兵縮放同步放大；僅在斷招破綻期 `staggerUntil > simTimeSec` 累積傷害、每場破壞 1 次、脫戰補滿血復原）：**吉爾塔斯【破壞異界魔杖】**（血壁反傷 40%→20% 且持續 6.5s→4.5s，進行中血壁即時減半）、**克特【擊碎黑鐵巨盾】**（停止盾擊暈眩改發重擊、架勢反彈 25%→12.5%）、**死騎【斬斷烈焰重劍】**（熾焰斬半徑 ×0.72、普攻 ×0.85）、**巴風特【折斷惡魔雙角】**（地裂／震裂半徑 ×0.75、大招 ×0.85）、**黑長者【擊碎雷鳴法杖】**（雷霆風暴 3→2 波、大招 ×0.85）、**長老【擊碎魔力權杖】**（雷電能量蓄力 +0.8s、大招 ×0.85）；正式擊殺時 `computeSigilReward` 與 `mob_killed.sigilGrant` 同步加發 **+1 枚討伐印記**。
+  - **放置端「王蹤情報」免冷卻聯動（`js/05-kill-progression.js`、`rpg/rpg-boss-hall.js`、`rpg/rpg-save-bridge.js`）**：放置端**線上**擊殺六王本尊（`matchIdleBossId` 掃遍原版全表精確匹配、排除象牙塔／炎魔／幻影變體，絕不於離線補跑 `__afkKillTally`／沙盒／唯讀／陣亡時發放，不碰 `core/offline-engine.js`），即寫入 `player.modBossIntel[bossId] = 1`（每王上限 1 份永不過期，完整相容 `SIG1` 匯出入；非 `mob.boss` 的長老主動落盤）。2D 殿堂冷卻中時可透過 `saveBridge.consumeBossIntel(bossId)` 免費跳過冷卻進場（不扣金幣、不推高每日急襲次數，存檔失敗自動回滾）。
+  - **場景演出與介面（`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-scene.js`、`styles/rpg-scene.css`）**：選王頁名錄與主圖顯示青金「王蹤情報 1/1／情報免冷卻」、金框「破綻破壞」標籤與冷卻中自動切換「使用王蹤情報免費討伐」鈕；實戰頂部新增 `#rpg-part-break-wrap` 進度條／完成態、破部位雙層金環爆裂＋28 顆火星＋大號飄字與全場金閃；戰報顯示金色 `✓ 部位破壞` 徽章與印記明細（`基礎 X＋誓約 Y＋破壞 1`）。
+  - **驗證**：新增 `tests/unit/v440-partbreak-intel.test.mjs`（23/23 全綠，含六王逐一削弱驗證、原版 `killMob` 實跑、8 處變異測試與 7 份真實 `SIG1` 往返），雙簽章（`1226-1954` / `code-7fe272bcdf64`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（65 支語法、41 支、357/357、`FORBIDDEN_HITS=0`）**；真 Chrome 實機驗證 `.scratch/v440-verify/run-v440-live.mjs` 全過並親眼審查全部 4 張截圖（線上觸發情報＋變體拒發 → 先打贏真身進 5 分鐘真實冷卻 → 選王顯示「情報免冷卻／使用王蹤情報免費討伐」→ 免費進英雄長老零扣金幣且情報歸 0 → 實戰斷招開破綻打爆魔力權杖爆發全場金光 → 戰報顯示 `✓ 部位破壞：擊碎魔力權杖` 與 `討伐印記 +3 枚（基礎 2＋破壞 1）` → `page.reload()` 100% 持久化 → 手機 `390×844` `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、其餘 5 王實戰破壞截圖（全六王削弱與觸發已於單元測試逐王實測覆蓋）。
 
 - **v4.3.0 終局拼寶與高難挑戰升級：討伐印記定向兌換 × 三條血盟誓約 × 傭兵助戰引導（1226-1927 · Gemini × Claude Opus 5.6，基準 954048f53）**
   - **討伐印記與定向防歪系統（`rpg/rpg-boss-hall.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-combat.js`）**：六王各自獨立印記，隨角色存於 `player.modBossSigils`（`SIG1` 單角匯出／匯入完整保留，對舊玩家依帳本 `heroicClears` 一次性補發每場 2 枚）；正式模式通關產出：原版真身 1 枚、英雄 2 枚、英雄 SSS 3 枚，每立 1 條誓約再 +1 枚（最高 6 枚），擊殺入帳強制立即落盤並於 `killEventId` 去重。定向兌換目錄對齊 `js/01-drops-config.js` 真實掉落表（≥1% 24 枚共 18 件、0.1%–0.5% 60 枚共 15 件，排除 <0.1% 與必掉封印），僅限未持有且每件每角限換 1 次、不附祝福（`blessRate=0`），經原版 `runItemTransaction` 與儲存鎖原子寫入（失敗／空間不足／沙盒／唯讀／倉庫不可讀全拒並完整回滾）。
@@ -62,10 +68,6 @@
   - 安全停用 `.github/workflows/sync-upstream.yml`（保留手動觸發與檔案、權限清空、執行即印停用原因早退，不再呼叫已封存腳本或誤開 Issue）。
   - 更新 `.claude/skills/{prepush,release,sync-upstream}/SKILL.md`（修正為 `C:\lineage-hd2d`、PowerShell 語法、遠端 `mod`、`verify-all --release` 與正確壓章順序）及 11 份 `docs/*.md`（含 `plugins.md` 76 支舊檔新位置核對表與 `v4-architecture-plan.md` M0–M5.5 實況對帳）。
 
-- **戰鬥動態景深修復（1226-1030 · Claude Code，基準 f32a02728）**
-  - `attack()` 設的 `zIndex` 每 125ms 被 `js/09` 站位更新蓋回，層級來回閃跳。改由 `js/09` 單一寫入，數值向 `L1_FIELD_STAGE.depth(el, 站位高度)` 取（依動畫當下腳底位置推算）。**其他地方不要再寫角色的 `zIndex`**。純顯示層，未動數值與亂數。
-  - 真實存檔七人隊伍、說話之島港口 10 秒新舊對照：層級跳動 141 → 2 次，前後遮擋錯誤 84/2033 → 0/1973。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.3–v4.5 終局借鏡路線定案（2026-12-26 拍板）**：依序推進 v4.3（討伐印記定向防歪 24/60 枚跟角色走＋三條英雄血盟誓約純加印記不通膨掉率＋傭兵助戰引導）→ v4.4（《Monster Hunter》破綻部位破壞＋放置端「王蹤情報」免冷卻）→ v4.5（六王連戰試煉 Boss Rush＋關間 3 選 1 天堂祝福）；反對每日打卡疲勞、反對恐怖地帶時鐘輪替與免金幣通行證。
@@ -81,11 +83,10 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.3+ 路線圖）
+## 下一步候選（v4.4+ 路線圖）
 
-- **待使用者決定是否推送 `v4.3.0` 上線**（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.3.0` 標籤）。
-- **v4.4（已共識排序）**：《Monster Hunter》部位破壞（先做吉爾塔斯斷杖／克特碎盾等破綻期破壞並額外掉 1 枚印記）＋「王蹤情報」（放置端線上擊殺同名王得 1 份情報跳過一次 2D 殿堂冷卻，上限 1 份不過期）。
-- **v4.5（已共識排序）**：連戰試煉（Boss Rush ＋ 關間 3 選 1 該輪限定天堂祝福），之後視需要補純展示版「亞丁英靈名冊」。
+- **待使用者決定是否推送 `v4.4.0` 上線**（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.4.0` 標籤）。
+- **v4.5（已共識排序）**：連戰試煉（Boss Rush 三連戰／六王連戰 ＋ 關間 3 選 1 該輪限定天堂祝福，不繞過單王冷卻），之後視需要補純展示版「亞丁英靈名冊」。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 

@@ -36,10 +36,10 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=2b5dd7ca7d', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=11d8c12abe', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=0b0ae79ffa', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=4cabbde141', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -1264,8 +1264,8 @@
         switchMap: function (mapId, mobCount) {
             return activeSession ? activeSession.switchMap(mapId, mobCount) : false;
         },
-        enterBossHall: async function (bossId, difficulty, formalMode, payTicket) {
-            return activeSession ? await activeSession.enterBossHall(bossId, difficulty, formalMode, payTicket) : { ok: false, reason: 'not_open' };
+        enterBossHall: async function (bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) {
+            return activeSession ? await activeSession.enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) : { ok: false, reason: 'not_open' };
         },
         openBossHallModal: function () {
             if (activeSession && activeSession.openBossHallModal) activeSession.openBossHallModal();

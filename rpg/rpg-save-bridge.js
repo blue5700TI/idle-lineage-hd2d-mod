@@ -485,6 +485,33 @@
             };
         }
 
+        /**
+         * 用掉 1 份王蹤情報（跳過討伐殿堂冷卻）。立即落盤；沒存成功就還回去
+         */
+        function consumeBossIntel(bossId) {
+            var gate = canWriteRole();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            var lp = gate.player;
+            if (lp.dead) return { ok: false, reason: 'live_player_dead' };
+            var hall = getBossHallApi();
+            var spec = hall ? hall.getBossSpec(bossId) : null;
+            // getBossSpec 查不到會退回巴風特，要確認真的是這隻王，才不會扣錯
+            var known = !spec || spec.id === bossId || spec.mobId === bossId || spec.name === bossId;
+            var specId = spec ? spec.id : String(bossId);
+            var store = lp.modBossIntel;
+            if (!known || !(store && Number(store[specId]) >= 1)) return { ok: false, reason: 'no_boss_intel' };
+
+            store[specId] = 0;
+            callStampOffline();
+            var saved = false;
+            try { saved = callSaveGame(); } catch (e) {}
+            if (saved === false) store[specId] = 1;
+            callUpdateUI();
+            return saved === false
+                ? { ok: false, reason: 'save_failed' }
+                : { ok: true, bossId: specId, remaining: 0 };
+        }
+
         function syncVitalsFromRpg(rpgPlayer) {
             var gate = canWriteLive();
             if (!gate.ok || !rpgPlayer) return false;
@@ -646,6 +673,7 @@
             commitKillEvent: commitKillEvent,
             backfillLegacySigils: backfillLegacySigils,
             exchangeSigil: exchangeSigil,
+            consumeBossIntel: consumeBossIntel,
             deductGoldForTicket: deductGoldForTicket,
             consumePotion: consumePotion,
             consumeTeleportScroll: consumeTeleportScroll,

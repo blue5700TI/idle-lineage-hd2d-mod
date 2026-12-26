@@ -47,6 +47,10 @@
             '    <div id="rpg-boss-stagger-label" style="font-size:10px;font-weight:700;color:#fde047;margin-bottom:2px">破綻爆發！全隊增傷 ×1.5</div>',
             '    <div style="background:#3b2b0a;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-stagger-bar" style="height:100%;background:linear-gradient(90deg,#f59e0b,#fef08a);width:100%"></div></div>',
             '  </div>',
+            '  <div id="rpg-part-break-wrap">',
+            '    <div id="rpg-part-break-label">破綻部位</div>',
+            '    <div id="rpg-part-break-track"><div id="rpg-part-break-bar"></div></div>',
+            '  </div>',
             '  <div id="rpg-reflect-wall-banner"></div>',
             '  <div id="rpg-frost-banner">藥水霜化中：喝水恢復減半</div>',
             '  <div id="rpg-debuff-strip"></div>',
@@ -324,6 +328,9 @@
         var bossStaggerWrapEl = hudLayer.querySelector('#rpg-boss-stagger-wrap');
         var bossStaggerLabelEl = hudLayer.querySelector('#rpg-boss-stagger-label');
         var bossStaggerBarEl = hudLayer.querySelector('#rpg-boss-stagger-bar');
+        var partBreakWrapEl = hudLayer.querySelector('#rpg-part-break-wrap');
+        var partBreakLabelEl = hudLayer.querySelector('#rpg-part-break-label');
+        var partBreakBarEl = hudLayer.querySelector('#rpg-part-break-bar');
         var reflectWallBannerEl = hudLayer.querySelector('#rpg-reflect-wall-banner');
         var frostBannerEl = hudLayer.querySelector('#rpg-frost-banner');
         var debuffStripEl = hudLayer.querySelector('#rpg-debuff-strip');
@@ -1099,6 +1106,7 @@
                 warehouse_unreadable: '目前無法讀取倉庫資料，暫時中止兌換以防重複',
                 boss_hall_unavailable: '討伐殿堂模組尚未載入',
                 no_ledger: '尚未讀取到討伐帳本資料',
+                no_boss_intel: '目前尚未持有此首領的王蹤情報',
                 no_bridge: '正式存檔橋接模組尚未就緒'
             };
             return (reason && map[reason]) || '寫入權限受限或尚未載入角色，請稍後再試';
@@ -1827,13 +1835,14 @@
         }
 
         var hallEntering = false;
-        async function enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride) {
+        async function enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) {
             if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
             hallEntering = true;
             try {
                 var bId = bossId || hallState.selectedBossId || 'blackelder';
                 var diff = difficulty || hallState.selectedDifficulty || 'practice';
                 var wantFormal = !!formalMode;
+                var wantIntel = !!useIntel;
                 var rawOaths = Array.isArray(oathIdsOverride) ? oathIdsOverride : (Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths : []);
                 var activeOaths = (bossHallApi && typeof bossHallApi.normalizeOathIds === 'function')
                     ? bossHallApi.normalizeOathIds(rawOaths, diff)
@@ -1871,19 +1880,28 @@
                         var gate = bossHallLedger.canEnterFormal(bId, diff, Date.now(), lpGold);
                         if (!gate.ok && gate.reason === 'cooldown_active') {
                             var rushCost = gate.rushTicketGold || gate.ticketGold;
-                            if (!payTicket) {
-                                showToast('冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付 ' + rushCost.toLocaleString() + ' 金急襲或免費練習）', '#fbbf24');
+                            if (wantIntel && saveBridge && typeof saveBridge.consumeBossIntel === 'function') {
+                                var intelRes = saveBridge.consumeBossIntel(bId);
+                                if (!intelRes || !intelRes.ok) {
+                                    showToast(translateSyncError(intelRes && intelRes.reason), '#f87171');
+                                    reshowDefeatReportIfDead();
+                                    return intelRes || { ok: false, reason: 'no_boss_intel' };
+                                }
+                                appendLog('已使用【王蹤情報】免費跳過冷卻進入正式討伐！', '#7dd3fc');
+                            } else if (!payTicket) {
+                                showToast('冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付 ' + rushCost.toLocaleString() + ' 金急襲或使用王蹤情報）', '#fbbf24');
                                 reshowDefeatReportIfDead();
                                 return gate;
+                            } else {
+                                var ded = saveBridge ? saveBridge.deductGoldForTicket(rushCost, 'boss_hall_' + bId) : { ok: false, reason: 'no_bridge' };
+                                if (!ded.ok) {
+                                    showToast(translateSyncError(ded.reason, rushCost), '#f87171');
+                                    reshowDefeatReportIfDead();
+                                    return ded;
+                                }
+                                if (typeof bossHallLedger.consumeRushTicket === 'function') bossHallLedger.consumeRushTicket(bId, Date.now());
+                                appendLog('已支付 ' + rushCost.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
                             }
-                            var ded = saveBridge ? saveBridge.deductGoldForTicket(rushCost, 'boss_hall_' + bId) : { ok: false, reason: 'no_bridge' };
-                            if (!ded.ok) {
-                                showToast(translateSyncError(ded.reason, rushCost), '#f87171');
-                                reshowDefeatReportIfDead();
-                                return ded;
-                            }
-                            if (typeof bossHallLedger.consumeRushTicket === 'function') bossHallLedger.consumeRushTicket(bId, Date.now());
-                            appendLog('已支付 ' + rushCost.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
                         }
                     }
                 } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
@@ -2033,13 +2051,20 @@
                     + '</button>';
             }).join('') + '</div>';
 
+            var intelAll = (typeof bossHallApi.getBossIntelState === 'function')
+                ? bossHallApi.getBossIntelState(localHasLiveRole ? player : null)
+                : { counts: {} };
+            var intelCounts = (intelAll && intelAll.counts) || {};
+
             var rosterHtml = order.map(function (bid) {
                 var sp = bossHallApi.BOSS_CATALOG[bid];
                 var rec = bossHallLedger ? bossHallLedger.getBossRecord(bid) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
                 var bestSec = rec.bestClearSec && rec.bestClearSec[curDiff] != null ? (rec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
                 var cdLeft = bossHallLedger ? bossHallLedger.getCooldownLeftSec(bid, Date.now()) : 0;
                 var tierProf = bossHallApi.resolveBossCombatProfile(bid, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[sp.mobId] : null);
-                var cdTxt = cdLeft > 0 ? ('冷卻 ' + formatSecLabel(cdLeft)) : '可正式討伐';
+                var hasIntelB = (intelCounts[bid] || 0) >= 1;
+                var cdTxt = cdLeft > 0 ? (hasIntelB ? '情報免冷卻' : ('冷卻 ' + formatSecLabel(cdLeft))) : (hasIntelB ? '情報 1/1' : '可正式討伐');
+                var cdCol = cdLeft > 0 ? (hasIntelB ? '#7dd3fc' : '#fbbf24') : (hasIntelB ? '#7dd3fc' : '#86efac');
                 var isSel = bid === curBoss;
                 var artUrl = 'rpg/ui/l1_boss_' + bid + '_hd.jpg?v=l1boss8';
                 var accent = BOSS_ACCENTS[bid] || '#d9a441';
@@ -2048,7 +2073,7 @@
                     + '<div class="rpg-hall-rinfo">'
                     + '  <div class="rpg-hall-rname">' + sp.displayName + '</div>'
                     + '  <div class="rpg-hall-rstats">Lv.' + tierProf.lv + ' · HP ' + tierProf.hp.toLocaleString() + '</div>'
-                    + '  <div class="rpg-hall-rmeta"><span>最快 ' + bestSec + '</span><span style="color:' + (cdLeft > 0 ? '#fbbf24' : '#86efac') + '">' + cdTxt + '</span></div>'
+                    + '  <div class="rpg-hall-rmeta"><span>最快 ' + bestSec + '</span><span style="color:' + cdCol + '">' + cdTxt + '</span></div>'
                     + '</div>'
                     + '</button>';
             }).join('');
@@ -2072,7 +2097,10 @@
             var mechs = String(selSp.summary || '').split(/\s*[／/]\s*/).filter(Boolean);
             var mechHtml = mechs.map(function (m) {
                 return '<span class="rpg-hall-mech-chip">' + m + '</span>';
-            }).join('');
+            }).join('') + (selSp.breakablePart
+                ? ('<span class="rpg-hall-mech-chip is-part" title="' + selSp.breakablePart.effectDesc + '（正式擊殺印記 +1）">破綻破壞：' + selSp.breakablePart.actionLabel + '</span>')
+                : '');
+            var hasCurIntel = (intelCounts[curBoss] || 0) >= 1;
             var whItems = null;
             try {
                 if (typeof loadWarehouse === 'function') {
@@ -2184,6 +2212,7 @@
                 + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selArtUrl + '\')">'
                 + '    <div class="rpg-hall-hero-scrim"></div>'
                 + '    <div class="rpg-hall-hero-top">'
+                + (hasCurIntel ? '<span id="rpg-hall-intel-pill" class="rpg-hall-hero-pill is-intel">王蹤情報 1/1（可免冷卻）</span>' : '')
                 + (selBestGrade ? ('<span class="rpg-hall-hero-pill">最高評級：<strong>' + selBestGrade + '</strong></span>') : '')
                 + '      <span class="rpg-hall-hero-pill">最快通關：<strong>' + selBest + '</strong></span>'
                 + '      <span class="rpg-hall-hero-pill' + (selCd > 0 ? ' is-cd' : '') + '">' + selCdTxt + '</span>'
@@ -2207,9 +2236,11 @@
                 + '    </div>'
                 + '    <div class="rpg-hall-actions">'
                 + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">' + (localHasLiveRole ? '免費練習（同本尊・不耗水）' : '免費練習') + '</button>'
-                + (needTicket
-                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushCost.toLocaleString() + ' 金急襲</button>'
-                    : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐（領真掉寶）') + '</button>')
+                + (needTicket && hasCurIntel
+                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-intel="1" class="rpg-hall-act-primary">使用王蹤情報免費討伐</button>'
+                    : (needTicket
+                        ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushCost.toLocaleString() + ' 金急襲</button>'
+                        : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐（領真掉寶）') + '</button>'))
                 + '    </div>'
                 + '  </div>'
                 + '</div>';
@@ -2254,7 +2285,8 @@
                     var bid = btn.getAttribute('data-hall-go');
                     var isFormal = btn.getAttribute('data-formal') === '1';
                     var useTicket = btn.getAttribute('data-ticket') === '1';
-                    enterBossHall(bid, hallState.selectedDifficulty, isFormal, useTicket);
+                    var useIntel = btn.getAttribute('data-intel') === '1';
+                    enterBossHall(bid, hallState.selectedDifficulty, isFormal, useTicket, null, useIntel);
                 });
             });
             bossHallBodyEl.querySelectorAll('[data-hall-oath]').forEach(function (btn) {
@@ -2385,9 +2417,12 @@
                     return od ? ('<span class="rpg-rep-oath-tag">' + od.label + '</span>') : '';
                 }).join('')
                 : '';
+            var partTagHtml = (report.partBreak && report.partBreak.broken)
+                ? ('<span id="rpg-rep-part-tag" class="rpg-rep-part-tag">✓ 部位破壞：' + (report.partBreak.actionLabel || report.partBreak.partName) + '</span>')
+                : '';
             var mvpHtml = report.mvp
                 ? '<div class="rpg-rep-banner' + (isWin ? ' is-win' : ' is-loss') + '">'
-                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + oathTagsHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
+                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + oathTagsHtml + partTagHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
                 + '  <div class="rpg-rep-meta"><span>' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong>' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong></span>'
                 + (recInfo && recInfo.isNewRecord ? ' <span class="rpg-rep-newrec">新紀錄</span>' : '')
                 + ' <span>｜ 團隊 DPS <strong class="rpg-rep-dps">' + report.teamDps + '</strong></span></div>'
@@ -2435,9 +2470,15 @@
             var pityNote = (isWin && report.formalMode && report.difficulty === 'heroic' && recInfo && recInfo.pityThreshold)
                 ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
                 : '';
+            var sigilParts = [];
+            if (report.sigilReward) {
+                sigilParts.push('基礎 ' + (report.sigilReward.base || 0));
+                if (report.sigilReward.oathBonus > 0) sigilParts.push('誓約 ' + report.sigilReward.oathBonus);
+                if (report.sigilReward.partBreakBonus > 0) sigilParts.push('破壞 ' + report.sigilReward.partBreakBonus);
+            }
             var sigilRepHtml = (isWin && report.formalMode && !report.writeSkipped && report.sigilReward && report.sigilReward.count > 0)
                 ? ('<span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
-                    + (report.sigilReward.oathBonus > 0 ? ('（基礎 ' + report.sigilReward.base + '＋誓約 ' + report.sigilReward.oathBonus + '）') : '')
+                    + (sigilParts.length > 1 ? ('（' + sigilParts.join('＋') + '）') : '')
                     + '</span>')
                 : '';
             var lootHtml = '<div class="rpg-rep-loot">'
@@ -2906,6 +2947,20 @@
                             bossStaggerWrapEl.style.display = 'none';
                         }
                     }
+                    if (partBreakWrapEl) {
+                        var pb = snapTac && snapTac.bossPartBreak;
+                        if (pb && pb.name) {
+                            partBreakWrapEl.style.display = 'block';
+                            partBreakWrapEl.classList.toggle('is-broken', !!pb.broken);
+                            var pbTxt = pb.broken
+                                ? ('✓ 已破壞【' + pb.name + '】— ' + (pb.effectDesc || ''))
+                                : ('破綻部位：' + pb.name + ' ' + Math.max(0, Math.min(100, Math.round(pb.pct || 0))) + '%（斷招破綻期集火）');
+                            if (partBreakLabelEl && partBreakLabelEl.textContent !== pbTxt) partBreakLabelEl.textContent = pbTxt;
+                            if (partBreakBarEl && !pb.broken) partBreakBarEl.style.width = Math.max(0, Math.min(100, Number(pb.pct) || 0)).toFixed(1) + '%';
+                        } else {
+                            partBreakWrapEl.style.display = 'none';
+                        }
+                    }
                     if (reflectWallBannerEl) {
                         var rw = snapTac && snapTac.bossReflectWall;
                         if (rw && rw.remainingSec > 0.05) {
@@ -2997,6 +3052,7 @@
                 } else {
                     bossBarWrapEl.style.display = 'none';
                     if (bossStaggerWrapEl) bossStaggerWrapEl.style.display = 'none';
+                    if (partBreakWrapEl) partBreakWrapEl.style.display = 'none';
                     if (reflectWallBannerEl) reflectWallBannerEl.style.display = 'none';
                     if (frostBannerEl) frostBannerEl.style.display = 'none';
                     if (debuffStripEl) debuffStripEl.style.display = 'none';

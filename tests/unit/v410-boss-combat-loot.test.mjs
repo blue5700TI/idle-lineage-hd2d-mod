@@ -218,6 +218,7 @@ test('v4.1 五王 × 各職業斷招技：詠唱中才斷得掉，破綻 3 秒�
             const tag = cls + '/' + bossId;
             const { engine, boss } = hallEngine(bossId, 'authentic', { stats: { cls, meleeDmg: 5 } });
             boss.hp = boss.maxHp = 1e6;
+            if (boss.partBreak) boss.partBreak.maxHp = 1e9;
 
             // 沒在詠唱：照樣造成傷害，但不白暈
             assert.equal(boss.castState, null);

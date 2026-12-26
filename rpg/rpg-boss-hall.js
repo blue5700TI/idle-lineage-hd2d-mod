@@ -37,6 +37,7 @@
             heroicHpTarget: 22000,
             featuredDrops: Object.freeze(['wpn_mana_orb', 'arm_84', 'arm_96', 'bk_thunder', 'acc_125', 'acc_130']),
             summary: '極道落雷點名鎖定 ／ 半血三波雷霆風暴雷陣',
+            breakablePart: Object.freeze({ id: 'staff_thunder', name: '雷鳴法杖', actionLabel: '擊碎雷鳴法杖', effectDesc: '雷霆風暴減為 2 波、大招傷害 -15%', thresholdRatio: 0.08 }),
             fallbackDb: Object.freeze({
                 n: '黑長者', lv: 50, s: 'S', hard: true,
                 hp: 2500, ac: -45, mr: 90, exp: 2501,
@@ -62,6 +63,7 @@
             heroicHpTarget: 30000,
             featuredDrops: Object.freeze(['wpn_powerless_baphomet', 'amr_baphomet', 'bk_summon', 'bk_elf_flamesoul', 'bk_earthquake', 'arm_88']),
             summary: '地裂術預警紅圈 ／ 半血狂暴震裂術雙環',
+            breakablePart: Object.freeze({ id: 'demon_horns', name: '惡魔雙角', actionLabel: '折斷惡魔雙角', effectDesc: '地裂與震裂半徑 -25%、大招傷害 -15%', thresholdRatio: 0.08 }),
             fallbackDb: Object.freeze({
                 n: '巴風特', lv: 61, s: 'S', hard: true,
                 hp: 16000, ac: -65, mr: 80, exp: 2602,
@@ -87,6 +89,7 @@
             heroicHpTarget: 45000,
             featuredDrops: Object.freeze(['wpn_dk_flameblade', 'bk_counter_barrier', 'hlm_dk', 'amr_dk', 'glv_dk', 'bot_dk']),
             summary: '熾焰地裂斬 ／ 吸血鬼之吻 ／ 半血召喚黑騎士護衛',
+            breakablePart: Object.freeze({ id: 'flame_greatsword', name: '烈焰重劍', actionLabel: '斬斷烈焰重劍', effectDesc: '熾焰地裂斬半徑 -28%、普攻傷害 -15%', thresholdRatio: 0.08 }),
             fallbackDb: Object.freeze({
                 n: '死亡騎士', lv: 75, s: 'S', hard: true,
                 hp: 6000, ac: -72, mr: 100, exp: 6185,
@@ -113,6 +116,7 @@
             heroicHpTarget: 18000,
             featuredDrops: Object.freeze(['bk_thunder', 'bk_heal2', 'acc_125', 'item_olin_diary', 'arm_87']),
             summary: '雷電能量蓄力可斷招 ／ 半血召喚長老幻影',
+            breakablePart: Object.freeze({ id: 'mana_scepter', name: '魔力權杖', actionLabel: '擊碎魔力權杖', effectDesc: '雷電能量蓄力 +0.8s、大招傷害 -15%', thresholdRatio: 0.08 }),
             authenticHpMult: 8,
             castDmgScale: 0.55,
             recommendedTiers: Object.freeze({ practice: 'lv35', authentic: 'lv35', heroic: 'lv55' }),
@@ -142,6 +146,7 @@
             heroicHpTarget: 30000,
             featuredDrops: Object.freeze(['wpn_kurt_sword', 'hlm_kurt', 'amr_kurt', 'arm_101', 'arm_97', 'bk_shock_stun']),
             summary: '盾擊暈眩 ／ 架勢反彈要停手 ／ 半血審判落雷要散開',
+            breakablePart: Object.freeze({ id: 'iron_greatshield', name: '黑鐵巨盾', actionLabel: '擊碎黑鐵巨盾', effectDesc: '停止盾擊暈眩、架勢反彈減半', thresholdRatio: 0.08 }),
             recommendedTiers: Object.freeze({ practice: 'lv35', authentic: 'lv55', heroic: 'lv75' }),
             fallbackDb: Object.freeze({
                 n: '克特', lv: 65, s: 'S', hard: true,
@@ -172,6 +177,7 @@
             heroicHpTarget: 62000,
             featuredDrops: Object.freeze(['wpn_giltas_sword', 'wpn_giltas_wand', 'wpn_rotten_longbow', 'shd_rebel', 'bk_meteor', 'bk_disintegrate', 'bk_heal_energy_storm', 'item_giltas_seal']),
             summary: '血壁空間三系反傷（可斷招） ／ 岩漿流星雨灼燒 ／ 沙塵暴沉默 ／ 半血毒氣風暴',
+            breakablePart: Object.freeze({ id: 'abyss_scepter', name: '異界魔杖', actionLabel: '破壞異界魔杖', effectDesc: '血壁反傷減半（40%→20%）、持續縮短至 4.5s', thresholdRatio: 0.08 }),
             recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
             fallbackDb: Object.freeze({
                 n: '吉爾塔斯', lv: 99, s: 'L', hard: true,
@@ -518,7 +524,12 @@
             base = opts.gradeRank === 'SSS' ? 3 : SIGILS_PER_HEROIC_CLEAR;
             oathBonus = normalizeOathIds(opts.oathIds, 'heroic').length;
         }
-        return { bossId: spec.id, base: base, oathBonus: oathBonus, count: base + oathBonus };
+        // 破壞部位 +1：只加在本來就有印記的場次（正式模式的真身／英雄）
+        var partBreakBonus = base > 0 && opts.partBroken ? 1 : 0;
+        var reward = { bossId: spec.id, base: base, oathBonus: oathBonus, count: base + oathBonus + partBreakBonus };
+        // 沒有加成時設為不可列舉：讀取仍是 0，但逐欄比對時維持 v4.3 的四欄形狀
+        Object.defineProperty(reward, 'partBreakBonus', { value: partBreakBonus, enumerable: partBreakBonus > 0, writable: true, configurable: true });
+        return reward;
     }
 
     function hasOwn(obj, key) {
@@ -625,6 +636,71 @@
             total += n;
         });
         return { needed: true, total: total, grants: grants };
+    }
+
+    // ---- 王蹤情報（跟角色走，存 player.modBossIntel = { 王 id: 0|1 }；每王上限 1 份、不過期） ----
+
+    /**
+     * 放置端擊殺的怪是不是六王本尊。只認完整的 id 或名稱，
+     * 「象牙塔黑長者」「炎魔的巴風特」這類變體不算
+     */
+    function matchIdleBossId(mob) {
+        if (!mob) return null;
+        for (var i = 0; i < BOSS_ORDER.length; i++) {
+            var spec = BOSS_CATALOG[BOSS_ORDER[i]];
+            if (mob.id === spec.mobId || mob.n === spec.name) return spec.id;
+        }
+        return null;
+    }
+
+    function getBossIntelState(playerObj, bossId) {
+        var src = playerObj && playerObj.modBossIntel;
+        var counts = {};
+        var total = 0;
+        BOSS_ORDER.forEach(function (id) {
+            counts[id] = hasOwn(src, id) ? Math.min(1, toSigilCount(src[id])) : 0;
+            total += counts[id];
+        });
+        return {
+            counts: counts,
+            has: bossId ? counts[resolveSigilBossId(bossId)] >= 1 : undefined,
+            total: total
+        };
+    }
+
+    /**
+     * 線上擊殺原版六王本尊時記下 1 份情報（由 js/05 killMob 呼叫）。離線補跑、沙盒與唯讀分頁一律不發
+     */
+    function grantIdleBossIntel(playerObj, mob, opts) {
+        opts = opts || {};
+        var skip = function (reason) { return { ok: false, granted: false, reason: reason }; };
+        if (!playerObj || !playerObj.cls || playerObj.dead) return skip('no_player');
+        var offline = opts.isOfflineSim === undefined
+            ? (typeof window !== 'undefined' && !!window.__afkKillTally)
+            : opts.isOfflineSim === true;
+        if (offline) return skip('offline_skipped');
+        var sandbox = opts.sandboxRules || root.MOD_SANDBOX_RULES;
+        if (sandbox && typeof sandbox.isActive === 'function' && sandbox.isActive()) return skip('sandbox_active');
+        var runtime = opts.runtime || root.MOD_RUNTIME;
+        if (runtime && typeof runtime.canWriteNow === 'function') {
+            var gate = runtime.canWriteNow();
+            if (!gate || !gate.ok) return skip('not_active_writer');
+        }
+
+        var bossId = matchIdleBossId(mob);
+        if (!bossId) return { ok: true, granted: false, reason: 'not_target_boss' };
+        if (getBossIntelState(playerObj, bossId).has) return { ok: true, granted: false, bossId: bossId, reason: 'already_full' };
+
+        var store = playerObj.modBossIntel;
+        if (!store || typeof store !== 'object' || Array.isArray(store)) store = playerObj.modBossIntel = {};
+        store[bossId] = 1;
+        var spec = BOSS_CATALOG[bossId];
+        if (typeof opts.logSys === 'function') {
+            opts.logSys('<span class="font-bold" style="color:#7dd3fc">【王蹤情報】已掌握《' + spec.displayName + '》行蹤，下次討伐殿堂可免費跳過冷卻 1 次！</span>');
+        }
+        // 頭目擊殺後核心自己會存檔；長老在原版不是頭目，要在這裡補存
+        if (!mob.boss && typeof opts.saveGame === 'function') opts.saveGame();
+        return { ok: true, granted: true, bossId: bossId, displayName: spec.displayName };
     }
 
     /**
@@ -1168,6 +1244,9 @@
         getBossSigilCatalog: getBossSigilCatalog,
         quoteExchange: quoteExchange,
         computeLegacySigilBackfill: computeLegacySigilBackfill,
+        matchIdleBossId: matchIdleBossId,
+        getBossIntelState: getBossIntelState,
+        grantIdleBossIntel: grantIdleBossIntel,
         createBossHallLedger: createBossHallLedger,
         createEncounterTracker: createEncounterTracker
     };

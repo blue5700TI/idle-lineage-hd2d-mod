@@ -593,6 +593,11 @@ function killMob(idx) {
     updateUI();
     if(isSiegeArea(mapState.current)) mapState.suppressSiegeBoss = false;   // 攻城區擊殺後，重生開始可出現城門/守護塔(10%)
     handleSiegeKill(mob);   // 攻城戰：擊殺計數 + 城門/守護塔判定
+    try {   // 王蹤情報：線上擊殺六王本尊→討伐殿堂免冷卻 1 次（放在頭目存檔之前，同一次存檔就會寫入；離線補跑不發）
+        if (!_kbNoReward && mob && !player.dead && !window.__afkKillTally && window.MOD_BOSS_HALL && typeof window.MOD_BOSS_HALL.grantIdleBossIntel === 'function') {
+            window.MOD_BOSS_HALL.grantIdleBossIntel(player, mob, { logSys: typeof logSys === 'function' ? logSys : null, saveGame: typeof saveGame === 'function' ? saveGame : null });
+        }
+    } catch (e) {}
     if ((mob.boss || (mob.trollPlayer && !mob._siegePlayer)) && !player.dead) saveGame();   // 頭目／PVP玩家擊殺後存檔：保護稀有掉落與一小時密語排程
     if (_kbRoom && mob.boss && !player.dead) {   // 🔧 軍王之室：擊敗頭目並取得掉落後，於清算時傳送回村/回城（🏛️ 雙BOSS祭壇：場上不再有其他存活BOSS時才算全滅）
         let _krm = KING_ROOMS[mapState.current];
