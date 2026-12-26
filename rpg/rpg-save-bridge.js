@@ -146,16 +146,21 @@
             var goldGain = Math.max(0, Math.floor(Number(ev.gold) || 0));
             var drops = Array.isArray(ev.drops) ? ev.drops : [];
 
-            // 設定擊殺上下文（同時提供 n 與 name 供原版 gainItem 頭目 10% 祝福率、afk-ancdrop 與 afk-relicaffix 辨識），finally 必清除
-            var prevLootCtx = typeof root._lootMobInfo !== 'undefined' ? root._lootMobInfo : undefined;
+            // 設定擊殺上下文（同時透過 _setLootMobInfo 寫入核心頂層 let _lootMobInfo，並兼寫 root._lootMobInfo 相容測試環境），finally 必清除
+            var prevLootCtx = (typeof root !== 'undefined' && typeof root._getLootMobInfo === 'function')
+                ? root._getLootMobInfo()
+                : (typeof root._lootMobInfo !== 'undefined' ? root._lootMobInfo : undefined);
+            var lootMobObj = {
+                n: ev.mobName || '',
+                name: ev.mobName || '',
+                lv: Number(ev.mobLv) || 0,
+                boss: !!(ev.boss || ev.isBoss)
+            };
+            var dbRef = (typeof DB !== 'undefined' && DB && DB.items) ? DB : ((typeof root !== 'undefined' && root.DB && root.DB.items) ? root.DB : null);
             try {
                 if (typeof root !== 'undefined') {
-                    root._lootMobInfo = {
-                        n: ev.mobName || '',
-                        name: ev.mobName || '',
-                        lv: Number(ev.mobLv) || 0,
-                        boss: !!(ev.boss || ev.isBoss)
-                    };
+                    if (typeof root._setLootMobInfo === 'function') root._setLootMobInfo(lootMobObj);
+                    root._lootMobInfo = lootMobObj;
                 }
                 lp.exp = (Number(lp.exp) || 0) + expGain;
                 lp.gold = (Number(lp.gold) || 0) + goldGain;
@@ -164,8 +169,7 @@
                 for (var i = 0; i < drops.length; i++) {
                     var dr = drops[i];
                     if (dr && dr.id && (Number(dr.count) || 1) > 0) {
-                        var hasDb = (typeof root !== 'undefined' && root.DB && root.DB.items);
-                        if (hasDb && !root.DB.items[dr.id]) continue;
+                        if (dbRef && !dbRef.items[dr.id]) continue;
                         // 透過 gainItem 第 8 參數 blessRate 指定 1/0，寫入原版 bless 欄位且避免與戰鬥引擎重複擲 10% 祝福
                         var explicitBless = (ev.boss || ev.isBoss) ? (dr.blessed ? 1 : 0) : null;
                         var gainedObj = callGainItem(dr.id, Number(dr.count) || 1, true, explicitBless);
@@ -175,8 +179,16 @@
                         bridgeState.totalSyncedDrops += (Number(dr.count) || 1);
                     }
                 }
+                // 同步執行原版怪物卡片掉落擲骰（普/銀/金卡，不佔原有掉寶，自動登錄或進背包）
+                if (!ev.noLoot && ev.mobName) {
+                    var rollCardsFn = (typeof rollCardDrops === 'function') ? rollCardDrops : ((typeof root !== 'undefined' && typeof root.rollCardDrops === 'function') ? root.rollCardDrops : null);
+                    if (rollCardsFn) {
+                        try { rollCardsFn({ n: ev.mobName, lv: Number(ev.mobLv) || 0, boss: !!(ev.boss || ev.isBoss) }); } catch (eCard) {}
+                    }
+                }
             } finally {
                 if (typeof root !== 'undefined') {
+                    if (typeof root._setLootMobInfo === 'function') root._setLootMobInfo(prevLootCtx || null);
                     if (prevLootCtx === undefined) delete root._lootMobInfo;
                     else root._lootMobInfo = prevLootCtx;
                 }
@@ -295,8 +307,9 @@
                     break;
                 }
             }
-            if (!found && allowAutoBuy && typeof root.DB !== 'undefined' && root.DB && root.DB.items && root.DB.items[targetId]) {
-                var unitPrice = typeof root.shopPrice === 'function' ? root.shopPrice(root.DB.items[targetId].p || 0) : (root.DB.items[targetId].p || 0);
+            var dbObj = (typeof DB !== 'undefined' && DB && DB.items) ? DB : ((typeof root !== 'undefined' && root.DB && root.DB.items) ? root.DB : null);
+            if (!found && allowAutoBuy && dbObj && dbObj.items[targetId]) {
+                var unitPrice = typeof root.shopPrice === 'function' ? root.shopPrice(dbObj.items[targetId].p || 0) : (dbObj.items[targetId].p || 0);
                 var buyN = 10;
                 if (unitPrice > 0 && (Number(lp.gold) || 0) >= unitPrice * buyN) {
                     lp.gold -= unitPrice * buyN;
@@ -327,6 +340,40 @@
             return { ok: true, potId: targetId, remaining: left };
         }
 
+        /**
+         * 2D 正式互通瞬移卷軸：安全扣除背包中 1 張 scroll_teleport
+         */
+        function consumeTeleportScroll() {
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason, remaining: 0 };
+            var lp = gate.player;
+            var targetId = 'scroll_teleport';
+            if (!Array.isArray(lp.inv)) lp.inv = [];
+            var found = null;
+            for (var i = 0; i < lp.inv.length; i++) {
+                if (lp.inv[i] && lp.inv[i].id === targetId && (lp.inv[i].cnt || lp.inv[i].qty || 0) > 0) {
+                    found = lp.inv[i];
+                    break;
+                }
+            }
+            if (!found) return { ok: false, reason: 'no_teleport_scroll', remaining: 0 };
+            if (found.cnt != null) {
+                found.cnt -= 1;
+                if (found.cnt <= 0) lp.inv = lp.inv.filter(function (x) { return x !== found; });
+            } else if (found.qty != null) {
+                found.qty -= 1;
+                if (found.qty <= 0) lp.inv = lp.inv.filter(function (x) { return x !== found; });
+            }
+            bridgeState.dirty = true;
+            var left = 0;
+            for (var k = 0; k < lp.inv.length; k++) {
+                if (lp.inv[k] && lp.inv[k].id === targetId) {
+                    left += Math.max(0, Math.floor(Number(lp.inv[k].cnt != null ? lp.inv[k].cnt : lp.inv[k].qty) || 0));
+                }
+            }
+            return { ok: true, itemId: targetId, remaining: left };
+        }
+
         function getStats() {
             return {
                 liveSyncEnabled: bridgeState.liveSyncEnabled,
@@ -346,6 +393,7 @@
             commitKillEvent: commitKillEvent,
             deductGoldForTicket: deductGoldForTicket,
             consumePotion: consumePotion,
+            consumeTeleportScroll: consumeTeleportScroll,
             syncVitalsFromRpg: syncVitalsFromRpg,
             flushToDisk: flushToDisk,
             syncBeforeExit: syncBeforeExit,

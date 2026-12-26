@@ -881,6 +881,10 @@ let _lockMergeOff = false;
 let _craftBlessCount = 0;   // 🔧 v3.1.27 製作：本次 doCraft 消耗到的「祝福裝備」材料件數（consumeMaterialById/whConsumeId 累加·doCraft 前歸零、依此逐件強制祝福）
 let _vfxLootCtx = false;   // ✨ VFX：擊殺掉落期間設 true，供 gainItem 判定稀有(潘朵拉權重=1)掉落閃光
 let _lootMobInfo = null;   // 🐾 擊殺掉落期間設 {n,lv,boss}＝掉落來源怪物；boss 另供 gainItem 套用頭目掉落 10% 祝福率。（商店/製作/NPC 兌換為 null）
+if (typeof window !== 'undefined') {
+    window._setLootMobInfo = function (v) { _lootMobInfo = v || null; };
+    window._getLootMobInfo = function () { return _lootMobInfo; };
+}
 
 // ===== 🔮 席琳套裝效果（9 組；不再分五種詞綴，seteff 直接存「套裝名」＝組名）=====
 // 掉落判定：席琳的世界中，武器/頭盔/盔甲/手套/長靴/斗篷/腰帶 掉落時，

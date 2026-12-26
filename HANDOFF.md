@@ -8,10 +8,16 @@
 
 - 開發分支 **`v4-unified`**。遠端 `mod/v4-unified` 在 `54aee7af9`；之後的 commit 都只在本機，沒有使用者明確同意不可 push。
 - **提醒**：GitHub Pages 目前從 **`private-mod`** 分支發布（線上仍為舊版 `1209-0208`），未來若要將 v4.0 上線需同步考慮發布分支設定。
-- 版本 **`1226-1334`**，`CODE_VERSION: code-233653d43fb9`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（34 支單元測試 **241/241**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 版本 **`1226-1404`**，`CODE_VERSION: code-905ff44a8841`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（35 支單元測試 **258/258**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.1 V2：2D 討伐殿堂滿編 7 傭兵團戰 × 天堂原味主動技 × 原版多表／卡片掉寶完整收官（1226-1404 · Gemini × Claude Opus 5.6，基準 f21e99b9a）**
+  - **原版 7 傭兵＋12 同行滿編團戰（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-boss-hall.js`）**：對齊原版 `js/06-status-allies.js` `allyActiveCap()`（非王族 3、王族 `3 + floor(魅力/15)` 封頂 **7 名傭兵**，外加寵物 ≤2、召喚獸 ≤3，總同行上限升至 **12 名**）；引擎實作雙層扇形站位（近戰內弧／遠法外弧，並修正舊跟隨角度 180° 偏差）；英雄難度導入同行血池縮放 `computeHeroicPartyHpMult`（0 傭 `×1.00`～7 傭 `×2.54`，選王介面公開顯示，原版真身與體驗版血量維持不動），且 3 傭以上同伴吃英雄紅圈係數升為 `0.78`；新增 **`[V]` 隊伍散開躲紅圈**（3.5s 撤出紅圈半徑＋1.8 格、4.5s 冷卻、再按提前歸位）。
+  - **天堂經典主動技與相消術（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-save-bridge.js`）**：新增 **`[Q]` 瞬間移動卷軸**（3.6 格最遠可走格、無無敵幀、4s 冷卻、紅圈瞬出等圈落再追防回頭吃圈、正式模式實扣背包 `scroll_teleport`）；不再進場寫死聖結界減傷，改為 **`[E]` 職業限時主動護盾**（`聖結界` 8s 減傷 35%、`反擊屏障` 6s 減傷＋反打、`絕對屏障` 5s 無傷禁攻可提前解除）；英雄黑長者／巴風特／死騎 ≤60% HP 新增可斷招紫圈 **【集體相消術】**（未斷驅散加速／光環／非絕對屏障護盾並印出「你全身上下感到涼意。」）。
+  - **多表掉寶、卡片、`_lootMobInfo` 與寫入防呆（`js/01-drops-config.js`、`rpg/rpg-combat.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-boss-hall.js`）**：`buildLootTable` 合併 `MOB_DROPS`＋`DARK_WEAPON_DROPS`＋`DARK_CRYSTAL_DROPS`＋`DRAGON_DROPS`＋`MEM_DROPS`（補回巴風特破壞盔甲／驚悚死神／恐慌、死騎暗影之牙／破壞盔甲、克特岩漿之箭）；`js/01-drops-config.js` 公開 `window._setLootMobInfo` 讓 2D 殿堂真正寫入原版頂層 `_lootMobInfo`（解鎖遠古金卡上下文）並修復 `rpg-save-bridge.js` 讀不到頂層 `DB`；正式擊殺同步呼叫原版 `rollCardDrops` 擲卡片；焦點大寶「已持有」同步查 `loadWarehouse().items` 與已學技能 `sk_*`；寫入權失鎖（`!commitRes.ok`）時不誤記冷卻與保底。
+  - **驗證**：新增 `tests/unit/v410-v2-squad-skills.test.mjs`（17 項），雙簽章（`1226-1404` / `code-905ff44a8841`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（35 支、258/258、`FORBIDDEN_HITS=0`）**；真 Chrome 載入真實 `SIG1` 存檔帶 6 傭團戰實機親眼驗收（`1280×800`＋`390×844` 觸控，`0 pageerror` / `0 console.error` / `0 HTTP>=400`）：英雄巴風特 `HP 69,600（同行 ×2.32）`、真身 `HP 22,000` 不動、`[E]` 聖結界 7.8s、`[Q]` 瞬移 3.6 格實扣 1 張卷軸、`[V]` 全隊散開躲圈、57.0s `S 精湛討伐` 一次噴 10 件寫回存檔含 `✦ 傳說出貨！魔法書(迷魅術)、黑暗精靈水晶(破壞盔甲)`，手機 `390×844` 三顆戰術膠囊零溢位。**未覆蓋**：實體手機、魅力 60+ 滿 7 傭視覺實拍（引擎與單元測試已覆蓋 7 傭＋12 同行；實機存檔魅力 45 依原版 `allyActiveCap()` 上場 6 傭）。
 
 - **v4.1 2D 討伐殿堂：戰鬥爽感 × 完整掉寶引擎 V1 ＋ 全路徑實機深度驗收修補（1226-1334 · Gemini × Claude Opus 5.6，基準 2b45f56b8）**
   - **戰鬥操作張力與手感升級（`rpg/rpg-combat.js`、`rpg/rpg-boss-hall.js`、`rpg/rpg-scene.js`）**：走位不再取消鎖定、自動戰鬥下走位僅暫停 0.55 秒；職業大招改吃攻速換算約 1.6 秒真實揮擊＋真爆擊／屬性／多段擊（龍騎屠宰者真 3 段擊）、法師玩家法術改吃魔攻／魔爆／魔防、近戰大招受克特架勢反彈；全五王共用詠唱限時斷招→ 3 秒全隊 `1.5×` 破綻窗（補齊妖精 6 號／法師 3 號／黑妖 6 號斷招）；紅圈改讀 DB 真實招式傷害＋DR 全額扣減，英雄難度附加 16% 最大生命保底與 8 秒「藥水霜化」（補血減半），2D 藥水冷卻調回 `1.0s` 對齊放置端；英雄五王血池重調（黑長者 22,000／長老 18,000／巴風特 30,000／克特 30,000／死騎 45,000；原版真身血量維持不動）。
@@ -91,10 +97,7 @@
 ## 下一步候選（v4.0 路線圖）
 
 - **待使用者決定是否正式發版**：目前 `v4-unified` 已通過 `verify-all.mjs --release` 8/8 全檢（含真瀏覽器冒煙），可經使用者同意後推送 `v4-unified`／更新 GitHub Pages 發布分支（`private-mod`）並打 `v4.0` 標籤。
-- **v4.1 V2 進階擴充與次優先修復（Claude 獨立審查備忘，不擋 V1）**：
-  1. 2D 殿堂支援滿編 6 傭兵（目前 `rpg-scene.js:510` 寫死最多 3 名）並依同行人數微調英雄組隊血量壓力，讓 3–6 傭組隊亦有閃圈壓力。
-  2. `js/05-kill-progression.js` 的 `_lootMobInfo` 改為可由 `rpg-save-bridge.js` 透過 setter 注入（目前為頂層 `let`、`window._lootMobInfo` 寫不進核心，遠古屬性金卡條件受影響；祝福已透過第 8 參數 `blessRate` 正常運作）。
-  3. 補齊巴風特／死騎／克特少數原版額外技能書與卡片掉落、`commitKillEvent` 寫入失敗不記冷卻、已學技能 `sk_*`／倉庫物件的「已持有」比對、及 V2 天堂味主動技（瞬移卷軸閃招、限時聖結界／反擊屏障、王集體相消術、第 6 王吉爾塔斯血壁空間）。
+- **v4.1 V2 已全數收官**；後續新玩法候選：第 6 位終局 BOSS「吉爾塔斯」（血壁空間隨機反射近戰／遠程／魔法）、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區。
 - **次優先工具維護（本次清查發現，不影響遊戲執行）**：`scripts/audit-exchange-coverage.mjs`（仍讀 `afk-dex.js`）、`scripts/profile-offline.mjs`（未相容 `.scratch/classic-hud-verify` Playwright）、`scripts/build-load-bar.mjs`（輸出目標仍指 `afk-loadslots.js`）、`.claude/skills/update-wiki/SKILL.md` 及 `prepush-guard.mjs` 對完整路徑 `git.exe push` 偵測缺口。
 - **v4.1+ 新玩法候選**：討伐殿堂新增經典第 6 王、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區與原創 BOSS。
 

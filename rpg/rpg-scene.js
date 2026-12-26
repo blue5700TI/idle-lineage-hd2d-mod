@@ -308,7 +308,7 @@
                 var dmgReduceMult = 1;
                 try {
                     var pb = player.buffs || {};
-                    if (pb.sk_holy_barrier > 0) dmgReduceMult *= 0.7;
+                    // v4.1 V2：sk_holy_barrier（聖結界）改由 2D 殿堂限時主動護盾 [E] 觸發，不再進場寫死整場常駐減傷
                     if (pb.sk_set_dragonscion > 0) dmgReduceMult *= 0.85;
                     if (player._setFury5 && typeof furyRageRatio === 'function') dmgReduceMult *= Math.max(0.85, 1 - furyRageRatio());
                     if (player._antHelperDr > 0) dmgReduceMult *= Math.max(0.8, 1 - player._antHelperDr / 100);
@@ -367,6 +367,20 @@
                 var dmgS = (wpnDef && wpnDef.dmgS ? wpnDef.dmgS : 10) + (arrowDef && arrowDef.dmgS ? arrowDef.dmgS : 0);
                 var dmgL = (wpnDef && wpnDef.dmgL ? wpnDef.dmgL : 9) + (arrowDef && arrowDef.dmgL ? arrowDef.dmgL : 0);
                 var atkItv = (d.aspd && d.aspd > 0) ? Math.max(0.18, Math.min(1.5, d.aspd)) : 0.65;
+                var learnedSkills = [];
+                try {
+                    if (Array.isArray(player.skills)) {
+                        for (var ski = 0; ski < player.skills.length; ski++) {
+                            if (player.skills[ski]) learnedSkills.push(player.skills[ski]);
+                        }
+                    } else if (player.skills && typeof player.skills === 'object') {
+                        Object.keys(player.skills).forEach(function (skk) { if (player.skills[skk]) learnedSkills.push(skk); });
+                    }
+                    ['sk_holy_barrier', 'sk_counter_barrier', 'sk_abs_barrier'].forEach(function (bsk) {
+                        if (pbLive[bsk] > 0 && learnedSkills.indexOf(bsk) === -1) learnedSkills.push(bsk);
+                    });
+                } catch (eSk) {}
+                var teleScrollCount = countInv('scroll_teleport');
 
                 return {
                     hasLivePlayer: true,
@@ -421,6 +435,8 @@
                     offhandRatio: offhandRatio,
                     dmgReduceMult: dmgReduceMult,
                     liveBuffFlags: liveBuffFlags,
+                    learnedSkills: learnedSkills,
+                    teleportScrolls: teleScrollCount,
                     potions: potCount > 0 ? potCount : totalPotCount,
                     potId: potId,
                     potName: potDef ? potDef.n : '紅色藥水',
@@ -497,7 +513,7 @@
     }
 
     /**
-     * 唯讀讀取原版存檔中的傭兵（<=3）、出戰寵物（<=2）與召喚獸（<=3），總上限 8 名
+     * 唯讀讀取原版存檔中的傭兵（依原版 allyActiveCap()：非王族 <=3、王族最高 <=7）、出戰寵物（<=2）與召喚獸（<=3），總上限 12 名
      */
     function readCompanionsFromPlayer() {
         var list = [];
@@ -506,8 +522,13 @@
             try { if (typeof royalAllyMult === 'function') royalMult = Math.max(1, Number(royalAllyMult()) || 1); } catch (eRm) {}
 
             if (typeof player !== 'undefined' && player && Array.isArray(player.allies)) {
+                var mercCap = 3;
+                try {
+                    if (typeof allyActiveCap === 'function') mercCap = Math.max(3, Math.min(7, Number(allyActiveCap()) || 3));
+                    else if (player.cls === 'royal' || player.cls === '王族') mercCap = 7;
+                } catch (eCap) {}
                 var mercCount = 0;
-                for (var ai = 0; ai < player.allies.length && mercCount < 3; ai++) {
+                for (var ai = 0; ai < player.allies.length && mercCount < mercCap; ai++) {
                     var a = player.allies[ai];
                     if (!a) continue;
                     var aCls = String(a.cls || '');
@@ -595,7 +616,7 @@
                 try { if (typeof petGearBonus === 'function') pGear = petGearBonus(player) || pGear; } catch (ePg) {}
                 var pTaken = 1;
                 try { if (typeof petMasteryTakenMult === 'function') pTaken = Number(petMasteryTakenMult()) || 1; } catch (ePt) {}
-                for (var pi = 0; pi < pOut.length && pi < 2 && list.length < 8; pi++) {
+                for (var pi = 0; pi < pOut.length && pi < 2 && list.length < 12; pi++) {
                     var pt = pOut[pi];
                     if (!pt) continue;
                     var pForm = pt.form || '杜賓狗';
@@ -638,7 +659,7 @@
             }
             if (typeof summonRenderList === 'function') {
                 var sOut = summonRenderList() || [];
-                for (var si = 0; si < sOut.length && si < 3 && list.length < 8; si++) {
+                for (var si = 0; si < sOut.length && si < 3 && list.length < 12; si++) {
                     var sm = sOut[si];
                     if (!sm || sm._downed || sm.hp <= 0) continue;
                     var sForm = sm.form || '魔熊';
@@ -674,7 +695,7 @@
                 }
             }
         } catch (eReadComp) {}
-        return list.slice(0, 8);
+        return list.slice(0, 12);
     }
 
     var QUALITY_ORDER = ['hd2d', 'classic', 'powersave'];
@@ -1281,6 +1302,12 @@
             '  .rpg-rep-grade{display:inline-flex;align-items:center;padding:2px 8px;border:1px solid currentColor;background:rgba(18,14,10,0.88);font-size:12px;font-weight:800;letter-spacing:0.6px;}',
             '  .rpg-rep-jackpot{padding:9px 12px;border:1px solid #f0abfc;background:linear-gradient(90deg,rgba(107,33,168,0.68) 0%,rgba(146,64,14,0.62) 55%,rgba(28,18,12,0.92) 100%);color:#fef08a;font-size:12.5px;font-weight:700;letter-spacing:0.5px;box-shadow:0 0 18px rgba(217,70,239,0.28);}',
             '  #rpg-frost-banner{display:none;pointer-events:none;margin-top:4px;padding:3px 8px;background:rgba(12,38,64,0.92);border:1px solid #38bdf8;border-radius:3px;color:#bae6fd;font-size:11px;font-weight:700;text-align:center;}',
+            '  #rpg-tactical-bar{display:flex;gap:5px;margin-top:5px;pointer-events:auto;justify-content:center;}',
+            '  .rpg-tac-btn{flex:1;min-width:0;padding:3px 5px;cursor:pointer;font-size:10.5px;font-weight:700;color:#efe5cf;background:linear-gradient(180deg,rgba(44,36,26,0.94) 0%,rgba(20,16,12,0.96) 100%);border:1px solid #8a734a;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}',
+            '  .rpg-tac-btn:hover{border-color:#f5d58c;filter:brightness(1.14);}',
+            '  .rpg-tac-btn.is-active{border-color:#fde047;background:linear-gradient(180deg,rgba(120,82,20,0.95) 0%,rgba(68,44,10,0.96) 100%);color:#fef08a;box-shadow:0 0 8px rgba(250,204,21,0.35);}',
+            '  .rpg-tac-btn.is-scatter{border-color:#38bdf8;background:linear-gradient(180deg,rgba(14,74,110,0.95) 0%,rgba(12,38,64,0.96) 100%);color:#bae6fd;box-shadow:0 0 8px rgba(56,189,248,0.35);}',
+            '  .rpg-tac-btn.is-cd,.rpg-tac-btn:disabled{opacity:0.58;cursor:not-allowed;}',
             '  .rpg-rep-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px;padding-top:6px;border-top:1px solid #4d4131;}',
             '  .rpg-rep-btn{padding:7px 15px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:0.5px;color:#efe5cf;background:linear-gradient(180deg,#3d362c 0%,#211d18 100%);border:1px solid #96825f;text-shadow:0 1px 2px #000;}',
             '  .rpg-rep-btn:hover{filter:brightness(1.16);border-color:#ebd098;color:#fff7e0;}',
@@ -1409,6 +1436,11 @@
             '    <div style="background:#3b2b0a;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-stagger-bar" style="height:100%;background:linear-gradient(90deg,#f59e0b,#fef08a);width:100%"></div></div>',
             '  </div>',
             '  <div id="rpg-frost-banner">藥水霜化中：喝水恢復減半</div>',
+            '  <div id="rpg-tactical-bar">',
+            '    <button type="button" id="rpg-tac-tele" class="rpg-tac-btn" title="消耗瞬間移動卷軸短距閃招（無無敵幀，4 秒冷卻）[Q]">[Q] 瞬移</button>',
+            '    <button type="button" id="rpg-tac-shield" class="rpg-tac-btn" title="施放職業專屬限時護盾（聖結界／反擊屏障／絕對屏障）[E]">[E] 護盾</button>',
+            '    <button type="button" id="rpg-tac-scatter" class="rpg-tac-btn" title="命令同行夥伴立即散開躲避紅圈（再次按下歸位）[V]">[V] 散開</button>',
+            '  </div>',
             '</div>',
 
             /* ⑧ 原廠右上角直排方形魔法狀態圖示列 + 精緻收合小耳翼 */
@@ -1746,6 +1778,11 @@
         var bossStaggerLabelEl = hudLayer.querySelector('#rpg-boss-stagger-label');
         var bossStaggerBarEl = hudLayer.querySelector('#rpg-boss-stagger-bar');
         var frostBannerEl = hudLayer.querySelector('#rpg-frost-banner');
+        var tacBarEl = hudLayer.querySelector('#rpg-tactical-bar');
+        var tacTeleBtnEl = hudLayer.querySelector('#rpg-tac-tele');
+        var tacShieldBtnEl = hudLayer.querySelector('#rpg-tac-shield');
+        var tacScatterBtnEl = hudLayer.querySelector('#rpg-tac-scatter');
+        var lastFormalCommitOk = true;
         var sfxBtnEl = hudLayer.querySelector('#rpg-btn-sfx');
         var bgmBtnEl = hudLayer.querySelector('#rpg-btn-bgm');
         if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
@@ -2109,6 +2146,8 @@
         function triggerRecallHome() {
             var r = engine.dispatchCommand({ type: 'use_skill', skillId: 'item_home_scroll' });
             if (r && r.ok) {
+                if (bossStaggerWrapEl) bossStaggerWrapEl.style.display = 'none';
+                if (frostBannerEl) frostBannerEl.style.display = 'none';
                 showToast('使用回城卷軸返回安全入口', '#7dd3fc');
                 appendLog('使用【回城卷軸】返回安全入口', '#7dd3fc');
             } else if (r && r.reason === 'cooldown') {
@@ -2117,6 +2156,43 @@
             syncHud();
             return r;
         }
+
+        function triggerTeleportScrollAction() {
+            var r = engine.dispatchCommand({ type: 'use_teleport_scroll' });
+            if (r && !r.ok) {
+                if (r.reason === 'no_teleport_scroll') showToast('背包缺少瞬間移動卷軸！', '#fca5a5');
+                else if (r.reason === 'blocked') showToast('前方受阻，瞬移未消耗卷軸', '#fde047');
+                else if (r.reason === 'cooldown') showToast('瞬移卷軸冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
+                else if (r.reason === 'abs_barrier' || r.reason === 'stunned') showToast('目前狀態無法使用瞬移卷軸', '#fca5a5');
+            }
+            syncHud();
+            return r;
+        }
+
+        function triggerTacticalShieldAction() {
+            var r = engine.dispatchCommand({ type: 'cast_tactical_shield' });
+            if (r && !r.ok) {
+                if (r.reason === 'no_shield_skill') showToast('尚未習得聖結界／反擊屏障／絕對屏障', '#cbd5e1');
+                else if (r.reason === 'cooldown') showToast('護盾冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
+                else if (r.reason === 'no_mp') showToast('魔力不足，無法施放護盾', '#93c5fd');
+            }
+            syncHud();
+            return r;
+        }
+
+        function triggerSquadScatterAction() {
+            var r = engine.dispatchCommand({ type: 'squad_scatter' });
+            if (r && !r.ok) {
+                if (r.reason === 'no_companions') showToast('目前沒有同行夥伴可下達散開指令', '#cbd5e1');
+                else if (r.reason === 'cooldown') showToast('散開指令冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
+            }
+            syncHud();
+            return r;
+        }
+
+        if (tacTeleBtnEl) tacTeleBtnEl.addEventListener('click', function () { this.blur(); triggerTeleportScrollAction(); });
+        if (tacShieldBtnEl) tacShieldBtnEl.addEventListener('click', function () { this.blur(); triggerTacticalShieldAction(); });
+        if (tacScatterBtnEl) tacScatterBtnEl.addEventListener('click', function () { this.blur(); triggerSquadScatterAction(); });
 
         if (recallBtnEl) {
             recallBtnEl.addEventListener('click', function () {
@@ -2357,6 +2433,7 @@
             if (stObj.potHealAmount !== undefined) p.potHealAmount = stObj.potHealAmount;
             if (stObj.potCdSec !== undefined) p.potCdSec = stObj.potCdSec;
             if (stObj.autoPotPct !== undefined) p.autoPotPct = stObj.autoPotPct;
+            if (typeof engine.applyPlayerProfile === 'function') engine.applyPlayerProfile(stObj);
             if (stObj.hasLivePlayer) p.exp = Math.max(0, Math.floor(Number(stObj.exp) || 0));
             p.nextExp = stObj.hasLivePlayer ? combatApi.nextLevelExp(p.lv, true) : Math.max(100, p.lv * 200);
             p.dead = false;
@@ -3389,7 +3466,27 @@
                 return '<span class="rpg-hall-mech-chip">' + m + '</span>';
             }).join('');
             var whItems = null;
-            try { if (typeof warehouse !== 'undefined' && warehouse && Array.isArray(warehouse.items)) whItems = warehouse.items; } catch (eWh) {}
+            try {
+                if (typeof loadWarehouse === 'function') {
+                    var whObj = loadWarehouse();
+                    if (whObj && Array.isArray(whObj.items)) whItems = whObj.items;
+                } else if (typeof warehouse !== 'undefined' && warehouse && Array.isArray(warehouse.items)) {
+                    whItems = warehouse.items;
+                }
+            } catch (eWh) {}
+            var curMercCnt = 0;
+            try {
+                if (engine && engine.state && Array.isArray(engine.state.companions)) {
+                    curMercCnt = engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).length;
+                } else if (hasLiveRole && Array.isArray(player.allies)) {
+                    var mcCap = (typeof allyActiveCap === 'function') ? Math.min(7, Number(allyActiveCap()) || 3) : ((player.cls === 'royal' || player.cls === '王族') ? 7 : 3);
+                    curMercCnt = Math.min(mcCap, player.allies.filter(Boolean).length);
+                }
+            } catch (eMc) {}
+            var heroicHpMult = (curDiff === 'heroic' && typeof bossHallApi.computeHeroicPartyHpMult === 'function')
+                ? bossHallApi.computeHeroicPartyHpMult(curMercCnt)
+                : 1;
+            var shownBossHp = curDiff === 'heroic' ? Math.round(selProf.hp * heroicHpMult) : selProf.hp;
             var featDrops = (typeof bossHallApi.getBossFeaturedDrops === 'function' && typeof DB !== 'undefined' && DB.items)
                 ? bossHallApi.getBossFeaturedDrops(curBoss, DB.items, hasLiveRole ? player : null, whItems)
                 : [];
@@ -3429,7 +3526,7 @@
                 + '      <div class="rpg-hall-hero-title">' + selSp.displayName + '</div>'
                 + '      <div class="rpg-hall-hero-badges">'
                 + '        <span>Lv.' + selProf.lv + '</span>'
-                + '        <span>HP ' + selProf.hp.toLocaleString() + '</span>'
+                + '        <span>HP ' + shownBossHp.toLocaleString() + (curDiff === 'heroic' && curMercCnt > 0 ? ('（同行 ×' + heroicHpMult.toFixed(2) + '）') : '') + '</span>'
                 + '        <span>' + selDiffObj.label + '</span>'
                 + '      </div>'
                 + '    </div>'
@@ -3590,7 +3687,7 @@
                 ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
                 : '';
             var lootHtml = '<div class="rpg-rep-loot">'
-                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : report.formalMode ? '已寫入正式存檔' : '測試練習模擬') + '）：</strong>'
+                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : (report.writeSkipped ? '寫入權已轉移・未寫入存檔' : (report.formalMode ? '已寫入正式存檔' : '測試練習模擬'))) + '）：</strong>'
                 + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote
                 + '<br>掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
                 + '</div>';
@@ -4039,6 +4136,48 @@
                             frostBannerEl.textContent = '藥水霜化中：喝水恢復減半（' + frostLeft.toFixed(1) + 's）';
                         } else {
                             frostBannerEl.style.display = 'none';
+                        }
+                    }
+                    if (tacBarEl && engine.getSnapshot) {
+                        var snapTac = engine.getSnapshot();
+                        if (tacTeleBtnEl && snapTac.teleportScroll) {
+                            var ts = snapTac.teleportScroll;
+                            var tsCd = Number(ts.cdSec) || 0;
+                            var tsCntStr = ts.unlimited ? '∞' : String(ts.count || 0);
+                            tacTeleBtnEl.textContent = tsCd > 0.05 ? ('[Q] 瞬移 ' + tsCd.toFixed(1) + 's') : ('[Q] 瞬移(' + tsCntStr + ')');
+                            tacTeleBtnEl.classList.toggle('is-cd', tsCd > 0.05 || (!ts.unlimited && (ts.count || 0) <= 0));
+                            tacTeleBtnEl.disabled = !!(p.dead || (!ts.unlimited && (ts.count || 0) <= 0));
+                        }
+                        if (tacShieldBtnEl && snapTac.tacticalShield) {
+                            var sh = snapTac.tacticalShield;
+                            var shName = sh.name || '護盾';
+                            var shRem = Number(sh.remainingSec) || 0;
+                            var shCd = Number(sh.cdSec) || 0;
+                            if (!sh.id) {
+                                tacShieldBtnEl.textContent = '[E] 未習護盾';
+                                tacShieldBtnEl.classList.remove('is-active');
+                                tacShieldBtnEl.classList.add('is-cd');
+                                tacShieldBtnEl.disabled = true;
+                            } else {
+                                tacShieldBtnEl.disabled = !!p.dead;
+                                tacShieldBtnEl.classList.toggle('is-active', !!sh.active);
+                                tacShieldBtnEl.classList.toggle('is-cd', !sh.active && shCd > 0.05);
+                                tacShieldBtnEl.textContent = sh.active
+                                    ? ('[E] ' + shName.slice(0, 3) + ' ' + shRem.toFixed(1) + 's')
+                                    : (shCd > 0.05 ? ('[E] ' + shName.slice(0, 3) + ' ' + Math.ceil(shCd) + 's') : ('[E] ' + shName));
+                            }
+                        }
+                        if (tacScatterBtnEl && snapTac.squadScatter) {
+                            var sc = snapTac.squadScatter;
+                            var hasAliveComp = (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; });
+                            var scRem = Number(sc.remainingSec) || 0;
+                            var scCd = Number(sc.cdSec) || 0;
+                            tacScatterBtnEl.disabled = !!(p.dead || !hasAliveComp);
+                            tacScatterBtnEl.classList.toggle('is-scatter', !!sc.active);
+                            tacScatterBtnEl.classList.toggle('is-cd', !sc.active && (scCd > 0.05 || !hasAliveComp));
+                            tacScatterBtnEl.textContent = sc.active
+                                ? ('[V] 歸位 ' + scRem.toFixed(1) + 's')
+                                : (scCd > 0.05 ? ('[V] 散開 ' + Math.ceil(scCd) + 's') : '[V] 散開躲圈');
                         }
                     }
                 } else {
@@ -5662,6 +5801,12 @@
                         triggerHotbarSlot(10);
                     } else if (k === 'h' || k === 'H') {
                         triggerRecallHome();
+                    } else if (k === 'q' || k === 'Q') {
+                        triggerTeleportScrollAction();
+                    } else if (k === 'e' || k === 'E') {
+                        triggerTacticalShieldAction();
+                    } else if (k === 'v' || k === 'V') {
+                        triggerSquadScatterAction();
                     }
                 };
                 window.addEventListener('keydown', this._onWindowKeyDown);
@@ -7280,11 +7425,13 @@
                     } else if (ev.type === 'boss_cast_start') {
                         rpgSfx.playCue('boss_warn');
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047'), 16);
+                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'cancel' ? '#e879f9' : (ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')), 16);
                         if (ev.skn === '審判落雷' && ev.followName) {
                             appendLog(ev.mobName + ' 用【審判落雷】點名 ' + ev.followName + '！紅圈會跟著他，快離開隊友！', '#fca5a5');
                         } else if (ev.skn === '盾擊') {
                             appendLog(ev.mobName + ' 舉盾衝撞【盾擊】！往後退閃開，被打中會暈眩！', '#e2e8f0');
+                        } else if (ev.colorKind === 'cancel' || ev.castKind === 'mass_cancel') {
+                            appendLog(ev.mobName + ' 開始詠唱【' + ev.skn + '】！未打斷或未閃離將驅散增益！', '#e879f9');
                         } else {
                             appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
                         }
@@ -7381,7 +7528,7 @@
                                     this.spawnSpriteFx(fxKeyZ, fxMeta.cnt, zp.x, zp.y - 12, { duration: fxMeta.dur, fps: 12, scale: fxMeta.scale });
                                 }
                                 var isLightZ = (fxKeyZ === 'fx_lightning_strike' || fxKeyZ === 'fx_thunder_storm' || ev.colorKind === 'lightning');
-                                var zCol = isLightZ ? 0x38bdf8 : (ev.colorKind === 'vamp' ? 0xf43f5e : 0xf97316);
+                                var zCol = ev.colorKind === 'cancel' ? 0xc026d3 : (isLightZ ? 0x38bdf8 : (ev.colorKind === 'vamp' ? 0xf43f5e : 0xf97316));
                                 var zRadPx = ((zList[zfi].radius || 2.3) * 34);
                                 this.activeVfx.push({ kind: 'shock_ring', x: zp.x, y: zp.y, radiusPx: zRadPx, color: zCol, ttl: 0.44, maxTtl: 0.44 });
                                 this.activeVfx.push({ kind: 'lens_flare', x: zp.x, y: zp.y - 10, color: isLightZ ? 0xbae6fd : 0xfef08a, size: 28, ttl: 0.22, maxTtl: 0.22 });
@@ -7493,13 +7640,74 @@
                                 engine.player.potions = potRes.remaining;
                             }
                         }
+                    } else if (ev.type === 'consume_teleport_scroll') {
+                        if (saveBridge && saveBridge.getStats().liveSyncEnabled && typeof saveBridge.consumeTeleportScroll === 'function') {
+                            var teleRes = saveBridge.consumeTeleportScroll();
+                            if (teleRes && teleRes.ok) {
+                                engine.player.teleportScrolls = teleRes.remaining;
+                            }
+                        }
+                    } else if (ev.type === 'player_teleport') {
+                        rpgSfx.playCue('teleport');
+                        if (allowVfx) {
+                            var tpFrom = iso.gridToWorld(ev.fromU, ev.fromV, originX, originY);
+                            var tpTo = iso.gridToWorld(ev.toU, ev.toV, originX, originY);
+                            this.activeVfx.push({ kind: 'shock_ring', x: tpFrom.x, y: tpFrom.y, radiusPx: 44, color: 0x38bdf8, ttl: 0.28, maxTtl: 0.28 });
+                            this.activeVfx.push({ kind: 'shock_ring', x: tpTo.x, y: tpTo.y, radiusPx: 54, color: 0x7dd3fc, ttl: 0.34, maxTtl: 0.34 });
+                            this.spawnPhysicsSparks(tpTo.x, tpTo.y - 20, 0xbae6fd, 12, { speed: 120, upVel: 95, ttl: 0.32 });
+                        }
+                        appendLog('使用【瞬間移動卷軸】閃離警戒區！', '#7dd3fc');
+                    } else if (ev.type === 'player_shield') {
+                        var shPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                        if (ev.active) {
+                            rpgSfx.playCue('buff');
+                            if (allowVfx) {
+                                var shCol = ev.id === 'sk_abs_barrier' ? 0xe0f2fe : (ev.id === 'sk_counter_barrier' ? 0xf97316 : 0xfde047);
+                                this.activeVfx.push({ kind: 'shock_ring', x: shPos.x, y: shPos.y, radiusPx: 58, color: shCol, ttl: 0.42, maxTtl: 0.42 });
+                            }
+                            this.spawnFloatingText(shPos.x, shPos.y - 68, '✦ ' + (ev.name || '護盾') + '！', '#fef08a', 15);
+                            appendLog('施放【' + (ev.name || '護盾') + '】持續 ' + (ev.durationSec || 6) + ' 秒！', '#fde047');
+                        } else {
+                            appendLog('【' + (ev.name || '護盾') + '】效果結束。', '#94a3b8');
+                        }
+                    } else if (ev.type === 'player_shield_absorb') {
+                        var abPos = iso.gridToWorld(ev.u != null ? ev.u : engine.player.u, ev.v != null ? ev.v : engine.player.v, originX, originY);
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: abPos.x, y: abPos.y, radiusPx: 64, color: 0xe0f2fe, ttl: 0.36, maxTtl: 0.36 });
+                        }
+                        this.spawnFloatingText(abPos.x, abPos.y - 66, (ev.name || '絕對屏障') + ' 免疫！', '#bae6fd', 15);
+                        appendLog('【' + (ev.name || '絕對屏障') + '】完全隔絕了 ' + (ev.mobName || '首領') + ' 的【' + (ev.skn || '大招') + '】！', '#bae6fd');
+                    } else if (ev.type === 'player_counter') {
+                        var ctPos = iso.gridToWorld(ev.u != null ? ev.u : engine.player.u, ev.v != null ? ev.v : engine.player.v, originX, originY);
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: ctPos.x, y: ctPos.y, radiusPx: 52, color: 0xfb923c, ttl: 0.26, maxTtl: 0.26 });
+                            this.spawnPhysicsSparks(ctPos.x, ctPos.y - 24, 0xfde047, 10, { speed: 135, upVel: 90, ttl: 0.3 });
+                        }
+                        this.spawnFloatingText(ctPos.x, ctPos.y - 62, '反擊屏障 ' + (ev.dmg || 0), '#fb923c', 16);
+                    } else if (ev.type === 'boss_mass_cancel') {
+                        var mcPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: mcPos.x, y: mcPos.y, radiusPx: 96, color: 0xa855f7, ttl: 0.55, maxTtl: 0.55 });
+                        }
+                        this.spawnFloatingText(mcPos.x, mcPos.y - 68, '魔法相消！增益解除', '#d8b4fe', 15);
+                        appendLog('你全身上下感到涼意。（' + (ev.mobName || '首領') + '施放【集體相消術】' + (ev.dispelled && ev.dispelled.length ? ('，解除：' + ev.dispelled.join('、')) : '') + '）', '#d8b4fe');
+                        showToast('增益已被集體相消，請伺機重補！', '#d8b4fe');
+                    } else if (ev.type === 'squad_scatter') {
+                        var scPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                        this.spawnFloatingText(scPos.x, scPos.y - 68, ev.active ? '全隊散開躲圈！' : '全隊歸位圍攻！', '#7dd3fc', 14);
+                        showToast(ev.active ? '已下令全隊散開躲避紅圈！' : '隊伍已歸位繼續作戰', '#7dd3fc');
                     } else if (ev.type === 'mob_killed') {
                         rpgSfx.playMobKill(ev.mobName);
+                        lastFormalCommitOk = true;
                         if (!ev.noLoot && saveBridge && saveBridge.getStats().liveSyncEnabled) {
-                            saveBridge.commitKillEvent(Object.assign({}, ev, {
+                            var commitRes = saveBridge.commitKillEvent(Object.assign({}, ev, {
                                 mapId: mapData ? mapData.mapId : 'rpg',
                                 mapName: mapData ? (mapData.shortTitle || mapData.title) : '2D RPG'
                             }));
+                            if (!commitRes || !commitRes.ok) {
+                                lastFormalCommitOk = false;
+                                appendLog('警告：寫入正式存檔未成功（' + ((commitRes && commitRes.reason) || 'lock_lost') + '），不記入冷卻與保底。', '#f87171');
+                            }
                         }
                         var kp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         var isBossKill = false;
@@ -7577,7 +7785,11 @@
                     } else if (ev.type === 'boss_hall_cleared') {
                         rpgSfx.playCue('victory_fanfare');
                         rpgSfx.playLevelUp();
-                        var recRes = bossHallLedger ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
+                        var canRecordFormal = !ev.report.formalMode || lastFormalCommitOk;
+                        var recRes = (bossHallLedger && canRecordFormal) ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
+                        if (ev.report.formalMode && !canRecordFormal) {
+                            ev.report.writeSkipped = true;
+                        }
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         if (allowVfx) {
                             var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
@@ -8547,9 +8759,9 @@
                         var cKind = zd.colorKind || cs.colorKind;
                         var pulse = 0.6 + 0.4 * Math.sin(nowMs * 0.012 + zdi);
                         var isDkFire = (bm.mobId === 'dk' && cKind === 'fire');
-                        var fillCol = cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626)));
-                        var innerStrokeCol = cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5)));
-                        var runeCol = cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a);
+                        var fillCol = cKind === 'cancel' ? 0xc026d3 : (cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626))));
+                        var innerStrokeCol = cKind === 'cancel' ? 0xf0abfc : (cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5))));
+                        var runeCol = cKind === 'cancel' ? 0xf5d0fe : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a));
 
                         // 1. 全範圍淡紅警戒底＋隨蓄力擴張的各王主題色內圈
                         vg.fillStyle(0xef4444, 0.14);

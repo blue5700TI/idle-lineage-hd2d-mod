@@ -360,6 +360,11 @@
         return y + '-' + m + '-' + day;
     }
 
+    function computeHeroicPartyHpMult(mercCount) {
+        var n = Math.max(0, Math.min(7, Math.floor(Number(mercCount) || 0)));
+        return Math.round((1 + n * 0.22) * 100) / 100;
+    }
+
     function getBossFeaturedDrops(bossId, dbItems, playerObj, warehouseItems) {
         var spec = getBossSpec(bossId);
         var list = Array.isArray(spec.featuredDrops) ? spec.featuredDrops : [];
@@ -369,7 +374,11 @@
                 var eq = playerObj.eq || {};
                 Object.keys(eq).forEach(function (k) { if (eq[k] && eq[k].id) ownedSet.add(eq[k].id); });
                 (playerObj.inv || []).forEach(function (it) { if (it && it.id) ownedSet.add(it.id); });
-                (playerObj.skills || []).forEach(function (sk) { if (sk) ownedSet.add(sk); });
+                if (Array.isArray(playerObj.skills)) {
+                    playerObj.skills.forEach(function (sk) { if (sk) ownedSet.add(sk); });
+                } else if (playerObj.skills && typeof playerObj.skills === 'object') {
+                    Object.keys(playerObj.skills).forEach(function (sk) { if (playerObj.skills[sk]) ownedSet.add(sk); });
+                }
             }
             if (Array.isArray(warehouseItems)) {
                 warehouseItems.forEach(function (it) { if (it && it.id) ownedSet.add(it.id); });
@@ -377,10 +386,11 @@
         } catch (e) {}
         return list.map(function (id) {
             var def = dbItems && dbItems[id];
+            var owned = ownedSet.has(id) || !!(def && def.sk && ownedSet.has(def.sk));
             return {
                 id: id,
                 name: (def && def.n) || id,
-                owned: ownedSet.has(id),
+                owned: owned,
                 isRelic: !!(def && def.relic),
                 isLegend: !!(def && def.legend),
                 rarity: (def && (def.relic || def.legend)) ? 'legendary' : 'epic'
@@ -878,6 +888,7 @@
         getBossSpec: getBossSpec,
         resolveBossCombatProfile: resolveBossCombatProfile,
         computeCombatGrade: computeCombatGrade,
+        computeHeroicPartyHpMult: computeHeroicPartyHpMult,
         isMajorLootDrop: isMajorLootDrop,
         getBossFeaturedDrops: getBossFeaturedDrops,
         createBossHallLedger: createBossHallLedger,

@@ -192,6 +192,57 @@
     var BOSS_PANACEA_RATE = 0.01;
     var BOSS_BLESS_RATE = 0.10;
 
+    // 除 MOB_DROPS 外，原版 killMob 另外獨立擲骰的掉落表
+    function extraDropTables() {
+        return [
+            typeof DARK_WEAPON_DROPS !== 'undefined' ? DARK_WEAPON_DROPS : null,
+            typeof DARK_CRYSTAL_DROPS !== 'undefined' ? DARK_CRYSTAL_DROPS : null,
+            typeof DRAGON_DROPS !== 'undefined' ? DRAGON_DROPS : null,
+            typeof MEM_DROPS !== 'undefined' ? MEM_DROPS : null
+        ];
+    }
+
+    // 同行隊伍：傭兵 7（王族封頂）＋寵物 2＋召喚獸 3
+    var COMPANION_MAX = 12;
+    var COMPANION_MIN_GAP = 0.6;
+
+    // 隊伍散開躲圈
+    var SCATTER_SEC = 3.5;
+    var SCATTER_CD_SEC = 4.5;
+    var SCATTER_SPEED_MULT = 1.25;
+    var SCATTER_CAST_MARGIN = 1.8;
+    var SCATTER_BOSS_DIST = 4.5;
+    var SCATTER_MAX_RUN = 12;
+
+    // 瞬間移動卷軸：短距閃招，沒有無敵幀
+    var TELEPORT_CD_SEC = 4.0;
+    var TELEPORT_MAX_DIST = 3.6;
+    var TELEPORT_STEP = 0.35;
+    var TELEPORT_PAUSE_SEC = 0.35;
+
+    // 限時護盾（三招共用一個冷卻欄位）
+    var TACTICAL_SHIELDS = Object.freeze({
+        sk_holy_barrier: Object.freeze({ id: 'sk_holy_barrier', name: '聖結界', mp: 25, durSec: 8.0, cdSec: 22.0, dmgMult: 0.65 }),
+        sk_counter_barrier: Object.freeze({ id: 'sk_counter_barrier', name: '反擊屏障', mp: 15, durSec: 6.0, cdSec: 20.0, dmgMult: 0.65, counter: true }),
+        sk_abs_barrier: Object.freeze({ id: 'sk_abs_barrier', name: '絕對屏障', mp: 30, durSec: 5.0, cdSec: 28.0, dmgMult: 0, immune: true })
+    });
+
+    // 英雄難度高階王「集體相消術」
+    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true });
+    var MASS_CANCEL_NAME = '集體相消術';
+    var MASS_CANCEL_HP_PCT = 0.6;
+    var MASS_CANCEL_CAST_SEC = 1.8;
+    var MASS_CANCEL_RADIUS = 5.2;
+    var MASS_CANCEL_CD_MIN = 22;
+    var MASS_CANCEL_CD_MAX = 28;
+    var ROYAL_AURA_IDS = Object.freeze(['sk_royal_burnweapon', 'sk_royal_shield', 'sk_royal_bravewill']);
+
+    // 同伴吃紅圈的減傷係數：英雄難度滿 3 名傭兵時調高，不散開就會被打殘
+    var COMPANION_CAST_MULT = 0.55;
+    var COMPANION_CAST_MULT_HEROIC_SQUAD = 0.78;
+    var HEROIC_SQUAD_MIN_MERCS = 3;
+    var HEROIC_PARTY_HP_STEP = 0.22;
+
     // 討伐殿堂第 4 王「長老」專屬機制常數
     var ELDER_CHANNEL_RADIUS = 4.2;
     var ELDER_CHANNEL_DMG_MULT = 1.6;
@@ -543,6 +594,7 @@
 
     function isGearOrBook(id, def) {
         if (def && (def.type === 'wpn' || def.type === 'arm' || def.type === 'acc')) return true;
+        if (def && def.type === 'skillbk') return true; // 記憶水晶的 id 是 mem_ 開頭
         return typeof id === 'string' && /^bk_/.test(id);
     }
 
@@ -577,6 +629,16 @@
         return (clean || broke) ? 1.35 : 1.0;
     }
 
+    // 英雄王血池依同行傭兵人數放大（0 傭 ×1.00 ～ 7 傭 ×2.54）
+    function computeHeroicPartyHpMult(mercCount) {
+        var n = Math.max(0, Math.min(7, Math.floor(Number(mercCount) || 0)));
+        return Math.round((1 + n * HEROIC_PARTY_HP_STEP) * 100) / 100;
+    }
+
+    function isBackRowCompanion(c) {
+        return c.attackKind === 'ranged' || c.attackKind === 'mage';
+    }
+
     function createCombatEngine(config) {
         config = config || {};
         var map = config.map;
@@ -594,7 +656,8 @@
         var hallConfig = {
             bossId: (config.bossHallConfig && config.bossHallConfig.bossId) || (map && map.bossId) || 'baphomet',
             difficulty: (config.bossHallConfig && config.bossHallConfig.difficulty) || null,
-            formalMode: !!(config.bossHallConfig && config.bossHallConfig.formalMode)
+            formalMode: !!(config.bossHallConfig && config.bossHallConfig.formalMode),
+            partyHpScale: !(config.bossHallConfig && config.bossHallConfig.partyHpScale === false)
         };
         var hallTracker = null;
 
@@ -682,8 +745,12 @@
             buffs: {},
             stunUntil: 0, // 暈眩／麻痺（克特盾擊、審判落雷）：期間不能移動、普攻、放技能（藥水仍可用）
             potFrostUntil: 0, // 藥水霜化（英雄王紅圈命中）：期間藥水恢復量減半
-            manualMovePauseUntil: 0 // 手動走位後暫停自動追擊到此時間點
+            manualMovePauseUntil: 0, // 手動走位後暫停自動追擊到此時間點
+            learnedSkills: null, // 已學技能（陣列或 {id: 真值}），決定可用的限時護盾
+            tacticalShieldId: null, // 指定使用哪一招限時護盾
+            teleportScrolls: 0
         };
+        applyPlayerProfile(baseP);
 
         var hotbarSkills = buildHotbarForClass(player.cls, player.mastery);
         var auraCycleIndex = 0;
@@ -717,6 +784,8 @@
                 memberIntents: {}
             },
             companions: [],
+            squadScatter: { until: 0, cdUntil: 0, threatKey: null, goals: {} },
+            tacticalShield: null, // { id, until }
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
         };
@@ -734,6 +803,23 @@
             state.manualPath = false;
             state.holdChase = false;
             player.manualMovePauseUntil = 0;
+        }
+
+        // 角色檔案：已學技能、指定護盾、瞬間移動卷軸張數（只更新有給的欄位）
+        function applyPlayerProfile(profile) {
+            if (!profile || typeof profile !== 'object') return { ok: false, reason: 'invalid_profile' };
+            if (profile.learnedSkills !== undefined) {
+                player.learnedSkills = Array.isArray(profile.learnedSkills)
+                    ? profile.learnedSkills.slice()
+                    : (profile.learnedSkills && typeof profile.learnedSkills === 'object' ? Object.assign({}, profile.learnedSkills) : null);
+            }
+            if (profile.tacticalShieldId !== undefined) {
+                player.tacticalShieldId = TACTICAL_SHIELDS[profile.tacticalShieldId] ? profile.tacticalShieldId : null;
+            }
+            if (profile.teleportScrolls !== undefined) {
+                player.teleportScrolls = Math.max(0, Math.floor(Number(profile.teleportScrolls) || 0));
+            }
+            return { ok: true };
         }
 
         // 手動走位：保留鎖定。自動戰鬥只暫停追擊；cancelAuto 才真的關閉自動戰鬥
@@ -882,6 +968,7 @@
                 castCd: isBoss ? 2.5 : 0,
                 castState: null,
                 castCycle: 0,
+                massCancelReadyAt: 0,
                 summonedAdds: false,
                 waveQueue: 0,
                 waveDelayTimer: 0,
@@ -942,8 +1029,28 @@
             if (opts.bossId) hallConfig.bossId = opts.bossId;
             if (opts.difficulty !== undefined) hallConfig.difficulty = opts.difficulty;
             if (opts.formalMode !== undefined) hallConfig.formalMode = !!opts.formalMode;
+            if (opts.partyHpScale !== undefined) hallConfig.partyHpScale = opts.partyHpScale !== false;
             if (pickLootOpts(opts) !== undefined) setBossLootOpts(pickLootOpts(opts));
+            applyHeroicPartyHpScale();
             resetHallTracker();
+        }
+
+        function countMercs(aliveOnly) {
+            return state.companions.filter(function (c) {
+                return c.kind === 'merc' && !(aliveOnly && c.state === COMPANION_STATES.DOWNED);
+            }).length;
+        }
+
+        // 英雄王血池隨傭兵人數放大；只在王還滿血（未開打）時調整，一律從原始血量重算所以不會疊乘
+        function applyHeroicPartyHpScale() {
+            for (var i = 0; i < state.mobs.length; i++) {
+                var m = state.mobs[i];
+                if (m.role !== 'boss' || m.difficultyTag !== 'heroic' || m.state === MOB_STATES.DEAD || m.hp !== m.maxHp) continue;
+                if (m._baseHeroicMaxHp == null) m._baseHeroicMaxHp = m.maxHp;
+                m.partyHpMult = hallConfig.partyHpScale ? computeHeroicPartyHpMult(countMercs(true)) : 1;
+                m.maxHp = Math.round(m._baseHeroicMaxHp * m.partyHpMult);
+                m.hp = m.maxHp;
+            }
         }
 
         function spawnMobs(countOverride) {
@@ -968,6 +1075,7 @@
                 state.mobs.push(createMobInstance(spawnSpec, i));
             }
             state.targetMobUid = null;
+            applyHeroicPartyHpScale();
             resetBossPerf();
             resetHallTracker();
         }
@@ -1016,17 +1124,20 @@
             return !moved || step >= d;
         }
 
-        // 完整掉落表：優先原版 MOB_DROPS（全部條目，不截斷），無上游資料時用測試用備援表
+        // 完整掉落表：原版 MOB_DROPS 加上黑妖武器／水晶、龍騎書板、記憶水晶各表（全部條目，不截斷），無上游資料時用測試用備援表
         function buildLootTable(mob) {
             var table = [];
-            if (typeof MOB_DROPS !== 'undefined' && MOB_DROPS[mob.name] && typeof DB !== 'undefined' && DB.items) {
-                MOB_DROPS[mob.name].forEach(function (entry) {
-                    var def = DB.items[entry[0]];
-                    if (!def) return; // 與原版 killMob 一致：物品不存在就略過
-                    // 試煉道具只在接取對應試煉時才掉（原版規則）
-                    if (typeof trialDropBlocked === 'function' && trialDropBlocked(entry[0])) return;
-                    var pct = Math.max(0, Number(entry[1]) || 0);
-                    table.push({ id: entry[0], name: def.n || entry[0], def: def, ratePct: pct, rarity: gradeLootRarity(def, pct, entry[0]) });
+            if (typeof DB !== 'undefined' && DB.items) {
+                [typeof MOB_DROPS !== 'undefined' ? MOB_DROPS : null].concat(extraDropTables()).forEach(function (src) {
+                    if (!src || !Array.isArray(src[mob.name])) return;
+                    src[mob.name].forEach(function (entry) {
+                        var def = DB.items[entry[0]];
+                        if (!def) return; // 與原版 killMob 一致：物品不存在就略過
+                        // 試煉道具只在接取對應試煉時才掉（原版規則）
+                        if (typeof trialDropBlocked === 'function' && trialDropBlocked(entry[0])) return;
+                        var pct = Math.max(0, Number(entry[1]) || 0);
+                        table.push({ id: entry[0], name: def.n || entry[0], def: def, ratePct: pct, rarity: gradeLootRarity(def, pct, entry[0]) });
+                    });
                 });
             }
             if (!table.length) {
@@ -1242,7 +1353,7 @@
                     var reflectDmg = Math.max(1, Math.round(rawForReflect * KURT_STANCE_REFLECT));
                     var srcUidR = meta.sourceUid || 'player';
                     if (srcUidR === 'player') {
-                        damagePlayer(reflectDmg, mob);
+                        reflectDmg = damagePlayer(reflectDmg, mob);
                     } else {
                         for (var rci = 0; rci < state.companions.length; rci++) {
                             if (state.companions[rci].uid === srcUidR) { damageCompanion(state.companions[rci], reflectDmg, mob); break; }
@@ -1273,6 +1384,7 @@
                 graze: !!meta.graze,
                 ele: meta.ele || 'normal'
             };
+            if (meta.counter) dmgEv.counter = true;
             if (meta.hits) {
                 dmgEv.hits = meta.hits;
                 dmgEv.hitIndex = meta.hitIndex || 0;
@@ -1293,6 +1405,7 @@
             state.pendingSkillSlot = null;
             state.manualMoveVec = null;
             resumeEngage();
+            endSquadScatter('recall');
             player.u = map ? map.spawnPoint.u : 5.5;
             player.v = map ? map.spawnPoint.v : 5.5;
             player.prevU = player.u;
@@ -1319,8 +1432,91 @@
             emit({ type: 'player_revive', u: player.u, v: player.v });
         }
 
+        function getActiveShield() {
+            var sh = state.tacticalShield;
+            return sh && sh.until > state.simTimeSec ? TACTICAL_SHIELDS[sh.id] : null;
+        }
+
+        function isAbsBarrierOn() {
+            var def = getActiveShield();
+            return !!(def && def.immune);
+        }
+
+        function hasLearnedSkill(id) {
+            var ls = player.learnedSkills;
+            if (!ls) return false;
+            return Array.isArray(ls) ? ls.indexOf(id) >= 0 : !!ls[id];
+        }
+
+        // 目前角色可用的限時護盾：正式模式必須真的學過，練習／沙盒沒學也給該職業的代表招
+        function resolveTacticalShield() {
+            var known = player.learnedSkills != null;
+            var pick = player.tacticalShieldId;
+            if (pick && (!liveSyncMode || !known || hasLearnedSkill(pick))) return TACTICAL_SHIELDS[pick];
+            var isMage = player.cls === 'mage';
+            var order = ['sk_holy_barrier', 'sk_counter_barrier', 'sk_abs_barrier'];
+            if (player.cls === 'knight') order = ['sk_counter_barrier', 'sk_holy_barrier', 'sk_abs_barrier'];
+            else if (isMage) order = ['sk_abs_barrier', 'sk_holy_barrier', 'sk_counter_barrier'];
+            for (var i = 0; i < order.length; i++) {
+                if (hasLearnedSkill(order[i])) return TACTICAL_SHIELDS[order[i]];
+            }
+            return liveSyncMode ? null : TACTICAL_SHIELDS[order[0]];
+        }
+
+        function endTacticalShield(reason) {
+            var sh = state.tacticalShield;
+            if (!sh) return false;
+            state.tacticalShield = null;
+            emit({ type: 'player_shield', id: sh.id, name: TACTICAL_SHIELDS[sh.id].name, active: false, durationSec: 0, reason: reason, u: player.u, v: player.v });
+            return true;
+        }
+
+        function castTacticalShield() {
+            if (isAbsBarrierOn()) {
+                endTacticalShield('cancelled');
+                return { ok: true, id: 'sk_abs_barrier', active: false, cancelled: true };
+            }
+            if (isPlayerStunned()) return { ok: false, reason: 'stunned' };
+            var def = resolveTacticalShield();
+            if (!def) return { ok: false, reason: 'no_shield_skill' };
+            var cd = player.skillCds.tactical_shield || 0;
+            if (cd > 0) return { ok: false, reason: 'cooldown', cdLeft: +cd.toFixed(2) };
+            if (player.mp < def.mp) return { ok: false, reason: 'no_mp' };
+            player.mp -= def.mp;
+            player.skillCds.tactical_shield = def.cdSec;
+            state.tacticalShield = { id: def.id, until: state.simTimeSec + def.durSec };
+            if (def.immune) state.pendingSkillSlot = null;
+            emit({ type: 'player_shield', id: def.id, name: def.name, active: true, durationSec: def.durSec, cdSec: def.cdSec, mpCost: def.mp, u: player.u, v: player.v });
+            return { ok: true, id: def.id, name: def.name, active: true, durationSec: def.durSec };
+        }
+
+        // 限時護盾減傷後的實際傷害（絕對屏障為 0）
+        function shieldedDmg(dmg) {
+            var def = getActiveShield();
+            if (!def || dmg <= 0) return dmg;
+            return def.immune ? 0 : Math.max(1, Math.floor(dmg * def.dmgMult));
+        }
+
+        // 反擊屏障：對攻擊者還一次真實武器揮擊（必中）。不算近戰命中，否則會被克特架勢強制反彈，玩家想停手也停不了
+        function counterAttacker(mob, trigger) {
+            var def = getActiveShield();
+            if (!def || !def.counter || player.dead || !mob || mob.state === MOB_STATES.DEAD) return;
+            var swing = null;
+            for (var i = 0; i < 6 && !(swing && swing.hit); i++) swing = computePhysicalHit(rng, player, mob);
+            var dmg = swing.hit ? swing.dmg : Math.max(4, Math.floor((player.meleeDmg || 8) * 0.45));
+            if (iso && iso.gridVecToDir8) player.dir8 = iso.gridVecToDir8(mob.u - player.u, mob.v - player.v);
+            var hpBefore = mob.hp;
+            var ev = { type: 'player_counter', mobUid: mob.uid, mobName: mob.name, trigger: trigger, dmg: dmg, crit: !!swing.crit, heavy: !!swing.heavy, dir8: player.dir8, u: player.u, v: player.v, tu: mob.u, tv: mob.v };
+            emit(ev);
+            damageMob(mob, dmg, { hit: true, heavy: swing.heavy, crit: swing.crit, graze: swing.graze || !swing.hit, counter: true });
+            ev.dmg = Math.max(0, hpBefore - mob.hp); // 破綻／架勢修正後的實際傷害
+        }
+
+        // 回傳實際扣到的傷害（安全區或絕對屏障為 0）
         function damagePlayer(dmg, mob) {
-            if (player.dead || isInSafeZone(player.u, player.v)) return;
+            if (player.dead || isInSafeZone(player.u, player.v)) return 0;
+            var immune = isAbsBarrierOn();
+            dmg = shieldedDmg(dmg);
             player.hp = Math.max(0, player.hp - dmg);
             emit({
                 type: 'damage_number',
@@ -1329,11 +1525,13 @@
                 v: player.v,
                 dmg: dmg,
                 hit: dmg > 0,
-                ele: 'hurt',
+                ele: immune ? 'immune' : 'hurt',
                 sourceName: mob ? mob.name : ''
             });
             if (player.hp <= 0) {
                 player.dead = true;
+                endTacticalShield('death');
+                endSquadScatter('player_dead');
                 state.path = [];
                 state.targetMobUid = null;
                 state.autoCombat = false;
@@ -1345,6 +1543,219 @@
                     emit({ type: 'boss_hall_failed', report: failReport });
                 }
             }
+            return dmg;
+        }
+
+        // 沿單一方向取最遠可走點，遇牆即停（不穿牆）
+        function marchWalkable(u, v, dirU, dirV, maxDist, stopWhen) {
+            var best = { u: u, v: v, dist: 0 };
+            for (var d = TELEPORT_STEP; best.dist < maxDist - 1e-9; d += TELEPORT_STEP) {
+                var dist = Math.min(d, maxDist);
+                var nu = u + dirU * dist;
+                var nv = v + dirV * dist;
+                if (map) {
+                    var cu = Math.floor(best.u), cv = Math.floor(best.v), tu = Math.floor(nu), tv = Math.floor(nv);
+                    if (!map.isWalkable(tu, tv)) break;
+                    // 斜跨格角時至少一側要通，避免從兩塊牆的夾角鑽過去
+                    if (cu !== tu && cv !== tv && !map.isWalkable(tu, cv) && !map.isWalkable(cu, tv)) break;
+                }
+                best = { u: nu, v: nv, dist: dist };
+                if (stopWhen && stopWhen(nu, nv)) break;
+            }
+            return best;
+        }
+
+        function castZonesOf(mob) {
+            var cs = mob.castState;
+            if (!cs || mob.state === MOB_STATES.DEAD) return [];
+            return (Array.isArray(cs.zones) && cs.zones.length > 0) ? cs.zones : [{ u: cs.castU, v: cs.castV, radius: cs.radius }];
+        }
+
+        // 所有詠唱中的紅圈：need 為圓心到安全點的距離
+        function listCastThreats(margin) {
+            var list = [];
+            for (var i = 0; i < state.mobs.length; i++) {
+                var zones = castZonesOf(state.mobs[i]);
+                for (var z = 0; z < zones.length; z++) {
+                    list.push({ u: zones[z].u, v: zones[z].v, need: zones[z].radius + margin, mob: state.mobs[i] });
+                }
+            }
+            return list;
+        }
+
+        function worstThreat(u, v, threats) {
+            var worst = null;
+            for (var i = 0; i < threats.length; i++) {
+                var gap = dist2D(u, v, threats[i].u, threats[i].v) - threats[i].need;
+                if (!worst || gap < worst.gap) worst = { gap: gap, threat: threats[i] };
+            }
+            return worst;
+        }
+
+        // 從指定點逃離所有威脅：先試遠離圓心的方向，被牆擋住才逐步偏轉；取最短的安全路線，都不安全就取離圈最遠的
+        function findEscapePoint(u, v, threats, maxDist, fallbackAngle) {
+            var worst = worstThreat(u, v, threats);
+            if (!worst || worst.gap >= 0) return { u: u, v: v, dist: 0, safe: true };
+            var away = dist2D(u, v, worst.threat.u, worst.threat.v) > 0.05
+                ? Math.atan2(v - worst.threat.v, u - worst.threat.u)
+                : fallbackAngle;
+            var best = null;
+            var isSafe = function (pu, pv) { return worstThreat(pu, pv, threats).gap >= 0; };
+            for (var k = 0; k < 16; k++) {
+                var ang = away + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
+                var p = marchWalkable(u, v, Math.cos(ang), Math.sin(ang), maxDist, isSafe);
+                p.gap = worstThreat(p.u, p.v, threats).gap;
+                p.safe = p.gap >= 0;
+                var better = !best || (p.safe !== best.safe ? p.safe : (p.safe ? p.dist < best.dist - 1e-6 : p.gap > best.gap + 1e-6));
+                if (better) best = p;
+            }
+            return best;
+        }
+
+        function resolveTeleportDest(cmd) {
+            var du = Number(cmd.dirU) || 0;
+            var dv = Number(cmd.dirV) || 0;
+            if (!du && !dv && state.manualMoveVec) {
+                // 螢幕向量轉邏輯格向量（與手動移動同一換算）
+                du = state.manualMoveVec.dx * 0.5 + state.manualMoveVec.dy;
+                dv = state.manualMoveVec.dy - state.manualMoveVec.dx * 0.5;
+            }
+            if (!du && !dv && state.manualPath && state.path.length > 0) {
+                var wp = state.path[0];
+                du = (wp.exact ? wp.u : wp.u + 0.5) - player.u;
+                dv = (wp.exact ? wp.v : wp.v + 0.5) - player.v;
+            }
+            var facing = ((Number(player.dir8) || 0) - 4) * Math.PI / 4;
+            if (!du && !dv) {
+                var threats = listCastThreats(0.1);
+                var worst = worstThreat(player.u, player.v, threats);
+                if (worst && worst.gap < 0) {
+                    // 紅圈常常就落在腳下，圓心重疊時改往施法者的反方向退
+                    var caster = worst.threat.mob;
+                    var back = dist2D(player.u, player.v, caster.u, caster.v) > 0.05
+                        ? Math.atan2(player.v - caster.v, player.u - caster.u)
+                        : facing + Math.PI;
+                    var esc = findEscapePoint(player.u, player.v, threats, TELEPORT_MAX_DIST, back);
+                    if (esc.dist > 0) {
+                        // 方向定案後仍取該方向最遠可走點，但不會因此又衝進另一個圈
+                        var far = marchWalkable(player.u, player.v, (esc.u - player.u) / esc.dist, (esc.v - player.v) / esc.dist, TELEPORT_MAX_DIST);
+                        return (!esc.safe || worstThreat(far.u, far.v, threats).gap >= 0) ? far : esc;
+                    }
+                }
+                du = Math.cos(facing);
+                dv = Math.sin(facing);
+            }
+            var len = Math.hypot(du, dv) || 1;
+            return marchWalkable(player.u, player.v, du / len, dv / len, TELEPORT_MAX_DIST);
+        }
+
+        function useTeleportScroll(cmd) {
+            if (isAbsBarrierOn()) return { ok: false, reason: 'abs_barrier' };
+            if (isPlayerStunned()) return { ok: false, reason: 'stunned' };
+            var cd = player.skillCds.teleport_scroll || 0;
+            if (cd > 0) return { ok: false, reason: 'cooldown', cdLeft: +cd.toFixed(2) };
+            if (liveSyncMode && !(player.teleportScrolls > 0)) {
+                emit({ type: 'toast', reason: 'no_teleport_scroll', text: '背包缺少瞬間移動卷軸！' });
+                return { ok: false, reason: 'no_teleport_scroll' };
+            }
+            var dest = resolveTeleportDest(cmd);
+            if (!(dest.dist > 0)) return { ok: false, reason: 'blocked' };
+
+            var fromU = player.u;
+            var fromV = player.v;
+            var pauseSec = TELEPORT_PAUSE_SEC;
+            // 從詠唱中的紅圈閃出來時，自動戰鬥等那個圈落下才追回去，否則 0.35 秒後又走回圈內挨打
+            listCastThreats(0).forEach(function (t) {
+                if (dist2D(fromU, fromV, t.u, t.v) <= t.need && dist2D(dest.u, dest.v, t.u, t.v) > t.need) {
+                    pauseSec = Math.max(pauseSec, t.mob.castState.duration - t.mob.castState.elapsed + 0.05);
+                }
+            });
+            player.u = dest.u;
+            player.v = dest.v;
+            player.prevU = dest.u; // 瞬移不做幀間滑行
+            player.prevV = dest.v;
+            player.moving = false;
+            if (iso && iso.gridVecToDir8) player.dir8 = iso.gridVecToDir8(dest.u - fromU, dest.v - fromV);
+            player.skillCds.teleport_scroll = TELEPORT_CD_SEC;
+            state.path = [];
+            state.manualPath = false;
+            state.pendingSkillSlot = null;
+            beginManualMove(false);
+            if (state.autoCombat) player.manualMovePauseUntil = state.simTimeSec + pauseSec;
+            if (liveSyncMode) {
+                player.teleportScrolls -= 1;
+                emit({ type: 'consume_teleport_scroll', remaining: player.teleportScrolls });
+            }
+            emit({ type: 'player_teleport', fromU: fromU, fromV: fromV, toU: player.u, toV: player.v });
+            return { ok: true, fromU: fromU, fromV: fromV, toU: player.u, toV: player.v, dist: +dest.dist.toFixed(2), remaining: player.teleportScrolls, unlimited: !liveSyncMode };
+        }
+
+        function isScatterActive() {
+            return state.squadScatter.until > state.simTimeSec + 1e-9;
+        }
+
+        function endSquadScatter(reason) {
+            var sc = state.squadScatter;
+            if (!sc.until) return false;
+            sc.until = 0;
+            sc.threatKey = null;
+            sc.goals = {};
+            emit({ type: 'squad_scatter', active: false, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC, reason: reason, u: player.u, v: player.v });
+            return true;
+        }
+
+        function startSquadScatter() {
+            var sc = state.squadScatter;
+            if (isScatterActive()) {
+                endSquadScatter('regroup');
+                return { ok: true, active: false, cancelled: true };
+            }
+            if (!state.companions.some(function (c) { return c.state !== COMPANION_STATES.DOWNED; })) return { ok: false, reason: 'no_companions' };
+            var left = sc.cdUntil - state.simTimeSec;
+            if (left > 1e-9) return { ok: false, reason: 'cooldown', cdLeft: +left.toFixed(2) };
+            sc.until = state.simTimeSec + SCATTER_SEC;
+            sc.cdUntil = state.simTimeSec + SCATTER_CD_SEC;
+            sc.threatKey = null;
+            refreshScatterGoals();
+            emit({ type: 'squad_scatter', active: true, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC, u: player.u, v: player.v });
+            return { ok: true, active: true, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC };
+        }
+
+        // 逃離目標點：紅圈新增、消失或移動（審判落雷會跟人跑）時才重算，平時沿用避免抖動
+        function refreshScatterGoals() {
+            var sc = state.squadScatter;
+            var threats = listCastThreats(SCATTER_CAST_MARGIN);
+            var key = threats.map(function (t) { return t.mob.uid + ':' + Math.round(t.u * 2) + ':' + Math.round(t.v * 2) + ':' + t.need; }).join('|');
+            if (!threats.length) {
+                var near = null;
+                for (var i = 0; i < state.mobs.length; i++) {
+                    var m = state.mobs[i];
+                    if (m.role !== 'boss' || m.state === MOB_STATES.DEAD) continue;
+                    if (!near || dist2D(player.u, player.v, m.u, m.v) < dist2D(player.u, player.v, near.u, near.v)) near = m;
+                }
+                near = near || findNearestAliveMob(SCATTER_MAX_RUN);
+                if (near) threats = [{ u: near.u, v: near.v, need: SCATTER_BOSS_DIST, mob: near }];
+                key = 'boss:' + (near ? near.uid : '');
+            }
+            if (key === sc.threatKey) return;
+            sc.threatKey = key;
+            sc.goals = {};
+            for (var ci = 0; ci < state.companions.length; ci++) {
+                var c = state.companions[ci];
+                sc.goals[c.uid] = findEscapePoint(c.u, c.v, threats, SCATTER_MAX_RUN, ci * 2.4);
+            }
+        }
+
+        function stepScatterCompanion(c, dtSec) {
+            var goal = state.squadScatter.goals[c.uid];
+            c.targetMobUid = null;
+            c.state = COMPANION_STATES.FOLLOW;
+            if (goal && dist2D(c.u, c.v, goal.u, goal.v) > 0.12) {
+                moveEntityToward(c, goal.u, goal.v, c.speed * SCATTER_SPEED_MULT, dtSec);
+            }
+            var moved = Math.hypot(c.u - c.prevU, c.v - c.prevV);
+            c.moving = moved > 1e-4;
+            if (c.moving) c.walkDistAccum += moved;
         }
 
         /**
@@ -1369,35 +1780,104 @@
             return res;
         }
 
-        // 依同伴人數於玩家身後／側翼安排扇形跟隨站位，避免複數單位重疊於同一網格
-        var SLOT_FAN_ANGLES = [-2.55, 2.55, -1.85, 1.85, -3.05, 1.25];
-        function getSlotOffsetForCompanion(idx, dir8) {
-            var baseRad = ((Number(dir8 != null ? dir8 : player.dir8) || 0) * Math.PI) / 4;
-            var angle = baseRad + (SLOT_FAN_ANGLES[idx % SLOT_FAN_ANGLES.length] || (idx * 1.1));
-            var radius = idx < 2 ? 1.18 : 1.65;
-            return {
-                du: Math.cos(angle) * radius,
-                dv: Math.sin(angle) * radius
+        // 雙層扇形隊形（角度以玩家面朝方向為 0 度，每格間距至少 0.85 格）
+        // 近戰：前排內弧，滿 6 名再往外一圈；遠程／法師：後排外弧
+        var FRONT_ROW_SLOTS = [
+            { r: 1.35, deg: [-30, 30, -68, 68, -106, 106] },
+            { r: 2.2, deg: [-15, 15, -45, 45, -75, 75] }
+        ];
+        var BACK_ROW_SLOTS = [
+            { r: 2.2, deg: [165, 195, 135, 225, 105, 255] },
+            { r: 3.05, deg: [170, 190, 150, 210, 130, 230] }
+        ];
+
+        function assignFormationSlots(list) {
+            var counts = { front: 0, back: 0 };
+            for (var i = 0; i < list.length; i++) {
+                list[i].formationRow = isBackRowCompanion(list[i]) ? 'back' : 'front';
+                list[i].slotIdx = counts[list[i].formationRow]++;
+            }
+        }
+
+        function getSlotOffsetForCompanion(comp, dir8) {
+            var rows = comp.formationRow === 'back' ? BACK_ROW_SLOTS : FRONT_ROW_SLOTS;
+            var ring = rows[Math.min(rows.length - 1, Math.floor(comp.slotIdx / 6))];
+            // dir8 是螢幕八方向（4＝SE＝+u），換算為邏輯格角度
+            var angle = (((Number(dir8) || 0) - 4) * 45 + ring.deg[comp.slotIdx % 6]) * Math.PI / 180;
+            return { du: Math.cos(angle) * ring.r, dv: Math.sin(angle) * ring.r };
+        }
+
+        // 一次算好全隊站位；預設點遇牆就沿同方向收短，再繞圈找空位，不讓多人擠在同一點
+        var formationCache = null;
+        function getFormationSpots() {
+            var fc = formationCache;
+            if (fc && fc.list === state.companions && fc.map === map && fc.u === player.u && fc.v === player.v && fc.dir8 === player.dir8) return fc.spots;
+            var spots = [];
+            var usable = function (u, v) {
+                if (map && !canWalkPoint(u, v)) return false;
+                for (var s = 0; s < spots.length; s++) {
+                    if (dist2D(u, v, spots[s].u, spots[s].v) < COMPANION_MIN_GAP) return false;
+                }
+                return true;
             };
+            for (var i = 0; i < state.companions.length; i++) {
+                var off = getSlotOffsetForCompanion(state.companions[i], player.dir8);
+                var baseAng = Math.atan2(off.dv, off.du);
+                var baseR = Math.hypot(off.du, off.dv);
+                var spot = null;
+                for (var turn = 0; turn < 16 && !spot; turn++) {
+                    var ang = baseAng + (turn % 2 ? 1 : -1) * Math.ceil(turn / 2) * Math.PI / 8;
+                    for (var r = baseR; r >= 0.7 && !spot; r -= 0.45) {
+                        var su = player.u + Math.cos(ang) * r;
+                        var sv = player.v + Math.sin(ang) * r;
+                        if (usable(su, sv)) spot = { u: su, v: sv };
+                    }
+                }
+                spots.push(spot || { u: player.u, v: player.v });
+            }
+            formationCache = { list: state.companions, map: map, u: player.u, v: player.v, dir8: player.dir8, spots: spots };
+            return spots;
         }
 
         function resolveCompanionSpot(idx) {
-            var off = getSlotOffsetForCompanion(idx, player.dir8);
-            var tu = player.u + off.du;
-            var tv = player.v + off.dv;
-            if (!map || canWalkPoint(tu, tv)) return { u: tu, v: tv };
-            // 若預設點遇牆，改試玩家側向 0.9 格內可行走點
-            var fallbacks = [
-                { u: player.u + 0.95, v: player.v + 0.35 },
-                { u: player.u - 0.95, v: player.v + 0.35 },
-                { u: player.u + 0.35, v: player.v + 0.95 },
-                { u: player.u + 0.35, v: player.v - 0.95 }
-            ];
-            for (var fi = 0; fi < fallbacks.length; fi++) {
-                var fb = fallbacks[fi];
-                if (canWalkPoint(fb.u, fb.v)) return fb;
+            return getFormationSpots()[idx] || { u: player.u, v: player.v };
+        }
+
+        // 圍攻站位：以「目標→玩家」為 0 度往兩側排開；近戰貼身內圈，遠程／法師外圈
+        function getSiegeSpot(comp, tgt) {
+            var frontCount = state.companions.filter(function (c) { return c.formationRow === 'front'; }).length;
+            var isBack = comp.formationRow === 'back';
+            var stepRad = isBack ? Math.PI / 10 : Math.min(Math.PI * 2 / 9, Math.PI * 2 / (frontCount + 1));
+            var radius = isBack ? Math.min(4.4, comp.atkRange * 0.82) : Math.min(1.4, comp.atkRange * 0.85);
+            var ang = Math.atan2(player.v - tgt.v, player.u - tgt.u)
+                + (comp.slotIdx % 2 ? 1 : -1) * (Math.floor(comp.slotIdx / 2) + 1) * stepRad;
+            var su = tgt.u + Math.cos(ang) * radius;
+            var sv = tgt.v + Math.sin(ang) * radius;
+            return (!map || canWalkPoint(su, sv)) ? { u: su, v: sv } : { u: tgt.u, v: tgt.v };
+        }
+
+        // 同伴互相靠太近時輕推開，避免整隊疊在同一點
+        function separateCompanions(dtSec) {
+            var maxPush = 1.6 * dtSec;
+            for (var i = 0; i < state.companions.length; i++) {
+                var a = state.companions[i];
+                if (a.state === COMPANION_STATES.DOWNED || a.stunUntil > state.simTimeSec) continue;
+                for (var j = i + 1; j < state.companions.length; j++) {
+                    var b = state.companions[j];
+                    if (b.state === COMPANION_STATES.DOWNED || b.stunUntil > state.simTimeSec) continue;
+                    var d = dist2D(a.u, a.v, b.u, b.v);
+                    if (d >= COMPANION_MIN_GAP) continue;
+                    var ang = d > 0.01 ? Math.atan2(b.v - a.v, b.u - a.u) : j * 2.4;
+                    var push = Math.min(maxPush, (COMPANION_MIN_GAP - d) / 2);
+                    nudge(a, -Math.cos(ang) * push, -Math.sin(ang) * push);
+                    nudge(b, Math.cos(ang) * push, Math.sin(ang) * push);
+                }
             }
-            return { u: player.u, v: player.v };
+        }
+
+        function nudge(ent, du, dv) {
+            if (!map || map.isWalkable(Math.floor(ent.u + du), Math.floor(ent.v))) ent.u += du;
+            if (!map || map.isWalkable(Math.floor(ent.u), Math.floor(ent.v + dv))) ent.v += dv;
         }
 
         function reviveCompanionInstance(comp, reason) {
@@ -1415,6 +1895,7 @@
                 u: comp.u,
                 v: comp.v
             });
+            applyHeroicPartyHpScale();
             return true;
         }
 
@@ -1440,7 +1921,7 @@
         }
 
         function setCompanions(list) {
-            var raw = Array.isArray(list) ? list.slice(0, 8) : [];
+            var raw = Array.isArray(list) ? list.slice(0, COMPANION_MAX) : [];
             var byUid = {};
             for (var ei = 0; ei < state.companions.length; ei++) {
                 byUid[state.companions[ei].uid] = state.companions[ei];
@@ -1450,15 +1931,14 @@
                 var sp = raw[i] || {};
                 var uid = String(sp.uid || ('comp_' + i));
                 var old = byUid[uid];
-                var spot = resolveCompanionSpot(i);
                 var kind = sp.kind || 'merc';
                 var isRanged = sp.attackKind === 'ranged' || sp.wpnKey === 'bow' || (sp.atkRange && sp.atkRange >= 3.5);
                 var isMage = sp.attackKind === 'mage' || sp.wpnKey === 'wand' || !!sp.canHeal;
                 var attackKind = sp.attackKind || (isMage ? 'mage' : (isRanged ? 'ranged' : 'melee'));
                 var mhp = Math.max(40, Math.floor(Number(sp.mhp) || 140));
                 var hp = sp.hp != null ? Math.max(0, Math.min(mhp, Math.floor(Number(sp.hp) || 0))) : (old ? Math.min(mhp, Math.floor(old.hp)) : mhp);
-                var startU = (old && old.u != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.u : (sp.u != null ? sp.u : spot.u);
-                var startV = (old && old.v != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.v : (sp.v != null ? sp.v : spot.v);
+                var startU = (old && old.u != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.u : (sp.u != null ? sp.u : null);
+                var startV = (old && old.v != null && dist2D(old.u, old.v, player.u, player.v) <= 10) ? old.v : (sp.v != null ? sp.v : null);
                 var downed = (sp.downed != null ? !!sp.downed : (old ? old.state === COMPANION_STATES.DOWNED : hp <= 0));
                 next.push({
                     uid: uid,
@@ -1510,8 +1990,8 @@
                     aggroWeight: sp.aggroWeight != null ? Number(sp.aggroWeight) : (isMage || isRanged ? 2 : 4),
                     u: startU,
                     v: startV,
-                    prevU: old ? old.prevU : startU,
-                    prevV: old ? old.prevV : startV,
+                    prevU: old ? old.prevU : null,
+                    prevV: old ? old.prevV : null,
                     dir8: old ? old.dir8 : player.dir8,
                     moving: false,
                     walkDistAccum: old ? old.walkDistAccum : 0,
@@ -1523,7 +2003,18 @@
                     targetMobUid: old ? old.targetMobUid : null
                 });
             }
+            assignFormationSlots(next);
             state.companions = next;
+            for (var pi = 0; pi < next.length; pi++) {
+                var spot = resolveCompanionSpot(pi);
+                var nc = next[pi];
+                if (nc.u == null) nc.u = spot.u;
+                if (nc.v == null) nc.v = spot.v;
+                if (nc.prevU == null) nc.prevU = nc.u;
+                if (nc.prevV == null) nc.prevV = nc.v;
+            }
+            state.squadScatter.threatKey = null; // 名單換過，散開中要替新成員補算目標點
+            applyHeroicPartyHpScale();
             if (hallTracker) hallTracker.syncRoster(player, next);
             return next;
         }
@@ -1853,6 +2344,8 @@
         function stepCompanions(dtSec) {
             if (!state.companions.length) return;
             var playerSafe = player.dead || isInSafeZone(player.u, player.v);
+            var scattering = isScatterActive() && !playerSafe;
+            if (scattering) refreshScatterGoals();
             for (var i = 0; i < state.companions.length; i++) {
                 var c = state.companions[i];
                 if (c.hurtFlash > 0) c.hurtFlash = Math.max(0, c.hurtFlash - dtSec);
@@ -1869,6 +2362,11 @@
                 }
                 if (c.stunUntil > state.simTimeSec) {
                     c.moving = false;
+                    continue;
+                }
+
+                if (scattering) {
+                    stepScatterCompanion(c, dtSec);
                     continue;
                 }
 
@@ -1962,16 +2460,9 @@
                         }
                     } else {
                         c.state = COMPANION_STATES.CHASE;
-                        // 近戰同伴朝怪物周圍散開包抄，避免全隊重疊於怪物同一像素點
-                        var flankAngle = (i - 1.5) * 0.72;
-                        var flankR = c.atkRange > 2.5 ? 0 : 0.72;
-                        var goalU = tgt.u + Math.cos(flankAngle) * flankR;
-                        var goalV = tgt.v + Math.sin(flankAngle) * flankR;
-                        if (map && !canWalkPoint(goalU, goalV)) {
-                            goalU = tgt.u;
-                            goalV = tgt.v;
-                        }
-                        moveEntityToward(c, goalU, goalV, c.speed, dtSec);
+                        // 近戰貼身包圍、遠程站外圈，避免全隊重疊於怪物同一像素點
+                        var siege = getSiegeSpot(c, tgt);
+                        moveEntityToward(c, siege.u, siege.v, c.speed, dtSec);
                         c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
                     }
                 } else {
@@ -1990,6 +2481,7 @@
                 var movedC = Math.hypot(c.u - c.prevU, c.v - c.prevV);
                 if (movedC > 1e-4) c.walkDistAccum += movedC;
             }
+            separateCompanions(dtSec);
         }
 
         /**
@@ -2034,7 +2526,7 @@
         }
 
         function executePlayerBasicAttack(mob) {
-            if (!mob || mob.state === MOB_STATES.DEAD || player.dead) return false;
+            if (!mob || mob.state === MOB_STATES.DEAD || player.dead || isAbsBarrierOn()) return false;
             if (player.attackCd > 0) return false;
             var d = dist2D(player.u, player.v, mob.u, mob.v);
             if (d > player.attackRange) return false;
@@ -2177,6 +2669,11 @@
                 return { ok: true };
             }
 
+            if (cmd.type === 'use_teleport_scroll') return useTeleportScroll(cmd);
+            if (cmd.type === 'cast_tactical_shield') return castTacticalShield();
+            if (cmd.type === 'squad_scatter') return startSquadScatter();
+            if (cmd.type === 'squad_regroup') return { ok: true, active: false, cancelled: endSquadScatter('regroup') };
+
             if (cmd.type === 'set_tactic') {
                 return setTacticMode(cmd.mode, { manual: cmd.manual });
             }
@@ -2231,6 +2728,7 @@
                 }
 
                 if (isPlayerStunned() && sk.type !== 'potion') return { ok: false, reason: 'stunned' };
+                if (isAbsBarrierOn() && sk.type !== 'potion' && sk.type !== 'recall') return { ok: false, reason: 'abs_barrier' };
                 var cdLeft = player.skillCds[sk.id] || 0;
                 if (cdLeft > 0) return { ok: false, reason: 'cooldown', cdLeft: +cdLeft.toFixed(2) };
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
@@ -2359,6 +2857,7 @@
                         mobName: targetMob.name,
                         skillName: sk.name,
                         skn: cast.skn,
+                        castKind: cast.castKind || null,
                         u: targetMob.u,
                         v: targetMob.v,
                         castU: cast.castU,
@@ -2398,7 +2897,7 @@
                     emit({ type: 'skill_cast', skillId: sk.id, skillName: sk.name, fxId: sk.fxId || 'fx_call_ally', hits: hitsC, u: player.u, v: player.v, tu: tgt.u, tv: tgt.v, ele: sk.ele || 'holy' });
                     var interrupted = tryInterruptMob(tgt);
                     var rallyCount = 0;
-                    if (sk.id === 'sk_royal_callally' && state.companions.length > 0) {
+                    if (sk.id === 'sk_royal_callally' && state.companions.length > 0 && !isScatterActive()) { // 散開躲圈中不把人拉回來合擊
                         var activeComps = [];
                         for (var rci = 0; rci < state.companions.length; rci++) {
                             var rc = state.companions[rci];
@@ -2423,15 +2922,11 @@
                                 var rComp = activeComps[ri];
                                 // 近戰同伴距離較遠時向前跨步突擊至戰線，確保視覺不隔空揮刀
                                 if (rComp.atkRange < 2.5 && dist2D(rComp.u, rComp.v, tgt.u, tgt.v) > 2.0) {
-                                    var angR = (ri - 1) * 0.75;
-                                    var dashU = tgt.u + Math.cos(angR) * 1.1;
-                                    var dashV = tgt.v + Math.sin(angR) * 1.1;
-                                    if (!map || canWalkPoint(dashU, dashV)) {
-                                        rComp.u = dashU;
-                                        rComp.v = dashV;
-                                        rComp.prevU = dashU;
-                                        rComp.prevV = dashV;
-                                    }
+                                    var dash = getSiegeSpot(rComp, tgt);
+                                    rComp.u = dash.u;
+                                    rComp.v = dash.v;
+                                    rComp.prevU = dash.u;
+                                    rComp.prevV = dash.v;
                                 }
                                 executeCompanionStrike(rComp, tgt, true);
                                 rallyCount++;
@@ -2710,8 +3205,73 @@
             return list;
         }
 
+        function canMassCancel(mob) {
+            return mob.role === 'boss' && mob.difficultyTag === 'heroic' && MASS_CANCEL_BOSSES[mob.mobId] === true
+                && mob.hp <= mob.maxHp * MASS_CANCEL_HP_PCT && state.simTimeSec >= (mob.massCancelReadyAt || 0);
+        }
+
+        // 集體相消術：以王為中心的大圈，不造成傷害；可斷招
+        function startMassCancel(mob) {
+            var enraged = mob.hp <= mob.maxHp * 0.5;
+            var zones = [{ u: mob.u, v: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel' }];
+            mob.massCancelReadyAt = state.simTimeSec + MASS_CANCEL_CD_MIN + rng() * (MASS_CANCEL_CD_MAX - MASS_CANCEL_CD_MIN);
+            mob.castCd = 4.0 * (mob.cdMult || 1);
+            mob.castState = {
+                skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
+                castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel',
+                zones: zones, elapsed: 0, duration: MASS_CANCEL_CAST_SEC, enraged: enraged
+            };
+            emit({
+                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
+                skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
+                u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS,
+                zones: zones, colorKind: 'cancel', duration: MASS_CANCEL_CAST_SEC, enraged: enraged
+            });
+            return true;
+        }
+
+        function resolveMassCancel(mob, cs) {
+            if (player.dead || isInSafeZone(player.u, player.v)) return;
+            if (dist2D(player.u, player.v, cs.castU, cs.castV) > cs.radius) {
+                state.bossPerf.dodges += 1;
+                emit({
+                    type: 'boss_cast_dodged', mobUid: mob.uid, mobName: mob.name, skn: cs.skn, castKind: cs.castKind,
+                    fxKey: cs.fxKey, colorKind: cs.colorKind, zones: cs.zones, dodgedUids: ['player'], targetedPlayer: true,
+                    u: mob.u, v: mob.v, castU: cs.castU, castV: cs.castV, radius: cs.radius, enraged: !!cs.enraged
+                });
+                return;
+            }
+            if (isAbsBarrierOn()) {
+                emitShieldAbsorb(mob, cs.skn);
+                return;
+            }
+            var names = [];
+            var ids = [];
+            Object.keys(player.buffs).forEach(function (id) {
+                var b = player.buffs[id];
+                var isHaste = b && (b.speedMult > 1 || (b.atkIntervalMult > 0 && b.atkIntervalMult < 1));
+                if (!b || (!isHaste && ROYAL_AURA_IDS.indexOf(id) < 0)) return;
+                delete player.buffs[id];
+                names.push(b.name);
+                ids.push(id);
+                emit({ type: 'buff_expired', skillId: id, dispelled: true });
+            });
+            var shield = getActiveShield();
+            if (shield) {
+                names.push(shield.name);
+                ids.push(shield.id);
+                endTacticalShield('dispelled');
+            }
+            emit({ type: 'boss_mass_cancel', mobUid: mob.uid, mobName: mob.name, dispelled: names, dispelledIds: ids, message: '你全身上下感到涼意。', u: mob.u, v: mob.v, radius: cs.radius });
+        }
+
+        function emitShieldAbsorb(mob, skn) {
+            emit({ type: 'player_shield_absorb', id: state.tacticalShield.id, name: TACTICAL_SHIELDS[state.tacticalShield.id].name, mobUid: mob.uid, mobName: mob.name, skn: skn, u: player.u, v: player.v });
+        }
+
         function startBossCast(mob, targetEnt, forcedStormWave) {
             if (!mob || !targetEnt) return false;
+            if (!forcedStormWave && canMassCancel(mob)) return startMassCancel(mob);
             var enraged = mob.hp <= mob.maxHp * 0.5;
             var cdMult = mob.cdMult || 1;
             var skn = enraged ? '震裂術' : '地裂術';
@@ -2925,6 +3485,8 @@
                     if (m.respawnTimer <= 0) {
                         m.state = MOB_STATES.IDLE;
                         m.hp = m.maxHp;
+                        m.massCancelReadyAt = 0;
+                        applyHeroicPartyHpScale();
                         m.u = m.spawnU;
                         m.v = m.spawnV;
                         m.prevU = m.u;
@@ -2990,6 +3552,10 @@
                     if (m.castState.elapsed >= m.castState.duration) {
                         var cs = m.castState;
                         m.castState = null;
+                        if (cs.castKind === 'mass_cancel') {
+                            resolveMassCancel(m, cs);
+                            continue;
+                        }
                         var zones = (Array.isArray(cs.zones) && cs.zones.length > 0)
                             ? cs.zones
                             : [{ u: cs.castU, v: cs.castV, radius: cs.radius, fxKey: cs.fxKey || 'fx_earthquake', colorKind: cs.colorKind || 'fire' }];
@@ -3007,13 +3573,15 @@
 
                         var playerZone = (!playerSafe) ? hitZoneFor(player.u, player.v) : null;
                         var totalVampDrain = 0;
+                        var playerAbsorbed = !!playerZone && isAbsBarrierOn();
+                        if (playerAbsorbed) emitShieldAbsorb(m, cs.skn);
                         var resolveAttrRes = function (ent, ck) {
                             if (ck === 'lightning') return effResistPct(ent.resWind || 0);
                             if (ck === 'fire') return effResistPct(ent.resFire || 0);
                             if (ck === 'vamp') return effResistPct(ent.resEarth || 0);
                             return effResistPct(ent.resNone || 0);
                         };
-                        if (playerZone) {
+                        if (playerZone && !playerAbsorbed) {
                             var mrMit = mrMult(player.mr || 0);
                             var attrResPct = resolveAttrRes(player, cs.colorKind);
                             var attrMit = Math.max(0.25, 1 - attrResPct / 100);
@@ -3022,6 +3590,8 @@
                             var castDmg = Math.max(6, Math.floor((Math.max(8, baseCastRoll * mrMit * attrMit - drFlat)) * pReduce));
                             var isHeroicCast = m.difficultyTag === 'heroic';
                             if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * HEROIC_CAST_MIN_HP_PCT));
+                            var rawCastDmg = castDmg;
+                            castDmg = shieldedDmg(castDmg);
                             totalVampDrain += castDmg;
                             state.bossPerf.castHitsTaken += 1;
                             emit({
@@ -3040,18 +3610,19 @@
                                 dmg: castDmg,
                                 enraged: !!cs.enraged
                             });
-                            damagePlayer(castDmg, m);
+                            damagePlayer(rawCastDmg, m);
                             if (isHeroicCast && !player.dead) {
                                 player.potFrostUntil = state.simTimeSec + POT_FROST_SEC;
                                 emit({ type: 'player_status_applied', status: 'pot_frost', durSec: POT_FROST_SEC, mobName: m.name, skn: cs.skn, u: player.u, v: player.v });
                             }
                             if (cs.stunOnHit > 0) stunPartyMember(player, true, cs.stunOnHit, cs.stunKind, m);
                         }
-                        var castVictims = playerZone ? 1 : 0;
+                        var castVictims = (playerZone && !playerAbsorbed) ? 1 : 0;
 
                         var dodgedUids = (!playerSafe && !playerZone && dist2D(player.u, player.v, m.u, m.v) <= 13.5) ? ['player'] : [];
                         if (dodgedUids.length > 0) state.bossPerf.dodges += 1;
-                        // 紅圈同時波及圈內非陣亡同伴（依規格承受 0.55x 減傷防全滅）
+                        // 紅圈同時波及圈內非陣亡同伴（平時承受 0.55x；英雄難度帶 3 名以上傭兵時 0.78x）
+                        var compCastMult = (m.difficultyTag === 'heroic' && countMercs(false) >= HEROIC_SQUAD_MIN_MERCS) ? COMPANION_CAST_MULT_HEROIC_SQUAD : COMPANION_CAST_MULT;
                         for (var ci = 0; ci < state.companions.length; ci++) {
                             var comp = state.companions[ci];
                             if (comp.state === COMPANION_STATES.DOWNED || isInSafeZone(comp.u, comp.v)) continue;
@@ -3060,7 +3631,7 @@
                                 var compMrMit = mrMult(comp.mr || 10);
                                 var compDrFlat = Math.floor(comp.dr || 0);
                                 var cReduce = (comp.dmgReduceMult != null && comp.dmgReduceMult > 0) ? comp.dmgReduceMult : 1;
-                                var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * 0.55 * cReduce));
+                                var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * compCastMult * cReduce));
                                 totalVampDrain += compCastDmg;
                                 damageCompanion(comp, compCastDmg, m);
                                 castVictims += 1;
@@ -3098,6 +3669,7 @@
                             var healSelf = Math.max(20, Math.round(totalVampDrain * 0.45));
                             m.hp = Math.min(m.maxHp, m.hp + healSelf);
                         }
+                        if (playerZone) counterAttacker(m, 'cast');
                     }
                     continue;
                 }
@@ -3226,13 +3798,14 @@
                             tu: aEnt.u,
                             tv: aEnt.v,
                             hit: mh.hit,
-                            dmg: mh.dmg
+                            dmg: atkTgt.isCompanion ? mh.dmg : shieldedDmg(mh.dmg)
                         });
                         if (mh.hit) {
                             if (atkTgt.isCompanion) {
                                 damageCompanion(aEnt, mh.dmg, m);
                             } else {
                                 damagePlayer(mh.dmg, m);
+                                counterAttacker(m, 'attack');
                             }
                         }
                     }
@@ -3307,6 +3880,8 @@
 
             state.simTimeSec += dtSec;
             state.stepCount += 1;
+            if (state.tacticalShield && !getActiveShield()) endTacticalShield('expired');
+            if (state.squadScatter.until && !isScatterActive()) endSquadScatter('expired');
             if (state.repathCooldown > 0) state.repathCooldown = Math.max(0, state.repathCooldown - dtSec);
 
             // 冷卻遞減
@@ -3478,7 +4053,26 @@
             for (var gi = 0; gi < state.mobs.length; gi++) {
                 state.mobs[gi].staggerLeftSec = Math.max(0, (state.mobs[gi].staggerUntil || 0) - state.simTimeSec);
             }
+            var shieldDef = getActiveShield() || resolveTacticalShield();
             return {
+                squadScatter: {
+                    active: isScatterActive(),
+                    remainingSec: Math.max(0, state.squadScatter.until - state.simTimeSec),
+                    cdSec: Math.max(0, state.squadScatter.cdUntil - state.simTimeSec)
+                },
+                tacticalShield: {
+                    id: shieldDef ? shieldDef.id : null,
+                    name: shieldDef ? shieldDef.name : '',
+                    active: !!getActiveShield(),
+                    remainingSec: state.tacticalShield ? Math.max(0, state.tacticalShield.until - state.simTimeSec) : 0,
+                    cdSec: player.skillCds.tactical_shield || 0,
+                    mpCost: shieldDef ? shieldDef.mp : 0
+                },
+                teleportScroll: {
+                    count: player.teleportScrolls || 0,
+                    cdSec: player.skillCds.teleport_scroll || 0,
+                    unlimited: !liveSyncMode
+                },
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
                 player: Object.assign({}, player, {
@@ -3507,10 +4101,12 @@
                 if (bossHallOpts.bossId) hallConfig.bossId = bossHallOpts.bossId;
                 if (bossHallOpts.difficulty !== undefined) hallConfig.difficulty = bossHallOpts.difficulty;
                 if (bossHallOpts.formalMode !== undefined) hallConfig.formalMode = !!bossHallOpts.formalMode;
+                if (bossHallOpts.partyHpScale !== undefined) hallConfig.partyHpScale = bossHallOpts.partyHpScale !== false;
                 if (pickLootOpts(bossHallOpts) !== undefined) setBossLootOpts(pickLootOpts(bossHallOpts));
             } else if (!map.isBossHall) {
                 hallConfig.difficulty = null;
                 hallConfig.formalMode = false;
+                hallConfig.partyHpScale = true;
                 setBossLootOpts(null);
             }
             state.path = [];
@@ -3518,6 +4114,9 @@
             state.pendingSkillSlot = null;
             state.manualMoveVec = null;
             resumeEngage();
+            endTacticalShield('map');
+            endSquadScatter('map');
+            state.squadScatter.cdUntil = 0;
             player.potFrostUntil = 0;
             player.u = map.spawnPoint.u;
             player.v = map.spawnPoint.v;
@@ -3550,6 +4149,7 @@
             getPlayerBuffBonuses: function () { return getPlayerBuffBonuses(player); },
             getTeamAuraBonuses: getTeamAuraBonuses,
             setCompanions: setCompanions,
+            applyPlayerProfile: applyPlayerProfile,
             getCompanions: function () { return state.companions; },
             setTacticMode: setTacticMode,
             getTacticMode: function () { return state.tacticMode; },
@@ -3604,6 +4204,12 @@
         computePhysicalHit: computePhysicalHit,
         computeMobHit: computeMobHit,
         computeHeroicRareMult: computeHeroicRareMult,
+        computeHeroicPartyHpMult: computeHeroicPartyHpMult,
+        COMPANION_MAX: COMPANION_MAX,
+        TACTICAL_SHIELDS: TACTICAL_SHIELDS,
+        SQUAD_SCATTER: { durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC, castMargin: SCATTER_CAST_MARGIN, bossDist: SCATTER_BOSS_DIST, speedMult: SCATTER_SPEED_MULT },
+        TELEPORT_SCROLL: { cdSec: TELEPORT_CD_SEC, maxDist: TELEPORT_MAX_DIST },
+        MASS_CANCEL: { name: MASS_CANCEL_NAME, hpPct: MASS_CANCEL_HP_PCT, castSec: MASS_CANCEL_CAST_SEC, radius: MASS_CANCEL_RADIUS, cdMinSec: MASS_CANCEL_CD_MIN, cdMaxSec: MASS_CANCEL_CD_MAX },
         nextLevelExp: nextLevelExp,
         createCombatEngine: createCombatEngine
     };
