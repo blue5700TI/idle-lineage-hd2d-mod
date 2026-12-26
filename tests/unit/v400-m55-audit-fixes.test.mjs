@@ -190,6 +190,18 @@ test('M5.5-A 近戰常駐前線、自然步行節奏與前進邁步狀態', () =
   mLong.currentTime = mLong.contact.approach;
   assert.equal(stage.approaching(sprite), false);
 
+  // 景深跟著實際腳底位置走：出發＝站位層級、抵達＝接敵點層級、走回後復原
+  const layer = (b) => Math.max(1, Math.min(28, 25 - Math.floor(b / 9)));
+  const { approach, back, end, y } = mLong.contact;
+  assert.notEqual(layer(140 - y), layer(140), '此情境的接敵點應與站位不同層，才驗得到景深');
+  for (const [t, dy] of [[0, 0], [approach / 2, y / 2], [approach, y], [back - 1, y], [end, 0]]) {
+    mLong.currentTime = t;
+    assert.equal(stage.depth(sprite, 140), layer(140 - dy), `t=${t} 的景深`);
+  }
+  assert.equal(stage.depth({}, 77), 17, '沒有動作的角色維持站位層級');
+  assert.equal((read('js/09-vfx-render.js').match(/L1_FIELD_STAGE\.depth\(/g) || []).length, 2, '玩家與傭兵都須由 depth() 決定層級');
+  assert.ok(!read('ui/l1-field-stage.js').includes('style.zIndex'), '舞台不可自行寫 zIndex，會與 js/09 每輪更新互蓋');
+
   // 原地貼怪連砍（距離 <= 18px）：approach <= 30ms、lunge === 0 不前後抽搐、不觸發邁步
   curFrom = mLong.contact.x + 'px ' + mLong.contact.y + 'px';
   stage.attack(actor, sprite, 1, 0);

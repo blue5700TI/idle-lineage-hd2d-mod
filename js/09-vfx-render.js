@@ -2463,7 +2463,7 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
             _pmState.moving = false; _pmState.mx = null;   // mx 清空＝開關切回 true 時重新以固定站位起步
             _pmState.el.style.left = 'calc(' + _pp.x + ' - ' + Math.round(_pw / 2) + 'px)';
             _pmState.el.style.bottom = (_pp.b - _playerMorphYOffset(form)) + 'px';
-            _pmState.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? 25 - Math.floor(_pp.b / 9) : 30 - _pp.b);
+            _pmState.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? window.L1_FIELD_STAGE.depth(_pmState.el, _pp.b) : 30 - _pp.b);
         }
     }
     // 🧭 v3.7.65 朝向：移動中已由 _playerMoveStep 依移動向量寫入 player._faceD（走路面向前進方向）→ 只有停下時才轉向攻擊目標
@@ -2604,7 +2604,7 @@ function _allySpritesApply() {   // 8fps ticker 驅動
         const pos = positions[Math.min(i, positions.length - 1)];
         st.el.style.left = 'calc(' + pos.x + ' - ' + Math.round(w / 2) + 'px)';
         st.el.style.bottom = pos.b + 'px';
-        st.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? 25 - Math.floor(pos.b / 9) : 30 - pos.b);
+        st.el.style.zIndex = String(window.L1_FIELD_STAGE?.mode ? window.L1_FIELD_STAGE.depth(st.el, pos.b) : 30 - pos.b);
         if (CLASS_ANIM_8DIR.has(ally.avatar) || MORPH_ANIM_3DIR.has(_actorMorphName(ally) || '')) _classFacing8(ally, st.el);   // 🧭 職業／變身皆依攻擊目標更新朝向（傭兵固定站位不走位→恆為目標朝向）
         // 動作＋幀（同主玩家邏輯·wskill 武器專屬 skill 優先·咆哮通用）
         let act = null, f = 0, _useW = false;

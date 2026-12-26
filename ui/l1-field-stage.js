@@ -139,6 +139,19 @@
         const t = a.currentTime || 0;
         return t >= 0 && t < a.contact.approach - 35;
     }
+    // 前後遮擋層級：腳底越低越靠前。依動畫當下的縱向位移推算，js/09 每輪更新站位時取用（唯一寫入者）。
+    // 上限 28：寵物層固定在 29。
+    function depth(el, bottom) {
+        const a = motions.get(el);
+        let y = 0;
+        if (a && a.playState !== 'finished') {
+            const c = a.contact, t = a.currentTime || 0;
+            if (t < c.approach) y = c.y - c.dy * (1 - t / c.approach);
+            else if (t < c.back) y = c.y;
+            else y = c.y * Math.max(0, 1 - (t - c.back) / (c.end - c.back));
+        }
+        return Math.max(1, Math.min(28, 25 - Math.floor((bottom - y) / 9)));
+    }
     function contactDelay(uid) {
         if (quality !== 'classic_hd2d') return;
         for (const a of motions.values()) {
@@ -171,11 +184,6 @@
         const classic = mode === 'classic';
         const x = classic ? Math.max(0, Math.min(24, dx)) : Math.max(-115, dx);
         const y = classic ? 0 : Math.max(-165, Math.min(128, dy));
-        if (!classic && el.style) {
-            const baseB = parseFloat(el.style.bottom) || 77;
-            const effB = baseB - y;
-            el.style.zIndex = String(Math.max(8, Math.min(28, 25 - Math.floor(effB / 9))));
-        }
         const at = extra => (x + extra) + 'px ' + y + 'px';
         const [fx, fy] = from.split(' ').map(parseFloat);
         const distance = Math.hypot(x, y);
@@ -211,7 +219,7 @@
             { translate: at(0), offset: back / duration, easing: classic ? 'cubic-bezier(.32,.15,.68,.85)' : 'linear' },
             { translate: 'none', offset: 1 }
         ], { duration });
-        a.contact = { uid, approach, back, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk, long: distance > 165 };
+        a.contact = { uid, approach, back, end: duration, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk, long: distance > 165 };
         if (!classic) root.L1_FIELD_WALK?.move(el, a);
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };
@@ -258,6 +266,6 @@
             target.top + target.height * .76 - r.top - r.height * y / 100);
     }
 
-    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, engage, walking, approaching, contactDelay, pet, get mode() { return quality; } };
+    root.L1_FIELD_STAGE = { sync, clear, align, point, formation, ranged, attack, engage, depth, walking, approaching, contactDelay, pet, get mode() { return quality; } };
     root.document?.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 })(window);

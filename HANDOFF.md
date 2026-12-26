@@ -7,10 +7,14 @@
 ## 目前狀態（2026-12-26 · Claude Code）
 
 - 開發分支 **`v4-unified`**。遠端 `mod/v4-unified` 已在 `54aee7af9`（先前寫「未推送」有誤）；之後的 commit 都只在本機，沒有使用者明確同意不可 push。
-- 版本 **`1226-0249`**，`CODE_VERSION: code-8db653bc77bb`。`verify-all.mjs` 7/7（33 支、**222/222**）與 `smoke-hooks.mjs` 皆通過。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 版本 **`1226-1030`**，`CODE_VERSION: code-bdd055cb54b3`。`verify-all.mjs` 7/7（33 支、**222/222**）與 `smoke-hooks.mjs` 皆通過。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **戰鬥動態景深修復（1226-1030 · Claude Code，基準 f32a02728）**
+  - `attack()` 設的 `zIndex` 每 125ms 被 `js/09` 站位更新蓋回，層級來回閃跳。改由 `js/09` 單一寫入，數值向 `L1_FIELD_STAGE.depth(el, 站位高度)` 取（依動畫當下腳底位置推算）。**其他地方不要再寫角色的 `zIndex`**。純顯示層，未動數值與亂數。
+  - 真實存檔七人隊伍、說話之島港口 10 秒新舊對照：層級跳動 141 → 2 次，前後遮擋錯誤 84/2033 → 0/1973。
 
 - **橫幅讓位修復與冒煙測試復活（1226-0249 · Claude Code，基準 54aee7af9）**
   - 線上版（非官方網域）頂端會有「非官方轉載」橫幅，M3.2 移除 `afk-banner.js` 後沒有人再設 `--orig-bar-h`，畫面頂端被蓋住；`127.0.0.1` 沒有橫幅所以一直沒發現。量測改放 `afk-toggles.js` 檔尾（腳本數維持 75 支上限），規則在 `styles/banner-offset.css`，桌機殼的 fixed 元素在 `client-shell.css`／`windows.css` 原地讀變數。
@@ -97,7 +101,6 @@
 
 ## 下一步候選（v4.0 路線圖）
 
-- 戰鬥動態景深疑似沒生效：`ui/l1-field-stage.js` `attack()` 設的 `zIndex` 會被 `js/09-vfx-render.js` 每 125ms 的站位更新蓋回（讀碼推得，未實機確認）。
 - `docs/`、`/prepush` 仍引用大量已不存在的 `afk-*.js`；`.github/workflows/sync-upstream.yml` 仍呼叫已封存的腳本。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
