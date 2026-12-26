@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
@@ -183,7 +184,7 @@ test('v4.0 RPG Parity: 高練度 Lv.85 本尊＋協力隊伍純平 A 輕鬆斬�
 test('v4.0 Stage & Idle Dashboard: 全幅無黑邊延伸、村野常駐 Buff／隊伍 HUD、雙欄日誌與戰情儀表板', () => {
   const shellCss = readFileSync(join(ROOT, 'styles', 'client-shell.css'), 'utf8');
   const dockJs = readFileSync(join(ROOT, 'ui', 'l1-dock.js'), 'utf8');
-  const sceneJs = readFileSync(join(ROOT, 'rpg', 'rpg-scene.js'), 'utf8');
+  const sceneJs = readRpgSceneBundleSource();
 
   // 1. 全幅無黑邊舞台與村莊右側常駐狀態列
   assert.ok(shellCss.includes('#l1-stage-ambient') && shellCss.includes('.has-l1-ambient-field') && shellCss.includes('.has-l1-ambient-town'));

@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', '..');
@@ -173,14 +174,14 @@ test('v3.0-Audio-RPG: 2D Boss Hall BGM files exist, BOSS cues & classical battle
         assert.equal(existsSync(join(ROOT, 'assets/bgm', f)), true, `Missing authentic BGM file: assets/bgm/${f}`);
     }
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.equal(/\p{Extended_Pictographic}/u.test(sceneSrc), false, 'rpg-scene.js must remain strictly zero-emoji');
 
     for (const marker of [
         'id="rpg-btn-bgm"',
         'var BOSS_HALL_BGM_MAP',
         'var rpgBgm =',
-        'rpgBgm.playForMap(mapData)',
+        'rpgBgm.playForMap(ctx.mapData)',
         'rpgBgm.stop()',
         "rpgSfx.playCue('boss_warn')",
         "rpgSfx.playCue('boss_stance')",

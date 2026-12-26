@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const require = createRequire(import.meta.url);
 const MOD_SQUAD_CMD = require('../../mod/mod-squad-cmd.js');
@@ -658,7 +659,7 @@ test('M2.8-Audit5: 原始碼守門——無漏網 getTarget、無假技能鍵、
     const mapSrc = fs.readFileSync(path.join(rootDir, 'js', '11-world-map.js'), 'utf8');
     const saveSrc = fs.readFileSync(path.join(rootDir, 'js', '13-shop-save.js'), 'utf8');
     const idxHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
-    const sceneSrc = fs.readFileSync(path.join(rootDir, 'rpg', 'rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.ok(mapSrc.includes('clearIdleRuntimeState'), 'changeMap 須清除自動切換暫態');
     assert.ok(saveSrc.includes('clearPrefsCache') && saveSrc.includes('clearIdleRuntimeState'), 'loadGame 換角須清快取與暫態');
     assert.ok(idxHtml.includes('id="squad-tab-btn-tactic"') && idxHtml.includes('id="squad-tab-tactic"'), '手機／傳統版須具戰術頁籤');

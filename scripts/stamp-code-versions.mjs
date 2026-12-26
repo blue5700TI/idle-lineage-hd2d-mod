@@ -18,28 +18,56 @@ import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX = join(ROOT, 'index.html');
+const RPG_SCENE = join(ROOT, 'rpg', 'rpg-scene.js');
 const CHECK_ONLY = process.argv.includes('--check');
 
 // ⚠ 先把 CRLF 正規化成 LF 再雜湊:Windows autocrlf checkout 會把工作樹換行改成 CRLF,
 //   對「磁碟位元組」直接算 → 同一 commit 在 Windows / CI(LF) 算出不同 ?v=,永遠打架。
-const hashOf = (rel) => createHash('sha1').update(readFileSync(join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
+const hashText = (txt) => createHash('sha1').update(String(txt).replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
+const hashOf = (rel) => hashText(readFileSync(join(ROOT, rel), 'utf8'));
+
+const stale = [];
+
+// 1. 先對 rpg/rpg-scene.js 內動態載入之子模組（rpg/rpg-scene-*.js?v=...）對齊內容雜湊
+let rpgSceneSrc = readFileSync(RPG_SCENE, 'utf8');
+let rpgSceneChanged = false;
+const missingSubs = [];
+rpgSceneSrc = rpgSceneSrc.replace(/(rpg\/rpg-scene-[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, path, cur) => {
+  let want;
+  try { want = hashOf(path); } catch {
+    missingSubs.push(path);
+    return whole;
+  }
+  if (cur === want) return whole;
+  stale.push({ path: `${path} (in rpg/rpg-scene.js)`, cur, want });
+  rpgSceneChanged = true;
+  return `${path}?v=${want}`;
+});
+if (missingSubs.length) {
+  console.error(`[code-ver] 🚨 rpg/rpg-scene.js 引用的子模組檔案不存在：${missingSubs.join(', ')}`);
+  process.exit(1);
+}
+
+// 若 rpg/rpg-scene.js 有變更，index.html 對它的雜湊須以更新後的內容計算（單次 stamp 一步到位）
+const hashOfMaybePending = (rel) => (rel === 'rpg/rpg-scene.js' ? hashText(rpgSceneSrc) : hashOf(rel));
 
 let html = readFileSync(INDEX, 'utf8');
-const stale = [];
+let htmlChanged = false;
 
 // 前置:src/href 沒帶 ?v= 的先補 ?v=0(含 v4.0 原生 styles/data/core/ui/audio 與既有 mod/rpg/afk-*)。
 html = html.replace(/\b(src|href)="((?:js|css|styles|data|core|ui|audio|mod|rpg)\/[\w.-]+\.(?:js|css)|afk-[\w.-]+\.js)"/g, '$1="$2?v=0"');
 
 html = html.replace(/((?:js|css|styles|data|core|ui|audio|mod|rpg)\/[\w.-]+\.(?:js|css)|afk-[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, path, cur) => {
   let want;
-  try { want = hashOf(path); } catch { return whole; }   // 檔案不存在(外部路徑等)→ 原樣保留
+  try { want = hashOfMaybePending(path); } catch { return whole; }   // 檔案不存在(外部路徑等)→ 原樣保留
   if (cur === want) return whole;
   stale.push({ path, cur, want });
+  htmlChanged = true;
   return `${path}?v=${want}`;
 });
 
 if (!stale.length) {
-  console.log('[code-ver] 所有 js/css/afk-*.js 的 ?v= 都與內容一致。');
+  console.log('[code-ver] 所有 js/css/afk-*.js 與 RPG 子模組的 ?v= 都與內容一致。');
   process.exit(0);
 }
 
@@ -50,6 +78,7 @@ if (CHECK_ONLY) {
   process.exit(1);
 }
 
-writeFileSync(INDEX, html);
+if (rpgSceneChanged) writeFileSync(RPG_SCENE, rpgSceneSrc);
+if (htmlChanged) writeFileSync(INDEX, html);
 console.log(`[code-ver] 已更新 ${stale.length} 個 ?v=:`);
 stale.forEach(s => console.log(`  ${s.path}  ${s.cur} → ${s.want}`));

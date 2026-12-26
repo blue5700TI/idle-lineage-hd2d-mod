@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ISO = require('../../rpg/iso-math.js');
@@ -125,7 +126,7 @@ test('v4.1.1 P1-2 & P1-10: 重開引擎不重複 killEventId、getTacticalState 
 });
 
 test('v4.1.1 P0-5 & P1 原始碼守門：label 快取、spriteFx 清理、浮字上限、選王不回滿、戰術讀 formalEntry 與背景節流', () => {
-    const sceneSrc = readFileSync(new URL('../../rpg/rpg-scene.js', import.meta.url), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.match(sceneSrc, /cvis\._lastLabelColor !== nextLabelColor/, 'syncCompanionVisuals 須快取 label color 防每秒 720 次重繪');
     assert.match(sceneSrc, /vis\._lastLocked !== isLocked/, 'syncMobVisuals 須快取 isLocked 防每幀 setStrokeStyle');
     assert.match(sceneSrc, /MAX_FLOAT_TEXTS\s*=\s*28/, 'spawnFloatingText 須有同時上限防紋理風暴');

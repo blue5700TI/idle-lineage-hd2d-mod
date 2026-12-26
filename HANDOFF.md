@@ -6,11 +6,17 @@
 
 ## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
 
-- 開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.1.1 安全止血 × 效能精修**，尚未 push，待使用者明確同意）；遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.1`** 標籤目前在 `4ee8aea17`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1404`）。
-- 本地版本 **`1226-1553`**，`CODE_VERSION: code-18983419fb83`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（37 支單元測試 **288/288**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`** 目前領先遠端 2 筆本地 commit（**v4.1.1 安全止血 × 效能精修**＋**v4.1.2 `rpg/rpg-scene.js` 模組化拆解**，均尚未 push，待使用者明確同意）；遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.1`** 標籤目前在 `4ee8aea17`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1404`）。
+- 本地版本 **`1226-1654`**，`CODE_VERSION: code-804a0e9f21ae`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（38 支單元測試 **293/293**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.1.2 架構大瘦身：將 9,527 行 `rpg/rpg-scene.js` 零退化拆為 6 支模組 JS ＋ 1 支純 CSS（1226-1654 · Gemini × Claude Opus 5.6，基準 12dc5d627）**
+  - **零增加首頁 `<script>`（嚴格維持 75 支）**：抽出 `styles/rpg-scene.css`（330 行，由 `index.html` `<link>` 掛載，相對路徑改 `../rpg/ui/...`），並將 5 支子模組改為與 Phaser 同步之按需並聯載入器 `ensureRpgSubmodulesLoaded()`（登入首頁 0 請求、進遊戲後背景預熱）：`rpg/rpg-scene-data.js`（791 行）、`rpg/rpg-scene-hud.js`（2,987 行）、`rpg/rpg-scene-assets.js`（1,326 行）、`rpg/rpg-scene-renderer.js`（1,083 行）、`rpg/rpg-scene-entities.js`（2,193 行）；主協調器 `rpg/rpg-scene.js` 由 9,527 行瘦身至 **1,303 行**。
+  - **自動版本簽章與 SW 快取守門**：強化 `scripts/stamp-code-versions.mjs` 先替 `rpg/rpg-scene.js` 內的 5 支子模組壓上 10 碼 SHA-1（缺檔直接報錯失敗），再壓 `index.html` 一步收斂；`sw.js` `reconcileCode()` 增設 `hasRpgSubmodulesInKeep` 保護動態子模組且納入 `getKeepUrls()`。
+  - **Claude Opus 5.6 獨立審查與全修**：審查抓出並修復 1 項 P0（`rpg-scene-renderer.js` `bakeClassicGroundLayer` 區域 `var ctx` 遮蔽共享 `ctx` → 改名 `gctx`）、1 項 P1（`openRpgScene` 模式切換後初始化全包 `try/catch` 統一 `rollbackOpen()` 防卡死於 RPG 模式）與 3 項 P2（`hasLiveRole` 維持函式區域變數防狀態外溢、`openingPromise` 防連按雙開重入、壓章缺檔報錯）。
+  - **驗證**：新增 `tests/unit/_rpg-scene-source.mjs` 與 `tests/unit/v412-rpg-scene-modular.test.mjs`（5 項，含反 `ctx` 遮蔽掃描與 `bakeClassicGroundLayer` 實執行）；雙簽章（`1226-1654` / `code-804a0e9f21ae`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（65 支語法、38 支、293/293、`FORBIDDEN_HITS=0`）**；真 Chrome 實機回歸 `.scratch/v412-verify/run-v412-live.mjs` 4/4 全過（登入頁 `0` Phaser／`0` 子模組、雙開防重入 1 層 1 canvas、三段畫質熱切 `hd2d→classic→powersave→hd2d`＋變身＋關再開、模擬底圖 404 安全退回經典地表不卡 99%、手機 390×844 選王 `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機、滿編 7 傭實戰重拍（本次未改戰鬥／掉寶邏輯）。
 
 - **v4.1.1 安全止血 × 效能精修：清光三視角總健檢 5 項 P0 ＋ 14 項 P1（1226-1553 · Gemini × Claude Opus 5.6，基準 4ee8aea17）**
   - **雙分頁寫入鎖統一收口與陳舊防護（`mod/mod-writer-lock.js`、`mod/mod-bootstrap.js`、`core/mode-controller.js`、`core/offline-engine.js`、`js/12-npc-quests.js`、`js/13-shop-save.js`、`core/save-engine.js`）**：`MOD_WRITER_LOCK`/`MOD_RUNTIME` 新增統一閘門 `canWriteNow()`（含 `stale_tab_reload` 陳舊唯讀保護：曾失鎖之舊分頁即便主分頁關閉後重新搶到鎖也拒寫並主動放鎖防覆寫新存檔）、常駐頂部唯讀條 `#mod-readonly-banner`、放鎖改 `pagehide`＋Web Locks 不可用備援；雙分頁鎖移至「私人工具列」開關前不可被誤關；唯讀分頁絕不跑離線結算與推進錨點，檢查點強制真實落盤；`runItemTransaction`、`_commitItemTransaction`、`saveWarehouse`、`importSave` 與完整還原全面接入 `saveWriteGate()`/`canWriteNow()`。
@@ -58,15 +64,6 @@
   - **錄影診斷（`.scratch/m55-verify/talking-port-real.webm`）**：抓出打 `boss-zoom` 頭目（克特）時 `radius` 上限 22px 疊加 `arc[0][0]=58` 讓主角往左倒退 `-37px`（距克特 `89px` 隔空揮刀），且主角與騎士幾乎重疊在 `35%` 豎線上。
   - **修復（`ui/l1-field-stage.js`，純顯示層零改動數值／亂數）**：將 `radius` 收斂為 `Math.min(8, Math.max(0, Math.round((p.size - 36) * 0.25)))`；重調 2:1 貼身包圍圈 `arc = [[36, 4], [18, -22], [14, 24], [-28, -20], [-26, 22], [-4, -30], [-4, 32], [-38, 2]]`（`lane 0–2` 全在左側確保 3 向變身正向揮刀）；於 `attack()` 補上動態景深 `zIndex`（安全範圍 `8..28`，附 `el.style` 守衛）。
   - **驗證**：`tests/unit/v400-m55-audit-fixes.test.mjs` 新增 `boss-zoom` 刀距與 `lane 0..2` 分離間距斷言，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-c47f16c15c08`）；重錄 `.scratch/m55-verify/talking-port-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`）：主角對克特距離由 `89px`（倒退 `-37px`）精修至 `medianDx=43px`（範圍 `[43, 59]`），主角與騎士間距 `medianPToKnight=36px`（範圍 `[35, 77]`），`pZ=15–17 > kZ=11–13`，4 FPS 高解析逐幀親眼確認三人呈立體三角貼身圍毆、清晰分離零重疊。
-
-- **v4.0 M5.5-B 野外戰鬥手感深度修復：微補跑不清場瞬移＋高攻速續接不降速＋2:1 貼身包圍＋主動接敵＋移除 `M54-HANDOFF.md`（1225-1833 · Antigravity，基準 1188812dd）**
-  - **5 大實機錄影診斷根因與修復（純顯示層，零改動數值／攻速／掉落／亂數／SIG1）**：
-    1. `js/03-combat-core.js`：`_vfxClearAll()` 改為僅於背景或長補跑（`_hidden || owed >= 10`，`>=1s`）清場，根治前景微掉幀每 ~1s 把近戰全體瞬移回左側起點與蒸發傷害數字。
-    2. `ui/l1-field-stage.js`：重寫高攻速同目標續接（嚴格沿用剩餘抵達時間 `last.contact.approach - lastT`、消除阿基里斯效應）；長距跑速調俐落（`150–280ms`）；重調 2:1 斜角貼身包圍橢圓 `arc`（主角拉開至 `58, 4` 不疊羅漢，隊友上下／側翼貼身包夾不揮空氣）；原地連砍 `lunge = 0` 去抽搐；`approaching()` 提前 `35ms` 交棒揮刀幀；新增純視覺 `engage(entries)`。
-    3. `ui/l1-field-walk.js`：同步調整 8 向死騎步頻為前進 `64ms`／回程 `82ms`、提前 `35ms` 交棒攻擊精靈。
-    4. `js/09-vfx-render.js`：8fps ticker 新增 `_fieldStageEngage()` 主動補接敵（不重置已在追蹤同目標之動畫）。
-    5. 依使用者指示移除根目錄未追蹤之歷史交接檔 `M54-HANDOFF.md`。
-  - **驗證**：新增 `M5.5-B` 單元測試，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-e1146617baae`）；重錄滿編 7 人實戰影片 `.scratch/m55-verify/v4-real-combat-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`、戰鬥期間 `inCombatClears=[]` **0 次誤清場**、古魯丁地監 5F 打死亡騎士 `medianDist=71px`、`p90Dist=72px`、`farOver220Count=0`），以 `4 FPS` 高解析逐幀親眼驗收象牙塔 6F、古魯丁地監 5F 與奇岩安全區均流暢自然、零瞬移零殘留。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

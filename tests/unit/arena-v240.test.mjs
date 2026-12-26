@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ISO = require('../../rpg/iso-math.js');
@@ -95,7 +96,7 @@ test('v2.4.1 bundle manifest, rpg-scene.js, and sw.js register arenaBackdrops fo
     assert.match(manifestSrc, /arena_kurt\.jpg\?v=[0-9a-f]{10}/);
     assert.doesNotMatch(manifestSrc, /zoneArenaHdPng/);
 
-    const sceneSrc = readFileSync('rpg/rpg-scene.js', 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.match(sceneSrc, /BUNDLES\.arenaBackdrops/);
     assert.match(sceneSrc, /queueBossHallBackdrop/);
     assert.match(sceneSrc, /RPG v2\.4\.1 HD-2D/);

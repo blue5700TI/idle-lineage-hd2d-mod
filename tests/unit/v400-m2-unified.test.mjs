@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
@@ -207,7 +208,7 @@ test('v4.0 M2: 領域視窗系統化重組、向後相容別名路由與 0 死�
   }
 
   // 5. 嵌入式 2D 模式無重複底座與鏡頭補償檢查
-  const sceneSrc = readFileSync(join(ROOT, 'rpg', 'rpg-scene.js'), 'utf8');
+  const sceneSrc = readRpgSceneBundleSource();
   assert.ok(sceneSrc.includes('is-embedded'));
   assert.ok(sceneSrc.includes('rpg-embedded-topbar'));
   assert.ok(sceneSrc.includes('l1-shared-buff-dock'));

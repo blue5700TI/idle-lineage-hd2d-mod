@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import { RPG_SCENE_JS_FILES, readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
@@ -51,7 +52,7 @@ test('v3.0-Phase3: Phase 3 RPG rules in native classic-theme.css have zero depen
 });
 
 test('v3.0-Phase3: rpg-scene.js responsive rules and v2.4.1 badge compatibility remain intact', () => {
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.ok(sceneSrc.includes('@media (min-width:1320px)'));
     assert.ok(sceneSrc.includes('@media (max-width:1199px)'));
     assert.ok(sceneSrc.includes('@media (max-width:768px)'));
@@ -86,7 +87,7 @@ test('v3.0: boss halls align spawn/boss coordinates to arena altars with 1.25x c
     assert.ok(css.includes('backdrop-filter: none !important'));
     assert.equal(/display\s*:\s*[^;]*!important/i.test(css), false);
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.ok(sceneSrc.includes('computeOpeningCamFocus'));
     assert.ok(sceneSrc.includes('1.25 : 1.0'));
     assert.ok(sceneSrc.includes('id="rpg-classic-dock"'));
@@ -159,7 +160,7 @@ test('v3.0-PhaseA~D: authentic Sprite.pak 1998 UI assets, 9-slice frame, spear s
     const woffBuf = readFileSync(join(ROOT, 'rpg/ui/fonts/Cubic_11.woff2'));
     assert.equal(woffBuf.subarray(0, 4).toString('ascii'), 'wOF2', 'Cubic_11.woff2 must have valid wOF2 magic bytes');
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     // 原廠 Sprite.pak 真品資產掛載檢查（雙龍角血魔管、古銅編織 2x4 盤、斑駁石板、羊皮捲軸、星空條、Close 耳翼、石雕結束鈕與點陣字型）
     for (const ref of [
         'rpg/ui/l1_window_frame_9slice.png',
@@ -194,7 +195,7 @@ test('v3.0-PhaseA~D: authentic Sprite.pak 1998 UI assets, 9-slice frame, spear s
     assert.equal(sceneSrc.includes('rpg/hd/icons/'), false, 'Must not reference AI HD hotbar icons');
     assert.equal(sceneSrc.includes('AUTO_COMBAT_ICON_SVG'), false, 'Must not reference custom SVG auto-combat icon');
     // 2D 討伐殿堂核心三檔零 Emoji
-    for (const rel of ['rpg/rpg-scene.js', 'rpg/rpg-combat.js', 'rpg/rpg-boss-hall.js']) {
+    for (const rel of [...RPG_SCENE_JS_FILES, 'rpg/rpg-combat.js', 'rpg/rpg-boss-hall.js']) {
         const s = readFileSync(join(ROOT, rel), 'utf8');
         assert.equal(/\p{Extended_Pictographic}/u.test(s), false, `${rel} must contain zero emoji`);
     }
@@ -261,7 +262,7 @@ test('v3.0-Phase1-fix: 2x lossless dragon bar 768x88, pixelated order without dr
     assert.equal(dragonHdPng.readUInt32BE(16), 1536, 'l1_dragon_bar_hd.png width must be 1536 (2x Retina)');
     assert.equal(dragonHdPng.readUInt32BE(20), 176, 'l1_dragon_bar_hd.png height must be 176 (2x Retina)');
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.ok(sceneSrc.includes('rpg/ui/l1_dragon_bar_hd.png'), 'rpg-scene.js must reference l1_dragon_bar_hd.png');
     assert.ok(
         sceneSrc.includes('image-rendering:crisp-edges;image-rendering:pixelated;'),
@@ -320,7 +321,7 @@ test('v3.0-Tier1-HD: all 14 HD UI PNGs match exact dimensions, 9-slice 64/20 cut
         assert.equal(buf.readUInt32BE(20), eh, `${rel} expected height ${eh}`);
     }
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     for (const ref of [
         'rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2',
         'rpg/ui/l1_stat_medallions_hd.png?v=l1hd2',
@@ -353,13 +354,13 @@ test('v3.0-Tier1-HD: all 14 HD UI PNGs match exact dimensions, 9-slice 64/20 cut
 });
 
 test('v3.0-classic-hud: boss-hall death skips #rpg-death-banner, defeat report owns revive and cannot be dismissed while dead', () => {
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
-    assert.ok(sceneSrc.includes("deathBannerEl.style.display = (p.dead && !(mapData && mapData.isBossHall)) ? 'block' : 'none';"));
+    const sceneSrc = readRpgSceneBundleSource();
+    assert.ok(sceneSrc.includes("deathBannerEl.style.display = (p.dead && !(ctx.mapData && ctx.mapData.isBossHall)) ? 'block' : 'none';"));
     assert.ok(sceneSrc.includes("(isWin ? '通關耗時' : '戰鬥耗時')"));
     assert.ok(!sceneSrc.includes('">通關耗時 <strong'));
     assert.ok(sceneSrc.includes('function isDeadInBossHall()'));
     assert.ok(sceneSrc.includes("if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none';"));
-    assert.ok(sceneSrc.includes("if (!isDeadInBossHall()) battleReportModalEl.style.display = 'none';"));
+    assert.ok(sceneSrc.includes("if (!ctx.hud.isDeadInBossHall()) ctx.hud.battleReportModalEl.style.display = 'none';"));
     assert.ok(sceneSrc.includes("bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead();"));
     assert.ok(sceneSrc.includes("if (engine.player.dead) engine.dispatchCommand({ type: 'revive' });"));
 });
@@ -401,7 +402,7 @@ test('v3.0-Tier2-Login-HD: all 16 Tier-2 HD UI PNGs match dimensions, login plaq
     assert.ok(css.includes('#afk-plugin-panel .m-dex-entry-row button'));
     assert.ok(css.includes('#main-menu > p'));
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     for (const ref of [
         'rpg/ui/l1_zone_safety_hd.png?v=l1hd3',
         'rpg/ui/l1_zone_combat_hd.png?v=l1hd3',
@@ -626,7 +627,7 @@ test('v3.0-BossHall-Redesign: 5 HD 640x360 boss portraits, dual-column hall stag
         assert.equal(sz.height, 360, `${rel} expected height 360`);
     }
 
-    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     for (const marker of [
         '.rpg-hall-stage',
         '.rpg-hall-roster',

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import { readRpgSceneBundleSource } from './_rpg-scene-source.mjs';
 
 const require = createRequire(import.meta.url);
 const COMBAT = require('../../rpg/rpg-combat.js');
@@ -154,7 +155,7 @@ test('v2.4.1 P2: deferred RPG warmup, bag debounce partial update, hover cache &
     assert.ok(bootSrc.includes('requestIdleCallback'));
     assert.equal(bootSrc.includes('}, 180);'), false);
 
-    const sceneSrc = readFileSync('rpg/rpg-scene.js', 'utf8');
+    const sceneSrc = readRpgSceneBundleSource();
     assert.ok(sceneSrc.includes('getWalkSeqOriginFast'));
     assert.ok(sceneSrc.includes('mask-image:linear-gradient(90deg,#000 0%,#000 calc(100% - 22px),transparent 100%)'));
 
