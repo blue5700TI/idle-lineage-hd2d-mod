@@ -6,12 +6,17 @@
 
 ## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
 
-- 開發分支 **`v4-unified`** 與線上 GitHub Pages 分支 **`private-mod`** 均已於本次發版同步推送至遠端 `mod` 並打上 **`v4.1`** 標籤（之後的新改動一樣須經使用者明確同意才可 push）。
-- 線上遊玩網址：`https://blue5700ti.github.io/idle-lineage-hd2d-mod/`（由 `private-mod` 分支發布，版本 **`1226-1404`** / `code-905ff44a8841`）。
-- 版本 **`1226-1404`**，`CODE_VERSION: code-905ff44a8841`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（35 支單元測試 **258/258**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.1.1 安全止血 × 效能精修**，尚未 push，待使用者明確同意）；遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.1`** 標籤目前在 `4ee8aea17`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1404`）。
+- 本地版本 **`1226-1553`**，`CODE_VERSION: code-18983419fb83`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（37 支單元測試 **288/288**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.1.1 安全止血 × 效能精修：清光三視角總健檢 5 項 P0 ＋ 14 項 P1（1226-1553 · Gemini × Claude Opus 5.6，基準 4ee8aea17）**
+  - **雙分頁寫入鎖統一收口與陳舊防護（`mod/mod-writer-lock.js`、`mod/mod-bootstrap.js`、`core/mode-controller.js`、`core/offline-engine.js`、`js/12-npc-quests.js`、`js/13-shop-save.js`、`core/save-engine.js`）**：`MOD_WRITER_LOCK`/`MOD_RUNTIME` 新增統一閘門 `canWriteNow()`（含 `stale_tab_reload` 陳舊唯讀保護：曾失鎖之舊分頁即便主分頁關閉後重新搶到鎖也拒寫並主動放鎖防覆寫新存檔）、常駐頂部唯讀條 `#mod-readonly-banner`、放鎖改 `pagehide`＋Web Locks 不可用備援；雙分頁鎖移至「私人工具列」開關前不可被誤關；唯讀分頁絕不跑離線結算與推進錨點，檢查點強制真實落盤；`runItemTransaction`、`_commitItemTransaction`、`saveWarehouse`、`importSave` 與完整還原全面接入 `saveWriteGate()`/`canWriteNow()`。
+  - **沙盒徹底隔離與快照安全（`mod/mod-sandbox-rules.js`、`mod/mod-snapshots.js`、`mod/mod-shell-integrate.js`、`rpg/rpg-save-bridge.js`、`js/13-shop-save.js`）**：沙盒硬擋 2D 正式互通（`sandbox_active`）與單角 `exportSave`，將 `mod_boss_hall_ledger_*` 與 `afk_{ts,map,pride,obl,hist}_*` 納入沙盒鍵重導向，`isActive()` 只看實際狀態防關開關分裂；IndexedDB 交易補 `onabort`＋逾時＋`db.close()`，還原前查寫入權且中途失敗自動回滾原資料，安全備份失敗不再放行正式互通。
+  - **2D 殿堂防作弊、分角帳本與效能大止血（`rpg/rpg-scene.js`、`rpg/rpg-combat.js`、`rpg/rpg-boss-hall.js`、`ui/l1-stage-idle.js`、`ui/l1-dock.js`、`ui/l1-window-manager.js`、`mod/mod-audio-fx.js`）**：`syncCompanionVisuals()` 快取名牌字串／顏色消除 12 同行 720 次/秒 GPU 重繪、`renderBossHallModal()` 改只讀快照杜絕開面板免費回滿血魔復活、`createBossHallLedger` 改依角色／槽位分帳（平滑遷移舊帳本一次＋防系統時鐘回調）、`createCombatEngine`/`setMap` 遞增 `sessionTag` 杜絕重開殿堂 `killEventId` 撞號、`syncBossHallTactics()` 修正讀 `formalEntry`、預設改真隨機種子、清理 `spriteFxList`/`activeFloatingTexts` 並設浮字上限 28、`syncHud()` 採輕量 `getTacticalState()`＋隊伍列 diff guard、統一中文錯誤對照 `translateSyncError`；登入頁延後預熱 Phaser 不再搶首屏 11.14 MB 頻寬；`clampTownLabels()` 改兩階段批次讀寫；3 處 `setInterval` 補 `document.hidden` 背景節流。
+  - **驗證**：新增 `tests/unit/v411-safety-audit-fixes.test.mjs`（26 項）與 `tests/unit/v411-perf-and-rpg-fixes.test.mjs`（4 項），同步更新 `tests/unit/sandbox-v220.test.mjs`；雙簽章（`1226-1553` / `code-18983419fb83`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（37 支、288/288、`FORBIDDEN_HITS=0`）**；真 Chrome 實機複測 `.scratch/v41-verify/run-v411-safety-live.mjs` 4/4 全過（`phaserRequestsOnLogin=0`、雙分頁唯讀條與 `stale_tab_reload` 保護新增金幣重整完好、沙盒擋正式討伐白話中文提示、殿堂扣血開選王面板 `1749→1749` 不回滿，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機、跨夜掛機。
 
 - **v4.1 發版前工具收官：修復 4 支過時維護腳本、強化 push 守門與對齊 README／update-wiki（1226-1404 · Gemini，基準 46c235fe3）**
   - `scripts/audit-exchange-coverage.mjs` 改讀 `core/wiki-codex.js`＋`core/codex-service.js`（實跑 5/5 兌換結構全數命中）；`scripts/profile-offline.mjs` 補 `.scratch/classic-hud-verify` Playwright 與系統 Chrome 自動回退（實跑驗證通過）；`scripts/build-load-bar.mjs` 寫回目標改指 `core/codex-service.js`；`.claude/hooks/prepush-guard.mjs` 強化偵測完整路徑 `git.exe push` 與 `git -C ... push`（5/5 攔截放行實測通過）。
@@ -62,23 +67,6 @@
     4. `js/09-vfx-render.js`：8fps ticker 新增 `_fieldStageEngage()` 主動補接敵（不重置已在追蹤同目標之動畫）。
     5. 依使用者指示移除根目錄未追蹤之歷史交接檔 `M54-HANDOFF.md`。
   - **驗證**：新增 `M5.5-B` 單元測試，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-e1146617baae`）；重錄滿編 7 人實戰影片 `.scratch/m55-verify/v4-real-combat-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`、戰鬥期間 `inCombatClears=[]` **0 次誤清場**、古魯丁地監 5F 打死亡騎士 `medianDist=71px`、`p90Dist=72px`、`farOver220Count=0`），以 `4 FPS` 高解析逐幀親眼驗收象牙塔 6F、古魯丁地監 5F 與奇岩安全區均流暢自然、零瞬移零殘留。
-
-- **補寫 `PROJECT_STATUS.md` 準備 v4.0 發版（1225 · Antigravity，基準 1a6774d8b）**
-  - 補齊 `v3.0-classic-hud`、`SPR-02`（長老／克特）、`v3.0-ui`（`v3.0-stable`）與 `v4.0 M0`～`M5.5 + 方案 A` 完整里程碑、原生分層架構／資源盤點（`core/` 8、`ui/` 7、`data/` 2、`styles/` 7、`audio/` 1、`rpg/arenas/` 43 張、5 組圖集）、發版前檢查清單與未實機覆蓋項，並將底部啟動步驟更新為 `v4-unified` 現行 `127.0.0.1:8766` 說明。未修改任何程式碼與簽章檔，亦未動根目錄未追蹤檔 `M54-HANDOFF.md`。
-
-- **v4.0 M5.5-A 野外近戰常駐前線＋自然步行換怪＋全職業前進邁步（1225-1732 · Antigravity，基準 c28fcb5f5）**
-  - 純顯示層調校（零改動戰鬥公式、攻速、掉落、亂數與存檔）：`ui/l1-field-stage.js` 將前排近戰初始站位微前移、前進／回程改 `linear` 均速步行（長距 `120–460ms`、原地貼怪續砍 `18ms`、揮刀前傾減半）、打完常駐前線 **2.4 秒**消除溜溜球往返，並新增 `approaching(el)`；`ui/l1-field-walk.js` 將 8 向死騎步頻調沉穩至 `88ms`／`96ms` 並加位移門檻；`js/09-vfx-render.js` 讓玩家與全職業隊員前進換怪亦播放 `walk` 幀。
-  - 驗證：新增 `M5.5-A` 單元測試，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**220/220**、`FORBIDDEN_HITS=0`、`code-cfa236aa17d7`）；重錄滿編 7 人實戰影片 `.scratch/m55-verify/v4-real-combat.webm`（`11.25 MB`、`27.7s`、`pageErrors=0`、`consoleErrors=0`、`httpFails=0`），以 `4 FPS` 高解析逐幀確認古魯丁地監 5F 與象牙塔 6F 均穩守前線圍毆、羽箭／掉寶清晰、回城瞬間清場零殘留。
-
-- **v4.0 M5.5 發版前健檢收官修復（7 項 P0 + 核心 P1）（1225-1609 · Antigravity，基準 7cbe646bc）**
-  - **存檔安全與沙盒隔離**：`js/13-shop-save.js` `_flushSaveNow()` 新增 `window.__l1SuppressCloseFlush` 抑制還原後重整蓋回舊角；`mod/mod-sandbox-rules.js` 補攔截 `Storage.prototype.clear`（僅清 `mod_sandbox_v1__*`）；`core/save-engine.js`（`afk-fullsave` 排除沙盒鍵與硬擋、`afk-reissueid` 沙盒硬擋＋警告精簡、`afk-storage` 匯出 `AFK_STORAGE.openModal`＋白話化文案）與 `mod/mod-snapshots.js`（寫入失敗回傳 `write_failed`、沙盒封鎖刪除與解鎖）；`mod/mod-bootstrap.js`／`mod/mod-shell-integrate.js` 同步停用沙盒刪除鈕；`core/offline-engine.js` 改包 `_lsGet`/`_lsSet` 不再二次覆寫 `Storage.prototype`；`scripts/afk-plugin-block.html` 補掛 3 支 `ui/l1-field-*.js`。
-  - **SW 底圖保命與效能節流**：`rpg/rpg-scene.js` `getKeepUrls()` 納入全 23 張城鎮＋全 16 張野外大底圖（共 129 URL 去重）；`sw.js` `reconcileCode()` 補齊 `rpg/ui/` 與字型版本淘汰；統一 `styles/tokens.css`（`cubic11v1500`）與 `styles/windows.css`（`l1hd3`）；`ui/l1-dock.js` 止血城鎮 260ms 重複重排（`document.hidden` 守衛、進/換城才重算、狀態實變才排 `scheduleTownCoverLayout`、CSS 變數快取、`ambientObserver.disconnect()`、resize rAF 節流、戰情儀表板按分頁計算與 `data-open-sub="analytics"`）；`ui/l1-field-stage.js` 省電略過與 UID/寬度未變略過 `getBoundingClientRect()` 並取消 `pendingAlign`；`index.html` 登入頁 rAF 休眠與省電停預載；`js/11-world-map.js` 城鎮 NPC 8fps 守 `document.hidden`／RPG／省電。
-  - **手機讓位、浮窗層級與 UX**：`ui/mobile-compact.js` 內建完整 `MODAL_HOSTS`/`MODAL_BOXES`（移除失效 `AFK_BANNER` 假選擇器）並讓手機 `#map-lock-hint` 壓回兩排；`ui/l1-window-manager.js` 將 `#town-interaction-container` 統一掛 `document.body`（`z-index: 40`）＋統一由上而下 `Escape` 關閉鏈＋切離桌機清孤兒 `suspendedBy`＋正規化無效 `subTab`；`js/25-clan-system.js` 固定宣戰面板層級並新增 `clanSuspendJournalForNpc()`（非王族開 `Alt+J` 點血盟 NPC 同步暫收）；`js/11-world-map.js` `startSiege()` 開戰前先 `clanSiegeEndSession(false)`、`returnToCharacterSelect()` 補關宣戰／NPC／倉庫／未開放清單；`styles/client-shell.css` 手機 `#map-lock-pop` 升至 `z-index: 9650` 且扣 `--orig-bar-h`/`--m-nav-h` 並接 `AFK_UI.openLayer`；`styles/classic-theme.css` 平板 `#map-lock-hint` 併排；`styles/login-shrine.css` `#main-menu:not(.hidden)`；`core/game-settings.js` 第 7 項修正為 `modalguard`/`sellconfirm`、第 14 項接線 `AFK_STORAGE.openModal`、白話文案與中文化提示。
-  - **驗證**：新增 `tests/unit/v400-m55-audit-fixes.test.mjs`，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、219/219、`FORBIDDEN_HITS=0`、`code-cd55f65bdd91`）。實機 Playwright（`2200×1940`、`390×844`、`820×1180`）：`pageErrors=[]`、`httpFails=[]`、`keepUrls`（23 城鎮＋16 野外＋4 殿堂＋1 字型）、`townIdle2s.styleMutations=0`、`npcTopAndEsc`（`BODY`、`zIndex=40`、`topMostHit=true`）、`warehouseEsc`、`settingsAndDash`、`returnToCharSelect` 全關、`sandboxClear`、`mobile390`（`btnWidth=113`、`alignedWithSelect=true`、`popZ=9650`、`popBottom=594 < navTop=802`、`hasRealModalHosts=true`）、`tablet820`（`alignedWithSelect=true`、`mutualExclusive=true`）。**未覆蓋**：實體手機、整夜掛機。
-
-- **工具與規範維護：`load-testsave` 原生 `LZ1:` 壓縮＋雙軌 E2E 手冊與規則（1225 · Antigravity）**
-  - `scripts/load-testsave.mjs` 的 `slotSaveToKeys`／`injectKeys` 原生採用遊戲 `LZ1:`（`LZString.compressToUTF16`）壓縮，新增 `strict` 失敗拋錯與預設警告（不再靜默吞掉 `QuotaExceededError`）；實機 Playwright 7 槽真實存檔（`fable5_save_1..7`）全數寫入成功且 `localStorage` 總量僅 **547,061 字元**（原未壓縮會爆 5 MB 掉第 7 槽黑妖），`_lzGet`／`_saveUnwrap` 7/7 零錯誤。
-  - `.agents/skills/mod-real-e2e-verify/` 更新為雙軌 E2E（純 UI 子代理 × 本機 Playwright `references/playwright-real-save.md`）；`GEMINI.md` 增補 1 條 `L1_STAGE_IDLE` 輪詢 Diff 守衛與跨場景置頂視窗掛載護欄。`node scripts/verify-all.mjs` 7/7（215/215、`FORBIDDEN_HITS=0`）通過。
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

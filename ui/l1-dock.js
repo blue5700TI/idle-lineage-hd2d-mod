@@ -2495,15 +2495,19 @@
     setTextIfChanged('l1-txt-mp', 'MP: ' + mp + ' / ' + mmp);
     setTextIfChanged('l1-rpg-target-hint', rs.targetText || '目標：無（左鍵移動／Tab 切怪／Space 攻擊／1-0 技能／H 回安全區）');
 
-    var barHp = document.getElementById('l1-bar-hp');
-    if (barHp) barHp.style.width = hpPct.toFixed(1) + '%';
-    var barMp = document.getElementById('l1-bar-mp');
-    if (barMp) barMp.style.width = mpPct.toFixed(1) + '%';
-    var barExp = document.getElementById('l1-bar-exp');
-    if (barExp) barExp.style.width = expPct.toFixed(2) + '%';
+    var setWidthIfChanged = function (id, w) {
+      var el = document.getElementById(id);
+      if (el && el.style.width !== w) el.style.width = w;
+    };
+    var setAttrIfChanged = function (el, attr, val) {
+      if (el && el.getAttribute(attr) !== val) el.setAttribute(attr, val);
+    };
+    setWidthIfChanged('l1-bar-hp', hpPct.toFixed(1) + '%');
+    setWidthIfChanged('l1-bar-mp', mpPct.toFixed(1) + '%');
+    setWidthIfChanged('l1-bar-exp', expPct.toFixed(2) + '%');
 
     var zf = document.getElementById('l1-zone-flag');
-    if (zf) zf.setAttribute('data-zone', rs.zone === 'safe' ? 'safe' : 'combat');
+    setAttrIfChanged(zf, 'data-zone', rs.zone === 'safe' ? 'safe' : 'combat');
     var vb = document.getElementById('l1-vitals-bar');
     if (vb) vb.classList.toggle('is-combat', !!rs.autoCombat);
 
@@ -2601,15 +2605,18 @@
     setTextIfChanged('l1-txt-hp', snap.hpText);
     setTextIfChanged('l1-txt-mp', snap.mpText);
 
+    var hpW = snap.hpPct.toFixed(1) + '%';
+    var mpW = snap.mpPct.toFixed(1) + '%';
+    var expW = snap.expPct.toFixed(2) + '%';
     var barHp = document.getElementById('l1-bar-hp');
-    if (barHp) barHp.style.width = snap.hpPct.toFixed(1) + '%';
+    if (barHp && barHp.style.width !== hpW) barHp.style.width = hpW;
     var barMp = document.getElementById('l1-bar-mp');
-    if (barMp) barMp.style.width = snap.mpPct.toFixed(1) + '%';
+    if (barMp && barMp.style.width !== mpW) barMp.style.width = mpW;
     var barExp = document.getElementById('l1-bar-exp');
-    if (barExp) barExp.style.width = snap.expPct.toFixed(2) + '%';
+    if (barExp && barExp.style.width !== expW) barExp.style.width = expW;
 
     var zf = document.getElementById('l1-zone-flag');
-    if (zf) zf.setAttribute('data-zone', snap.zone);
+    if (zf && zf.getAttribute('data-zone') !== snap.zone) zf.setAttribute('data-zone', snap.zone);
     var vb = document.getElementById('l1-vitals-bar');
     if (vb) vb.classList.toggle('is-combat', snap.zone === 'combat');
 

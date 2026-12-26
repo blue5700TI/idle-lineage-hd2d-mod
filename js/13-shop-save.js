@@ -608,10 +608,16 @@ function _restoreImportSnapshots(before) {
     return failed.map(restore).every(Boolean);
 }
 async function exportSave(slot){
+    if (typeof window !== 'undefined' && window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive()) {
+        alert('請先退出魔改沙盒再匯出存檔。');
+        return;
+    }
     let slotNo = Math.max(1, Math.floor(Number(slot || currentSlot) || 1));
     if (slotNo === currentSlot && player && player.cls) {
         let saved = false;
         try { saved = saveGame() === true; } catch(e){}
+        let gate = saveWriteGate();
+        if(!saved && !gate.ok){ alert('匯出已取消：' + gate.message + '。'); return; }
         if(!saved){ alert('匯出已取消：目前角色或寵物資料未能成功儲存，請先排除儲存空間問題。'); return; }
     }
     let stored;
@@ -835,6 +841,8 @@ function importSave(n){
                     clanMsg = '\n（血盟資料維持原狀，未還原）';
                 }
             }
+            let gate = saveWriteGate();
+            if(!gate.ok){ alert('匯入已取消：' + gate.message + '。'); return; }
             // 💾 角色／倉庫／寵物／龍之鑽石／血盟視為同一批匯入；失敗時回復匯入前資料。
             let roleKey = 'lineage_idle_save_' + n;
             let whRestoreKey = restoreWh ? whKey(d.p) : '';
@@ -1677,6 +1685,11 @@ function _snapshotItemTransactionObjects(roots) {
 }
 function runItemTransaction(label, action) {
     if (_itemTransaction) return action();
+    let gate = saveWriteGate();
+    if (!gate.ok) {
+        logSys('<span class="text-amber-300 font-bold">' + label + '已取消：' + gate.message + '。</span>');
+        return false;
+    }
     if (!_itemTransactionLockHeld) return _withItemTransactionLock(() => runItemTransaction(label, action), label);
     if (!player || !player.cls || player.dead) return false;
     let tx = { pending: new Map(), before: new Map(), error: null, effects: [], renders: new Map(), saveRequested: false };
@@ -1711,8 +1724,12 @@ function runItemTransaction(label, action) {
         }
         if (tx.error) throw tx.error;
         _itemTransaction = null;
+        gate = saveWriteGate();   // 提交直接落盤、不經 saveGame 的守衛 → 落盤前再確認一次
+        if (!gate.ok) throw new Error(gate.message);
         if (!_commitItemTransaction(tx)) throw tx.error || new Error('儲存失敗或資料已被其他視窗更新');
         completed = true;
+        // 角色已隨交易落盤：離線結算若還扣著錨點等存檔成功，這裡要一併放行，否則重整會重複結算
+        if (tx.pending.size) try { if (window.__afk && window.__afk.noteSaved) window.__afk.noteSaved(); } catch (_) {}
     } catch (e) {
         restore();
         try { console.error('[item transaction] ' + label, e); } catch (_) {}

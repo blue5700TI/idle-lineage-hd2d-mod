@@ -955,38 +955,46 @@
         var minY = Math.max(mr.top, 0) + PAD;
         var scale = (mr.width / (map.offsetWidth || mr.width)) || 1;
         var npcs = map.querySelectorAll('.town-npc');
-        var i, el, l, r;
+        var i, el, l;
+        // 兩階段批次讀寫：先重置 inline 偏移，再一口氣量完所有 rect 後批次套用，消除交替 read-after-write 重排
+        var items = [];
         for (i = 0; i < npcs.length; i++) {
-            el = npcs[i]; l = el.querySelector('.tn-label');
+            el = npcs[i];
+            l = el.querySelector('.tn-label');
             if (!l) continue;
-            el.style.marginTop = '';
-            r = l.getBoundingClientRect();
-            if (!r.height || r.top >= minY) continue;
-            var need = (minY - r.top) / scale;
-            var er = el.getBoundingClientRect();
-            var room = (Math.min(mr.bottom, winH) - PAD - er.bottom) / scale;
-            var dy = Math.max(0, Math.min(need, room));
-            if (dy > 0.5) el.style.marginTop = Math.round(dy) + 'px';
+            if (el.style.marginTop) el.style.marginTop = '';
+            if (l.style.transform) l.style.transform = '';
+            items.push({ el: el, l: l });
         }
-        for (i = 0; i < npcs.length; i++) {
-            l = npcs[i].querySelector('.tn-label');
-            if (!l) continue;
-            r = l.getBoundingClientRect();
-            if (r.height && r.top < minY) {
-                var cur = parseFloat(getComputedStyle(l).marginBottom) || 0;
-                l.style.marginBottom = (cur - (minY - r.top) / scale) + 'px';
+        if (!items.length) return;
+        // Phase 1：批次讀取所有幾何與 marginBottom
+        var measured = new Array(items.length);
+        for (i = 0; i < items.length; i++) {
+            var it = items[i];
+            var lr = it.l.getBoundingClientRect();
+            var er = (lr.height && lr.top < minY) ? it.el.getBoundingClientRect() : null;
+            var curMb = (lr.height && lr.top < minY) ? (parseFloat(getComputedStyle(it.l).marginBottom) || 0) : 0;
+            measured[i] = { el: it.el, l: it.l, lr: lr, er: er, curMb: curMb };
+        }
+        // Phase 2：批次寫入位移（零交錯重排）
+        for (i = 0; i < measured.length; i++) {
+            var m = measured[i];
+            if (m.lr.height && m.lr.top < minY) {
+                var need = (minY - m.lr.top) / scale;
+                var room = m.er ? ((Math.min(mr.bottom, winH) - PAD - m.er.bottom) / scale) : 0;
+                var dy = Math.max(0, Math.min(need, room));
+                if (dy > 0.5) m.el.style.marginTop = Math.round(dy) + 'px';
+                var remainTop = need - dy;
+                if (remainTop > 0.5) {
+                    m.l.style.marginBottom = (m.curMb - remainTop) + 'px';
+                }
             }
-        }
-        for (i = 0; i < npcs.length; i++) {
-            l = npcs[i].querySelector('.tn-label');
-            if (!l) continue;
-            l.style.transform = '';
-            r = l.getBoundingClientRect();
-            if (!r.width || maxX <= minX) continue;
-            var dx = 0;
-            if (r.right > maxX) dx = maxX - r.right;
-            if (r.left + dx < minX) dx = minX - r.left;
-            if (dx) l.style.transform = 'translateX(calc(-50% + ' + Math.round(dx) + 'px))';
+            if (m.lr.width && maxX > minX) {
+                var dx = 0;
+                if (m.lr.right > maxX) dx = maxX - m.lr.right;
+                if (m.lr.left + dx < minX) dx = minX - m.lr.left;
+                if (dx) m.l.style.transform = 'translateX(calc(-50% + ' + Math.round(dx) + 'px))';
+            }
         }
     }
 
@@ -1002,14 +1010,19 @@
         if (typeof window._resolveTownLabelOverlap !== 'function') return;
         if (window._resolveTownLabelOverlap.__afkNpcLabel) { _npcLabelHooked = true; return; }
         var orig = window._resolveTownLabelOverlap;
-        var burst = [];
+        var clampRaf = 0;
+        var lateTimer = null;
         function clampSoon() {
-            for (var bi = 0; bi < burst.length; bi++) clearTimeout(burst[bi]);
-            burst = [];
-            try { clampTownLabels(doc); } catch (e) {}
-            [120, 400, 900].forEach(function (ms) {
-                burst.push(setTimeout(function () { try { clampTownLabels(doc); } catch (e) {} }, ms));
+            if (clampRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(clampRaf);
+            clearTimeout(lateTimer);
+            var raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); };
+            clampRaf = raf(function () {
+                clampRaf = 0;
+                try { clampTownLabels(doc); } catch (e) {}
             });
+            lateTimer = setTimeout(function () {
+                try { clampTownLabels(doc); } catch (e) {}
+            }, 350);
         }
         window._resolveTownLabelOverlap = function () {
             var res = orig.apply(this, arguments);

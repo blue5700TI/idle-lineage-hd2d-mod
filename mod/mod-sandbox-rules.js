@@ -5,6 +5,7 @@
  * - 單向深拷貝遊戲資料鍵至 mod_sandbox_v1__* 獨立空間，正式存檔 0% 污染
  * - 退出沙盒時僅刪除沙盒鍵與狀態旗標，嚴禁任何反向寫回正式存檔
  * - 嚴守 AFK_TOGGLES 逃生門契約，關閉或未啟用沙盒時所有倍率嚴格回傳 1× 基準
+ *   （開關只管倍率；沙盒一旦啟動，資料隔離與退出條不受開關影響，否則關掉開關就會半新半舊地寫進正式存檔）
  */
 (function (root, factory) {
     var api = factory(root);
@@ -124,9 +125,13 @@
         return Math.min(0.999999, Math.max(0, raw - pct / 100));
     }
 
+    // 帶 mod_／afk_ 前綴、但屬於遊戲進度的鍵：討伐帳本（v1 舊鍵與 v2 各角色鍵）與各存檔格的離線錨點／紀錄
+    var PREFIXED_STATE_RE = /^(mod_boss_hall_ledger_|afk_(ts|map|pride|obl|hist)_)/;
+
     function isGameStateKey(k) {
         var s = String(k || '');
         if (!s) return false;
+        if (PREFIXED_STATE_RE.test(s)) return true;
         if (/^mod_/.test(s) || /^afk_/.test(s)) return false;
         if (/^lineage_/.test(s)) return true;
         if (/^fb5_/.test(s) && s !== 'fb5_sfx' && s !== 'fb5_bgm') return true;
@@ -468,7 +473,7 @@
 
         loadRulesFromStorage();
 
-        if (isEnabled() && !isDesktopFileStore() && typeof localStorage !== 'undefined' && isSandboxActive(localStorage)) {
+        if (!isDesktopFileStore() && typeof localStorage !== 'undefined' && isSandboxActive(localStorage)) {
             redirectOn = true;
             installStorageRedirect();
             if (typeof document !== 'undefined') {
@@ -506,7 +511,7 @@
         enterSandboxInBrowser: enterSandboxInBrowser,
         exitSandboxInBrowser: exitSandboxInBrowser,
         isActive: function () {
-            return isEnabled() && (redirectOn || (typeof localStorage !== 'undefined' && isSandboxActive(localStorage)));
+            return redirectOn || (typeof localStorage !== 'undefined' && isSandboxActive(localStorage));
         },
         getRules: function () { return Object.assign({}, currentRules); },
         setRules: function (patch) {

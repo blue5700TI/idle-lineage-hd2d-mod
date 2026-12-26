@@ -400,9 +400,20 @@
 
     /**
      * 經濟冷卻、非酋保底與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
+     * 支援選填 scopeKey（依角色／存檔位分帳；未傳時維持原 LEDGER_STORAGE_KEY 相容既有呼叫與測試）
      */
-    function createBossHallLedger(storageArg) {
+    function createBossHallLedger(storageArg, scopeKeyArg) {
         var storage = storageArg !== undefined ? storageArg : (typeof localStorage !== 'undefined' ? localStorage : null);
+        var scopeKey = scopeKeyArg ? String(scopeKeyArg).replace(/[^a-zA-Z0-9_\-\u4e00-\u9fff]/g, '_').slice(0, 48) : '';
+
+        function resolveStorageKey() {
+            return scopeKey ? ('mod_boss_hall_ledger_v2_' + scopeKey) : LEDGER_STORAGE_KEY;
+        }
+
+        function setScopeKey(nextScope) {
+            scopeKey = nextScope ? String(nextScope).replace(/[^a-zA-Z0-9_\-\u4e00-\u9fff]/g, '_').slice(0, 48) : '';
+            return resolveStorageKey();
+        }
 
         function createEmptyState() {
             var bosses = {};
@@ -426,7 +437,20 @@
             var base = createEmptyState();
             if (!storage || typeof storage.getItem !== 'function') return base;
             try {
-                var raw = storage.getItem(LEDGER_STORAGE_KEY);
+                var key = resolveStorageKey();
+                var raw = storage.getItem(key);
+                // 分角帳本首次讀取：若舊共用帳本有資料且尚未標記遷移，平滑繼承一次
+                if (!raw && scopeKey) {
+                    var migratedFlag = storage.getItem('mod_boss_hall_ledger_migrated_v2');
+                    var legacyRaw = !migratedFlag ? storage.getItem(LEDGER_STORAGE_KEY) : null;
+                    if (legacyRaw) {
+                        raw = legacyRaw;
+                        try {
+                            storage.setItem(key, legacyRaw);
+                            storage.setItem('mod_boss_hall_ledger_migrated_v2', scopeKey);
+                        } catch (eMig) {}
+                    }
+                }
                 if (!raw) return base;
                 var parsed = JSON.parse(raw);
                 if (!parsed || typeof parsed !== 'object') return base;
@@ -459,7 +483,7 @@
         function saveState(st) {
             if (!storage || typeof storage.setItem !== 'function') return false;
             try {
-                storage.setItem(LEDGER_STORAGE_KEY, JSON.stringify(st));
+                storage.setItem(resolveStorageKey(), JSON.stringify(st));
                 return true;
             } catch (e) {
                 return false;
@@ -477,6 +501,8 @@
             var rec = getBossRecord(spec.id);
             if (!rec.lastFormalClearAt) return 0;
             var now = nowMs != null ? Number(nowMs) : Date.now();
+            // 防系統時鐘往回調導致未來時間戳卡住超長冷卻
+            if (rec.lastFormalClearAt > now + 5000) return 0;
             var elapsedSec = Math.max(0, (now - rec.lastFormalClearAt) / 1000);
             return Math.max(0, Math.ceil(spec.cooldownSec - elapsedSec));
         }
@@ -616,12 +642,14 @@
 
         function clearForTest() {
             if (storage && typeof storage.removeItem === 'function') {
-                storage.removeItem(LEDGER_STORAGE_KEY);
+                storage.removeItem(resolveStorageKey());
             }
         }
 
         return {
             getState: loadState,
+            setScopeKey: setScopeKey,
+            getStorageKey: resolveStorageKey,
             getBossRecord: getBossRecord,
             getCooldownLeftSec: getCooldownLeftSec,
             getRushTicketCost: getRushTicketCost,

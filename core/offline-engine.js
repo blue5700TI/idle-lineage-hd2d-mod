@@ -588,13 +588,22 @@
   // 蓋時間戳(=現在),順手記下「即時所在地圖」(changeMap 不會存檔,光看存檔 blob 會誤判還在村莊)。
   // ⚠ 結算期間(catchingUp)一律跳過:錨點只能由檢查點以「已結算到的時間點」推進——
   //   否則心跳/存檔/落點 changeMap 把錨點蓋成「現在」,結算一被中斷整段離線時間就此蒸發(2026-07-10 修)。
+  //   結算尾的存檔沒成功(_anchorHold)時也跳過:收益只在記憶體,錨點先跑掉的話重整後那段時間就沒了。
   function stamp() {
-    if (catchingUp) return;
+    if (catchingUp || _anchorHold) return;
     stampCore(Date.now());
   }
+  // 🔐 本分頁能不能寫存檔(真值在 mod/mod-writer-lock.js;沒有那支模組時照常可寫)。
+  //   唯讀分頁蓋錨點 = 把正在玩的那個分頁的離線時間吃掉。
+  function canWrite() {
+    var rt = window.MOD_RUNTIME;
+    if (!rt || typeof rt.canWriteNow !== 'function') return true;
+    try { var r = rt.canWriteNow(); return !!(r && r.ok); } catch (e) { return false; }
+  }
+  var _anchorHold = false;   // 結算收益還沒落盤 → 錨點停在最後一個成功的檢查點,直到下一次存檔成功
   function stampCore(ts) {
     try {
-      if (!validSlot()) return;
+      if (!validSlot() || !canWrite()) return;
       // 只在「真的進到遊戲畫面」時記錄。開始選單/創角/載入前 game-screen 是 hidden,此時
       // mapState 還是模組預設的 'training'、currentSlot 又預設 1 → 在這 stamp 會把「第一隻」的
       // afk_map 蓋成 training(且只波及 slot 1),害離線結算跑錯地圖。守在這裡根治。
@@ -840,7 +849,7 @@
   //   同一段離線不會拆成多筆、中斷也不會漏記。
   function recordHistory(rec) {
     try {
-      if (!validSlot()) return;
+      if (!validSlot() || !canWrite()) return;
       var arr = [];
       try { var raw = localStorage.getItem(histKey()); if (raw) arr = JSON.parse(raw) || []; } catch (e) { arr = []; }
       if (!Array.isArray(arr)) arr = [];
@@ -1623,7 +1632,10 @@
       try {
         var _sq = _saveSquelch; _saveSquelch = false;   // ⚡ 檢查點是「該存的存檔」:暫時放行 saveGame 擋板
         wallHoldsRestore();   // 💾 存檔前先把被撐長的效期(追蹤／追殺)還原,結算中途關頁也不會把假到期時間留在存檔裡
-        try { if (typeof saveGame === 'function') saveGame(); } finally { _saveSquelch = _sq; wallHoldsApply(); }   // ff 下 logSys 靜音,不會洗「進度已儲存」;saveGame 尾端的 offlineStamp 被 catchingUp 擋掉,不影響錨點
+        var _saved = false, _flush0 = window.__fb5CloseFlush;
+        window.__fb5CloseFlush = true;   // ⚠ 核心 saveGame 在補跑期間(state.ff)一律「延後」並回 false → 不放行的話檢查點從頭到尾沒存過檔
+        try { _saved = typeof saveGame === 'function' && saveGame() === true; } finally { window.__fb5CloseFlush = _flush0; _saveSquelch = _sq; wallHoldsApply(); }   // ff 下 logSys 靜音,不會洗「進度已儲存」;saveGame 尾端的 offlineStamp 被 catchingUp 擋掉,不影響錨點
+        if (!_saved) { _ckptMs += performance.now() - _ck0; _ckptLastMs = performance.now(); return; }   // 收益沒落盤 → 錨點與紀錄都不動,下個檢查點再試
         stampCore(timing.closeTs + done * TICK_MS);       // 錨點=已結算到的時間點(絕不用 now,剩餘離線時間才不會被吃掉)
         _ckptN++; _ckptMs += performance.now() - _ck0;    // 先累計再寫紀錄,這一次的成本才會進到這筆紀錄裡
         recordHistory(buildHistRec());                    // 已結算部分先寫進離線紀錄(同 closeTs 覆寫,不會多筆)
@@ -1636,6 +1648,7 @@
     try {
       while (done < totalTicks && !_abortCatchup) {
         if (player.dead || !state.running) { died = !!player.dead; break; }
+        if (!canWrite()) break;   // 結算途中被別的分頁接手 → 後面算的都存不進去
         var t0 = performance.now(), _evBefore = _fastEvents;
         while (done < totalTicks && !player.dead && state.running && !_abortCatchup &&
                (performance.now() - t0) < (_holdStart ? HOLD_SLICE_MS : sliceMs)) {   // 按住放棄時切片縮小,讓 1.5 秒一到就立刻停
@@ -1831,7 +1844,9 @@
     try { startGameTimers(); } catch (e) {}
 
     // 持久化離線收益(否則玩家在下次自動存檔前重載會丟失);saveGame 同時會蓋上新時間戳
-    try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
+    var _finalSaved = false;
+    try { _finalSaved = typeof saveGame === 'function' && saveGame() === true; } catch (e) {}
+    if (timing && !_finalSaved) _anchorHold = true;
 
     var kingInfo = null;
     if (isKing) {
@@ -1871,6 +1886,9 @@
           + '</span>');
       } catch (e) {}
     }
+    if (timing && !_finalSaved) {
+      try { if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">⚠ 離線收益尚未存檔成功，請重新整理頁面，會從上次存檔的時間點重新結算。</span>'); } catch (e) {}
+    }
     if (_abortCatchup) {   // 玩家長按放棄:標一句「已略過剩餘」(收益只算到放棄當下,剩餘時間不再結算、不會重算)
       var _skipMin = Math.max(0, Math.round((totalTicks - done) * TICK_MS / 60000));
       try { if (typeof logSys === 'function') logSys('<span style="color:#fca5a5;font-weight:bold;">⏭ 已放棄剩餘約 ' + _skipMin + ' 分鐘的離線收益（你提前結束了結算）。</span>'); } catch (e) {}
@@ -1879,7 +1897,7 @@
     // 📜 寫離線掛機歷史紀錄(僅在「有 timing(真實離線)且真的結算了 done>0 tick」時記;debug forceCatchup 無 timing → 不記)
     //   與檢查點共用 buildHistRec/recordHistory:同 closeTs 覆寫 → 檢查點寫的「進行中」版本在此被最終版取代。
     try {
-      if (timing && timing.closeTs && done > 0) recordHistory(buildHistRec());
+      if (timing && timing.closeTs && done > 0 && _finalSaved) recordHistory(buildHistRec());
     } catch (e) { console.warn('[AFK] 寫離線紀錄失敗:', e); }
     try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
     try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e) {}
@@ -1892,6 +1910,7 @@
     } catch (e) {}
 
     } catch (eRun) {   // 🛡️ 結算流程例外:已結算的收益由檢查點/期間的 saveGame 保留,絕不讓旗標卡死
+      if (timing && !_finalSaved) _anchorHold = true;   // 還沒存到就中止 → 錨點停在檢查點,等下一次存檔成功
       console.error('[AFK] 離線結算發生例外，已中止:', eRun);
       try { if (typeof logSys === 'function') logSys('<span class="text-red-400">離線結算發生錯誤而提前中止，已保留結算到目前為止的收益。</span>'); } catch (e2) {}
     } finally {
@@ -1914,6 +1933,10 @@
   // 現在(村莊),晚讀就拿不到真正的離線狀態。
   function maybeCatchup(preMap, preTs, prePride, preObl) {
     if (!validSlot() || !state || !state.running) return;
+    if (!canWrite()) {   // 唯讀分頁結算出來的收益存不進去,還會跟正在玩的分頁搶錨點
+      console.info('[AFK] 本分頁沒有存檔寫入權,略過離線結算。');
+      return;
+    }
     var last = preTs;
     var savedMap = preMap;   // afk_map 缺值的後備讀圖已在 offlinePreLoad 做掉(必須趁 blob 未被回村甦醒的存檔蓋掉前讀,這裡太晚)
     var isClimb = !!(prePride && prePride.climb && !prePride.ranked);   // 排名挑戰不自動續(防重載刷分/閃死),只續一般攀登
@@ -2014,7 +2037,14 @@
   // js/13 loadGame 成功載入(state.running=true 之後)呼叫:決定要不要結算離線
   window.offlineAfterLoad = function (pre) {
     if (!pre) return;
-    try { maybeCatchup(pre.map, pre.ts, pre.pride, pre.obl); } catch (e) { console.warn('[AFK] offlineAfterLoad error:', e); }
+    _anchorHold = false;   // 剛從磁碟重讀,上一輪沒存到的收益已不在記憶體
+    var run = function () {
+      try { maybeCatchup(pre.map, pre.ts, pre.pride, pre.obl); } catch (e) { console.warn('[AFK] offlineAfterLoad error:', e); }
+    };
+    var rt = window.MOD_RUNTIME;
+    // 開頁取鎖還在等瀏覽器回覆(幾毫秒)→ 等它有結果再結算,不要誤判成唯讀而整段略過
+    if (rt && rt.isAcquirePending && rt.isAcquirePending()) { var slot = currentSlot; rt.whenAcquireSettled().then(function () { if (currentSlot === slot) run(); }); }
+    else run();
   };
 
   // 📜⚡ 擊殺/獲得計數:js/05 killMob、js/08 gainItem 直接讀 window.__afkKillTally/__afkGainTally
@@ -2037,6 +2067,7 @@
     version: '2.0.0',   // 2.x=核心版(js/offline.js);1.x=外掛版(afk-offline.js,已退役)
     capHours: CAP_HOURS,
     stamp: stamp,
+    noteSaved: function () { _anchorHold = false; },   // 對外:角色已落盤(物品交易不經 saveGame,由 js/13 通知)
     readTs: readTs,
     mapName: mapName,   // 對外:地圖 id→中文名(供 afk-mobile 在匯入頁顯示「掛在哪張地圖」)
     // 對外:結算是否進行中。結算迴圈是非同步的(每個檢查點讓出主執行緒),期間「換掉 currentSlot/player」
@@ -2056,7 +2087,9 @@
       var _save = saveGame;
       window.saveGame = function () {
         if (_saveSquelch) return;   // ⚡ 結算迴圈期間擋核心逐殺存檔(頭目擊殺後 saveGame 無 ff 守衛);檢查點/結算尾經 doCheckpoint 放行
-        var r = _save.apply(this, arguments); try { stamp(); } catch (e) {} return r;
+        var r = _save.apply(this, arguments);
+        if (r === true && !(typeof _itemTransaction !== 'undefined' && _itemTransaction)) _anchorHold = false;   // 交易中的 true 只是「已排入」,還沒落盤
+        try { stamp(); } catch (e) {} return r;
       };
     }
     if (typeof changeMap === 'function') {

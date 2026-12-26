@@ -639,6 +639,8 @@
         return c.attackKind === 'ranged' || c.attackKind === 'mage';
     }
 
+    var engineSessionSeq = 0;
+
     function createCombatEngine(config) {
         config = config || {};
         var map = config.map;
@@ -651,7 +653,10 @@
         var seed = config.seed || 20261128;
         var rng = createRng(seed);
         var saveId = config.saveId || 'rpg_sandbox_v03';
-        var encounterId = config.encounterId || (map ? map.sceneId : 'proto');
+        var sessionTag = config.sessionTag || ('s' + (++engineSessionSeq));
+        var mapRunSeq = 0;
+        var explicitEncounterId = config.encounterId || '';
+        var encounterId = explicitEncounterId || ((map ? map.sceneId : 'proto') + '_' + sessionTag);
         var liveSyncMode = !!config.liveSyncMode;
         var hallConfig = {
             bossId: (config.bossHallConfig && config.bossHallConfig.bossId) || (map && map.bossId) || 'baphomet',
@@ -4049,10 +4054,7 @@
             return out;
         }
 
-        function getSnapshot() {
-            for (var gi = 0; gi < state.mobs.length; gi++) {
-                state.mobs[gi].staggerLeftSec = Math.max(0, (state.mobs[gi].staggerUntil || 0) - state.simTimeSec);
-            }
+        function getTacticalState() {
             var shieldDef = getActiveShield() || resolveTacticalShield();
             return {
                 squadScatter: {
@@ -4072,7 +4074,19 @@
                     count: player.teleportScrolls || 0,
                     cdSec: player.skillCds.teleport_scroll || 0,
                     unlimited: !liveSyncMode
-                },
+                }
+            };
+        }
+
+        function getSnapshot() {
+            for (var gi = 0; gi < state.mobs.length; gi++) {
+                state.mobs[gi].staggerLeftSec = Math.max(0, (state.mobs[gi].staggerUntil || 0) - state.simTimeSec);
+            }
+            var tac = getTacticalState();
+            return {
+                squadScatter: tac.squadScatter,
+                tacticalShield: tac.tacticalShield,
+                teleportScroll: tac.teleportScroll,
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
                 player: Object.assign({}, player, {
@@ -4096,7 +4110,8 @@
         function setMap(nextMap, countOverride, bossHallOpts) {
             if (!nextMap) return false;
             map = nextMap;
-            encounterId = map.sceneId || 'proto';
+            mapRunSeq += 1;
+            encounterId = (map.sceneId || 'proto') + '_' + sessionTag + '_' + mapRunSeq;
             if (bossHallOpts) {
                 if (bossHallOpts.bossId) hallConfig.bossId = bossHallOpts.bossId;
                 if (bossHallOpts.difficulty !== undefined) hallConfig.difficulty = bossHallOpts.difficulty;
@@ -4162,6 +4177,7 @@
             drainEvents: drainEvents,
             settleMobKill: settleMobKill,
             damageMob: damageMob,
+            getTacticalState: getTacticalState,
             getSnapshot: getSnapshot,
             getInterpAlpha: function () { return Math.max(0, Math.min(1, state.accumMs / FIXED_DT_MS)); }
         };

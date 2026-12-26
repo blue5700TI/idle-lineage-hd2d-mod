@@ -74,13 +74,34 @@
             lastSnapshotId: null
         };
 
-        function canWriteLive() {
-            if (!bridgeState.liveSyncEnabled) return { ok: false, reason: 'sandbox_mode' };
-            if (runtime) {
-                var st = runtime.getStatus();
-                if (!st.isWriter || !st.epochCurrent) return { ok: false, reason: 'not_active_writer' };
-                if (st.mode !== 'RPG') return { ok: false, reason: 'mode_not_rpg' };
+        var COMMITTED_EVENTS_MAX = 2000;
+
+        function isSandboxActiveNow() {
+            try {
+                var sb = deps.sandboxRules || (typeof root !== 'undefined' ? root.MOD_SANDBOX_RULES : null);
+                return !!(sb && typeof sb.isActive === 'function' && sb.isActive());
+            } catch (e) {
+                return false;
             }
+        }
+
+        function checkWriterGate() {
+            if (!runtime) return { ok: true };
+            if (typeof runtime.canWriteNow === 'function') {
+                var cw = runtime.canWriteNow();
+                if (!cw || !cw.ok) return { ok: false, reason: (cw && cw.reason) || 'not_active_writer' };
+            }
+            var st = runtime.getStatus();
+            if (!st.isWriter || !st.epochCurrent) return { ok: false, reason: 'not_active_writer' };
+            return { ok: true, status: st };
+        }
+
+        function canWriteLive() {
+            if (isSandboxActiveNow()) return { ok: false, reason: 'sandbox_active' };
+            if (!bridgeState.liveSyncEnabled) return { ok: false, reason: 'sandbox_mode' };
+            var wg = checkWriterGate();
+            if (!wg.ok) return { ok: false, reason: wg.reason };
+            if (wg.status && wg.status.mode !== 'RPG') return { ok: false, reason: 'mode_not_rpg' };
             var lp = getLivePlayer();
             if (!lp || !lp.cls) return { ok: false, reason: 'no_loaded_character' };
             if (lp.dead) return { ok: false, reason: 'live_player_dead' };
@@ -92,23 +113,26 @@
          */
         async function enableLiveSync(opts) {
             opts = opts || {};
+            if (isSandboxActiveNow()) {
+                return { ok: false, reason: 'sandbox_active' };
+            }
             var lp = getLivePlayer();
             if (!lp || !lp.cls) {
                 return { ok: false, reason: 'no_loaded_character' };
             }
-            if (runtime) {
-                var st = runtime.getStatus();
-                if (!st.isWriter || !st.epochCurrent) {
-                    return { ok: false, reason: 'not_active_writer' };
-                }
+            var wg = checkWriterGate();
+            if (!wg.ok) {
+                return { ok: false, reason: wg.reason };
             }
             if (!opts.skipSnapshot && snapshots && typeof snapshots.createSnapshot === 'function') {
                 try {
                     var snap = await snapshots.createSnapshot('進入 RPG 正式互通前自動備份');
-                    bridgeState.lastSnapshotId = snap && snap.id ? snap.id : null;
+                    if (!snap || snap.ok === false) {
+                        return { ok: false, reason: (snap && snap.reason) || 'snapshot_failed' };
+                    }
+                    bridgeState.lastSnapshotId = snap.id || null;
                 } catch (e) {
-                    // IndexedDB 不可用時記錄但不崩潰
-                    bridgeState.lastSnapshotId = null;
+                    return { ok: false, reason: 'snapshot_failed' };
                 }
             }
             bridgeState.liveSyncEnabled = true;
@@ -195,6 +219,10 @@
             }
 
             bridgeState.committedEvents.add(eid);
+            if (bridgeState.committedEvents.size > COMMITTED_EVENTS_MAX) {
+                var oldestKey = bridgeState.committedEvents.values().next().value;
+                if (oldestKey !== undefined) bridgeState.committedEvents.delete(oldestKey);
+            }
             bridgeState.totalSyncedKills += 1;
             bridgeState.totalSyncedExp += expGain;
             bridgeState.totalSyncedGold += goldGain;
@@ -312,7 +340,8 @@
                 var unitPrice = typeof root.shopPrice === 'function' ? root.shopPrice(dbObj.items[targetId].p || 0) : (dbObj.items[targetId].p || 0);
                 var buyN = 10;
                 if (unitPrice > 0 && (Number(lp.gold) || 0) >= unitPrice * buyN) {
-                    lp.gold -= unitPrice * buyN;
+                    var totalBuyCost = unitPrice * buyN;
+                    lp.gold -= totalBuyCost;
                     callGainItem(targetId, buyN, true);
                     for (var j = 0; j < lp.inv.length; j++) {
                         if (lp.inv[j] && lp.inv[j].id === targetId && (lp.inv[j].cnt || lp.inv[j].qty || 0) > 0) {
@@ -320,6 +349,8 @@
                             break;
                         }
                     }
+                    // 若背包滿或買藥未成功入袋，退回已扣金幣避免憑空蒸發
+                    if (!found) lp.gold += totalBuyCost;
                 }
             }
             if (!found) return { ok: false, reason: 'no_potion' };

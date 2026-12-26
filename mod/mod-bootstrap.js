@@ -2,11 +2,18 @@
  * mod/mod-bootstrap.js — 私人雙模式 RPG 擴充層啟動入口
  *
  * - 遵守 AFK_TOGGLES 開關逃生門契約（可一鍵關閉回純原版放置）
- * - 初始化單一寫入鎖與安全守衛
+ * - 初始化單一寫入鎖與安全守衛（在開關判斷之前：存檔保護不可被這支的開關關掉）
  * - 提供精簡的浮動入口列：「⚔️ 2D 斜角 RPG」、「💾 快照保險箱」、「📊 儲存診斷」
  */
 (function (root) {
     'use strict';
+
+    // 雙分頁存檔保護：所有裝置、所有開關狀態都要成立，必須最先跑
+    try {
+        if (root.MOD_RUNTIME) root.MOD_RUNTIME.startWriterProtection();
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] writer lock error:', e);
+    }
 
     // 註冊至既有 AFK_TOGGLES 面板（群組：遊戲玩法）
     try {
@@ -44,17 +51,19 @@
             }
         } catch (e) {}
 
-        // 初始化單一寫入者鎖與雙模式守衛
-        if (root.MOD_RUNTIME) {
-            root.MOD_RUNTIME.installBrowserGuards();
-            root.MOD_RUNTIME.acquireWriterLock().catch(function () {});
-        }
-
         var SNAPSHOT_ERR_MAP = {
             sandbox_active: '請先退出魔改沙盒再進行存檔備份或還原',
             not_found: '找不到指定的存檔備份',
             checksum_mismatch: '備份資料驗證未通過，已保留目前進度'
         };
+        function snapshotErrText(r, fallback) {
+            return (r && (r.message || SNAPSHOT_ERR_MAP[r.reason])) || fallback;
+        }
+        // createSnapshot 失敗會拋例外（空間不足、逾時）→ 統一轉成結果物件，畫面才看得到失敗
+        async function tryCreateSnapshot(label, opts) {
+            try { return await root.MOD_SNAPSHOTS.createSnapshot(label, opts); }
+            catch (e) { return { ok: false, reason: String(e && e.message || e) }; }
+        }
 
         function isSandboxRunning() {
             return !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
@@ -143,13 +152,17 @@
                     statusEl.style.color = '#fbbf24';
                     return;
                 }
-                var r = await root.MOD_SNAPSHOTS.createSnapshot('手動備份');
+                var failText = '';
+                var r = await tryCreateSnapshot('手動備份');
                 if (r && !r.ok) {
                     if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] createSnapshot failed:', r.reason);
-                    statusEl.textContent = SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗，請稍後再試';
-                    statusEl.style.color = '#fca5a5';
+                    failText = snapshotErrText(r, '建立備份失敗，請清出瀏覽器儲存空間後再試');
                 }
                 await render();
+                if (failText) {   // render 會重寫狀態列，錯誤要在它之後顯示
+                    statusEl.textContent = failText;
+                    statusEl.style.color = '#fca5a5';
+                }
             });
             ov.querySelector('#mod-snap-pin').addEventListener('click', async function () {
                 if (isSandboxRunning()) {
@@ -157,13 +170,17 @@
                     statusEl.style.color = '#fbbf24';
                     return;
                 }
-                var r = await root.MOD_SNAPSHOTS.createSnapshot('重要里程碑備份', { locked: true });
+                var failText = '';
+                var r = await tryCreateSnapshot('重要里程碑備份', { locked: true });
                 if (r && !r.ok) {
                     if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] createSnapshot failed:', r.reason);
-                    statusEl.textContent = SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗，請稍後再試';
-                    statusEl.style.color = '#fca5a5';
+                    failText = snapshotErrText(r, '建立備份失敗，請清出瀏覽器儲存空間後再試');
                 }
                 await render();
+                if (failText) {   // render 會重寫狀態列，錯誤要在它之後顯示
+                    statusEl.textContent = failText;
+                    statusEl.style.color = '#fca5a5';
+                }
             });
             ov.querySelector('#mod-diag-refresh').addEventListener('click', render);
             bodyEl.addEventListener('click', async function (ev) {
@@ -187,11 +204,13 @@
                     }
                     var ok = typeof confirm === 'function' ? confirm('還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？') : true;
                     if (!ok) return;
-                    var res = await root.MOD_SNAPSHOTS.restoreSnapshot(id);
+                    var res;
+                    try { res = await root.MOD_SNAPSHOTS.restoreSnapshot(id); }
+                    catch (e) { res = { ok: false, reason: String(e && e.message || e) }; }
                     if (res && res.ok) location.reload();
                     else {
                         if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] restoreSnapshot failed:', res && res.reason);
-                        statusEl.textContent = (res && SNAPSHOT_ERR_MAP[res.reason]) || '還原失敗，請稍後再試';
+                        statusEl.textContent = snapshotErrText(res, '還原失敗，請稍後再試');
                         statusEl.style.color = '#fca5a5';
                     }
                 }
@@ -354,15 +373,28 @@
             injectFloatingBar();
         }
 
-        // 尊重省流量模式，其餘改於瀏覽器閒置或滑鼠懸停／聚焦按鈕時才背景預熱 Phaser 與 RPG 圖集
-        function scheduleRpgWarmup() {
-            var saveData = typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData;
-            if (saveData) return;
+        // 進到遊戲主畫面才在閒置時預熱 Phaser 與 RPG 圖集：登入首頁預熱會跟首頁搶頻寬，還會同步編譯 1 MB 多的程式。
+        // 還沒進遊戲就想開殿堂的人，入口按鈕懸停／聚焦／點擊時各自會先預熱。
+        function idleWarmup() {
             if (typeof root.requestIdleCallback === 'function') {
                 root.requestIdleCallback(triggerRpgWarmupOnce, { timeout: 8000 });
             } else {
                 setTimeout(triggerRpgWarmupOnce, 6000);
             }
+        }
+        function scheduleRpgWarmup() {
+            var saveData = typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData;
+            if (saveData) return;
+            var gs = document.getElementById('game-screen');
+            if (!gs || !gs.classList) return;
+            if (!gs.classList.contains('hidden')) { idleWarmup(); return; }
+            if (typeof MutationObserver !== 'function') return;
+            var mo = new MutationObserver(function () {
+                if (gs.classList.contains('hidden')) return;
+                mo.disconnect();
+                idleWarmup();
+            });
+            mo.observe(gs, { attributes: true, attributeFilter: ['class'] });
         }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', scheduleRpgWarmup, { once: true });

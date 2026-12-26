@@ -190,7 +190,24 @@ function loadWarehouse(){
         return w;
     }
 }
+// 🔐 雙分頁寫入權：與存檔共用同一套真值（mod/mod-writer-lock.js 的 canWriteNow）。沒有那支模組時照原版放行。
+//    直接走 _lzSet 的寫入（倉庫、物品交易、匯入）不經過 saveGame 的守衛，要在自己的入口問一次。
+function saveWriteGate(){
+    try {
+        let rt = (typeof window !== 'undefined') ? window.MOD_RUNTIME : null;
+        if(rt && typeof rt.canWriteNow === 'function'){
+            let r = rt.canWriteNow();
+            if(!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'not_active_writer', message: (r && r.message) || '目前為唯讀分頁，無法寫入存檔' };
+        }
+    } catch(e){ return { ok: false, reason: 'not_active_writer', message: '目前無法確認存檔寫入權，請重新整理頁面' }; }
+    return { ok: true, reason: '', message: '' };
+}
 function saveWarehouse(w){
+    let gate = saveWriteGate();
+    if(!gate.ok){
+        if(typeof logSys === 'function') logSys('<span class="text-amber-300">倉庫未變更：' + gate.message + '。</span>');
+        return false;
+    }
     let key = whKey();
     // 潘朵拉失敗回滾使用獨立深複本，並在回寫前重讀倉庫；此時沿用剛讀出的快照。
     let snapshot = (w && _whSnapshots.get(w)) || _whLastSnapshot;

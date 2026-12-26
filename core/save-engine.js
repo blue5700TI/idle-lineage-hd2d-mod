@@ -1057,8 +1057,21 @@
     return { ok: true, done: names.length };
   }
 
+  function checkFullRestoreWriterGate() {
+    try {
+      var rt = typeof window !== 'undefined' ? (window.MOD_RUNTIME || window.MOD_WRITER_LOCK) : null;
+      if (rt && typeof rt.canWriteNow === 'function') {
+        var r = rt.canWriteNow();
+        if (r && !r.ok) return { ok: false, msg: r.message || '目前為唯讀分頁，請關閉其他遊戲分頁後再還原。' };
+      }
+    } catch (e) {}
+    return { ok: true };
+  }
+
   function startRestore() {
     if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再還原備份。', true); return; }
+    var wg = checkFullRestoreWriterGate();
+    if (!wg.ok) { note('⚠ ' + wg.msg, true); return; }
     var input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json,application/json';
@@ -1090,6 +1103,8 @@
 
   function runApply(pack) {
     if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再還原備份。', true); return; }
+    var wg = checkFullRestoreWriterGate();
+    if (!wg.ok) { note('⚠ ' + wg.msg, true); return; }
     note('還原中…請不要關掉頁面。');
     try { if (typeof stopGameTimers === 'function') stopGameTimers(); } catch (e) {}
     if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;

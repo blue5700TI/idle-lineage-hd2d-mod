@@ -727,6 +727,7 @@
         bindUiListeners(doc);
         if (typeof setInterval === 'function' && !quickSyncTimer) {
             quickSyncTimer = setInterval(function () {
+                if (typeof document !== 'undefined' && document.hidden) return;
                 if (!isEnabled()) { uninstall(); return; }
                 if (typeof document !== 'undefined' && !document.getElementById(QUICKBAR_ID)) {
                     mountQuickBar(document);

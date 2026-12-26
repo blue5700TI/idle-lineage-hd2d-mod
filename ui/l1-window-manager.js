@@ -2469,11 +2469,15 @@
     window.addEventListener('keydown', onKeyDown);
     if (!assistTimer) {
       assistTimer = window.setInterval(function () {
+        if (typeof document !== 'undefined' && document.hidden) return;
         if (activeDesktop) refreshAssistantBadgeAndBody(false);
       }, 15000);
     }
     if (!tacticLiveTimer) {
-      tacticLiveTimer = window.setInterval(refreshVisibleTacticContainers, 1000);
+      tacticLiveTimer = window.setInterval(function () {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        refreshVisibleTacticContainers();
+      }, 1000);
     }
   }
 

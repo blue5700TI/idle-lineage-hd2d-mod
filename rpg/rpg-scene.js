@@ -1001,7 +1001,18 @@
             try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBar) {}
         }
         var bossHallApi = root.MOD_BOSS_HALL || null;
-        var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function') ? bossHallApi.createBossHallLedger() : null;
+        function resolveLedgerScopeKey() {
+            try {
+                if (typeof player !== 'undefined' && player && player.cls) {
+                    var sl = (typeof currentSlot !== 'undefined' && currentSlot != null) ? ('s' + currentSlot) : 's0';
+                    return sl + '_' + (player.name || player.cls || 'hero');
+                }
+            } catch (eSc) {}
+            return '';
+        }
+        var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function')
+            ? bossHallApi.createBossHallLedger(undefined, resolveLedgerScopeKey())
+            : null;
         var hallState = {
             selectedBossId: (trialSpec && trialSpec.bossId) || options.selectedBossId || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
             selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || (hasLiveRole && !trialSpec ? 'authentic' : 'practice'),
@@ -1689,11 +1700,14 @@
             return { ok: false, reason: String(err && err.message || err) };
         }
 
+        var initialSeed = options.seed != null
+            ? options.seed
+            : (((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 20261128);
         var engine = combatApi.createCombatEngine({
             map: mapData,
             iso: iso,
             runtime: runtime,
-            seed: options.seed || 20261128,
+            seed: initialSeed,
             playerStats: preset,
             bossHallConfig: mapData.isBossHall ? {
                 bossId: hallState.selectedBossId,
@@ -2516,16 +2530,28 @@
                     appendLog('已啟用正式進度雙模式互通（已自動建立快照 #' + (res.snapshotId || 'N/A') + '）', '#4ade80');
                 } else {
                     if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-scene] enableLiveSync failed:', res && res.reason);
-                    var syncErrMap = {
-                        no_loaded_character: '請先於經典模式載入角色',
-                        not_writer_lock: '其他分頁正持有寫入權，請關閉後再試',
-                        snapshot_failed: '建立安全備份失敗，已保持測試副本模式'
-                    };
-                    appendLog('無法啟用正式互通：' + ((res && syncErrMap[res.reason]) || '請確認已載入角色並稍後再試'), '#fbbf24');
+                    appendLog('無法啟用正式互通：' + translateSyncError(res && res.reason), '#fbbf24');
                 }
             }
             syncHud();
         });
+
+        function translateSyncError(reason, needGold) {
+            var map = {
+                no_loaded_character: '請先於經典模式載入角色',
+                not_active_writer: '其他分頁正持有存檔寫入權，請關閉其他分頁後再試',
+                stale_tab_reload: '其他分頁可能已更新存檔，請先重新整理頁面再繼續',
+                sandbox_active: '魔改沙盒進行中禁止寫入正式存檔，請先退出沙盒',
+                snapshot_failed: '建立安全備份失敗，已保持測試副本模式',
+                live_player_dead: '正式角色目前為陣亡狀態，請先復活再操作',
+                mode_not_rpg: '目前不在 2D 殿堂模式中',
+                insufficient_gold: needGold ? ('金幣不足（需 ' + Number(needGold).toLocaleString() + ' 金幣）') : '金幣不足',
+                already_committed: '此筆擊殺紀錄已寫入過',
+                duplicate_runtime_bridge: '此筆擊殺紀錄已寫入過',
+                no_bridge: '正式存檔橋接模組尚未就緒'
+            };
+            return (reason && map[reason]) || '寫入權限受限或尚未載入角色，請稍後再試';
+        }
 
         var sceneRef = null;
         var devConsole = null;
@@ -3269,11 +3295,14 @@
                         reshowDefeatReportIfDead();
                         return { ok: false, reason: 'practice_tier_no_formal_loot' };
                     }
+                    if (bossHallLedger && typeof bossHallLedger.setScopeKey === 'function') {
+                        bossHallLedger.setScopeKey(resolveLedgerScopeKey());
+                    }
                     if (!saveBridge || !saveBridge.getStats().liveSyncEnabled) {
                         if (saveBridge) {
                             var enRes = await saveBridge.enableLiveSync();
                             if (!enRes.ok) {
-                                showToast('請先於經典模式載入角色才可正式討伐', '#fbbf24');
+                                showToast(translateSyncError(enRes.reason), '#fbbf24');
                                 reshowDefeatReportIfDead();
                                 return enRes;
                             }
@@ -3292,7 +3321,7 @@
                             }
                             var ded = saveBridge ? saveBridge.deductGoldForTicket(rushCost, 'boss_hall_' + bId) : { ok: false, reason: 'no_bridge' };
                             if (!ded.ok) {
-                                showToast('金幣不足（需 ' + rushCost.toLocaleString() + ' 金幣）', '#f87171');
+                                showToast(translateSyncError(ded.reason, rushCost), '#f87171');
                                 reshowDefeatReportIfDead();
                                 return ded;
                             }
@@ -3386,11 +3415,12 @@
 
         function renderBossHallModal() {
             if (!bossHallBodyEl || !bossHallApi) return;
-            var hasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
-            if (hasLiveRole) {
-                var freshSnap = readSandboxPlayerPreset();
-                applyPlayerStatsObj(freshSnap);
+            if (bossHallLedger && typeof bossHallLedger.setScopeKey === 'function') {
+                bossHallLedger.setScopeKey(resolveLedgerScopeKey());
             }
+            var hasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+            // P1 修正：選王面板僅做唯讀快照展示，絕不在此呼叫 applyPlayerStatsObj，避免開面板就免費回滿血魔或復活！
+            var displaySnap = hasLiveRole ? readSandboxPlayerPreset() : engine.player;
             var order = bossHallApi.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
             var diffs = bossHallApi.DIFFICULTY_ORDER || ['practice', 'authentic', 'heroic'];
             var curDiff = hallState.selectedDifficulty || (hasLiveRole ? 'authentic' : 'practice');
@@ -3401,12 +3431,12 @@
             var tierOrder = bossHallApi.SANDBOX_POWER_ORDER || ['lv35', 'lv55', 'lv75'];
             var tierPresets = bossHallApi.SANDBOX_POWER_PRESETS || {};
             var curTier = hallState.sandboxPowerTier || 'lv55';
-            var compCount = (engine && engine.state && engine.state.companions) ? engine.state.companions.length : 0;
+            var compCount = hasLiveRole ? readCompanionsFromPlayer().length : ((engine && engine.state && engine.state.companions) ? engine.state.companions.length : 0);
 
             var powerHtml = hallState.trialLabel
                 ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
                 : (hasLiveRole
-                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊上陣：Lv.' + Math.floor(engine.player.lv) + ' ' + (engine.player.name || '冒險者') + '｜AC ' + Math.floor(engine.player.ac) + ' · MR ' + Math.floor(engine.player.mr) + ' · 同行隊伍 ' + compCount + ' 名（完整繼承裝備／Buff／藥水）</span></div>'
+                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊上陣：Lv.' + Math.floor(displaySnap.lv) + ' ' + (displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行隊伍 ' + compCount + ' 名（完整繼承裝備／Buff／藥水）</span></div>'
                     : ('<div class="rpg-hall-power">'
                         + '<span class="rpg-hall-power-lbl">測試戰力</span>'
                         + tierOrder.map(function (tid) {
@@ -3837,7 +3867,7 @@
                 engine.dispatchCommand({ type: 'set_tactic_profile', profile: null });
                 return;
             }
-            var isSandbox = !(hallState && hallState.formalMode && !hallState.trialLabel)
+            var isSandbox = !(hallState && hallState.formalEntry && !hallState.trialLabel)
                 || !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
             var scopeOpts = { sandbox: isSandbox };
             var prefs = root.MOD_SQUAD_CMD.loadPrefs(scopeOpts);
@@ -4066,28 +4096,37 @@
             }
             if (partyListEl) {
                 var compRows = engine.state.companions || [];
-                if (!compRows.length) {
-                    partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「單人」切換編隊）</div>';
-                } else {
-                    var rowsHtml = [];
-                    for (var pci = 0; pci < compRows.length; pci++) {
-                        var compItem = compRows[pci];
-                        var cRatio = Math.max(0, Math.min(100, (compItem.hp / Math.max(1, compItem.mhp)) * 100));
-                        var roleIcon = compItem.kind === 'pet' ? '［寵］' : (compItem.kind === 'summon' ? '［召］' : (compItem.canHeal ? '［醫］' : (compItem.attackKind === 'ranged' ? '［弓］' : '［戰］')));
-                        var isDown = compItem.state === 'DOWNED';
-                        var barColor = isDown ? '#64748b' : (compItem.canHeal ? '#38bdf8' : (compItem.kind === 'summon' ? '#c084fc' : '#22c55e'));
-                        var stTag = isDown ? ('' + Math.ceil(compItem.downedTimer || 0) + 's') : (Math.floor(compItem.hp) + '/' + Math.floor(compItem.mhp));
-                        rowsHtml.push(
-                            '<div style="background:rgba(15,23,42,0.78);border:1px solid ' + (isDown ? '#475569' : '#334155') + ';border-radius:6px;padding:3px 6px;opacity:' + (isDown ? '0.68' : '1') + '">'
-                            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px">'
-                            + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
-                            + '<span style="color:' + (isDown ? '#fca5a5' : '#86efac') + ';font-size:10px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + stTag + '</span>'
-                            + '</div>'
-                            + '<div style="margin-top:2px;background:#1e293b;border-radius:3px;height:4px;overflow:hidden"><div style="height:100%;background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
-                            + '</div>'
-                        );
+                var nextPartySig = compRows.length
+                    ? compRows.map(function (ci) {
+                        var isD = ci.state === 'DOWNED';
+                        return ci.uid + ':' + Math.floor(ci.hp) + ':' + Math.floor(ci.mhp) + ':' + (isD ? Math.ceil(ci.downedTimer || 0) : 'A');
+                    }).join('|')
+                    : 'EMPTY';
+                if (nextPartySig !== ui._lastPartyListSig) {
+                    ui._lastPartyListSig = nextPartySig;
+                    if (!compRows.length) {
+                        partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「單人」切換編隊）</div>';
+                    } else {
+                        var rowsHtml = [];
+                        for (var pci = 0; pci < compRows.length; pci++) {
+                            var compItem = compRows[pci];
+                            var cRatio = Math.max(0, Math.min(100, (compItem.hp / Math.max(1, compItem.mhp)) * 100));
+                            var roleIcon = compItem.kind === 'pet' ? '［寵］' : (compItem.kind === 'summon' ? '［召］' : (compItem.canHeal ? '［醫］' : (compItem.attackKind === 'ranged' ? '［弓］' : '［戰］')));
+                            var isDown = compItem.state === 'DOWNED';
+                            var barColor = isDown ? '#64748b' : (compItem.canHeal ? '#38bdf8' : (compItem.kind === 'summon' ? '#c084fc' : '#22c55e'));
+                            var stTag = isDown ? ('' + Math.ceil(compItem.downedTimer || 0) + 's') : (Math.floor(compItem.hp) + '/' + Math.floor(compItem.mhp));
+                            rowsHtml.push(
+                                '<div style="background:rgba(15,23,42,0.78);border:1px solid ' + (isDown ? '#475569' : '#334155') + ';border-radius:6px;padding:3px 6px;opacity:' + (isDown ? '0.68' : '1') + '">'
+                                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px">'
+                                + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
+                                + '<span style="color:' + (isDown ? '#fca5a5' : '#86efac') + ';font-size:10px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + stTag + '</span>'
+                                + '</div>'
+                                + '<div style="margin-top:2px;background:#1e293b;border-radius:3px;height:4px;overflow:hidden"><div style="height:100%;background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
+                                + '</div>'
+                            );
+                        }
+                        partyListEl.innerHTML = rowsHtml.join('');
                     }
-                    partyListEl.innerHTML = rowsHtml.join('');
                 }
             }
 
@@ -4138,8 +4177,8 @@
                             frostBannerEl.style.display = 'none';
                         }
                     }
-                    if (tacBarEl && engine.getSnapshot) {
-                        var snapTac = engine.getSnapshot();
+                    if (tacBarEl && (engine.getTacticalState || engine.getSnapshot)) {
+                        var snapTac = engine.getTacticalState ? engine.getTacticalState() : engine.getSnapshot();
                         if (tacTeleBtnEl && snapTac.teleportScroll) {
                             var ts = snapTac.teleportScroll;
                             var tsCd = Number(ts.cdSec) || 0;
@@ -5985,6 +6024,21 @@
                 this.applyQualityVisuals(ui.quality);
                 this.activeVfx = [];
                 this.physicsSparks = [];
+                if (Array.isArray(this.spriteFxList) && this.spriteFxList.length) {
+                    for (var sfi = 0; sfi < this.spriteFxList.length; sfi++) {
+                        try { if (this.spriteFxList[sfi] && this.spriteFxList[sfi].img) this.spriteFxList[sfi].img.destroy(); } catch (eSfx) {}
+                    }
+                    this.spriteFxList = [];
+                }
+                if (Array.isArray(this.activeFloatingTexts) && this.activeFloatingTexts.length) {
+                    for (var fti = 0; fti < this.activeFloatingTexts.length; fti++) {
+                        try {
+                            if (this.tweens && this.activeFloatingTexts[fti]) this.tweens.killTweensOf(this.activeFloatingTexts[fti]);
+                            if (this.activeFloatingTexts[fti] && this.activeFloatingTexts[fti].destroy) this.activeFloatingTexts[fti].destroy();
+                        } catch (eFt) {}
+                    }
+                    this.activeFloatingTexts = [];
+                }
                 if (this.clearDynamicLights) this.clearDynamicLights();
                 this.groundDecals = [];
                 if (this.groundDecalGfx) this.groundDecalGfx.clear();
@@ -7181,8 +7235,16 @@
                     var ratio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.mhp)));
                     cvis.hpBg.setPosition(pos.x, pos.y - headOff).setDepth(uiDepth).setVisible(!isDowned);
                     cvis.hpFill.setPosition(pos.x - 18, pos.y - headOff).setScale(ratio, 1).setDepth(uiDepth + 0.05).setVisible(!isDowned);
-                    cvis.label.setText(isDowned ? (c.name + ' (重傷 ' + Math.ceil(c.downedTimer || 0) + 's)') : c.name);
-                    cvis.label.setColor(isDowned ? '#9e917b' : (c.canHeal ? '#cfe3f5' : (c.kind === 'summon' ? '#dfd0f2' : '#cfe8c7')));
+                    var nextLabelText = isDowned ? (c.name + ' (重傷 ' + Math.ceil(c.downedTimer || 0) + 's)') : c.name;
+                    var nextLabelColor = isDowned ? '#9e917b' : (c.canHeal ? '#cfe3f5' : (c.kind === 'summon' ? '#dfd0f2' : '#cfe8c7'));
+                    if (cvis._lastLabelText !== nextLabelText) {
+                        cvis._lastLabelText = nextLabelText;
+                        cvis.label.setText(nextLabelText);
+                    }
+                    if (cvis._lastLabelColor !== nextLabelColor) {
+                        cvis._lastLabelColor = nextLabelColor;
+                        cvis.label.setColor(nextLabelColor);
+                    }
                     cvis.label.setPosition(pos.x, pos.y - headOff - (isDowned ? 2 : 5)).setDepth(uiDepth + 0.1);
                 }
             },
@@ -7207,13 +7269,27 @@
             },
 
             spawnFloatingText: function (wx, wy, text, color, fontSize) {
+                if (!this.activeFloatingTexts) this.activeFloatingTexts = [];
+                var MAX_FLOAT_TEXTS = 28;
+                while (this.activeFloatingTexts.length >= MAX_FLOAT_TEXTS) {
+                    var oldest = this.activeFloatingTexts.shift();
+                    if (oldest) {
+                        try { if (this.tweens) this.tweens.killTweensOf(oldest); oldest.destroy(); } catch (eOld) {}
+                    }
+                }
+                var selfScene = this;
                 var txt = this.add.text(wx + (Math.random() * 14 - 7), wy, text, {
                     font: 'bold ' + (fontSize || 15) + 'px system-ui, sans-serif',
                     color: color || '#ffffff', stroke: '#020617', strokeThickness: 4
                 }).setOrigin(0.5, 1).setDepth(520000);
+                this.activeFloatingTexts.push(txt);
                 this.tweens.add({
                     targets: txt, y: wy - 34, alpha: 0, duration: 850, ease: 'Cubic.easeOut',
-                    onComplete: function () { txt.destroy(); }
+                    onComplete: function () {
+                        var idxF = selfScene.activeFloatingTexts ? selfScene.activeFloatingTexts.indexOf(txt) : -1;
+                        if (idxF >= 0) selfScene.activeFloatingTexts.splice(idxF, 1);
+                        txt.destroy();
+                    }
                 });
             },
 
@@ -7706,7 +7782,7 @@
                             }));
                             if (!commitRes || !commitRes.ok) {
                                 lastFormalCommitOk = false;
-                                appendLog('警告：寫入正式存檔未成功（' + ((commitRes && commitRes.reason) || 'lock_lost') + '），不記入冷卻與保底。', '#f87171');
+                                appendLog('警告：寫入正式存檔未成功（' + translateSyncError(commitRes && commitRes.reason) + '），不記入冷卻與保底。', '#f87171');
                             }
                         }
                         var kp = iso.gridToWorld(ev.u, ev.v, originX, originY);
@@ -8541,7 +8617,10 @@
                     var ratio = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
                     // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋
                     var uiDepth = 480000 + Math.round(pos.y);
-                    vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
+                    if (vis._lastLocked !== isLocked) {
+                        vis._lastLocked = isLocked;
+                        vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
+                    }
                     vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
                     vis.hpFill.setPosition(pos.x - (m.role === 'boss' ? 27 : 20), pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
                     vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);

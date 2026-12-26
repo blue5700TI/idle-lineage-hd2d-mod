@@ -145,8 +145,16 @@
       try {
         if (runtime) {
           var st = runtime.getStatus();
-          if (!st.isWriter && typeof runtime.acquireWriterLock === 'function') {
+          var stale = typeof runtime.isStaleAfterReadOnly === 'function' && runtime.isStaleAfterReadOnly();
+          if (!stale && !st.isWriter && typeof runtime.acquireWriterLock === 'function') {
             await runtime.acquireWriterLock();
+          }
+          // 曾唯讀的分頁記憶體可能比磁碟舊，搶得到鎖也不准進場結算
+          var gate = typeof runtime.canWriteNow === 'function' ? runtime.canWriteNow() : null;
+          if (gate && !gate.ok) {
+            ctrlState.mode = MODES.IDLE;
+            emit('enter_rpg_failed', { reason: gate.reason });
+            return { ok: false, reason: gate.reason, message: gate.message };
           }
           var sw = await runtime.switchMode(runtime.MODES.RPG, {
             onExit: function () {

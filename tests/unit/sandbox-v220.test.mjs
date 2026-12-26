@@ -159,7 +159,7 @@ test('v2.2.0 MOD-09 prevents re-entering sandbox when already active', () => {
     assert.equal(r2.reason, 'already_active');
 });
 
-test('v2.2.0 MOD-09 isActive respects AFK_TOGGLES disable even if storage holds STATE_KEY', () => {
+test('v2.2.0 MOD-09 isActive stays true while storage holds STATE_KEY even if AFK_TOGGLES disables mod_sandbox_rules', () => {
     const prevToggles = globalThis.AFK_TOGGLES;
     const prevLs = globalThis.localStorage;
     const st = createMockStorage({ lineage_idle_save_1: 's1' });
@@ -169,7 +169,8 @@ test('v2.2.0 MOD-09 isActive respects AFK_TOGGLES disable even if storage holds 
         globalThis.AFK_TOGGLES = { enabled: () => true };
         assert.equal(MOD_SANDBOX.isActive(), true);
         globalThis.AFK_TOGGLES = { enabled: (id) => id !== 'mod_sandbox_rules' };
-        assert.equal(MOD_SANDBOX.isActive(), false);
+        // v4.1.1：沙盒實際啟動中關閉開關時 isActive 仍維持 true，防止匯出／還原守衛漏放造成狀態分裂
+        assert.equal(MOD_SANDBOX.isActive(), true);
     } finally {
         if (prevToggles === undefined) delete globalThis.AFK_TOGGLES;
         else globalThis.AFK_TOGGLES = prevToggles;

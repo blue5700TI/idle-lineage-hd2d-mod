@@ -85,6 +85,10 @@
     var SNAPSHOT_ERR_MAP = {
         sandbox_active: '請先退出魔改沙盒再進行存檔備份或還原',
         not_found: '找不到指定的存檔備份',
+        not_active_writer: '目前為唯讀分頁，請關閉其他遊戲分頁後再還原',
+        stale_tab_reload: '其他分頁可能已更新存檔，請先重新整理頁面再操作',
+        pre_backup_failed: '還原前建立自動備份失敗，已保留目前進度',
+        rollback_failed: '還原失敗且無法自動回復，請使用「還原前自動備份」復原',
         checksum_mismatch: '備份資料驗證未通過，已保留目前進度'
     };
 
@@ -663,15 +667,23 @@
         var nowBtn = pane.querySelector('#mod-ivault-now');
         if (nowBtn) nowBtn.addEventListener('click', async function () {
             if (isSandboxRunning()) { if (statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; } return; }
-            var r = await root.MOD_SNAPSHOTS.createSnapshot('手動備份');
-            if (r && !r.ok && statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
+            try {
+                var r = await root.MOD_SNAPSHOTS.createSnapshot('手動備份');
+                if (r && !r.ok && statusEl) { statusEl.textContent = r.message || SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
+            } catch (eNow) {
+                if (statusEl) { statusEl.textContent = '建立備份失敗，請稍後再試'; statusEl.style.color = '#fca5a5'; }
+            }
             await loadList();
         });
         var pinBtn = pane.querySelector('#mod-ivault-pin');
         if (pinBtn) pinBtn.addEventListener('click', async function () {
             if (isSandboxRunning()) { if (statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; } return; }
-            var r = await root.MOD_SNAPSHOTS.createSnapshot('重要里程碑備份', { locked: true });
-            if (r && !r.ok && statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
+            try {
+                var r = await root.MOD_SNAPSHOTS.createSnapshot('重要里程碑備份', { locked: true });
+                if (r && !r.ok && statusEl) { statusEl.textContent = r.message || SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
+            } catch (ePin) {
+                if (statusEl) { statusEl.textContent = '建立備份失敗，請稍後再試'; statusEl.style.color = '#fca5a5'; }
+            }
             await loadList();
         });
         if (listEl) listEl.addEventListener('click', async function (ev) {
@@ -681,15 +693,21 @@
             var act = btn.getAttribute('data-iv-act');
             if (act === 'del') {
                 if (isSandboxRunning()) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; return; }
-                await root.MOD_SNAPSHOTS.deleteSnapshot(id);
+                try { await root.MOD_SNAPSHOTS.deleteSnapshot(id); } catch (eDel) {
+                    if (statusEl) { statusEl.textContent = '刪除備份失敗'; statusEl.style.color = '#fca5a5'; }
+                }
                 await loadList();
             } else if (act === 'restore') {
                 if (isSandboxRunning()) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; return; }
                 var ok = typeof confirm === 'function' ? confirm('還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？') : true;
                 if (!ok) return;
-                var res = await root.MOD_SNAPSHOTS.restoreSnapshot(id);
-                if (res && res.ok) location.reload();
-                else { statusEl.textContent = (res && SNAPSHOT_ERR_MAP[res.reason]) || '還原失敗'; statusEl.style.color = '#fca5a5'; }
+                try {
+                    var res = await root.MOD_SNAPSHOTS.restoreSnapshot(id);
+                    if (res && res.ok) location.reload();
+                    else { statusEl.textContent = (res && (res.message || SNAPSHOT_ERR_MAP[res.reason])) || '還原失敗'; statusEl.style.color = '#fca5a5'; }
+                } catch (eRes) {
+                    if (statusEl) { statusEl.textContent = '還原時發生異常，請改用「還原前自動備份」復原'; statusEl.style.color = '#fca5a5'; }
+                }
             }
         });
         await loadList();
@@ -1170,6 +1188,7 @@
                 if (ev.key === 'Escape' && state.assistPopoverOpen) closeAssistPopover();
             });
             state.assistTimer = setInterval(function () {
+                if (typeof document !== 'undefined' && document.hidden) return;
                 ensureAssistBadges();
                 refreshAssistBadge();
             }, 15000);

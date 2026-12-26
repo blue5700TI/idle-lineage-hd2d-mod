@@ -6,6 +6,8 @@
  * - 原樣備份所有遊戲與外掛 key（保留 SIG1 簽章與 LZ1 壓縮原貌，不跳過驗證）
  * - 留存規則：自動輪替最近 10 份 + 最近 7 日每日快照；手動釘選永不自動刪除
  * - 還原前自動建立「還原前安全快照」並校驗 FNV-1a 雜湊，失敗不覆蓋現有資料
+ * - 還原寫到一半失敗（配額不足等）→ 立刻把原資料寫回；只有持有存檔寫入權的分頁可以還原
+ * - IndexedDB 空間不足走的是 onabort（不是 onerror），交易與開庫都有逾時，不會永遠等不到結果
  * - 若 IndexedDB 不可用（例如受限 file://）優雅降級，不影響遊戲執行
  */
 (function (root) {
@@ -16,6 +18,8 @@
     var STORE_NAME = 'snapshots';
     var MAX_ROLLING = 10;
     var MAX_DAILY = 7;
+    var IDB_TIMEOUT_MS = 12000;
+    var EPOCH_KEY = 'mod_private_write_epoch_v1';   // 與 mod-writer-lock.js 相同
 
     function fnv1aHex(str) {
         var h = 0x811c9dc5;
@@ -26,11 +30,26 @@
         return ('00000000' + (h >>> 0).toString(16)).slice(-8);
     }
 
+    /** 逾時保護：回傳取消計時的函式 */
+    function startTimer(onTimeout) {
+        if (typeof setTimeout !== 'function') return function () {};
+        var t = setTimeout(onTimeout, IDB_TIMEOUT_MS);
+        return function () { clearTimeout(t); };
+    }
+
     function openDb() {
         return new Promise(function (resolve, reject) {
             if (typeof indexedDB === 'undefined') {
                 reject(new Error('IndexedDB unavailable'));
                 return;
+            }
+            var done = false;
+            var stopTimer = startTimer(function () { fail(new Error('IndexedDB open timeout')); });
+            function fail(err) {
+                if (done) return;
+                done = true;
+                stopTimer();
+                reject(err);
             }
             try {
                 var req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -41,12 +60,58 @@
                         store.createIndex('createdAt', 'createdAt', { unique: false });
                     }
                 };
-                req.onsuccess = function () { resolve(req.result); };
-                req.onerror = function () { reject(req.error || new Error('IndexedDB open failed')); };
+                req.onsuccess = function () {
+                    if (done) { try { req.result.close(); } catch (e) {} return; }   // 逾時後才開成功 → 沒人會用，直接關
+                    done = true;
+                    stopTimer();
+                    resolve(req.result);
+                };
+                req.onerror = function () { fail(req.error || new Error('IndexedDB open failed')); };
+                req.onblocked = function () { fail(new Error('IndexedDB open blocked')); };
             } catch (e) {
-                reject(e);
+                fail(e);
             }
         });
+    }
+
+    /**
+     * 跑一筆交易。work(store) 可回傳 IDBRequest，成功時以其 result 解析。
+     * 一律等 oncomplete 才算成功；onerror／onabort／逾時都 reject 並關閉連線（呼叫端 finally 再關一次無妨）。
+     */
+    function runTx(db, mode, work) {
+        return new Promise(function (resolve, reject) {
+            var done = false, tx = null, req = null;
+            var stopTimer = startTimer(function () {
+                var err = new Error('IndexedDB transaction timeout');
+                fail(err);
+                try { if (tx) tx.abort(); } catch (e) {}
+            });
+            function fail(err) {
+                if (done) return;
+                done = true;
+                stopTimer();
+                try { db.close(); } catch (e) {}
+                reject(err);
+            }
+            try {
+                tx = db.transaction(STORE_NAME, mode);
+                tx.oncomplete = function () {
+                    if (done) return;
+                    done = true;
+                    stopTimer();
+                    resolve(req ? req.result : undefined);
+                };
+                tx.onerror = function () { fail(tx.error || (req && req.error) || new Error('IndexedDB transaction error')); };
+                tx.onabort = function () { fail(tx.error || (req && req.error) || new Error('IndexedDB transaction aborted')); };
+                req = work(tx.objectStore(STORE_NAME)) || null;
+            } catch (e) {
+                fail(e);
+            }
+        });
+    }
+
+    function getRecord(db, id) {
+        return runTx(db, 'readonly', function (store) { return store.get(id); }).then(function (rec) { return rec || null; });
     }
 
     function collectRawStorage() {
@@ -113,23 +178,14 @@
         var toDelete = all.filter(function (x) { return !keep.has(x.id); });
         if (!toDelete.length) return 0;
 
-        await new Promise(function (resolve, reject) {
-            var tx = db.transaction(STORE_NAME, 'readwrite');
-            var store = tx.objectStore(STORE_NAME);
+        await runTx(db, 'readwrite', function (store) {
             toDelete.forEach(function (x) { store.delete(x.id); });
-            tx.oncomplete = function () { resolve(); };
-            tx.onerror = function () { reject(tx.error); };
         });
         return toDelete.length;
     }
 
     function listSnapshotsRaw(db) {
-        return new Promise(function (resolve, reject) {
-            var tx = db.transaction(STORE_NAME, 'readonly');
-            var req = tx.objectStore(STORE_NAME).getAll();
-            req.onsuccess = function () { resolve(req.result || []); };
-            req.onerror = function () { reject(req.error); };
-        });
+        return runTx(db, 'readonly', function (store) { return store.getAll(); }).then(function (all) { return all || []; });
     }
 
     function isSandboxActive() {
@@ -170,12 +226,7 @@
                 payloadJson: payloadJson
             };
 
-            await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readwrite');
-                tx.objectStore(STORE_NAME).put(rec);
-                tx.oncomplete = function () { resolve(); };
-                tx.onerror = function () { reject(tx.error); };
-            });
+            await runTx(db, 'readwrite', function (store) { store.put(rec); });
 
             if (!opts.skipPrune) {
                 await pruneRetention(db);
@@ -225,12 +276,7 @@
     async function verifySnapshot(id) {
         var db = await openDb();
         try {
-            var rec = await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readonly');
-                var req = tx.objectStore(STORE_NAME).get(id);
-                req.onsuccess = function () { resolve(req.result || null); };
-                req.onerror = function () { reject(req.error); };
-            });
+            var rec = await getRecord(db, id);
             if (!rec) return { ok: false, reason: 'not_found' };
             var actual = fnv1aHex(rec.payloadJson || '');
             if (actual !== rec.checksum) {
@@ -243,66 +289,106 @@
         }
     }
 
+    /** 還原會覆蓋整包存檔 → 只有持有寫入權的分頁可以做 */
+    function writerGate() {
+        var rt = root.MOD_RUNTIME;
+        if (!rt || typeof rt.canWriteNow !== 'function') return { ok: true };
+        var r = rt.canWriteNow();
+        if (r && r.ok) return { ok: true };
+        var reason = (r && r.reason) || 'not_active_writer';
+        return {
+            ok: false,
+            reason: reason,
+            message: reason === 'stale_tab_reload' ? r.message : '請先關閉其他遊戲分頁，並重新整理本頁後再還原'
+        };
+    }
+
+    /** 清空後整包寫入；任何一鍵失敗就拋例外。progress.n＝已寫入鍵數 */
+    function replaceAllStorage(entries, progress) {
+        localStorage.clear();
+        var keys = Object.keys(entries);
+        for (var i = 0; i < keys.length; i++) {
+            // 使用 _lzSetStoredRaw 避免寫明文撐爆配額或被舊 Worker 回蓋
+            if (typeof _lzSetStoredRaw === 'function') {
+                if (_lzSetStoredRaw(keys[i], entries[keys[i]]) === false) throw new Error('write_failed');
+            } else {
+                localStorage.setItem(keys[i], entries[keys[i]]);
+            }
+            if (progress) progress.n++;
+        }
+    }
+
+    /** 寫入序號只能往上走：備份裡的舊序號會讓早已失去寫入權的分頁誤以為自己仍是寫入者 */
+    function keepNewestEpoch(before) {
+        try {
+            var prev = parseInt(before, 10) || 0;
+            var now = parseInt(localStorage.getItem(EPOCH_KEY), 10) || 0;
+            if (prev > now) localStorage.setItem(EPOCH_KEY, String(prev));
+        } catch (e) {}
+    }
+
     async function restoreSnapshot(id, opts) {
         opts = opts || {};
         if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
+        var gate = writerGate();
+        if (!gate.ok) return gate;
         var check = await verifySnapshot(id);
         if (!check.ok) return { ok: false, reason: check.reason };
 
         // 還原前先停止遊戲計時器並自動建立還原前安全快照
+        var wasRunning = false;
+        try { wasRunning = typeof state !== 'undefined' && !!state && !!state.running; } catch (e) {}
         try { if (typeof stopGameTimers === 'function') stopGameTimers(); } catch (e) {}
-        if (!opts.skipPreBackup) {
-            await createSnapshot('還原前自動備份', { skipPrune: true });
+        function resumeGame() {
+            try { if (wasRunning && typeof startGameTimers === 'function') startGameTimers(); } catch (e) {}
         }
 
-        var db = await openDb();
-        var rec;
+        var rec, entries;
         try {
-            rec = await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readonly');
-                var req = tx.objectStore(STORE_NAME).get(id);
-                req.onsuccess = function () { resolve(req.result || null); };
-                req.onerror = function () { reject(req.error); };
-            });
-        } finally {
-            db.close();
-        }
-        if (!rec) return { ok: false, reason: 'not_found' };
-
-        var entries = JSON.parse(rec.payloadJson);
-        if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;
-        var restored = 0;
-        try {
-            localStorage.clear();
-            var keys = Object.keys(entries);
-            for (var i = 0; i < keys.length; i++) {
-                var k = keys[i];
-                var v = entries[k];
-                // 使用 _lzSetStoredRaw 避免寫明文撐爆配額或被舊 Worker 回蓋
-                if (typeof _lzSetStoredRaw === 'function') {
-                    if (_lzSetStoredRaw(k, v) === false) throw new Error('write_failed');
-                } else {
-                    localStorage.setItem(k, v);
-                }
-                restored++;
+            if (!opts.skipPreBackup) {
+                var pre = await createSnapshot('還原前自動備份', { skipPrune: true });
+                if (!pre || !pre.ok) throw new Error((pre && pre.reason) || 'pre_backup_failed');
             }
-        } catch (eWrite) {
-            if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
-            return { ok: false, reason: 'write_failed', restoredKeys: restored };
+            var db = await openDb();
+            try { rec = await getRecord(db, id); } finally { db.close(); }
+            if (rec) entries = JSON.parse(rec.payloadJson);
+        } catch (ePre) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[mod-snapshots] 還原前準備失敗:', ePre);
+            resumeGame();
+            return { ok: false, reason: 'pre_backup_failed', message: '還原已取消：無法先備份目前進度，請清出瀏覽器儲存空間後再試' };
         }
-        return { ok: true, id: id, restoredKeys: restored, checksum: rec.checksum };
+        if (!rec) { resumeGame(); return { ok: false, reason: 'not_found' }; }
+
+        gate = writerGate();   // 上面等了好幾次 IndexedDB，期間可能已被別的分頁接手
+        if (!gate.ok) return gate;
+
+        var original = collectRawStorage().data;   // 記憶體副本：寫到一半失敗時用它回復
+        if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;
+        var progress = { n: 0 };
+        try {
+            replaceAllStorage(entries, progress);
+        } catch (eWrite) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[mod-snapshots] 還原寫入失敗，改寫回原資料:', eWrite);
+            try {
+                replaceAllStorage(original);
+            } catch (eBack) {
+                // 磁碟上只剩一部分資料：保持停住（不解除關頁存檔抑制、不重啟計時器），免得再疊寫進去
+                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-snapshots] 原資料寫回失敗:', eBack);
+                return { ok: false, reason: 'rollback_failed', restoredKeys: progress.n, rolledBack: false, message: '還原失敗且原進度未能完整寫回，請使用還原前自動備份復原' };
+            }
+            if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
+            resumeGame();
+            return { ok: false, reason: 'write_failed', restoredKeys: progress.n, rolledBack: true, message: '儲存空間不足，還原未完成，目前進度已保留' };
+        }
+        keepNewestEpoch(original[EPOCH_KEY]);
+        return { ok: true, id: id, restoredKeys: progress.n, checksum: rec.checksum };
     }
 
     async function deleteSnapshot(id) {
         if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var db = await openDb();
         try {
-            await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readwrite');
-                tx.objectStore(STORE_NAME).delete(id);
-                tx.oncomplete = function () { resolve(); };
-                tx.onerror = function () { reject(tx.error); };
-            });
+            await runTx(db, 'readwrite', function (store) { store.delete(id); });
             return { ok: true };
         } finally {
             db.close();
@@ -313,20 +399,10 @@
         if (isSandboxActive()) return { ok: false, reason: 'sandbox_active' };
         var db = await openDb();
         try {
-            var rec = await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readonly');
-                var req = tx.objectStore(STORE_NAME).get(id);
-                req.onsuccess = function () { resolve(req.result || null); };
-                req.onerror = function () { reject(req.error); };
-            });
+            var rec = await getRecord(db, id);
             if (!rec) return { ok: false, reason: 'not_found' };
             rec.locked = !!locked;
-            await new Promise(function (resolve, reject) {
-                var tx = db.transaction(STORE_NAME, 'readwrite');
-                tx.objectStore(STORE_NAME).put(rec);
-                tx.oncomplete = function () { resolve(); };
-                tx.onerror = function () { reject(tx.error); };
-            });
+            await runTx(db, 'readwrite', function (store) { store.put(rec); });
             return { ok: true, locked: rec.locked };
         } finally {
             db.close();
