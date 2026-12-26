@@ -59,7 +59,8 @@ test('Kurt is the 5th Boss Hall boss: authentic aligns DB.mobs.kurt without HP s
     assert.equal(prac.hp, 1150);
     assert.deepEqual([auth.lv, auth.hp, auth.ac, auth.mr, auth.db, auth.hit], [65, 4500, -67, 65, 23, 74]);
     assert.deepEqual(auth.dmg, [3, 75]);
-    assert.equal(hero.hp, 6750);
+    assert.equal(hero.hp, 30000);
+    assert.equal(auth.castBaseDmg, 421);
     assert.equal(auth.castDmgScale, 1);
     assert.equal(BOSS_HALL.recommendedSandboxTier('practice', 'kurt'), 'lv35');
     assert.equal(BOSS_HALL.recommendedSandboxTier('authentic', 'kurt'), 'lv55');

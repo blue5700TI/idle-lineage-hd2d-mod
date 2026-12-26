@@ -66,15 +66,14 @@ test('v2.4.1 P1: dragon knight skill key and all FALLBACK_DROPS IDs match js/00-
     assert.equal(slot6.hits, 3);
     assert.equal(slot6.interruptBoss, true);
 
-    // 驗證所有職業斷招槽位查詢：有斷招技回傳正確鍵位、無斷招技回傳 null
-    for (const cls of ['royal', 'knight', 'dragon', 'illusion', 'warrior']) {
+    // v4.1 驗證全 8 職業皆具備斷招槽位（妖精 6、法師 3、黑妖 6）
+    for (const cls of ['royal', 'knight', 'dragon', 'illusion', 'warrior', 'elf', 'mage', 'dark']) {
         const intr = COMBAT.getInterruptSlotForClass(COMBAT.buildHotbarForClass(cls, ''));
         assert.ok(intr && intr.keyLabel, `${cls} should have an interrupt skill`);
     }
-    for (const cls of ['elf', 'mage', 'dark']) {
-        const intr = COMBAT.getInterruptSlotForClass(COMBAT.buildHotbarForClass(cls, ''));
-        assert.equal(intr, null, `${cls} should not expose a false interrupt prompt`);
-    }
+    assert.equal(COMBAT.getInterruptSlotForClass(COMBAT.buildHotbarForClass('elf', '')).slot, 6);
+    assert.equal(COMBAT.getInterruptSlotForClass(COMBAT.buildHotbarForClass('mage', '')).slot, 3);
+    assert.equal(COMBAT.getInterruptSlotForClass(COMBAT.buildHotbarForClass('dark', '')).slot, 6);
 
     // 檢查 rpg-combat.js 內所有 FALLBACK_DROPS 道具鍵名皆存在於 DB.items
     const combatSrc = readFileSync('rpg/rpg-combat.js', 'utf8');

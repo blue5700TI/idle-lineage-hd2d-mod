@@ -39,9 +39,14 @@ test('v1.7.0 Boss Hall authentic difficulty matches js/00-data.js DB.mobs and sc
     assert.equal(beAuth.lv, 50);
 
     const beHeroic = BOSS_HALL.resolveBossCombatProfile('blackelder', 'heroic', fakeMobDb.blackelder);
-    assert.equal(beHeroic.hp, 3750);
+    assert.equal(beHeroic.hp, 22000);
+    assert.equal(beHeroic.castBaseDmg, 285);
     assert.equal(beHeroic.cdMult, 0.78);
     assert.ok(beHeroic.db > beAuth.db);
+
+    const dkHeroic = BOSS_HALL.resolveBossCombatProfile('dk', 'heroic', fakeMobDb.dk);
+    assert.equal(dkHeroic.hp, 45000);
+    assert.equal(dkHeroic.castBaseDmg, 418);
 
     const bePractice = BOSS_HALL.resolveBossCombatProfile('blackelder', 'practice', fakeMobDb.blackelder);
     assert.equal(bePractice.hp, 900);
@@ -346,4 +351,65 @@ test('v1.7.0 sandbox hero presets & calibrated practiceStats prevent low-level 2
     const snap = eng.getSnapshot();
     assert.equal(snap.player.dead, false);
     assert.ok(snap.player.hp > snap.player.mhp * 0.4, `Expected Lv.55 HP > 40%, got ${snap.player.hp}/${snap.player.mhp}`);
+});
+
+test('v4.1 Boss Hall grade, heroic pity tracker, daily escalating rush ticket & featured drops', () => {
+    // 1. 手操評級 SSS / S / A / B（與 rpg-combat.js computeHeroicRareMult 1.75 / 1.35 / 1.0 同源）
+    assert.equal(BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 0, interrupts: 1, dodges: 1 }).rank, 'SSS');
+    assert.equal(BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 0, interrupts: 0, dodges: 2 }).rank, 'S');
+    assert.equal(BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 2, interrupts: 1, dodges: 0 }).rank, 'S');
+    assert.equal(BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 3, interrupts: 0, dodges: 0 }).rank, 'A');
+    assert.equal(BOSS_HALL.computeCombatGrade({ outcome: 'defeat', castHitsTaken: 0, interrupts: 2, dodges: 2 }).rank, 'B');
+
+    // 2. 每王獨立英雄保底累計 0 -> 9 -> 觸發重置 0，中途出大寶也立即重置
+    const mem = createMemStorage();
+    const ledger = BOSS_HALL.createBossHallLedger(mem);
+    const t0 = Date.UTC(2026, 11, 26, 4, 0, 0); // 台北 12:00
+    for (let i = 1; i <= 9; i++) {
+        const res = ledger.recordVictory('dk', 'heroic', {
+            elapsedSec: 50, mvp: { name: '王者' },
+            grade: BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 0, interrupts: 1, dodges: 1 }),
+            hasMajorLoot: false, loot: { exp: 100, gold: 100, drops: [{ id: 'wpn_katana', name: '武士刀', rarity: 'common' }] }
+        }, t0 + i * 1000, true);
+        assert.equal(res.pityCount, i);
+        assert.equal(res.pityReset, false);
+    }
+    const gReady = ledger.canEnterFormal('dk', 'heroic', t0 + 9999999, 1000000);
+    assert.equal(gReady.pityReady, true);
+    assert.equal(gReady.pityCount, 9);
+    // 第 10 場必觸發並重置回 0
+    const res10 = ledger.recordVictory('dk', 'heroic', {
+        elapsedSec: 45, mvp: { name: '王者' },
+        grade: BOSS_HALL.computeCombatGrade({ outcome: 'victory', castHitsTaken: 0, interrupts: 2, dodges: 2 }),
+        hasMajorLoot: true, loot: { exp: 100, gold: 100, drops: [{ id: 'wpn_dk_flameblade', name: '烈炎之劍', rarity: 'legendary', isPity: true }] }
+    }, t0 + 10000000, true);
+    assert.equal(res10.pityCount, 0);
+    assert.equal(res10.pityReset, true);
+    assert.equal(res10.bestGrade, 'SSS');
+
+    // 3. 急襲門票同日遞增（30k -> 60k -> 120k），跨台北午夜重置回 30k
+    assert.equal(ledger.getRushTicketCost('dk', t0), 30000);
+    ledger.consumeRushTicket('dk', t0);
+    assert.equal(ledger.getRushTicketCost('dk', t0 + 60000), 60000);
+    ledger.consumeRushTicket('dk', t0 + 60000);
+    assert.equal(ledger.getRushTicketCost('dk', t0 + 120000), 120000);
+    const nextDayTaipei = t0 + 24 * 3600 * 1000;
+    assert.equal(ledger.getRushTicketCost('dk', nextDayTaipei), 30000);
+
+    // 4. 焦點大寶與持有狀態查詢
+    const fakeDb = {
+        wpn_dk_flameblade: { n: '死亡騎士的烈炎之劍', legend: true },
+        bk_counter_barrier: { n: '技術書(反擊屏障)' },
+        hlm_dk: { n: '死亡騎士頭盔', legend: true },
+        amr_dk: { n: '死亡騎士盔甲', legend: true },
+        glv_dk: { n: '死亡騎士手套', legend: true },
+        bot_dk: { n: '死亡騎士長靴', legend: true }
+    };
+    const fakePlayer = { eq: { wpn: { id: 'wpn_dk_flameblade' } }, inv: [{ id: 'hlm_dk' }], skills: [] };
+    const feat = BOSS_HALL.getBossFeaturedDrops('dk', fakeDb, fakePlayer, [{ id: 'amr_dk' }]);
+    assert.equal(feat.length, 6);
+    assert.equal(feat.find(x => x.id === 'wpn_dk_flameblade').owned, true);
+    assert.equal(feat.find(x => x.id === 'hlm_dk').owned, true);
+    assert.equal(feat.find(x => x.id === 'amr_dk').owned, true);
+    assert.equal(feat.find(x => x.id === 'bk_counter_barrier').owned, false);
 });

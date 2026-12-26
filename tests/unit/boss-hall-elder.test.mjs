@@ -55,7 +55,8 @@ test('Elder is the 4th Boss Hall boss: catalog, 3 tiers (authentic HP x8 of DB),
     const hero = BOSS_HALL.resolveBossCombatProfile('elder', 'heroic', ELDER_DB);
     assert.equal(prac.hp, 700);
     assert.equal(auth.hp, 2000, 'authentic = DB HP 250 x8');
-    assert.equal(hero.hp, 3000);
+    assert.equal(hero.hp, 18000);
+    assert.equal(auth.castBaseDmg, 180);
     assert.deepEqual([auth.lv, auth.ac, auth.mr, auth.db, auth.hit], [21, -5, 30, 9, 0], 'authentic attack/defence align DB.mobs.elder');
     assert.deepEqual(auth.dmg, [2, 18]);
     assert.ok(hero.db > auth.db && hero.hit > auth.hit && hero.cdMult < 1);
@@ -148,7 +149,7 @@ test('Interrupting 雷電能量 cancels it and opens a 3s stagger window (+30% d
 
     const hpBefore = elder.hp;
     engine.damageMob(elder, 100, { sourceUid: 'player' });
-    assert.equal(hpBefore - elder.hp, 130, 'staggered elder takes +30%');
+    assert.equal(hpBefore - elder.hp, 150, 'staggered elder takes +50% (unified 1.5x)');
 
     // 破綻結束後恢復正常
     elder.staggerUntil = 0;
@@ -156,7 +157,7 @@ test('Interrupting 雷電能量 cancels it and opens a 3s stagger window (+30% d
     engine.damageMob(elder, 100, { sourceUid: 'player' });
     assert.equal(hp2 - elder.hp, 100);
 
-    // 一般 極道落雷 被斷不會給破綻
+    // v4.1：一般大招蓄力（極道落雷）被成功打斷亦開啟統一 3 秒 1.5x 破綻
     elder.stunUntil = 0;
     elder.castCycle = 0;
     elder.castCd = 0;
@@ -167,7 +168,7 @@ test('Interrupting 雷電能量 cancels it and opens a 3s stagger window (+30% d
     const res2 = engine.dispatchCommand({ type: 'use_hotbar', slot: 6 });
     assert.equal(res2.interrupted, true);
     const int2 = engine.drainEvents().find((e) => e.type === 'boss_cast_interrupted');
-    assert.equal(int2.staggerSec, 0);
+    assert.equal(int2.staggerSec, 3);
 
     engine.settleMobKill(elder);
     const rep = engine.drainEvents().find((e) => e.type === 'boss_hall_cleared').report;

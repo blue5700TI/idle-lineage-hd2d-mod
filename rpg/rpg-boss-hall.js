@@ -19,8 +19,9 @@
     'use strict';
 
     var LEDGER_STORAGE_KEY = 'mod_boss_hall_ledger_v1';
+    var PITY_THRESHOLD = 10;
 
-    // 討伐殿堂四王規格表（數值基準嚴格核對 js/00-data.js DB.mobs）
+    // 討伐殿堂五王規格表（數值基準嚴格核對 js/00-data.js DB.mobs 與 js/01-drops-config.js MOB_DROPS）
     var BOSS_CATALOG = Object.freeze({
         blackelder: Object.freeze({
             id: 'blackelder',
@@ -32,6 +33,9 @@
             shortTitle: '殿堂：黑長者',
             cooldownSec: 600,
             ticketGold: 10000,
+            castBaseDmg: 285,
+            heroicHpTarget: 22000,
+            featuredDrops: Object.freeze(['wpn_mana_orb', 'arm_84', 'arm_96', 'bk_thunder', 'acc_125', 'acc_130']),
             summary: '極道落雷點名鎖定 ／ 半血三波雷霆風暴雷陣',
             fallbackDb: Object.freeze({
                 n: '黑長者', lv: 50, s: 'S', hard: true,
@@ -54,6 +58,9 @@
             shortTitle: '殿堂：巴風特',
             cooldownSec: 900,
             ticketGold: 15000,
+            castBaseDmg: 461,
+            heroicHpTarget: 30000,
+            featuredDrops: Object.freeze(['wpn_powerless_baphomet', 'amr_baphomet', 'bk_summon', 'bk_elf_flamesoul', 'bk_earthquake', 'arm_88']),
             summary: '地裂術預警紅圈 ／ 半血狂暴震裂術雙環',
             fallbackDb: Object.freeze({
                 n: '巴風特', lv: 61, s: 'S', hard: true,
@@ -76,6 +83,9 @@
             shortTitle: '殿堂：死亡騎士王',
             cooldownSec: 1200,
             ticketGold: 30000,
+            castBaseDmg: 418,
+            heroicHpTarget: 45000,
+            featuredDrops: Object.freeze(['wpn_dk_flameblade', 'bk_counter_barrier', 'hlm_dk', 'amr_dk', 'glv_dk', 'bot_dk']),
             summary: '熾焰地裂斬 ／ 吸血鬼之吻 ／ 半血召喚黑騎士護衛',
             fallbackDb: Object.freeze({
                 n: '死亡騎士', lv: 75, s: 'S', hard: true,
@@ -99,6 +109,9 @@
             shortTitle: '殿堂：長老',
             cooldownSec: 300,
             ticketGold: 5000,
+            castBaseDmg: 180,
+            heroicHpTarget: 18000,
+            featuredDrops: Object.freeze(['bk_thunder', 'bk_heal2', 'acc_125', 'item_olin_diary', 'arm_87']),
             summary: '雷電能量蓄力可斷招 ／ 半血召喚長老幻影',
             authenticHpMult: 8,
             castDmgScale: 0.55,
@@ -125,6 +138,9 @@
             shortTitle: '殿堂：克特',
             cooldownSec: 1050,
             ticketGold: 20000,
+            castBaseDmg: 421,
+            heroicHpTarget: 30000,
+            featuredDrops: Object.freeze(['wpn_kurt_sword', 'hlm_kurt', 'amr_kurt', 'arm_101', 'arm_97', 'bk_shock_stun']),
             summary: '盾擊暈眩 ／ 架勢反彈要停手 ／ 半血審判落雷要散開',
             recommendedTiers: Object.freeze({ practice: 'lv35', authentic: 'lv55', heroic: 'lv75' }),
             fallbackDb: Object.freeze({
@@ -276,13 +292,17 @@
         var src = dbMob || spec.fallbackDb;
         var baseDmg = Array.isArray(src.dmg) ? src.dmg : spec.fallbackDb.dmg;
         var isHeroic = tier.id === 'heroic';
+        // 原版真身血量嚴格維持原 DB × authenticHpMult 不動；英雄難度改採各王專屬終局血池（避免黑長者 6 秒蒸發或死騎變 78k 沙包）
+        var resolvedHp = isHeroic && spec.heroicHpTarget > 0
+            ? spec.heroicHpTarget
+            : Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult * (spec.authenticHpMult || 1)));
         return {
             bossId: spec.id,
             mobId: spec.mobId,
             name: (src && src.n) || spec.name,
             displayName: spec.displayName,
             lv: (src && src.lv) || spec.fallbackDb.lv,
-            hp: Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult * (spec.authenticHpMult || 1))),
+            hp: resolvedHp,
             ac: (src && src.ac != null) ? src.ac : spec.fallbackDb.ac,
             mr: (src && src.mr != null) ? src.mr : spec.fallbackDb.mr,
             dr: (isHeroic ? 11 : 8),
@@ -295,14 +315,81 @@
             hit: ((src && src.hit != null) ? src.hit : spec.fallbackDb.hit) + (isHeroic ? 8 : 0),
             hard: true,
             cdMult: tier.cdMult,
+            castBaseDmg: spec.castBaseDmg || 0,
             castDmgScale: spec.castDmgScale || 1,
             difficultyTag: tier.id,
             difficultyLabel: tier.label
         };
     }
 
+    var GRADE_ORDER = Object.freeze({ SSS: 4, S: 3, A: 2, B: 1 });
+
+    function computeCombatGrade(opts) {
+        opts = opts || {};
+        var outcome = opts.outcome || 'victory';
+        var hits = Math.max(0, Number(opts.castHitsTaken) || 0);
+        var interrupts = Math.max(0, Number(opts.interrupts) || 0);
+        var dodges = Math.max(0, Number(opts.dodges) || 0);
+        var downed = Math.max(0, Number(opts.downedCount) || 0);
+        if (outcome !== 'victory' || downed > 0) {
+            return { rank: 'B', label: 'B 勉力苦戰', color: '#94a3b8', heroicRareMult: 1.0, castHitsTaken: hits, interrupts: interrupts, dodges: dodges };
+        }
+        // 與 rpg-combat.js computeHeroicRareMult 嚴格同源（1.75 / 1.35 / 1.0）
+        var clean = hits === 0;
+        var broke = interrupts >= 1;
+        if (clean && broke) {
+            return { rank: 'SSS', label: 'SSS 完美制霸', color: '#fde047', heroicRareMult: 1.75, castHitsTaken: hits, interrupts: interrupts, dodges: dodges };
+        }
+        if (clean || broke) {
+            return { rank: 'S', label: 'S 精湛討伐', color: '#38bdf8', heroicRareMult: 1.35, castHitsTaken: hits, interrupts: interrupts, dodges: dodges };
+        }
+        return { rank: 'A', label: 'A 穩健通關', color: '#cbd5e1', heroicRareMult: 1.0, castHitsTaken: hits, interrupts: interrupts, dodges: dodges };
+    }
+
+    function isMajorLootDrop(dr) {
+        if (!dr) return false;
+        // 與 rpg-combat.js isMajorDrop 嚴格同源（不將普通裝祝福或一般材料誤計為傳說大寶）
+        return !!(dr.isPity || dr.isPanacea || dr.isMajor || dr.rarity === 'epic' || dr.rarity === 'legendary');
+    }
+
+    function taipeiDateKey(nowMs) {
+        var d = new Date((nowMs != null ? Number(nowMs) : Date.now()) + 8 * 3600 * 1000);
+        var y = d.getUTCFullYear();
+        var m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        var day = String(d.getUTCDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+    }
+
+    function getBossFeaturedDrops(bossId, dbItems, playerObj, warehouseItems) {
+        var spec = getBossSpec(bossId);
+        var list = Array.isArray(spec.featuredDrops) ? spec.featuredDrops : [];
+        var ownedSet = new Set();
+        try {
+            if (playerObj) {
+                var eq = playerObj.eq || {};
+                Object.keys(eq).forEach(function (k) { if (eq[k] && eq[k].id) ownedSet.add(eq[k].id); });
+                (playerObj.inv || []).forEach(function (it) { if (it && it.id) ownedSet.add(it.id); });
+                (playerObj.skills || []).forEach(function (sk) { if (sk) ownedSet.add(sk); });
+            }
+            if (Array.isArray(warehouseItems)) {
+                warehouseItems.forEach(function (it) { if (it && it.id) ownedSet.add(it.id); });
+            }
+        } catch (e) {}
+        return list.map(function (id) {
+            var def = dbItems && dbItems[id];
+            return {
+                id: id,
+                name: (def && def.n) || id,
+                owned: ownedSet.has(id),
+                isRelic: !!(def && def.relic),
+                isLegend: !!(def && def.legend),
+                rarity: (def && (def.relic || def.legend)) ? 'legendary' : 'epic'
+            };
+        });
+    }
+
     /**
-     * 經濟冷卻與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
+     * 經濟冷卻、非酋保底與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
      */
     function createBossHallLedger(storageArg) {
         var storage = storageArg !== undefined ? storageArg : (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -315,10 +402,14 @@
                     formalClears: 0,
                     practiceClears: 0,
                     heroicClears: 0,
-                    bestClearSec: {}
+                    heroicPity: 0,
+                    dailyRushCount: 0,
+                    dailyRushDate: '',
+                    bestClearSec: {},
+                    bestGrade: {}
                 };
             }
-            return { version: 1, bosses: bosses, history: [] };
+            return { version: 2, bosses: bosses, history: [] };
         }
 
         function loadState() {
@@ -339,7 +430,11 @@
                                 formalClears: Number(src.formalClears) || 0,
                                 practiceClears: Number(src.practiceClears) || 0,
                                 heroicClears: Number(src.heroicClears) || 0,
-                                bestClearSec: (src.bestClearSec && typeof src.bestClearSec === 'object') ? Object.assign({}, src.bestClearSec) : {}
+                                heroicPity: Math.max(0, Math.min(PITY_THRESHOLD - 1, Number(src.heroicPity) || 0)),
+                                dailyRushCount: Math.max(0, Number(src.dailyRushCount) || 0),
+                                dailyRushDate: String(src.dailyRushDate || ''),
+                                bestClearSec: (src.bestClearSec && typeof src.bestClearSec === 'object') ? Object.assign({}, src.bestClearSec) : {},
+                                bestGrade: (src.bestGrade && typeof src.bestGrade === 'object') ? Object.assign({}, src.bestGrade) : {}
                             };
                         }
                     }
@@ -376,15 +471,48 @@
             return Math.max(0, Math.ceil(spec.cooldownSec - elapsedSec));
         }
 
+        function getRushTicketCost(bossId, nowMs) {
+            var spec = getBossSpec(bossId);
+            var rec = getBossRecord(spec.id);
+            var today = taipeiDateKey(nowMs);
+            var cnt = (rec.dailyRushDate === today) ? (rec.dailyRushCount || 0) : 0;
+            return Math.round(spec.ticketGold * Math.pow(2, Math.min(8, cnt)));
+        }
+
+        function consumeRushTicket(bossId, nowMs) {
+            var spec = getBossSpec(bossId);
+            var st = loadState();
+            var rec = st.bosses[spec.id];
+            var today = taipeiDateKey(nowMs);
+            if (rec.dailyRushDate !== today) {
+                rec.dailyRushDate = today;
+                rec.dailyRushCount = 0;
+            }
+            rec.dailyRushCount += 1;
+            saveState(st);
+            return { dailyRushCount: rec.dailyRushCount, nextCost: getRushTicketCost(spec.id, nowMs) };
+        }
+
         function canEnterFormal(bossId, difficulty, nowMs, playerGold) {
             var spec = getBossSpec(bossId);
             var tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS.practice;
+            var rec = getBossRecord(spec.id);
+            var today = taipeiDateKey(nowMs);
+            var dailyRushCount = (rec.dailyRushDate === today) ? (rec.dailyRushCount || 0) : 0;
+            var rushTicketGold = Math.round(spec.ticketGold * Math.pow(2, Math.min(8, dailyRushCount)));
+            var pityCount = rec.heroicPity || 0;
+            var pityReady = (tier.id === 'heroic' && pityCount >= PITY_THRESHOLD - 1);
             if (!tier.allowFormalLoot) {
                 return {
                     ok: false,
                     reason: 'practice_tier_no_formal_loot',
                     cooldownLeftSec: 0,
                     ticketGold: spec.ticketGold,
+                    rushTicketGold: rushTicketGold,
+                    dailyRushCount: dailyRushCount,
+                    pityCount: pityCount,
+                    pityThreshold: PITY_THRESHOLD,
+                    pityReady: false,
                     canPayTicket: false
                 };
             }
@@ -396,7 +524,12 @@
                     reason: 'cooldown_active',
                     cooldownLeftSec: cdLeft,
                     ticketGold: spec.ticketGold,
-                    canPayTicket: gold >= spec.ticketGold
+                    rushTicketGold: rushTicketGold,
+                    dailyRushCount: dailyRushCount,
+                    pityCount: pityCount,
+                    pityThreshold: PITY_THRESHOLD,
+                    pityReady: pityReady,
+                    canPayTicket: gold >= rushTicketGold
                 };
             }
             return {
@@ -404,7 +537,12 @@
                 reason: 'ready',
                 cooldownLeftSec: 0,
                 ticketGold: spec.ticketGold,
-                canPayTicket: gold >= spec.ticketGold
+                rushTicketGold: rushTicketGold,
+                dailyRushCount: dailyRushCount,
+                pityCount: pityCount,
+                pityThreshold: PITY_THRESHOLD,
+                pityReady: pityReady,
+                canPayTicket: gold >= rushTicketGold
             };
         }
 
@@ -420,10 +558,25 @@
             if (isNewRecord) {
                 rec.bestClearSec[tier.id] = +sec.toFixed(2);
             }
+            var rank = report && report.grade && report.grade.rank ? report.grade.rank : null;
+            if (rank && (GRADE_ORDER[rank] || 0) > (GRADE_ORDER[rec.bestGrade[tier.id]] || 0)) {
+                rec.bestGrade[tier.id] = rank;
+            }
+            var pityReset = false;
             if (isFormal && tier.allowFormalLoot) {
                 rec.lastFormalClearAt = now;
                 rec.formalClears += 1;
-                if (tier.id === 'heroic') rec.heroicClears += 1;
+                if (tier.id === 'heroic') {
+                    rec.heroicClears += 1;
+                    var drops = (report && report.loot && Array.isArray(report.loot.drops)) ? report.loot.drops : [];
+                    var gotMajor = !!(report && report.hasMajorLoot) || drops.some(isMajorLootDrop);
+                    if (gotMajor || rec.heroicPity >= PITY_THRESHOLD - 1) {
+                        rec.heroicPity = 0;
+                        pityReset = true;
+                    } else {
+                        rec.heroicPity = Math.min(PITY_THRESHOLD - 1, (rec.heroicPity || 0) + 1);
+                    }
+                }
             } else {
                 rec.practiceClears += 1;
             }
@@ -433,6 +586,7 @@
                 difficulty: tier.id,
                 formal: !!(isFormal && tier.allowFormalLoot),
                 elapsedSec: +sec.toFixed(2),
+                grade: rank || 'A',
                 mvpName: report && report.mvp ? report.mvp.name : '',
                 at: now
             });
@@ -442,6 +596,10 @@
                 isNewRecord: isNewRecord,
                 prevBestSec: prevBest,
                 bestSec: rec.bestClearSec[tier.id],
+                bestGrade: rec.bestGrade[tier.id] || rank || 'A',
+                pityCount: rec.heroicPity || 0,
+                pityThreshold: PITY_THRESHOLD,
+                pityReset: pityReset,
                 cooldownLeftSec: (isFormal && tier.allowFormalLoot) ? spec.cooldownSec : 0
             };
         }
@@ -456,6 +614,8 @@
             getState: loadState,
             getBossRecord: getBossRecord,
             getCooldownLeftSec: getCooldownLeftSec,
+            getRushTicketCost: getRushTicketCost,
+            consumeRushTicket: consumeRushTicket,
             canEnterFormal: canEnterFormal,
             recordVictory: recordVictory,
             clearForTest: clearForTest
@@ -479,8 +639,8 @@
         // 王專屬機制統計（長老：雷電能量斷招／蓄滿、幻影擊破；其他王的召喚護衛也一併計入）
         var mech = {
             channels: 0, channelInterrupts: 0, channelReleased: 0, addsSummoned: 0, addsKilled: 0,
-            // 克特：盾擊命中／閃開、架勢反彈總量、審判落雷波及人次
-            shieldBashHits: 0, shieldBashDodged: 0, stanceReflectDmg: 0, judgmentVictims: 0
+            // 克特：盾擊命中／閃開、架勢反彈總量、審判落雷波及人次；玩家被王大招命中總次數
+            shieldBashHits: 0, shieldBashDodged: 0, stanceReflectDmg: 0, judgmentVictims: 0, playerCastHitsTaken: 0
         };
         var addUidSet = {};
         var battleId = String(opts.battleId || (bossSpec.id + '_' + Date.now().toString(36) + '_' + (++battleSeq)));
@@ -594,8 +754,9 @@
                 }
             } else if (ev.type === 'boss_channel_released') {
                 mech.channelReleased += 1;
-            } else if (ev.type === 'boss_cast_hit' && ev.skn === '盾擊') {
-                mech.shieldBashHits += 1;
+            } else if (ev.type === 'boss_cast_hit') {
+                mech.playerCastHitsTaken += 1;
+                if (ev.skn === '盾擊') mech.shieldBashHits += 1;
             } else if (ev.type === 'boss_stance_reflect' && ev.dmg > 0) {
                 mech.stanceReflectDmg += Math.floor(ev.dmg);
             } else if (ev.type === 'boss_judgment_strike') {
@@ -661,6 +822,17 @@
             });
 
             var mvp = computeMvp(rows);
+            var playerRow = members.get('player') || { interrupts: 0, dodges: 0, downedCount: 0 };
+            var finalLoot = lootInfo || { exp: 0, gold: 0, drops: [] };
+            var dropsArr = Array.isArray(finalLoot.drops) ? finalLoot.drops : [];
+            var grade = computeCombatGrade({
+                outcome: outcome || 'victory',
+                castHitsTaken: mech.playerCastHitsTaken || 0,
+                interrupts: playerRow.interrupts || 0,
+                dodges: playerRow.dodges || 0,
+                downedCount: playerRow.downedCount || 0
+            });
+            var hasMajorLoot = dropsArr.some(isMajorLootDrop);
             return {
                 battleId: battleId,
                 outcome: outcome || 'victory',
@@ -676,9 +848,11 @@
                 totalHealing: totalHeal,
                 totalTaken: totalTaken,
                 mvp: mvp,
+                grade: grade,
+                hasMajorLoot: hasMajorLoot,
                 members: rows,
                 mechanics: Object.assign({}, mech),
-                loot: lootInfo || { exp: 0, gold: 0, drops: [] }
+                loot: finalLoot
             };
         }
 
@@ -692,6 +866,7 @@
 
     return {
         LEDGER_STORAGE_KEY: LEDGER_STORAGE_KEY,
+        PITY_THRESHOLD: PITY_THRESHOLD,
         BOSS_CATALOG: BOSS_CATALOG,
         BOSS_ORDER: BOSS_ORDER,
         DIFFICULTY_TIERS: DIFFICULTY_TIERS,
@@ -702,6 +877,9 @@
         recommendedSandboxTier: recommendedSandboxTier,
         getBossSpec: getBossSpec,
         resolveBossCombatProfile: resolveBossCombatProfile,
+        computeCombatGrade: computeCombatGrade,
+        isMajorLootDrop: isMajorLootDrop,
+        getBossFeaturedDrops: getBossFeaturedDrops,
         createBossHallLedger: createBossHallLedger,
         createEncounterTracker: createEncounterTracker
     };

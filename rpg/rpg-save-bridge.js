@@ -28,14 +28,19 @@
             try { return (typeof player !== 'undefined' && player && player.cls) ? player : null; }
             catch (e) { return null; }
         };
-        var callGainItem = deps.gainItem || function (id, cnt, silent) {
-            try { if (typeof gainItem === 'function') return gainItem(id, cnt, silent); }
-            catch (e) {}
+        var callGainItem = deps.gainItem || function (id, cnt, silent, blessRate) {
+            try {
+                if (typeof gainItem === 'function') {
+                    return gainItem(id, cnt, silent, false, false, false, null, blessRate !== undefined ? blessRate : null);
+                }
+            } catch (e) {}
             return false;
         };
         var callCheckLevelUp = deps.checkLevelUp || function () {
-            try { if (typeof checkLevelUp === 'function') return checkLevelUp(); }
-            catch (e) {}
+            try {
+                if (typeof checkLvUp === 'function') return checkLvUp();
+                if (typeof checkLevelUp === 'function') return checkLevelUp();
+            } catch (e) {}
         };
         var callSaveGame = deps.saveGame || function () {
             try { if (typeof saveGame === 'function') return saveGame(); }
@@ -141,11 +146,16 @@
             var goldGain = Math.max(0, Math.floor(Number(ev.gold) || 0));
             var drops = Array.isArray(ev.drops) ? ev.drops : [];
 
-            // 設定擊殺上下文（供 afk-ancdrop / afk-relicaffix 辨識為打怪掉落），finally 必清除
+            // 設定擊殺上下文（同時提供 n 與 name 供原版 gainItem 頭目 10% 祝福率、afk-ancdrop 與 afk-relicaffix 辨識），finally 必清除
             var prevLootCtx = typeof root._lootMobInfo !== 'undefined' ? root._lootMobInfo : undefined;
             try {
                 if (typeof root !== 'undefined') {
-                    root._lootMobInfo = { name: ev.mobName || '', boss: !!(ev.boss || ev.isBoss) };
+                    root._lootMobInfo = {
+                        n: ev.mobName || '',
+                        name: ev.mobName || '',
+                        lv: Number(ev.mobLv) || 0,
+                        boss: !!(ev.boss || ev.isBoss)
+                    };
                 }
                 lp.exp = (Number(lp.exp) || 0) + expGain;
                 lp.gold = (Number(lp.gold) || 0) + goldGain;
@@ -156,7 +166,12 @@
                     if (dr && dr.id && (Number(dr.count) || 1) > 0) {
                         var hasDb = (typeof root !== 'undefined' && root.DB && root.DB.items);
                         if (hasDb && !root.DB.items[dr.id]) continue;
-                        callGainItem(dr.id, Number(dr.count) || 1, true);
+                        // 透過 gainItem 第 8 參數 blessRate 指定 1/0，寫入原版 bless 欄位且避免與戰鬥引擎重複擲 10% 祝福
+                        var explicitBless = (ev.boss || ev.isBoss) ? (dr.blessed ? 1 : 0) : null;
+                        var gainedObj = callGainItem(dr.id, Number(dr.count) || 1, true, explicitBless);
+                        if (gainedObj && typeof gainedObj === 'object' && gainedObj.bless && !dr.blessed) {
+                            dr.blessed = true;
+                        }
                         bridgeState.totalSyncedDrops += (Number(dr.count) || 1);
                     }
                 }
@@ -190,8 +205,10 @@
                 });
             }
 
-            // 稀有掉落或距上次落盤超過 15 秒即安全落盤
-            var hasRare = drops.some(function (d) { return d && (d.rarity === 'rare' || d.rarity === 'epic'); });
+            // 稀有／傳說／祝福／保底掉落或距上次落盤超過 15 秒即安全落盤
+            var hasRare = drops.some(function (d) {
+                return d && (d.rarity === 'rare' || d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea);
+            });
             var now = nowFn();
             if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
                 flushToDisk(false);
