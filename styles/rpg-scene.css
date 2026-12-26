@@ -173,7 +173,7 @@
 .rpg-hall-rstats{font-size:10.5px;color:#b2a793;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .rpg-hall-rmeta{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;color:#8cc8e6;}
 .rpg-hall-hero{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(20,18,16,0.95) 0%,rgba(12,11,10,0.98) 100%);border:1px solid #725d3c;box-shadow:inset 0 0 0 1px #090807,0 10px 26px rgba(0,0,0,0.8);overflow:hidden;}
-.rpg-hall-hero-art{position:relative;height:clamp(92px,13.5vh,144px);background-size:cover;background-position:center center;border-bottom:1px solid #6e5938;display:flex;flex-direction:column;justify-content:space-between;padding:7px 12px;box-sizing:border-box;}
+.rpg-hall-hero-art{position:relative;height:clamp(80px,11.5vh,132px);background-size:cover;background-position:center center;border-bottom:1px solid #6e5938;display:flex;flex-direction:column;justify-content:space-between;padding:6px 11px;box-sizing:border-box;}
 .rpg-hall-hero-scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,8,7,0.95) 0%,rgba(10,8,7,0.72) 44%,rgba(10,8,7,0.14) 76%,rgba(10,8,7,0.28) 100%),linear-gradient(180deg,rgba(8,7,6,0.32) 0%,transparent 42%,rgba(9,8,7,0.94) 100%);pointer-events:none;}
 .rpg-hall-hero-top{position:relative;z-index:2;display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;}
 .rpg-hall-hero-pill{padding:2px 8px;background:rgba(12,10,8,0.84);border:1px solid #7c6744;font-size:11px;color:#efe3c4;text-shadow:0 1px 2px #000;}
@@ -183,7 +183,7 @@
 .rpg-hall-hero-title{font-size:19px;font-weight:700;color:#ffeab0;line-height:1.12;text-shadow:0 2px 6px #000,0 0 10px rgba(0,0,0,0.95);}
 .rpg-hall-hero-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:1px;}
 .rpg-hall-hero-badges span{padding:1px 7px;background:rgba(14,12,10,0.86);border:1px solid rgba(196,158,86,0.58);font-size:11px;color:#f3e5c0;}
-.rpg-hall-hero-body{padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px;flex:1;justify-content:space-between;}
+.rpg-hall-hero-body{padding:6px 11px 8px;display:flex;flex-direction:column;gap:5px;flex:1;justify-content:space-between;}
 .rpg-hall-mech-title{font-size:10.5px;color:#b8aa90;letter-spacing:0.4px;}
 .rpg-hall-mech-list{display:flex;flex-wrap:wrap;gap:5px;}
 .rpg-hall-mech-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:rgba(28,22,16,0.9);border:1px solid #6b583a;font-size:11.5px;color:#efe5cf;}
@@ -194,6 +194,29 @@
 .rpg-hall-drop-chip.is-owned{border-color:#4b5563;background:rgba(24,26,24,0.85);color:#9ca3af;}
 .rpg-hall-pity{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;background:rgba(44,24,12,0.88);border:1px solid #b45309;font-size:10.5px;color:#fed7aa;font-weight:700;}
 .rpg-hall-pity.is-ready{border-color:#facc15;background:linear-gradient(90deg,rgba(146,64,14,0.9),rgba(126,34,206,0.75));color:#fef08a;box-shadow:0 0 10px rgba(250,204,21,0.35);}
+.rpg-hall-sigil-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;background:rgba(30,22,12,0.92);border:1px solid #c69a5c;font-size:10.5px;color:#f8dc92;font-weight:700;}
+.rpg-hall-sigil-btn{padding:2px 8px;cursor:pointer;font-size:10.5px;font-weight:700;color:#fff4d6;background:linear-gradient(180deg,#6e5122 0%,#3c2a10 100%);border:1px solid #e2bc72;text-shadow:0 1px 2px #000;}
+.rpg-hall-sigil-btn:hover{filter:brightness(1.16);border-color:#fff2c6;}
+.rpg-hall-sigil-btn.is-on{background:linear-gradient(180deg,#7c2d12 0%,#451a03 100%);border-color:#facc15;color:#fef08a;}
+.rpg-hall-oaths{display:flex;flex-direction:column;gap:4px;padding:5px 7px;background:rgba(28,16,14,0.78);border:1px solid #7c4a32;}
+.rpg-hall-oaths-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px;color:#f3c69f;}
+.rpg-hall-oaths-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+.rpg-hall-oath-btn{padding:4px 6px;cursor:pointer;font-size:11px;font-weight:700;color:#d6c6b2;background:rgba(20,16,14,0.94);border:1px solid #5c4938;text-align:center;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rpg-hall-oath-btn:hover{border-color:#d97706;color:#fff2d6;}
+.rpg-hall-oath-btn.is-on{background:linear-gradient(180deg,rgba(153,27,27,0.88) 0%,rgba(69,10,10,0.95) 100%);border-color:#f87171;color:#fef08a;box-shadow:inset 0 1px 0 rgba(255,214,170,0.22),0 0 8px rgba(220,38,38,0.32);}
+.rpg-hall-merc-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;padding:1px 7px;background:rgba(46,32,14,0.9);border:1px solid #b5893d;font-size:11px;color:#f5dda0;}
+.rpg-hall-merc-btn{padding:1px 8px;cursor:pointer;font-size:10.5px;font-weight:700;color:#fff7e0;background:linear-gradient(180deg,#6e5122 0%,#33240f 100%);border:1px solid #e8c477;white-space:nowrap;}
+.rpg-hall-merc-btn:hover{filter:brightness(1.16);border-color:#fff2c6;}
+.rpg-hall-sigil-shop{display:flex;flex-direction:column;gap:5px;padding:6px 8px;background:rgba(16,13,10,0.94);border:1px solid #8a6d3b;max-height:178px;overflow-y:auto;}
+.rpg-hall-sigil-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px;background:rgba(28,23,18,0.92);border:1px solid #4d4131;font-size:11.5px;}
+.rpg-hall-sigil-row.is-legend .rpg-hall-sigil-name{color:#f5d0fe;}
+.rpg-hall-sigil-name{color:#fde68a;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rpg-hall-sigil-cost{color:#d6c39a;font-size:11px;white-space:nowrap;margin-right:6px;}
+.rpg-hall-sigil-exbtn{padding:2px 9px;cursor:pointer;font-size:11px;font-weight:700;color:#fff4d6;background:linear-gradient(180deg,#7c5b22 0%,#443010 100%);border:1px solid #eab962;white-space:nowrap;}
+.rpg-hall-sigil-exbtn:hover:not(:disabled){filter:brightness(1.16);border-color:#fff2c6;}
+.rpg-hall-sigil-exbtn:disabled{opacity:0.55;cursor:not-allowed;background:#24211e;border-color:#524b42;color:#9ca3af;}
+.rpg-rep-sigil{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;background:rgba(82,56,18,0.85);border:1px solid #eab962;color:#fef08a;font-size:11.5px;font-weight:700;margin-left:6px;}
+.rpg-rep-oath-tag{display:inline-flex;align-items:center;padding:1px 6px;background:rgba(127,29,29,0.85);border:1px solid #f87171;color:#fecaca;font-size:10.5px;font-weight:700;}
 .rpg-hall-rule-note{font-size:10.5px;color:#a89b84;line-height:1.35;}
 .rpg-hall-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;align-items:center;}
 .rpg-hall-act-primary,.rpg-hall-act-secondary{min-height:38px;width:100%;max-width:276px;justify-self:center;padding:5px 10px;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:0.8px;color:#fff4d6;text-shadow:0 1px 2px #000;}
@@ -255,8 +278,9 @@
   .rpg-hall-roster{flex-direction:row;overflow-x:auto;max-width:100%;padding-bottom:4px;}
   .rpg-hall-roster-item{min-width:162px;max-width:190px;flex-shrink:0;}
   .rpg-hall-hero{min-width:0;max-width:100%;}
-  .rpg-hall-hero-art{height:132px;}
+  .rpg-hall-hero-art{height:126px;}
   .rpg-hall-hero-head{max-width:92%;}
+  .rpg-hall-oath-btn{padding:4px 3px;font-size:10px;}
   .rpg-hall-actions{grid-template-columns:1fr;gap:6px;}
   .rpg-hall-act-primary,.rpg-hall-act-secondary{max-width:none;}
 }

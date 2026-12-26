@@ -429,6 +429,204 @@
         });
     }
 
+    // ---- 血盟誓約（只在英雄難度生效；只加印記，不碰掉寶率與祝福率） ----
+
+    var OATH_ORDER = Object.freeze(['oath_frost_flask', 'oath_haste_cast', 'oath_wrath']);
+
+    var OATH_CATALOG = Object.freeze({
+        oath_frost_flask: Object.freeze({
+            id: 'oath_frost_flask', label: '斷水霜蝕',
+            shortDesc: '常駐藥水霜化（補血減半）且單場限飲 5 瓶',
+            sigilBonus: 1, heroicOnly: true, potionLimit: 5, permaFrost: true
+        }),
+        oath_haste_cast: Object.freeze({
+            id: 'oath_haste_cast', label: '疾詠壓迫',
+            shortDesc: '首領技能冷卻加快 25%、詠唱縮短 12%',
+            sigilBonus: 1, heroicOnly: true, cdMultScale: 0.75, castTimeScale: 0.88
+        }),
+        oath_wrath: Object.freeze({
+            id: 'oath_wrath', label: '狂怒重創',
+            shortDesc: '首領普攻與大招傷害提高 35%',
+            sigilBonus: 1, heroicOnly: true, dmgMultScale: 1.35, castFloorScale: 1.3125
+        })
+    });
+
+    function normalizeOathIds(oathIds, difficulty) {
+        if (difficulty !== 'heroic' || !Array.isArray(oathIds)) return [];
+        return OATH_ORDER.filter(function (id) { return oathIds.indexOf(id) >= 0; });
+    }
+
+    /**
+     * 純函式：回傳套用誓約後的首領數值拷貝，不動傳入的 profile
+     */
+    function applyOathsToBossProfile(profile, oathIds) {
+        var out = Object.assign({}, profile);
+        var ids = normalizeOathIds(oathIds, out.difficultyTag || 'heroic');
+        if (Array.isArray(out.dmg)) out.dmg = out.dmg.slice();
+        if (ids.indexOf('oath_haste_cast') >= 0) {
+            var haste = OATH_CATALOG.oath_haste_cast;
+            out.cdMult = Number(((out.cdMult || 1) * haste.cdMultScale).toFixed(4));
+            out.oathCastTimeScale = haste.castTimeScale;
+        }
+        if (ids.indexOf('oath_wrath') >= 0) {
+            var wrath = OATH_CATALOG.oath_wrath;
+            // dmg 是「骰數 d 面數」：只放大面數（與英雄 dmgMult 同一作法），骰數一起乘會變成約 1.8 倍
+            if (out.dmg) out.dmg[1] = Math.round(out.dmg[1] * wrath.dmgMultScale);
+            out.db = Math.round((out.db || 0) * wrath.dmgMultScale);
+            out.castDmgScale = Number(((out.castDmgScale || 1) * wrath.dmgMultScale).toFixed(4));
+            out.castFloorScale = wrath.castFloorScale;
+        }
+        out.activeOaths = ids;
+        return out;
+    }
+
+    // ---- 討伐印記（跟角色走，存 player.modBossSigils = { counts, exchanged, migrated }） ----
+
+    // 兌換價依表定掉率：1% 以上 24 枚、0.1%～未滿 1% 60 枚；未滿 0.1% 與 100% 必掉不開放
+    var SIGIL_EXCHANGE_COSTS = Object.freeze({
+        blackelder: Object.freeze({
+            wpn_mana_orb: 60, arm_84: 24, arm_96: 24, bk_thunder: 24, acc_125: 24, acc_130: 60
+        }),
+        baphomet: Object.freeze({
+            wpn_powerless_baphomet: 60, amr_baphomet: 24, bk_summon: 60, bk_earthquake: 24, arm_88: 60
+        }),
+        dk: Object.freeze({
+            wpn_dk_flameblade: 60, bk_counter_barrier: 60, hlm_dk: 24, amr_dk: 24, glv_dk: 24, bot_dk: 24
+        }),
+        elder: Object.freeze({
+            bk_thunder: 60, bk_heal2: 60, arm_87: 60
+        }),
+        kurt: Object.freeze({
+            wpn_kurt_sword: 60, hlm_kurt: 24, amr_kurt: 24, arm_101: 24, arm_97: 24, bk_shock_stun: 24
+        }),
+        giltas: Object.freeze({
+            wpn_giltas_sword: 60, wpn_giltas_wand: 60, wpn_rotten_longbow: 60, shd_rebel: 60,
+            bk_meteor: 24, bk_disintegrate: 24, bk_heal_energy_storm: 24
+        })
+    });
+
+    var SIGILS_PER_HEROIC_CLEAR = 2;
+
+    function computeSigilReward(opts) {
+        opts = opts || {};
+        var spec = getBossSpec(opts.bossId);
+        var base = 0;
+        var oathBonus = 0;
+        if (opts.formalMode && opts.difficulty === 'authentic') {
+            base = 1;
+        } else if (opts.formalMode && opts.difficulty === 'heroic') {
+            base = opts.gradeRank === 'SSS' ? 3 : SIGILS_PER_HEROIC_CLEAR;
+            oathBonus = normalizeOathIds(opts.oathIds, 'heroic').length;
+        }
+        return { bossId: spec.id, base: base, oathBonus: oathBonus, count: base + oathBonus };
+    }
+
+    function hasOwn(obj, key) {
+        return !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+    }
+
+    function toSigilCount(v) {
+        var n = Math.floor(Number(v));
+        return Number.isSafeInteger(n) && n > 0 ? n : 0;
+    }
+
+    // 牽涉帳目時不可用 getBossSpec：它查不到會退回巴風特，會把印記記到別的王頭上
+    function resolveSigilBossId(bossId) {
+        if (BOSS_ORDER.indexOf(bossId) >= 0) return bossId;
+        for (var i = 0; i < BOSS_ORDER.length; i++) {
+            if (BOSS_CATALOG[BOSS_ORDER[i]].mobId === bossId) return BOSS_ORDER[i];
+        }
+        return null;
+    }
+
+    function getSigilState(playerObj, bossId) {
+        var src = playerObj && playerObj.modBossSigils;
+        if (!src || typeof src !== 'object') src = {};
+        var counts = {};
+        var exchanged = {};
+        BOSS_ORDER.forEach(function (id) {
+            counts[id] = hasOwn(src.counts, id) ? toSigilCount(src.counts[id]) : 0;
+            exchanged[id] = hasOwn(src.exchanged, id) && Array.isArray(src.exchanged[id]) ? src.exchanged[id].slice() : [];
+        });
+        var bid = bossId ? resolveSigilBossId(bossId) : null;
+        return {
+            counts: counts,
+            exchanged: exchanged,
+            migrated: src.migrated === true,
+            count: bossId ? (counts[bid] || 0) : undefined
+        };
+    }
+
+    function judgeExchange(playerObj, cost, have, owned, exchanged) {
+        if (!playerObj || !playerObj.cls) return 'no_player';
+        if (!(cost > 0)) return 'not_exchangeable';
+        if (owned) return 'already_owned';
+        if (exchanged) return 'already_exchanged';
+        return have < cost ? 'insufficient_sigils' : 'ok';
+    }
+
+    function getBossSigilCatalog(bossId, dbItems, playerObj, warehouseItems) {
+        var bid = resolveSigilBossId(bossId);
+        if (!bid) return [];
+        var costs = SIGIL_EXCHANGE_COSTS[bid];
+        var st = getSigilState(playerObj, bid);
+        return getBossFeaturedDrops(bid, dbItems, playerObj, warehouseItems).filter(function (it) {
+            return hasOwn(costs, it.id);
+        }).map(function (it) {
+            var exchanged = st.exchanged[bid].indexOf(it.id) >= 0;
+            var reason = judgeExchange(playerObj, costs[it.id], st.count, it.owned, exchanged);
+            return {
+                id: it.id,
+                name: it.name,
+                cost: costs[it.id],
+                rarity: it.rarity,
+                isRelic: it.isRelic,
+                isLegend: it.isLegend,
+                owned: it.owned,
+                exchanged: exchanged,
+                canExchange: reason === 'ok',
+                reason: reason
+            };
+        });
+    }
+
+    function quoteExchange(bossId, itemId, playerObj, dbItems, warehouseItems) {
+        var bid = resolveSigilBossId(bossId);
+        var row = null;
+        getBossSigilCatalog(bid, dbItems, playerObj, warehouseItems).forEach(function (it) {
+            if (it.id === itemId) row = it;
+        });
+        var have = bid ? getSigilState(playerObj, bid).count : 0;
+        var reason = row ? row.reason : judgeExchange(playerObj, 0, have, false, false);
+        var cost = row ? row.cost : 0;
+        return {
+            ok: reason === 'ok',
+            bossId: bid || bossId,
+            itemId: itemId,
+            name: row ? row.name : itemId,
+            cost: cost,
+            have: have,
+            after: reason === 'ok' ? have - cost : have,
+            reason: reason
+        };
+    }
+
+    /**
+     * 印記上線前的英雄通關一次性補發（每場 2 枚）；只試算，入帳由存檔橋接負責
+     */
+    function computeLegacySigilBackfill(ledgerState, playerObj) {
+        if (!playerObj || getSigilState(playerObj).migrated) return { needed: false, total: 0, grants: {} };
+        var bosses = (ledgerState && ledgerState.bosses) || {};
+        var grants = {};
+        var total = 0;
+        BOSS_ORDER.forEach(function (id) {
+            var n = toSigilCount(bosses[id] && bosses[id].heroicClears) * SIGILS_PER_HEROIC_CLEAR;
+            if (n > 0) grants[id] = n;
+            total += n;
+        });
+        return { needed: true, total: total, grants: grants };
+    }
+
     /**
      * 經濟冷卻、非酋保底與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
      * 支援選填 scopeKey（依角色／存檔位分帳；未傳時維持原 LEDGER_STORAGE_KEY 相容既有呼叫與測試）
@@ -959,6 +1157,17 @@
         computeHeroicPartyHpMult: computeHeroicPartyHpMult,
         isMajorLootDrop: isMajorLootDrop,
         getBossFeaturedDrops: getBossFeaturedDrops,
+        OATH_ORDER: OATH_ORDER,
+        OATH_CATALOG: OATH_CATALOG,
+        OATHS: OATH_CATALOG,
+        normalizeOathIds: normalizeOathIds,
+        applyOathsToBossProfile: applyOathsToBossProfile,
+        SIGIL_EXCHANGE_COSTS: SIGIL_EXCHANGE_COSTS,
+        computeSigilReward: computeSigilReward,
+        getSigilState: getSigilState,
+        getBossSigilCatalog: getBossSigilCatalog,
+        quoteExchange: quoteExchange,
+        computeLegacySigilBackfill: computeLegacySigilBackfill,
         createBossHallLedger: createBossHallLedger,
         createEncounterTracker: createEncounterTracker
     };

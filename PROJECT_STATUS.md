@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md — 放置天堂 HD-2D 雙模式版進度（v4.0 一體化原生重組・M5.5 發版前收官）
 
-- **分支**：`v4-unified`（線上已發版標籤：`v4.1.2`；本機最新收官 **`v4.2.0` 第 6 王吉爾塔斯** 尚未推送）
-- **版本指紋**：`BUILD_ID: 1226-1729`｜`CODE_VERSION: code-b8e5cd31a6c3`（**`verify-all.mjs --release` 8/8 全過**、39 支單元測試 **314/314**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙測試通過）
+- **分支**：`v4-unified`（線上已發版標籤：`v4.2.0`；本機最新收官 **`v4.3.0` 討伐印記 × 血盟誓約 × 傭兵助戰引導** 尚未推送）
+- **版本指紋**：`BUILD_ID: 1226-1927`｜`CODE_VERSION: code-aa0937fbedca`（**`verify-all.mjs --release` 8/8 全過**、40 支單元測試 **334/334**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙測試通過）
 - **架構定位**：自 `v4-unified`（v4.0）起正式脫鉤 `pp771007`／`shines871` 上游鏡像機制，轉型為零建置純靜態一體化原生專案，100% 維持既有 `SIG1` 正式存檔相容、`assets/` 與 `public/` 純淨不汙染；原生分層為 `core/`（8 支）、`ui/`（7 支）、`data/`（2 支）、`styles/`（9 支）、`audio/`（1 支），根目錄 76 支 `afk-*.js` 收斂至 1 支逃生門地基 `afk-toggles.js`。
 - **預設畫質策略**：**`✨ HD-2D 原味`**（三段即時切換：**`✨ HD-2D 原味` / `🕹️ 純經典` / `🔋 省電`**，已移除「全 HD 重製」單張切腿／浮空角色分支）；保留 100% 原版全 16 職業武器 8 向動畫、239 種變身、551 隻怪物逐幀動作、129 組原版 `assets/fx/` 魔法特效與 64×64 原版圖示。
 - **視覺與圖集盤點**：`rpg/arenas/` 共 **44 張**預渲染 HD-2D 大底圖（5 張 `1920×1080` 討伐殿堂＋16 張 `1600×900` 野外分區覆蓋 140+ 鍵名＋23 張 `1600×900` 安全區功能地景）；`rpg/` 共 **5 組**預烘焙 Atlas（`rpg-boot-bundle`、`rpg-extra-bundle`、`rpg-zone-ti2f-bundle`、`rpg-zone-boss-bundle`、`rpg-companions-bundle`，每張皆 `<= 2048×2048`）；另保留 `rpg/hd/`（28 件 WebP，共 **392 KB**）。
@@ -72,6 +72,7 @@
 | **v4.1.1（三視角總健檢收官：安全止血 × 效能精修）** | ✅ 完成 | **雙分頁寫入鎖統一收口與陳舊防護（`mod/mod-writer-lock.js`、`mod/mod-bootstrap.js`、`core/mode-controller.js`、`core/offline-engine.js`、`core/save-engine.js`、`js/12-npc-quests.js`、`js/13-shop-save.js`）**：新增 `canWriteNow()`＋`stale_tab_reload` 陳舊唯讀防覆寫、頂部常駐唯讀條 `#mod-readonly-banner`、`pagehide` 放鎖與 Web Locks 備援；鎖安裝移至工具列開關前不可誤關；唯讀分頁絕不跑離線結算與推進錨點，檢查點真實落盤；道具交易、倉庫、單角匯入與完整還原全接寫入鎖。<br>**沙盒全隔離與快照回滾（`mod/mod-sandbox-rules.js`、`mod/mod-snapshots.js`、`mod/mod-shell-integrate.js`、`rpg/rpg-save-bridge.js`）**：沙盒硬擋 2D 正式互通與單角匯出，納管討伐帳本與 `afk_*` 離線鍵，`isActive()` 僅看實際狀態；IndexedDB 補 `onabort`＋逾時、還原失敗自動回滾、備份失敗不再放行正式互通。<br>**2D 殿堂防作弊、分角帳本與效能止血（`rpg/rpg-scene.js`、`rpg/rpg-combat.js`、`rpg/rpg-boss-hall.js`、`ui/l1-stage-idle.js`、`ui/l1-dock.js`、`ui/l1-window-manager.js`、`mod/mod-audio-fx.js`）**：快取同伴名牌消除 720 次/秒 GPU 重繪、選王面板只讀快照杜絕免費回滿血魔、分角帳本與 `sessionTag` 防擊殺撞號、真隨機種子、清理場景特效與浮字上限 28、輕量 `getTacticalState()`＋隊伍列 diff guard、統一中文錯誤對照；登入頁延後預熱 Phaser；`clampTownLabels` 兩階段讀寫與 3 處背景 `document.hidden` 節流 | 新增 30 項安全與效能測試，雙簽章（`1226-1553` / `code-18983419fb83`）與 **`node scripts/verify-all.mjs --release` 8/8 全過**（37 支、**288/288**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙通過）；真 Chrome 實機複測 4/4 全過（登入頁 `0` Phaser 請求、雙分頁唯讀條＋`stale_tab_reload` 保護新增金幣重整完好、沙盒硬擋正式討伐白話中文提示、殿堂扣血開選王面板 `1749→1749` 不回滿，`0 pageerror`／`0 console.error`／`0 HTTP>=400`） |
 | **v4.1.2（`rpg/rpg-scene.js` 模組化架構大瘦身）** | ✅ 完成 | **9,527 行單體拆解為 6 支模組 JS ＋ 1 支純 CSS**：抽出 `styles/rpg-scene.css`（330 行，`<link>` 掛載）與 5 支按需並聯載入子模組（`rpg/rpg-scene-{data,hud,assets,renderer,entities}.js`，嚴格維持 `index.html` `<= 75` 支 `<script>`、登入頁 0 請求），主協調器 `rpg/rpg-scene.js` 瘦身至 ~1,300 行；升級 `scripts/stamp-code-versions.mjs` 自動壓章子模組 `?v=` 並對缺檔報錯、`sw.js` 新增 `hasRpgSubmodulesInKeep` 保護動態子模組；新增 `openingPromise` 防連按雙開重入與模式切換後統一 `rollbackOpen()` 異常回滾，並經 Claude Opus 5.6 獨立審查清光 P0/P1/P2 | 新增 5 項模組化與反遮蔽守門測試，雙簽章（`1226-1654` / `code-804a0e9f21ae`）與 **`node scripts/verify-all.mjs --release` 8/8 全過**（65 支語法、38 支、**293/293**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙通過）；真 Chrome 實機複測 4/4 全過（登入頁 `0` Phaser／`0` 子模組、雙開防重入 1 遮罩 1 canvas、三段畫質熱切含經典／省電、底圖 404 安全退回不卡 99%、手機 390×844 `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`） |
 | **v4.2.0（第 6 位終局 BOSS《異界魔王 吉爾塔斯》）** | ✅ 完成 | **專屬聖地大底圖、原廠鎖定立繪與半身破地序列**：新增 `rpg/arenas/arena_giltas.jpg`（`1920×1080` 受詛咒黑暗妖精聖地八角召喚平台，1:1 格網校準東南石橋進場點 `(28.0, 14.5)`）與 `rpg/ui/l1_boss_giltas_hd.jpg`（`640×360` 雙圖鎖定 `assets/anim/吉爾塔斯/skill_6.png` HD Remaster）；本體動畫直接按需抽幀載入專案既有 `assets/anim/吉爾塔斯/`（42 幀）與 `assets/fx/{流星雨,劇毒漩渦}/`，零污染 `assets/`。<br>**四大終局機制與完整掉寶**：坐鎮裂隙 `stationaryBoss`（真身 `58,000`／英雄 `62,000`／6 傭縮放 `143,840`、普攻 `0.42×`）；實作可斷招三系反傷 **【血壁空間】**（近戰／遠程／魔法 40% 反傷、單次上限 35% MaxHP、絕對屏障免疫）、**【岩漿流星雨】**（3/5 區＋6s 灼燒 DoT＋英雄藥水霜化）、**【沙塵暴】**（可斷招＋3.5s 沉默）與 **【毒氣風暴】**（半血雙環＋8s 劇毒 DoT）；掛接 `DB.mobs.sanct_giltas` 全掉落表與 8 件焦點大寶；接通三色 `#rpg-reflect-wall-banner`、脈動結界光環、`#rpg-debuff-strip`、戰報血壁／沉默統計、巨型頭目去重疊世界名牌與柔和熔岩裂紋焦痕 | 新增 `tests/unit/boss-hall-giltas.test.mjs`（21/21 全綠），雙簽章（`1226-1729` / `code-b8e5cd31a6c3`）與 **`node scripts/verify-all.mjs --release` 8/8 全過**（65 支語法、39 支、**314/314**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙通過）；真 Chrome 實機驗證 5 畫面全數親眼驗收通過（`1280×800` 6 王一屏選王與 8 大寶、流星雨灼燒與柔和焦暈、血壁空間魔法紫環／遠程金環、戰報血壁指標、手機 `390×844` `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`） |
+| **v4.3.0（討伐印記定向兌換 × 三條血盟誓約 × 傭兵助戰引導）** | ✅ 完成 | **六王討伐印記與定向防歪（`rpg/rpg-boss-hall.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-combat.js`）**：各王獨立印記隨角色存於 `player.modBossSigils`（完整相容 `SIG1` 匯出入，舊玩家依 `heroicClears` 一次性補發每場 2 枚）；正式通關產出真身 1／英雄 2／英雄 SSS 3 枚＋每條誓約 +1 枚，擊殺即強制落盤；價目表嚴格對齊真實掉落表（≥1% 24 枚共 18 件、0.1%–0.5% 60 枚共 15 件，排除 <0.1% 與必掉封印），限未持有且每件每角限換 1 次、不附祝福，經原版 `runItemTransaction` 原子寫入與失敗回滾。<br>**三條英雄專屬血盟誓約（純加印記、不碰掉率）**：斷水霜蝕（常駐霜化補血減半＋限飲 5 瓶）、疾詠壓迫（冷卻 ×0.75／詠唱 ×0.88 保留短詠與 0.5s 逃生）、狂怒重創（普攻與紅圈 ×1.35、保底 16%→21%）。<br>**選王介面、實戰 HUD 與傭兵引導（`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-entities.js`、`styles/rpg-scene.css`）**：本尊列內嵌傭兵上限倍率與一鍵招募按鈕、原位切換「印記定向兌換」視圖、`1280×800` 嵌入式立滿 3 誓約一屏免捲動、實戰誓約徽章與常駐斷水剩餘瓶數條、擊殺印記飄字與戰報誓約／印記明細 | 新增 `tests/unit/v430-sigils-oaths.test.mjs`（20/20 全綠，含 6 王 ×150 場掉寶同源與 7 份真實 `SIG1` 往返），雙簽章（`1226-1927` / `code-aa0937fbedca`）與 **`node scripts/verify-all.mjs --release` 8/8 全過**（65 支語法、40 支、**334/334**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙通過）；真 Chrome 載入真實 Lv.84 王族存檔全路徑實機驗收 5 畫面親眼通過（嵌入式一屏選王含傭兵引導與 3 誓約、帶 4 分身擊殺 3 誓約英雄長老觸發限水獲 `討伐印記 +5 枚`、點擊 UI 兌換《吉爾塔斯之劍》無祝福且 `page.reload()` 後 100% 持久化、手機 `390×844` 零溢位零截字，`0 pageerror`／`0 console.error`／`0 HTTP>=400`） |
 
 ---
 
@@ -94,8 +95,8 @@
 ## v4.0 發版前檢查清單與未覆蓋項目
 
 ### 已完成
-- [x] `node scripts/verify-all.mjs --release` **8/8 關全數通過**（39 支單元測試 **314/314**、台灣用語禁用詞 `FORBIDDEN_HITS=0`、資產邊界純淨、第 8 關真瀏覽器冒煙通過）
-- [x] 雙簽章通過（`BUILD_ID: 1226-1729`、`CODE_VERSION: code-b8e5cd31a6c3`）
+- [x] `node scripts/verify-all.mjs --release` **8/8 關全數通過**（40 支單元測試 **334/334**、台灣用語禁用詞 `FORBIDDEN_HITS=0`、資產邊界純淨、第 8 關真瀏覽器冒煙通過）
+- [x] 雙簽章通過（`BUILD_ID: 1226-1927`、`CODE_VERSION: code-aa0937fbedca`）
 - [x] 桌機／近方形／平板／手機窄版（`2200×1940`、`1280×800`、`820×1180`、`390×844`）載入真實 7 槽 `SIG1` 存檔完成實機驗證（含非官方真橫幅下 2D 討伐殿堂 10 視口×30 組全過、`pageErrors=0`、`httpFails=0`）
 - [x] M5 120 Tick 固定亂數校驗與 `v4-m4` 逐擊 0 差異，放置端 15 種變身 8 向跨步純顯示層驗證通過
 - [x] 單人 33 秒＋七人滿編連跑 3 輪 100 秒真瀏覽器長時掛機壓測（DOM／記憶體／儲存量零膨脹、回城特效與畫布 0/0 歸零）
@@ -113,5 +114,5 @@
 
 1. 若本機尚未啟動開發伺服器，於 `c:\lineage-hd2d` 透過原生 `node` 靜態伺服器啟動 `http://127.0.0.1:8766`（支援 `Accept-Ranges: bytes`、`?v=` `immutable` 快取，且 `index.html`、`sw.js`、`version.json` 維持 `no-cache`）。
 2. 因 `sw.js` 刻意不啟用 `skipWaiting`，更新版本後請先**關閉所有舊的 `127.0.0.1:8766` 分頁**，再開新分頁造訪 `http://127.0.0.1:8766/` 並按 **`Ctrl+F5`**。
-3. 核對 `http://127.0.0.1:8766/version.json` 應顯示 **`"build": "1226-1729"`**（`code-b8e5cd31a6c3`）。
+3. 核對 `http://127.0.0.1:8766/version.json` 應顯示 **`"build": "1226-1927"`**（`code-aa0937fbedca`）。
 4. 雙模式入口：登入後即進入全螢幕經典 PC 放置客戶端，點擊 **「🏛️ 討伐殿堂」／「⚔️ 2D 斜角 RPG」** 可切入 2D 斜角 BOSS 討伐殿堂（六王：**黑長者／巴風特／死亡騎士王／長老／克特／異界魔王 吉爾塔斯**）；畫質支援 **`✨ HD-2D 原味`（預設）／`🕹️ 純經典`／`🔋 省電`** 三段即時切換。

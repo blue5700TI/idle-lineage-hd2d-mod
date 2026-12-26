@@ -784,6 +784,8 @@
                     showToast('技能冷卻中（' + r.cdLeft + 's）', '#fde047');
                 } else if (r.reason === 'no_potions') {
                     showToast(((engine && engine.player && engine.player.potName) || '治癒藥水') + '已用完', '#f87171');
+                } else if (r.reason === 'oath_potion_limit') {
+                    showToast('斷水霜蝕之誓：本場藥水額度已用盡！', '#38bdf8');
                 } else if (r.reason === 'stunned') {
                     showToast('暈眩中，只能喝藥水', '#a5b4fc');
                 } else if (r.reason === 'silenced') {
@@ -1086,6 +1088,17 @@
                 insufficient_gold: needGold ? ('金幣不足（需 ' + Number(needGold).toLocaleString() + ' 金幣）') : '金幣不足',
                 already_committed: '此筆擊殺紀錄已寫入過',
                 duplicate_runtime_bridge: '此筆擊殺紀錄已寫入過',
+                already_owned: '角色已持有此物品，無需重複兌換',
+                already_exchanged: '本角色已兌換過此品項（每件限一次）',
+                insufficient_sigils: '該王討伐印記不足',
+                not_exchangeable: '此品項不在印記兌換目錄中',
+                gain_item_failed: '背包空間不足或無法寫入物品，印記已自動退還',
+                save_failed: '存檔寫入失敗，印記與物品已自動回滾',
+                transaction_failed: '無法取得儲存鎖或交易未完成，印記已自動保留',
+                exchange_in_progress: '正在處理前一次兌換，請稍候',
+                warehouse_unreadable: '目前無法讀取倉庫資料，暫時中止兌換以防重複',
+                boss_hall_unavailable: '討伐殿堂模組尚未載入',
+                no_ledger: '尚未讀取到討伐帳本資料',
                 no_bridge: '正式存檔橋接模組尚未就緒'
             };
             return (reason && map[reason]) || '寫入權限受限或尚未載入角色，請稍後再試';
@@ -1767,6 +1780,7 @@
                 bossId: mapOpts.bossId || 'blackelder',
                 difficulty: mapOpts.difficulty || 'practice',
                 formalMode: !!mapOpts.formalMode,
+                oaths: Array.isArray(mapOpts.oaths) ? mapOpts.oaths.slice() : [],
                 lootOpts: mapOpts.lootOpts || null
             } : null;
             engine.setMap(ctx.mapData, mobCountOverride || 12, bhCfg);
@@ -1813,13 +1827,17 @@
         }
 
         var hallEntering = false;
-        async function enterBossHall(bossId, difficulty, formalMode, payTicket) {
+        async function enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride) {
             if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
             hallEntering = true;
             try {
                 var bId = bossId || hallState.selectedBossId || 'blackelder';
                 var diff = difficulty || hallState.selectedDifficulty || 'practice';
                 var wantFormal = !!formalMode;
+                var rawOaths = Array.isArray(oathIdsOverride) ? oathIdsOverride : (Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths : []);
+                var activeOaths = (bossHallApi && typeof bossHallApi.normalizeOathIds === 'function')
+                    ? bossHallApi.normalizeOathIds(rawOaths, diff)
+                    : [];
                 if (wantFormal && hallState.trialLabel) {
                     showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
                     reshowDefeatReportIfDead();
@@ -1890,6 +1908,7 @@
                 hallState.selectedBossId = bId;
                 hallState.selectedDifficulty = diff;
                 hallState.formalEntry = wantFormal;
+                hallState.selectedOaths = activeOaths.slice();
                 engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
                 var liveNow = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
                 if (!wantFormal && !liveNow && !localHasLiveRole && !hallState.trialLabel) {
@@ -1924,7 +1943,7 @@
                     partyDropMult: Math.min(8, 1 + activeMercCnt),
                     relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
                 };
-                switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal, lootOpts: bossLootOpts });
+                switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal, oaths: activeOaths, lootOpts: bossLootOpts });
                 // 開戰進殿堂預設自動鎖王平 A（可隨時點魔龍頭或按 0／WASD 接管）
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
@@ -1973,10 +1992,29 @@
             var curTier = hallState.sandboxPowerTier || 'lv55';
             var compCount = localHasLiveRole ? readCompanionsFromPlayer().length : ((engine && engine.state && engine.state.companions) ? engine.state.companions.length : 0);
 
+            var curMercCnt = 0;
+            var mercCap = 3;
+            try {
+                if (localHasLiveRole) {
+                    mercCap = (typeof allyActiveCap === 'function') ? Math.min(7, Number(allyActiveCap()) || 3) : ((player.cls === 'royal' || player.cls === '王族') ? 7 : 3);
+                }
+                if (engine && engine.state && Array.isArray(engine.state.companions)) {
+                    curMercCnt = engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).length;
+                } else if (localHasLiveRole && Array.isArray(player.allies)) {
+                    curMercCnt = Math.min(mercCap, player.allies.filter(Boolean).length);
+                }
+            } catch (eMc) {}
+            var mercInlineHtml = (localHasLiveRole && curMercCnt < mercCap)
+                ? ('<span id="rpg-hall-merc-tip" class="rpg-hall-merc-inline">'
+                    + '傭兵 <strong>' + curMercCnt + '/' + mercCap + '</strong>（掉寶 ×' + (curMercCnt + 1) + '→×' + (mercCap + 1) + '）'
+                    + '<button type="button" id="rpg-hall-recruit-merc" class="rpg-hall-merc-btn">招募傭兵</button>'
+                    + '</span>')
+                : '';
+
             var powerHtml = hallState.trialLabel
                 ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
                 : (localHasLiveRole
-                    ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊上陣：Lv.' + Math.floor(displaySnap.lv) + ' ' + (displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行隊伍 ' + compCount + ' 名（完整繼承裝備／Buff／藥水）</span></div>'
+                    ? '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊：Lv.' + Math.floor(displaySnap.lv) + ' ' + (displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行 ' + compCount + ' 名</span>' + mercInlineHtml + '</div>'
                     : ('<div class="rpg-hall-power">'
                         + '<span class="rpg-hall-power-lbl">測試戰力</span>'
                         + tierOrder.map(function (tid) {
@@ -2044,44 +2082,103 @@
                     whItems = warehouse.items;
                 }
             } catch (eWh) {}
-            var curMercCnt = 0;
-            try {
-                if (engine && engine.state && Array.isArray(engine.state.companions)) {
-                    curMercCnt = engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).length;
-                } else if (localHasLiveRole && Array.isArray(player.allies)) {
-                    var mcCap = (typeof allyActiveCap === 'function') ? Math.min(7, Number(allyActiveCap()) || 3) : ((player.cls === 'royal' || player.cls === '王族') ? 7 : 3);
-                    curMercCnt = Math.min(mcCap, player.allies.filter(Boolean).length);
-                }
-            } catch (eMc) {}
             var heroicHpMult = (curDiff === 'heroic' && typeof bossHallApi.computeHeroicPartyHpMult === 'function')
                 ? bossHallApi.computeHeroicPartyHpMult(curMercCnt)
                 : 1;
             var shownBossHp = curDiff === 'heroic' ? Math.round(selProf.hp * heroicHpMult) : selProf.hp;
+            var curOaths = (typeof bossHallApi.normalizeOathIds === 'function')
+                ? bossHallApi.normalizeOathIds(hallState.selectedOaths || [], curDiff)
+                : [];
+            var sigilState = (typeof bossHallApi.getSigilState === 'function')
+                ? bossHallApi.getSigilState(localHasLiveRole ? player : null, curBoss)
+                : { count: 0, counts: {} };
+            var curSigilCnt = Number(sigilState && sigilState.count) || 0;
+            var sigilShopOpen = !!hallState.sigilShopOpen;
+            var sigilCatalog = (typeof bossHallApi.getBossSigilCatalog === 'function' && typeof DB !== 'undefined' && DB.items)
+                ? bossHallApi.getBossSigilCatalog(curBoss, DB.items, localHasLiveRole ? player : null, whItems)
+                : [];
+            var oathsHtml = '';
+            if (curDiff === 'heroic' && Array.isArray(bossHallApi.OATH_ORDER) && bossHallApi.OATH_CATALOG) {
+                var expNorm = typeof bossHallApi.computeSigilReward === 'function'
+                    ? bossHallApi.computeSigilReward({ bossId: curBoss, difficulty: 'heroic', gradeRank: 'S', formalMode: true, oathIds: curOaths }).count
+                    : (2 + curOaths.length);
+                var expSss = typeof bossHallApi.computeSigilReward === 'function'
+                    ? bossHallApi.computeSigilReward({ bossId: curBoss, difficulty: 'heroic', gradeRank: 'SSS', formalMode: true, oathIds: curOaths }).count
+                    : (3 + curOaths.length);
+                oathsHtml = '<div id="rpg-hall-oaths" class="rpg-hall-oaths">'
+                    + '<div class="rpg-hall-oaths-head">'
+                    + '  <span>血盟誓約（每立 1 條印記 +1，不影響掉率）</span>'
+                    + '  <span>預期：通關 <strong>' + expNorm + '</strong> ／ SSS <strong>' + expSss + '</strong> 枚</span>'
+                    + '</div>'
+                    + '<div class="rpg-hall-oaths-list">'
+                    + bossHallApi.OATH_ORDER.map(function (oid) {
+                        var od = bossHallApi.OATH_CATALOG[oid];
+                        if (!od) return '';
+                        var isOn = curOaths.indexOf(oid) >= 0;
+                        return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">'
+                            + (isOn ? '✓ ' : '') + od.label
+                            + '</button>';
+                    }).join('')
+                    + '</div></div>';
+            }
             var featDrops = (typeof bossHallApi.getBossFeaturedDrops === 'function' && typeof DB !== 'undefined' && DB.items)
                 ? bossHallApi.getBossFeaturedDrops(curBoss, DB.items, localHasLiveRole ? player : null, whItems)
                 : [];
-            var featHtml = featDrops.length
-                ? ('<div style="display:flex;flex-direction:column;gap:4px">'
+            var sigilHeaderRight = '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
+                + '<span id="rpg-hall-sigil-count" class="rpg-hall-sigil-pill">討伐印記：' + curSigilCnt + ' 枚</span>'
+                + (sigilCatalog.length
+                    ? ('<button type="button" id="rpg-hall-sigil-toggle" class="rpg-hall-sigil-btn' + (sigilShopOpen ? ' is-on' : '') + '">'
+                        + (sigilShopOpen ? '返回焦點大寶' : '印記定向兌換') + '</button>')
+                    : '')
+                + (curDiff === 'heroic' && !sigilShopOpen
+                    ? ('<span class="rpg-hall-pity' + (selPityReady ? ' is-ready' : '') + '">'
+                        + (selPityReady ? '本場英雄保底必出大寶！' : ('英雄保底 ' + selPityCnt + '/' + selPityMax))
+                        + '</span>')
+                    : '')
+                + '</div>';
+            var featHtml = '';
+            if (sigilShopOpen && sigilCatalog.length) {
+                featHtml = '<div style="display:flex;flex-direction:column;gap:4px">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'
+                    + '  <span class="rpg-hall-mech-title">定向兌換（限未持有、每件每角限換 1 次、不附祝福）</span>'
+                    +    sigilHeaderRight
+                    + '</div>'
+                    + '<div id="rpg-hall-sigil-shop" class="rpg-hall-sigil-shop">'
+                    + sigilCatalog.map(function (it) {
+                        var rowCls = 'rpg-hall-sigil-row' + (it.isLegend || it.isRelic ? ' is-legend' : '');
+                        var btnTxt = '兌換';
+                        var btnDis = false;
+                        if (!localHasLiveRole) { btnTxt = '需載入角色'; btnDis = true; }
+                        else if (it.owned) { btnTxt = '已持有'; btnDis = true; }
+                        else if (it.exchanged) { btnTxt = '已兌換'; btnDis = true; }
+                        else if (!it.canExchange) { btnTxt = '差 ' + Math.max(1, it.cost - curSigilCnt) + ' 枚'; btnDis = true; }
+                        return '<div class="' + rowCls + '">'
+                            + '<span class="rpg-hall-sigil-name">' + (it.owned ? '✓ ' : '✦ ') + it.name + '</span>'
+                            + '<span style="display:inline-flex;align-items:center">'
+                            + '  <span class="rpg-hall-sigil-cost">' + it.cost + ' 枚</span>'
+                            + '  <button type="button" data-sigil-exchange="' + it.id + '" class="rpg-hall-sigil-exbtn"' + (btnDis ? ' disabled' : '') + '>' + btnTxt + '</button>'
+                            + '</span>'
+                            + '</div>';
+                    }).join('')
+                    + '</div></div>';
+            } else if (featDrops.length) {
+                featHtml = '<div style="display:flex;flex-direction:column;gap:4px">'
                     + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'
                     + '  <span class="rpg-hall-mech-title">焦點大寶池（完整原版掉落＋頭目祝福／萬能藥）</span>'
-                    + (curDiff === 'heroic'
-                        ? ('<span class="rpg-hall-pity' + (selPityReady ? ' is-ready' : '') + '">'
-                            + (selPityReady ? '本場英雄保底必出大寶！' : ('英雄大寶保底 ' + selPityCnt + ' / ' + selPityMax))
-                            + '</span>')
-                        : '')
+                    +    sigilHeaderRight
                     + '</div>'
                     + '<div class="rpg-hall-loot-chips">'
                     + featDrops.map(function (fd) {
                         var cls = 'rpg-hall-drop-chip' + (fd.owned ? ' is-owned' : (fd.isLegend || fd.isRelic ? ' is-legend' : ''));
                         return '<span class="' + cls + '">' + (fd.owned ? '✓ ' : '✦ ') + fd.name + (fd.owned ? '（已持有）' : '') + '</span>';
                     }).join('')
-                    + '</div></div>')
-                : '';
+                    + '</div></div>';
+            }
             var ruleNote = formalDisabled
-                ? '體驗版不耗水、不計冷卻，適合演練機制；切至「原版真身」或「英雄強化」可領真實掉寶。'
+                ? '體驗版不耗水、不計冷卻，切至真身或英雄可領真實掉寶與討伐印記。'
                 : (curDiff === 'heroic'
-                    ? ('英雄雙重掉寶＋S/SSS 最高 1.75× 稀有加成與 10 場保底；冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）。')
-                    : ('原版掉落＋同行傭兵倍率，通關冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金，每日遞增）。'));
+                    ? ('雙重掉寶＋S/SSS 最高 1.75×＋討伐印記｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）')
+                    : ('原版掉落＋傭兵倍率＋討伐印記 1 枚｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）'));
 
             var heroHtml = '<div class="rpg-hall-hero">'
                 + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selArtUrl + '\')">'
@@ -2102,11 +2199,11 @@
                 + '    </div>'
                 + '  </div>'
                 + '  <div class="rpg-hall-hero-body">'
-                + '    <div style="display:flex;flex-direction:column;gap:6px">'
-                + '      <div class="rpg-hall-mech-title">頭目核心機制與警戒</div>'
-                + '      <div class="rpg-hall-mech-list">' + mechHtml + '</div>'
+                + '    <div style="display:flex;flex-direction:column;gap:4px">'
+                + (!sigilShopOpen ? ('      <div class="rpg-hall-mech-title">頭目核心機制與警戒</div><div class="rpg-hall-mech-list">' + mechHtml + '</div>') : '')
                 +        featHtml
-                + '      <div class="rpg-hall-rule-note">' + ruleNote + '</div>'
+                + (!sigilShopOpen ? oathsHtml : '')
+                + (!sigilShopOpen ? ('      <div class="rpg-hall-rule-note">' + ruleNote + '</div>') : '')
                 + '    </div>'
                 + '    <div class="rpg-hall-actions">'
                 + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">' + (localHasLiveRole ? '免費練習（同本尊・不耗水）' : '免費練習') + '</button>'
@@ -2160,6 +2257,71 @@
                     enterBossHall(bid, hallState.selectedDifficulty, isFormal, useTicket);
                 });
             });
+            bossHallBodyEl.querySelectorAll('[data-hall-oath]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var oid = btn.getAttribute('data-hall-oath');
+                    if (!oid) return;
+                    var list = Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths.slice() : [];
+                    var idx = list.indexOf(oid);
+                    if (idx >= 0) list.splice(idx, 1);
+                    else list.push(oid);
+                    hallState.selectedOaths = list;
+                    rpgSfx.playCue('ui_click');
+                    renderBossHallModal();
+                });
+            });
+            var sigilToggleBtn = bossHallBodyEl.querySelector('#rpg-hall-sigil-toggle');
+            if (sigilToggleBtn) {
+                sigilToggleBtn.addEventListener('click', function () {
+                    hallState.sigilShopOpen = !hallState.sigilShopOpen;
+                    rpgSfx.playCue('ui_click');
+                    renderBossHallModal();
+                });
+            }
+            bossHallBodyEl.querySelectorAll('[data-sigil-exchange]').forEach(function (btn) {
+                btn.addEventListener('click', async function () {
+                    var itemId = btn.getAttribute('data-sigil-exchange');
+                    if (!itemId || !saveBridge || typeof saveBridge.exchangeSigil !== 'function') {
+                        showToast('印記兌換橋接尚未就緒', '#fbbf24');
+                        return;
+                    }
+                    btn.disabled = true;
+                    try {
+                        var exRes = await saveBridge.exchangeSigil(curBoss, itemId, { warehouseItems: whItems });
+                        if (exRes && exRes.ok) {
+                            rpgSfx.playCue('victory_fanfare');
+                            showToast('兌換成功！獲得【' + (exRes.itemName || itemId) + '】（剩餘 ' + (exRes.remainingSigils || 0) + ' 枚）', '#fde047');
+                            appendLog('以 ' + (exRes.cost || 0) + ' 枚討伐印記定向兌換【' + (exRes.itemName || itemId) + '】！', '#fde047');
+                            renderBossHallModal();
+                        } else {
+                            btn.disabled = false;
+                            showToast(translateSyncError(exRes && exRes.reason), '#f87171');
+                        }
+                    } catch (eEx) {
+                        btn.disabled = false;
+                        showToast('兌換時發生例外，印記已保留', '#f87171');
+                    }
+                });
+            });
+            var recruitMercBtn = bossHallBodyEl.querySelector('#rpg-hall-recruit-merc');
+            if (recruitMercBtn) {
+                recruitMercBtn.addEventListener('click', function () {
+                    rpgSfx.playCue('ui_click');
+                    if (typeof ctx.closeRpgScene === 'function') ctx.closeRpgScene();
+                    setTimeout(function () {
+                        try {
+                            if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function') {
+                                root.L1_WIN_MGR.open('squad');
+                            } else if (typeof switchTab === 'function') {
+                                switchTab('squad');
+                            } else {
+                                var sqBtn = typeof document !== 'undefined' && document.querySelector('[data-tab="squad"], #btn-tab-squad');
+                                if (sqBtn) sqBtn.click();
+                            }
+                        } catch (eSq) {}
+                    }, 80);
+                });
+            }
             var freeRoamBtn = bossHallBodyEl.querySelector('#rpg-hall-free-roam');
             if (freeRoamBtn) {
                 freeRoamBtn.addEventListener('click', function () {
@@ -2176,6 +2338,17 @@
 
         function openBossHallModal() {
             if (!bossHallModalEl) return;
+            try {
+                if (typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel
+                    && saveBridge && typeof saveBridge.backfillLegacySigils === 'function' && bossHallLedger) {
+                    if (typeof bossHallLedger.setScopeKey === 'function') bossHallLedger.setScopeKey(resolveLedgerScopeKey());
+                    var bfRes = saveBridge.backfillLegacySigils(bossHallLedger);
+                    if (bfRes && bfRes.ok && bfRes.total > 0) {
+                        showToast('已依歷史英雄通關補發 ' + bfRes.total + ' 枚討伐印記！', '#fde047');
+                        appendLog('歷史英雄通關一次性補發討伐印記共 ' + bfRes.total + ' 枚', '#fde047');
+                    }
+                }
+            } catch (eBf) {}
             renderBossHallModal();
             if (bossHallBodyEl) bossHallBodyEl.scrollTop = 0;
             bossHallModalEl.style.display = 'flex';
@@ -2206,9 +2379,15 @@
             var gradeHtml = gradeObj
                 ? '<span class="rpg-rep-grade" style="color:' + (gradeObj.color || '#fde047') + '">' + gradeObj.label + '</span>'
                 : '';
+            var oathTagsHtml = (Array.isArray(report.oaths) && report.oaths.length && bossHallApi && bossHallApi.OATH_CATALOG)
+                ? report.oaths.map(function (oid) {
+                    var od = bossHallApi.OATH_CATALOG[oid];
+                    return od ? ('<span class="rpg-rep-oath-tag">' + od.label + '</span>') : '';
+                }).join('')
+                : '';
             var mvpHtml = report.mvp
                 ? '<div class="rpg-rep-banner' + (isWin ? ' is-win' : ' is-loss') + '">'
-                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
+                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + oathTagsHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
                 + '  <div class="rpg-rep-meta"><span>' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong>' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong></span>'
                 + (recInfo && recInfo.isNewRecord ? ' <span class="rpg-rep-newrec">新紀錄</span>' : '')
                 + ' <span>｜ 團隊 DPS <strong class="rpg-rep-dps">' + report.teamDps + '</strong></span></div>'
@@ -2256,9 +2435,14 @@
             var pityNote = (isWin && report.formalMode && report.difficulty === 'heroic' && recInfo && recInfo.pityThreshold)
                 ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
                 : '';
+            var sigilRepHtml = (isWin && report.formalMode && !report.writeSkipped && report.sigilReward && report.sigilReward.count > 0)
+                ? ('<span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
+                    + (report.sigilReward.oathBonus > 0 ? ('（基礎 ' + report.sigilReward.base + '＋誓約 ' + report.sigilReward.oathBonus + '）') : '')
+                    + '</span>')
+                : '';
             var lootHtml = '<div class="rpg-rep-loot">'
                 + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : (report.writeSkipped ? '寫入權已轉移・未寫入存檔' : (report.formalMode ? '已寫入正式存檔' : '測試練習模擬'))) + '）：</strong>'
-                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote
+                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote + sigilRepHtml
                 + '<br>掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
                 + '</div>';
 
@@ -2294,7 +2478,7 @@
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
-                enterBossHall(report.bossId, report.difficulty, report.formalMode, false);
+                enterBossHall(report.bossId, report.difficulty, report.formalMode, false, report.oaths);
             });
             battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
                 rpgSfx.playCue('ui_click');
@@ -2683,9 +2867,13 @@
                 if (showBoss) {
                     bossBarWrapEl.style.display = 'block';
                         bossNameEl.textContent = bossMob.name + ' Lv.' + bossMob.lv;
-                    var tagTxt = bossMob.difficultyTag === 'heroic' ? '英雄強化' : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
+                    var snapTac = (engine.getTacticalState ? engine.getTacticalState() : (engine.getSnapshot ? engine.getSnapshot() : null));
+                    var activeOathCnt = (snapTac && Array.isArray(snapTac.oaths)) ? snapTac.oaths.length : 0;
+                    var tagTxt = bossMob.difficultyTag === 'heroic'
+                        ? (activeOathCnt > 0 ? ('英雄・誓約×' + activeOathCnt) : '英雄強化')
+                        : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
                     bossTagEl.textContent = tagTxt;
-                    bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? '#b91c1c' : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
+                    bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? (activeOathCnt > 0 ? '#991b1b' : '#b91c1c') : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
                     var bPct = Math.max(0, Math.min(100, (bossMob.hp / Math.max(1, bossMob.maxHp)) * 100));
                     bossHpEl.style.width = bPct.toFixed(1) + '%';
                     bossHpTxtEl.textContent = 'HP ' + bossMob.hp + ' / ' + bossMob.maxHp;
@@ -2718,7 +2906,6 @@
                             bossStaggerWrapEl.style.display = 'none';
                         }
                     }
-                    var snapTac = (engine.getTacticalState ? engine.getTacticalState() : (engine.getSnapshot ? engine.getSnapshot() : null));
                     if (reflectWallBannerEl) {
                         var rw = snapTac && snapTac.bossReflectWall;
                         if (rw && rw.remainingSec > 0.05) {
@@ -2733,7 +2920,13 @@
                     }
                     if (frostBannerEl) {
                         var frostLeft = (!p.dead) ? Math.max(0, (p.potFrostUntil || 0) - (engine.state.simTimeSec || 0)) : 0;
-                        if (frostLeft > 0.05) {
+                        var hasOathFrost = !!(snapTac && snapTac.oathPermaFrost && !p.dead);
+                        if (hasOathFrost) {
+                            frostBannerEl.style.display = 'block';
+                            var potLeft = snapTac.oathPotionLeft != null ? snapTac.oathPotionLeft : 0;
+                            var potLim = snapTac.oathPotionLimit || 5;
+                            frostBannerEl.textContent = '斷水霜蝕之誓：補血減半｜剩餘藥水 ' + potLeft + ' / ' + potLim + ' 瓶';
+                        } else if (frostLeft > 0.05) {
                             frostBannerEl.style.display = 'block';
                             frostBannerEl.textContent = '藥水霜化中：喝水恢復減半（' + frostLeft.toFixed(1) + 's）';
                         } else {

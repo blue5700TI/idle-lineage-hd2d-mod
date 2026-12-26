@@ -36,10 +36,10 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=8fe9ac4a6b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=2b5dd7ca7d', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=b2a94c2f5a', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=0b0ae79ffa', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

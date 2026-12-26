@@ -951,6 +951,10 @@
                             if (!commitRes || !commitRes.ok) {
                                 ctx.lastFormalCommitOk = false;
                                 ctx.hud.appendLog('警告：寫入正式存檔未成功（' + ctx.hud.translateSyncError(commitRes && commitRes.reason) + '），不記入冷卻與保底。', '#f87171');
+                            } else if (commitRes.sigilsGranted > 0) {
+                                var sgPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                                this.spawnFloatingText(sgPos.x, sgPos.y - 102, '✦ 討伐印記 +' + commitRes.sigilsGranted, '#fde047', 16);
+                                ctx.hud.appendLog('獲得【' + ev.mobName + '】討伐印記 +' + commitRes.sigilsGranted + ' 枚（現有 ' + (commitRes.sigilTotal || commitRes.sigilsGranted) + ' 枚）', '#fde047');
                             }
                         }
                         var kp = iso.gridToWorld(ev.u, ev.v, originX, originY);

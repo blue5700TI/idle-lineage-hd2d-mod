@@ -61,6 +61,20 @@
             return false;
         };
         var nowFn = deps.now || function () { return Date.now(); };
+        // 載入順序不保證，每次用到才解析
+        function getItemTransactionRunner() {
+            if (deps.runItemTransaction !== undefined) return deps.runItemTransaction;
+            return typeof runItemTransaction === 'function' ? runItemTransaction : null;
+        }
+        function getBossHallApi() {
+            if (deps.bossHall) return deps.bossHall;
+            if (root.MOD_BOSS_HALL) return root.MOD_BOSS_HALL;
+            try { return typeof require === 'function' ? require('./rpg-boss-hall.js') : null; } catch (e) { return null; }
+        }
+        function getDbItems() {
+            if (typeof DB !== 'undefined' && DB && DB.items) return DB.items;
+            return (root.DB && root.DB.items) || null;
+        }
 
         var bridgeState = {
             liveSyncEnabled: false,
@@ -169,6 +183,8 @@
             var expGain = Math.max(0, Math.floor(Number(ev.exp) || 0));
             var goldGain = Math.max(0, Math.floor(Number(ev.gold) || 0));
             var drops = Array.isArray(ev.drops) ? ev.drops : [];
+            var sigil = resolveSigilGrant(ev);
+            var sigilTotal = 0;
 
             // 設定擊殺上下文（同時透過 _setLootMobInfo 寫入核心頂層 let _lootMobInfo，並兼寫 root._lootMobInfo 相容測試環境），finally 必清除
             var prevLootCtx = (typeof root !== 'undefined' && typeof root._getLootMobInfo === 'function')
@@ -218,6 +234,12 @@
                 }
             }
 
+            if (sigil) {
+                var sigilCounts = ensureSigilStore(lp).counts;
+                sigilTotal = sigilCountOf(sigilCounts, sigil.bossId) + sigil.count;
+                sigilCounts[sigil.bossId] = sigilTotal;
+            }
+
             bridgeState.committedEvents.add(eid);
             if (bridgeState.committedEvents.size > COMMITTED_EVENTS_MAX) {
                 var oldestKey = bridgeState.committedEvents.values().next().value;
@@ -250,7 +272,9 @@
                 return d && (d.rarity === 'rare' || d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea);
             });
             var now = nowFn();
-            if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
+            if (sigil) {
+                flushToDisk(true); // 印記不等 15 秒節流，入帳就落盤
+            } else if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
                 flushToDisk(false);
             }
 
@@ -259,7 +283,205 @@
                 killEventId: eid,
                 exp: expGain,
                 gold: goldGain,
-                drops: drops.length
+                drops: drops.length,
+                sigilsGranted: sigil ? sigil.count : 0,
+                sigilBossId: sigil ? sigil.bossId : null,
+                sigilTotal: sigilTotal
+            };
+        }
+
+        // ---- 討伐印記（lp.modBossSigils，隨角色存檔走） ----
+
+        function sigilCountOf(counts, bossId) {
+            return Math.max(0, Math.floor(Number(counts[bossId]) || 0));
+        }
+
+        function ensureSigilStore(lp) {
+            var isObj = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); };
+            if (!isObj(lp.modBossSigils)) lp.modBossSigils = { counts: {}, exchanged: {}, migrated: false };
+            if (!isObj(lp.modBossSigils.counts)) lp.modBossSigils.counts = {};
+            if (!isObj(lp.modBossSigils.exchanged)) lp.modBossSigils.exchanged = {};
+            return lp.modBossSigils;
+        }
+
+        function resolveSigilGrant(ev) {
+            var g = ev.sigilGrant;
+            if (!g || ev.noLoot || !(ev.boss || ev.isBoss)) return null;
+            var hall = getBossHallApi();
+            var count = Math.floor(Number(g.count));
+            if (!hall || hall.BOSS_ORDER.indexOf(g.bossId) < 0 || !Number.isSafeInteger(count) || count <= 0) return null;
+            return { bossId: g.bossId, count: count };
+        }
+
+        // 印記操作在選王介面就能做，所以只問沙盒、寫入鎖與角色，不要求已開啟正式互通
+        function canWriteRole() {
+            if (isSandboxActiveNow()) return { ok: false, reason: 'sandbox_active' };
+            var wg = checkWriterGate();
+            if (!wg.ok) return { ok: false, reason: wg.reason };
+            var lp = getLivePlayer();
+            if (!lp || !lp.cls) return { ok: false, reason: 'no_loaded_character' };
+            return { ok: true, player: lp };
+        }
+
+        /**
+         * 印記上線前的英雄通關一次性補發；沒存成功就整筆還原，下次再補
+         */
+        function backfillLegacySigils(ledger) {
+            var gate = canWriteRole();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            var hall = getBossHallApi();
+            if (!hall) return { ok: false, reason: 'boss_hall_unavailable' };
+            var lp = gate.player;
+            var ledgerState = ledger && typeof ledger.getState === 'function' ? ledger.getState() : ledger;
+            // 沒讀到帳本時不可標記成已補發，否則這個角色永遠領不到
+            if (!ledgerState || !ledgerState.bosses) return { ok: false, reason: 'no_ledger' };
+            var plan = hall.computeLegacySigilBackfill(ledgerState, lp);
+            if (!plan.needed) return { ok: true, total: 0, grants: {}, alreadyMigrated: true };
+
+            var before = lp.modBossSigils ? JSON.stringify(lp.modBossSigils) : null;
+            var store = ensureSigilStore(lp);
+            Object.keys(plan.grants).forEach(function (bid) {
+                store.counts[bid] = sigilCountOf(store.counts, bid) + plan.grants[bid];
+            });
+            store.migrated = true;
+            callStampOffline();
+            if (!callSaveGame()) {
+                if (before === null) delete lp.modBossSigils;
+                else lp.modBossSigils = JSON.parse(before);
+                return { ok: false, reason: 'save_failed' };
+            }
+            callUpdateUI();
+            return { ok: true, total: plan.total, grants: plan.grants, alreadyMigrated: false };
+        }
+
+        function stackCount(it) {
+            if (it.cnt != null) return Number(it.cnt) || 0;
+            return it.qty != null ? (Number(it.qty) || 0) : 1;
+        }
+
+        /**
+         * 記下兌換前狀態並回傳還原函式。以差額還原、可重複呼叫：
+         * 原版物品交易失敗時會自己先還原，這裡看到已還原就不再動。
+         */
+        function captureExchangeUndo(lp, quote) {
+            var invBefore = new Map();
+            (lp.inv || []).forEach(function (it) { if (it) invBefore.set(it, stackCount(it)); });
+            return function undo() {
+                var store = ensureSigilStore(lp);
+                var log = store.exchanged[quote.bossId];
+                var at = Array.isArray(log) ? log.indexOf(quote.itemId) : -1;
+                if (at < 0) return;
+                log.splice(at, 1);
+                store.counts[quote.bossId] = sigilCountOf(store.counts, quote.bossId) + quote.cost;
+                var gained = (lp.inv || []).find(function (it) {
+                    return it && it.id === quote.itemId && stackCount(it) > (invBefore.get(it) || 0);
+                });
+                if (!gained) return;
+                if (invBefore.has(gained)) {
+                    if (gained.cnt != null) gained.cnt -= 1;
+                    else if (gained.qty != null) gained.qty -= 1;
+                } else {
+                    lp.inv = lp.inv.filter(function (it) { return it !== gained; });
+                }
+            };
+        }
+
+        function resolveWarehouseItems(given) {
+            if (Array.isArray(given)) return { ok: true, items: given };
+            var load = deps.loadWarehouse || (typeof loadWarehouse === 'function' ? loadWarehouse : null);
+            if (!load) return { ok: true, items: [] };
+            var wh = null;
+            try { wh = load(); } catch (e) { return { ok: false }; }
+            // 倉庫讀取失敗會回空倉庫，此時無法確認是否已持有
+            if (typeof _whLoadOk !== 'undefined' && _whLoadOk === false) return { ok: false };
+            return { ok: true, items: (wh && Array.isArray(wh.items)) ? wh.items : [] };
+        }
+
+        var exchangeInFlight = false;
+
+        /**
+         * 印記定向兌換（非同步：原版物品交易要先取得儲存鎖，呼叫端一律 await）
+         * 回傳 ok:true 代表印記、物品與存檔三者都已完成；其餘情況角色資料保持原狀。
+         */
+        async function exchangeSigil(bossId, itemId, opts) {
+            if (exchangeInFlight) return { ok: false, reason: 'exchange_in_progress' };
+            exchangeInFlight = true;
+            try {
+                return await runSigilExchange(bossId, itemId, opts || {});
+            } finally {
+                exchangeInFlight = false;
+            }
+        }
+
+        async function runSigilExchange(bossId, itemId, opts) {
+            var fail = function (reason) { return { ok: false, reason: reason, bossId: bossId, itemId: itemId }; };
+            var hall = getBossHallApi();
+            if (!hall) return fail('boss_hall_unavailable');
+            var gate = canWriteRole();
+            if (!gate.ok) return fail(gate.reason);
+            var lp = gate.player;
+            var wh = null;
+            var quote = null;
+
+            // 回傳不可兌換的原因，可以換就回空字串並更新 quote
+            var check = function () {
+                var g = canWriteRole();
+                if (!g.ok) return g.reason;
+                if (g.player !== lp) return 'no_loaded_character';
+                if (lp.dead) return 'live_player_dead';
+                if (!wh) wh = resolveWarehouseItems(opts.warehouseItems);
+                if (!wh.ok) return 'warehouse_unreadable';
+                quote = hall.quoteExchange(bossId, itemId, lp, getDbItems(), wh.items);
+                return quote.ok ? '' : quote.reason;
+            };
+            var blocked = check();
+            if (blocked) return fail(blocked);
+
+            var undo = null;
+            var failReason = '';
+            // 同步執行扣印記、給物品、存檔；任何一步失敗就地還原並丟錯，讓外層物品交易一起放棄
+            var action = function () {
+                failReason = check(); // 等儲存鎖的期間狀態可能已改變
+                if (failReason) throw new Error(failReason);
+                undo = captureExchangeUndo(lp, quote);
+                try {
+                    var store = ensureSigilStore(lp);
+                    var log = store.exchanged[quote.bossId];
+                    if (!Array.isArray(log)) log = store.exchanged[quote.bossId] = [];
+                    store.counts[quote.bossId] = quote.after;
+                    log.push(quote.itemId);
+                    failReason = 'gain_item_failed';
+                    if (!callGainItem(quote.itemId, 1, false, 0)) throw new Error(failReason);
+                    failReason = 'save_failed';
+                    callStampOffline();
+                    if (!callSaveGame()) throw new Error(failReason); // 在物品交易內＝登記要存檔，漏了就不會落盤
+                } catch (e) {
+                    undo();
+                    throw e;
+                }
+                return true;
+            };
+
+            var runTx = getItemTransactionRunner();
+            var done = false;
+            try {
+                done = !!(runTx ? await runTx('印記兌換', action) : action());
+            } catch (e) {
+                done = false;
+            }
+            if (!done) {
+                if (undo) undo();
+                callUpdateUI();
+                return fail(failReason || 'transaction_failed');
+            }
+            callUpdateUI();
+            return {
+                ok: true,
+                bossId: quote.bossId,
+                itemId: quote.itemId,
+                itemName: quote.name,
+                cost: quote.cost,
+                remainingSigils: quote.after
             };
         }
 
@@ -422,6 +644,8 @@
             enableLiveSync: enableLiveSync,
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
+            backfillLegacySigils: backfillLegacySigils,
+            exchangeSigil: exchangeSigil,
             deductGoldForTicket: deductGoldForTicket,
             consumePotion: consumePotion,
             consumeTeleportScroll: consumeTeleportScroll,

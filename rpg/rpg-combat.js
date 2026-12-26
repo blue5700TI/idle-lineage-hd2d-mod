@@ -184,6 +184,7 @@
     var HEROIC_CAST_MIN_HP_PCT = 0.16;
     var POT_FROST_SEC = 8.0;
     var POT_FROST_HEAL_MULT = 0.5;
+    var OATH_MIN_CAST_SEC = 1.1; // 誓約縮短詠唱的下限
 
     // 掉寶
     var PARTY_DROP_MULT_MAX = 8;
@@ -697,7 +698,8 @@
             bossId: (config.bossHallConfig && config.bossHallConfig.bossId) || (map && map.bossId) || 'baphomet',
             difficulty: (config.bossHallConfig && config.bossHallConfig.difficulty) || null,
             formalMode: !!(config.bossHallConfig && config.bossHallConfig.formalMode),
-            partyHpScale: !(config.bossHallConfig && config.bossHallConfig.partyHpScale === false)
+            partyHpScale: !(config.bossHallConfig && config.bossHallConfig.partyHpScale === false),
+            oaths: (config.bossHallConfig && config.bossHallConfig.oaths) || []
         };
         var hallTracker = null;
 
@@ -829,6 +831,7 @@
             companions: [],
             squadScatter: { until: 0, cdUntil: 0, threatKey: null, goals: {} },
             tacticalShield: null, // { id, until }
+            bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false }, // 本場生效的血盟誓約，隨首領生成一起定案
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
         };
@@ -904,13 +907,32 @@
             }
         }
 
+        // 誓約只在生成首領時定案：首領強度、藥水限制與印記加成才會永遠是同一組
+        function syncBossHallOaths() {
+            var ids = (map && map.isBossHall && bossHallApi && typeof bossHallApi.normalizeOathIds === 'function')
+                ? bossHallApi.normalizeOathIds(hallConfig.oaths, hallConfig.difficulty)
+                : [];
+            var flask = ids.indexOf('oath_frost_flask') >= 0 ? bossHallApi.OATH_CATALOG.oath_frost_flask : null;
+            state.bossHall = {
+                oaths: ids,
+                potionLimit: flask ? flask.potionLimit : 0,
+                potionsUsed: 0,
+                permaFrost: !!flask
+            };
+        }
+
+        function isOathPotionSpent() {
+            return state.bossHall.potionLimit > 0 && state.bossHall.potionsUsed >= state.bossHall.potionLimit;
+        }
+
         function resolveBossStats(dbMob, bossIdOrMobId, difficultyOverride) {
             var useBossHallProfile = !!(difficultyOverride || (map && map.isBossHall));
             if (useBossHallProfile) {
                 var diff = difficultyOverride || hallConfig.difficulty || ((liveSyncMode && player.lv >= 45) ? 'authentic' : 'practice');
                 var bid = bossIdOrMobId || (map && map.bossId) || 'baphomet';
                 if (bossHallApi && typeof bossHallApi.resolveBossCombatProfile === 'function') {
-                    return bossHallApi.resolveBossCombatProfile(bid, diff, dbMob);
+                    var profile = bossHallApi.resolveBossCombatProfile(bid, diff, dbMob);
+                    return state.bossHall.oaths.length ? bossHallApi.applyOathsToBossProfile(profile, state.bossHall.oaths) : profile;
                 }
             }
             var isAuth = !!(liveSyncMode && player.lv >= 45);
@@ -992,6 +1014,8 @@
                 castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
                 castBaseDmg: bossStats ? (Number(bossStats.castBaseDmg) || 0) : 0,
                 atkDmgScale: bossStats ? (Number(bossStats.atkDmgScale) || 1) : 1,
+                castFloorScale: bossStats ? (Number(bossStats.castFloorScale) || 1) : 1,
+                oathCastTimeScale: bossStats ? (Number(bossStats.oathCastTimeScale) || 1) : 1,
                 stationaryBoss: stationaryBoss,
                 hitboxRadius: stationaryBoss ? GILTAS_MELEE_REACH : 0, // 體型巨大：離中心這麼近就算打得到（0＝一般體型）
                 reflectWall: null, // 血壁空間 { kind, until, duration }
@@ -1083,6 +1107,7 @@
             if (opts.difficulty !== undefined) hallConfig.difficulty = opts.difficulty;
             if (opts.formalMode !== undefined) hallConfig.formalMode = !!opts.formalMode;
             if (opts.partyHpScale !== undefined) hallConfig.partyHpScale = opts.partyHpScale !== false;
+            if (opts.oaths !== undefined) hallConfig.oaths = opts.oaths || []; // 下次生成首領時生效
             if (pickLootOpts(opts) !== undefined) setBossLootOpts(pickLootOpts(opts));
             applyHeroicPartyHpScale();
             resetHallTracker();
@@ -1108,6 +1133,7 @@
 
         function spawnMobs(countOverride) {
             state.mobs = [];
+            syncBossHallOaths();
             if (!map) return;
             var base = map.monsterSpawns || [];
             var total = map.isBossHall ? base.length : (countOverride || base.length);
@@ -1350,6 +1376,25 @@
             mob.stunUntil = 0;
             if (state.targetMobUid === mob.uid) state.targetMobUid = null;
 
+            // 評級決定印記數，所以戰報要在送出 mob_killed 之前算好
+            var hallReport = null;
+            if (map && map.isBossHall && mob.role === 'boss') {
+                hallReport = hallTracker
+                    ? hallTracker.finalizeReport('victory', state.simTimeSec, { exp: expGain, gold: goldGain, drops: drops })
+                    : { outcome: 'victory', bossId: mob.bossId || mob.mobId, bossName: mob.name, difficulty: mob.difficultyTag, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: expGain, gold: goldGain, drops: drops } };
+                hallReport.oaths = state.bossHall.oaths.slice();
+                if (bossHallApi && typeof bossHallApi.computeSigilReward === 'function') {
+                    hallReport.sigilReward = bossHallApi.computeSigilReward({
+                        bossId: mob.bossId || mob.mobId,
+                        difficulty: mob.difficultyTag,
+                        gradeRank: hallReport.grade ? hallReport.grade.rank : null,
+                        formalMode: !!(liveSyncMode && hallConfig.formalMode),
+                        oathIds: state.bossHall.oaths
+                    });
+                }
+            }
+            var sigilReward = hallReport && hallReport.sigilReward;
+
             emit({
                 type: 'mob_killed',
                 killEventId: killEventId,
@@ -1369,15 +1414,16 @@
                 bossPerf: bossPerf,
                 combatPerf: bossPerf,
                 heroicRareMult: heroicRareMult,
-                hasMajorLoot: hasMajorLoot
+                hasMajorLoot: hasMajorLoot,
+                sigilGrant: sigilReward && sigilReward.count > 0 ? { bossId: sigilReward.bossId, count: sigilReward.count } : null
             });
 
             if (leveledUp) {
                 emit({ type: 'level_up', lv: player.lv, u: player.u, v: player.v });
             }
 
-            if (map && map.isBossHall && mob.role === 'boss') {
-                // 主王倒下立即清除殘餘召喚護衛並產出小隊結算戰報
+            if (hallReport) {
+                // 主王倒下立即清除殘餘召喚護衛並送出小隊結算戰報
                 for (var si = 0; si < state.mobs.length; si++) {
                     var sm = state.mobs[si];
                     if (sm && sm.isSummonAdd && sm.state !== MOB_STATES.DEAD) {
@@ -1387,10 +1433,7 @@
                         sm.respawnTimer = sm.respawnSec; // 不設的話 respawnTimer=0 會在下一幀原地復活
                     }
                 }
-                var report = hallTracker
-                    ? hallTracker.finalizeReport('victory', state.simTimeSec, { exp: expGain, gold: goldGain, drops: drops })
-                    : { outcome: 'victory', bossId: mob.bossId || mob.mobId, bossName: mob.name, difficulty: mob.difficultyTag, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: expGain, gold: goldGain, drops: drops } };
-                emit({ type: 'boss_hall_cleared', report: report });
+                emit({ type: 'boss_hall_cleared', report: hallReport });
             }
 
             return { settled: true, killEventId: killEventId, exp: expGain, gold: goldGain, drops: drops, noLoot: noLoot, bossPerf: bossPerf, heroicRareMult: heroicRareMult, hasMajorLoot: hasMajorLoot };
@@ -2839,6 +2882,7 @@
                 if (isPlayerStunned() && sk.type !== 'potion') return { ok: false, reason: 'stunned' };
                 if (isAbsBarrierOn() && sk.type !== 'potion' && sk.type !== 'recall') return { ok: false, reason: 'abs_barrier' };
                 if (isPlayerSilenced() && sk.mp > 0) return { ok: false, reason: 'silenced' };
+                if (sk.type === 'potion' && isOathPotionSpent()) return { ok: false, reason: 'oath_potion_limit' };
                 var cdLeft = player.skillCds[sk.id] || 0;
                 if (cdLeft > 0) return { ok: false, reason: 'cooldown', cdLeft: +cdLeft.toFixed(2) };
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
@@ -2846,7 +2890,8 @@
                 if (sk.type === 'potion') {
                     if (!player.unlimitedPracticePot && player.potions <= 0) return { ok: false, reason: 'no_potions' };
                     if (!player.unlimitedPracticePot) player.potions -= 1;
-                    var frosted = player.potFrostUntil > state.simTimeSec;
+                    if (state.bossHall.potionLimit > 0) state.bossHall.potionsUsed += 1;
+                    var frosted = state.bossHall.permaFrost || player.potFrostUntil > state.simTimeSec;
                     var potAmt = player.potHealAmount || sk.healAmount;
                     if (frosted) potAmt = Math.max(1, Math.floor(potAmt * POT_FROST_HEAL_MULT));
                     var potCd = player.potCdSec || sk.cdSec;
@@ -3394,8 +3439,15 @@
                 && mob.hp <= mob.maxHp * (mob.mobId === GILTAS_MOB_ID ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT) && state.simTimeSec >= (mob.massCancelReadyAt || 0);
         }
 
+        // 疾詠誓約縮短詠唱；本來就短於下限的招式（盾擊 0.8s）維持原速，不會反而被拉長
+        function scaleCastSec(mob, sec) {
+            var scale = mob.oathCastTimeScale || 1;
+            return scale < 1 ? Math.min(sec, Math.max(OATH_MIN_CAST_SEC, sec * scale)) : sec;
+        }
+
         // 集體相消術：以王為中心的大圈，不造成傷害；可斷招
         function startMassCancel(mob) {
+            var castSec = scaleCastSec(mob, MASS_CANCEL_CAST_SEC);
             var enraged = mob.hp <= mob.maxHp * 0.5;
             var zones = [{ u: mob.u, v: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel' }];
             mob.massCancelReadyAt = state.simTimeSec + MASS_CANCEL_CD_MIN + rng() * (MASS_CANCEL_CD_MAX - MASS_CANCEL_CD_MIN);
@@ -3403,19 +3455,20 @@
             mob.castState = {
                 skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
                 castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel',
-                zones: zones, elapsed: 0, duration: MASS_CANCEL_CAST_SEC, enraged: enraged
+                zones: zones, elapsed: 0, duration: castSec, enraged: enraged
             };
             emit({
                 type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
                 skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
                 u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS,
-                zones: zones, colorKind: 'cancel', duration: MASS_CANCEL_CAST_SEC, enraged: enraged
+                zones: zones, colorKind: 'cancel', duration: castSec, enraged: enraged
             });
             return true;
         }
 
         // 血壁空間：可斷招的自我增益，詠唱完成才展開
         function startReflectWall(mob) {
+            var castSec = scaleCastSec(mob, GILTAS_WALL_CAST_SEC);
             var enraged = mob.hp <= mob.maxHp * 0.5;
             var zones = [{ u: mob.u, v: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall' }];
             mob.reflectWallReadyAt = state.simTimeSec + GILTAS_WALL_MIN_GAP_SEC * (mob.cdMult || 1);
@@ -3423,13 +3476,13 @@
             mob.castState = {
                 skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
                 castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall',
-                zones: zones, elapsed: 0, duration: GILTAS_WALL_CAST_SEC, enraged: enraged
+                zones: zones, elapsed: 0, duration: castSec, enraged: enraged
             };
             emit({
                 type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
                 skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
                 u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS,
-                zones: zones, colorKind: 'blood_wall', duration: GILTAS_WALL_CAST_SEC, enraged: enraged
+                zones: zones, colorKind: 'blood_wall', duration: castSec, enraged: enraged
             });
             return true;
         }
@@ -3682,6 +3735,10 @@
                 zones = [{ u: targetEnt.u, v: targetEnt.v, radius: radB, fxKey: fxB, colorKind: 'fire' }];
             }
 
+            var baseDur = dur;
+            dur = scaleCastSec(mob, dur);
+            if (followLockAt > 0) followLockAt -= baseDur - dur; // 審判落雷定住後的逃生時間（0.5 秒）不跟著縮短
+
             var mainZ = zones[0] || { u: targetEnt.u, v: targetEnt.v, radius: 2.4, fxKey: 'fx_earthquake', colorKind: colorKind };
             mob.castState = {
                 skn: skn,
@@ -3871,7 +3928,7 @@
                             var pReduce = (player.dmgReduceMult != null && player.dmgReduceMult > 0) ? player.dmgReduceMult : 1;
                             var castDmg = Math.max(6, Math.floor((Math.max(8, baseCastRoll * mrMit * attrMit - drFlat)) * pReduce));
                             var isHeroicCast = m.difficultyTag === 'heroic';
-                            if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * HEROIC_CAST_MIN_HP_PCT));
+                            if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * (HEROIC_CAST_MIN_HP_PCT * (m.castFloorScale || 1))));
                             var rawCastDmg = castDmg;
                             castDmg = shieldedDmg(castDmg);
                             totalVampDrain += castDmg;
@@ -4209,7 +4266,7 @@
             // 自動喝藥水（放置設定之 HP% 門檻於手操與自動戰鬥全程生效）
             var effAutoPotPct = player.autoPotPct > 0 ? player.autoPotPct : (state.autoCombat ? 45 : 0);
             if (!player.dead && effAutoPotPct > 0 && (player.hp / Math.max(1, player.mhp)) * 100 <= effAutoPotPct
-                && (player.potions > 0 || player.unlimitedPracticePot) && !(player.skillCds.item_red_pot > 0)) {
+                && (player.potions > 0 || player.unlimitedPracticePot) && !(player.skillCds.item_red_pot > 0) && !isOathPotionSpent()) {
                 dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' });
             }
 
@@ -4360,7 +4417,11 @@
                     unlimited: !liveSyncMode
                 },
                 player: getAilmentSecs(),
-                bossReflectWall: getBossReflectWall()
+                bossReflectWall: getBossReflectWall(),
+                oaths: state.bossHall.oaths.slice(),
+                oathPotionLimit: state.bossHall.potionLimit,
+                oathPotionLeft: state.bossHall.potionLimit > 0 ? Math.max(0, state.bossHall.potionLimit - state.bossHall.potionsUsed) : null,
+                oathPermaFrost: state.bossHall.permaFrost
             };
         }
 
@@ -4376,6 +4437,10 @@
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
                 bossReflectWall: tac.bossReflectWall,
+                oaths: tac.oaths,
+                oathPotionLimit: tac.oathPotionLimit,
+                oathPotionLeft: tac.oathPotionLeft,
+                oathPermaFrost: tac.oathPermaFrost,
                 player: Object.assign({}, player, tac.player, {
                     potFrostLeftSec: Math.max(0, player.potFrostUntil - state.simTimeSec),
                     lootBag: Object.assign({}, player.lootBag),
@@ -4404,11 +4469,13 @@
                 if (bossHallOpts.difficulty !== undefined) hallConfig.difficulty = bossHallOpts.difficulty;
                 if (bossHallOpts.formalMode !== undefined) hallConfig.formalMode = !!bossHallOpts.formalMode;
                 if (bossHallOpts.partyHpScale !== undefined) hallConfig.partyHpScale = bossHallOpts.partyHpScale !== false;
+                hallConfig.oaths = bossHallOpts.oaths || []; // 沒帶就是沒立誓，不沿用上一場
                 if (pickLootOpts(bossHallOpts) !== undefined) setBossLootOpts(pickLootOpts(bossHallOpts));
             } else if (!map.isBossHall) {
                 hallConfig.difficulty = null;
                 hallConfig.formalMode = false;
                 hallConfig.partyHpScale = true;
+                hallConfig.oaths = [];
                 setBossLootOpts(null);
             }
             state.path = [];
