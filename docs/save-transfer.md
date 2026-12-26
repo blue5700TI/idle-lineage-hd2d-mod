@@ -1,6 +1,8 @@
 # 存檔搬家(跨裝置轉移)—— **兩半都已實作**
 
-> **檔案那半(方案①)＋雲端那半(轉移碼)都在 `afk-fullsave.js`**,首頁「⚙ 設定 → 💾 完整資料備份與還原」。
+> **v4.0 狀態說明**:`afk-fullsave.js`、`afk-storage.js`、`afk-quotawarn.js`、`afk-reissueid.js` 都已併入 `core/save-engine.js`,`afk-ui.js` 併入 `core/offline-engine.js`。下文的 `afk-xxx.js:行號` 已失效,請改搜尋函式名;開關 id 沒變。
+>
+> **檔案那半(方案①)＋雲端那半(轉移碼)都在 `core/save-engine.js` 的 `afk-fullsave` 區段**,首頁「⚙ 設定 → 💾 完整資料備份與還原」。
 > 雲端最後**沒有走方案 ②~⑤**(自架 Worker / Google Drive / R2),改用免費檔案空間 **Litterbox**——
 > 零後端、零帳號、`file://` 也能用,理由與實測見下方「免費檔案空間比較」。
 > 方案 ②~⑤ 的比較與平台限制保留備查(哪天 Litterbox 掛了要換路時用得上)。
@@ -143,21 +145,20 @@ A 按「🔑 產生轉移碼」→ 整包上傳 Litterbox → 顯示它回傳的
 ## 若之後選 Google Drive(②)
 
 - scope 用 `https://www.googleapis.com/auth/drive.file`(只能碰 app 自己建立的檔)。它是 Google 推薦拿來避開驗證審核的窄 scope,社群普遍靠它繞過「未驗證應用程式」警告 —— 但**沒有官方文件白紙黑字保證永遠不用驗證**,動手前要先建一個 OAuth Client 實測同意畫面長什麼樣。
-- OAuth 的 Authorized JavaScript origins 只能填 https 網域(`https://pp771007.github.io`)→ **`file://` 玩家一個都用不到**,這是這條路的硬傷。
+- OAuth 的 Authorized JavaScript origins 只能填 https 網域(填我們自己的發布網域 `https://blue5700ti.github.io`)→ **`file://` 玩家一個都用不到**,這是這條路的硬傷。
 - 手機瀏覽器的 popup 阻擋要處理(可能得走 redirect 模式)。
 
-## 新增外掛時的登記步驟
+## 要再加一種搬家方式時的登記步驟
 
-真的要做的話,新外掛(暫名 `afk-cloudsave.js`)除了本體還要動這些,漏一個 `/prepush` 會擋:
+v4.0 起不再新增 `afk-*.js`,直接寫進 `core/save-engine.js`(排在 `afk-storage` 區段之後)。`index.html` 的腳本數已到單元測試守的上限 75 支,另開檔案會紅。除了本體還要動這些:
 
 | 檔 | 改什麼 |
 |---|---|
-| `scripts/afk-plugin-block.html` | 加 `<script>` 行(排在 `afk-storage.js` 之後)+ 註解說明位置理由 |
-| `index.html` | 補同一行(`?v=` 由 `scripts/stamp-code-versions.mjs` 補) |
-| `scripts/smoke-hooks.mjs` | `need` 加 `'[AFK-cloudsave]'` |
-| `docs/plugins.md` | 外掛表加一列 + 標題數字 +1 |
+| `afk-toggles.js` | 若該段「檔頭就早退」,開關 id 要列進內建目錄,否則玩家關掉就開不回來(`check-toggle-deadend.mjs` 會擋) |
+| `scripts/smoke-hooks.mjs` | `need` 加這段的開機 log |
+| `docs/plugins.md` | 對照表補上名稱與位置 |
 
-開關掛 `storage` 的子項(`parent:'storage'`)—— 入口就在它的選單裡,父關掉 = 入口消失 = 子真的失效,符合父子判準。彈窗照 `afk-storage.js:162-172` 的 `_layer` / `openModal` / `hideModal` / `closeModal` 三支模式,CSS 用自己注入的具名 class(Tailwind 是預建置的,動態拼 class 會安靜失效)。
+開關掛 `storage` 的子項(`parent:'storage'`)—— 入口就在它的選單裡,父關掉 = 入口消失 = 子真的失效,符合父子判準。彈窗照 `core/save-engine.js` 內 `afk-storage` 區段的 `_layer` / `openModal` / `hideModal` / `closeModal` 三支模式,CSS 用自己注入的具名 class(Tailwind 是預建置的,動態拼 class 會安靜失效)。
 
 ## 已知風險
 

@@ -1,10 +1,23 @@
 # 手機 / 平板版面規則
 
-> 改任何「手機專屬」外掛(afk-mobile / battlehud / battlebuffs / mapbar / touchtip / toast / backnav…)或覆寫上游手機樣式前先讀本檔。核心的「不可停用基礎設施」兩條判準在 `CLAUDE.md`。
+> 改任何手機專屬功能(mobile / battlehud / battlebuffs / mapbar / touchtip / toast / backnav…)或覆寫原版手機樣式前先讀本檔。核心的「不可停用基礎設施」兩條判準在 `CLAUDE.md`。
+
+> **v4.0 狀態說明**:手機相關的 `afk-*.js` 都已不存在,下文的 `afk-xxx` 指的是**功能區段與開關 id**,規則本身仍適用。
+>
+> | 下文的名稱 | 現在的位置 |
+> |---|---|
+> | `afk-mobile`、`afk-backnav`、`afk-battlehud`、`afk-battlebuffs`、`afk-mapbar`、`afk-nozoom`、`afk-skillbar`、`afk-touchtip` | `ui/mobile-compact.js` 的同名區段 |
+> | `afk-statusicon`、`afk-petui` | `styles/mobile-compact.css` |
+> | `afk-toast`、`afk-training`、`afk-dograce` | `core/codex-service.js` |
+> | `afk-invlist` | `core/world-systems.js` |
+> | 橫幅量測(原 `afk-banner`) | `afk-toggles.js` 檔尾＋`styles/banner-offset.css` |
+>
+> - **「上游 CSS」指 `css/style.css` 等原版樣式**。v4 起可以直接改,能改原處就別再疊一層覆寫;仍用覆寫時,下面的 media query 規則照樣適用。
+> - **桌機殼與手機層互斥**:兩邊共用 `ui/mobile-compact.js` 的 `L1_DEVICE`。改判準只改那裡,並同步 `ui/l1-window-manager.js` 內的備援算法;桌機殼不可改讀 `body.m-mobile`(手機層能被玩家關掉)。
 
 ## 手機專屬元素在平板要「另一套版面」,不是把上游那條 media query 放寬
 
-afk-mobile 的 `detectMobile()`(coarse 或寬 ≤820)比上游 CSS 的手機斷點(`max-width:768px` / `max-height:520px and pointer:coarse`)寬 → 平板直向落在縫裡:我方已切成單欄手機殼,上游眼中卻還是桌機(`#mobile-vitals` 不顯示、照抄上游條件的 `afk-battlehud`/`afk-battlebuffs` 也不生效)。
+afk-mobile 的 `detectMobile()`(即 `L1_DEVICE.isMobileViewport()`:寬 ≥1024 且非行動 UA 算桌機,其餘 coarse／行動 UA／寬 ≤820 算手機)比上游 CSS 的手機斷點(`max-width:768px` / `max-height:520px and pointer:coarse`)寬 → 平板直向落在縫裡:我方已切成單欄手機殼,上游眼中卻還是桌機(`#mobile-vitals` 不顯示、照抄上游條件的 `afk-battlehud`/`afk-battlebuffs` 也不生效)。
 
 **放寬 MQ 是錯解**:上游那些樣式是「手機單欄版面的一員」(如狀態列的 `position:sticky;order:-11;width:100%`),平板的 `#game-screen` 其實還是桌機三欄 flex → 元素變成第四欄,把戰鬥區與喝水鈕擠出畫面。正解=**同一支外掛做兩套版面、自己判在哪一套**(`afk-battlehud` 的 `inTabletGap()`/`placeStrip()`):
 
@@ -39,11 +52,11 @@ afk-mobile ⑤ 為了避免雙層捲軸,把 `#tab-content-panel` 攤平交給 `#
 
 ## 手機的檢視 class 只有 `mview-left` / `mview-center` / `mview-right`——沒有 `mview-battle`
 
-外掛要判斷「現在在不在戰鬥那一欄」時,**戰鬥＝`mview-center`**(名字的單一真實來源是 afk-mobile 的 `setView()`,它只會加這三個)。寫成不存在的名字**不會報錯**,只會讓條件恆真/恆假 → 元素在手機上永遠不出現(或永遠不隱藏),而且**畫面上完全看不出是誰把它藏起來**,很容易往「z-index/版面被蓋住」的方向查半天(afk-training 的木人場 DPS HUD 就這樣在手機上從來沒出現過;afk-dograce 當初也踩過,才在原地留了警告註解)。
+外掛要判斷「現在在不在戰鬥那一欄」時,**戰鬥＝`mview-center`**(名字的單一真實來源是 `ui/mobile-compact.js` 的 `setView()`,它只會加這三個)。寫成不存在的名字**不會報錯**,只會讓條件恆真/恆假 → 元素在手機上永遠不出現(或永遠不隱藏),而且**畫面上完全看不出是誰把它藏起來**,很容易往「z-index/版面被蓋住」的方向查半天(afk-training 的木人場 DPS HUD 就這樣在手機上從來沒出現過;afk-dograce 當初也踩過,才在原地留了警告註解)。
 
 同組還有一個:切分頁的鈕在 `#m-nav` 裡,屬性是 **`data-view`**(值同上三選一),不是 `data-nav`——選擇器寫錯一樣是安靜失效(`querySelector` 回 null → 那行 click 沒發生,使用者得自己切分頁)。
 
-判準:**要打 `mview-` 或 `#m-nav` 的選擇器前,先去 afk-mobile 的 `setView()` / nav 建立處確認名字**,不要照記憶或照別處抄。smoke 驗不到這類「名字拼錯」——它只確認外掛有載入,不會知道你想找的 class 從來不存在。
+判準:**要打 `mview-` 或 `#m-nav` 的選擇器前,先去 `ui/mobile-compact.js` 的 `setView()` / nav 建立處確認名字**,不要照記憶或照別處抄。smoke 驗不到這類「名字拼錯」——它只確認外掛有載入,不會知道你想找的 class 從來不存在。
 
 ## 圖變成「白色人形」不是圖壞了,是手機的自動深色主題在反轉——頁面要自己宣告 `color-scheme: dark`
 
@@ -53,8 +66,11 @@ Android Chrome 的「自動深色主題」只對**沒宣告自己支援深色**�
 
 修法只有一行(已在 `scripts/afk-plugin-block.html` 與 index.html):`<style>:root{color-scheme:dark}</style>`,smoke 有守。本機重現方式:`chromium.launch({ args: ['--blink-settings=forceDarkModeEnabled=true,darkModeImagePolicy=1'] })`(`=1` 就是 Android 那個「聰明」模式,`=0` 是全部反轉、反而看不出選擇性)。
 
-## 新增「釘在畫面上」(fixed/sticky)的手機元素 → 自己量橫幅,並用「帶文字」的假橫幅驗遮蔽
+## 新增「釘在畫面上」(fixed/sticky)的元素 → 讀 `--orig-bar-h` 讓位,並用真橫幅驗遮蔽
 
-橫幅 z-index 是 int 上限、壓得過任何外掛,而各外掛認橫幅是**比對文字**(`/shines871|官方|非官方|轉載/`,見 findBanner)——**沒文字的假橫幅在偵測邏輯眼中不存在**,只測得到「z-index 硬蓋」,驗不到「量測→讓位」那條路徑(smoke 第三輪的假橫幅原本就漏了文字,已補)。
+「非官方轉載」橫幅只在非官方網域出現,z-index 是 int 上限、壓得過任何元素。**本機 `127.0.0.1` 看不到它**,所以頂端被蓋住在本機永遠測不出來(踩過:v4 整併時漏掉量測,線上版頂端整排被蓋住才發現)。
 
-判準:元素釘死在頂端 → ①讓位讀 `--orig-bar-h` / `AFK_BANNER`(afk-toggles.js 檔尾提供、不可停用),真的要自己量就照 findBanner 那組特徵 ②測試裡的假橫幅要有文字。
+- 量測由 `afk-toggles.js` 檔尾負責(認 `#_orig_pbar`、不可停用),寫入 `--orig-bar-h` 與 `body.afk-bar`,並提供 `AFK_BANNER`。全螢幕容器與彈窗的規則在 `styles/banner-offset.css`;桌機殼的 fixed 元素在 `client-shell.css`／`windows.css` 原地讀變數。
+- 判準:元素釘死在頂端 → 樣式直接讀 `--orig-bar-h`,不要再各自量一次,也不要把量測搬進任何可關閉的模組。
+- 例外:`afk-battlehud` 區段仍保留自己的 `findBanner()`,它是**比對文字**(`/shines871|官方|非官方|轉載/`)認橫幅,測試若用沒有文字的假橫幅會驗不到。
+- 驗證:跑 `node scripts/smoke-hooks.mjs`。它用假網域 `lineage.test` 讓遊戲掛出真橫幅,涵蓋「關掉手機版面」與「桌機全螢幕殼」兩種情況。新增頂端元素時順手擴充。

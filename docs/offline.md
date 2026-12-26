@@ -1,6 +1,9 @@
 # 離線掛機(afk-offline)——✅ 啟用中
 
-> 改離線行為前先讀本檔＋`afk-offline.js` 檔頭註解。
+> 改離線行為前先讀本檔＋`core/offline-engine.js` 內「整併區段：afk-offline.js」的開頭註解。
+>
+> **v4.0 狀態說明**:`afk-offline.js` 已併入 `core/offline-engine.js`(同檔還有 `afk-ui`、`afk-extradata`、`afk-history`、`afk-powersave`),運作方式與開關 id `offline` 都沒變。其他區段的位置:`afk-slotinfo` 在 `core/codex-service.js`,`afk-ancdrop` 在 `core/world-systems.js`。
+> 已脫鉤上游,文中「上游若改了…」的提醒,只在**手動移植上游改動**、或我們自己改到 `js/01`、`js/03` 同一段時才適用。`js/` 現在可以直接改,不再受「上游是原文改不得」限制。
 > 本檔＝**現況怎麼運作**。「把發獎改成整段一次算完」那份**尚未實作的加速設計**另存在
 > `docs/offline-batch-settle.md`（草稿，動手前先讀它開頭的補註——優先順序已降低）。
 

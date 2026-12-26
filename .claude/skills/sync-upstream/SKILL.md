@@ -1,45 +1,32 @@
 ---
 name: sync-upstream
-description: 把本 repo 同步到原作者(shines871)最新版——核心整包換上游原文、資產鏡像、套錨點補丁、重產 manifest/版本、smoke。當使用者說「同步原版」「同步上游」「更新上游」「跟進原作者」或 /sync-upstream 時使用。
+description: （v4.0 起已停用，僅供說明）本專案已脫鉤原作者(shines871)與 pp771007 的上游鏡像。當使用者說「同步原版」「同步上游」「更新上游」「跟進原作者」或 /sync-upstream 時，用這支說明為什麼不能整包同步，並改用「挑單項改動手動移植」。
 ---
 
-# /sync-upstream — 同步上游原版(純鏡像＋外掛架構)
+# /sync-upstream — 已停用（v4.0 起脫鉤上游鏡像）
 
-本 repo 架構=「上游原版鏡像＋外掛層」(見 CLAUDE.md)。同步=**整包蓋上游**,我們的東西(afk-*.js、sw.js、scripts/、補丁)不在覆蓋範圍。舊的 3-way 逐功能移植 SOP 已作廢。
+**不要執行任何整包同步。** 先告訴使用者這個流程已停用與原因，再問他想要上游的哪一項改動。
 
-## 名詞
+## 為什麼不能跑
 
-- **上游 clone**:`D:/otherPersonRepos/idle-lineage-class`(`upstream-checkpoint.json` 的 `localClone`)。
-- **BASE**:`upstream-checkpoint.json` 的 `syncedUpstreamCommit`(目前鏡像的上游 commit)。
-- **TARGET**:上游 `origin/main` 最新(或使用者指定)。
+`v4-unified` 起 `js/`、`css/`、`index.html` 都是原生維護。舊流程會拿上游原文整包覆蓋它們，洗掉 v4 的全部原生改動：全螢幕客戶端殼的掛載、野外戰鬥站位、宣戰與地圖資格、存檔還原防呆等都在這些檔案裡。
 
-## 流程
+- `scripts/sync-upstream.mjs` 已封存到 `scripts/legacy-upstream/sync-upstream.mjs`。**不要執行，也不要搬回 `scripts/`**（單元測試會擋）。
+- `.github/workflows/sync-upstream.yml` 只剩停用說明，觸發了也不會同步。
+- `upstream-checkpoint.json` 停在最後一次同步的 commit。**不要刪**：`check-save-io.mjs` 的存檔基準（`saveIo`）與首頁版本資料（`syncedAt`）還在讀它。
 
-1. **更新 clone 並 checkout**:`git -C <clone> fetch origin --quiet`;`TARGET=$(git -C <clone> rev-parse origin/main)`。BASE==TARGET → 回報「原版無更新」結束。否則 `git -C <clone> checkout -q $TARGET`(sync 腳本讀的是 clone 的**工作樹**,必須真的 checkout)。
-2. **總覽**(回報給使用者):版本跳幅(`git -C <clone> show BASE:js/00-data.js | grep -m1 GAME_VERSION` vs TARGET)、`diff --stat`、assets 變動量。🚨 上游 commit message 全是「1」,一律讀 diff 本身。
-3. **assets/public 鏡像(先於 sync 腳本)**——**比 blob sha,不是比檔名**(「兩邊都有但內容不同」曾一次 10,149 檔):
-   ```bash
-   git -c core.quotepath=false ls-files -s assets public | sed 's/^[0-9]* \([0-9a-f]*\) [0-9]\t/\1\t/' | awk -F'\t' '{print $2"\t"$1}' | sort > /d/ppRepos/_scratch/ours.txt
-   git -C <clone> -c core.quotepath=false ls-files -s assets public | <同上> > /d/ppRepos/_scratch/up.txt
-   # 要複製 = 內容不同(join 比 sha) ∪ 上游新增(comm -13);要刪除 = 我方多出(comm -23)
-   tar -C <clone> -c -T <清單檔> | tar -x -C <本repo>     # 中文檔名不經 exe 參數,安全
-   git rm -q --pathspec-from-file=<刪除清單>
-   ```
-   - 刪除前 grep `afk-*.js` `scripts/` 確認外掛層沒引用要刪的檔(原則上不該有——assets 必須維持純鏡像,外掛引用上游既有檔)。
-   - 抽查幾個複製後的檔 `git hash-object` 對得上上游 sha。
-4. **跑同步腳本**:`node scripts/sync-upstream.mjs <clone>`——覆蓋核心 js/css → index.html=上游+`scripts/afk-plugin-block.html` → `apply-core-patches.mjs` → `tools/gen-anim-manifest.js`+`gen-manifests.mjs`+`stamp-code-versions.mjs`+`stamp-sw-version.mjs` → `smoke-hooks.mjs`。
-   - **錨點失效會 exit 1**(訊息指出哪個補丁):去讀上游該區域的 BASE..TARGET diff,更新 `apply-core-patches.mjs` 的錨點字串/邏輯,重跑。改完 `--check` 全綠才算。
-   - **`check-save-io.mjs` 失敗也會 exit 1**:代表上游動了存檔寫入/壓縮(`_lzSet`/`_lzGet`/壓縮 Worker/`_lzWorkerRev` 那組),而 `afk-synccompress`(存檔即時壓縮)是直接覆寫 `_lzSet`、自己拼 `"LZ1:"+compressToUTF16` 的——格式或對帳機制一變,開著那支的玩家會被寫出**讀不回來的存檔**。處理:讀那幾支的 BASE..TARGET diff → 判斷 afk-synccompress 要不要跟著改(真有風險就先在 afk-toggles 把 `synccompress` 加 `locked` 鎖起來) → 確認安全後 `node scripts/check-save-io.mjs --accept` 收下新基準再續。
-5. **收尾檢查**:`grep -nE "^<<<<<<< |^>>>>>>> |^=======$" index.html sw.js afk-*.js` 為空;每支外掛 index.html 引用恰一次;`apply-core-patches.mjs --check` exit 0;`stamp-code-versions.mjs --check` exit 0。
-6. **`upstream-checkpoint.json` 由 sync 腳本自動更新**(`syncedUpstreamCommit`/`syncedAt`/note;讀 clone 的 `git rev-parse HEAD`)——確認它有跟著變即可,不必手動改。
-7. **commit**(與同步同 commit 或緊接;訊息如 `chore(sync): 同步上游原版 vX→vY (<sha7>)`)。**不主動 push**(照 CLAUDE.md commit 節奏;push 時走 /prepush)。
-8. **回報+後續提醒**:
-   - 上游內容變動摘要(新系統/平衡/素材)。
-   - 小百科/掉落查詢尚未跟上 → 建議另跑 `/update-wiki`(以 BASE..TARGET 的遊戲資料 diff 為範圍)。
-   - 上游若動了 index/首頁/DOM 結構 → 人工掃首頁與手機版面(外掛 DOM 錨點失效只會安靜消失,smoke 驗不到 UI 細節)。
-   - 上游若新增「每 tick 遞減計時器/autoActions 自動行為/出怪規則」→ 過一遍 CLAUDE.md 離線掛機判準,評估 afk-offline 要不要跟。
+## 使用者想要上游某項改動時
 
-## 判準備忘
+1. 問清楚要哪一項（新裝備、平衡調整、修正…），不要自行擴大範圍。
+2. 把上游 clone 到 repo 以外的暫存資料夾，與 `upstream-checkpoint.json` 的 `syncedUpstreamCommit` 比對。上游 commit message 不可依賴，一律讀 diff。
+3. 只把那一項改動手動寫進現行檔案。先看該檔在 v4 改過什麼：`git diff v3.0-stable HEAD -- js/<檔名>`。
+4. 需要新圖檔時先問使用者：`assets/`、`public/` 維持唯讀，由 `core-file-guard.mjs` 把關。
+5. 動到存檔寫入或壓縮（`_lzSet`、`_lzGet`、壓縮 Worker）→ `check-save-io.mjs` 會 exit 1。先確認 `core/save-engine.js` 的 `synccompress` 區段仍相容，才可跑 `node scripts/check-save-io.mjs --accept`。
+6. 跑 `node scripts/verify-all.mjs`；動到裝備、掉落、地圖資料就再跑 `/update-wiki`。
 
-- CI 版(`.github/workflows/sync-upstream.yml`,只有 workflow_dispatch;定時由 `cf-sync-trigger/` 的 Cloudflare Worker 每天台灣 18:20 觸發)做同一件事並**直推 main+發 Release(標題帶原作者版本號)**;assets 用 `rsync --delete`——所以 assets/public 絕不可放我方獨有檔。CI 已會自動更新 checkpoint(sync 腳本內建);本機跑完腳本 checkpoint 也已自動更新,不必手動改。
-- 任何「上游也是這樣」的結論,出口前先 fetch clone 並註明比對的 commit。
+判準：任何「上游也是這樣」的結論，出口前先 fetch 並註明比對的 commit。
+
+## 查舊流程
+
+- 背景與踩過的坑：`docs/sync-upstream.md`
+- 停用前的 SOP 全文：`git show d3d637e87:.claude/skills/sync-upstream/SKILL.md`

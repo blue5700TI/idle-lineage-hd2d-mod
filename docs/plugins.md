@@ -2,9 +2,35 @@
 
 > 查表用。規則本身在 `CLAUDE.md`;這裡只放「有哪些東西、各自幹嘛」。
 
+## ⚠️ v4.0 狀態說明:舊檔已整併,先查這張對照表
+
+原本根目錄 76 支 `afk-*.js` 在 M3.2／M3.3 整併完畢,**現在只剩 `afk-toggles.js` 一支實體檔**。下文(與程式註解、其他文件)寫的 `afk-xxx` 是**功能名稱**,不是檔案。
+
+- **找程式碼**:到下表的檔案搜尋 `整併區段：afk-xxx.js`。
+- **開關沒有變**:id 仍是檔名去掉 `afk-`(例:`afk-offline` → `offline`),玩家設定存在 `afk_toggle_<id>`。
+- **新增功能**:併進既有模組,不要再開 `afk-*.js`。`index.html` 的腳本數已到單元測試守的上限 75 支。
+
+| 現在的檔案 | 原本的外掛 |
+|---|---|
+| `afk-toggles.js` | `afk-toggles`;檔尾含 `afk-banner` 的橫幅量測(版面規則在 `styles/banner-offset.css`) |
+| `core/save-engine.js` | `afk-lzcache`、`afk-synccompress`、`afk-clanroster`、`afk-allyslim`、`afk-storage`、`afk-fullsave`、`afk-quotawarn`、`afk-reissueid`、`afk-diag` |
+| `core/offline-engine.js` | `afk-ui`、`afk-extradata`、`afk-offline`、`afk-history`、`afk-powersave` |
+| `core/world-systems.js` | `afk-statpts`、`afk-statlist`、`afk-mercguard`、`afk-squadsync`、`afk-ancdrop`、`afk-relicaffix`、`afk-relicbatch`、`afk-bossavoid`、`afk-bossring`、`afk-invlist`、`afk-eqlist`、`afk-npclist`、`afk-trackinfo`、`afk-trackmaps`、`afk-relicguard`、`afk-wpnfix`、`afk-relicvariant`、`afk-retrial` |
+| `core/items-economy.js` | `afk-autobuy`、`afk-junkmgr`、`afk-bmprice`、`afk-enhtarget`、`afk-attrbatch`、`afk-cursebatch`、`afk-sellguard`、`afk-anyclass`、`afk-locksafe`、`afk-buyercompat`、`afk-traditional`、`afk-warehouse`、`afk-whbatch` |
+| `core/codex-service.js` | `afk-slotinfo`、`afk-loadslots`、`afk-dex`、`afk-training`、`afk-itemsearch`、`afk-toast`、`afk-notip`、`afk-dollcursor`、`afk-dograce`、`afk-pwa`、`afk-sw` |
+| `core/wiki-codex.js` | `afk-wiki` |
+| `core/game-settings.js` | `afk-mobname`、`mod/mod-ui-preset.js` |
+| `ui/mobile-compact.js` | `afk-mobile`、`afk-backnav`、`afk-battlehud`、`afk-mapbar`、`afk-nozoom`、`afk-battlebuffs`、`afk-skillbar`、`afk-touchtip`;`afk-statusicon` 與 `afk-petui` 的樣式在 `styles/mobile-compact.css` |
+| `ui/l1-stage-idle.js` | `afk-npclabel`、`afk-skin`、`afk-syncinfo`;`mod/mod-theme-lineage.js` 的城鎮舞台(站位資料在 `data/`、樣式在 `styles/classic-theme.css` 與 `login-shrine.css`) |
+| (已移除,沒有替代) | `afk-nobanner`、`afk-notice`、`afk-analytics` |
+
+v4 另外新增、不是由外掛整併來的模組,見 `docs/v4-architecture-plan.md` §3.1。
+
 ## 核心補丁(13 組·20 處錨點;`scripts/apply-core-patches.mjs`)
 
 `--check` 印的數字(20)是錨點處數,不是補丁組數。
+
+> **v4.0 起仍在使用**:`js/` 可以直接改,不再需要「同步上游後重套補丁」,但這些鉤子仍是 `core/` 各模組的相依。改到相關 `js/` 段落後,`node scripts/apply-core-patches.mjs --check` 必須維持 exit 0(`verify-all` 第 1 關與 push 前都會擋)。下表提到的「上游」「同步」是當時的背景。
 
 | # | 檔 | 內容 |
 |---|---|---|
@@ -22,13 +48,16 @@
 | 12 | js/03+js/04+js/06 | 武器內建魔法補上幻覺套裝鉤子 `__afkIlluWpnFix`(afk-wpnfix 提供開關),共 4 處:`qiguProc`(共鳴奇古獸「幻影衝擊」/寒冰奇古獸「心靈破壞」)與 `procDualSkill`(解除封印的巴風特魔杖「熾焰地裂術」),玩家與傭兵各一處。幻覺套裝的說明(js/01 `SHERINE_SET_TEXT`,給玩家看的那份)寫著「魔爆及**武器內建**／免費觸發魔法」,而上游把 spellProc／procSkill／立方／魔爆／紅惡靈逆襲全接上了 `illusionMagicDmg()`,只有這兩種沒接 → 2 件回 MP、5 件加倍都吃不到。**判定是漏接不是設計**:上游刻意排除的三種(一般傷害法術／共鳴／反射)都是「有呼叫但傳 `canTrigger=false`」並附註解說明理由,這兩處是**連呼叫都沒有**;兩把奇古獸還是幻術士專屬武器,跟幻覺套裝本來就是同一套配裝。外掛包不住(傷害在核心函式內部算完就直接扣血,wrapper 只能事後比 HP 差、遇到該擊擊殺就整個錯)。⚠️ 插入點在**最後一個乘數之後、扣血與 `logCombat` 之前** → 戰鬥訊息印的數字跟實際扣的血一致(傭兵那處因此錨在 `playSpellFx` 行而不是 `_allyDamageMob`) |
 | 13 | js/24 | 收購 NPC 的強化值判定鉤子 `__afkBuyerEnMatch`(afk-buyercompat 向下兼容:收 +6 也可以繳 +15)。上游 `_findMatches` 只認「強化值完全相等」。外掛包不住:該函式關在 js/24 的 IIFE 裡拿不到,唯一的替代路是「暫時把某件的 `en` 改成需求值騙過核心」,但成交後核心自己會 `saveGame()` → **整疊 +15 會被真的寫成 +6**(玩家的裝備安靜變質)。鉤子只回答「這一件通不通過」,**「挑哪一件」100% 留在外掛層** —— 這是刻意的:核心是「第一個命中就用」,若補丁直接改成 `>=`,挑件順序仍由背包順序決定,需求 +0 的白板單就會把 +15 交出去。回 `null`／外掛未載／開關關掉 → 走原本的嚴格相等,與上游行為等價 |
 
-## 外掛(74 支;載入順序見 `scripts/afk-plugin-block.html`)
+## 原外掛功能說明(76 支)
 
-| 檔案 | 功能 |
+> 第一欄是**舊檔名**,現在的位置查上方對照表。功能說明與踩過的坑仍適用;「包核心函式」這類寫法多數也照搬進了 `core/`。
+> 載入順序以 `index.html` 為準(`scripts/afk-plugin-block.html` 要同步,單元測試會比對)。
+
+| 舊檔名 | 功能 |
 |---|---|
 | `afk-toggles.js` | 外掛開關中樞(最先載;逃生門,自己不可關) |
-| `afk-banner.js` | 非官方轉載橫幅讓位(量橫幅→`--orig-bar-h`/`body.afk-bar`→位移全螢幕容器+桌機/平板彈窗讓位;基礎設施,無開關) |
-| `afk-nobanner.js` | 隱藏非官方轉載橫幅(**預設關**)。**只藏不刪**:上游 js/03 `gameLoop` 每 100ms 呼叫 `_origEnforce` 重蓋橫幅,但它一開頭就檢查 `getElementById('_orig_pbar')` → 元素留著只是 `display:none`,它自己就不會再蓋 = 不必跟 gameLoop 打架。藏完呼叫 `AFK_BANNER.remeasure()` 讓 `--orig-bar-h` 歸零、`body.afk-bar` 拿掉,版面當場把空間收回(不必重新整理)。**兩把鎖**:開關(`afk_toggle_nobanner`)＋同意紀錄(`afk_nobanner_ack`),`enabled() && acked()` 都成立才藏——分開存是因為開關有好幾條路徑會被改到(面板「全部恢復預設」是直接刪 localStorage、不經過 `set()`,攔不到),而同意紀錄只有本檔寫 → 任何情況都不可能沒問過就藏。包 `AFK_TOGGLES.set` 攔勾選當下跳確認(面板自己不會重新整理);取消時把開關撥回去並取消面板上的勾;撥回關閉時清掉同意紀錄(下次再開會再問)。⚠️ **確認視窗要墊 z-index**:外掛開關面板 overlay 是 100000、共用 `AFK_UI.confirm` 只有 10001 → 不墊就開在面板底下、玩家按了像沒反應(已由測試涵蓋)。⚠️ **墊高那條規則不可以跟隱藏規則放在同一份 `disabled` 的 stylesheet 裡**:它要在「還沒隱藏」時生效,一起停掉就等於沒寫(踩過)——故 style 永遠啟用,隱藏改用 `<html>` 上的 class 切。⚠️ 確認視窗裡的官方網址是**寫死的字串**,不要改成「連結在首頁」——首頁那條(afk-syncinfo)掛在 `skin` 開關底下,玩家一關就沒了,而這裡正是要把橫幅拿掉的地方 |
+| `afk-banner.js` | **(v4:改由 `afk-toggles.js` 檔尾提供)** 非官方轉載橫幅讓位(量橫幅→`--orig-bar-h`/`body.afk-bar`→位移全螢幕容器+桌機/平板彈窗讓位;基礎設施,無開關) |
+| `afk-nobanner.js` | **(v4 已移除)** 隱藏非官方轉載橫幅(**預設關**)。**只藏不刪**:上游 js/03 `gameLoop` 每 100ms 呼叫 `_origEnforce` 重蓋橫幅,但它一開頭就檢查 `getElementById('_orig_pbar')` → 元素留著只是 `display:none`,它自己就不會再蓋 = 不必跟 gameLoop 打架。藏完呼叫 `AFK_BANNER.remeasure()` 讓 `--orig-bar-h` 歸零、`body.afk-bar` 拿掉,版面當場把空間收回(不必重新整理)。**兩把鎖**:開關(`afk_toggle_nobanner`)＋同意紀錄(`afk_nobanner_ack`),`enabled() && acked()` 都成立才藏——分開存是因為開關有好幾條路徑會被改到(面板「全部恢復預設」是直接刪 localStorage、不經過 `set()`,攔不到),而同意紀錄只有本檔寫 → 任何情況都不可能沒問過就藏。包 `AFK_TOGGLES.set` 攔勾選當下跳確認(面板自己不會重新整理);取消時把開關撥回去並取消面板上的勾;撥回關閉時清掉同意紀錄(下次再開會再問)。⚠️ **確認視窗要墊 z-index**:外掛開關面板 overlay 是 100000、共用 `AFK_UI.confirm` 只有 10001 → 不墊就開在面板底下、玩家按了像沒反應(已由測試涵蓋)。⚠️ **墊高那條規則不可以跟隱藏規則放在同一份 `disabled` 的 stylesheet 裡**:它要在「還沒隱藏」時生效,一起停掉就等於沒寫(踩過)——故 style 永遠啟用,隱藏改用 `<html>` 上的 class 切。⚠️ 確認視窗裡的官方網址是**寫死的字串**,不要改成「連結在首頁」——首頁那條(afk-syncinfo)掛在 `skin` 開關底下,玩家一關就沒了,而這裡正是要把橫幅拿掉的地方 |
 | `afk-synccompress.js` | 存檔即時壓縮(預設關;把 `_lzSet` 換回同步壓縮,根治登出/多開後存檔未壓縮爆滿;代價=存檔當下多花 0.02~0.4 秒) |
 | `afk-lzcache.js` | 大資料重複處理的快取,三層:①存檔解壓(同一份壓縮字串只解一次;離線結算 4×) ②血盟 Buff 查詢(`getClanBuffStats`——解壓被快取後剩下的成本是每次重 `JSON.parse` 242KB 血盟資料＋整份正規化,`recomputeStats` 每次都會問一次) ③血盟狀態讀取(`_clanReadStateResult`——野外圖每生一個 PVP 對手、每殺一隻怪問一次要不要開團戰都會整包重讀,①蓋不到它因為結算期間存的多半是未壓縮明文。**快取存字串不存物件、每次回傳新物件**:`_clanWithLock` 的 mutator 會就地改它且有 commit:false 改完不寫回的路徑,共用同一個物件會讓本該丟掉的修改默默留下。寫入後用 `_saveUnwrap` 拆出已正規化文字預熱,命中率 3745/3746;跳過正規化的前提是它冪等,第一次填快取時自驗,不過就整層自我停用。實測線上 90 秒 398ms→135ms、離線每次 357→231µs) |
 | `afk-clanroster.js` | 血盟名冊瘦身(核心把「遇過的玩家型 NPC」逐一登記在血盟共用桶、**只增不減**、上限一萬筆;而野外 PVP 每生成一個對手就整包讀改寫一次 → 越玩越慢。改成盟主全留、每盟留最近 20 個成員、無血盟路人留最近 200 個。實測玩家存檔 6,189 筆→620 筆、每離線小時 20.0s→3.4s) |
@@ -49,7 +78,7 @@
 | `afk-wiki.js` | 小百科(多分頁+統一搜尋;`?view=wiki` 獨立頁;改內容跑 `/update-wiki`。裝備頁走檔內的**列表篩選引擎** `makeListFilter`:索引→純函式篩選→只畫前 40 列、詳情點開才建;要把它給第二個頁面用再抽成獨立外掛,且那支**不可有開關**) |
 | `afk-storage.js` | 首頁「⚙ 設定」選單(MENU_ITEMS 可擴充)+檢查存檔大小 |
 | `afk-fullsave.js` | 完整資料備份與還原(本機檔案＋**六碼轉移碼**·`storage` 子項)。轉移碼另掛 `fullsavecode` 子項:整包上傳到第三方(Litterbox)、24 小時後自動刪,關掉只剩檔案那半;服務選型(比過 6 家)與「別只看標頭、要拿真 file:// 頁面實測」見 `docs/save-transfer.md`。**整包搬不挑 key**——白名單會跟不上上游、漏搬是安靜失效;還原=`localStorage.clear()` 全清後用 `_lzSetStoredRaw` 原樣寫回(**不可用 `_lzSet`**:它先寫明文再背景壓縮,明文可能當場撐爆配額) |
-| `afk-notice.js` | 首頁公告卡(通用框架;檔頭 `NOTICE=null` 就不顯示,要發公告填一組設定即可) |
+| `afk-notice.js` | **(v4 已移除)** 首頁公告卡(通用框架;檔頭 `NOTICE=null` 就不顯示,要發公告填一組設定即可) |
 | `afk-quotawarn.js` | 存檔空間警告(localStorage >80% 時首頁紅卡提醒刪角;唯讀;估算與 afk-storage 同套) |
 | `afk-history.js` | 離線掛機紀錄卡片(讀 afk_hist_<slot>,唯讀) |
 | `afk-diag.js` | 快取診斷(全程唯讀;欄位各自包錯;產物自帶版本號) |
@@ -100,7 +129,7 @@
 | `afk-pwa.js` | PWA 安裝 UI+圖桶/程式桶對帳(reconcile 送 SW) |
 | `afk-sw.js` | Service Worker 註冊(sw.js 是我方檔,上游無 PWA) |
 | `afk-syncinfo.js` | 首頁顯示原作者連結+原版同步時間(讀 version.json 的 buildAt) |
-| `afk-analytics.js` | Cloudflare Web Analytics(只在正式站注入) |
+| `afk-analytics.js` | **(v4 已移除)** Cloudflare Web Analytics(只在正式站注入) |
 | `afk-skin.js` | 首頁外掛入口收納(桌機🔌鈕/手機依原版按鈕樣式;固定最後載,MutationObserver 等入口到齊) |
 
 ## 獨立頁與跨頁連結(dex↔wiki)
