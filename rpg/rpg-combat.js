@@ -179,7 +179,7 @@
     var CLASS_ATK_MAX_MULT = 4.2;
 
     // 紅圈招式傷害基準（DB.mobs 主招 dmg/db 期望值）；殿堂由 profile.castBaseDmg 傳入，此表供野外真身兜底
-    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520 });
+    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520, valakas: 545 });
     var HEROIC_CAST_MULT = 1.25;
     var HEROIC_CAST_MIN_HP_PCT = 0.16;
     var POT_FROST_SEC = 8.0;
@@ -229,7 +229,7 @@
     });
 
     // 英雄難度高階王「集體相消術」
-    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true, sanct_giltas: true });
+    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true, sanct_giltas: true, valakas: true });
     var MASS_CANCEL_NAME = '集體相消術';
     var MASS_CANCEL_HP_PCT = 0.6;
     var MASS_CANCEL_CAST_SEC = 1.8;
@@ -281,7 +281,7 @@
     // 部位破壞（限本場）：斷招破綻期間累積傷害打滿門檻即破壞，對應招式永久削弱
     var PART_BREAK_MIN_HP = 220;
     var PART_BREAK_STAGGER_SEC = 1.5; // 破壞瞬間至少保留這麼久的破綻
-    var PART_BROKEN_CAST_DMG_MULT = Object.freeze({ blackelder: 0.85, baphomet: 0.85, elder: 0.85 });
+    var PART_BROKEN_CAST_DMG_MULT = Object.freeze({ blackelder: 0.85, baphomet: 0.85, elder: 0.85, valakas: 0.85 });
     var DK_BROKEN_QUAKE_RADIUS_MULT = 0.72;
     var DK_BROKEN_ATK_DMG_MULT = 0.85;
     var BAPHOMET_BROKEN_RADIUS_MULT = 0.75;
@@ -302,6 +302,44 @@
     var GILTAS_POISON_DMG_MULT = 0.6;
     var GILTAS_CYCLE = Object.freeze(['meteor', 'sandstorm', 'reflect_wall']);
     var GILTAS_CYCLE_ENRAGED = Object.freeze(['poison_storm', 'reflect_wall', 'meteor', 'sandstorm']);
+
+    // 討伐殿堂第 7 王「火龍 巴拉卡斯」專屬機制常數（四大龍首發：扇形龍息繞背＋流星雨＋火牢＋可斷招龍吼）
+    var VALAKAS_MOB_ID = 'valakas';
+    var VALAKAS_BREATH_RADIUS = 7.8;
+    var VALAKAS_BREATH_HALF_ANGLE_RAD = (43 * Math.PI) / 180;        // 86° 全扇角（未破逆鱗）
+    var VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD = (28 * Math.PI) / 180; // 56° 全扇角（擊碎炎龍逆鱗後縮窄）
+    var VALAKAS_BREATH_CAST_SEC = 1.55;
+    var VALAKAS_BREATH_DMG_MULT = 1.35;
+    var VALAKAS_METEOR_RADIUS = 2.1;
+    var VALAKAS_METEOR_CAST_SEC = 1.35;
+    var VALAKAS_FIRE_PRISON_RADIUS = 2.0;
+    var VALAKAS_FIRE_PRISON_CAST_SEC = 1.15;
+    var VALAKAS_FIRE_PRISON_DMG_MULT = 0.85;
+    var VALAKAS_ROAR_RADIUS = 5.8;
+    var VALAKAS_ROAR_CAST_SEC = 2.1;
+    var VALAKAS_ROAR_HEROIC_CAST_SEC = 1.8;
+    var VALAKAS_ROAR_DMG_MULT = 1.15;
+    var VALAKAS_ROAR_STUN_SEC = 1.5;
+    var VALAKAS_CYCLE = Object.freeze(['flame_breath', 'fire_prison', 'dragon_roar', 'meteor']);
+    var VALAKAS_CYCLE_ENRAGED = Object.freeze(['flame_breath', 'meteor', 'dragon_roar', 'fire_prison']);
+
+    function isPointInBossZone(eu, ev, z) {
+        if (!z) return false;
+        var du = eu - z.u;
+        var dv = ev - z.v;
+        var dist = Math.hypot(du, dv);
+        if (dist > z.radius) return false;
+        if (z.shape === 'cone') {
+            if (dist <= 0.65) return true;
+            var ang = Math.atan2(dv, du);
+            var diff = ang - (Number(z.coneAngleRad) || 0);
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            var half = Math.max(0.1, Number(z.coneHalfAngleRad) || VALAKAS_BREATH_HALF_ANGLE_RAD);
+            return Math.abs(diff) <= half;
+        }
+        return true;
+    }
 
     // 持續傷害：dmgPct 為每跳相對招式基準的比例；until／每跳傷害／下一跳時間直接掛在受害者身上
     var DOT_DEFS = Object.freeze({
@@ -3645,8 +3683,9 @@
         }
 
         function canMassCancel(mob) {
+            var hpPct = (mob.mobId === GILTAS_MOB_ID || mob.mobId === VALAKAS_MOB_ID) ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT;
             return mob.role === 'boss' && mob.difficultyTag === 'heroic' && MASS_CANCEL_BOSSES[mob.mobId] === true
-                && mob.hp <= mob.maxHp * (mob.mobId === GILTAS_MOB_ID ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT) && state.simTimeSec >= (mob.massCancelReadyAt || 0);
+                && mob.hp <= mob.maxHp * hpPct && state.simTimeSec >= (mob.massCancelReadyAt || 0);
         }
 
         // 疾詠誓約縮短詠唱；本來就短於下限的招式（盾擊 0.8s）維持原速，不會反而被拉長
@@ -3782,7 +3821,58 @@
             var partBroken = isPartBroken(mob);
             var extraCastSec = 0;
 
-            if (mob.mobId === GILTAS_MOB_ID) {
+            if (mob.mobId === VALAKAS_MOB_ID) {
+                var vCycle = enraged ? VALAKAS_CYCLE_ENRAGED : VALAKAS_CYCLE;
+                castKind = vCycle[mob.castCycle % vCycle.length];
+                mob.castCycle += 1;
+                mob.castCd = (enraged ? 4.4 : 5.2) * cdMult;
+                if (castKind === 'flame_breath') {
+                    skn = '火焰噴吐';
+                    dur = VALAKAS_BREATH_CAST_SEC;
+                    colorKind = 'fire';
+                    castDmgMult = VALAKAS_BREATH_DMG_MULT;
+                    dotOnHit = 'burn';
+                    var breathAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                    var halfAng = partBroken ? VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD : VALAKAS_BREATH_HALF_ANGLE_RAD;
+                    zones = [{
+                        u: mob.u, v: mob.v, radius: VALAKAS_BREATH_RADIUS,
+                        shape: 'cone', coneAngleRad: breathAng, coneHalfAngleRad: halfAng,
+                        fxKey: 'mob_巴拉卡斯_skfx', colorKind: 'fire'
+                    }];
+                } else if (castKind === 'dragon_roar') {
+                    skn = '炎龍咆哮';
+                    dur = mob.difficultyTag === 'heroic' ? VALAKAS_ROAR_HEROIC_CAST_SEC : VALAKAS_ROAR_CAST_SEC;
+                    channel = true;
+                    colorKind = 'fire';
+                    castDmgMult = VALAKAS_ROAR_DMG_MULT;
+                    stunOnHit = VALAKAS_ROAR_STUN_SEC;
+                    stunKind = 'stun';
+                    zones = [{ u: mob.u, v: mob.v, radius: VALAKAS_ROAR_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' }];
+                } else if (castKind === 'fire_prison') {
+                    skn = '火牢';
+                    dur = VALAKAS_FIRE_PRISON_CAST_SEC;
+                    colorKind = 'fire';
+                    castDmgMult = VALAKAS_FIRE_PRISON_DMG_MULT;
+                    dotOnHit = 'burn';
+                    var fpPick = pickRandomPartyTarget(mob, 11) || targetEnt;
+                    var fpu = fpPick.u, fpv = fpPick.v;
+                    if (dist2D(fpu, fpv, targetEnt.u, targetEnt.v) < 1.5) {
+                        var fpAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u) + Math.PI * 0.5;
+                        fpu = targetEnt.u + Math.cos(fpAng) * 2.5;
+                        fpv = targetEnt.v + Math.sin(fpAng) * 2.5;
+                    }
+                    zones = [
+                        { u: targetEnt.u, v: targetEnt.v, radius: VALAKAS_FIRE_PRISON_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' },
+                        { u: fpu, v: fpv, radius: VALAKAS_FIRE_PRISON_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' }
+                    ];
+                } else {
+                    skn = '流星雨';
+                    dur = VALAKAS_METEOR_CAST_SEC;
+                    colorKind = 'fire';
+                    dotOnHit = 'burn';
+                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, VALAKAS_METEOR_RADIUS, 'fx_meteor', 'fire');
+                }
+            } else if (mob.mobId === GILTAS_MOB_ID) {
                 var gCycle = enraged ? GILTAS_CYCLE_ENRAGED : GILTAS_CYCLE;
                 castKind = gCycle[mob.castCycle % gCycle.length];
                 mob.castCycle += 1;
@@ -4122,7 +4212,7 @@
 
                         var hitZoneFor = function (eu, ev) {
                             for (var zi = 0; zi < zones.length; zi++) {
-                                if (dist2D(eu, ev, zones[zi].u, zones[zi].v) <= zones[zi].radius) return zones[zi];
+                                if (isPointInBossZone(eu, ev, zones[zi])) return zones[zi];
                             }
                             return null;
                         };
@@ -4821,6 +4911,21 @@
             poison: DOT_DEFS.poison,
             cycle: GILTAS_CYCLE,
             cycleEnraged: GILTAS_CYCLE_ENRAGED
+        }),
+        VALAKAS_MECHANICS: Object.freeze({
+            mobId: VALAKAS_MOB_ID,
+            breathRadius: VALAKAS_BREATH_RADIUS,
+            breathHalfAngleRad: VALAKAS_BREATH_HALF_ANGLE_RAD,
+            brokenBreathHalfAngleRad: VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD,
+            meteorRadius: VALAKAS_METEOR_RADIUS,
+            firePrisonRadius: VALAKAS_FIRE_PRISON_RADIUS,
+            roarRadius: VALAKAS_ROAR_RADIUS,
+            roarCastSec: VALAKAS_ROAR_CAST_SEC,
+            roarHeroicCastSec: VALAKAS_ROAR_HEROIC_CAST_SEC,
+            roarStunSec: VALAKAS_ROAR_STUN_SEC,
+            cycle: VALAKAS_CYCLE,
+            cycleEnraged: VALAKAS_CYCLE_ENRAGED,
+            isPointInBossZone: isPointInBossZone
         }),
         createRng: createRng,
         stretchedHitExpectedValue: stretchedHitExpectedValue,

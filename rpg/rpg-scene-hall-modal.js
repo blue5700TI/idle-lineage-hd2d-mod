@@ -801,7 +801,8 @@
             dk: '#f97316',
             elder: '#38bdf8',
             kurt: '#cbd5e1',
-            giltas: '#e11d48'
+            giltas: '#e11d48',
+            valakas: '#f97316'
         };
 
         function renderBossHallModal() {
@@ -821,7 +822,7 @@
 
             var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle') ? hallState.hallMode : 'single';
             var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
-                + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（6 王）</button>'
+                + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 7) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';

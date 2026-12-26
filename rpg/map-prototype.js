@@ -563,7 +563,8 @@
             dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' },
             elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' },
             kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：風洞騎士審判殿堂', shortTitle: '殿堂：克特' },
-            giltas: { mobId: 'sanct_giltas', name: '吉爾塔斯', title: '討伐殿堂：受詛咒的黑暗妖精聖地', shortTitle: '殿堂：吉爾塔斯', stationaryBoss: true }
+            giltas: { mobId: 'sanct_giltas', name: '吉爾塔斯', title: '討伐殿堂：受詛咒的黑暗妖精聖地', shortTitle: '殿堂：吉爾塔斯', stationaryBoss: true },
+            valakas: { mobId: 'valakas', name: '巴拉卡斯', title: '討伐殿堂：巴拉卡斯熔岩龍巢', shortTitle: '殿堂：火龍 巴拉卡斯', stationaryBoss: true }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -869,6 +870,70 @@
                     { u: 6.4, v: 20.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 3.8 },
                     { u: -1.0, v: 13.2, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 4.7 },
                     { u: 14.0, v: 13.5, color: 0xdc2626, radius: 185, intensity: 0.26, phase: 0.6 }
+                ]
+            };
+        } else if (bId === 'valakas') {
+            arenaTheme = 'volcanic_lair';
+            backdrop = {
+                key: 'arena_bg_valakas',
+                urlKey: 'valakas',
+                anchorU: 15.5,
+                anchorV: 15.5,
+                scale: 0.86
+            };
+            // 1. 外圍深淵熔岩河谷
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 2. 東南側玄武岩拱橋（對齊 calib_valakas.png 右下拱橋 u=24..30, v=16..20）＋橋上安全整備區
+            carveRect(22, 16, 26, 20, GROUND.ROAD);
+            carveRect(26, 16, 30, 20, GROUND.SAFE);
+
+            // 3. 中央寬闊火山玄武岩圓形戰場（1:1 對齊 calib_valakas.png，半徑 10.4 格）
+            for (var vu = 4; vu <= 26; vu++) {
+                for (var vv = 4; vv <= 26; vv++) {
+                    var duV = vu - 15.5;
+                    var dvV = vv - 15.5;
+                    var distV = Math.hypot(duV, dvV);
+                    if (distV <= 10.4) {
+                        carveTile(vu, vv, distV <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.5, v: 18.0 };
+            portalPoint = { u: 29, v: 19 };
+            altarCenter = { u: 16.5, v: 16.5 };
+            bossSpawn = { u: 16.5, v: 16.5 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 4. 外緣 4 座火山玄武岩尖柱（對齊 calib_valakas.png 柱基，位於平臺邊緣不阻擋繞背）
+            coverPillars = [
+                { u: 5, v: 9, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
+                { u: 11, v: 4, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
+                { u: 10, v: 26, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
+                { u: 26, v: 12, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'volcanic_vent', u: 15, v: 15 },
+                { kind: 'volcanic_spire', u: 5, v: 9 },
+                { kind: 'volcanic_spire', u: 11, v: 4 },
+                { kind: 'volcanic_spire', u: 10, v: 26 },
+                { kind: 'volcanic_spire', u: 26, v: 12 }
+            ];
+            atmosphere = {
+                theme: 'volcanic_lair',
+                hazardKind: 'lava',
+                vignetteColor: 'rgba(26, 6, 4, 0.60)',
+                particleKind: 'ember',
+                bossAuraColor: 0xf97316,
+                lightPoints: [
+                    { u: 15.0, v: 15.0, color: 0xf97316, radius: 210, intensity: 0.30, phase: 0.4 },
+                    { u: 5.5, v: 24.5, color: 0xea580c, radius: 170, intensity: 0.34, phase: 1.2 },
+                    { u: 24.5, v: 6.5, color: 0xdc2626, radius: 165, intensity: 0.32, phase: 2.1 },
+                    { u: 21.5, v: 24.5, color: 0xf97316, radius: 160, intensity: 0.30, phase: 3.0 },
+                    { u: 7.0, v: 6.5, color: 0xdc2626, radius: 145, intensity: 0.25, phase: 3.9 }
                 ]
             };
         } else {

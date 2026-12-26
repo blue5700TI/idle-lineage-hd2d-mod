@@ -33,7 +33,7 @@ test('連戰目錄與九張祝福凍結值', () => {
             cooldownSec: 3600, ticketGold: 150000, clearBonusPerBoss: 3, summary: '長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯｜全通六王印記各 +3'
         }
     });
-    assert.deepEqual([...HALL.BOSS_RUSH_CATALOG.hexad.bosses].sort(), [...HALL.BOSS_ORDER].sort());
+    assert.deepEqual([...HALL.BOSS_RUSH_CATALOG.hexad.bosses].sort(), [...HALL.BOSS_ORDER.slice(0, 6)].sort());
 
     const expected = {
         bless_stagger_ext: ['破綻延時卷軸', '破綻', '斷招破綻延長 +1.5 秒、破綻增傷提升至 1.75×', '#facc15', { staggerBonusSec: 1.5, staggerMultBonus: 0.25 }],

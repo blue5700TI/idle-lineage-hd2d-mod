@@ -30,21 +30,22 @@
             baphomet: 'rpg/arenas/arena_baphomet.jpg',
             dk: 'rpg/arenas/arena_dk.jpg',
             kurt: 'rpg/arenas/arena_kurt.jpg',
-            giltas: 'rpg/arenas/arena_giltas.jpg'
+            giltas: 'rpg/arenas/arena_giltas.jpg',
+            valakas: 'rpg/arenas/arena_valakas.jpg'
         },
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-data.js?v=1bee4cd627', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=52f1b99b6f', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=7191f67317', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=8ce1a4c0db', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-chronicle.js?v=adb28ccd4a', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-assets.js?v=ca4d095dae', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=8e43032788', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=a293d74c5b', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -255,6 +256,7 @@
             'rpg/ui/l1_boss_elder_hd.jpg?v=l1boss8',
             'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8',
             'rpg/ui/l1_boss_giltas_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_valakas_hd.jpg?v=l1boss8',
             'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
         var seen = new Set();

@@ -189,10 +189,39 @@
                 lv: 60, hp: 3200, ac: -32, mr: 60, dr: 6, exp: 3200,
                 goldMin: 1200, goldMax: 3000, atkSpd: 1.6, dmg: [4, 28], db: 16, hit: 32
             })
+        }),
+        // 第 7 王：四大龍殿堂首發・火龍 巴拉卡斯（對齊 DB.mobs.valakas；20 萬 HP 依 2D 殿堂節奏定為 64k 真身 / 72k 英雄）
+        valakas: Object.freeze({
+            id: 'valakas',
+            mobId: 'valakas',
+            name: '巴拉卡斯',
+            displayName: '火龍 巴拉卡斯',
+            title: '討伐殿堂：巴拉卡斯熔岩龍巢',
+            shortTitle: '殿堂：火龍 巴拉卡斯',
+            cooldownSec: 1200,
+            ticketGold: 50000,
+            authenticHpMult: 1,
+            atkDmgScale: 0.42,
+            authenticHpOverride: 64000,
+            heroicHpTarget: 72000,
+            featuredDrops: Object.freeze(['arm_82', 'acc_116', 'acc_117', 'amu_str', 'amu_int', 'blt_body', 'acc_130', 'acc_131']),
+            summary: '扇形火焰噴吐（繞背閃避） ／ 流星雨灼燒 ／ 火牢封位 ／ 炎龍咆哮蓄力斷招',
+            breakablePart: Object.freeze({ id: 'dragon_scale', name: '炎龍逆鱗', actionLabel: '擊碎炎龍逆鱗', effectDesc: '火焰噴吐扇角縮窄（86°→56°）、龍息與火雨傷害降 15%', thresholdRatio: 0.08 }),
+            recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '巴拉卡斯', lv: 95, s: 'L', hard: true, race: '龍', e: 'fire',
+                hp: 200000, ac: -99, mr: 200, exp: 10000,
+                goldMin: 20236, goldMax: 36524, atkSpd: 4,
+                dmg: [5, 167], db: 420, hit: 128
+            }),
+            practiceStats: Object.freeze({
+                lv: 65, hp: 3600, ac: -34, mr: 65, dr: 7, exp: 3600,
+                goldMin: 1500, goldMax: 3600, atkSpd: 1.6, dmg: [4, 30], db: 18, hit: 34
+            })
         })
     });
 
-    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas']);
+    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'valakas']);
 
     var DIFFICULTY_TIERS = Object.freeze({
         practice: Object.freeze({
@@ -508,6 +537,10 @@
         giltas: Object.freeze({
             wpn_giltas_sword: 60, wpn_giltas_wand: 60, wpn_rotten_longbow: 60, shd_rebel: 60,
             bk_meteor: 24, bk_disintegrate: 24, bk_heal_energy_storm: 24
+        }),
+        valakas: Object.freeze({
+            arm_82: 60, acc_116: 60, acc_117: 60, amu_str: 60, amu_int: 60,
+            blt_body: 24, acc_130: 24, acc_131: 24
         })
     });
 

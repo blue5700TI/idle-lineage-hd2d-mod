@@ -52,7 +52,7 @@
                 if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
                     var auraCol = (ctx.mapData.isBossHall && ctx.mapData.atmosphere && ctx.mapData.atmosphere.bossAuraColor)
                         ? ctx.mapData.atmosphere.bossAuraColor
-                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : 0x2dd4bf)));
+                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : (m.mobId === 'valakas' ? 0xea580c : 0x2dd4bf))));
                     auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
                         .setScale(isGiantBoss ? 2.15 : 0.95, isGiantBoss ? 1.65 : 0.95)
                         .setTint(auraCol)
@@ -609,9 +609,11 @@
                                 : (ev.colorKind === 'sand' ? '#fbbf24'
                                     : (ev.colorKind === 'poison' ? '#4ade80'
                                         : (ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')))));
-                        this.spawnFloatingText(bcPos.x, bcPos.y - (ev.mobName === '吉爾塔斯' ? 148 : 76), '' + ev.skn + '！', bcCol, 16);
+                        this.spawnFloatingText(bcPos.x, bcPos.y - ((ev.mobName === '吉爾塔斯' || ev.mobName === '巴拉卡斯') ? 148 : 76), '' + ev.skn + '！', bcCol, 16);
                         if (allowVfx && ev.mobName === '吉爾塔斯' && this.hasTex('mob_吉爾塔斯_skfx_0')) {
                             this.spawnSpriteFx('mob_吉爾塔斯_skfx', 6, bcPos.x, bcPos.y - 36, { duration: 0.72, fps: 10, scale: 0.76, addBlend: true });
+                        } else if (allowVfx && ev.mobName === '巴拉卡斯' && this.hasTex('mob_巴拉卡斯_skfx_0')) {
+                            this.spawnSpriteFx('mob_巴拉卡斯_skfx', 8, bcPos.x, bcPos.y - 26, { duration: 0.85, fps: 10, scale: 1.18, addBlend: true });
                         }
                         if (ev.castKind === 'reflect_wall' || ev.colorKind === 'blood_wall') {
                             ctx.hud.appendLog(ev.mobName + ' 正在詠唱【血壁空間】！立刻使用斷招技可阻止反傷結界並開啟破綻！', '#fb7185');
@@ -2142,7 +2144,37 @@
                                     : (cKind === 'poison' ? 0x86efac
                                         : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a)))));
 
-                        if (isHarmlessChannel) {
+                        if (zd.shape === 'cone') {
+                            // 扇形火焰龍息預警：以真 2:1 斜角頂點多邊形繪製（讓玩家 0.1s 看懂往側面或龍背繞）
+                            var cAng = Number(zd.coneAngleRad) || 0;
+                            var cHalf = Math.max(0.1, Number(zd.coneHalfAngleRad) || 0.75);
+                            var cRad = Math.max(1, Number(zd.radius) || 7.5);
+                            var segs = 16;
+                            var buildConePts = function (rScale) {
+                                var pts = [{ x: cw.x, y: cw.y }];
+                                for (var si = 0; si <= segs; si++) {
+                                    var a = (cAng - cHalf) + (2 * cHalf) * (si / segs);
+                                    var wp = iso.gridToWorld(zd.u + Math.cos(a) * cRad * rScale, zd.v + Math.sin(a) * cRad * rScale, originX, originY);
+                                    pts.push({ x: wp.x, y: wp.y });
+                                }
+                                return pts;
+                            };
+                            var fullPts = buildConePts(1.0);
+                            var progPts = buildConePts(cp);
+                            vg.fillStyle(0xef4444, 0.16);
+                            vg.fillPoints(fullPts, true);
+                            vg.fillStyle(0xf97316, 0.24 + cp * 0.30);
+                            vg.fillPoints(progPts, true);
+                            vg.lineStyle(5.2, 0xef4444, 0.36 + 0.20 * pulse);
+                            vg.strokePoints(fullPts, true);
+                            vg.lineStyle(2.8, 0xff2d2d, 0.96);
+                            vg.strokePoints(fullPts, true);
+                            vg.lineStyle(1.6, 0xfef08a, 0.84 * pulse);
+                            vg.strokePoints(progPts, true);
+                            var midTip = iso.gridToWorld(zd.u + Math.cos(cAng) * cRad * 0.94, zd.v + Math.sin(cAng) * cRad * 0.94, originX, originY);
+                            vg.lineStyle(1.5, 0xfde047, 0.60);
+                            vg.lineBetween(cw.x, cw.y, midTip.x, midTip.y);
+                        } else if (isHarmlessChannel) {
                             // 血壁空間蓄力：圈內不扣血，改畫紫紅旋轉魔陣環提示「快斷招阻止反傷」而非紅圈閃避
                             vg.fillStyle(fillCol, 0.10 + cp * 0.14);
                             vg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);

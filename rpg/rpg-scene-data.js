@@ -675,7 +675,8 @@
         '石頭高崙': { idle: 3, atk: 8, hurt: 2, death: 4 },
         '骷髏弓箭手': { idle: 8, atk: 6, hurt: 2, death: 7 },
         '夏洛伯': { idle: 3, atk: 4, hurt: 1, death: 4 },
-        '吉爾塔斯': { idle: 7, atk: 8, sk: 7, skFx: 6, hurt: 4, death: 10, stride: 2, deathStride: 3, giantBoss: true, scaleHd: 0.62, scaleClassic: 0.54, anchorOx: 0.54, anchorOy: 0.78 }
+        '吉爾塔斯': { idle: 7, atk: 8, sk: 7, skFx: 6, hurt: 4, death: 10, stride: 2, deathStride: 3, giantBoss: true, scaleHd: 0.62, scaleClassic: 0.54, anchorOx: 0.54, anchorOy: 0.78 },
+        '巴拉卡斯': { idle: 10, atk: 6, sk: 7, skFx: 8, hurt: 0, death: 9, stride: 2, skFxStride: 1, deathStride: 2, giantBoss: true, scaleHd: 0.68, scaleClassic: 0.58, anchorOx: 0.50, anchorOy: 0.72 }
     };
     var MORPHS_WITH_WEAPON_LAYER = {
         '死亡騎士': true, '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,
@@ -732,9 +733,9 @@
         };
     }
     // 原版怪物預設貼圖朝向表（true = 原圖天生朝右 SE/E；false = 天生朝左 SW/W）
-    var MOB_SYMMETRIC = { '夏洛伯': true, '吉爾塔斯': true };
+    var MOB_SYMMETRIC = { '夏洛伯': true, '吉爾塔斯': true, '巴拉卡斯': true };
     var MOB_CLASSIC_NATIVE_RIGHT = { '妖魔弓箭手': true, '石頭高崙': true, '骷髏弓箭手': true };
-    var MOB_ATK_FRAME_COUNTS = { '妖魔': 5, '妖魔弓箭手': 5, '石頭高崙': 8, '骷髏': 4, '骷髏弓箭手': 6, '夏洛伯': 4, '吉爾塔斯': 8 };
+    var MOB_ATK_FRAME_COUNTS = { '妖魔': 5, '妖魔弓箭手': 5, '石頭高崙': 8, '骷髏': 4, '骷髏弓箭手': 6, '夏洛伯': 4, '吉爾塔斯': 8, '巴拉卡斯': 6 };
 
     var exported = {
         isTypingElement: isTypingElement,

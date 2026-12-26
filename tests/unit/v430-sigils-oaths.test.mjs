@@ -117,7 +117,7 @@ test('SIGIL_EXCHANGE_COSTS 與實際六王掉落表完全一致', () => {
         }
         assert.deepEqual({ ...HALL.SIGIL_EXCHANGE_COSTS[bossId] }, expected, bossId);
     }
-    assert.deepEqual([n24, n60], [18, 15]);
+    assert.deepEqual([n24, n60], [21, 20]);
     assert.deepEqual(excluded, ['baphomet/bk_elf_flamesoul', 'elder/acc_125', 'elder/item_olin_diary', 'giltas/item_giltas_seal']);
 });
 
@@ -151,7 +151,7 @@ test('兌換目錄只列可兌換品項，狀態與報價一致；唯讀查詢�
     st.counts.dk = 999;
     assert.equal(JSON.stringify(p), before);
     assert.deepEqual([st.count, st.migrated], [30, true]);
-    assert.deepEqual(HALL.getSigilState(null).counts, { blackelder: 0, baphomet: 0, dk: 0, elder: 0, kurt: 0, giltas: 0 });
+    assert.deepEqual(HALL.getSigilState(null).counts, { blackelder: 0, baphomet: 0, dk: 0, elder: 0, kurt: 0, giltas: 0, valakas: 0 });
     assert.equal(HALL.getSigilState(hero(sigils({ dk: NaN, kurt: -3, elder: '7' }))).counts.elder, 7);
 });
 

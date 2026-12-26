@@ -6,14 +6,20 @@
 
 ## 目前狀態（2026-12-27 · Antigravity 獨力實作，03:45 排程啟動 GPT 接手審查，0% Claude）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.6.0` 標籤目前在 `2fa0417c4`；**本地已新增 `v4.7.0` 提交（尚未 push，等使用者驗收點頭再推）**，緊接著由 Antigravity 獨力推進第二棒 `v4.8.0`（第 7 王《火龍 巴拉卡斯》）。
-- **額度與排程決策（使用者 2026-12-27 01:15 明確指示）**：**嚴禁動用 Claude 額度（0% Claude）**；已建立 T3 單次排程 `scheduled-task:fcc95bcb-42d0-4672-b0b5-0864ccad4ee9` 於 **2026-12-27 03:45 (+08:00)**（Codex 03:40 重置完 5 分鐘後）自動喚醒啟動 **GPT (Codex)** 接手審查與收尾。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.6.0` 標籤目前在 `2fa0417c4`；**本地已連貫完成 `v4.7.0`（`73787a60f`）與 `v4.8.0` 兩棒獨立提交（尚未 push，等使用者驗收點頭再推）**。
+- **額度與排程決策（使用者 2026-12-27 01:15 明確指示）**：**嚴禁動用 Claude 額度（0% Claude）**；已建立 T3 單次排程 `scheduled-task:fcc95bcb-42d0-4672-b0b5-0864ccad4ee9` 於 **2026-12-27 03:45 (+08:00)**（Codex 03:40 重置完 5 分鐘後）自動喚醒啟動 **GPT (Codex)** 對 `v4.7.0` 與 `v4.8.0` 補跑獨立紅隊審查與收尾。
 - SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
 
-- **v4.7.0 放置端 × 2D 無縫閉環 2.0：殿堂即時戰況徽章 ＋ 16 槽分身傭兵團快召（1227-0126 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 2fa0417c4）**
+- **v4.8.0 四大龍殿堂首發：第 7 位終局頭目《火龍 巴拉卡斯（`valakas`）》（1227-0148 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 73787a60f）**
+  - **專屬火山熔岩龍巢大底圖與原廠雙圖鎖定 HD 立繪（零污染 `assets/`）**：新增 `rpg/arenas/arena_valakas.jpg`（`1920×1080` 真 `2:1` 斜角火山玄武岩大平臺＋4 座外緣火山尖柱＋東南拱橋安全整備區＋56px 邊緣暗角，經 1:1 格網校準 `spawnPoint (28.5, 18.0)`、`altarCenter (16.5, 16.5)`、`scale: 0.86`）與 `rpg/ui/l1_boss_valakas_hd.jpg`（`640×360` 100% 鎖定原廠 `assets/anim/巴拉卡斯/skill_6.png` 造型：深血紅鱗甲、淡粉紅長鬃毛、象牙白彎角與翼骨刺、暗黑紅脈巨翼、雙分叉紅尾、骨白四爪）；本體動畫直接按需抽幀載入專案既有 `assets/anim/巴拉卡斯/`（`578×407` 巨龍全序列＋原廠 8 幀 `skill_effect` 火焰噴吐特效，跳過不存在的 `hurt_` 杜絕 404），同步納管 `rpg-bundle-manifest.js`、`getKeepUrls()` 與 `sw.js`。
+  - **全新招牌「扇形火焰噴吐繞背閃避」與四大龍級機制（`rpg/rpg-boss-hall.js`、`rpg/map-prototype.js`、`rpg/rpg-combat.js`、`rpg/rpg-scene-entities.js`）**：對齊 `DB.mobs.valakas`（Lv.95 / AC -99 / MR 200 / `atkDmgScale: 0.42` / 真身 64,000 HP / 英雄 72,000 HP / 冷卻 20 分 / 急襲 50,000 金），固定坐鎮中央平臺並保留 360° 繞背空間；實裝 **【火焰噴吐】**（`shape: 'cone'` 86° 扇形紅金斜角預警＋繞背／側翼完全免傷＋灼燒 DoT）、**【流星雨】**（3/5 區火雨灼燒）、**【火牢】**（雙圈封位）與可斷招蓄力 **【炎龍咆哮】**（1.5s 震懾暈眩，斷招開 3s 破綻窗）＋英雄 ≤55% HP 集體相消；實裝可破壞招牌部位 **【擊碎炎龍逆鱗】**（破綻累積 8% 觸發，扇角縮窄 `86°→56°`、大招傷害 `-15%`、正式擊殺印記 `+1`）。
+  - **完整 7 王系統擴展與選王一屏排版**：掛接原版 `MOB_DROPS['巴拉卡斯']` 8 件焦點大寶（火龍鱗盔甲 0.1%、傳送／變形控制戒指 0.2%、力量／智力項鍊 0.2%、身體／精神／靈魂腰帶 1%；另保 0.0001% 傳奇遺物《巴拉卡斯的共鳴奇古獸》與 100% 火龍鱗）與 8 件印記定向兌換、放置端王蹤情報精確匹配、舊 6 王帳本平滑自動補鍵與《亞丁英靈名冊》自動擴展 7 王／39 件去重焦點大寶（`acc_130` 精神腰帶跨黑長者 60 枚與火龍 24 枚去重取低價）；精簡選王左欄高度使 7 王名錄於 `1280×800` 更緊湊清晰。
+  - **驗證**：新增 `tests/unit/boss-hall-valakas.test.mjs`（6 項）並同步更新 6 支舊 6 王測試為 7 王／39 件大寶基準；雙簽章與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支語法、45 支單元測試 437/437、`FORBIDDEN_HITS=0`）**；真 Chrome 實機驗證火龍選王、進入熔岩龍巢實戰、觸發扇形火焰噴吐與火牢灼燒、手機 `390×844` `overflowX=0`（`0 pageerror`／`0 console.error`／`0 HTTP>=400`）並親眼審查實機截圖與視野精調。**未覆蓋**：實體手機實機觸控、正式存檔實戰自然通關英雄巴拉卡斯（已由單元測試與模擬引擎覆蓋，待 03:45 GPT 獨立紅隊複檢）。
+
+- **v4.7.0 放置端 × 2D 無縫閉環 2.0：殿堂即時戰況徽章 ＋ 16 槽分身傭兵團快召（1227-0127 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 2fa0417c4）**
   - **純唯讀殿堂戰況彙總與一鍵直飛（`mod/mod-shell-integrate.js`、`ui/l1-dock.js`、`rpg/rpg-scene.js`、`styles/client-shell.css`）**：`computeBossHallBridgeSummary()` 採角色獨立 `scopeKey`＋嚴格純唯讀 `ledger.peekState()`（0 寫入、遇未遷移舊帳本也不遷移）；修正 `ui/l1-dock.js` 既有 `buildLiveBossCooldowns()` 分角與唯讀口徑，於底部「殿堂」分頁呈現青金「情報×1」標記與四鍵直飛（`連戰(N)` / `英靈·印記` / `傭兵 X/Y` / `回村`），並於冒險地圖標題列 `#mod-inline-rpg-btn` 新增 Diff Guard 戰況徽章（優先序：王蹤情報 > 連戰就緒 > 單王就緒）＋快檢彈窗 `#mod-rpg-quick-pop`；`MOD_RPG.open()` 支援 `initialHallMode`（`single` / `rush` / `chronicle`）與 `selectedBossId`（已開啟狀態亦可即時切換）。
   - **16 槽分身傭兵團快檢與一鍵編滿（`mod/mod-shell-integrate.js`、`ui/l1-window-manager.js`、`rpg/rpg-scene-hall-modal.js`、`styles/windows.css`）**：新增 `scanAccountMercenarySlots()`（排除本尊槽／跨模式／空槽、辨識他角受僱與龍穴助戰、依等級與主手強化排序，完整支援 `dark/illusion/dragon` 繁中職稱）與 `quickFillBestMercenaries()`／`quickRefreshAllMercenaries()`／`quickToggleMercenarySlot()`（強制檢查 `MOD_WRITER_LOCK.canWriteNow()` 寫入鎖、嚴守 `allyActiveCap()` 王族 3–7／非王族 3、不覆蓋已出戰傭兵、自動落盤並同步僱傭註冊表與底座 HUD）；`community` 隊伍視窗新增「招募」分頁與空狀態主按鈕，選王頁「招募傭兵」鈕直飛該分頁，手機／非 v4 同步內嵌快召盒。
   - **驗證**：新增 `tests/unit/v470-idle-bridge-squad.test.mjs`（6 項）並更新 `tests/unit/v400-hud-and-parity.test.mjs`；雙簽章與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支語法、44 支單元測試 431/431、`FORBIDDEN_HITS=0`）**；真 Chrome 載入 `.testdata/` 全部 **7 份真實存檔** 實測並親眼審查 5 張截圖（槽 4 Lv.84 王族魅力 45：底部殿堂「巴風特 情報×1」「連戰(2)」「英靈·24」「傭兵 0/6」→ 實點「一鍵補滿最強傭兵」瞬間編滿 `6/6`、頭目掉寶 `×7/×7` 並經 `page.reload()` 100% 持久化 → 點底部「連戰(2)」直飛 2D 殿堂連戰分頁且本尊列顯示 `同行 6 名` → 手機 `390×844` `overflowX=0` 且戰況彈窗正常；`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、待 03:45 由 GPT 補跑獨立紅隊審查。

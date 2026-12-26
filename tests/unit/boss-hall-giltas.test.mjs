@@ -87,8 +87,8 @@ function openWall(engine, boss, kind) {
 // ---- 1. 規格 ----
 
 test('吉爾塔斯三檔數值、冷卻、門票與 8 件焦點大寶', () => {
-    assert.equal(BOSS_HALL.BOSS_ORDER.at(-1), 'giltas');
-    assert.equal(BOSS_HALL.BOSS_ORDER.length, 6);
+    assert.deepEqual(BOSS_HALL.BOSS_ORDER.slice(0, 6), ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas']);
+    assert.ok(BOSS_HALL.BOSS_ORDER.length >= 6);
     assert.equal(BOSS_HALL.getBossSpec('吉爾塔斯').id, 'giltas');
     assert.equal(BOSS_HALL.getBossSpec('sanct_giltas').id, 'giltas');
     assert.equal(SPEC.cooldownSec, 1800);

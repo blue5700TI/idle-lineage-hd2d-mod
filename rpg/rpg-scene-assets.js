@@ -319,7 +319,7 @@
                     }
                 }
                 var defaults = (targetMap && targetMap.isBossHall)
-                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ((targetMap.bossId === 'kurt') ? ['克特'] : ((targetMap.bossId === 'giltas') ? ['吉爾塔斯'] : ['巴風特'])))))
+                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ((targetMap.bossId === 'kurt') ? ['克特'] : ((targetMap.bossId === 'giltas') ? ['吉爾塔斯'] : ((targetMap.bossId === 'valakas') ? ['巴拉卡斯'] : ['巴風特']))))))
                     : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
                         ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
                         : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
@@ -377,12 +377,13 @@
                                 }
                             }
                             if (sDef.skFx > 0) {
+                                var skFxStep = sDef.skFxStride || step;
                                 for (var msf = 0; msf < sDef.skFx; msf++) {
                                     var sfk = 'mob_' + mName + '_skfx_' + msf;
-                                    if (!this.hasTex(sfk)) { this.load.image(sfk, mb + 'skill_effect_' + (msf * step) + '.png'); added++; }
+                                    if (!this.hasTex(sfk)) { this.load.image(sfk, mb + 'skill_effect_' + (msf * skFxStep) + '.png'); added++; }
                                 }
                             }
-                            var hCnt = sDef.giantBoss ? Math.max(1, sDef.hurt || 1) : 1;
+                            var hCnt = (sDef.hurt === 0) ? 0 : (sDef.giantBoss ? Math.max(1, sDef.hurt || 1) : 1);
                             for (var mh = 0; mh < hCnt; mh++) {
                                 var hk = 'mob_' + mName + '_hurt_' + mh;
                                 if (!this.hasTex(hk)) { this.load.image(hk, mb + 'hurt_' + (mh * step) + '.png'); added++; }
@@ -394,18 +395,23 @@
                         }
                     }
                 }, this);
-                // 吉爾塔斯專屬原廠法術特效按需載入（流星雨、劇毒漩渦）
-                if (!criticalOnly && targetMap && targetMap.isBossHall && targetMap.bossId === 'giltas' && !this._giltasFxQueued) {
-                    this._giltasFxQueued = true;
-                    var meteorBase = 'assets/fx/' + encodeURIComponent('流星雨') + '/';
-                    for (var mfi = 0; mfi < 8; mfi++) {
-                        var mfk = 'fx_meteor_' + mfi;
-                        if (!this.hasTex(mfk)) { this.load.image(mfk, meteorBase + '762-0_' + (mfi * 2) + '.png'); added++; }
+                // 吉爾塔斯與火龍巴拉卡斯專屬原廠法術特效按需載入（流星雨、劇毒漩渦）
+                if (!criticalOnly && targetMap && targetMap.isBossHall && (targetMap.bossId === 'giltas' || targetMap.bossId === 'valakas')) {
+                    if (!this._meteorFxQueued) {
+                        this._meteorFxQueued = true;
+                        var meteorBase = 'assets/fx/' + encodeURIComponent('流星雨') + '/';
+                        for (var mfi = 0; mfi < 8; mfi++) {
+                            var mfk = 'fx_meteor_' + mfi;
+                            if (!this.hasTex(mfk)) { this.load.image(mfk, meteorBase + '762-0_' + (mfi * 2) + '.png'); added++; }
+                        }
                     }
-                    var poisBase = 'assets/fx/' + encodeURIComponent('劇毒漩渦') + '/';
-                    for (var pfi = 0; pfi < 4; pfi++) {
-                        var pfk = 'fx_poison_storm_' + pfi;
-                        if (!this.hasTex(pfk)) { this.load.image(pfk, poisBase + 'jdxw_' + pfi + '.png'); added++; }
+                    if (targetMap.bossId === 'giltas' && !this._poisonFxQueued) {
+                        this._poisonFxQueued = true;
+                        var poisBase = 'assets/fx/' + encodeURIComponent('劇毒漩渦') + '/';
+                        for (var pfi = 0; pfi < 4; pfi++) {
+                            var pfk = 'fx_poison_storm_' + pfi;
+                            if (!this.hasTex(pfk)) { this.load.image(pfk, poisBase + 'jdxw_' + pfi + '.png'); added++; }
+                        }
                     }
                 }
                 if (needExtra && !this._extraBundleQueued && !this.textures.exists('rpg_extra_bundle')) {
