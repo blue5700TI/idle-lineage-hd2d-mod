@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra）
+## 目前狀態（2026-12-27 · Antigravity 獨力實作，03:45 排程啟動 GPT 接手審查，0% Claude）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.6.0`** 標籤已同步至最新版本（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1227-0023`，**v4.6.0 純展示版《亞丁英靈名冊》＋ `v4.5.1` `rpg-scene-hud.js` 模組拆解**，雙邊交叉紅隊審查皆取得 **🟢 GO**）。
-- 本地版本 **`1227-0023`**，`CODE_VERSION: code-494d8a3ce721`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（68 支語法、43 支單元測試 **425/425**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.6.0` 標籤目前在 `2fa0417c4`；**本地已新增 `v4.7.0` 提交（尚未 push，等使用者驗收點頭再推）**，緊接著由 Antigravity 獨力推進第二棒 `v4.8.0`（第 7 王《火龍 巴拉卡斯》）。
+- **額度與排程決策（使用者 2026-12-27 01:15 明確指示）**：**嚴禁動用 Claude 額度（0% Claude）**；已建立 T3 單次排程 `scheduled-task:fcc95bcb-42d0-4672-b0b5-0864ccad4ee9` 於 **2026-12-27 03:45 (+08:00)**（Codex 03:40 重置完 5 分鐘後）自動喚醒啟動 **GPT (Codex)** 接手審查與收尾。
+- SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.7.0 放置端 × 2D 無縫閉環 2.0：殿堂即時戰況徽章 ＋ 16 槽分身傭兵團快召（1227-0126 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 2fa0417c4）**
+  - **純唯讀殿堂戰況彙總與一鍵直飛（`mod/mod-shell-integrate.js`、`ui/l1-dock.js`、`rpg/rpg-scene.js`、`styles/client-shell.css`）**：`computeBossHallBridgeSummary()` 採角色獨立 `scopeKey`＋嚴格純唯讀 `ledger.peekState()`（0 寫入、遇未遷移舊帳本也不遷移）；修正 `ui/l1-dock.js` 既有 `buildLiveBossCooldowns()` 分角與唯讀口徑，於底部「殿堂」分頁呈現青金「情報×1」標記與四鍵直飛（`連戰(N)` / `英靈·印記` / `傭兵 X/Y` / `回村`），並於冒險地圖標題列 `#mod-inline-rpg-btn` 新增 Diff Guard 戰況徽章（優先序：王蹤情報 > 連戰就緒 > 單王就緒）＋快檢彈窗 `#mod-rpg-quick-pop`；`MOD_RPG.open()` 支援 `initialHallMode`（`single` / `rush` / `chronicle`）與 `selectedBossId`（已開啟狀態亦可即時切換）。
+  - **16 槽分身傭兵團快檢與一鍵編滿（`mod/mod-shell-integrate.js`、`ui/l1-window-manager.js`、`rpg/rpg-scene-hall-modal.js`、`styles/windows.css`）**：新增 `scanAccountMercenarySlots()`（排除本尊槽／跨模式／空槽、辨識他角受僱與龍穴助戰、依等級與主手強化排序，完整支援 `dark/illusion/dragon` 繁中職稱）與 `quickFillBestMercenaries()`／`quickRefreshAllMercenaries()`／`quickToggleMercenarySlot()`（強制檢查 `MOD_WRITER_LOCK.canWriteNow()` 寫入鎖、嚴守 `allyActiveCap()` 王族 3–7／非王族 3、不覆蓋已出戰傭兵、自動落盤並同步僱傭註冊表與底座 HUD）；`community` 隊伍視窗新增「招募」分頁與空狀態主按鈕，選王頁「招募傭兵」鈕直飛該分頁，手機／非 v4 同步內嵌快召盒。
+  - **驗證**：新增 `tests/unit/v470-idle-bridge-squad.test.mjs`（6 項）並更新 `tests/unit/v400-hud-and-parity.test.mjs`；雙簽章與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支語法、44 支單元測試 431/431、`FORBIDDEN_HITS=0`）**；真 Chrome 載入 `.testdata/` 全部 **7 份真實存檔** 實測並親眼審查 5 張截圖（槽 4 Lv.84 王族魅力 45：底部殿堂「巴風特 情報×1」「連戰(2)」「英靈·24」「傭兵 0/6」→ 實點「一鍵補滿最強傭兵」瞬間編滿 `6/6`、頭目掉寶 `×7/×7` 並經 `page.reload()` 100% 持久化 → 點底部「連戰(2)」直飛 2D 殿堂連戰分頁且本尊列顯示 `同行 6 名` → 手機 `390×844` `overflowX=0` 且戰況彈窗正常；`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、待 03:45 由 GPT 補跑獨立紅隊審查。
 
 - **v4.6.0 純展示版《亞丁英靈名冊》× `v4.5.1` `rpg-scene-hud.js` 模組瘦身 ＋ 雙邊交叉審查雙 GO（1227-0023 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra，基準 cbb88ed8d）**
   - **架構大瘦身（GPT-6.3-Astra 實作、Claude Opus 5.6 交叉審查 🟢 GO）**：將 4,117 行 `rpg/rpg-scene-hud.js` 零退化拆分為 3 支動態按需子模組——`rpg/rpg-scene-hud.js`（2,168 行，專責底部雙龍 HUD、快捷列、小地圖、音效與 `syncHud`）、`rpg/rpg-scene-hall-modal.js`（選王大舞台、連戰試煉、印記商店、3 選 1 祝福、英靈名冊與進場閘門）與 `rpg/rpg-scene-report.js`（372 行，戰報結算與敗退復活守衛）；完整保留 HUD 既有 41 個方法屬性與 v4.5.0 終審 GO 全部防線，嚴格維持 `index.html <= 75` 支 `<script>`、登入頁 0 請求、0 Emoji 與無 `ctx` 遮蔽。

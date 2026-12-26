@@ -1913,6 +1913,7 @@
       if (action === 'openBossHall' && window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
         var openOpts = { autoOpenBossHall: true };
         if (payload && payload.bossId) openOpts.selectedBossId = payload.bossId;
+        if (payload && payload.hallMode) openOpts.initialHallMode = payload.hallMode;
         window.MOD_RPG.open(openOpts);
         return;
       }
@@ -2183,26 +2184,53 @@
   }
 
   function buildLiveBossCooldowns() {
+    var shell = (typeof window !== 'undefined' && window.MOD_SHELL_INTEGRATE) ? window.MOD_SHELL_INTEGRATE : null;
+    if (shell && typeof shell.computeBossHallBridgeSummary === 'function') {
+      try {
+        var sum = shell.computeBossHallBridgeSummary();
+        if (sum && Array.isArray(sum.bosses) && sum.bosses.length) {
+          return sum.bosses.map(function (b) {
+            return {
+              id: b.id,
+              name: b.name,
+              cdLeftSec: b.cdLeftSec,
+              intelCount: b.intelCount || 0,
+              statusText: b.statusText
+            };
+          });
+        }
+      } catch (eSm) {}
+    }
     var api = (typeof window !== 'undefined' && window.MOD_BOSS_HALL) ? window.MOD_BOSS_HALL : null;
-    var order = (api && Array.isArray(api.BOSS_ORDER)) ? api.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt'];
+    var order = (api && Array.isArray(api.BOSS_ORDER)) ? api.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas'];
     var catalog = (api && api.BOSS_CATALOG) ? api.BOSS_CATALOG : null;
-    var fallbackNames = { blackelder: '黑長者', baphomet: '巴風特', dk: '死騎王', elder: '長老', kurt: '克特' };
+    var fallbackNames = { blackelder: '黑長者', baphomet: '巴風特', dk: '死騎王', elder: '長老', kurt: '克特', giltas: '吉爾塔斯' };
+    var p = getLivePlayer();
+    var slot = (typeof currentSlot !== 'undefined' && currentSlot != null) ? ('s' + currentSlot) : 's0';
+    var scKey = (p && p.cls) ? (slot + '_' + (p.name || p.cls || 'hero')) : '';
     var ledger = bossHallLedgerCache;
     try {
       if (!ledger && api && typeof api.createBossHallLedger === 'function') {
-        ledger = api.createBossHallLedger();
+        ledger = api.createBossHallLedger(undefined, scKey);
         bossHallLedgerCache = ledger;
+      } else if (ledger && typeof ledger.setScopeKey === 'function') {
+        ledger.setScopeKey(scKey);
       }
     } catch (eL) {}
+    var rawSt = null;
+    try {
+      if (ledger && typeof ledger.peekState === 'function') rawSt = ledger.peekState();
+    } catch (ePk) {}
+    var bossesSt = (rawSt && rawSt.bosses) ? rawSt.bosses : {};
     var nowMs = Date.now();
     var out = [];
     for (var i = 0; i < order.length; i++) {
       var bid = order[i];
-      var nm = (catalog && catalog[bid] && catalog[bid].name) ? catalog[bid].name : (fallbackNames[bid] || bid);
-      var cd = 0;
-      try {
-        if (ledger && typeof ledger.getCooldownLeftSec === 'function') cd = ledger.getCooldownLeftSec(bid, nowMs);
-      } catch (eCd) {}
+      var spec = (catalog && catalog[bid]) ? catalog[bid] : null;
+      var nm = (spec && spec.name) ? spec.name : (fallbackNames[bid] || bid);
+      var cdSec = (spec && Number(spec.cooldownSec)) ? Number(spec.cooldownSec) : 600;
+      var lastAt = Number((bossesSt[bid] && bossesSt[bid].lastFormalClearAt) || 0);
+      var cd = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + cdSec * 1000 - nowMs) / 1000)) : 0;
       out.push({ id: bid, name: nm, cdLeftSec: cd });
     }
     return out;
@@ -2294,7 +2322,10 @@
       nowMs: now,
     });
 
-    var sig = curIdleTab + '|' + JSON.stringify(snap);
+    var shell = (curIdleTab === 'boss' && typeof window !== 'undefined' && window.MOD_SHELL_INTEGRATE) ? window.MOD_SHELL_INTEGRATE : null;
+    var hallBridge = (shell && typeof shell.computeBossHallBridgeSummary === 'function') ? shell.computeBossHallBridgeSummary() : null;
+    var mercScan = (shell && typeof shell.scanAccountMercenarySlots === 'function') ? shell.scanAccountMercenarySlots() : null;
+    var sig = curIdleTab + '|' + (mercScan && mercScan.ok ? (mercScan.activeCount + '/' + mercScan.cap) : '') + '|' + (hallBridge ? (hallBridge.totalIntel + ':' + hallBridge.totalSigils + ':' + hallBridge.readyRushCount) : '') + '|' + JSON.stringify(snap);
     if (!force && sig === lastIdleDashSig) return;
     lastIdleDashSig = sig;
 
@@ -2346,17 +2377,33 @@
     }
 
     var bossHtml = snap.bosses.map(function (b) {
-      return '<button type="button" class="l1-dash-boss' + (b.ready ? ' is-ready' : ' is-cd') + '" data-dash-boss="' + escHtml(b.id) + '" data-tip="直接開啟討伐殿堂並鎖定「' + escHtml(b.name) + '」">' +
+      var bExt = null;
+      if (hallBridge && Array.isArray(hallBridge.bosses)) {
+        for (var bi2 = 0; bi2 < hallBridge.bosses.length; bi2++) {
+          if (hallBridge.bosses[bi2].id === b.id) { bExt = hallBridge.bosses[bi2]; break; }
+        }
+      }
+      var hasIntel = !!(bExt && bExt.intelCount > 0);
+      var stTxt = hasIntel ? ('情報×' + bExt.intelCount) : b.statusText;
+      var cls = hasIntel ? ' is-intel' : (b.ready ? ' is-ready' : ' is-cd');
+      return '<button type="button" class="l1-dash-boss' + cls + '" data-dash-boss="' + escHtml(b.id) + '" data-tip="直接開啟討伐殿堂並鎖定「' + escHtml(b.name) + '」' + (hasIntel ? '（已有王蹤情報可免冷卻）' : '') + '">' +
         '<span class="l1-dash-boss-nm">' + escHtml(b.name) + '</span>' +
-        '<span class="l1-dash-boss-st">' + escHtml(b.statusText) + '</span>' +
+        '<span class="l1-dash-boss-st">' + escHtml(stTxt) + '</span>' +
       '</button>';
     }).join('');
+    var rushReady = !!(hallBridge && hallBridge.readyRushCount > 0);
+    var rushLbl = hallBridge ? (rushReady ? ('連戰(' + hallBridge.readyRushCount + ')') : '連戰冷卻') : '連戰試煉';
+    var sigilLbl = hallBridge ? ('英靈·' + hallBridge.totalSigils) : '英靈名冊';
+    var mercLbl = (mercScan && mercScan.ok) ? ('傭兵 ' + mercScan.activeCount + '/' + mercScan.cap) : '傭兵快召';
+    var mercNeed = !!(mercScan && mercScan.ok && mercScan.openSlots > 0 && mercScan.availableCount > 0);
     dash.innerHTML =
       '<div class="l1-dash-boss-wrap">' +
         '<div class="l1-dash-boss-grid">' + bossHtml + '</div>' +
-        '<div class="l1-dash-boss-acts">' +
-          '<button type="button" class="l1-dash-mini-act" data-qact="returnTown" data-tip="立即返回安全區村莊">回安全區</button>' +
-          '<button type="button" class="l1-dash-mini-act" data-qact="saveNow" data-tip="立即寫入本機存檔">立即存檔</button>' +
+        '<div class="l1-dash-boss-acts is-quad">' +
+          '<button type="button" class="l1-dash-mini-act' + (rushReady ? ' is-glow' : '') + '" data-dash-hall="rush" data-tip="一鍵直飛 2D 討伐殿堂連戰試煉">' + escHtml(rushLbl) + '</button>' +
+          '<button type="button" class="l1-dash-mini-act" data-dash-hall="chronicle" data-tip="檢視亞丁英靈名冊與焦點大寶進度">' + escHtml(sigilLbl) + '</button>' +
+          '<button type="button" class="l1-dash-mini-act' + (mercNeed ? ' is-glow' : '') + '" data-open-win="community" data-open-sub="recruit" data-tip="開啟 16 槽分身傭兵快召，一鍵編滿隊伍提高掉寶倍率">' + escHtml(mercLbl) + '</button>' +
+          '<button type="button" class="l1-dash-mini-act" data-qact="returnTown" data-tip="立即返回安全區村莊">回村</button>' +
         '</div>' +
       '</div>';
   }
@@ -2644,7 +2691,28 @@
 
       var dragonBtn = document.getElementById('l1-dragon-center-btn');
       if (dragonBtn) {
-        dragonBtn.setAttribute('data-tip', dockMode === 'rpg' ? '點擊魔龍頭：切換自動鎖王／強攻（發紅光即啟動）' : '點擊魔龍頭：開啟 2D BOSS 討伐殿堂');
+        var pill = document.getElementById('l1-dragon-status-pill');
+        if (dockMode === 'rpg') {
+          dragonBtn.setAttribute('data-tip', '點擊魔龍頭：切換自動鎖王／強攻（發紅光即啟動）');
+          if (pill && pill.getAttribute('data-kind') !== 'none') {
+            pill.setAttribute('data-kind', 'none');
+            pill.textContent = '';
+          }
+        } else {
+          var hSum = (window.MOD_SHELL_INTEGRATE && typeof window.MOD_SHELL_INTEGRATE.computeBossHallBridgeSummary === 'function')
+            ? window.MOD_SHELL_INTEGRATE.computeBossHallBridgeSummary()
+            : null;
+          var bKind = (hSum && hSum.hasPlayer && (hSum.badge.kind === 'intel' || hSum.badge.kind === 'rush')) ? hSum.badge.kind : 'none';
+          var bTxt = bKind === 'none' ? '' : (hSum.badge.shortText || hSum.badge.text || '');
+          var dTip = (hSum && hSum.hasPlayer)
+            ? ('點擊魔龍頭：開啟 2D 討伐殿堂（情報 ' + hSum.totalIntel + '｜連戰就緒 ' + hSum.readyRushCount + '/' + hSum.totalRushCount + '｜印記 ' + hSum.totalSigils + '）')
+            : '點擊魔龍頭：開啟 2D BOSS 討伐殿堂';
+          if (dragonBtn.getAttribute('data-tip') !== dTip) dragonBtn.setAttribute('data-tip', dTip);
+          if (pill) {
+            if (pill.getAttribute('data-kind') !== bKind) pill.setAttribute('data-kind', bKind);
+            if (pill.textContent !== bTxt) pill.textContent = bTxt;
+          }
+        }
       }
 
       var sbLvBtn = document.getElementById('l1-dock-sandbox-lv');
@@ -2759,7 +2827,7 @@
       '    <div class="l1-tube-slot hp-slot"><div id="l1-bar-hp"></div><span id="l1-txt-hp">0 / 0</span></div>',
       '    <div class="l1-tube-slot mp-slot"><div id="l1-bar-mp"></div><span id="l1-txt-mp">0 / 0</span></div>',
       '    <div id="l1-dragon-crest">' + crestHtml + '</div>',
-      '    <button type="button" id="l1-dragon-center-btn" data-tip="點擊魔龍頭：開啟 2D BOSS 討伐殿堂" aria-label="魔龍核心操作鈕"></button>',
+      '    <button type="button" id="l1-dragon-center-btn" data-tip="點擊魔龍頭：開啟 2D BOSS 討伐殿堂" aria-label="魔龍核心操作鈕"><span id="l1-dragon-status-pill" data-kind="none"></span></button>',
       '  </div>',
       '  <div id="l1-chat-shell">',
       '    <div id="l1-chat-head">',
@@ -2809,7 +2877,7 @@
       '    <div class="l1-ftabs">',
       '      <button type="button" class="l1-ftab is-on" data-ftab="1" data-tip="掛機效率、背包容量與主力藥水監控">效率</button>',
       '      <button type="button" class="l1-ftab" data-ftab="2" data-tip="本次掛機累計收益與近期掉落清單">戰利</button>',
-      '      <button type="button" class="l1-ftab" data-ftab="3" data-tip="5 大 BOSS 冷卻狀態與一鍵進王房">殿堂</button>',
+      '      <button type="button" class="l1-ftab" data-ftab="3" data-tip="討伐殿堂首領冷卻、王蹤情報、連戰與傭兵快召">殿堂</button>',
       '    </div>',
       '    <div id="l1-zone-flag" data-zone="safe">Safety zone</div>',
       '  </div>',
@@ -2852,7 +2920,12 @@
       }
       var dashBoss = target.closest('[data-dash-boss]');
       if (dashBoss && dockMode === 'idle') {
-        executeQuickAction('openBossHall', { bossId: dashBoss.getAttribute('data-dash-boss') });
+        executeQuickAction('openBossHall', { bossId: dashBoss.getAttribute('data-dash-boss'), hallMode: 'single' });
+        return;
+      }
+      var dashHall = target.closest('[data-dash-hall]');
+      if (dashHall && dockMode === 'idle') {
+        executeQuickAction('openBossHall', { hallMode: dashHall.getAttribute('data-dash-hall') });
         return;
       }
       var stab = target.closest('[data-sidetab]');
@@ -2896,12 +2969,18 @@
         }
         return;
       }
-      if (target.id === 'l1-dragon-center-btn') {
+      if (target.id === 'l1-dragon-center-btn' || (target.closest && target.closest('#l1-dragon-center-btn'))) {
         if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.toggleAutoCombat === 'function') {
           rpgAdapter.toggleAutoCombat();
           syncHudValues();
         } else {
-          executeQuickAction('openBossHall');
+          var hSumClick = (window.MOD_SHELL_INTEGRATE && typeof window.MOD_SHELL_INTEGRATE.computeBossHallBridgeSummary === 'function')
+            ? window.MOD_SHELL_INTEGRATE.computeBossHallBridgeSummary()
+            : null;
+          executeQuickAction('openBossHall', hSumClick && hSumClick.badge ? {
+            hallMode: hSumClick.badge.focusHallMode,
+            bossId: hSumClick.badge.focusBossId
+          } : null);
         }
         return;
       }

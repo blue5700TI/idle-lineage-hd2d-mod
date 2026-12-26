@@ -101,7 +101,10 @@
         inSquadRender: false,
         assistTimer: null,
         assistAdvice: [],
-        assistPopoverOpen: false
+        assistPopoverOpen: false,
+        rpgQuickPopoverOpen: false,
+        rpgBadgeSig: '',
+        bossLedgerCache: null
     };
 
     function esc(s) {
@@ -138,8 +141,41 @@
         var st = document.createElement('style');
         st.id = BASE_STYLE_ID;
         st.textContent = [
-            'html.l1-integrated #mod-inline-rpg-btn{background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:5px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}',
+            'html.l1-integrated #mod-inline-rpg-btn{background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:5px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;}',
             'html.l1-integrated #mod-inline-rpg-btn .mod-rpg-lbl-short{display:none;}',
+            'html.l1-integrated #mod-rpg-status-badge{display:none;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:800;line-height:1.25;letter-spacing:0.2px;}',
+            'html.l1-integrated #mod-rpg-status-badge[data-kind="intel"]{display:inline-block;background:#0e7490;color:#ecfeff;border:1px solid #22d3ee;}',
+            'html.l1-integrated #mod-rpg-status-badge[data-kind="rush"]{display:inline-block;background:#92400e;color:#fef3c7;border:1px solid #f59e0b;}',
+            'html.l1-integrated #mod-rpg-status-badge[data-kind="ready"]{display:inline-block;background:#14532d;color:#dcfce7;border:1px solid #4ade80;}',
+            'html.l1-integrated #mod-rpg-quick-btn{background:#1e1912;color:#f3d286;border:1px solid #8a6d3f;border-radius:5px;padding:4px 7px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}',
+            'html.l1-integrated #mod-rpg-quick-btn:hover{border-color:#f0c978;background:#2f2416;}',
+            '#mod-rpg-quick-pop{display:none;position:fixed;z-index:160100;width:316px;max-width:calc(100vw - 16px);max-height:78vh;flex-direction:column;background:#120f0c;border:1px solid #9a7944;border-radius:4px;color:#efe2c4;box-shadow:0 14px 36px rgba(0,0,0,0.88);overflow:hidden;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;}',
+            '#mod-rpg-quick-pop .mrqp-hd{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid #4a3a24;background:linear-gradient(180deg,#2a2015,#16110c);font-size:12.5px;font-weight:700;color:#f3d286;}',
+            '#mod-rpg-quick-pop .mrqp-close{background:#231b13;color:#e4d3b0;border:1px solid #755b35;padding:2px 7px;font-size:11px;cursor:pointer;}',
+            '#mod-rpg-quick-pop .mrqp-body{padding:9px 10px;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:11.5px;}',
+            '#mod-rpg-quick-pop .mrqp-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}',
+            '#mod-rpg-quick-pop .mrqp-kpi-box{padding:5px 6px;background:#1a1510;border:1px solid #4d3c26;text-align:center;}',
+            '#mod-rpg-quick-pop .mrqp-kpi-lbl{font-size:10px;color:#b8a88a;}',
+            '#mod-rpg-quick-pop .mrqp-kpi-val{font-size:13px;font-weight:800;color:#f5d57a;margin-top:2px;}',
+            '#mod-rpg-quick-pop .mrqp-kpi-val.is-intel{color:#67e8f9;}',
+            '#mod-rpg-quick-pop .mrqp-list{display:flex;flex-direction:column;gap:4px;}',
+            '#mod-rpg-quick-pop .mrqp-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;background:#19140f;border:1px solid #3f3120;}',
+            '#mod-rpg-quick-pop .mrqp-tag{font-size:10.5px;font-weight:700;padding:1px 5px;border:1px solid #5c492e;}',
+            '#mod-rpg-quick-pop .mrqp-tag.is-intel{background:#083344;border-color:#22d3ee;color:#a5f3fc;}',
+            '#mod-rpg-quick-pop .mrqp-tag.is-ready{background:#14361d;border-color:#4ade80;color:#bbf7d0;}',
+            '#mod-rpg-quick-pop .mrqp-tag.is-cd{background:#241c13;border-color:#785c32;color:#fbbf24;}',
+            '#mod-rpg-quick-pop .mrqp-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 10px;border-top:1px solid #4a3a24;background:#16110c;}',
+            '#mod-rpg-quick-pop .mrqp-act{padding:6px 7px;font-size:11.5px;font-weight:700;cursor:pointer;background:linear-gradient(180deg,#4b3921,#241a0d);color:#f3e4bf;border:1px solid #a8864c;}',
+            '#mod-rpg-quick-pop .mrqp-act.is-primary{background:linear-gradient(180deg,#155e75,#0c3847);border-color:#38bdf8;color:#e0f2fe;}',
+            '#mod-rpg-quick-pop .mrqp-act:hover{filter:brightness(1.12);}',
+            '#mod-mobile-recruit-box{display:flex;flex-direction:column;gap:6px;padding:7px;background:rgba(18,15,11,0.92);border:1px solid #7d6239;color:#efe2c4;font-size:11.5px;}',
+            '#mod-mobile-recruit-box .mmr-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}',
+            '#mod-mobile-recruit-box .mmr-btns{display:flex;gap:5px;flex-wrap:wrap;}',
+            '#mod-mobile-recruit-box .mmr-btn{padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;background:linear-gradient(180deg,#4b3921,#241a0d);color:#f3e4bf;border:1px solid #a8864c;}',
+            '#mod-mobile-recruit-box .mmr-btn.is-fill{background:linear-gradient(180deg,#14532d,#0b2e19);border-color:#4ade80;color:#dcfce7;}',
+            '#mod-mobile-recruit-box .mmr-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;}',
+            '#mod-mobile-recruit-box .mmr-item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;background:#16120d;border:1px solid #443522;}',
+            'html.l1-v4-client #mod-mobile-recruit-box{display:none !important;}',
             'html.l1-integrated #map-view-panel > .panel-header{flex-wrap:wrap;gap:6px 8px;}',
             'html.l1-integrated #map-view-panel > .panel-header > span{white-space:nowrap;flex-shrink:0;}',
             'html.l1-integrated #map-view-panel > .panel-header > div{flex-wrap:wrap;justify-content:flex-end;gap:4px !important;max-width:100%;min-width:0;margin-left:auto;}',
@@ -187,7 +223,649 @@
         document.head.appendChild(st);
     }
 
-    // ── ① 冒險地圖標題列 ＋ 登入頁：討伐殿堂原生按鈕 ────────────────────────
+    // ── ① 冒險地圖標題列 ＋ 登入頁：討伐殿堂原生按鈕與戰況徽章 ───────────────
+    var CLASS_LABEL_MAP = {
+        royal: '王族',
+        knight: '騎士',
+        elf: '妖精',
+        mage: '法師',
+        dark: '黑暗妖精',
+        darkelf: '黑暗妖精',
+        dragon: '龍騎士',
+        dragonknight: '龍騎士',
+        illusion: '幻術士',
+        illusionist: '幻術士'
+    };
+
+    function formatShortSec(sec) {
+        sec = Math.max(0, Math.ceil(Number(sec) || 0));
+        if (sec <= 0) return '就緒';
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        if (m >= 60) {
+            var h = Math.floor(m / 60);
+            var rm = m % 60;
+            return h + '時' + (rm > 0 ? (rm + '分') : '');
+        }
+        if (m > 0) return m + '分' + (s > 0 ? (s + '秒') : '');
+        return s + '秒';
+    }
+
+    function resolveCurrentScopeKey(p, slot) {
+        if (!p || !p.cls) return '';
+        var sl = (slot != null && slot !== '') ? ('s' + slot) : 's0';
+        return sl + '_' + (p.name || p.cls || 'hero');
+    }
+
+    function computeBossHallBridgeSummary(opts) {
+        opts = opts || {};
+        var api = opts.bossHallApi || root.MOD_BOSS_HALL || null;
+        var p = (opts.player !== undefined) ? opts.player : (hasLoadedPlayer() ? player : null);
+        var slot = (opts.currentSlot !== undefined)
+            ? opts.currentSlot
+            : (typeof currentSlot !== 'undefined' ? currentSlot : null);
+        var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+
+        var bossOrder = (api && Array.isArray(api.BOSS_ORDER))
+            ? api.BOSS_ORDER.slice()
+            : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas'];
+        var bossCatalog = (api && api.BOSS_CATALOG) ? api.BOSS_CATALOG : {};
+        var rushOrder = (api && Array.isArray(api.BOSS_RUSH_ORDER))
+            ? api.BOSS_RUSH_ORDER.slice()
+            : ['trio', 'hexad'];
+        var rushCatalog = (api && api.BOSS_RUSH_CATALOG) ? api.BOSS_RUSH_CATALOG : {};
+
+        // 嚴格純唯讀：一律讀取 peekState()，絕不呼叫會遷移寫檔的 getState()
+        var ledger = opts.ledger || null;
+        if (!ledger && api && typeof api.createBossHallLedger === 'function') {
+            var scKey = resolveCurrentScopeKey(p, slot);
+            if (!state.bossLedgerCache) {
+                try { state.bossLedgerCache = api.createBossHallLedger(undefined, scKey); } catch (eLd) {}
+            } else if (typeof state.bossLedgerCache.setScopeKey === 'function') {
+                try { state.bossLedgerCache.setScopeKey(scKey); } catch (eSc) {}
+            }
+            ledger = state.bossLedgerCache;
+        }
+        var rawState = null;
+        try {
+            if (ledger && typeof ledger.peekState === 'function') {
+                rawState = ledger.peekState();
+            }
+        } catch (ePk) { rawState = null; }
+        var bossesState = (rawState && rawState.bosses) ? rawState.bosses : {};
+        var rushesState = (rawState && (rawState.rush || rawState.rushes)) ? (rawState.rush || rawState.rushes) : {};
+
+        var intelState = (api && typeof api.getBossIntelState === 'function' && p && p.cls)
+            ? api.getBossIntelState(p)
+            : { total: 0, counts: {} };
+        var intelMap = (intelState && (intelState.counts || intelState.byBoss)) || {};
+        var sigilState = (api && typeof api.getSigilState === 'function' && p && p.cls)
+            ? api.getSigilState(p)
+            : { counts: {} };
+        var sigilMap = (sigilState && (sigilState.counts || sigilState.byBoss)) || {};
+
+        var bosses = [];
+        var readyBossCount = 0;
+        var firstIntelBossId = '';
+        var firstReadyBossId = '';
+        var totalSigils = 0;
+        var totalIntelCalc = 0;
+        for (var i = 0; i < bossOrder.length; i++) {
+            var bid = bossOrder[i];
+            var spec = bossCatalog[bid] || {};
+            var rec = bossesState[bid] || {};
+            var cdSec = Math.max(0, Number(spec.cooldownSec) || 600);
+            var lastAt = Number(rec.lastFormalClearAt) || 0;
+            var cdLeftSec = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + cdSec * 1000 - nowMs) / 1000)) : 0;
+            var intelCnt = Math.max(0, Math.floor(Number(intelMap[bid] || 0)));
+            var sigilCnt = Math.max(0, Math.floor(Number(sigilMap[bid] || 0)));
+            totalIntelCalc += intelCnt;
+            totalSigils += sigilCnt;
+            var isReady = cdLeftSec <= 0;
+            if (isReady) {
+                readyBossCount++;
+                if (!firstReadyBossId) firstReadyBossId = bid;
+            }
+            if (intelCnt > 0 && !firstIntelBossId) firstIntelBossId = bid;
+            bosses.push({
+                id: bid,
+                name: spec.name || bid,
+                cdLeftSec: cdLeftSec,
+                ready: isReady,
+                intelCount: intelCnt,
+                sigils: sigilCnt,
+                statusText: intelCnt > 0 ? ('情報×' + intelCnt) : (isReady ? '可討伐' : ('冷卻 ' + formatShortSec(cdLeftSec)))
+            });
+        }
+
+        var rushes = [];
+        var readyRushCount = 0;
+        var minRushCdSec = Infinity;
+        for (var r = 0; r < rushOrder.length; r++) {
+            var rid = rushOrder[r];
+            var rSpec = rushCatalog[rid] || {};
+            var rRec = rushesState[rid] || {};
+            var rCdSec = Math.max(0, Number(rSpec.cooldownSec) || 1800);
+            var rLastAt = Number(rRec.lastFormalClearAt) || 0;
+            var rCdLeft = rLastAt > 0 ? Math.max(0, Math.ceil((rLastAt + rCdSec * 1000 - nowMs) / 1000)) : 0;
+            var rReady = rCdLeft <= 0;
+            if (rReady) readyRushCount++;
+            if (rCdLeft < minRushCdSec) minRushCdSec = rCdLeft;
+            rushes.push({
+                id: rid,
+                name: rSpec.shortName || rSpec.name || rid,
+                cdLeftSec: rCdLeft,
+                ready: rReady,
+                statusText: rReady ? '可挑戰' : ('冷卻 ' + formatShortSec(rCdLeft))
+            });
+        }
+        if (!isFinite(minRushCdSec)) minRushCdSec = 0;
+
+        var totalIntel = Math.max(totalIntelCalc, Math.floor(Number(intelState.total) || 0));
+        var badge = { kind: 'cd', text: '', shortText: '', focusHallMode: 'single', focusBossId: firstReadyBossId || bossOrder[0] || 'blackelder' };
+        if (totalIntel > 0) {
+            badge = {
+                kind: 'intel',
+                text: '情報 ' + totalIntel,
+                shortText: '情' + totalIntel,
+                focusHallMode: 'single',
+                focusBossId: firstIntelBossId || bossOrder[0] || 'blackelder'
+            };
+        } else if (readyRushCount > 0) {
+            badge = {
+                kind: 'rush',
+                text: '連戰就緒',
+                shortText: '連戰',
+                focusHallMode: 'rush',
+                focusBossId: firstReadyBossId || bossOrder[0] || 'blackelder'
+            };
+        } else if (readyBossCount > 0) {
+            badge = {
+                kind: 'ready',
+                text: '單王 ' + readyBossCount,
+                shortText: String(readyBossCount),
+                focusHallMode: 'single',
+                focusBossId: firstReadyBossId || bossOrder[0] || 'blackelder'
+            };
+        }
+
+        return {
+            hasPlayer: !!(p && p.cls),
+            totalIntel: totalIntel,
+            totalSigils: totalSigils,
+            readyBossCount: readyBossCount,
+            totalBossCount: bosses.length,
+            readyRushCount: readyRushCount,
+            totalRushCount: rushes.length,
+            minRushCdSec: minRushCdSec,
+            bosses: bosses,
+            rushes: rushes,
+            badge: badge
+        };
+    }
+
+    function defaultReadSlotPlayer(slotN) {
+        try {
+            if (typeof _lzGet !== 'function' || typeof _saveUnwrap !== 'function') return null;
+            var raw = _lzGet('lineage_idle_save_' + String(slotN));
+            if (!raw) return null;
+            var unw = _saveUnwrap(raw);
+            if (!unw || !unw.payload) return null;
+            var doc = JSON.parse(unw.payload);
+            return (doc && doc.p && doc.p.cls) ? doc.p : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function computeMercScore(src, dbItems) {
+        if (!src) return 0;
+        var lv = Math.max(1, Math.floor(Number(src.lv) || 1));
+        var eq = src.eq || {};
+        var eqCount = 0;
+        var enSum = 0;
+        var wpnBonus = 0;
+        Object.keys(eq).forEach(function (k) {
+            var it = eq[k];
+            if (!it || !it.id) return;
+            eqCount++;
+            var en = Math.max(0, Math.floor(Number(it.en) || 0));
+            enSum += en;
+            if (k === 'wpn') {
+                var def = dbItems && dbItems[it.id];
+                wpnBonus = en * 35 + (def && Number(def.dm) ? Number(def.dm) * 4 : 0);
+            }
+        });
+        return lv * 1000 + wpnBonus + enSum * 12 + eqCount * 15;
+    }
+
+    function formatMercWeapon(src, dbItems) {
+        var wpn = src && src.eq && src.eq.wpn;
+        if (!wpn || !wpn.id) return '徒手';
+        var def = dbItems && dbItems[wpn.id];
+        var nm = (def && def.n) ? def.n : String(wpn.id);
+        var en = Math.floor(Number(wpn.en) || 0);
+        return (en > 0 ? ('+' + en + ' ') : '') + nm;
+    }
+
+    function scanAccountMercenarySlots(opts) {
+        opts = opts || {};
+        var p = (opts.player !== undefined) ? opts.player : (hasLoadedPlayer() ? player : null);
+        var curSlot = (opts.currentSlot !== undefined)
+            ? opts.currentSlot
+            : (typeof currentSlot !== 'undefined' ? currentSlot : null);
+        var maxSlots = Math.max(1, Math.floor(Number(
+            opts.maxSlots != null ? opts.maxSlots : (typeof SAVE_SLOT_MAX !== 'undefined' ? SAVE_SLOT_MAX : 16)
+        ) || 16));
+        var readSlotPlayer = opts.readSlotPlayer || defaultReadSlotPlayer;
+        var dbItems = opts.dbItems || ((typeof DB !== 'undefined' && DB && DB.items) ? DB.items : null);
+
+        if (!p || !p.cls) {
+            return {
+                ok: false, reason: 'no_player', cap: 3, activeCount: 0, openSlots: 3,
+                dropMult: 1, maxDropMult: 4, availableCount: 0, totalSlots: 0,
+                isRoyal: false, cha: 0, slots: []
+            };
+        }
+
+        var cap = 3;
+        if (typeof opts.allyActiveCapFn === 'function') {
+            cap = Math.max(1, Math.floor(Number(opts.allyActiveCapFn(p)) || 3));
+        } else if (opts.player === undefined && typeof allyActiveCap === 'function') {
+            cap = Math.max(1, Math.floor(Number(allyActiveCap()) || 3));
+        } else if (p.cls === 'royal') {
+            var chaRaw = Math.max(0, Math.min(60, Math.floor((p.d && p.d.cha) || 0)));
+            cap = Math.min(7, 3 + Math.floor(chaRaw / 15));
+        }
+        var allies = Array.isArray(p.allies) ? p.allies.filter(Boolean) : [];
+        var activeSlotSet = {};
+        allies.forEach(function (a) {
+            if (a && a._slot != null) activeSlotSet[String(a._slot)] = true;
+        });
+
+        var helpers = [];
+        try {
+            if (typeof opts.antharasHelpers === 'function') helpers = opts.antharasHelpers() || [];
+            else if (Array.isArray(opts.antharasHelpers)) helpers = opts.antharasHelpers;
+            else if (typeof antharasHelperSlots === 'function') helpers = antharasHelperSlots() || [];
+        } catch (eH) { helpers = []; }
+        var helperSet = {};
+        helpers.forEach(function (s) { helperSet[String(s)] = true; });
+
+        var slots = [];
+        var availableCount = 0;
+        for (var n = 1; n <= maxSlots; n++) {
+            var sStr = String(n);
+            if (curSlot != null && sStr === String(curSlot)) continue;
+            var src = readSlotPlayer(sStr);
+            if (!src || !src.cls) continue;
+            if (!!src.classicMode !== !!p.classicMode) continue;
+
+            var isActive = !!activeSlotSet[sStr];
+            var hiredOther = null;
+            if (!isActive) {
+                try {
+                    if (typeof opts.isHiredByOther === 'function') hiredOther = opts.isHiredByOther(sStr);
+                    else if (typeof mercSlotHiredByOther === 'function') hiredOther = mercSlotHiredByOther(sStr);
+                } catch (eO) { hiredOther = null; }
+            }
+            var status = 'available';
+            var statusLabel = '可招募';
+            var employerName = '';
+            if (isActive) {
+                status = 'active';
+                statusLabel = '出戰中';
+            } else if (helperSet[sStr]) {
+                status = 'antharas_helper';
+                statusLabel = '龍穴助戰';
+            } else if (hiredOther) {
+                status = 'hired_other';
+                employerName = hiredOther.employerName || '他角';
+                statusLabel = '受僱於 ' + employerName;
+            } else {
+                availableCount++;
+            }
+
+            var lv = Math.max(1, Math.floor(Number(src.lv) || 1));
+            var clsName = CLASS_LABEL_MAP[src.cls] || src.cls;
+            var displayName = (src.name && String(src.name).trim()) ? String(src.name).trim() : (clsName + ' #' + sStr);
+            slots.push({
+                slot: sStr,
+                name: displayName,
+                cls: src.cls,
+                clsName: clsName,
+                lv: lv,
+                weaponText: formatMercWeapon(src, dbItems),
+                score: computeMercScore(src, dbItems),
+                status: status,
+                statusLabel: statusLabel,
+                employerName: employerName
+            });
+        }
+
+        var rankWeight = { active: 2, available: 1, hired_other: 0, antharas_helper: 0 };
+        slots.sort(function (a, b) {
+            var wa = rankWeight[a.status] || 0;
+            var wb = rankWeight[b.status] || 0;
+            if (wb !== wa) return wb - wa;
+            if (b.score !== a.score) return b.score - a.score;
+            return Number(a.slot) - Number(b.slot);
+        });
+
+        var activeCount = allies.length;
+        return {
+            ok: true,
+            cap: cap,
+            activeCount: activeCount,
+            openSlots: Math.max(0, cap - activeCount),
+            dropMult: activeCount + 1,
+            maxDropMult: cap + 1,
+            availableCount: availableCount,
+            totalSlots: slots.length,
+            isRoyal: p.cls === 'royal',
+            cha: Math.max(0, Math.floor((p.d && p.d.cha) || 0)),
+            slots: slots
+        };
+    }
+
+    function checkMercWriteGate(opts) {
+        opts = opts || {};
+        var p = (opts.player !== undefined) ? opts.player : (hasLoadedPlayer() ? player : null);
+        if (!p || !p.cls) return { ok: false, reason: 'no_player', message: '請先登入角色再管理傭兵隊伍' };
+        var lock = opts.writerLock || root.MOD_WRITER_LOCK || root.MOD_RUNTIME || null;
+        if (lock && typeof lock.canWriteNow === 'function') {
+            var chk = lock.canWriteNow();
+            if (!chk || !chk.ok) {
+                return {
+                    ok: false,
+                    reason: (chk && chk.reason) || 'not_active_writer',
+                    message: (chk && chk.message) || '目前為唯讀分頁，請關閉其他遊戲分頁後再調整傭兵'
+                };
+            }
+        }
+        return { ok: true, player: p };
+    }
+
+    function syncAfterMercMutation(opts) {
+        opts = opts || {};
+        var saveFn = opts.saveGameFn || (typeof saveGame === 'function' ? saveGame : null);
+        var regFn = opts.syncRegistryFn || (typeof syncMercenaryEmploymentRegistry === 'function' ? syncMercenaryEmploymentRegistry : null);
+        var uiFn = opts.updateUiFn || (typeof updateUI === 'function' ? updateUI : null);
+        var sqFn = opts.renderSquadFn || (typeof renderSquadPanel === 'function' ? renderSquadPanel : null);
+        var saved = true;
+        if (saveFn) {
+            try {
+                var sRes = saveFn();
+                if (sRes === false) saved = false;
+            } catch (eS) { saved = false; }
+        }
+        if (regFn) { try { regFn(true); } catch (eR) {} }
+        if (uiFn) { try { uiFn(); } catch (eU) {} }
+        if (sqFn) { try { sqFn(); } catch (eQ) {} }
+        if (root.L1_DOCK) {
+            if (typeof root.L1_DOCK.renderQuickHotbar === 'function') {
+                try { root.L1_DOCK.renderQuickHotbar(true); } catch (eDk1) {}
+            }
+            if (typeof root.L1_DOCK.syncNow === 'function') {
+                try { root.L1_DOCK.syncNow(true); } catch (eDk2) {}
+            }
+        }
+        try { refreshRpgStatusBadge(); } catch (eB) {}
+        return saved;
+    }
+
+    function quickFillBestMercenaries(opts) {
+        opts = opts || {};
+        var gate = checkMercWriteGate(opts);
+        if (!gate.ok) return gate;
+        var p = gate.player;
+        if (!Array.isArray(p.allies)) p.allies = [];
+
+        var scan = scanAccountMercenarySlots(opts);
+        if (scan.openSlots <= 0) {
+            return {
+                ok: true,
+                alreadyFull: true,
+                added: [],
+                activeCount: scan.activeCount,
+                cap: scan.cap,
+                message: '傭兵編組已滿（' + scan.activeCount + '/' + scan.cap + '，掉寶 ×' + (scan.activeCount + 1) + '）'
+            };
+        }
+
+        var candidates = scan.slots.filter(function (s) { return s.status === 'available'; });
+        if (!candidates.length) {
+            return {
+                ok: false,
+                reason: 'no_available_slots',
+                added: [],
+                activeCount: scan.activeCount,
+                cap: scan.cap,
+                message: '目前沒有其他可用的同模式分身存檔，可先回選角頁建立新角色'
+            };
+        }
+
+        var buildFn = opts.buildAllyFn || (typeof buildAlly === 'function' ? buildAlly : null);
+        if (!buildFn) return { ok: false, reason: 'missing_build_ally', message: '傭兵系統尚未載入完成' };
+
+        var hiredCheckFn = opts.isHiredByOther || (typeof mercSlotHiredByOther === 'function' ? mercSlotHiredByOther : null);
+        var losesFn = opts.mercClaimLosesToFn || (typeof mercClaimLosesTo === 'function' ? mercClaimLosesTo : null);
+        var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        var need = scan.openSlots;
+        var added = [];
+        var skipped = [];
+
+        for (var i = 0; i < candidates.length && added.length < need; i++) {
+            var cand = candidates[i];
+            var ally = null;
+            try { ally = buildFn(cand.slot); } catch (eB) { ally = null; }
+            if (!ally) {
+                skipped.push(cand.slot);
+                continue;
+            }
+            ally._hiredAt = nowMs + added.length;
+            p.allies.push(ally);
+            added.push({ slot: cand.slot, name: ally._allyName || cand.name, lv: ally.lv || cand.lv });
+        }
+
+        if (!added.length) {
+            return { ok: false, reason: 'build_failed', added: [], message: '未能成功招募可用分身，請確認存檔完整' };
+        }
+
+        var saveFn = opts.saveGameFn || (typeof saveGame === 'function' ? saveGame : null);
+        if (saveFn) { try { saveFn(); } catch (eS1) {} }
+        if (hiredCheckFn && losesFn) {
+            for (var j = added.length - 1; j >= 0; j--) {
+                var aSlot = added[j].slot;
+                var aObj = p.allies.find(function (x) { return x && String(x._slot) === String(aSlot); });
+                var rival = null;
+                try { rival = hiredCheckFn(aSlot); } catch (eRv) { rival = null; }
+                if (aObj && rival && losesFn(aObj, rival)) {
+                    p.allies = p.allies.filter(function (x) { return x !== aObj; });
+                    added.splice(j, 1);
+                    skipped.push(aSlot);
+                }
+            }
+        }
+
+        syncAfterMercMutation(opts);
+        var afterCnt = p.allies.filter(Boolean).length;
+        var msg = '已一鍵補編 ' + added.length + ' 名最強分身傭兵（目前 ' + afterCnt + '/' + scan.cap + '，頭目掉寶 ×' + (afterCnt + 1) + '）';
+        if (typeof logSys === 'function' && opts.silentLog !== true) {
+            try { logSys('<span class="text-emerald-300 font-bold">' + esc(msg) + '</span>'); } catch (eLg) {}
+        }
+        return {
+            ok: true,
+            added: added,
+            skipped: skipped,
+            activeCount: afterCnt,
+            cap: scan.cap,
+            dropMult: afterCnt + 1,
+            message: msg
+        };
+    }
+
+    function quickRefreshAllMercenaries(opts) {
+        opts = opts || {};
+        var gate = checkMercWriteGate(opts);
+        if (!gate.ok) return gate;
+        var p = gate.player;
+        var activeCnt = Array.isArray(p.allies) ? p.allies.filter(Boolean).length : 0;
+        if (!activeCnt) {
+            return { ok: false, reason: 'no_active_allies', message: '目前尚未編入任何傭兵' };
+        }
+        var refreshFn = opts.refreshAllFn || (typeof refreshAllAllies === 'function' ? refreshAllAllies : null);
+        if (!refreshFn) return { ok: false, reason: 'missing_refresh_fn', message: '傭兵刷新函式尚未載入' };
+        var refreshed = 0;
+        try { refreshed = Number(refreshFn()) || 0; } catch (eRf) {
+            return { ok: false, reason: 'refresh_error', message: '刷新隊員資料時發生例外' };
+        }
+        syncAfterMercMutation(Object.assign({}, opts, { saveGameFn: null }));
+        return {
+            ok: true,
+            refreshed: refreshed,
+            message: '已依最新存檔同步刷新 ' + refreshed + ' 名出戰傭兵裝備與等級'
+        };
+    }
+
+    function quickToggleMercenarySlot(slotN, opts) {
+        opts = opts || {};
+        var gate = checkMercWriteGate(opts);
+        if (!gate.ok) return gate;
+        var sStr = String(slotN || '').trim();
+        if (!sStr) return { ok: false, reason: 'invalid_slot', message: '請指定有效的存檔槽位' };
+        var toggleFn = opts.toggleAllyFn || (typeof toggleAlly === 'function' ? toggleAlly : null);
+        if (!toggleFn) return { ok: false, reason: 'missing_toggle_fn', message: '傭兵招募函式尚未載入' };
+        var p = gate.player;
+        var wasActive = Array.isArray(p.allies) && p.allies.some(function (a) { return a && String(a._slot) === sStr; });
+        try {
+            toggleFn(sStr);
+        } catch (eTg) {
+            return { ok: false, reason: 'toggle_error', message: '變更傭兵編組時發生例外' };
+        }
+        var nowActive = Array.isArray(p.allies) && p.allies.some(function (a) { return a && String(a._slot) === sStr; });
+        syncAfterMercMutation(Object.assign({}, opts, { saveGameFn: null }));
+        return {
+            ok: wasActive !== nowActive,
+            slot: sStr,
+            action: nowActive ? 'hired' : 'dismissed',
+            activeCount: Array.isArray(p.allies) ? p.allies.filter(Boolean).length : 0,
+            message: nowActive ? ('已招募存檔 #' + sStr + ' 加入傭兵隊伍') : (wasActive ? ('已解散存檔 #' + sStr + ' 傭兵（累積經驗已結算至帳本）') : '未能招募該槽位，請確認上限與模式')
+        };
+    }
+
+    function refreshRpgStatusBadge() {
+        if (typeof document === 'undefined') return null;
+        var sum = computeBossHallBridgeSummary();
+        var badge = document.getElementById('mod-rpg-status-badge');
+        var btn = document.getElementById('mod-inline-rpg-btn');
+        if (badge && btn) {
+            var kind = sum.hasPlayer ? sum.badge.kind : 'cd';
+            var text = (sum.hasPlayer && kind !== 'cd') ? sum.badge.text : '';
+            var tip = sum.hasPlayer
+                ? ('進入 2D 討伐殿堂（情報 ' + sum.totalIntel + '｜連戰就緒 ' + sum.readyRushCount + '/' + sum.totalRushCount + '｜印記 ' + sum.totalSigils + '）')
+                : '進入 2D 斜角 RPG 討伐殿堂';
+            var sig = kind + '|' + text + '|' + tip;
+            if (sig !== state.rpgBadgeSig) {
+                state.rpgBadgeSig = sig;
+                if (badge.getAttribute('data-kind') !== kind) badge.setAttribute('data-kind', kind);
+                if (badge.textContent !== text) badge.textContent = text;
+                if (btn.title !== tip) btn.title = tip;
+            }
+        }
+        return sum;
+    }
+
+    function ensureRpgQuickPopover() {
+        var pop = document.getElementById('mod-rpg-quick-pop');
+        if (pop) return pop;
+        pop = document.createElement('div');
+        pop.id = 'mod-rpg-quick-pop';
+        pop.innerHTML =
+            '<div class="mrqp-hd">' +
+                '<span>討伐殿堂即時戰況</span>' +
+                '<button type="button" class="mrqp-close" id="mod-rpg-quick-close">關閉</button>' +
+            '</div>' +
+            '<div class="mrqp-body" id="mod-rpg-quick-body"></div>' +
+            '<div class="mrqp-acts" id="mod-rpg-quick-acts">' +
+                '<button type="button" class="mrqp-act is-primary" data-mrqp-go="single">單王討伐</button>' +
+                '<button type="button" class="mrqp-act" data-mrqp-go="rush">連戰試煉</button>' +
+                '<button type="button" class="mrqp-act" data-mrqp-go="chronicle">亞丁英靈名冊</button>' +
+                '<button type="button" class="mrqp-act" data-mrqp-go="recruit">16 槽傭兵快召</button>' +
+            '</div>';
+        document.body.appendChild(pop);
+        pop.querySelector('#mod-rpg-quick-close').addEventListener('click', closeRpgQuickPopover);
+        pop.querySelector('#mod-rpg-quick-acts').addEventListener('click', function (ev) {
+            var actBtn = ev.target && ev.target.closest('[data-mrqp-go]');
+            if (!actBtn) return;
+            var go = actBtn.getAttribute('data-mrqp-go');
+            closeRpgQuickPopover();
+            if (go === 'recruit') {
+                navigate('workbench:recruit');
+                return;
+            }
+            var sum = computeBossHallBridgeSummary();
+            triggerRpgWarmup();
+            if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
+                root.MOD_RPG.open({
+                    autoOpenBossHall: true,
+                    initialHallMode: go,
+                    selectedBossId: sum.badge.focusBossId || 'blackelder'
+                });
+            }
+        });
+        return pop;
+    }
+
+    function renderRpgQuickPopover() {
+        var body = document.getElementById('mod-rpg-quick-body');
+        if (!body) return;
+        var sum = computeBossHallBridgeSummary();
+        var merc = scanAccountMercenarySlots();
+        var rowsHtml = sum.rushes.map(function (r) {
+            var cls = r.ready ? 'is-ready' : 'is-cd';
+            return '<div class="mrqp-row"><span>' + esc(r.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(r.statusText) + '</span></div>';
+        }).join('') + sum.bosses.filter(function (b) { return b.intelCount > 0 || !b.ready; }).slice(0, 6).map(function (b) {
+            var cls = b.intelCount > 0 ? 'is-intel' : 'is-cd';
+            return '<div class="mrqp-row"><span>' + esc(b.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(b.statusText) + '</span></div>';
+        }).join('');
+        if (!rowsHtml) {
+            rowsHtml = '<div class="mrqp-row"><span>六王與雙連戰全數就緒</span><span class="mrqp-tag is-ready">可立即開戰</span></div>';
+        }
+        body.innerHTML =
+            '<div class="mrqp-kpi">' +
+                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">王蹤情報</div><div class="mrqp-kpi-val' + (sum.totalIntel > 0 ? ' is-intel' : '') + '">' + sum.totalIntel + ' 份</div></div>' +
+                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">討伐印記</div><div class="mrqp-kpi-val">' + sum.totalSigils + ' 枚</div></div>' +
+                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">傭兵團</div><div class="mrqp-kpi-val">' + merc.activeCount + '/' + merc.cap + '</div></div>' +
+            '</div>' +
+            '<div class="mrqp-list">' + rowsHtml + '</div>';
+    }
+
+    function openRpgQuickPopover(anchorEl) {
+        var pop = ensureRpgQuickPopover();
+        renderRpgQuickPopover();
+        state.rpgQuickPopoverOpen = true;
+        pop.style.display = 'flex';
+        var vw = window.innerWidth || 1280;
+        var popW = Math.min(316, vw - 16);
+        var rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
+        var top = rect ? Math.min((window.innerHeight || 800) - 280, rect.bottom + 6) : 52;
+        var left = rect ? Math.max(8, Math.min(vw - popW - 8, rect.right - popW)) : Math.max(8, vw - popW - 12);
+        pop.style.top = Math.max(8, top) + 'px';
+        pop.style.left = left + 'px';
+    }
+
+    function closeRpgQuickPopover() {
+        state.rpgQuickPopoverOpen = false;
+        var pop = document.getElementById('mod-rpg-quick-pop');
+        if (pop) pop.style.display = 'none';
+    }
+
+    function toggleRpgQuickPopover(anchorEl) {
+        if (state.rpgQuickPopoverOpen) closeRpgQuickPopover();
+        else openRpgQuickPopover(anchorEl);
+    }
+
     function injectMapAndLoginButtons() {
         var hdrRight = document.querySelector('#map-view-panel > .panel-header > div');
         if (hdrRight && !document.getElementById('mod-inline-rpg-btn')) {
@@ -195,18 +873,36 @@
             btn.type = 'button';
             btn.id = 'mod-inline-rpg-btn';
             btn.title = '進入 2D 斜角 RPG 討伐殿堂';
-            btn.innerHTML = '<span class="mod-rpg-lbl-full">討伐殿堂</span><span class="mod-rpg-lbl-short">討伐</span>';
+            btn.innerHTML = '<span class="mod-rpg-lbl-full">討伐殿堂</span><span class="mod-rpg-lbl-short">討伐</span><span id="mod-rpg-status-badge" data-kind="cd"></span>';
             btn.addEventListener('pointerenter', triggerRpgWarmup, { once: true });
             btn.addEventListener('focus', triggerRpgWarmup, { once: true });
             btn.addEventListener('click', function () {
                 triggerRpgWarmup();
-                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') root.MOD_RPG.open();
+                var sum = computeBossHallBridgeSummary();
+                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
+                    root.MOD_RPG.open({
+                        autoOpenBossHall: true,
+                        initialHallMode: sum.badge.focusHallMode || 'single',
+                        selectedBossId: sum.badge.focusBossId || 'blackelder'
+                    });
+                }
+            });
+            var qBtn = document.createElement('button');
+            qBtn.type = 'button';
+            qBtn.id = 'mod-rpg-quick-btn';
+            qBtn.title = '檢視討伐殿堂即時戰況、印記與一鍵直飛';
+            qBtn.textContent = '戰況';
+            qBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                toggleRpgQuickPopover(qBtn);
             });
             var pandoraBtn = document.getElementById('btn-pandora-shortcut');
             if (pandoraBtn && pandoraBtn.parentNode === hdrRight) {
                 hdrRight.insertBefore(btn, pandoraBtn);
+                hdrRight.insertBefore(qBtn, pandoraBtn);
             } else {
-                hdrRight.insertBefore(btn, hdrRight.firstChild);
+                hdrRight.insertBefore(qBtn, hdrRight.firstChild);
+                hdrRight.insertBefore(btn, qBtn);
             }
         }
 
@@ -443,13 +1139,72 @@
             var wrappedRenderSquad = function () {
                 state.inSquadRender = true;
                 try {
-                    return origRenderSquad.apply(this, arguments);
+                    var r = origRenderSquad.apply(this, arguments);
+                    renderMobileRecruitBox();
+                    return r;
                 } finally {
                     state.inSquadRender = false;
                 }
             };
             wrappedRenderSquad.__modShellWrapped = true;
             root.renderSquadPanel = wrappedRenderSquad;
+        }
+
+        function renderMobileRecruitBox() {
+            if (typeof document === 'undefined') return;
+            if (document.documentElement && document.documentElement.classList.contains('l1-v4-client')) return;
+            var sqBody = document.getElementById('squad-body');
+            if (!sqBody || !hasLoadedPlayer()) return;
+            var box = document.getElementById('mod-mobile-recruit-box');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'mod-mobile-recruit-box';
+                sqBody.insertBefore(box, sqBody.firstChild);
+                box.addEventListener('click', function (ev) {
+                    var fillBtn = ev.target && ev.target.closest('[data-mmr-fill]');
+                    if (fillBtn) {
+                        var res = quickFillBestMercenaries();
+                        var msgEl = box.querySelector('.mmr-msg');
+                        if (msgEl) msgEl.textContent = res.message || '';
+                        renderMobileRecruitBox();
+                        return;
+                    }
+                    var refBtn = ev.target && ev.target.closest('[data-mmr-refresh]');
+                    if (refBtn) {
+                        var rRes = quickRefreshAllMercenaries();
+                        var msgEl2 = box.querySelector('.mmr-msg');
+                        if (msgEl2) msgEl2.textContent = rRes.message || '';
+                        renderMobileRecruitBox();
+                        return;
+                    }
+                    var togBtn = ev.target && ev.target.closest('[data-mmr-slot]');
+                    if (togBtn) {
+                        var tRes = quickToggleMercenarySlot(togBtn.getAttribute('data-mmr-slot'));
+                        var msgEl3 = box.querySelector('.mmr-msg');
+                        if (msgEl3) msgEl3.textContent = tRes.message || '';
+                        renderMobileRecruitBox();
+                    }
+                });
+            }
+            var scan = scanAccountMercenarySlots();
+            var listHtml = scan.slots.length
+                ? scan.slots.map(function (s) {
+                    var disabled = (s.status === 'hired_other' || s.status === 'antharas_helper') || (s.status === 'available' && scan.openSlots <= 0);
+                    var actTxt = s.status === 'active' ? '解散' : (s.status === 'available' ? '招募' : s.statusLabel);
+                    return '<div class="mmr-item"><span>#' + esc(s.slot) + ' <strong>' + esc(s.name) + '</strong> Lv.' + s.lv + ' ' + esc(s.clsName) + '</span>'
+                        + '<button type="button" class="mmr-btn" data-mmr-slot="' + esc(s.slot) + '"' + (disabled ? ' disabled' : '') + '>' + esc(actTxt) + '</button></div>';
+                }).join('')
+                : '<div style="color:#a89b82">尚無其他同模式分身存檔。</div>';
+            box.innerHTML =
+                '<div class="mmr-top">' +
+                    '<span><strong>16 槽分身快召</strong>｜' + scan.activeCount + '/' + scan.cap + '（掉寶 ×' + scan.dropMult + '）</span>' +
+                    '<div class="mmr-btns">' +
+                        '<button type="button" class="mmr-btn is-fill" data-mmr-fill="1"' + (scan.openSlots <= 0 || scan.availableCount <= 0 ? ' disabled' : '') + '>一鍵補滿最強</button>' +
+                        '<button type="button" class="mmr-btn" data-mmr-refresh="1"' + (scan.activeCount <= 0 ? ' disabled' : '') + '>刷新裝備</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="mmr-msg" style="font-size:11px;color:#fcd34d;"></div>' +
+                '<div class="mmr-list">' + listHtml + '</div>';
         }
 
         if (typeof root.switchSquadTab === 'function' && !root.switchSquadTab.__modShellWrapped) {
@@ -1117,6 +1872,24 @@
             }
             return false;
         }
+        if (target === 'workbench:recruit') {
+            if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function' && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
+                root.L1_WIN_MGR.open('community', 'recruit');
+                return true;
+            }
+            var sqPanelR = typeof document !== 'undefined' ? document.getElementById('squad-panel') : null;
+            if (sqPanelR) {
+                sqPanelR.style.display = '';
+                if (document.body && document.body.classList && document.body.classList.contains('m-mobile')) {
+                    var navLeftR = document.querySelector('#m-nav .m-nav-btn[data-view="left"]');
+                    if (navLeftR && typeof navLeftR.click === 'function') navLeftR.click();
+                }
+                if (typeof root.renderSquadPanel === 'function') { try { root.renderSquadPanel(); } catch (eR1) {} }
+                if (sqPanelR.scrollIntoView) { try { sqPanelR.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (eR2) {} }
+                return true;
+            }
+            return false;
+        }
         if (target === 'workbench:squad') {
             var sqPanel = typeof document !== 'undefined' ? document.getElementById('squad-panel') : null;
             var sqVisible = !!(sqPanel && (!sqPanel.style || sqPanel.style.display !== 'none'));
@@ -1175,22 +1948,33 @@
         if (!state.initialized) {
             state.initialized = true;
             document.addEventListener('click', function (ev) {
-                if (!state.assistPopoverOpen) return;
-                var pop = document.getElementById('mod-assist-popover');
-                var b1 = document.getElementById('mod-assist-badge');
-                var b2 = document.getElementById('mod-assist-badge-m');
-                if (pop && pop.contains(ev.target)) return;
-                if (b1 && b1.contains(ev.target)) return;
-                if (b2 && b2.contains(ev.target)) return;
-                closeAssistPopover();
+                if (state.assistPopoverOpen) {
+                    var pop = document.getElementById('mod-assist-popover');
+                    var b1 = document.getElementById('mod-assist-badge');
+                    var b2 = document.getElementById('mod-assist-badge-m');
+                    if (!(pop && pop.contains(ev.target)) && !(b1 && b1.contains(ev.target)) && !(b2 && b2.contains(ev.target))) {
+                        closeAssistPopover();
+                    }
+                }
+                if (state.rpgQuickPopoverOpen) {
+                    var qPop = document.getElementById('mod-rpg-quick-pop');
+                    var qBtn = document.getElementById('mod-rpg-quick-btn');
+                    if (!(qPop && qPop.contains(ev.target)) && !(qBtn && qBtn.contains(ev.target))) {
+                        closeRpgQuickPopover();
+                    }
+                }
             });
             document.addEventListener('keydown', function (ev) {
-                if (ev.key === 'Escape' && state.assistPopoverOpen) closeAssistPopover();
+                if (ev.key === 'Escape') {
+                    if (state.assistPopoverOpen) closeAssistPopover();
+                    if (state.rpgQuickPopoverOpen) closeRpgQuickPopover();
+                }
             });
             state.assistTimer = setInterval(function () {
                 if (typeof document !== 'undefined' && document.hidden) return;
                 ensureAssistBadges();
                 refreshAssistBadge();
+                refreshRpgStatusBadge();
             }, 15000);
             var gsEl = document.getElementById('game-screen');
             if (gsEl && typeof MutationObserver === 'function') {
@@ -1201,8 +1985,10 @@
                             ensureSquadIntegration();
                             injectWarehouseShortcut();
                             refreshAssistBadge();
+                            refreshRpgStatusBadge();
                         } else {
                             closeAssistPopover();
+                            closeRpgQuickPopover();
                         }
                     });
                     obs.observe(gsEl, { attributes: true, attributeFilter: ['class'] });
@@ -1210,6 +1996,7 @@
             }
         }
         refreshAssistBadge();
+        refreshRpgStatusBadge();
         return true;
     }
 
@@ -1232,6 +2019,14 @@
         refreshAssistBadge: refreshAssistBadge,
         openAssistPopover: openAssistPopover,
         closeAssistPopover: closeAssistPopover,
-        syncLoadSelectedMeta: syncLoadSelectedMeta
+        syncLoadSelectedMeta: syncLoadSelectedMeta,
+        computeBossHallBridgeSummary: computeBossHallBridgeSummary,
+        scanAccountMercenarySlots: scanAccountMercenarySlots,
+        quickFillBestMercenaries: quickFillBestMercenaries,
+        quickRefreshAllMercenaries: quickRefreshAllMercenaries,
+        quickToggleMercenarySlot: quickToggleMercenarySlot,
+        refreshRpgStatusBadge: refreshRpgStatusBadge,
+        openRpgQuickPopover: openRpgQuickPopover,
+        closeRpgQuickPopover: closeRpgQuickPopover
     };
 });

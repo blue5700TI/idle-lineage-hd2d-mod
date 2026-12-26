@@ -124,6 +124,7 @@
       offsetY: 48,
       subTabs: [
         { id: 'squad', label: '隊伍', domId: 'squad-panel', squadInnerTab: 'team', renderFn: 'renderSquadPanel' },
+        { id: 'recruit', label: '招募', customRender: 'recruit', preferWide: true },
         { id: 'skill', label: '技能', domId: 'squad-panel', squadInnerTab: 'skill', renderFn: 'renderSquadPanel', preferWide: true },
         { id: 'tactic', label: '戰術', customRender: 'tactic' },
       ],
@@ -228,6 +229,7 @@
     smartafk: { winId: 'settings', subTab: 'smartafk' },
     sandbox: { winId: 'settings', subTab: 'sandbox' },
     squad: { winId: 'community', subTab: 'squad' },
+    recruit: { winId: 'community', subTab: 'recruit' },
   };
 
   function resolveWindowTarget(id, subTab) {
@@ -852,15 +854,17 @@
       hint.className = 'l1-squad-empty-hint hidden';
       hint.innerHTML =
         '<div class="l1-squad-empty-title">目前隊伍尚無同行夥伴</div>' +
-        '<div class="l1-squad-empty-desc">可到城鎮的傭兵公會招募夥伴。<br>寵物與召喚獸也會列在這裡。</div>' +
+        '<div class="l1-squad-empty-desc">可直接從帳號其餘 16 個存檔槽一鍵招募分身傭兵，<br>提升練功效率與 2D 討伐殿堂掉寶倍率。</div>' +
         '<div class="l1-squad-empty-actions">' +
+          '<button type="button" class="l1-win-tool-btn is-accent" data-sq-act="recruit">一鍵招募分身傭兵</button>' +
           '<button type="button" class="l1-win-tool-btn" data-sq-act="tactic">戰術指令</button>' +
         '</div>';
       hint.addEventListener('click', function (ev) {
         var btn = ev.target && ev.target.closest('[data-sq-act]');
         if (!btn) return;
         var act = btn.getAttribute('data-sq-act');
-        if (act === 'tactic') openWindow('community', 'tactic');
+        if (act === 'recruit') openWindow('community', 'recruit');
+        else if (act === 'tactic') openWindow('community', 'tactic');
       });
       panelEl.appendChild(hint);
     }
@@ -883,6 +887,80 @@
     boss: '鎖定首領',
     custom: '自行微調'
   };
+
+  function renderRecruitBody(slotEl, flashMsg, flashIsErr) {
+    if (!slotEl) return;
+    var shell = window.MOD_SHELL_INTEGRATE;
+    if (!shell || typeof shell.scanAccountMercenarySlots !== 'function') {
+      slotEl.innerHTML = '<div class="l1-win-recruit-wrap"><div class="l1-win-empty">16 槽分身招募模組尚未載入，請重新整理頁面後再試。</div></div>';
+      return;
+    }
+    var scan = shell.scanAccountMercenarySlots();
+    if (!scan || !scan.ok) {
+      slotEl.innerHTML = '<div class="l1-win-recruit-wrap"><div class="l1-win-empty">請先登入角色以檢視可招募的分身傭兵。</div></div>';
+      return;
+    }
+    var chaNote = scan.isRoyal
+      ? ('王族魅力 ' + scan.cha + '｜可帶 ' + scan.cap + ' 名（滿魅力 60 上限 7 名）')
+      : ('非王族可帶 ' + scan.cap + ' 名（王族最高可帶 7 名）');
+    var listHtml = scan.slots.length
+      ? scan.slots.map(function (s) {
+          var isAct = s.status === 'active';
+          var isAvail = s.status === 'available';
+          var disabled = (!isAct && !isAvail) || (isAvail && scan.openSlots <= 0);
+          var btnLbl = isAct ? '解散' : (isAvail ? '招募' : s.statusLabel);
+          var btnCls = isAct ? 'is-dismiss' : (isAvail ? 'is-hire' : 'is-locked');
+          return '<div class="l1-rec-card' + (isAct ? ' is-active' : '') + '">' +
+            '<div class="l1-rec-info">' +
+              '<div class="l1-rec-name"><span class="l1-rec-slot">#' + esc(s.slot) + '</span><strong>' + esc(s.name) + '</strong><span class="l1-rec-lv">Lv.' + s.lv + ' ' + esc(s.clsName) + '</span></div>' +
+              '<div class="l1-rec-sub">主手：' + esc(s.weaponText) + '｜狀態：<em>' + esc(s.statusLabel) + '</em></div>' +
+            '</div>' +
+            '<button type="button" class="l1-rec-btn ' + btnCls + '" data-rec-slot="' + esc(s.slot) + '"' + (disabled ? ' disabled' : '') + '>' + esc(btnLbl) + '</button>' +
+          '</div>';
+        }).join('')
+      : '<div class="l1-win-empty">目前其他存檔槽沒有同模式的分身角色。<br>可回選角畫面多創幾個分身，就能免費編進傭兵團衝高掉寶倍率！</div>';
+
+    var fillDisabled = (scan.openSlots <= 0 || scan.availableCount <= 0);
+    var refDisabled = (scan.activeCount <= 0);
+    slotEl.innerHTML =
+      '<div class="l1-win-recruit-wrap">' +
+        '<div class="l1-rec-head">' +
+          '<div class="l1-rec-kpi-row">' +
+            '<div class="l1-rec-kpi"><span>出戰傭兵</span><strong>' + scan.activeCount + ' / ' + scan.cap + '</strong></div>' +
+            '<div class="l1-rec-kpi"><span>頭目掉寶倍率</span><strong class="is-gold">×' + scan.dropMult + ' / ×' + scan.maxDropMult + '</strong></div>' +
+            '<div class="l1-rec-kpi"><span>待命分身</span><strong>' + scan.availableCount + ' 名</strong></div>' +
+          '</div>' +
+          '<div class="l1-rec-note">' + esc(chaNote) + '</div>' +
+          '<div class="l1-rec-actions">' +
+            '<button type="button" class="l1-rec-main-btn is-fill" id="l1-rec-fill-btn"' + (fillDisabled ? ' disabled' : '') + '>一鍵補滿最強傭兵</button>' +
+            '<button type="button" class="l1-rec-main-btn" id="l1-rec-refresh-btn"' + (refDisabled ? ' disabled' : '') + '>同步刷新裝備</button>' +
+          '</div>' +
+          (flashMsg ? ('<div class="l1-rec-flash' + (flashIsErr ? ' is-err' : '') + '">' + esc(flashMsg) + '</div>') : '') +
+        '</div>' +
+        '<div class="l1-rec-list">' + listHtml + '</div>' +
+      '</div>';
+
+    var fillBtn = slotEl.querySelector('#l1-rec-fill-btn');
+    if (fillBtn) {
+      fillBtn.addEventListener('click', function () {
+        var res = shell.quickFillBestMercenaries();
+        renderRecruitBody(slotEl, res && res.message, !(res && res.ok));
+      });
+    }
+    var refBtn = slotEl.querySelector('#l1-rec-refresh-btn');
+    if (refBtn) {
+      refBtn.addEventListener('click', function () {
+        var res = shell.quickRefreshAllMercenaries();
+        renderRecruitBody(slotEl, res && res.message, !(res && res.ok));
+      });
+    }
+    slotEl.querySelectorAll('[data-rec-slot]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var res = shell.quickToggleMercenarySlot(btn.getAttribute('data-rec-slot'));
+        renderRecruitBody(slotEl, res && res.message, !(res && res.ok));
+      });
+    });
+  }
 
   function renderTacticBody(slotEl) {
     if (!slotEl) return;
@@ -1671,6 +1749,7 @@
           if (activeSpec.customRender === 'history') renderHistoryBody(customSlot);
           else if (activeSpec.customRender === 'plugins') renderPluginsBody(customSlot);
           else if (activeSpec.customRender === 'tactic') renderTacticBody(customSlot);
+          else if (activeSpec.customRender === 'recruit') renderRecruitBody(customSlot);
         }
       } else {
         unmountWinWorkbench(id);

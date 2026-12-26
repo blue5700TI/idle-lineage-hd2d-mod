@@ -39,7 +39,7 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=52f1b99b6f', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=2f42280b52', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=7191f67317', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-chronicle.js?v=adb28ccd4a', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
@@ -287,6 +287,12 @@
     async function openRpgScene(options) {
         options = options || {};
         if (activeSession) {
+            if (activeSession.applyHallTargetOptions && (options.initialHallMode || options.selectedBossId)) {
+                activeSession.applyHallTargetOptions({
+                    hallMode: options.initialHallMode,
+                    selectedBossId: options.selectedBossId
+                });
+            }
             if (options.autoOpenBossHall && activeSession.openBossHallModal) {
                 activeSession.openBossHallModal();
             }
@@ -506,7 +512,11 @@
         var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function')
             ? bossHallApi.createBossHallLedger(undefined, resolveLedgerScopeKey())
             : null;
+        var initHallMode = (options.initialHallMode === 'rush' || options.initialHallMode === 'chronicle' || options.initialHallMode === 'single')
+            ? options.initialHallMode
+            : 'single';
         var hallState = {
+            hallMode: initHallMode,
             selectedBossId: (trialSpec && trialSpec.bossId) || options.selectedBossId || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
             selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || (hasLiveRole && !trialSpec ? 'authentic' : 'practice'),
             formalEntry: false,
@@ -1138,6 +1148,15 @@
             enterBossHall: hud.enterBossHall,
             startBossRush: hud.startBossRush,
             applyTrialLoadoutAndEnter: applyTrialLoadoutAndEnter,
+            applyHallTargetOptions: function (opts) {
+                if (!opts) return;
+                if (opts.hallMode === 'single' || opts.hallMode === 'rush' || opts.hallMode === 'chronicle') {
+                    hallState.hallMode = opts.hallMode;
+                }
+                if (opts.selectedBossId && bossHallApi && bossHallApi.BOSS_CATALOG && bossHallApi.BOSS_CATALOG[opts.selectedBossId]) {
+                    hallState.selectedBossId = opts.selectedBossId;
+                }
+            },
             openBossHallModal: hud.openBossHallModal,
             applySandboxPowerTier: hud.applySandboxPowerTier,
             getLastBattleReport: function () { return hallState.lastReport; },

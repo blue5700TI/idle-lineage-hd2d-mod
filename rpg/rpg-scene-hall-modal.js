@@ -1489,7 +1489,11 @@
                     if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene();
                     setTimeout(function () {
                         try {
-                            if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function') {
+                            if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function' && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
+                                root.L1_WIN_MGR.open('community', 'recruit');
+                            } else if (root.MOD_SHELL_INTEGRATE && typeof root.MOD_SHELL_INTEGRATE.navigate === 'function') {
+                                root.MOD_SHELL_INTEGRATE.navigate('workbench:recruit');
+                            } else if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function') {
                                 root.L1_WIN_MGR.open('squad');
                             } else if (typeof switchTab === 'function') {
                                 switchTab('squad');
