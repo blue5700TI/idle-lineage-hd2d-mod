@@ -199,6 +199,31 @@
 #rpg-part-break-track{background:#1c140a;border-radius:2px;height:5px;overflow:hidden;}
 #rpg-part-break-wrap.is-broken #rpg-part-break-track{display:none;}
 #rpg-part-break-bar{height:100%;background:linear-gradient(90deg,#d97706,#fde047);width:0%;transition:width .12s;}
+/* v4.5.0 連戰試煉（Boss Rush）入口、頂部進度條與關間 3 選 1 天堂祝福卡牌 */
+.rpg-hall-mode-tabs{display:inline-flex;gap:4px;align-items:center;}
+.rpg-hall-mode-tab{padding:3px 10px;cursor:pointer;font-size:11.5px;font-weight:700;color:#cfc4ad;background:#1c1916;border:1px solid #6b583a;text-shadow:0 1px 2px #000;}
+.rpg-hall-mode-tab:hover{border-color:#e2be74;color:#fff4d6;}
+.rpg-hall-mode-tab.is-on{background:linear-gradient(180deg,#7c541f 0%,#3f2a0d 100%);border-color:#facc15;color:#fef08a;box-shadow:0 0 8px rgba(250,204,21,0.28);}
+.rpg-rush-route-chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+.rpg-rush-node{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:rgba(28,22,15,0.92);border:1px solid #8a6d3b;font-size:11px;color:#f5e4b4;font-weight:700;}
+.rpg-rush-arrow{color:#c69a5c;font-size:11px;font-weight:700;}
+.rpg-rush-bonus-box{padding:6px 9px;background:rgba(52,34,12,0.88);border:1px solid #d4a246;font-size:11.5px;color:#fef08a;line-height:1.45;}
+#rpg-rush-strip{display:none;margin-bottom:4px;padding:2px 6px;background:linear-gradient(90deg,rgba(92,58,14,0.92),rgba(42,24,14,0.92));border:1px solid #eab962;border-radius:2px;font-size:10px;font-weight:700;color:#fef08a;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
+.rpg-rush-bless-pills{display:inline-flex;gap:3px;flex-wrap:wrap;}
+.rpg-rush-bless-pill{padding:0 4px;background:rgba(16,12,8,0.82);border:1px solid #c69a5c;color:#fde68a;font-size:9.5px;}
+#rpg-rush-blessing-modal{display:none;pointer-events:auto;position:absolute;inset:0;z-index:25;background:rgba(4,4,8,0.86);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;box-sizing:border-box;}
+#rpg-rush-blessing-card{width:min(780px,96vw);max-height:calc(100% - 8px);overflow-y:auto;background:url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1a1816;border:12px solid #8a6a38;border-image:url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 12px repeat;padding:14px 16px;color:#f3ead8;box-shadow:0 24px 60px rgba(0,0,0,0.94);box-sizing:border-box;display:flex;flex-direction:column;gap:10px;}
+.rpg-rush-pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.rpg-rush-card{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:11px 10px;text-align:left;cursor:pointer;background:linear-gradient(180deg,rgba(42,34,24,0.96) 0%,rgba(18,15,12,0.98) 100%);border:1px solid #967746;color:#f3e8d2;box-shadow:inset 0 1px 0 rgba(255,240,196,0.16),0 6px 16px rgba(0,0,0,0.8);transition:transform .1s,border-color .12s,box-shadow .12s;}
+.rpg-rush-card:hover{transform:translateY(-2px);border-color:#fde047;box-shadow:0 0 16px rgba(250,204,21,0.34);background:linear-gradient(180deg,rgba(66,50,28,0.96) 0%,rgba(24,19,13,0.98) 100%);}
+.rpg-rush-card-tag{display:inline-block;align-self:flex-start;padding:1px 7px;border:1px solid currentColor;background:rgba(12,10,8,0.82);font-size:10.5px;font-weight:700;}
+.rpg-rush-card-name{font-size:14px;font-weight:700;color:#fff4d6;text-shadow:0 1px 3px #000;}
+.rpg-rush-card-desc{font-size:11.5px;color:#dfd4be;line-height:1.45;flex:1;}
+.rpg-rush-card-cta{padding:4px 8px;text-align:center;background:linear-gradient(180deg,#6e5122 0%,#3c2a10 100%);border:1px solid #e2bc72;color:#fff6dc;font-size:11.5px;font-weight:700;}
+.rpg-rep-rush-banner{padding:6px 10px;border:1px solid #facc15;background:linear-gradient(90deg,rgba(120,76,16,0.75) 0%,rgba(54,32,12,0.9) 65%,rgba(20,16,12,0.96) 100%);color:#fef08a;font-size:11.5px;font-weight:700;line-height:1.38;box-shadow:0 0 14px rgba(250,204,21,0.22);}
+@media (max-width:640px){
+  .rpg-rush-pick-grid{grid-template-columns:1fr;gap:8px;}
+}
 .rpg-hall-loot-chips{display:flex;flex-wrap:wrap;gap:4px;}
 .rpg-hall-drop-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;background:rgba(36,24,14,0.92);border:1px solid #9e7e42;font-size:10.5px;color:#fde68a;}
 .rpg-hall-drop-chip.is-legend{border-color:#d946ef;background:rgba(56,18,64,0.72);color:#f5d0fe;}
@@ -234,7 +259,7 @@
 .rpg-hall-act-primary[disabled]{cursor:not-allowed;opacity:0.58;}
 .rpg-hall-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #493e2e;}
 /* 2D 討伐殿堂：古典戰功捲軸結算卡（對齊選王大舞台美學，0 現代冷藍灰） */
-.rpg-rep-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 13px;border:1px solid #9e7e42;background:linear-gradient(90deg,rgba(128,92,34,0.38) 0%,rgba(28,22,15,0.92) 60%,rgba(16,13,10,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.22),0 4px 12px rgba(0,0,0,0.72);}
+.rpg-rep-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 11px;border:1px solid #9e7e42;background:linear-gradient(90deg,rgba(128,92,34,0.38) 0%,rgba(28,22,15,0.92) 60%,rgba(16,13,10,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.22),0 4px 12px rgba(0,0,0,0.72);}
 .rpg-rep-banner.is-loss{border-color:#8f3c33;background:linear-gradient(90deg,rgba(116,28,22,0.42) 0%,rgba(26,16,14,0.94) 60%,rgba(15,11,10,0.96) 100%);}
 .rpg-rep-mvp-tag{display:inline-block;padding:1px 7px;background:linear-gradient(180deg,#6b4e1e 0%,#3a280d 100%);border:1px solid #e0bc6c;color:#fff2c9;font-size:11px;font-weight:700;letter-spacing:0.4px;}
 .rpg-rep-mvp-name{font-size:15px;font-weight:700;color:#fff6dc;margin-left:6px;text-shadow:0 1px 3px #000;}
@@ -242,9 +267,9 @@
 .rpg-rep-meta strong{color:#f5d58c;}
 .rpg-rep-meta .rpg-rep-dps{color:#9fd89b;}
 .rpg-rep-newrec{background:linear-gradient(180deg,#991b1b 0%,#5f1010 100%);border:1px solid #f0a195;color:#fff2eb;font-size:10px;padding:1px 6px;font-weight:700;letter-spacing:0.5px;}
-.rpg-rep-mech{padding:8px 11px;background:rgba(24,19,13,0.92);border:1px solid #8a6c37;border-left:3px solid #d4a84e;font-size:12px;color:#eed9a4;line-height:1.45;}
+.rpg-rep-mech{padding:6px 10px;background:rgba(24,19,13,0.92);border:1px solid #8a6c37;border-left:3px solid #d4a84e;font-size:11.5px;color:#eed9a4;line-height:1.4;}
 .rpg-rep-mech strong{color:#fff5d6;}
-.rpg-rep-list{display:grid;gap:6px;max-height:42vh;overflow-y:auto;padding-right:2px;}
+.rpg-rep-list{display:grid;gap:6px;min-height:76px;max-height:36vh;overflow-y:auto;padding-right:2px;}
 .rpg-rep-row{padding:8px 10px;background:linear-gradient(180deg,rgba(26,23,20,0.94) 0%,rgba(15,13,11,0.96) 100%);border:1px solid #594d3c;display:grid;gap:5px;box-shadow:inset 0 1px 0 rgba(255,244,218,0.06);}
 .rpg-rep-row.is-mvp{border-color:#cfa24c;background:linear-gradient(180deg,rgba(48,37,20,0.92) 0%,rgba(20,16,11,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.16),0 0 8px rgba(207,162,76,0.16);}
 .rpg-rep-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;}
@@ -256,10 +281,10 @@
 .rpg-rep-row.is-mvp .rpg-rep-bar-fill{background:linear-gradient(90deg,#b88222 0%,#f6d06a 100%);}
 .rpg-rep-row-stats{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#b2a68f;}
 .rpg-rep-downed{color:#f0a398;font-weight:700;}
-.rpg-rep-loot{padding:9px 11px;background:rgba(18,15,12,0.94);border:1px solid #6b593e;font-size:12px;color:#dfd4be;line-height:1.5;}
+.rpg-rep-loot{padding:6px 10px;background:rgba(18,15,12,0.94);border:1px solid #6b593e;font-size:11.5px;color:#dfd4be;line-height:1.42;}
 .rpg-rep-loot-drops{color:#f8d984;font-weight:700;}
 .rpg-rep-grade{display:inline-flex;align-items:center;padding:2px 8px;border:1px solid currentColor;background:rgba(18,14,10,0.88);font-size:12px;font-weight:800;letter-spacing:0.6px;}
-.rpg-rep-jackpot{padding:9px 12px;border:1px solid #f0abfc;background:linear-gradient(90deg,rgba(107,33,168,0.68) 0%,rgba(146,64,14,0.62) 55%,rgba(28,18,12,0.92) 100%);color:#fef08a;font-size:12.5px;font-weight:700;letter-spacing:0.5px;box-shadow:0 0 18px rgba(217,70,239,0.28);}
+.rpg-rep-jackpot{padding:6px 10px;border:1px solid #f0abfc;background:linear-gradient(90deg,rgba(107,33,168,0.68) 0%,rgba(146,64,14,0.62) 55%,rgba(28,18,12,0.92) 100%);color:#fef08a;font-size:12px;font-weight:700;letter-spacing:0.5px;box-shadow:0 0 18px rgba(217,70,239,0.28);}
 #rpg-reflect-wall-banner{display:none;pointer-events:none;margin-top:4px;padding:3px 8px;border:1px solid #f43f5e;border-radius:2px;font-size:11px;font-weight:700;text-align:center;text-shadow:0 1px 2px #000;}
 #rpg-reflect-wall-banner.is-melee{background:rgba(127,29,29,0.94);border-color:#f87171;color:#fecaca;box-shadow:0 0 10px rgba(239,68,68,0.45);}
 #rpg-reflect-wall-banner.is-ranged{background:rgba(120,53,15,0.94);border-color:#fbbf24;color:#fef3c7;box-shadow:0 0 10px rgba(245,158,11,0.42);}
@@ -288,6 +313,9 @@
   .rpg-hall-stage{grid-template-columns:minmax(0,1fr);}
   .rpg-hall-roster{flex-direction:row;overflow-x:auto;max-width:100%;padding-bottom:4px;}
   .rpg-hall-roster-item{min-width:162px;max-width:190px;flex-shrink:0;}
+  .rpg-hall-roster.is-rush{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-x:visible;gap:6px;padding-bottom:0;}
+  .rpg-hall-roster.is-rush .rpg-hall-roster-item{min-width:0;max-width:none;padding:4px 5px;gap:5px;}
+  .rpg-hall-roster.is-rush .rpg-hall-thumb{width:32px;height:32px;}
   .rpg-hall-hero{min-width:0;max-width:100%;}
   .rpg-hall-hero-art{height:126px;}
   .rpg-hall-hero-head{max-width:92%;}

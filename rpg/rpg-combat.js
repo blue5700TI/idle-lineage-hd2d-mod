@@ -634,6 +634,13 @@
 
     var SETTLED_KILLS_MAX = 2000;
 
+    // 沒有連戰祝福時的數值（鍵與 rpg-boss-hall.js aggregateRushBlessings 一致）
+    var NEUTRAL_RUSH_MODS = Object.freeze({
+        staggerBonusSec: 0, staggerMultBonus: 0, partDmgMult: 1, lifestealPct: 0, lifestealCap: 0,
+        mpRegenBonus: 0, skillCdMult: 1, tacCdMult: 1, dmgTakenMult: 1, critBonus: 0,
+        finalDmgMult: 1, allyDmgMult: 1, stageHealBonusPct: 0, extraPotions: 0
+    });
+
     function isRareTierEntry(row) {
         if (row.def) return row.ratePct <= 5 || !!row.def.relic || !!row.def.legend;
         return row.rarity === 'rare' || row.rarity === 'epic' || row.rarity === 'legendary';
@@ -710,7 +717,8 @@
             difficulty: (config.bossHallConfig && config.bossHallConfig.difficulty) || null,
             formalMode: !!(config.bossHallConfig && config.bossHallConfig.formalMode),
             partyHpScale: !(config.bossHallConfig && config.bossHallConfig.partyHpScale === false),
-            oaths: (config.bossHallConfig && config.bossHallConfig.oaths) || []
+            oaths: (config.bossHallConfig && config.bossHallConfig.oaths) || [],
+            rush: null // 連戰資訊只由 setMap 帶入，每次換場都重設
         };
         var hallTracker = null;
 
@@ -842,7 +850,7 @@
             companions: [],
             squadScatter: { until: 0, cdUntil: 0, threatKey: null, goals: {} },
             tacticalShield: null, // { id, until }
-            bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false }, // 本場生效的血盟誓約，隨首領生成一起定案
+            bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false, rush: null, rushMods: NEUTRAL_RUSH_MODS, settled: false, defeated: false }, // 本場生效的血盟誓約與連戰祝福，隨首領生成一起定案
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
         };
@@ -924,12 +932,99 @@
                 ? bossHallApi.normalizeOathIds(hallConfig.oaths, hallConfig.difficulty)
                 : [];
             var flask = ids.indexOf('oath_frost_flask') >= 0 ? bossHallApi.OATH_CATALOG.oath_frost_flask : null;
+            var rush = normalizeRush(hallConfig.rush);
+            var mods = rush ? bossHallApi.aggregateRushBlessings(rush.blessings) : NEUTRAL_RUSH_MODS;
             state.bossHall = {
                 oaths: ids,
-                potionLimit: flask ? flask.potionLimit : 0,
+                potionLimit: flask ? flask.potionLimit + mods.extraPotions : 0,
                 potionsUsed: 0,
-                permaFrost: !!flask
+                permaFrost: !!flask,
+                rush: rush,
+                rushMods: mods,
+                settled: false, // 本場已送出過關或敗退；每次生成首領（含 setMap）重置
+                defeated: false
             };
+        }
+
+        // 過關與敗退共用同一個結算名額：先搶到的算數，同一場不會兩者都發
+        function claimHallSettlement(isDefeat) {
+            if (!map || !map.isBossHall || state.bossHall.settled) return false;
+            state.bossHall.settled = true;
+            state.bossHall.defeated = isDefeat;
+            return true;
+        }
+
+        // 只有殿堂場地、且是認得的連戰才成立，其餘一律當一般場
+        function normalizeRush(r) {
+            if (!r || !map || !map.isBossHall || !bossHallApi || typeof bossHallApi.aggregateRushBlessings !== 'function') return null;
+            if (bossHallApi.BOSS_RUSH_ORDER.indexOf(r.rushId) < 0) return null;
+            return {
+                runId: String(r.runId || ''),
+                rushId: r.rushId,
+                stageIndex: Math.max(0, Math.floor(Number(r.stageIndex)) || 0),
+                stageTotal: Math.max(1, Math.floor(Number(r.stageTotal)) || bossHallApi.BOSS_RUSH_CATALOG[r.rushId].bosses.length),
+                blessings: Array.isArray(r.blessings) ? r.blessings.filter(function (id) { return bossHallApi.RUSH_BLESSING_ORDER.indexOf(id) >= 0; }) : []
+            };
+        }
+
+        function getRushView() {
+            var r = state.bossHall.rush;
+            return r ? Object.assign({}, r, { blessings: r.blessings.slice() }) : null;
+        }
+
+        function getRushReport() {
+            var r = state.bossHall.rush;
+            return r ? {
+                runId: r.runId, rushId: r.rushId, stageIndex: r.stageIndex, stageTotal: r.stageTotal,
+                isFinalStage: r.stageIndex + 1 >= r.stageTotal, blessings: r.blessings.slice()
+            } : null;
+        }
+
+        // 上一關剩餘的血魔藥水；沒給或不是數字的欄位維持原狀，滿血不會被誤設成 1
+        function applyCarryVitals(carry) {
+            if (!carry || !state.bossHall.rush) return;
+            var num = function (v) { return v != null && Number.isFinite(Number(v)) ? Math.floor(Number(v)) : null; };
+            var hp = num(carry.hp);
+            var mp = num(carry.mp);
+            var pots = num(carry.potions);
+            if (hp != null) player.hp = Math.max(1, Math.min(player.mhp, hp));
+            if (mp != null) player.mp = Math.max(0, Math.min(player.mmp, mp));
+            if (pots != null) player.potions = Math.max(0, pots);
+        }
+
+        // 主角攻擊用的數值：祝福的暴擊率只在計算當下疊加，不寫回角色
+        function getPlayerAttacker() {
+            var bonus = state.bossHall.rushMods.critBonus;
+            if (!(bonus > 0)) return player;
+            return Object.assign({}, player, {
+                meleeCrit: (player.meleeCrit || 5) + bonus,
+                rangedCrit: player.rangedCrit != null ? player.rangedCrit + bonus : null
+            });
+        }
+
+        // 祝福減傷後的傷害（主角與同伴共用），最低 1
+        function rushTakenDmg(dmg) {
+            var mult = state.bossHall.rushMods.dmgTakenMult;
+            return dmg > 0 && mult !== 1 ? Math.max(1, Math.round(dmg * mult)) : dmg;
+        }
+
+        // 藥水與卷軸（item_）不算技能，冷卻不縮短
+        function skillCdSec(sk) {
+            return sk.id.indexOf('item_') === 0 ? sk.cdSec : sk.cdSec * state.bossHall.rushMods.skillCdMult;
+        }
+
+        function tacCdSec(sec) {
+            return sec * state.bossHall.rushMods.tacCdMult;
+        }
+
+        function applyLifesteal(actualDmg) {
+            var mods = state.bossHall.rushMods;
+            if (!(mods.lifestealPct > 0) || player.dead || player.hp >= player.mhp) return;
+            var heal = Math.min(mods.lifestealCap, Math.floor(actualDmg * mods.lifestealPct), Math.ceil(player.mhp - player.hp));
+            if (heal <= 0) return;
+            player.hp = Math.min(player.mhp, player.hp + heal);
+            // 每次命中都可能觸發，獨立成一種事件，不借用 player_heal（會播補血動作與音效）
+            emit({ type: 'player_lifesteal', amount: heal, u: player.u, v: player.v });
         }
 
         function isOathPotionSpent() {
@@ -1112,7 +1207,7 @@
         function applyPartBreakDamage(mob, actualDmg) {
             var pb = mob.partBreak;
             if (!pb || pb.broken || !(mob.staggerUntil > state.simTimeSec) || !(actualDmg > 0)) return;
-            pb.dmg = Math.min(pb.maxHp, pb.dmg + actualDmg);
+            pb.dmg = Math.min(pb.maxHp, pb.dmg + Math.round(actualDmg * state.bossHall.rushMods.partDmgMult));
             if (pb.dmg < pb.maxHp) return;
             pb.broken = true;
             mob.staggerUntil = Math.max(mob.staggerUntil, state.simTimeSec + PART_BREAK_STAGGER_SEC);
@@ -1405,7 +1500,10 @@
             if (runtime && typeof runtime.claimEventOnce === 'function') {
                 // 若 runtime 尚未鎖（例如單元測試注入 null），只有在 runtime.isEpochCurrent() 成立時核對
                 if (runtime.getStatus && runtime.getStatus().isWriter) {
-                    if (!runtime.claimEventOnce(killEventId)) {
+                    // 怪已經被打到 0 血時不能中止，否則會留下 0 血還在追人的活屍。
+                    // 照常倒地結算，能不能寫進正式存檔由存檔橋接把關（失鎖或同編號一律拒收）
+                    var fatal = mob.hp <= 0 && mob.state !== MOB_STATES.DEAD;
+                    if (!runtime.claimEventOnce(killEventId) && !fatal) {
                         return { settled: false, reason: 'duplicate_runtime', killEventId: killEventId };
                     }
                 }
@@ -1417,7 +1515,9 @@
                 if (oldestKillId !== undefined) state.settledKills.delete(oldestKillId);
             }
 
-            var noLoot = !!(mob.noLoot || mob.isSummonAdd);
+            var hallWin = mob.role === 'boss' && claimHallSettlement(false);
+            // 主角已敗退後才被同伴打倒的王不給收益，否則敗退也領得到掉寶與印記
+            var noLoot = !!(mob.noLoot || mob.isSummonAdd || state.bossHall.defeated);
             var goldGain = noLoot ? 0 : rollRange(rng, mob.goldMin, mob.goldMax);
             var expGain = noLoot ? 0 : mob.exp;
             var bossPerf = Object.assign({}, state.bossPerf);
@@ -1460,11 +1560,12 @@
 
             // 評級決定印記數，所以戰報要在送出 mob_killed 之前算好
             var hallReport = null;
-            if (map && map.isBossHall && mob.role === 'boss') {
+            if (hallWin) {
                 hallReport = hallTracker
                     ? hallTracker.finalizeReport('victory', state.simTimeSec, { exp: expGain, gold: goldGain, drops: drops })
                     : { outcome: 'victory', bossId: mob.bossId || mob.mobId, bossName: mob.name, difficulty: mob.difficultyTag, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: expGain, gold: goldGain, drops: drops } };
                 hallReport.oaths = state.bossHall.oaths.slice();
+                hallReport.rush = getRushReport();
                 if (bossHallApi && typeof bossHallApi.computeSigilReward === 'function') {
                     hallReport.sigilReward = bossHallApi.computeSigilReward({
                         bossId: mob.bossId || mob.mobId,
@@ -1521,6 +1622,7 @@
                         sm.respawnTimer = sm.respawnSec; // 不設的話 respawnTimer=0 會在下一幀原地復活
                     }
                 }
+                clearAilments(player); // 過關後殘留的灼燒／劇毒不可再把主角燒死
                 emit({ type: 'boss_hall_cleared', report: hallReport });
             }
 
@@ -1553,6 +1655,7 @@
             var dmg = Math.max(1, Math.min(Math.round(rawDmg * (rw.ratio || wallReflectRatio(mob))), Math.floor((comp || player).mhp * GILTAS_WALL_CAP_PCT)));
             if (comp) {
                 damageCompanion(comp, dmg, mob);
+                dmg = rushTakenDmg(dmg);
             } else if (isAbsBarrierOn()) {
                 emitShieldAbsorb(mob, '血壁空間');
                 return;
@@ -1566,18 +1669,22 @@
         function damageMob(mob, dmg, meta) {
             if (!mob || mob.state === MOB_STATES.DEAD) return false;
             meta = meta || {};
+            var byPlayer = !meta.sourceUid || meta.sourceUid === 'player';
+            var mods = state.bossHall.rushMods;
             if (dmg > 0) {
+                if (byPlayer && mods.finalDmgMult !== 1) dmg = Math.max(1, Math.round(dmg * mods.finalDmgMult));
                 var dmgMod = 1;
                 // 詠唱被斷後的「破綻」受傷 ×1.5（全王通用）；長老幻影存活時本體受傷 -25%
-                if (mob.staggerUntil > state.simTimeSec) dmgMod *= BOSS_STAGGER_DMG_MULT;
+                if (mob.staggerUntil > state.simTimeSec) dmgMod *= BOSS_STAGGER_DMG_MULT + mods.staggerMultBonus;
                 if (mob.role === 'boss' && mob.mobId === 'elder' && hasAlivePhantoms()) dmgMod *= ELDER_PHANTOM_SHIELD_MULT;
                 // 克特之盾・架勢：受傷 -75%，近戰命中反彈 25%（以減傷前的傷害計）
                 var stanceOn = mob.guardUntil > state.simTimeSec;
                 var rawForReflect = dmg;
                 if (stanceOn) dmgMod *= KURT_STANCE_DMG_MULT;
                 if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
-                if (mob.reflectWall && dmg < mob.hp) applyReflectWall(mob, rawForReflect, meta); // 最後一擊不反彈，避免同歸於盡
-                if (stanceOn && meta.melee) {
+                var lethal = dmg >= mob.hp; // 最後一擊不反彈（血壁與架勢皆同），避免同歸於盡
+                if (mob.reflectWall && !lethal) applyReflectWall(mob, rawForReflect, meta);
+                if (stanceOn && meta.melee && !lethal) {
                     var reflectDmg = Math.max(1, Math.round(rawForReflect * (isPartBroken(mob) ? KURT_BROKEN_STANCE_REFLECT : KURT_STANCE_REFLECT)));
                     var srcUidR = meta.sourceUid || 'player';
                     if (srcUidR === 'player') {
@@ -1586,6 +1693,7 @@
                         for (var rci = 0; rci < state.companions.length; rci++) {
                             if (state.companions[rci].uid === srcUidR) { damageCompanion(state.companions[rci], reflectDmg, mob); break; }
                         }
+                        reflectDmg = rushTakenDmg(reflectDmg);
                     }
                     emit({ type: 'boss_stance_reflect', mobUid: mob.uid, mobName: mob.name, sourceUid: srcUidR, dmg: reflectDmg, u: mob.u, v: mob.v });
                 }
@@ -1621,6 +1729,7 @@
             }
             emit(dmgEv);
             applyPartBreakDamage(mob, actualDmg);
+            if (byPlayer) applyLifesteal(actualDmg);
 
             if (mob.hp <= 0) {
                 settleMobKill(mob);
@@ -1716,18 +1825,20 @@
             if (cd > 0) return { ok: false, reason: 'cooldown', cdLeft: +cd.toFixed(2) };
             if (player.mp < def.mp) return { ok: false, reason: 'no_mp' };
             player.mp -= def.mp;
-            player.skillCds.tactical_shield = def.cdSec;
+            var cdSec = tacCdSec(def.cdSec);
+            player.skillCds.tactical_shield = cdSec;
             state.tacticalShield = { id: def.id, until: state.simTimeSec + def.durSec };
             if (def.immune) state.pendingSkillSlot = null;
-            emit({ type: 'player_shield', id: def.id, name: def.name, active: true, durationSec: def.durSec, cdSec: def.cdSec, mpCost: def.mp, u: player.u, v: player.v });
+            emit({ type: 'player_shield', id: def.id, name: def.name, active: true, durationSec: def.durSec, cdSec: cdSec, mpCost: def.mp, u: player.u, v: player.v });
             return { ok: true, id: def.id, name: def.name, active: true, durationSec: def.durSec };
         }
 
-        // 限時護盾減傷後的實際傷害（絕對屏障為 0）
+        // 限時護盾與連戰祝福減傷後，主角實際承受的傷害（絕對屏障為 0）
         function shieldedDmg(dmg) {
             var def = getActiveShield();
-            if (!def || dmg <= 0) return dmg;
-            return def.immune ? 0 : Math.max(1, Math.floor(dmg * def.dmgMult));
+            if (dmg <= 0) return dmg;
+            if (def && def.immune) return 0;
+            return rushTakenDmg(def ? Math.max(1, Math.floor(dmg * def.dmgMult)) : dmg);
         }
 
         // 反擊屏障：對攻擊者還一次真實武器揮擊（必中）。不算近戰命中，否則會被克特架勢強制反彈，玩家想停手也停不了
@@ -1735,7 +1846,7 @@
             var def = getActiveShield();
             if (!def || !def.counter || player.dead || !mob || mob.state === MOB_STATES.DEAD) return;
             var swing = null;
-            for (var i = 0; i < 6 && !(swing && swing.hit); i++) swing = computePhysicalHit(rng, player, mob);
+            for (var i = 0; i < 6 && !(swing && swing.hit); i++) swing = computePhysicalHit(rng, getPlayerAttacker(), mob);
             var dmg = swing.hit ? swing.dmg : Math.max(4, Math.floor((player.meleeDmg || 8) * 0.45));
             if (iso && iso.gridVecToDir8) player.dir8 = iso.gridVecToDir8(mob.u - player.u, mob.v - player.v);
             var hpBefore = mob.hp;
@@ -1771,10 +1882,12 @@
                 state.targetMobUid = null;
                 state.autoCombat = false;
                 emit({ type: 'player_death', u: player.u, v: player.v, killer: mob ? mob.name : '' });
-                if (map && map.isBossHall) {
+                if (claimHallSettlement(true)) {
                     var failReport = hallTracker
                         ? hallTracker.finalizeReport('defeat', state.simTimeSec, { exp: 0, gold: 0, drops: [] })
                         : { outcome: 'defeat', bossId: map.bossId || 'baphomet', elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: 0, gold: 0, drops: [] } };
+                    failReport.oaths = state.bossHall.oaths.slice();
+                    failReport.rush = getRushReport();
                     emit({ type: 'boss_hall_failed', report: failReport });
                 }
             }
@@ -1911,7 +2024,7 @@
             player.prevV = dest.v;
             player.moving = false;
             if (iso && iso.gridVecToDir8) player.dir8 = iso.gridVecToDir8(dest.u - fromU, dest.v - fromV);
-            player.skillCds.teleport_scroll = TELEPORT_CD_SEC;
+            player.skillCds.teleport_scroll = tacCdSec(TELEPORT_CD_SEC);
             state.path = [];
             state.manualPath = false;
             state.pendingSkillSlot = null;
@@ -1935,7 +2048,7 @@
             sc.until = 0;
             sc.threatKey = null;
             sc.goals = {};
-            emit({ type: 'squad_scatter', active: false, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC, reason: reason, u: player.u, v: player.v });
+            emit({ type: 'squad_scatter', active: false, durationSec: SCATTER_SEC, cdSec: tacCdSec(SCATTER_CD_SEC), reason: reason, u: player.u, v: player.v });
             return true;
         }
 
@@ -1949,11 +2062,12 @@
             var left = sc.cdUntil - state.simTimeSec;
             if (left > 1e-9) return { ok: false, reason: 'cooldown', cdLeft: +left.toFixed(2) };
             sc.until = state.simTimeSec + SCATTER_SEC;
-            sc.cdUntil = state.simTimeSec + SCATTER_CD_SEC;
+            var cdSec = tacCdSec(SCATTER_CD_SEC);
+            sc.cdUntil = state.simTimeSec + cdSec;
             sc.threatKey = null;
             refreshScatterGoals();
-            emit({ type: 'squad_scatter', active: true, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC, u: player.u, v: player.v });
-            return { ok: true, active: true, durationSec: SCATTER_SEC, cdSec: SCATTER_CD_SEC };
+            emit({ type: 'squad_scatter', active: true, durationSec: SCATTER_SEC, cdSec: cdSec, u: player.u, v: player.v });
+            return { ok: true, active: true, durationSec: SCATTER_SEC, cdSec: cdSec };
         }
 
         // 逃離目標點：紅圈新增、消失或移動（審判落雷會跟人跑）時才重算，平時沿用避免抖動
@@ -2318,7 +2432,7 @@
         function damageCompanion(comp, dmg, mob) {
             if (!comp || comp.state === COMPANION_STATES.DOWNED) return false;
             if (isInSafeZone(comp.u, comp.v) || isInSafeZone(player.u, player.v)) return false;
-            var actualDmg = Math.max(0, Math.floor(dmg));
+            var actualDmg = rushTakenDmg(Math.max(0, Math.floor(dmg)));
             comp.hp = Math.max(0, comp.hp - actualDmg);
             comp.hurtFlash = 0.25;
             emit({
@@ -2402,6 +2516,8 @@
                     res.crit = true;
                 }
             }
+            var allyMult = state.bossHall.rushMods.allyDmgMult;
+            if (res.hit && allyMult !== 1) res.dmg = Math.max(1, Math.round(res.dmg * allyMult));
             comp.attackCd = isRally ? Math.min(comp.attackCd || 0, 0.35) : (comp.atkSpd || 0.85);
             emit({
                 type: 'companion_attack',
@@ -2781,7 +2897,7 @@
             if (player.offhandRatio > 0 && rng() < player.offhandRatio) swingCount += 1;
             for (var sw = 0; sw < swingCount; sw++) {
                 if (mob.state === MOB_STATES.DEAD || player.dead) break;
-                var res = computePhysicalHit(rng, player, mob);
+                var res = computePhysicalHit(rng, getPlayerAttacker(), mob);
                 if (sw === 0) {
                     emit({
                         type: 'player_attack',
@@ -3007,7 +3123,7 @@
 
                 if (sk.type === 'heal') {
                     player.mp -= sk.mp;
-                    player.skillCds[sk.id] = sk.cdSec;
+                    player.skillCds[sk.id] = skillCdSec(sk);
                     state.pendingSkillSlot = null;
                     var count = Math.max(1, sk.baseDice + classicHealMagicBonus(player.int));
                     var rawHeal = Math.max(1, Math.floor(rollDice(rng, count, sk.sides) * 2 * sk.mult));
@@ -3019,7 +3135,7 @@
 
                 if (sk.type === 'self_buff' || sk.type === 'speed_potion') {
                     player.mp -= sk.mp;
-                    player.skillCds[sk.id] = sk.cdSec;
+                    player.skillCds[sk.id] = skillCdSec(sk);
                     state.pendingSkillSlot = null;
                     var dur = sk.durSec || 30;
                     player.buffs[sk.id] = {
@@ -3080,7 +3196,7 @@
                 state.pendingSkillSlot = null;
                 state.holdChase = false;
                 player.mp -= sk.mp;
-                player.skillCds[sk.id] = sk.cdSec;
+                player.skillCds[sk.id] = skillCdSec(sk);
                 if (iso && iso.gridVecToDir8) {
                     player.dir8 = iso.gridVecToDir8(tgt.u - player.u, tgt.v - player.v);
                 }
@@ -3096,7 +3212,7 @@
                     }
                     targetMob.stunUntil = state.simTimeSec + stunDur;
                     targetMob.castState = null;
-                    var stagger = targetMob.role === 'boss' ? BOSS_STAGGER_SEC : 0;
+                    var stagger = targetMob.role === 'boss' ? BOSS_STAGGER_SEC + state.bossHall.rushMods.staggerBonusSec : 0;
                     if (stagger > 0) targetMob.staggerUntil = state.simTimeSec + stagger;
                     state.bossPerf.interrupts += 1;
                     emit({
@@ -3113,7 +3229,7 @@
                         castV: cast.castV,
                         stunSec: stunDur,
                         staggerSec: stagger,
-                        staggerMult: stagger > 0 ? BOSS_STAGGER_DMG_MULT : 1
+                        staggerMult: stagger > 0 ? BOSS_STAGGER_DMG_MULT + state.bossHall.rushMods.staggerMultBonus : 1
                     });
                     return true;
                 }
@@ -3121,7 +3237,7 @@
                 // 玩家法術：與法師同伴同一套公式（魔攻、魔爆、魔防、武器強化）
                 function rollPlayerMagic(targetMob) {
                     var coef = magicDamageCoef(player.int, (player.itemSp || 0) + (player.magicDmg || 0), 0, sk.tier);
-                    var crit = rng() * 100 < (player.magicCrit || 0);
+                    var crit = rng() * 100 < (player.magicCrit || 0) + state.bossHall.rushMods.critBonus;
                     var critMult = crit ? (1 + (player.magicCritDmg || 50) / 100) : 1;
                     var raw = (rollDice(rng, sk.baseDice[0], sk.baseDice[1]) + (sk.dmgBase || 0)) * coef * critMult;
                     return {
@@ -3185,7 +3301,7 @@
                     var totalClassDmg = 0;
                     for (var ch = 0; ch < hitsC; ch++) {
                         if (tgt.state === MOB_STATES.DEAD || player.dead) break;
-                        var swing = computePhysicalHit(rng, player, tgt);
+                        var swing = computePhysicalHit(rng, getPlayerAttacker(), tgt);
                         // 未命中仍算擦傷，大招不會整發揮空
                         var swingDmg = swing.hit
                             ? Math.max(1, Math.floor(swing.dmg * hitMult + hitBonus))
@@ -3207,7 +3323,7 @@
                     var intRanged = tryInterruptMob(tgt);
                     for (var rh = 0; rh < hitsN; rh++) {
                         if (tgt.state === MOB_STATES.DEAD || player.dead) break;
-                        var shot = computePhysicalHit(rng, player, tgt);
+                        var shot = computePhysicalHit(rng, getPlayerAttacker(), tgt);
                         var arrowDmg = shot.hit ? Math.max(4, Math.floor(shot.dmg * 0.85)) : Math.max(2, Math.floor((player.meleeDmg || 8) * 0.45));
                         totalRanged += arrowDmg;
                         damageMob(tgt, arrowDmg, { hit: true, crit: shot.crit, ele: 'arrow', ranged: true, hits: hitsN, hitIndex: rh, skillId: sk.id });
@@ -4074,7 +4190,7 @@
                                 var compDrFlat = Math.floor(comp.dr || 0);
                                 var cReduce = (comp.dmgReduceMult != null && comp.dmgReduceMult > 0) ? comp.dmgReduceMult : 1;
                                 var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * compCastMult * cReduce));
-                                totalVampDrain += compCastDmg;
+                                totalVampDrain += rushTakenDmg(compCastDmg);
                                 damageCompanion(comp, compCastDmg, m);
                                 castVictims += 1;
                                 if (cs.stunOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
@@ -4244,7 +4360,7 @@
                             tu: aEnt.u,
                             tv: aEnt.v,
                             hit: mh.hit,
-                            dmg: atkTgt.isCompanion ? mh.dmg : shieldedDmg(mh.dmg)
+                            dmg: atkTgt.isCompanion ? rushTakenDmg(mh.dmg) : shieldedDmg(mh.dmg)
                         });
                         if (mh.hit) {
                             if (atkTgt.isCompanion) {
@@ -4354,6 +4470,8 @@
 
             // 自然回血回魔（每 2 秒，繼承放置版 hpR / mpR；未指定則用安全預設 3 / 2）
             if (!player.dead) {
+                var mpBonus = state.bossHall.rushMods.mpRegenBonus;
+                if (mpBonus > 0) player.mp = Math.min(player.mmp, player.mp + mpBonus * dtSec);
                 player.regenAccum += dtSec;
                 if (player.regenAccum >= 2.0) {
                     player.regenAccum -= 2.0;
@@ -4524,7 +4642,8 @@
                 oaths: state.bossHall.oaths.slice(),
                 oathPotionLimit: state.bossHall.potionLimit,
                 oathPotionLeft: state.bossHall.potionLimit > 0 ? Math.max(0, state.bossHall.potionLimit - state.bossHall.potionsUsed) : null,
-                oathPermaFrost: state.bossHall.permaFrost
+                oathPermaFrost: state.bossHall.permaFrost,
+                rush: getRushView()
             };
         }
 
@@ -4545,6 +4664,7 @@
                 oathPotionLimit: tac.oathPotionLimit,
                 oathPotionLeft: tac.oathPotionLeft,
                 oathPermaFrost: tac.oathPermaFrost,
+                rush: tac.rush,
                 player: Object.assign({}, player, tac.player, {
                     potFrostLeftSec: Math.max(0, player.potFrostUntil - state.simTimeSec),
                     lootBag: Object.assign({}, player.lootBag),
@@ -4582,6 +4702,7 @@
                 hallConfig.oaths = [];
                 setBossLootOpts(null);
             }
+            hallConfig.rush = (bossHallOpts && bossHallOpts.rush) || null; // 沒帶就是一般場，祝福不沿用
             state.path = [];
             state.targetMobUid = null;
             state.pendingSkillSlot = null;
@@ -4601,6 +4722,7 @@
             player.moving = false;
             placeCompanionsNearPlayer(true, true);
             spawnMobs(countOverride);
+            if (hallConfig.rush) applyCarryVitals(hallConfig.rush.carryVitals);
             return true;
         }
 

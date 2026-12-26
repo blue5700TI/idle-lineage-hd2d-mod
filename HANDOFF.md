@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
+## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.3.0`** 標籤已推至 `9feac64c1`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1927`）；開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.4.0 六王破綻部位破壞 × 放置端「王蹤情報」免冷卻**，尚未 push，待使用者明確同意）。
-- 本地版本 **`1226-1954`**，`CODE_VERSION: code-7fe272bcdf64`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（41 支單元測試 **357/357**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.5.0`** 標籤已同步至最新版本（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-2347`，**v4.5.0 連戰試煉 Boss Rush × 關間 3 選 1 天堂祝福**，經 GPT-6.3-Astra 三輪紅隊審查取得 **🟢 GO**）。
+- 本地版本 **`1226-2347`**，`CODE_VERSION: code-a11a5f7d0b54`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（42 支單元測試 **399/399**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.5.0 壓軸終局玩法：連戰試煉（Boss Rush）× 關間 3 選 1 天堂祝福 ＋ 三方紅隊審查全清 GO（1226-2347 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra，基準 77e56f0c7）**
+  - **雙試煉路線與獨立帳本（`rpg/rpg-boss-hall.js`、`rpg/rpg-combat.js`、`rpg/rpg-save-bridge.js`）**：新增 **《三王初試煉》**（黑長者 → 巴風特 → 克特，獨立冷卻 30 分／急襲 50,000 金／全通各王印記 +2 共 +6 枚）與 **《六王終極連戰》**（長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯，獨立冷卻 60 分／急襲 150,000 金／全通各王印記 +3 共 +18 枚），與單王冷卻／急襲完全隔離；跨關延續殘血殘魔與剩餘藥水、每關通關整補 35% 血魔（重傷同伴 70% 復歸）並自 **9 張純正天堂卷軸祝福**（破綻延時／破甲重擊／嗜血吸血／魔力湧泉／瞬步號令／神聖庇護／狂戰血氣／血盟誓師／白水補給）中 **3 選 1**（僅當輪記憶體生效，離開即歸零絕不污染 `SIG1`，均具 `maxStacks` 上限）；過關自動清除灼燒／劇毒防選卡前被燒死，神聖庇護同步涵蓋 DoT 與反傷；中途陣亡保留已過關卡之掉寶與印記。
+  - **選王雙模式分頁、古典 3 選 1 卷軸卡牌與全通戰報（`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-scene.js`、`styles/rpg-scene.css`）**：選王頂部新增「單王討伐（6 王）／連戰試煉（3 選 1 祝福）」切換、路線順序條與手機 `390px` 兩路線對稱並排；實戰頂部新增 `#rpg-rush-strip` 顯示目前關次與已選祝福膠囊、接通 `player_lifesteal` 玫紅吸血飄字；關間彈出黑曜金框 3 選 1 古典卷軸選卡視窗；全通戰報顯示金色連戰制霸橫幅、本輪祝福清單與全通加碼印記明細（精修 MVP 卡最小高度，疊加傳說出貨紫框亦零裁行）。
+  - **GPT-6.3-Astra 三輪紅隊對抗審查全清取得 🟢 GO**：實測堵死全部 P0/P1/P2：① 首次正式單關領獎改「先鎖帳本冷卻 → 再寫角色存檔 → 存檔失敗還原冷卻」，杜絕打首王棄場無限刷印記；② 殿堂場內鎖定禁止點擊切換正式／練習互通、進場前先全過權限與冷卻閘門才 `enableLiveSync()` 並於失敗還原原本互通狀態；③ `state.bossHall.settled` 單次結算鎖＋克特致命最後一擊不反彈＋過期連戰事件絕不退回單王；④ 匯出 `canEnterLive()`／`canWriteLive()` 並於 `await` 快照後二次驗權；⑤ `commitKillEvent` 對頭目／印記強制落盤失敗原地深拷貝還原整份角色物件（含跨級 `bonus/statPts/hp/mp`）；⑥ 帳本還原二次寫檔失敗啟動 `pendingCompensations` 記憶體補償不空鎖冷卻／不多算急襲次數，急襲改「先寫帳本再扣金」與 `ticketGuardMap` 依目標分鍵 800ms 防交錯雙扣；⑦ 待補領全通印記改 `sessionStorage` 多筆陣列並存（重開 RPG 選王頁可自動暫啟互通補領）、選卡期間鎖死鍵盤滑鼠與單次 `runId/stageIndex` 防雙擊舊卡、敗退重啟遇冷卻自動隱藏戰報開選王頁定位該路線。
+  - **驗證**：新增 `tests/unit/v450-boss-rush.test.mjs`（42/42 全綠，含 54 組 ~3.8 萬事件零退化比對、432 組祝福×誓約×部位破壞組合與銀行級 ACID 故障注入測試），雙簽章（`1226-2347` / `code-a11a5f7d0b54`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（65 支語法、42 支、399/399、`FORBIDDEN_HITS=0`）**；真 Chrome 載入真實 Lv.84 王族＋4 名分身完成全程三王連戰實機驗收 `.scratch/v450-verify/run-v450-live.mjs` 並親眼審查全部 5 張截圖（`1280×800` 連戰選王、第 1 關破杖後 3 選 1 祝福、第 2 關巴風特實戰 HUD 祝福膠囊、第 3 關克特全通金橫幅＋紫框傳說出貨萬能藥＋全王印記各 +2 共 +6 枚且 `page.reload()` 100% 持久化、手機 `390×844` 雙路線並排 `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機觸控、六王連戰全程真 Chrome 6 關截圖（已由 Node 自動戰鬥＋432 組組合＋紅隊實測覆蓋）。
 
 - **v4.4.0 操作爽感 × 雙模式真聯動：六王破綻部位破壞 ＋ 放置端「王蹤情報」免冷卻（1226-1954 · Gemini × Claude Opus 5.6，基準 9feac64c1）**
   - **六王《Monster Hunter》破綻部位破壞（`rpg/rpg-boss-hall.js`、`rpg/rpg-combat.js`）**：六王各配 1 個專屬可破壞招牌部位（門檻 8% 實際血池，隨傭兵縮放同步放大；僅在斷招破綻期 `staggerUntil > simTimeSec` 累積傷害、每場破壞 1 次、脫戰補滿血復原）：**吉爾塔斯【破壞異界魔杖】**（血壁反傷 40%→20% 且持續 6.5s→4.5s，進行中血壁即時減半）、**克特【擊碎黑鐵巨盾】**（停止盾擊暈眩改發重擊、架勢反彈 25%→12.5%）、**死騎【斬斷烈焰重劍】**（熾焰斬半徑 ×0.72、普攻 ×0.85）、**巴風特【折斷惡魔雙角】**（地裂／震裂半徑 ×0.75、大招 ×0.85）、**黑長者【擊碎雷鳴法杖】**（雷霆風暴 3→2 波、大招 ×0.85）、**長老【擊碎魔力權杖】**（雷電能量蓄力 +0.8s、大招 ×0.85）；正式擊殺時 `computeSigilReward` 與 `mob_killed.sigilGrant` 同步加發 **+1 枚討伐印記**。
@@ -64,10 +70,6 @@
   - **非官方橫幅 × 2D 討伐殿堂補測與修復（`rpg/rpg-scene.js`、`mod/mod-bootstrap.js`）**：補測桌機登入直進／桌機嵌入／手機 390×844 有 92px 兩行真橫幅情境；抓出手機選王彈窗因 `max-height: 90vh` 頂端被橫幅吃 4px、底部按鈕截半及魔改總控台 `88vh` 矮螢幕溢出，均改為相對外層容器之 `max-height: calc(100% - 8px)` 與 `box-sizing: border-box` 並複驗 10 視口×30 組全過。
   - **獨立審查＋長時掛機壓測＋冒煙相容**：Claude Opus 5.6 獨立變異測試強化 `tests/unit/v400-m5-field.test.mjs` 並完成單人 33s＋七人滿編 3 輪 100s 真瀏覽器長時掛機壓測（DOM 9547→9504、Heap 78.9→69.9 MB、回城後特效層與畫布 0/0 歸零、0 `pageerror`）；`scripts/smoke-hooks.mjs` 新增系統 Chrome 自動回退，`verify-all.mjs --release` **8/8 全綠（222/222）**。實戰親眼驗收巴風特／黑騎士／克特／黑長者 8 向跨步與腳底金圈對位（未覆蓋：實體手機、數小時跨夜掛機）。
 
-- **v3 過時 CI、Skills 與 `docs/` 對齊 v4.0 清理（1226 · Claude Opus 5.6，基準 d3d637e87）**
-  - 安全停用 `.github/workflows/sync-upstream.yml`（保留手動觸發與檔案、權限清空、執行即印停用原因早退，不再呼叫已封存腳本或誤開 Issue）。
-  - 更新 `.claude/skills/{prepush,release,sync-upstream}/SKILL.md`（修正為 `C:\lineage-hd2d`、PowerShell 語法、遠端 `mod`、`verify-all --release` 與正確壓章順序）及 11 份 `docs/*.md`（含 `plugins.md` 76 支舊檔新位置核對表與 `v4-architecture-plan.md` M0–M5.5 實況對帳）。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.3–v4.5 終局借鏡路線定案（2026-12-26 拍板）**：依序推進 v4.3（討伐印記定向防歪 24/60 枚跟角色走＋三條英雄血盟誓約純加印記不通膨掉率＋傭兵助戰引導）→ v4.4（《Monster Hunter》破綻部位破壞＋放置端「王蹤情報」免冷卻）→ v4.5（六王連戰試煉 Boss Rush＋關間 3 選 1 天堂祝福）；反對每日打卡疲勞、反對恐怖地帶時鐘輪替與免金幣通行證。
@@ -83,10 +85,11 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.4+ 路線圖）
+## 下一步候選（v4.5+ 路線圖）
 
-- **待使用者決定是否推送 `v4.4.0` 上線**（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.4.0` 標籤）。
-- **v4.5（已共識排序）**：連戰試煉（Boss Rush 三連戰／六王連戰 ＋ 關間 3 選 1 該輪限定天堂祝福，不繞過單王冷卻），之後視需要補純展示版「亞丁英靈名冊」。
+- **後續候選（三方分工：Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
+  1. **純展示版「亞丁英靈名冊」**（六王戰績／最快紀錄／連戰制霸勳章／33 件焦點大寶收集圖鑑，純榮譽展示不疊加永久數值膨脹）。
+  2. **`rpg/rpg-scene-hud.js`（~4,100 行）模組瘦身重構**（拆出選王與連戰彈窗、戰報視窗與快捷列控制器，降低日後維護成本）。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 

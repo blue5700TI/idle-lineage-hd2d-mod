@@ -36,10 +36,10 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=11d8c12abe', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=54682a6e59', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=4cabbde141', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=8e43032788', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -859,6 +859,7 @@
                 });
 
                 this.input.on('pointerdown', function (pointer) {
+                    if (ui.rushModalOpen) return;
                     if (pointer.button !== 0 || engine.player.dead) return;
                     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
                     var wp = self.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -911,6 +912,7 @@
                 };
                 window.addEventListener('blur', this._onWindowBlur);
                 this._onWindowKeyDown = function (ev) {
+                    if (ui.rushModalOpen) return;
                     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
                     if (D.isTypingElement(document.activeElement)) return;
                     var k = ev.key;
@@ -1118,6 +1120,7 @@
             applyCompanionPreset: hud.applyCompanionPreset,
             switchMap: hud.switchMap,
             enterBossHall: hud.enterBossHall,
+            startBossRush: hud.startBossRush,
             applyTrialLoadoutAndEnter: applyTrialLoadoutAndEnter,
             openBossHallModal: hud.openBossHallModal,
             applySandboxPowerTier: hud.applySandboxPowerTier,
@@ -1266,6 +1269,9 @@
         },
         enterBossHall: async function (bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) {
             return activeSession ? await activeSession.enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) : { ok: false, reason: 'not_open' };
+        },
+        startBossRush: async function (rushId, difficulty, formalMode, payTicket, oathIdsOverride) {
+            return (activeSession && activeSession.startBossRush) ? await activeSession.startBossRush(rushId, difficulty, formalMode, payTicket, oathIdsOverride) : { ok: false, reason: 'not_open' };
         },
         openBossHallModal: function () {
             if (activeSession && activeSession.openBossHallModal) activeSession.openBossHallModal();

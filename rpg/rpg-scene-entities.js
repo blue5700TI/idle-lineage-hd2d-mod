@@ -817,6 +817,13 @@
                             this.spawnSpriteFx('fx_heal', 11, hpPos.x, hpPos.y - 20, { duration: 0.65, fps: 16, scale: 1.15 });
                             this.spawnDynamicLight(hpPos.x, hpPos.y - 12, 0x4ade80, 125, 0.46, { intensity: 0.44 });
                         }
+                    } else if (ev.type === 'player_lifesteal') {
+                        var lsNow = performance.now();
+                        if (!this._lastLifestealFloatAt || lsNow - this._lastLifestealFloatAt >= 260) {
+                            this._lastLifestealFloatAt = lsNow;
+                            var lsPos = iso.gridToWorld(ev.u != null ? ev.u : engine.player.u, ev.v != null ? ev.v : engine.player.v, originX, originY);
+                            this.spawnFloatingText(lsPos.x + 14, lsPos.y - 46, '+' + (ev.amount || 0), '#fb7185', 13);
+                        }
                     } else if (ev.type === 'player_recall') {
                         ctx.hud.rpgSfx.playSpell('傳送術');
                         if (allowVfx) {
@@ -962,19 +969,49 @@
                     } else if (ev.type === 'mob_killed') {
                         ctx.hud.rpgSfx.playMobKill(ev.mobName);
                         ctx.lastFormalCommitOk = true;
-                        if (!ev.noLoot && saveBridge && saveBridge.getStats().liveSyncEnabled) {
-                            var commitRes = saveBridge.commitKillEvent(Object.assign({}, ev, {
-                                mapId: ctx.mapData ? ctx.mapData.mapId : 'rpg',
-                                mapName: ctx.mapData ? (ctx.mapData.shortTitle || ctx.mapData.title) : '2D RPG'
-                            }));
-                            if (!commitRes || !commitRes.ok) {
-                                ctx.lastFormalCommitOk = false;
-                                ctx.hud.appendLog('警告：寫入正式存檔未成功（' + ctx.hud.translateSyncError(commitRes && commitRes.reason) + '），不記入冷卻與保底。', '#f87171');
-                            } else if (commitRes.sigilsGranted > 0) {
-                                var sgPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                                this.spawnFloatingText(sgPos.x, sgPos.y - 102, '✦ 討伐印記 +' + commitRes.sigilsGranted, '#fde047', 16);
-                                ctx.hud.appendLog('獲得【' + ev.mobName + '】討伐印記 +' + commitRes.sigilsGranted + ' 枚（現有 ' + (commitRes.sigilTotal || commitRes.sigilsGranted) + ' 枚）', '#fde047');
+                        var isBossHallMap = !!(ctx.mapData && ctx.mapData.isBossHall);
+                        var activeRushNow = ctx.hallState && ctx.hallState.activeRush;
+                        var formalAllowedNow = !isBossHallMap
+                            || (activeRushNow ? !!activeRushNow.formalMode : !!(ctx.hallState && ctx.hallState.formalEntry));
+                        if (!ev.noLoot && formalAllowedNow && saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                            // P0-1 雙向原子保護：正式連戰首次領獎時先鎖帳本冷卻；帳本寫入失敗就拒絕發獎，存檔寫入失敗就還原冷卻！
+                            var claimRes = null;
+                            var needRushClaim = !!(activeRushNow && activeRushNow.formalMode && !activeRushNow.cooldownStarted
+                                && bossHallLedger && typeof bossHallLedger.recordRushStageClaim === 'function');
+                            if (needRushClaim) {
+                                claimRes = bossHallLedger.recordRushStageClaim(activeRushNow.rushId, Date.now());
+                                if (!claimRes || !claimRes.ok) {
+                                    ctx.lastFormalCommitOk = false;
+                                    activeRushNow.hadCommitFailure = true;
+                                    activeRushNow.hadLedgerFailure = true;
+                                    ctx.hud.appendLog('警告：連戰冷卻帳本寫入失敗，已阻擋本關正式領獎以防資格異常。', '#f87171');
+                                }
                             }
+                            if (ctx.lastFormalCommitOk) {
+                                var commitRes = saveBridge.commitKillEvent(Object.assign({}, ev, {
+                                    mapId: ctx.mapData ? ctx.mapData.mapId : 'rpg',
+                                    mapName: ctx.mapData ? (ctx.mapData.shortTitle || ctx.mapData.title) : '2D RPG'
+                                }));
+                                if (!commitRes || !commitRes.ok) {
+                                    ctx.lastFormalCommitOk = false;
+                                    if (needRushClaim && claimRes && claimRes.ok && bossHallLedger && typeof bossHallLedger.restoreRushStageClaim === 'function') {
+                                        bossHallLedger.restoreRushStageClaim(activeRushNow.rushId, claimRes.prevLastFormalClearAt);
+                                    }
+                                    if (activeRushNow && activeRushNow.formalMode) activeRushNow.hadCommitFailure = true;
+                                    ctx.hud.appendLog('警告：寫入正式存檔未成功（' + ctx.hud.translateSyncError(commitRes && commitRes.reason) + '），不記入冷卻與保底。', '#f87171');
+                                } else {
+                                    if (needRushClaim && claimRes && claimRes.ok) {
+                                        activeRushNow.cooldownStarted = true;
+                                    }
+                                    if (commitRes.sigilsGranted > 0) {
+                                        var sgPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                                        this.spawnFloatingText(sgPos.x, sgPos.y - 102, '✦ 討伐印記 +' + commitRes.sigilsGranted, '#fde047', 16);
+                                        ctx.hud.appendLog('獲得【' + ev.mobName + '】討伐印記 +' + commitRes.sigilsGranted + ' 枚（現有 ' + (commitRes.sigilTotal || commitRes.sigilsGranted) + ' 枚）', '#fde047');
+                                    }
+                                }
+                            }
+                        } else if (!ev.noLoot && isBossHallMap && !formalAllowedNow) {
+                            ctx.lastFormalCommitOk = false;
                         }
                         var kp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         var isBossKill = false;
@@ -1056,12 +1093,6 @@
                     } else if (ev.type === 'boss_hall_cleared') {
                         ctx.hud.rpgSfx.playCue('victory_fanfare');
                         ctx.hud.rpgSfx.playLevelUp();
-                        var canRecordFormal = !ev.report.formalMode || ctx.lastFormalCommitOk;
-                        var recRes = (bossHallLedger && canRecordFormal) ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
-                        if (ev.report.formalMode && !canRecordFormal) {
-                            ev.report.writeSkipped = true;
-                        }
-                        try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         if (allowVfx) {
                             var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                             this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
@@ -1069,14 +1100,26 @@
                         ctx.hud.appendLog('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
                         ctx.hallTacticState = null;
                         engine.dispatchCommand({ type: 'clear_manual_tactic' });
-                        ctx.hud.showBattleReportModal(ev.report, recRes);
+                        if (typeof ctx.hud.handleBossHallCleared === 'function') {
+                            ctx.hud.handleBossHallCleared(ev.report);
+                        } else {
+                            var canRecordFormal = !ev.report.formalMode || ctx.lastFormalCommitOk;
+                            var recRes = (bossHallLedger && canRecordFormal) ? bossHallLedger.recordVictory(ev.report.bossId, ev.report.difficulty, ev.report, Date.now(), ev.report.formalMode) : null;
+                            if (ev.report.formalMode && !canRecordFormal) ev.report.writeSkipped = true;
+                            try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
+                            ctx.hud.showBattleReportModal(ev.report, recRes);
+                        }
                     } else if (ev.type === 'boss_hall_failed') {
                         ctx.hud.rpgSfx.playCue('defeat_toll');
                         ctx.hud.appendLog('討伐敗退：全隊已撤離戰線，請檢視戰報調整配裝或戰術', '#f87171');
                         try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(ev.report); } catch (e) {}
                         ctx.hallTacticState = null;
                         engine.dispatchCommand({ type: 'clear_manual_tactic' });
-                        ctx.hud.showBattleReportModal(ev.report, null);
+                        if (typeof ctx.hud.handleBossHallFailed === 'function') {
+                            ctx.hud.handleBossHallFailed(ev.report);
+                        } else {
+                            ctx.hud.showBattleReportModal(ev.report, null);
+                        }
                     } else if (ev.type === 'level_up') {
                         ctx.hud.rpgSfx.playLevelUp();
                         var lp = iso.gridToWorld(ev.u, ev.v, originX, originY);
@@ -1892,7 +1935,7 @@
                 var dtSec = Math.min(realDtMs, 100) / 1000;
                 var typing = isTypingElement(document.activeElement);
 
-                if (!typing) {
+                if (!typing && !ui.rushModalOpen) {
                     if (PhaserLib.Input.Keyboard.JustDown(this.keys.ESC)) {
                         if (ctx.hud.exitModalEl && ctx.hud.exitModalEl.style.display === 'flex') {
                             ctx.hud.closeExitModal();
@@ -1943,7 +1986,11 @@
                 }
 
                 // 按住左鍵超過 160ms 進入天堂連續跟游標移動（使用連續向量 set_move_vec，不走離散格心重算）
-                if (ui.mouseHoldMove) {
+                if (ui.rushModalOpen) {
+                    if (ui.mouseHoldActive) engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
+                    ui.mouseHoldMove = false;
+                    ui.mouseHoldActive = false;
+                } else if (ui.mouseHoldMove) {
                     if (!this.input.activePointer.leftButtonDown() || engine.player.dead) {
                         if (ui.mouseHoldActive) engine.dispatchCommand({ type: 'set_move_vec', dx: 0, dy: 0 });
                         ui.mouseHoldMove = false;
@@ -1964,8 +2011,10 @@
                     }
                 }
 
-                engine.advance(realDtMs);
-                this.consumeCombatEvents();
+                if (!ui.rushModalOpen) {
+                    engine.advance(realDtMs);
+                    this.consumeCombatEvents();
+                }
 
                 if (ui.portalCooldownSec > 0) {
                     ui.portalCooldownSec = Math.max(0, ui.portalCooldownSec - dtSec);

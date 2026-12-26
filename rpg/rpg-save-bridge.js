@@ -20,6 +20,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
     'use strict';
 
+    // 已成功入帳的連戰獎勵，依執行環境分開記：重新進場會換一個橋接，去重要跨橋接有效
+    var rushCommittedByRuntime = new WeakMap();
+
+    function rushCommittedSet(runtime) {
+        if (!rushCommittedByRuntime.has(runtime)) rushCommittedByRuntime.set(runtime, new Set());
+        return rushCommittedByRuntime.get(runtime);
+    }
+
     function createSaveBridge(deps) {
         deps = deps || {};
         var runtime = deps.runtime !== undefined ? deps.runtime : root.MOD_RUNTIME;
@@ -110,6 +118,17 @@
             return { ok: true, status: st };
         }
 
+        function canEnterLive() {
+            if (isSandboxActiveNow()) return { ok: false, reason: 'sandbox_active' };
+            var wg = checkWriterGate();
+            if (!wg.ok) return { ok: false, reason: wg.reason };
+            if (wg.status && wg.status.mode !== 'RPG') return { ok: false, reason: 'mode_not_rpg' };
+            var lp = getLivePlayer();
+            if (!lp || !lp.cls) return { ok: false, reason: 'no_loaded_character' };
+            if (lp.dead) return { ok: false, reason: 'live_player_dead' };
+            return { ok: true, player: lp };
+        }
+
         function canWriteLive() {
             if (isSandboxActiveNow()) return { ok: false, reason: 'sandbox_active' };
             if (!bridgeState.liveSyncEnabled) return { ok: false, reason: 'sandbox_mode' };
@@ -149,9 +168,24 @@
                     return { ok: false, reason: 'snapshot_failed' };
                 }
             }
+            // P1-A：非同步快照等待期間可能發生失鎖／切入沙盒／角色陣亡，落鎖開啟互通前必須二次驗權！
+            if (isSandboxActiveNow()) {
+                return { ok: false, reason: 'sandbox_active' };
+            }
+            var lpAfter = getLivePlayer();
+            if (!lpAfter || !lpAfter.cls) {
+                return { ok: false, reason: 'no_loaded_character' };
+            }
+            if (lpAfter.dead) {
+                return { ok: false, reason: 'live_player_dead' };
+            }
+            var wgAfter = checkWriterGate();
+            if (!wgAfter.ok) {
+                return { ok: false, reason: wgAfter.reason };
+            }
             bridgeState.liveSyncEnabled = true;
             callStampOffline();
-            return { ok: true, snapshotId: bridgeState.lastSnapshotId, roleName: lp.name || '未命名', roleLv: lp.lv || 1 };
+            return { ok: true, snapshotId: bridgeState.lastSnapshotId, roleName: lpAfter.name || '未命名', roleLv: lpAfter.lv || 1 };
         }
 
         function disableLiveSync() {
@@ -186,6 +220,22 @@
             var sigil = resolveSigilGrant(ev);
             var sigilTotal = 0;
 
+            // P0-A：頭目／印記強制落盤前做完整角色快照（含升級可能改動之 statPts/hp/mhp/mp/mmp/inv/modBossSigils），失敗即原地 100% 還原
+            var mustPersistNow = !!(sigil || ev.boss || ev.isBoss);
+            var snapPlayerFull = null;
+            if (mustPersistNow) {
+                try { snapPlayerFull = JSON.parse(JSON.stringify(lp)); } catch (eSnapP) { snapPlayerFull = null; }
+            }
+            var snapExp = lp.exp;
+            var snapGold = lp.gold;
+            var snapLv = lp.lv;
+            var snapInv = (!snapPlayerFull && mustPersistNow && Array.isArray(lp.inv)) ? JSON.parse(JSON.stringify(lp.inv)) : null;
+            var snapHadSigilObj = !!(lp.modBossSigils && typeof lp.modBossSigils === 'object');
+            var snapSigilPrev = (sigil && snapHadSigilObj && lp.modBossSigils.counts && Object.prototype.hasOwnProperty.call(lp.modBossSigils.counts, sigil.bossId))
+                ? lp.modBossSigils.counts[sigil.bossId]
+                : undefined;
+            var snapDropsAdded = 0;
+
             // 設定擊殺上下文（同時透過 _setLootMobInfo 寫入核心頂層 let _lootMobInfo，並兼寫 root._lootMobInfo 相容測試環境），finally 必清除
             var prevLootCtx = (typeof root !== 'undefined' && typeof root._getLootMobInfo === 'function')
                 ? root._getLootMobInfo()
@@ -216,7 +266,9 @@
                         if (gainedObj && typeof gainedObj === 'object' && gainedObj.bless && !dr.blessed) {
                             dr.blessed = true;
                         }
-                        bridgeState.totalSyncedDrops += (Number(dr.count) || 1);
+                        var cntAdd = (Number(dr.count) || 1);
+                        bridgeState.totalSyncedDrops += cntAdd;
+                        snapDropsAdded += cntAdd;
                     }
                 }
                 // 同步執行原版怪物卡片掉落擲骰（普/銀/金卡，不佔原有掉寶，自動登錄或進背包）
@@ -240,6 +292,47 @@
                 sigilCounts[sigil.bossId] = sigilTotal;
             }
 
+            bridgeState.dirty = true;
+            var hasRare = drops.some(function (d) {
+                return d && (d.rarity === 'rare' || d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea);
+            });
+            var now = nowFn();
+            if (mustPersistNow) {
+                // 頭目／印記強制落盤並檢查結果：存檔失敗就原地完整還原整個角色物件（含跨級 statPts/hp/mp 等），絕不殘留任何副作用
+                if (!flushToDisk(true)) {
+                    if (snapPlayerFull && typeof snapPlayerFull === 'object') {
+                        var curKeys = Object.keys(lp);
+                        for (var rk = 0; rk < curKeys.length; rk++) {
+                            if (!Object.prototype.hasOwnProperty.call(snapPlayerFull, curKeys[rk])) {
+                                delete lp[curKeys[rk]];
+                            }
+                        }
+                        var oldKeys = Object.keys(snapPlayerFull);
+                        for (var ok2 = 0; ok2 < oldKeys.length; ok2++) {
+                            lp[oldKeys[ok2]] = snapPlayerFull[oldKeys[ok2]];
+                        }
+                        try {
+                            if (typeof recomputeStats === 'function') recomputeStats();
+                            else if (typeof root !== 'undefined' && typeof root.recomputeStats === 'function') root.recomputeStats();
+                        } catch (eRec) {}
+                    } else {
+                        lp.exp = snapExp;
+                        lp.gold = snapGold;
+                        lp.lv = snapLv;
+                        if (snapInv) lp.inv = snapInv;
+                        if (sigil && lp.modBossSigils && lp.modBossSigils.counts) {
+                            if (snapSigilPrev === undefined) delete lp.modBossSigils.counts[sigil.bossId];
+                            else lp.modBossSigils.counts[sigil.bossId] = snapSigilPrev;
+                        }
+                    }
+                    bridgeState.totalSyncedDrops = Math.max(0, bridgeState.totalSyncedDrops - snapDropsAdded);
+                    bridgeState.dirty = false;
+                    return { ok: false, reason: 'save_failed', killEventId: eid };
+                }
+            } else if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
+                flushToDisk(false);
+            }
+
             bridgeState.committedEvents.add(eid);
             if (bridgeState.committedEvents.size > COMMITTED_EVENTS_MAX) {
                 var oldestKey = bridgeState.committedEvents.values().next().value;
@@ -248,7 +341,6 @@
             bridgeState.totalSyncedKills += 1;
             bridgeState.totalSyncedExp += expGain;
             bridgeState.totalSyncedGold += goldGain;
-            bridgeState.dirty = true;
 
             // 同步推進離線錨點，防止切回/關頁補發雙重離線收益
             callStampOffline();
@@ -265,17 +357,6 @@
                     kills: 1,
                     drops: drops
                 });
-            }
-
-            // 稀有／傳說／祝福／保底掉落或距上次落盤超過 15 秒即安全落盤
-            var hasRare = drops.some(function (d) {
-                return d && (d.rarity === 'rare' || d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea);
-            });
-            var now = nowFn();
-            if (sigil) {
-                flushToDisk(true); // 印記不等 15 秒節流，入帳就落盤
-            } else if (hasRare || now - bridgeState.lastFlushAt >= 15000) {
-                flushToDisk(false);
             }
 
             return {
@@ -352,6 +433,48 @@
             }
             callUpdateUI();
             return { ok: true, total: plan.total, grants: plan.grants, alreadyMigrated: false };
+        }
+
+        /**
+         * 連戰全通加發的多王印記（同步）。同一場 runId 只發一次；沒存成功就整筆還原，之後可以再領。
+         * 存檔成功後才登記去重：執行環境的登記無法撤銷，先登記會讓失敗的那次永遠補不回來
+         */
+        function grantRushBonusSigils(runId, grantsMap) {
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            if (runId == null || String(runId).trim() === '') return { ok: false, reason: 'missing_run_id' };
+            var eid = 'rush_bonus:' + runId;
+            var committed = runtime ? rushCommittedSet(runtime) : bridgeState.committedEvents;
+            if (committed.has(eid)) return { ok: false, reason: 'already_committed' };
+            var hall = getBossHallApi();
+            if (!hall) return { ok: false, reason: 'boss_hall_unavailable' };
+
+            var src = grantsMap && typeof grantsMap === 'object' ? grantsMap : {};
+            var grants = {};
+            var total = 0;
+            hall.BOSS_ORDER.forEach(function (bid) {
+                var n = Object.prototype.hasOwnProperty.call(src, bid) ? src[bid] : 0;
+                if (!Number.isSafeInteger(n) || n <= 0) return;
+                grants[bid] = n;
+                total += n;
+            });
+            if (total <= 0) return { ok: false, reason: 'no_bonus' };
+
+            var lp = gate.player;
+            var before = lp.modBossSigils ? JSON.stringify(lp.modBossSigils) : null;
+            var counts = ensureSigilStore(lp).counts;
+            Object.keys(grants).forEach(function (bid) {
+                counts[bid] = sigilCountOf(counts, bid) + grants[bid];
+            });
+            if (!flushToDisk(true)) {
+                if (before === null) delete lp.modBossSigils;
+                else lp.modBossSigils = JSON.parse(before);
+                callUpdateUI();
+                return { ok: false, reason: 'save_failed' };
+            }
+            committed.add(eid);
+            if (runtime && typeof runtime.claimEventOnce === 'function') runtime.claimEventOnce(eid);
+            return { ok: true, runId: runId, totalGranted: total, grants: grants, counts: Object.assign({}, lp.modBossSigils.counts) };
         }
 
         function stackCount(it) {
@@ -533,13 +656,14 @@
             if (!force && !bridgeState.dirty) return true;
             if (runtime && !runtime.isEpochCurrent()) return false;
             callStampOffline();
-            var saved = callSaveGame();
+            var saved = false;
+            try { saved = !!callSaveGame(); } catch (e) {}
             callUpdateUI();
             if (saved) {
                 bridgeState.dirty = false;
                 bridgeState.lastFlushAt = nowFn();
             }
-            return !!saved;
+            return saved;
         }
 
         function syncBeforeExit(rpgPlayer) {
@@ -550,7 +674,7 @@
         }
 
         /**
-         * 討伐殿堂正式急襲門票安全扣款（驗證活躍寫入鎖與餘額，扣款後立刻落盤）
+         * 討伐殿堂正式急襲門票安全扣款（驗證活躍寫入鎖與餘額，扣款後立刻落盤；沒存成功就退回金幣）
          */
         function deductGoldForTicket(amount, reason) {
             var cost = Math.max(0, Math.floor(Number(amount) || 0));
@@ -562,9 +686,16 @@
             if (curGold < cost) {
                 return { ok: false, reason: 'insufficient_gold', need: cost, have: curGold };
             }
+            var goldBefore = lp.gold;
+            var dirtyBefore = bridgeState.dirty;
             lp.gold = curGold - cost;
             bridgeState.dirty = true;
-            flushToDisk(true);
+            if (!flushToDisk(true)) {
+                lp.gold = goldBefore;
+                bridgeState.dirty = dirtyBefore;
+                callUpdateUI();
+                return { ok: false, reason: 'save_failed' };
+            }
             return { ok: true, spent: cost, goldLeft: lp.gold, reason: reason || 'boss_hall_ticket' };
         }
 
@@ -668,10 +799,13 @@
         }
 
         return {
+            canEnterLive: canEnterLive,
+            canWriteLive: canWriteLive,
             enableLiveSync: enableLiveSync,
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
             backfillLegacySigils: backfillLegacySigils,
+            grantRushBonusSigils: grantRushBonusSigils,
             exchangeSigil: exchangeSigil,
             consumeBossIntel: consumeBossIntel,
             deductGoldForTicket: deductGoldForTicket,

@@ -703,6 +703,160 @@
         return { ok: true, granted: true, bossId: bossId, displayName: spec.displayName };
     }
 
+    // ---- 亞丁連戰試煉（多王連戰＋關間祝福） ----
+
+    var BOSS_RUSH_ORDER = Object.freeze(['trio', 'hexad']);
+
+    var BOSS_RUSH_CATALOG = Object.freeze({
+        trio: Object.freeze({
+            id: 'trio', name: '三王初試煉', shortName: '三王連戰',
+            bosses: Object.freeze(['blackelder', 'baphomet', 'kurt']),
+            cooldownSec: 1800, ticketGold: 50000, clearBonusPerBoss: 2,
+            summary: '黑長者 → 巴風特 → 克特｜每關結束 3 選 1 天堂祝福，全通各王印記 +2'
+        }),
+        hexad: Object.freeze({
+            id: 'hexad', name: '六王終極連戰', shortName: '六王連戰',
+            bosses: Object.freeze(['elder', 'blackelder', 'baphomet', 'kurt', 'dk', 'giltas']),
+            cooldownSec: 3600, ticketGold: 150000, clearBonusPerBoss: 3,
+            summary: '長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯｜全通六王印記各 +3'
+        })
+    });
+
+    // 祝福只在當輪連戰有效，數值只進戰鬥引擎，不寫進角色存檔；maxStacks 為同一張最多生效幾層
+    var RUSH_BLESSING_ORDER = Object.freeze([
+        'bless_stagger_ext', 'bless_part_breaker', 'bless_vamp_strike',
+        'bless_mana_spring', 'bless_tactical_haste', 'bless_holy_aegis',
+        'bless_berserk_fury', 'bless_ally_rally', 'bless_elixir_refill'
+    ]);
+
+    var RUSH_BLESSING_CATALOG = Object.freeze({
+        bless_stagger_ext: Object.freeze({
+            id: 'bless_stagger_ext', name: '破綻延時卷軸', tag: '破綻', maxStacks: 1,
+            shortDesc: '斷招破綻延長 +1.5 秒、破綻增傷提升至 1.75×', color: '#facc15',
+            effect: Object.freeze({ staggerBonusSec: 1.5, staggerMultBonus: 0.25 })
+        }),
+        bless_part_breaker: Object.freeze({
+            id: 'bless_part_breaker', name: '破甲重擊卷軸', tag: '破壞', maxStacks: 1,
+            shortDesc: '破綻期間對部位破壞傷害 +65%', color: '#fb923c',
+            effect: Object.freeze({ partDmgMult: 1.65 })
+        }),
+        bless_vamp_strike: Object.freeze({
+            id: 'bless_vamp_strike', name: '嗜血吸血卷軸', tag: '續航', maxStacks: 2,
+            shortDesc: '主角攻擊造成傷害 5% 轉為生命回復（單次上限 90）', color: '#f43f5e',
+            effect: Object.freeze({ lifestealPct: 0.05, lifestealCap: 90 })
+        }),
+        bless_mana_spring: Object.freeze({
+            id: 'bless_mana_spring', name: '魔力湧泉卷軸', tag: '技能', maxStacks: 1,
+            shortDesc: '每秒額外回魔 +14 MP、技能冷卻縮短 18%', color: '#38bdf8',
+            effect: Object.freeze({ mpRegenBonus: 14, skillCdMult: 0.82 })
+        }),
+        bless_tactical_haste: Object.freeze({
+            id: 'bless_tactical_haste', name: '瞬步號令卷軸', tag: '戰術', maxStacks: 2,
+            shortDesc: '[Q] 瞬移、[E] 護盾、[V] 散開冷卻縮短 30%', color: '#a855f7',
+            effect: Object.freeze({ tacCdMult: 0.70 })
+        }),
+        bless_holy_aegis: Object.freeze({
+            id: 'bless_holy_aegis', name: '神聖庇護卷軸', tag: '防禦', maxStacks: 2,
+            shortDesc: '主角與全體同行夥伴承受傷害降低 18%', color: '#fde047',
+            effect: Object.freeze({ dmgTakenMult: 0.82 })
+        }),
+        bless_berserk_fury: Object.freeze({
+            id: 'bless_berserk_fury', name: '狂戰血氣卷軸', tag: '爆發', maxStacks: 1,
+            shortDesc: '主角暴擊率 +15%、最終傷害 +20%', color: '#ef4444',
+            effect: Object.freeze({ critBonus: 15, finalDmgMult: 1.20 })
+        }),
+        bless_ally_rally: Object.freeze({
+            id: 'bless_ally_rally', name: '血盟誓師卷軸', tag: '團隊', maxStacks: 1,
+            shortDesc: '同行傭兵／寵物／召喚獸傷害 +35%、過關額外回血 +20%', color: '#4ade80',
+            effect: Object.freeze({ allyDmgMult: 1.35, stageHealBonusPct: 0.20 })
+        }),
+        bless_elixir_refill: Object.freeze({
+            id: 'bless_elixir_refill', name: '白水補給卷軸', tag: '補給', maxStacks: 1,
+            shortDesc: '立即回復 60% 生命與魔力、斷水誓約限飲上限 +3 瓶', color: '#60a5fa',
+            effect: Object.freeze({ instantHealPct: 0.60, extraPotions: 3 })
+        })
+    });
+
+    // 各效果的中性值、疊加方式與上限（limit：加總類與增傷類為最大值，減免類為最小值）
+    var RUSH_MOD_RULES = Object.freeze({
+        staggerBonusSec: { base: 0, limit: 3 },
+        staggerMultBonus: { base: 0, limit: 0.5 },
+        partDmgMult: { base: 1, limit: 2.5 },
+        lifestealPct: { base: 0, limit: 0.1 },
+        lifestealCap: { base: 0, limit: 180 },
+        mpRegenBonus: { base: 0, limit: 28 },
+        skillCdMult: { base: 1, limit: 0.55 },
+        tacCdMult: { base: 1, limit: 0.45 },
+        dmgTakenMult: { base: 1, limit: 0.55 },
+        critBonus: { base: 0, limit: 30 },
+        finalDmgMult: { base: 1, limit: 1.5 },
+        allyDmgMult: { base: 1, limit: 1.8 },
+        stageHealBonusPct: { base: 0, limit: 0.4 },
+        extraPotions: { base: 0, limit: 6 }
+    });
+
+    // 查不到就回 null，不退回預設連戰，避免冷卻與印記記錯對象
+    function getRushSpec(rushId) {
+        return BOSS_RUSH_ORDER.indexOf(rushId) >= 0 ? BOSS_RUSH_CATALOG[rushId] : null;
+    }
+
+    /**
+     * 不重複抽出 count 張祝福：先抽還沒拿過的，不夠才用已持有的補齊
+     */
+    function rollRushBlessingChoices(ownedIds, rngFn, count) {
+        var rnd = typeof rngFn === 'function' ? rngFn : Math.random;
+        var owned = Array.isArray(ownedIds) ? ownedIds : [];
+        var want = Math.min(RUSH_BLESSING_ORDER.length, Math.max(1, Math.floor(Number(count)) || 3));
+        var fresh = RUSH_BLESSING_ORDER.filter(function (id) { return owned.indexOf(id) < 0; });
+        var rest = RUSH_BLESSING_ORDER.filter(function (id) { return owned.indexOf(id) >= 0; });
+        var out = [];
+        while (out.length < want) {
+            var pool = fresh.length ? fresh : rest;
+            var at = Math.max(0, Math.min(pool.length - 1, Math.floor(rnd() * pool.length)));
+            out.push(RUSH_BLESSING_CATALOG[pool.splice(at, 1)[0]]);
+        }
+        return out;
+    }
+
+    /**
+     * 純函式：祝福 ID 陣列 → 戰鬥引擎用的數值。加成類相加、倍率類相乘，超過上限就夾住；
+     * 同一張超過 maxStacks 的層數與不認得的 ID 一律略過
+     */
+    function aggregateRushBlessings(blessingIds) {
+        var mods = {};
+        var keys = Object.keys(RUSH_MOD_RULES);
+        var stacks = {};
+        keys.forEach(function (k) { mods[k] = RUSH_MOD_RULES[k].base; });
+        (Array.isArray(blessingIds) ? blessingIds : []).forEach(function (id) {
+            if (RUSH_BLESSING_ORDER.indexOf(id) < 0) return;
+            stacks[id] = (stacks[id] || 0) + 1;
+            if (stacks[id] > RUSH_BLESSING_CATALOG[id].maxStacks) return;
+            var eff = RUSH_BLESSING_CATALOG[id].effect;
+            keys.forEach(function (k) {
+                if (eff[k] == null) return;
+                mods[k] = RUSH_MOD_RULES[k].base === 1 ? mods[k] * eff[k] : mods[k] + eff[k];
+            });
+        });
+        keys.forEach(function (k) {
+            var rule = RUSH_MOD_RULES[k];
+            var capped = rule.limit < rule.base ? Math.max(rule.limit, mods[k]) : Math.min(rule.limit, mods[k]);
+            mods[k] = Number(capped.toFixed(4));
+        });
+        return mods;
+    }
+
+    /**
+     * 全通加發的印記；練習版與非正式場次一律沒有
+     */
+    function computeRushClearBonusMap(rushId, difficulty, formalMode) {
+        var spec = getRushSpec(rushId);
+        var tier = DIFFICULTY_TIERS[difficulty];
+        var map = {};
+        if (!spec || !formalMode || !tier || !tier.allowFormalLoot) return map;
+        spec.bosses.forEach(function (id) { map[id] = spec.clearBonusPerBoss; });
+        return map;
+    }
+
     /**
      * 經濟冷卻、非酋保底與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
      * 支援選填 scopeKey（依角色／存檔位分帳；未傳時維持原 LEDGER_STORAGE_KEY 相容既有呼叫與測試）
@@ -720,6 +874,10 @@
             return resolveStorageKey();
         }
 
+        function createEmptyRushRecord() {
+            return { lastFormalClearAt: 0, formalClears: 0, practiceClears: 0, dailyRushCount: 0, dailyRushDate: '', bestClearSec: {} };
+        }
+
         function createEmptyState() {
             var bosses = {};
             for (var i = 0; i < BOSS_ORDER.length; i++) {
@@ -735,7 +893,9 @@
                     bestGrade: {}
                 };
             }
-            return { version: 2, bosses: bosses, history: [] };
+            var rush = {};
+            BOSS_RUSH_ORDER.forEach(function (id) { rush[id] = createEmptyRushRecord(); });
+            return { version: 2, bosses: bosses, rush: rush, history: [] };
         }
 
         function loadState() {
@@ -756,9 +916,9 @@
                         } catch (eMig) {}
                     }
                 }
-                if (!raw) return base;
+                if (!raw) return applyCompensationsToState(base);
                 var parsed = JSON.parse(raw);
-                if (!parsed || typeof parsed !== 'object') return base;
+                if (!parsed || typeof parsed !== 'object') return applyCompensationsToState(base);
                 if (parsed.bosses && typeof parsed.bosses === 'object') {
                     for (var i = 0; i < BOSS_ORDER.length; i++) {
                         var bid = BOSS_ORDER[i];
@@ -778,11 +938,23 @@
                         }
                     }
                 }
+                BOSS_RUSH_ORDER.forEach(function (rid) {
+                    var rs = parsed.rush && parsed.rush[rid]; // 舊帳本沒有這一段，維持空紀錄
+                    if (!rs || typeof rs !== 'object') return;
+                    base.rush[rid] = {
+                        lastFormalClearAt: Number(rs.lastFormalClearAt) || 0,
+                        formalClears: Math.max(0, Number(rs.formalClears) || 0),
+                        practiceClears: Math.max(0, Number(rs.practiceClears) || 0),
+                        dailyRushCount: Math.max(0, Number(rs.dailyRushCount) || 0),
+                        dailyRushDate: String(rs.dailyRushDate || ''),
+                        bestClearSec: (rs.bestClearSec && typeof rs.bestClearSec === 'object') ? Object.assign({}, rs.bestClearSec) : {}
+                    };
+                });
                 if (Array.isArray(parsed.history)) {
                     base.history = parsed.history.slice(0, 10);
                 }
             } catch (e) {}
-            return base;
+            return applyCompensationsToState(base);
         }
 
         function saveState(st) {
@@ -824,14 +996,81 @@
             var spec = getBossSpec(bossId);
             var st = loadState();
             var rec = st.bosses[spec.id];
+            var prevSnapshot = { dailyRushDate: rec.dailyRushDate, dailyRushCount: rec.dailyRushCount };
             var today = taipeiDateKey(nowMs);
             if (rec.dailyRushDate !== today) {
                 rec.dailyRushDate = today;
                 rec.dailyRushCount = 0;
             }
             rec.dailyRushCount += 1;
-            saveState(st);
-            return { dailyRushCount: rec.dailyRushCount, nextCost: getRushTicketCost(spec.id, nowMs) };
+            if (!saveState(st)) {
+                rec.dailyRushDate = prevSnapshot.dailyRushDate;
+                rec.dailyRushCount = prevSnapshot.dailyRushCount;
+                return { ok: false, persisted: false, reason: 'ledger_save_failed', dailyRushCount: rec.dailyRushCount, nextCost: getRushTicketCost(spec.id, nowMs) };
+            }
+            return { ok: true, persisted: true, prevSnapshot: prevSnapshot, dailyRushCount: rec.dailyRushCount, nextCost: getRushTicketCost(spec.id, nowMs) };
+        }
+
+        var pendingCompensations = Object.create(null);
+        function getCompBucket(create) {
+            var sk = resolveStorageKey();
+            if (!pendingCompensations[sk] && create) {
+                pendingCompensations[sk] = { bossTickets: Object.create(null), rushTickets: Object.create(null), rushClaims: Object.create(null) };
+            }
+            return pendingCompensations[sk] || null;
+        }
+        function applyCompensationsToState(st) {
+            var b = getCompBucket(false);
+            if (!b || !st) return st;
+            var dirtyComp = false;
+            var bk = Object.keys(b.bossTickets);
+            for (var i = 0; i < bk.length; i++) {
+                var bid = bk[i];
+                if (st.bosses && st.bosses[bid]) {
+                    st.bosses[bid].dailyRushDate = b.bossTickets[bid].dailyRushDate;
+                    st.bosses[bid].dailyRushCount = b.bossTickets[bid].dailyRushCount;
+                    dirtyComp = true;
+                }
+            }
+            var rk = Object.keys(b.rushTickets);
+            for (var j = 0; j < rk.length; j++) {
+                var rid = rk[j];
+                if (st.rush && st.rush[rid]) {
+                    st.rush[rid].dailyRushDate = b.rushTickets[rid].dailyRushDate;
+                    st.rush[rid].dailyRushCount = b.rushTickets[rid].dailyRushCount;
+                    dirtyComp = true;
+                }
+            }
+            var ck = Object.keys(b.rushClaims);
+            for (var k = 0; k < ck.length; k++) {
+                var cid = ck[k];
+                if (st.rush && st.rush[cid]) {
+                    st.rush[cid].lastFormalClearAt = b.rushClaims[cid];
+                    dirtyComp = true;
+                }
+            }
+            // 若儲存空間已恢復，順手把待還原狀態落盤並清掉補償表
+            if (dirtyComp && saveState(st)) {
+                delete pendingCompensations[resolveStorageKey()];
+            }
+            return st;
+        }
+
+        function restoreRushTicket(bossId, prevSnapshot) {
+            if (!prevSnapshot) return false;
+            var spec = getBossSpec(bossId);
+            var st = loadState();
+            var rec = st.bosses[spec.id];
+            rec.dailyRushDate = prevSnapshot.dailyRushDate;
+            rec.dailyRushCount = prevSnapshot.dailyRushCount;
+            if (saveState(st)) {
+                var b = getCompBucket(false);
+                if (b && b.bossTickets) delete b.bossTickets[spec.id];
+                return true;
+            }
+            // P0-B：還原寫檔再次失敗時寫入記憶體補償，避免當下讀回舊磁碟造成急襲次數多算
+            getCompBucket(true).bossTickets[spec.id] = { dailyRushDate: prevSnapshot.dailyRushDate, dailyRushCount: prevSnapshot.dailyRushCount };
+            return false;
         }
 
         function canEnterFormal(bossId, difficulty, nowMs, playerGold) {
@@ -945,7 +1184,173 @@
             };
         }
 
+        // ---- 連戰帳本：與單王冷卻、急襲次數各自獨立 ----
+
+        /**
+         * 改一筆連戰紀錄並寫檔。寫檔失敗就把 rec 整筆還原並回 null，呼叫端不可當成已記帳
+         */
+        function updateRushRecord(rushId, mutate) {
+            var st = loadState();
+            var before = JSON.stringify(st.rush[rushId]);
+            mutate(st.rush[rushId]);
+            if (saveState(st)) return st.rush[rushId];
+            st.rush[rushId] = JSON.parse(before);
+            return null;
+        }
+
+        function rushLedgerFail(reason) {
+            return { ok: false, persisted: false, reason: reason };
+        }
+
+        function toLedgerTime(nowMs) {
+            var t = nowMs != null ? Number(nowMs) : NaN;
+            return Number.isFinite(t) ? t : Date.now(); // 壞掉的時間寫進帳本會變成沒有冷卻
+        }
+
+        function getRushRecord(rushId) {
+            return loadState().rush[rushId] || createEmptyRushRecord();
+        }
+
+        function getRushCooldownLeftSec(rushId, nowMs) {
+            var spec = getRushSpec(rushId);
+            if (!spec) return 0;
+            var rec = getRushRecord(rushId);
+            if (!rec.lastFormalClearAt) return 0;
+            var now = nowMs != null ? Number(nowMs) : Date.now();
+            // 防系統時鐘往回調導致未來時間戳卡住超長冷卻
+            if (rec.lastFormalClearAt > now + 5000) return 0;
+            var elapsedSec = Math.max(0, (now - rec.lastFormalClearAt) / 1000);
+            return Math.max(0, Math.ceil(spec.cooldownSec - elapsedSec));
+        }
+
+        function canEnterRushFormal(rushId, difficulty, nowMs, playerGold) {
+            var spec = getRushSpec(rushId);
+            var tier = hasOwn(DIFFICULTY_TIERS, difficulty) ? DIFFICULTY_TIERS[difficulty] : null; // 不認得的難度不退回體驗版
+            var rec = getRushRecord(rushId);
+            var cnt = rec.dailyRushDate === taipeiDateKey(nowMs) ? rec.dailyRushCount : 0;
+            var ticketGold = spec ? spec.ticketGold : 0;
+            var rushTicketGold = Math.round(ticketGold * Math.pow(2, Math.min(8, cnt)));
+            var formalOk = !!spec && !!tier && tier.allowFormalLoot;
+            var cdLeft = formalOk ? getRushCooldownLeftSec(rushId, nowMs) : 0;
+            var reason = 'ready';
+            if (!spec) reason = 'unknown_rush';
+            else if (!tier) reason = 'invalid_difficulty';
+            else if (!tier.allowFormalLoot) reason = 'practice_tier_no_formal_loot';
+            else if (cdLeft > 0) reason = 'cooldown_active';
+            return {
+                ok: reason === 'ready',
+                reason: reason,
+                cooldownLeftSec: cdLeft,
+                ticketGold: ticketGold,
+                rushTicketGold: rushTicketGold,
+                dailyRushCount: cnt,
+                canPayTicket: formalOk && (Number(playerGold) || 0) >= rushTicketGold
+            };
+        }
+
+        function consumeRushModeTicket(rushId, nowMs) {
+            var spec = getRushSpec(rushId);
+            if (!spec) return Object.assign(rushLedgerFail('unknown_rush'), { dailyRushCount: 0, nextCost: 0 });
+            var today = taipeiDateKey(nowMs);
+            var prevSnapshot = null;
+            var rec = updateRushRecord(rushId, function (r) {
+                prevSnapshot = { dailyRushDate: r.dailyRushDate, dailyRushCount: r.dailyRushCount };
+                if (r.dailyRushDate !== today) {
+                    r.dailyRushDate = today;
+                    r.dailyRushCount = 0;
+                }
+                r.dailyRushCount += 1;
+            });
+            if (!rec) return rushLedgerFail('ledger_save_failed');
+            var outTk = {
+                ok: true,
+                persisted: true,
+                dailyRushCount: rec.dailyRushCount,
+                nextCost: Math.round(spec.ticketGold * Math.pow(2, Math.min(8, rec.dailyRushCount)))
+            };
+            Object.defineProperty(outTk, 'prevSnapshot', { value: prevSnapshot, enumerable: false });
+            return outTk;
+        }
+
+        function restoreRushModeTicket(rushId, prevSnapshot) {
+            if (!getRushSpec(rushId) || !prevSnapshot) return false;
+            var ok = !!updateRushRecord(rushId, function (r) {
+                r.dailyRushDate = prevSnapshot.dailyRushDate;
+                r.dailyRushCount = prevSnapshot.dailyRushCount;
+            });
+            if (ok) {
+                var b = getCompBucket(false);
+                if (b && b.rushTickets) delete b.rushTickets[rushId];
+                return true;
+            }
+            getCompBucket(true).rushTickets[rushId] = { dailyRushDate: prevSnapshot.dailyRushDate, dailyRushCount: prevSnapshot.dailyRushCount };
+            return false;
+        }
+
+        /**
+         * 正式連戰任一關的獎勵寫入前呼叫：立刻起算並落盤該路線冷卻，避免帳本寫失敗卻領完首關棄場重刷。
+         * 若隨後存檔寫入失敗，呼叫 restoreRushStageClaim 還原 prevLastFormalClearAt。
+         */
+        function recordRushStageClaim(rushId, nowMs) {
+            if (!getRushSpec(rushId)) return rushLedgerFail('unknown_rush');
+            var prevLastFormalClearAt = 0;
+            var rec = updateRushRecord(rushId, function (r) {
+                prevLastFormalClearAt = r.lastFormalClearAt || 0;
+                r.lastFormalClearAt = toLedgerTime(nowMs);
+            });
+            if (!rec) return rushLedgerFail('ledger_save_failed');
+            var outClaim = { ok: true, persisted: true, record: JSON.parse(JSON.stringify(rec)) };
+            Object.defineProperty(outClaim, 'prevLastFormalClearAt', { value: prevLastFormalClearAt, enumerable: false });
+            return outClaim;
+        }
+
+        function restoreRushStageClaim(rushId, prevLastFormalClearAt) {
+            if (!getRushSpec(rushId)) return false;
+            var targetTs = Number(prevLastFormalClearAt) || 0;
+            var ok = !!updateRushRecord(rushId, function (r) {
+                r.lastFormalClearAt = targetTs;
+            });
+            if (ok) {
+                var b = getCompBucket(false);
+                if (b && b.rushClaims) delete b.rushClaims[rushId];
+                return true;
+            }
+            getCompBucket(true).rushClaims[rushId] = targetTs;
+            return false;
+        }
+
+        function recordRushVictory(rushId, difficulty, totalElapsedSec, nowMs, isFormal) {
+            if (!getRushSpec(rushId)) {
+                return Object.assign(rushLedgerFail('unknown_rush'), { isNewRecord: false, bestClearSec: null, formalClears: 0, practiceClears: 0 });
+            }
+            var tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS.practice;
+            var sec = Number(totalElapsedSec);
+            var isNewRecord = false;
+            var rec = updateRushRecord(rushId, function (r) {
+                var prevBest = r.bestClearSec[tier.id] != null ? Number(r.bestClearSec[tier.id]) : null;
+                // 時間不合理就只記通關、不記紀錄，免得留下永遠破不了的最快時間
+                isNewRecord = Number.isFinite(sec) && sec > 0 && (prevBest == null || sec < prevBest);
+                if (isNewRecord) r.bestClearSec[tier.id] = +sec.toFixed(2);
+                if (isFormal && tier.allowFormalLoot) {
+                    r.lastFormalClearAt = toLedgerTime(nowMs);
+                    r.formalClears += 1;
+                } else {
+                    r.practiceClears += 1;
+                }
+            });
+            if (!rec) return rushLedgerFail('ledger_save_failed');
+            return {
+                ok: true,
+                persisted: true,
+                isNewRecord: isNewRecord,
+                bestClearSec: rec.bestClearSec[tier.id] != null ? rec.bestClearSec[tier.id] : null,
+                formalClears: rec.formalClears,
+                practiceClears: rec.practiceClears
+            };
+        }
+
         function clearForTest() {
+            delete pendingCompensations[resolveStorageKey()];
             if (storage && typeof storage.removeItem === 'function') {
                 storage.removeItem(resolveStorageKey());
             }
@@ -959,8 +1364,17 @@
             getCooldownLeftSec: getCooldownLeftSec,
             getRushTicketCost: getRushTicketCost,
             consumeRushTicket: consumeRushTicket,
+            restoreRushTicket: restoreRushTicket,
             canEnterFormal: canEnterFormal,
             recordVictory: recordVictory,
+            getRushRecord: getRushRecord,
+            getRushCooldownLeftSec: getRushCooldownLeftSec,
+            canEnterRushFormal: canEnterRushFormal,
+            consumeRushModeTicket: consumeRushModeTicket,
+            restoreRushModeTicket: restoreRushModeTicket,
+            recordRushStageClaim: recordRushStageClaim,
+            restoreRushStageClaim: restoreRushStageClaim,
+            recordRushVictory: recordRushVictory,
             clearForTest: clearForTest
         };
     }
@@ -1247,6 +1661,13 @@
         matchIdleBossId: matchIdleBossId,
         getBossIntelState: getBossIntelState,
         grantIdleBossIntel: grantIdleBossIntel,
+        BOSS_RUSH_ORDER: BOSS_RUSH_ORDER,
+        BOSS_RUSH_CATALOG: BOSS_RUSH_CATALOG,
+        RUSH_BLESSING_ORDER: RUSH_BLESSING_ORDER,
+        RUSH_BLESSING_CATALOG: RUSH_BLESSING_CATALOG,
+        rollRushBlessingChoices: rollRushBlessingChoices,
+        aggregateRushBlessings: aggregateRushBlessings,
+        computeRushClearBonusMap: computeRushClearBonusMap,
         createBossHallLedger: createBossHallLedger,
         createEncounterTracker: createEncounterTracker
     };
