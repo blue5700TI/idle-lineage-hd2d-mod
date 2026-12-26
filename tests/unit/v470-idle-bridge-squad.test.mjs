@@ -294,4 +294,236 @@ test('v4.7.0：rpg-scene 與 l1-window-manager 結構守門（直飛分頁＋隊
     assert.match(dockSrc, /l1-dragon-status-pill/, '底部魔龍鈕須內建戰況提示小標');
     assert.match(dockSrc, /data-dash-hall="rush"/, '底部殿堂儀表須支援一鍵直飛連戰試煉');
     assert.match(dockSrc, /data-dash-hall="chronicle"/, '底部殿堂儀表須支援一鍵直飛亞丁英靈名冊');
+    assert.match(dockSrc, /function syncDragonStatusPill/, 'l1-dock.js 須將魔龍頭戰況小標抽出並於定期同步呼叫');
+});
+
+test('v4.8.1 P0-1：saveGame 失敗或拋 QuotaExceededError 時完整回滾 allies、不同步註冊表、解散零重複經驗結算', () => {
+    const slotMap = {
+        '2': { cls: 'knight', name: '騎士2', lv: 82, classicMode: false, eq: {} },
+        '3': { cls: 'elf', name: '妖精3', lv: 85, classicMode: false, eq: {} }
+    };
+
+    // 1. quickFillBestMercenaries：saveGame 回 false → 回滾、不寫註冊表
+    const p1 = { cls: 'royal', name: '王族', classicMode: false, d: { cha: 45 }, allies: [] };
+    let regSync1 = 0;
+    const rFillFalse = SHELL.quickFillBestMercenaries({
+        player: p1,
+        currentSlot: 4,
+        maxSlots: 16,
+        readSlotPlayer: (s) => slotMap[s] || null,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        buildAllyFn: (s) => ({ _slot: String(s), _allyName: slotMap[s].name, lv: slotMap[s].lv }),
+        saveGameFn: () => false,
+        syncRegistryFn: () => { regSync1++; },
+        silentLog: true
+    });
+    assert.equal(rFillFalse.ok, false);
+    assert.equal(rFillFalse.reason, 'save_failed');
+    assert.equal(p1.allies.length, 0, 'saveGame=false 必須回滾 allies');
+    assert.equal(regSync1, 0, 'saveGame=false 不可同步註冊表');
+
+    // 2. quickFillBestMercenaries：saveGame 拋 QuotaExceededError → 同樣回滾
+    const rFillThrow = SHELL.quickFillBestMercenaries({
+        player: p1,
+        currentSlot: 4,
+        maxSlots: 16,
+        readSlotPlayer: (s) => slotMap[s] || null,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        buildAllyFn: (s) => ({ _slot: String(s), _allyName: slotMap[s].name, lv: slotMap[s].lv }),
+        saveGameFn: () => { throw new Error('QuotaExceededError'); },
+        syncRegistryFn: () => { regSync1++; },
+        silentLog: true
+    });
+    assert.equal(rFillThrow.ok, false);
+    assert.equal(rFillThrow.reason, 'save_failed');
+    assert.equal(p1.allies.length, 0);
+    assert.equal(regSync1, 0);
+
+    // 3. quickToggleMercenarySlot 解散失敗：不得結算經驗也不得丟失原傭兵
+    const origAlly = { _slot: '2', _allyName: '騎士2', lv: 82, _earnedExp: 7777 };
+    const p2 = { cls: 'royal', name: '王族', classicMode: false, d: { cha: 45 }, allies: [origAlly] };
+    let settledExpCalls = 0;
+    let regSync2 = 0;
+    const rDismissFail = SHELL.quickToggleMercenarySlot('2', {
+        player: p2,
+        currentSlot: 4,
+        maxSlots: 16,
+        readSlotPlayer: (s) => slotMap[s] || null,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        saveGameFn: () => false,
+        settleAllyExpFn: () => { settledExpCalls++; return 7777; },
+        syncRegistryFn: () => { regSync2++; },
+        silentLog: true
+    });
+    assert.equal(rDismissFail.ok, false);
+    assert.equal(rDismissFail.reason, 'save_failed');
+    assert.equal(p2.allies.length, 1, '解散存檔失敗必須保留原傭兵');
+    assert.equal(p2.allies[0]._earnedExp, 7777);
+    assert.equal(settledExpCalls, 0, '解散存檔失敗嚴禁提前寫入待領經驗帳本');
+    assert.equal(regSync2, 0);
+
+    // 4. quickToggleMercenarySlot 招募失敗：必須回滾
+    const p3 = { cls: 'royal', name: '王族', classicMode: false, d: { cha: 45 }, allies: [] };
+    const rHireFail = SHELL.quickToggleMercenarySlot('3', {
+        player: p3,
+        currentSlot: 4,
+        maxSlots: 16,
+        readSlotPlayer: (s) => slotMap[s] || null,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        buildAllyFn: (s) => ({ _slot: String(s), _allyName: slotMap[s].name, lv: slotMap[s].lv }),
+        saveGameFn: () => { throw new Error('QuotaExceededError'); },
+        silentLog: true
+    });
+    assert.equal(rHireFail.ok, false);
+    assert.equal(rHireFail.reason, 'save_failed');
+    assert.equal(p3.allies.length, 0);
+
+    // 5. quickRefreshAllMercenaries 存檔失敗：必須回復舊裝備快照（自訂刷新函式與正式原子刷新雙路徑）
+    const oldSnap = { _slot: '2', _allyName: '舊騎士', lv: 82 };
+    const p4 = { cls: 'royal', name: '王族', classicMode: false, d: { cha: 45 }, allies: [oldSnap] };
+    const rRefFail = SHELL.quickRefreshAllMercenaries({
+        player: p4,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        refreshAllFn: () => { p4.allies[0]._allyName = '新騎士'; p4.allies[0].lv = 83; return 1; },
+        saveGameFn: () => false,
+        silentLog: true
+    });
+    assert.equal(rRefFail.ok, false);
+    assert.equal(rRefFail.reason, 'save_failed');
+    assert.equal(p4.allies[0]._allyName, '舊騎士');
+    assert.equal(p4.allies[0].lv, 82);
+
+    // 6. 正式原子兩段式刷新：saveGame=false 或拋 QuotaExceededError → 0 經驗結算、0 註冊表同步、完整還原 _expGained；成功後僅結算 1 次
+    const p5 = {
+        cls: 'royal',
+        name: '王族',
+        classicMode: false,
+        d: { cha: 45 },
+        allies: [{ _slot: '1', _allyName: '分身1', lv: 85, _expGained: 12345, _hiredAt: 999 }]
+    };
+    let settleAtomicCalls = 0;
+    let regAtomicCalls = 0;
+    const baseAtomicOpts = {
+        player: p5,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        buildAllyFn: (s) => ({ _slot: String(s), _allyName: '分身1新', lv: 85, _expGained: 0 }),
+        settleAllyExpFn: (ally) => { settleAtomicCalls += Math.floor(ally._expGained || 0); return ''; },
+        syncRegistryFn: () => { regAtomicCalls++; },
+        silentLog: true
+    };
+    const rAtom1 = SHELL.quickRefreshAllMercenaries({ ...baseAtomicOpts, saveGameFn: () => false });
+    assert.equal(rAtom1.ok, false);
+    assert.equal(rAtom1.reason, 'save_failed');
+    assert.equal(settleAtomicCalls, 0, '原子刷新存檔回 false 嚴禁結算經驗');
+    assert.equal(regAtomicCalls, 0, '原子刷新存檔回 false 嚴禁同步註冊表');
+    assert.equal(p5.allies[0]._expGained, 12345, '失敗必須保留原本累積經驗');
+
+    const rAtom2 = SHELL.quickRefreshAllMercenaries({ ...baseAtomicOpts, saveGameFn: () => { throw new Error('QuotaExceededError'); } });
+    assert.equal(rAtom2.ok, false);
+    assert.equal(rAtom2.reason, 'save_failed');
+    assert.equal(settleAtomicCalls, 0, '原子刷新拋 QuotaExceededError 嚴禁結算經驗');
+    assert.equal(regAtomicCalls, 0, '原子刷新拋 QuotaExceededError 嚴禁同步註冊表');
+    assert.equal(p5.allies[0]._expGained, 12345);
+
+    const rAtomOk = SHELL.quickRefreshAllMercenaries({ ...baseAtomicOpts, saveGameFn: () => true });
+    assert.equal(rAtomOk.ok, true);
+    assert.equal(settleAtomicCalls, 12345, '落盤成功後精準結算 1 次累積經驗');
+    assert.equal(regAtomicCalls, 1);
+    assert.equal(p5.allies[0]._expGained, 0, '落盤後新快照累積經驗應歸零');
+});
+
+test('v4.8.1 P1-1 / P1-3 / P1-4 / P2-1：16 槽線性掃描零 N² 解壓、拒絕本尊槽、逃生開關拒寫、未來時間戳防負冷卻', () => {
+    const pRoyal = { cls: 'royal', name: '本尊4', classicMode: false, d: { cha: 45 }, allies: [] };
+    const slotMap = {};
+    for (let i = 1; i <= 16; i++) {
+        slotMap[String(i)] = (i === 4)
+            ? pRoyal
+            : { cls: 'knight', name: '分身' + i, lv: 70 + i, classicMode: false, eq: {}, allies: (i === 5 ? [{ _slot: '6' }] : []) };
+    }
+
+    // P1-1：單次掃描 16 槽僅呼叫 readSlotPlayer 15 次（排除本尊槽），且能推導出槽 6 已被分身 5 僱用
+    let readCalls = 0;
+    const scan = SHELL.scanAccountMercenarySlots({
+        player: pRoyal,
+        currentSlot: 4,
+        maxSlots: 16,
+        noCache: true,
+        readSlotPlayer: (s) => { readCalls++; return slotMap[s] || null; }
+    });
+    assert.equal(scan.ok, true);
+    assert.equal(readCalls, 15, '16 槽掃描須線性 O(N) 最多讀取 15 次，禁止 N² 重複解壓');
+    assert.equal(scan.slots.find((x) => x.slot === '6').status, 'hired_other', '單次掃描即可辨識他角僱用');
+
+    // P1-3：quickToggleMercenarySlot 獨立拒絕本尊槽
+    const rSelf = SHELL.quickToggleMercenarySlot('4', {
+        player: pRoyal,
+        currentSlot: 4,
+        maxSlots: 16,
+        readSlotPlayer: (s) => slotMap[s] || null,
+        writerLock: { canWriteNow() { return { ok: true }; } },
+        silentLog: true
+    });
+    assert.equal(rSelf.ok, false);
+    assert.equal(rSelf.reason, 'self_slot');
+
+    // P1-4：AFK_TOGGLES 關閉 mod_shell_integrate 時全面拒寫
+    const origToggles = globalThis.AFK_TOGGLES;
+    try {
+        globalThis.AFK_TOGGLES = { enabled: () => false };
+        const rDisFill = SHELL.quickFillBestMercenaries({
+            player: pRoyal,
+            currentSlot: 4,
+            readSlotPlayer: (s) => slotMap[s] || null,
+            writerLock: { canWriteNow() { return { ok: true }; } },
+            silentLog: true
+        });
+        assert.equal(rDisFill.ok, false);
+        assert.equal(rDisFill.reason, 'disabled');
+        const rDisTog = SHELL.quickToggleMercenarySlot('2', {
+            player: pRoyal,
+            currentSlot: 4,
+            readSlotPlayer: (s) => slotMap[s] || null,
+            writerLock: { canWriteNow() { return { ok: true }; } },
+            silentLog: true
+        });
+        assert.equal(rDisTog.ok, false);
+        assert.equal(rDisTog.reason, 'disabled');
+    } finally {
+        if (origToggles === undefined) delete globalThis.AFK_TOGGLES;
+        else globalThis.AFK_TOGGLES = origToggles;
+    }
+
+    // P2-1：未來時間戳超前超過 5 秒容錯時冷卻歸 0
+    const nowMs = 10_000_000;
+    const futureLedger = {
+        peekState() {
+            return {
+                bosses: { blackelder: { lastFormalClearAt: nowMs + 86_400_000 } },
+                rush: { trio: { lastFormalClearAt: nowMs + 86_400_000 } }
+            };
+        }
+    };
+    const sumFut = SHELL.computeBossHallBridgeSummary({
+        bossHallApi: BOSS_HALL,
+        ledger: futureLedger,
+        player: { cls: 'knight', name: '騎士', modBossIntel: {}, modBossSigils: { counts: {} } },
+        currentSlot: 1,
+        nowMs
+    });
+    assert.equal(sumFut.bosses.find((b) => b.id === 'blackelder').cdLeftSec, 0, '超前 1 天的未來時間戳應視為冷卻歸 0');
+    assert.equal(sumFut.rushes.find((r) => r.id === 'trio').cdLeftSec, 0);
+});
+
+test('v4.8.1 P0-2：傭兵名稱渲染路徑 XSS 轉義守門（10-ui-tabs / 06-status-allies / l1-window-manager）', () => {
+    const tabsSrc = fs.readFileSync(path.join(ROOT, 'js/10-ui-tabs.js'), 'utf8');
+    const alliesSrc = fs.readFileSync(path.join(ROOT, 'js/06-status-allies.js'), 'utf8');
+    const winMgrSrc = fs.readFileSync(path.join(ROOT, 'ui/l1-window-manager.js'), 'utf8');
+
+    assert.ok(!tabsSrc.includes('text-slate-400">${a._allyName}'), '倒地傭兵卡不可直接插入未轉義 a._allyName');
+    assert.ok(!tabsSrc.includes('text-slate-100">${a._allyName}'), '正常傭兵卡不可直接插入未轉義 a._allyName');
+    assert.ok(!tabsSrc.includes('text-slate-100">${a._allyName ||'), '傭兵技能卡不可直接插入未轉義 a._allyName');
+    assert.match(alliesSrc, /function _escMercHtml/, '06-status-allies.js 須具備 _escMercHtml 轉義函式');
+    assert.ok(!alliesSrc.includes('已招募 ${a._allyName}'), 'toggleAlly 日誌不可直接插入未轉義 a._allyName');
+    assert.ok(!alliesSrc.includes('text-emerald-300">${ally._allyName} 累積的'), '_settleAllyExp 與 _settleAllyExpDirect 不可直接插入未轉義 ally._allyName');
+    assert.match(winMgrSrc, /function isShellRecruitEnabled/, 'l1-window-manager.js 須於開啟與渲染招募頁時驗證逃生開關');
 });

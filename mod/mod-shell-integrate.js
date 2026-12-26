@@ -104,8 +104,18 @@
         assistPopoverOpen: false,
         rpgQuickPopoverOpen: false,
         rpgBadgeSig: '',
-        bossLedgerCache: null
+        bossLedgerCache: null,
+        mercScanCache: null,
+        mobileRecruitFlash: '',
+        mobileRecruitFlashErr: false
     };
+
+    var CLOCK_SKEW_TOLERANCE_MS = 5000;
+    var MERC_SCAN_TTL_MS = 5000;
+
+    function invalidateMercScanCache() {
+        state.mercScanCache = null;
+    }
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -316,7 +326,9 @@
             var rec = bossesState[bid] || {};
             var cdSec = Math.max(0, Number(spec.cooldownSec) || 600);
             var lastAt = Number(rec.lastFormalClearAt) || 0;
-            var cdLeftSec = lastAt > 0 ? Math.max(0, Math.ceil((lastAt + cdSec * 1000 - nowMs) / 1000)) : 0;
+            var cdLeftSec = (lastAt > 0 && lastAt <= nowMs + CLOCK_SKEW_TOLERANCE_MS)
+                ? Math.max(0, Math.ceil((lastAt + cdSec * 1000 - nowMs) / 1000))
+                : 0;
             var intelCnt = Math.max(0, Math.floor(Number(intelMap[bid] || 0)));
             var sigilCnt = Math.max(0, Math.floor(Number(sigilMap[bid] || 0)));
             totalIntelCalc += intelCnt;
@@ -347,7 +359,9 @@
             var rRec = rushesState[rid] || {};
             var rCdSec = Math.max(0, Number(rSpec.cooldownSec) || 1800);
             var rLastAt = Number(rRec.lastFormalClearAt) || 0;
-            var rCdLeft = rLastAt > 0 ? Math.max(0, Math.ceil((rLastAt + rCdSec * 1000 - nowMs) / 1000)) : 0;
+            var rCdLeft = (rLastAt > 0 && rLastAt <= nowMs + CLOCK_SKEW_TOLERANCE_MS)
+                ? Math.max(0, Math.ceil((rLastAt + rCdSec * 1000 - nowMs) / 1000))
+                : 0;
             var rReady = rCdLeft <= 0;
             if (rReady) readyRushCount++;
             if (rCdLeft < minRushCdSec) minRushCdSec = rCdLeft;
@@ -483,6 +497,15 @@
             if (a && a._slot != null) activeSlotSet[String(a._slot)] = true;
         });
 
+        var activeCount = allies.length;
+        var canUseCache = !opts.noCache && opts.player === undefined && !opts.readSlotPlayer && !opts.isHiredByOther && opts.antharasHelpers === undefined;
+        var cacheNow = Date.now();
+        var alliesKey = allies.map(function (a) { return String(a._slot || '') + ':' + Math.floor(Number(a.lv) || 0); }).join(',');
+        var cacheKey = String(curSlot == null ? '' : curSlot) + '|' + (p.classicMode ? '1' : '0') + '|' + cap + '|' + alliesKey;
+        if (canUseCache && state.mercScanCache && state.mercScanCache.key === cacheKey && (cacheNow - state.mercScanCache.at) < MERC_SCAN_TTL_MS) {
+            return state.mercScanCache.value;
+        }
+
         var helpers = [];
         try {
             if (typeof opts.antharasHelpers === 'function') helpers = opts.antharasHelpers() || [];
@@ -492,21 +515,44 @@
         var helperSet = {};
         helpers.forEach(function (s) { helperSet[String(s)] = true; });
 
-        var slots = [];
-        var availableCount = 0;
+        // 單次遍歷讀完所有存檔位，同時從記憶體計算他角僱傭索引，避免 16×15=240 次重複 LZ 解壓
+        var loadedSlots = [];
+        var inferredHiredMap = Object.create(null);
         for (var n = 1; n <= maxSlots; n++) {
             var sStr = String(n);
             if (curSlot != null && sStr === String(curSlot)) continue;
             var src = readSlotPlayer(sStr);
             if (!src || !src.cls) continue;
             if (!!src.classicMode !== !!p.classicMode) continue;
+            loadedSlots.push({ slot: sStr, src: src });
+            if (Array.isArray(src.allies) && src.allies.length) {
+                var empName = src.name || '未命名';
+                for (var ai = 0; ai < src.allies.length; ai++) {
+                    var al = src.allies[ai];
+                    if (!al || al._slot == null) continue;
+                    var tSlot = String(al._slot);
+                    var rec = { employerSlot: sStr, employerName: empName, hiredAt: Number(al._hiredAt) || 0 };
+                    var prev = inferredHiredMap[tSlot];
+                    if (!prev || rec.hiredAt < prev.hiredAt || (rec.hiredAt === prev.hiredAt && Number(rec.employerSlot) < Number(prev.employerSlot))) {
+                        inferredHiredMap[tSlot] = rec;
+                    }
+                }
+            }
+        }
 
-            var isActive = !!activeSlotSet[sStr];
+        var slots = [];
+        var availableCount = 0;
+        for (var li = 0; li < loadedSlots.length; li++) {
+            var entry = loadedSlots[li];
+            var sStr2 = entry.slot;
+            var src2 = entry.src;
+
+            var isActive = !!activeSlotSet[sStr2];
             var hiredOther = null;
             if (!isActive) {
                 try {
-                    if (typeof opts.isHiredByOther === 'function') hiredOther = opts.isHiredByOther(sStr);
-                    else if (typeof mercSlotHiredByOther === 'function') hiredOther = mercSlotHiredByOther(sStr);
+                    if (typeof opts.isHiredByOther === 'function') hiredOther = opts.isHiredByOther(sStr2);
+                    else hiredOther = inferredHiredMap[sStr2] || null;
                 } catch (eO) { hiredOther = null; }
             }
             var status = 'available';
@@ -515,7 +561,7 @@
             if (isActive) {
                 status = 'active';
                 statusLabel = '出戰中';
-            } else if (helperSet[sStr]) {
+            } else if (helperSet[sStr2]) {
                 status = 'antharas_helper';
                 statusLabel = '龍穴助戰';
             } else if (hiredOther) {
@@ -526,17 +572,17 @@
                 availableCount++;
             }
 
-            var lv = Math.max(1, Math.floor(Number(src.lv) || 1));
-            var clsName = CLASS_LABEL_MAP[src.cls] || src.cls;
-            var displayName = (src.name && String(src.name).trim()) ? String(src.name).trim() : (clsName + ' #' + sStr);
+            var lv = Math.max(1, Math.floor(Number(src2.lv) || 1));
+            var clsName = CLASS_LABEL_MAP[src2.cls] || src2.cls;
+            var displayName = (src2.name && String(src2.name).trim()) ? String(src2.name).trim() : (clsName + ' #' + sStr2);
             slots.push({
-                slot: sStr,
+                slot: sStr2,
                 name: displayName,
-                cls: src.cls,
+                cls: src2.cls,
                 clsName: clsName,
                 lv: lv,
-                weaponText: formatMercWeapon(src, dbItems),
-                score: computeMercScore(src, dbItems),
+                weaponText: formatMercWeapon(src2, dbItems),
+                score: computeMercScore(src2, dbItems),
                 status: status,
                 statusLabel: statusLabel,
                 employerName: employerName
@@ -552,8 +598,7 @@
             return Number(a.slot) - Number(b.slot);
         });
 
-        var activeCount = allies.length;
-        return {
+        var result = {
             ok: true,
             cap: cap,
             activeCount: activeCount,
@@ -566,10 +611,17 @@
             cha: Math.max(0, Math.floor((p.d && p.d.cha) || 0)),
             slots: slots
         };
+        if (canUseCache) {
+            state.mercScanCache = { key: cacheKey, at: cacheNow, value: result };
+        }
+        return result;
     }
 
     function checkMercWriteGate(opts) {
         opts = opts || {};
+        if (opts.bypassToggleCheck !== true && !isEnabled()) {
+            return { ok: false, reason: 'disabled', message: '已停用原版介面整合開關，請改至城鎮傭兵公會操作' };
+        }
         var p = (opts.player !== undefined) ? opts.player : (hasLoadedPlayer() ? player : null);
         if (!p || !p.cls) return { ok: false, reason: 'no_player', message: '請先登入角色再管理傭兵隊伍' };
         var lock = opts.writerLock || root.MOD_WRITER_LOCK || root.MOD_RUNTIME || null;
@@ -586,19 +638,25 @@
         return { ok: true, player: p };
     }
 
+    function safeRunSaveGame(opts) {
+        var saveFn = (opts && opts.saveGameFn !== undefined)
+            ? opts.saveGameFn
+            : (typeof saveGame === 'function' ? saveGame : null);
+        if (!saveFn) return true;
+        try {
+            var res = saveFn();
+            return res !== false;
+        } catch (eS) {
+            return false;
+        }
+    }
+
     function syncAfterMercMutation(opts) {
         opts = opts || {};
-        var saveFn = opts.saveGameFn || (typeof saveGame === 'function' ? saveGame : null);
+        invalidateMercScanCache();
         var regFn = opts.syncRegistryFn || (typeof syncMercenaryEmploymentRegistry === 'function' ? syncMercenaryEmploymentRegistry : null);
         var uiFn = opts.updateUiFn || (typeof updateUI === 'function' ? updateUI : null);
         var sqFn = opts.renderSquadFn || (typeof renderSquadPanel === 'function' ? renderSquadPanel : null);
-        var saved = true;
-        if (saveFn) {
-            try {
-                var sRes = saveFn();
-                if (sRes === false) saved = false;
-            } catch (eS) { saved = false; }
-        }
         if (regFn) { try { regFn(true); } catch (eR) {} }
         if (uiFn) { try { uiFn(); } catch (eU) {} }
         if (sqFn) { try { sqFn(); } catch (eQ) {} }
@@ -611,7 +669,7 @@
             }
         }
         try { refreshRpgStatusBadge(); } catch (eB) {}
-        return saved;
+        return true;
     }
 
     function quickFillBestMercenaries(opts) {
@@ -621,7 +679,7 @@
         var p = gate.player;
         if (!Array.isArray(p.allies)) p.allies = [];
 
-        var scan = scanAccountMercenarySlots(opts);
+        var scan = scanAccountMercenarySlots(Object.assign({}, opts, { noCache: true }));
         if (scan.openSlots <= 0) {
             return {
                 ok: true,
@@ -651,6 +709,8 @@
         var hiredCheckFn = opts.isHiredByOther || (typeof mercSlotHiredByOther === 'function' ? mercSlotHiredByOther : null);
         var losesFn = opts.mercClaimLosesToFn || (typeof mercClaimLosesTo === 'function' ? mercClaimLosesTo : null);
         var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        var prevAllies;
+        try { prevAllies = JSON.parse(JSON.stringify(p.allies)); } catch (eCl) { prevAllies = p.allies.slice(); }
         var need = scan.openSlots;
         var added = [];
         var skipped = [];
@@ -669,11 +729,25 @@
         }
 
         if (!added.length) {
+            p.allies = prevAllies;
             return { ok: false, reason: 'build_failed', added: [], message: '未能成功招募可用分身，請確認存檔完整' };
         }
 
-        var saveFn = opts.saveGameFn || (typeof saveGame === 'function' ? saveGame : null);
-        if (saveFn) { try { saveFn(); } catch (eS1) {} }
+        // 先真實落盤，存檔失敗或拋例外立即完整回滾記憶體且不寫僱傭註冊表
+        if (!safeRunSaveGame(opts)) {
+            p.allies = prevAllies;
+            invalidateMercScanCache();
+            return {
+                ok: false,
+                reason: 'save_failed',
+                added: [],
+                activeCount: prevAllies.filter(Boolean).length,
+                cap: scan.cap,
+                message: '存檔失敗（可能空間不足或失鎖），已還原原本傭兵編組'
+            };
+        }
+
+        var hadRivalDrop = false;
         if (hiredCheckFn && losesFn) {
             for (var j = added.length - 1; j >= 0; j--) {
                 var aSlot = added[j].slot;
@@ -684,8 +758,14 @@
                     p.allies = p.allies.filter(function (x) { return x !== aObj; });
                     added.splice(j, 1);
                     skipped.push(aSlot);
+                    hadRivalDrop = true;
                 }
             }
+        }
+        if (hadRivalDrop && !safeRunSaveGame(opts)) {
+            p.allies = prevAllies;
+            invalidateMercScanCache();
+            return { ok: false, reason: 'save_failed', added: [], message: '競態回寫存檔失敗，已還原原本傭兵編組' };
         }
 
         syncAfterMercMutation(opts);
@@ -710,21 +790,140 @@
         var gate = checkMercWriteGate(opts);
         if (!gate.ok) return gate;
         var p = gate.player;
-        var activeCnt = Array.isArray(p.allies) ? p.allies.filter(Boolean).length : 0;
+        var curAllies = Array.isArray(p.allies) ? p.allies : [];
+        var activeCnt = curAllies.filter(Boolean).length;
         if (!activeCnt) {
             return { ok: false, reason: 'no_active_allies', message: '目前尚未編入任何傭兵' };
         }
-        var refreshFn = opts.refreshAllFn || (typeof refreshAllAllies === 'function' ? refreshAllAllies : null);
-        if (!refreshFn) return { ok: false, reason: 'missing_refresh_fn', message: '傭兵刷新函式尚未載入' };
+        var prevAllies;
+        try { prevAllies = JSON.parse(JSON.stringify(curAllies)); } catch (eCl) { prevAllies = curAllies.slice(); }
+
+        // 測試注入自訂刷新函式時走外層安全包裝＋深拷貝回滾
+        if (typeof opts.refreshAllFn === 'function') {
+            var refreshedCustom = 0;
+            try { refreshedCustom = Number(opts.refreshAllFn()) || 0; } catch (eRf) {
+                p.allies = prevAllies;
+                return { ok: false, reason: 'refresh_error', message: '刷新隊員資料時發生例外' };
+            }
+            if (!safeRunSaveGame(opts)) {
+                p.allies = prevAllies;
+                invalidateMercScanCache();
+                return { ok: false, reason: 'save_failed', message: '刷新後寫入存檔失敗，已還原原本傭兵狀態' };
+            }
+            syncAfterMercMutation(opts);
+            return {
+                ok: true,
+                refreshed: refreshedCustom,
+                message: '已依最新存檔同步刷新 ' + refreshedCustom + ' 名出戰傭兵裝備與等級'
+            };
+        }
+
+        // 正式原子兩段式刷新（v4.8.1 A-P0-1）：
+        // 1) 純記憶體依最新存檔重建快照（絕不先寫來源存檔、待領帳本或註冊表）
+        // 2) 驗證隊長槽 saveGame() 確實落盤後，才將舊快照累積經驗寫入冪等待領帳本並同步註冊表
+        //    → 存檔回 false 或拋 QuotaExceededError 時完整回滾、0 重複結算、0 註冊表污染
+        var buildFn = opts.buildAllyFn || (typeof buildAlly === 'function' ? buildAlly : null);
+        if (!buildFn) return { ok: false, reason: 'missing_refresh_fn', message: '傭兵重建函式尚未載入' };
+
+        var seedFn = opts.slotEnSeedFn || (typeof _slotCharEnSeed === 'function' ? _slotCharEnSeed : null);
+        var hiredMapFn = opts.mercEmploymentMapFn || (typeof mercEmploymentMap === 'function' ? mercEmploymentMap : null);
+        var losesFn = opts.mercClaimLosesToFn || (typeof mercClaimLosesTo === 'function' ? mercClaimLosesTo : null);
+        var hiredMap = null;
+        if (hiredMapFn) {
+            try { hiredMap = hiredMapFn() || {}; } catch (eHm) { hiredMap = {}; }
+        }
+
+        var nextAllies = [];
+        var toSettle = [];
         var refreshed = 0;
-        try { refreshed = Number(refreshFn()) || 0; } catch (eRf) {
+        var dismissed = 0;
+        try {
+            for (var i = 0; i < curAllies.length; i++) {
+                var cur = curAllies[i];
+                if (!cur) continue;
+                var slotStr = cur._slot != null ? String(cur._slot) : '';
+                if (!slotStr) {
+                    nextAllies.push(cur);
+                    continue;
+                }
+                // 獨佔檢查：他角優先招募則解散
+                var rival = hiredMap ? hiredMap[slotStr] : null;
+                if (rival && losesFn && losesFn(cur, rival)) {
+                    toSettle.push({ ally: cur, reason: 'dismiss', rivalName: rival.employerName || '其他角色' });
+                    dismissed++;
+                    continue;
+                }
+                // 檢查來源槽是否已換成不同角色（enSeed 變更）
+                var liveSeed = seedFn ? seedFn(slotStr) : '';
+                if (cur.enSeed && liveSeed && cur.enSeed !== liveSeed) {
+                    toSettle.push({ ally: cur, reason: 'dismiss', changedRole: true });
+                    dismissed++;
+                    continue;
+                }
+                var fresh = buildFn(slotStr);
+                if (!fresh) {
+                    toSettle.push({ ally: cur, reason: 'dismiss', missingRole: true });
+                    dismissed++;
+                    continue;
+                }
+                var pendingAlign = Math.trunc(Number(cur._alignmentDelta) || 0);
+                if (pendingAlign) {
+                    fresh.alignmentValue = (typeof pvpClampAlignment === 'function')
+                        ? pvpClampAlignment(cur.alignmentValue)
+                        : Math.max(-32767, Math.min(32767, Math.round(Number(cur.alignmentValue) || 0)));
+                }
+                fresh._hiredAt = Number(cur._hiredAt) || 0;
+                fresh._expGained = 0;
+                fresh._alignmentDelta = 0;
+                nextAllies.push(fresh);
+                toSettle.push({ ally: cur, reason: 'refresh' });
+                refreshed++;
+            }
+            p.allies = nextAllies;
+        } catch (eBuild) {
+            p.allies = prevAllies;
+            invalidateMercScanCache();
             return { ok: false, reason: 'refresh_error', message: '刷新隊員資料時發生例外' };
         }
-        syncAfterMercMutation(Object.assign({}, opts, { saveGameFn: null }));
+
+        // 先驗證隊長存檔確實寫入磁碟；失敗立即回滾，絕不結算經驗亦不同步註冊表
+        if (!safeRunSaveGame(opts)) {
+            p.allies = prevAllies;
+            invalidateMercScanCache();
+            return { ok: false, reason: 'save_failed', message: '刷新後寫入存檔失敗，已還原原本傭兵狀態' };
+        }
+
+        // 隊長槽已確定落盤（新快照 _expGained=0），此時才安全寫入待領帳本與記憶偏好
+        var settleFn = opts.settleAllyExpFn || (typeof _settleAllyExp === 'function' ? _settleAllyExp : null);
+        var snapPrefsFn = opts.snapshotMercPrefsFn || (typeof snapshotMercPrefs === 'function' ? snapshotMercPrefs : null);
+        var questBucketFn = opts.allyQuestLootBucketFn || (typeof _allyQuestLootBucket === 'function' ? _allyQuestLootBucket : null);
+        var settleMsgs = [];
+        for (var si = 0; si < toSettle.length; si++) {
+            var item = toSettle[si];
+            try { if (questBucketFn) questBucketFn(item.ally); } catch (eQb) {}
+            try { if (snapPrefsFn) snapPrefsFn(item.ally); } catch (eSp) {}
+            try {
+                if (settleFn) {
+                    var sm = settleFn(item.ally, item.reason);
+                    if (sm) settleMsgs.push(sm);
+                }
+            } catch (eSt) {}
+        }
+
+        syncAfterMercMutation(opts);
+        if (typeof logSys === 'function' && opts.silentLog !== true) {
+            for (var mi = 0; mi < settleMsgs.length; mi++) {
+                try { logSys(settleMsgs[mi]); } catch (eSm) {}
+            }
+            if (refreshed > 0) {
+                try { logSys('<span class="text-sky-300">已依最新存檔更新 ' + refreshed + ' 名隊員的資料。</span>'); } catch (eRl) {}
+            }
+        }
         return {
             ok: true,
             refreshed: refreshed,
-            message: '已依最新存檔同步刷新 ' + refreshed + ' 名出戰傭兵裝備與等級'
+            dismissed: dismissed,
+            message: '已依最新存檔同步刷新 ' + refreshed + ' 名出戰傭兵裝備與等級' + (dismissed > 0 ? ('（並解散 ' + dismissed + ' 名無效隊員）') : '')
         };
     }
 
@@ -732,25 +931,101 @@
         opts = opts || {};
         var gate = checkMercWriteGate(opts);
         if (!gate.ok) return gate;
-        var sStr = String(slotN || '').trim();
+        var sStr = String(slotN == null ? '' : slotN).trim();
         if (!sStr) return { ok: false, reason: 'invalid_slot', message: '請指定有效的存檔槽位' };
-        var toggleFn = opts.toggleAllyFn || (typeof toggleAlly === 'function' ? toggleAlly : null);
-        if (!toggleFn) return { ok: false, reason: 'missing_toggle_fn', message: '傭兵招募函式尚未載入' };
-        var p = gate.player;
-        var wasActive = Array.isArray(p.allies) && p.allies.some(function (a) { return a && String(a._slot) === sStr; });
-        try {
-            toggleFn(sStr);
-        } catch (eTg) {
-            return { ok: false, reason: 'toggle_error', message: '變更傭兵編組時發生例外' };
+
+        var curSlot = (opts.currentSlot !== undefined)
+            ? opts.currentSlot
+            : (typeof currentSlot !== 'undefined' ? currentSlot : null);
+        if (curSlot != null && sStr === String(curSlot)) {
+            return { ok: false, reason: 'self_slot', message: '無法將目前操控的本尊槽位編為傭兵' };
         }
-        var nowActive = Array.isArray(p.allies) && p.allies.some(function (a) { return a && String(a._slot) === sStr; });
-        syncAfterMercMutation(Object.assign({}, opts, { saveGameFn: null }));
+
+        var p = gate.player;
+        if (!Array.isArray(p.allies)) p.allies = [];
+        var prevAllies;
+        try { prevAllies = JSON.parse(JSON.stringify(p.allies)); } catch (eCl) { prevAllies = p.allies.slice(); }
+        var existing = p.allies.find(function (a) { return a && String(a._slot) === sStr; }) || null;
+
+        if (existing) {
+            // 解散路徑：先自記憶體移除並落盤成功，再寫入待領經驗帳本，徹底避免存檔失敗仍記帳造成重複洗經驗
+            p.allies = p.allies.filter(function (a) { return a !== existing; });
+            if (!safeRunSaveGame(opts)) {
+                p.allies = prevAllies;
+                invalidateMercScanCache();
+                return { ok: false, reason: 'save_failed', slot: sStr, message: '解散存檔寫入失敗，已保留該名傭兵（未結算經驗）' };
+            }
+            var snapPrefsFn = opts.snapshotMercPrefsFn || (typeof snapshotMercPrefs === 'function' ? snapshotMercPrefs : null);
+            var settleFn = opts.settleAllyExpFn || (typeof _settleAllyExp === 'function' ? _settleAllyExp : null);
+            var expMsg = '';
+            if (snapPrefsFn) { try { snapPrefsFn(existing); } catch (eSp) {} }
+            if (settleFn) { try { expMsg = String(settleFn(existing, 'dismiss') || ''); } catch (eSt) {} }
+            syncAfterMercMutation(opts);
+            if (typeof logSys === 'function' && opts.silentLog !== true) {
+                try { logSys('協力傭兵（存檔 ' + esc(sStr) + '）已解散。' + expMsg); } catch (eLd) {}
+            }
+            return {
+                ok: true,
+                slot: sStr,
+                action: 'dismissed',
+                activeCount: p.allies.filter(Boolean).length,
+                message: '已解散存檔 #' + sStr + ' 傭兵（累積經驗已結算至帳本）'
+            };
+        }
+
+        // 招募路徑：先透過完整掃描確認上限、模式、獨佔與龍穴助戰，再以 buildAlly＋原子落盤招募
+        var scan = scanAccountMercenarySlots(Object.assign({}, opts, { noCache: true }));
+        if (scan.openSlots <= 0) {
+            return { ok: false, reason: 'cap_reached', slot: sStr, message: '協力傭兵已達上限（' + scan.activeCount + '/' + scan.cap + '）' };
+        }
+        var targetInfo = scan.slots.find(function (x) { return String(x.slot) === sStr; });
+        if (!targetInfo) {
+            return { ok: false, reason: 'slot_unavailable', slot: sStr, message: '存檔 #' + sStr + ' 無可用的同模式角色' };
+        }
+        if (targetInfo.status === 'antharas_helper') {
+            return { ok: false, reason: 'antharas_helper', slot: sStr, message: targetInfo.name + ' 目前擔任安塔瑞斯助戰者，無法招募' };
+        }
+        if (targetInfo.status === 'hired_other') {
+            return { ok: false, reason: 'hired_other', slot: sStr, message: targetInfo.name + ' 目前已受僱於 ' + targetInfo.employerName };
+        }
+
+        var buildFn = opts.buildAllyFn || (typeof buildAlly === 'function' ? buildAlly : null);
+        if (!buildFn) return { ok: false, reason: 'missing_build_ally', message: '傭兵系統尚未載入完成' };
+        var ally = null;
+        try { ally = buildFn(sStr); } catch (eBa) { ally = null; }
+        if (!ally) return { ok: false, reason: 'build_failed', slot: sStr, message: '存檔 #' + sStr + ' 建立傭兵快照失敗' };
+        ally._hiredAt = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        p.allies.push(ally);
+
+        if (!safeRunSaveGame(opts)) {
+            p.allies = prevAllies;
+            invalidateMercScanCache();
+            return { ok: false, reason: 'save_failed', slot: sStr, message: '存檔失敗，已取消招募存檔 #' + sStr };
+        }
+
+        var hiredCheckFn = opts.isHiredByOther || (typeof mercSlotHiredByOther === 'function' ? mercSlotHiredByOther : null);
+        var losesFn = opts.mercClaimLosesToFn || (typeof mercClaimLosesTo === 'function' ? mercClaimLosesTo : null);
+        if (hiredCheckFn && losesFn) {
+            var rival = null;
+            try { rival = hiredCheckFn(sStr); } catch (eRv2) { rival = null; }
+            if (rival && losesFn(ally, rival)) {
+                p.allies = prevAllies;
+                safeRunSaveGame(opts);
+                invalidateMercScanCache();
+                return { ok: false, reason: 'rival_won', slot: sStr, message: targetInfo.name + ' 同時已被 ' + (rival.employerName || '其他角色') + ' 招募' };
+            }
+        }
+
+        syncAfterMercMutation(opts);
+        if (typeof logSys === 'function' && opts.silentLog !== true) {
+            try { logSys('<span class="text-emerald-300 font-bold">' + esc(ally._allyName || targetInfo.name) + '（存檔 ' + esc(sStr) + '，Lv.' + targetInfo.lv + '）加入作戰！</span>'); } catch (eLg2) {}
+        }
         return {
-            ok: wasActive !== nowActive,
+            ok: true,
             slot: sStr,
-            action: nowActive ? 'hired' : 'dismissed',
-            activeCount: Array.isArray(p.allies) ? p.allies.filter(Boolean).length : 0,
-            message: nowActive ? ('已招募存檔 #' + sStr + ' 加入傭兵隊伍') : (wasActive ? ('已解散存檔 #' + sStr + ' 傭兵（累積經驗已結算至帳本）') : '未能招募該槽位，請確認上限與模式')
+            action: 'hired',
+            activeCount: p.allies.filter(Boolean).length,
+            message: '已招募存檔 #' + sStr + ' 加入傭兵隊伍'
         };
     }
 
@@ -1150,11 +1425,15 @@
             root.renderSquadPanel = wrappedRenderSquad;
         }
 
-        function renderMobileRecruitBox() {
-            if (typeof document === 'undefined') return;
+        function renderMobileRecruitBox(flashMsg, flashIsErr) {
+            if (typeof document === 'undefined' || !isEnabled()) return;
             if (document.documentElement && document.documentElement.classList.contains('l1-v4-client')) return;
             var sqBody = document.getElementById('squad-body');
             if (!sqBody || !hasLoadedPlayer()) return;
+            if (flashMsg !== undefined) {
+                state.mobileRecruitFlash = String(flashMsg || '');
+                state.mobileRecruitFlashErr = !!flashIsErr;
+            }
             var box = document.getElementById('mod-mobile-recruit-box');
             if (!box) {
                 box = document.createElement('div');
@@ -1164,25 +1443,19 @@
                     var fillBtn = ev.target && ev.target.closest('[data-mmr-fill]');
                     if (fillBtn) {
                         var res = quickFillBestMercenaries();
-                        var msgEl = box.querySelector('.mmr-msg');
-                        if (msgEl) msgEl.textContent = res.message || '';
-                        renderMobileRecruitBox();
+                        renderMobileRecruitBox(res && res.message, !(res && res.ok));
                         return;
                     }
                     var refBtn = ev.target && ev.target.closest('[data-mmr-refresh]');
                     if (refBtn) {
                         var rRes = quickRefreshAllMercenaries();
-                        var msgEl2 = box.querySelector('.mmr-msg');
-                        if (msgEl2) msgEl2.textContent = rRes.message || '';
-                        renderMobileRecruitBox();
+                        renderMobileRecruitBox(rRes && rRes.message, !(rRes && rRes.ok));
                         return;
                     }
                     var togBtn = ev.target && ev.target.closest('[data-mmr-slot]');
                     if (togBtn) {
                         var tRes = quickToggleMercenarySlot(togBtn.getAttribute('data-mmr-slot'));
-                        var msgEl3 = box.querySelector('.mmr-msg');
-                        if (msgEl3) msgEl3.textContent = tRes.message || '';
-                        renderMobileRecruitBox();
+                        renderMobileRecruitBox(tRes && tRes.message, !(tRes && tRes.ok));
                     }
                 });
             }
@@ -1195,6 +1468,7 @@
                         + '<button type="button" class="mmr-btn" data-mmr-slot="' + esc(s.slot) + '"' + (disabled ? ' disabled' : '') + '>' + esc(actTxt) + '</button></div>';
                 }).join('')
                 : '<div style="color:#a89b82">尚無其他同模式分身存檔。</div>';
+            var msgColor = state.mobileRecruitFlashErr ? '#fca5a5' : '#fcd34d';
             box.innerHTML =
                 '<div class="mmr-top">' +
                     '<span><strong>16 槽分身快召</strong>｜' + scan.activeCount + '/' + scan.cap + '（掉寶 ×' + scan.dropMult + '）</span>' +
@@ -1203,7 +1477,7 @@
                         '<button type="button" class="mmr-btn" data-mmr-refresh="1"' + (scan.activeCount <= 0 ? ' disabled' : '') + '>刷新裝備</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="mmr-msg" style="font-size:11px;color:#fcd34d;"></div>' +
+                '<div class="mmr-msg" style="font-size:11px;color:' + msgColor + ';">' + esc(state.mobileRecruitFlash) + '</div>' +
                 '<div class="mmr-list">' + listHtml + '</div>';
         }
 

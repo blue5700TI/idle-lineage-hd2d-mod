@@ -99,8 +99,24 @@
     bottom: 34px !important;
   }
 
+  /* 桌機嵌入式首領資訊移至左上緊湊顯示，徹底釋放正中央火龍／頭目龍頭與扇形預警視野（v4.8.1 P1-3） */
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-boss-bar-wrap {
-    top: 48px !important;
+    top: 42px !important;
+    left: 14px !important;
+    transform: none !important;
+    width: 288px !important;
+    padding: 5px 8px !important;
+    background: rgba(15, 10, 18, 0.86) !important;
+  }
+
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-boss-bar-wrap #rpg-tactical-bar {
+    margin-top: 4px !important;
+    gap: 4px !important;
+  }
+
+  html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-boss-bar-wrap .rpg-tac-btn {
+    padding: 3px 5px !important;
+    font-size: 10px !important;
   }
 
   /* 嵌入式 2D 殿堂彈窗（選王／戰報／離開）限制於 #l1-rpg-stage 可視區內，完整避開底部探出的雙龍頭與 F1-F3（38px） */

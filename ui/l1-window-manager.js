@@ -617,6 +617,7 @@
   var assistLevel = 'none';
   var assistCount = 0;
   var assistTimer = null;
+  var lastShellRecruitOn = null;
   var editingRoleName = false;
   var tacticFoldState = { adv: false, members: false };
 
@@ -876,6 +877,11 @@
     var titleEl = hint.querySelector('.l1-squad-empty-title');
     var title = isSkillView ? '尚未招募傭兵' : '目前隊伍尚無同行夥伴';
     if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
+    var recBtn = hint.querySelector('[data-sq-act="recruit"]');
+    if (recBtn) {
+      var shOn = !!(window.MOD_SHELL_INTEGRATE && (typeof window.MOD_SHELL_INTEGRATE.isEnabled !== 'function' || window.MOD_SHELL_INTEGRATE.isEnabled()));
+      recBtn.classList.toggle('hidden', !shOn);
+    }
     hint.classList.toggle('hidden', isSkillView ? hasSkillUnits : hasTeamUnits);
   }
 
@@ -888,11 +894,21 @@
     custom: '自行微調'
   };
 
+  function isShellRecruitEnabled() {
+    var shell = (typeof window !== 'undefined') ? window.MOD_SHELL_INTEGRATE : null;
+    if (!shell) return false;
+    return (typeof shell.isEnabled === 'function') ? !!shell.isEnabled() : true;
+  }
+
   function renderRecruitBody(slotEl, flashMsg, flashIsErr) {
     if (!slotEl) return;
     var shell = window.MOD_SHELL_INTEGRATE;
     if (!shell || typeof shell.scanAccountMercenarySlots !== 'function') {
       slotEl.innerHTML = '<div class="l1-win-recruit-wrap"><div class="l1-win-empty">16 槽分身招募模組尚未載入，請重新整理頁面後再試。</div></div>';
+      return;
+    }
+    if (typeof shell.isEnabled === 'function' && !shell.isEnabled()) {
+      slotEl.innerHTML = '<div class="l1-win-recruit-wrap"><div class="l1-win-empty">已關閉「原版介面整合」開關，16 槽分身快召已停用。<br>請改至城鎮傭兵公會操作，或於功能開關重新啟用。</div></div>';
       return;
     }
     var scan = shell.scanAccountMercenarySlots();
@@ -1420,6 +1436,10 @@
         if (window.AFK_TOGGLES && typeof window.AFK_TOGGLES.set === 'function') {
           window.AFK_TOGGLES.set(id, !!chk.checked);
         }
+        if (id === 'mod_shell_integrate') {
+          lastShellRecruitOn = isShellRecruitEnabled();
+          syncAllWindows();
+        }
         var hint = slotEl.querySelector('#l1-plg-hint');
         if (hint) {
           hint.style.color = '#fbbf24';
@@ -1684,14 +1704,22 @@
     }
 
     if (def.subTabs && def.subTabs.length) {
+      var recruitAllowed = isShellRecruitEnabled();
       var btns = winEl.querySelectorAll('.l1-win-subtab');
+      if (id === 'community' && st.subTab === 'recruit' && !recruitAllowed) {
+        st.subTab = 'team';
+      }
       var activeSpec = def.subTabs[0];
       for (var si = 0; si < def.subTabs.length; si++) {
         if (def.subTabs[si].id === st.subTab) activeSpec = def.subTabs[si];
       }
       if (st.subTab !== activeSpec.id) st.subTab = activeSpec.id;
       for (var bi = 0; bi < btns.length; bi++) {
-        btns[bi].classList.toggle('is-on', btns[bi].getAttribute('data-sub') === activeSpec.id);
+        var subIdBtn = btns[bi].getAttribute('data-sub');
+        if (id === 'community' && subIdBtn === 'recruit') {
+          btns[bi].classList.toggle('hidden', !recruitAllowed);
+        }
+        btns[bi].classList.toggle('is-on', subIdBtn === activeSpec.id);
       }
 
       // 先處理背包搜尋框可見性
@@ -2306,6 +2334,9 @@
   function openWindow(id, subTab) {
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
+    if (resolved.winId === 'community' && resolved.subTab === 'recruit' && !isShellRecruitEnabled()) {
+      return;
+    }
     if (!activeDesktop) {
       if (resolved.winId === 'codex' && typeof window.openCollectionPanel === 'function') {
         window.openCollectionPanel();
@@ -2339,6 +2370,9 @@
   function toggleWindow(id, subTab) {
     if (!store) return;
     var resolved = resolveWindowTarget(id, subTab);
+    if (resolved.winId === 'community' && resolved.subTab === 'recruit' && !isShellRecruitEnabled()) {
+      return;
+    }
     if (!activeDesktop) { openWindow(id, subTab); return; }
     var def = DEF_MAP[resolved.winId];
     var cur = store.getState(resolved.winId);
@@ -2553,9 +2587,15 @@
       }, 15000);
     }
     if (!tacticLiveTimer) {
+      lastShellRecruitOn = isShellRecruitEnabled();
       tacticLiveTimer = window.setInterval(function () {
         if (typeof document !== 'undefined' && document.hidden) return;
         refreshVisibleTacticContainers();
+        var curRecOn = isShellRecruitEnabled();
+        if (curRecOn !== lastShellRecruitOn) {
+          lastShellRecruitOn = curRecOn;
+          if (activeDesktop) syncAllWindows();
+        }
       }, 1000);
     }
   }
@@ -2626,5 +2666,6 @@
     },
     syncViewportMode: syncViewportMode,
     syncPinnedWindows: syncPinnedWindows,
+    syncAllWindows: syncAllWindows,
   };
 });

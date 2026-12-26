@@ -900,7 +900,7 @@
                         + '  </div>'
                         + '  <div class="rpg-chr-kpis">'
                         + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.totalFormalClears || 0) + '</div><div class="rpg-chr-kpi-k">正式討伐</div></div>'
-                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.bossesConquered || 0) + ' / ' + (sm.bossTotal || 6) + '</div><div class="rpg-chr-kpi-k">六王制霸</div></div>'
+                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.bossesConquered || 0) + ' / ' + (sm.bossTotal || 7) + '</div><div class="rpg-chr-kpi-k">全王制霸</div></div>'
                         + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.collectionOwned || 0) + ' / ' + (sm.collectionTotal || 32) + '</div><div class="rpg-chr-kpi-k">大寶 ' + (sm.collectionPct || 0) + '%</div></div>'
                         + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.medalsUnlocked || 0) + ' / ' + (sm.medalsTotal || 10) + '</div><div class="rpg-chr-kpi-k">榮譽勳章</div></div>'
                         + '  </div>'
@@ -1413,6 +1413,15 @@
                     renderBossHallModal();
                 });
             });
+            // 手機橫向名單重繪後維持目前所選首領於可視區中央，避免捲回第一隻（v4.8.1 P2-2）
+            try {
+                if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+                    var selRosterBtn = bossHallBodyEl.querySelector('.rpg-hall-roster-item.is-selected');
+                    if (selRosterBtn && typeof selRosterBtn.scrollIntoView === 'function') {
+                        selRosterBtn.scrollIntoView({ inline: 'center', block: 'nearest' });
+                    }
+                }
+            } catch (eScr) {}
 
             bossHallBodyEl.querySelectorAll('[data-sandbox-tier]').forEach(function (btn) {
                 btn.addEventListener('click', function () {

@@ -752,13 +752,14 @@
                         }
                     } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
                         var isHitEv = ev.type === 'boss_cast_hit';
+                        var playerDodgedEv = !isHitEv && (!Array.isArray(ev.dodgedUids) || ev.dodgedUids.indexOf('player') >= 0);
                         if (isHitEv) ctx.hud.rpgSfx.playBossHitByFx(ev.fxKey || (ev.zones && ev.zones[0] && ev.zones[0].fxKey));
-                        else ctx.hud.rpgSfx.playCue('boss_dodge');
+                        else if (playerDodgedEv) ctx.hud.rpgSfx.playCue('boss_dodge');
                         var zList = (Array.isArray(ev.zones) && ev.zones.length > 0)
                             ? ev.zones
                             : [{ u: ev.castU, v: ev.castV, fxKey: ev.fxKey }];
-                        if (!isHitEv) {
-                            var bdPos = iso.gridToWorld(zList[0].u, zList[0].v, originX, originY);
+                        if (playerDodgedEv) {
+                            var bdPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                             this.spawnFloatingText(bdPos.x, bdPos.y - 44, '閃避成功！', '#4ade80', 15);
                         }
                         if (allowVfx) {
@@ -2144,7 +2145,9 @@
                                     : (cKind === 'poison' ? 0x86efac
                                         : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a)))));
 
-                        if (zd.shape === 'cone') {
+                        var isCone = zd.shape === 'cone';
+                        var coneOuterPts = null;
+                        if (isCone) {
                             // 扇形火焰龍息預警：以真 2:1 斜角頂點多邊形繪製（讓玩家 0.1s 看懂往側面或龍背繞）
                             var cAng = Number(zd.coneAngleRad) || 0;
                             var cHalf = Math.max(0.1, Number(zd.coneHalfAngleRad) || 0.75);
@@ -2160,6 +2163,7 @@
                                 return pts;
                             };
                             var fullPts = buildConePts(1.0);
+                            coneOuterPts = fullPts;
                             var progPts = buildConePts(cp);
                             vg.fillStyle(0xef4444, 0.16);
                             vg.fillPoints(fullPts, true);
@@ -2202,14 +2206,16 @@
 
                         if (ui.quality !== 'powersave') {
                             var spin = nowMs * 0.004 + zdi;
-                            vg.lineStyle(1.5, runeCol, 0.65);
-                            for (var rk = 0; rk < 6; rk++) {
-                                var ra = spin + rk * (Math.PI / 3);
-                                var r1x = cw.x + Math.cos(ra) * rx * 0.60;
-                                var r1y = cw.y + Math.sin(ra) * ry * 0.60;
-                                var r2x = cw.x + Math.cos(ra) * rx * 0.94;
-                                var r2y = cw.y + Math.sin(ra) * ry * 0.94;
-                                vg.lineBetween(r1x, r1y, r2x, r2y);
+                            if (!isCone) {
+                                vg.lineStyle(1.5, runeCol, 0.65);
+                                for (var rk = 0; rk < 6; rk++) {
+                                    var ra = spin + rk * (Math.PI / 3);
+                                    var r1x = cw.x + Math.cos(ra) * rx * 0.60;
+                                    var r1y = cw.y + Math.sin(ra) * ry * 0.60;
+                                    var r2x = cw.x + Math.cos(ra) * rx * 0.94;
+                                    var r2y = cw.y + Math.sin(ra) * ry * 0.94;
+                                    vg.lineBetween(r1x, r1y, r2x, r2y);
+                                }
                             }
                             if (zdi === 0) {
                                 var bossW = iso.gridToWorld(bm.u, bm.v, originX, originY);
@@ -2223,8 +2229,14 @@
                             }
                         }
                         if (cs.enraged) {
-                            vg.lineStyle(1.8, cKind === 'lightning' ? 0xc084fc : 0xfef08a, 0.80);
-                            vg.strokeEllipse(cw.x, cw.y, rx * 2.12, ry * 2.12);
+                            if (isCone && coneOuterPts) {
+                                // 扇形狂暴僅勾勒扇形金焰外緣，絕不疊畫圓形橢圓干擾龍背安全角辨識
+                                vg.lineStyle(2.0, 0xfef08a, 0.85);
+                                vg.strokePoints(coneOuterPts, true);
+                            } else {
+                                vg.lineStyle(1.8, cKind === 'lightning' ? 0xc084fc : 0xfef08a, 0.80);
+                                vg.strokeEllipse(cw.x, cw.y, rx * 2.12, ry * 2.12);
+                            }
                         }
                     }
                 }

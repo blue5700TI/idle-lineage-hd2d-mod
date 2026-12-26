@@ -63,6 +63,26 @@ function makeValakasEngine(difficulty = 'authentic', opts = {}) {
     return { eng, map, boss: eng.state.mobs[0] };
 }
 
+function startBreath(boss, angle = 0, elapsed = 0.5) {
+    const cone = {
+        u: boss.u, v: boss.v, radius: V.breathRadius, shape: 'cone',
+        coneAngleRad: angle, coneHalfAngleRad: V.breathHalfAngleRad,
+        fxKey: 'mob_巴拉卡斯_skfx', colorKind: 'fire'
+    };
+    boss.castState = {
+        skn: '火焰噴吐', castU: boss.u, castV: boss.v, radius: cone.radius,
+        colorKind: 'fire', dmgMult: 1.35, dotOnHit: 'burn', elapsed, duration: 1.55, zones: [cone]
+    };
+    return cone;
+}
+
+function resolveBreath(eng, boss) {
+    eng.drainEvents();
+    for (let i = 0; i < 32 && boss.castState; i++) eng.advance(50);
+    assert.equal(boss.castState, null);
+    return eng.drainEvents();
+}
+
 test('v4.8.0 火龍巴拉卡斯：第 7 王規格、三檔血池、8 件焦點大寶與 11 件印記目錄全部對應真實掉落表', () => {
     assert.equal(BOSS_HALL.BOSS_ORDER.at(-1), 'valakas');
     assert.equal(BOSS_HALL.BOSS_ORDER.length, 7);
@@ -140,11 +160,7 @@ test('v4.8.0 火龍巴拉卡斯：扇形火焰噴吐幾何判定（正面必中�
     const p = eng.player;
     p.u = 19; p.v = 15; // 正前方
     const hpBefore = p.hp;
-    boss.castState = {
-        skn: '火焰噴吐', castU: boss.u, castV: boss.v, radius: V.breathRadius,
-        colorKind: 'fire', dmgMult: 1.35, dotOnHit: 'burn', elapsed: 1.5, duration: 1.55,
-        zones: [{ u: boss.u, v: boss.v, radius: V.breathRadius, shape: 'cone', coneAngleRad: 0, coneHalfAngleRad: V.breathHalfAngleRad, fxKey: 'mob_巴拉卡斯_skfx', colorKind: 'fire' }]
-    };
+    startBreath(boss, 0, 1.5);
     // 噴發前瞬移繞到龍背 (11, 15)
     p.u = 11; p.v = 15;
     eng.drainEvents();
@@ -152,6 +168,126 @@ test('v4.8.0 火龍巴拉卡斯：扇形火焰噴吐幾何判定（正面必中�
     const evs = eng.drainEvents();
     assert.equal(p.hp, hpBefore, '繞到火龍背後應 0 傷害閃避扇形龍息');
     assert.ok(evs.some((e) => e.type === 'boss_cast_dodged' && e.skn === '火焰噴吐'), '應記為成功閃招');
+});
+
+test('v4.8.0 火焰噴吐：扇角、貼臉與射程邊界命中，越界即安全', () => {
+    const cone = { u: 15, v: 15, radius: V.breathRadius, shape: 'cone', coneAngleRad: 0, coneHalfAngleRad: V.breathHalfAngleRad };
+    const hit = (deg, r) => V.isPointInBossZone(15 + r * Math.cos(deg * Math.PI / 180), 15 + r * Math.sin(deg * Math.PI / 180), cone);
+    assert.equal(hit(-43, 4), true);
+    assert.equal(hit(-43.000001, 4), false);
+    cone.coneHalfAngleRad = V.brokenBreathHalfAngleRad;
+    assert.equal(hit(28, 4), true);
+    assert.equal(hit(28.000001, 4), false);
+    assert.equal(hit(180, 0.65), true);
+    assert.equal(hit(180, 0.650001), false);
+    assert.equal(hit(0, 7.8), true);
+    assert.equal(hit(0, 7.800001), false);
+});
+
+test('v4.8.0 火焰噴吐：詠唱 0.5 秒後按 V，龍背及側翼原地待命，正面同伴撤離免傷', () => {
+    const { eng, boss, map } = makeValakasEngine();
+    eng.player.u = boss.u + 2;
+    eng.player.v = boss.v;
+    const cone = startBreath(boss);
+    const spots = [[-2, 0], [0, 3], [0.7, 0], [2, 0], [3.5, 0], [5, -1]];
+    eng.setCompanions(spots.map(([du, dv], i) => ({
+        uid: 'm' + i, u: boss.u + du, v: boss.v + dv, mhp: 1500, speed: 4.3
+    })));
+    const party = eng.getCompanions();
+    const pos = (c) => [c.u, c.v];
+    const safeSpots = party.slice(0, 2).map(pos);
+    assert.deepEqual(party.map((c) => V.isPointInBossZone(c.u, c.v, cone)), [false, false, true, true, true, true]);
+    assert.equal(eng.dispatchCommand({ type: 'squad_scatter' }).ok, true);
+    const events = resolveBreath(eng, boss);
+    assert.deepEqual(party.slice(0, 2).map(pos), safeSpots);
+    assert.ok(!events.some((e) => e.type === 'companion_hurt'));
+    const dodge = events.find((e) => e.type === 'boss_cast_dodged');
+    for (const c of party) {
+        assert.ok(dodge.dodgedUids.includes(c.uid));
+        assert.equal(c.hp, c.mhp);
+        assert.ok(map.isWalkable(Math.floor(c.u), Math.floor(c.v)));
+        assert.notEqual(map.getGround(Math.floor(c.u), Math.floor(c.v)), MAPS.GROUND.SAFE);
+        assert.equal(V.isPointInBossZone(c.u, c.v, cone), false);
+    }
+});
+
+test('v4.8.0 火焰噴吐：滿編貼身按 V 不推動安全同伴，貼臉撤離不提前停步', () => {
+    const { eng, boss } = makeValakasEngine();
+    eng.player.u = boss.u + 2;
+    eng.player.v = boss.v;
+    const cone = startBreath(boss);
+    const spots = Array.from({ length: 12 }, (_, i) => ({
+        uid: 'm' + i, mhp: 1500, speed: 3.6,
+        u: boss.u + 1.35 * Math.cos(i * Math.PI / 6),
+        v: boss.v + 1.35 * Math.sin(i * Math.PI / 6)
+    }));
+    Object.assign(spots[0], { u: boss.u + 0.03 * Math.cos(-40 * Math.PI / 180), v: boss.v + 0.03 * Math.sin(-40 * Math.PI / 180) });
+    eng.setCompanions(spots);
+    assert.ok(eng.dispatchCommand({ type: 'squad_scatter' }).ok);
+    const events = resolveBreath(eng, boss);
+    assert.ok(!events.some((e) => e.type === 'companion_hurt'));
+    for (const [i, c] of eng.getCompanions().entries()) {
+        const before = spots[i];
+        if (!V.isPointInBossZone(before.u, before.v, cone)) {
+            assert.deepEqual([c.u, c.v], [before.u, before.v]);
+        }
+        assert.equal(V.isPointInBossZone(c.u, c.v, cone), false);
+    }
+});
+
+test('v4.8.0 火焰噴吐：正面 0.7～3.5 格無方向 Q，八方位皆能側閃或繞背，直到結算零傷害', () => {
+    for (let k = 0; k < 8; k++) {
+        const angle = k * Math.PI / 4;
+        for (let d = 7; d <= 35; d++) {
+            const { eng, boss, map } = makeValakasEngine();
+            const p = eng.player;
+            p.u = boss.u + d / 10 * Math.cos(angle);
+            p.v = boss.v + d / 10 * Math.sin(angle);
+            eng.state.autoCombat = true;
+            eng.state.targetMobUid = boss.uid;
+            const cone = startBreath(boss, angle);
+            const hp = p.hp;
+            const label = `方位 ${k * 45}°、距離 ${d / 10} 格`;
+            assert.ok(V.isPointInBossZone(p.u, p.v, cone), label);
+            const result = eng.dispatchCommand({ type: 'use_teleport_scroll' });
+            assert.ok(result.ok && result.dist <= COMBAT.TELEPORT_SCROLL.maxDist, label);
+            assert.ok(map.isWalkable(Math.floor(p.u), Math.floor(p.v)), label);
+            assert.notEqual(map.getGround(Math.floor(p.u), Math.floor(p.v)), MAPS.GROUND.SAFE, label);
+            assert.equal(V.isPointInBossZone(p.u, p.v, cone), false, label);
+            assert.ok(p.manualMovePauseUntil >= eng.state.simTimeSec + boss.castState.duration - boss.castState.elapsed, label);
+            const events = resolveBreath(eng, boss);
+            assert.ok(events.some((e) => e.type === 'boss_cast_dodged' && e.dodgedUids.includes('player')), label);
+            assert.equal(p.hp, hp, label);
+        }
+    }
+});
+
+test('v4.8.0 無方向 Q：從側翼起跳也不得落入龍息或其他紅圈', () => {
+    const { eng, boss } = makeValakasEngine();
+    const p = eng.player;
+    Object.assign(p, { u: boss.u + 3, v: boss.v + 3.5, dir8: 2 });
+    const cone = startBreath(boss);
+    boss.castState.zones.push({ u: p.u, v: p.v + 3.5, radius: 1.5 });
+    assert.equal(V.isPointInBossZone(p.u, p.v, cone), false);
+    assert.ok(eng.dispatchCommand({ type: 'use_teleport_scroll' }).ok);
+    assert.ok(boss.castState.zones.every((z) => !V.isPointInBossZone(p.u, p.v, z)));
+});
+
+test('v4.8.0 無方向 Q：斜後方有其他紅圈時改向，全被封住時留在原地且不進冷卻', () => {
+    const { eng, boss } = makeValakasEngine();
+    const p = eng.player;
+    Object.assign(p, { u: boss.u + 3, v: boss.v });
+    startBreath(boss);
+    const zones = boss.castState.zones;
+    zones.push({ u: boss.u + 0.5, v: boss.v + 2.5, radius: 1.5 });
+    assert.ok(eng.dispatchCommand({ type: 'use_teleport_scroll' }).ok);
+    assert.ok(zones.every((z) => !V.isPointInBossZone(p.u, p.v, z)));
+    p.skillCds = {};
+    const from = [p.u, p.v];
+    zones.push({ u: p.u, v: p.v, radius: 4 });
+    assert.equal(eng.dispatchCommand({ type: 'use_teleport_scroll' }).reason, 'blocked');
+    assert.deepEqual([p.u, p.v], from);
+    assert.equal(p.skillCds.teleport_scroll, undefined);
 });
 
 test('v4.8.0 火龍巴拉卡斯：炎龍咆哮斷招開破綻 → 擊碎炎龍逆鱗縮窄扇角 86°→56° 並正式擊殺 +1 印記', () => {

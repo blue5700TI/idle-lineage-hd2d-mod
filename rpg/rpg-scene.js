@@ -40,12 +40,12 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=1bee4cd627', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=52f1b99b6f', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=8ce1a4c0db', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=c5e2ef35af', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
-        { url: 'rpg/rpg-scene-chronicle.js?v=adb28ccd4a', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
+        { url: 'rpg/rpg-scene-chronicle.js?v=f57b3323e5', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=ca4d095dae', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=a293d74c5b', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=30a776dac9', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

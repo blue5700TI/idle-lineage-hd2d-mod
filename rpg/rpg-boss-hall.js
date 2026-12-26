@@ -206,7 +206,7 @@
             heroicHpTarget: 72000,
             featuredDrops: Object.freeze(['arm_82', 'acc_116', 'acc_117', 'amu_str', 'amu_int', 'blt_body', 'acc_130', 'acc_131']),
             summary: '扇形火焰噴吐（繞背閃避） ／ 流星雨灼燒 ／ 火牢封位 ／ 炎龍咆哮蓄力斷招',
-            breakablePart: Object.freeze({ id: 'dragon_scale', name: '炎龍逆鱗', actionLabel: '擊碎炎龍逆鱗', effectDesc: '火焰噴吐扇角縮窄（86°→56°）、龍息與火雨傷害降 15%', thresholdRatio: 0.08 }),
+            breakablePart: Object.freeze({ id: 'dragon_scale', name: '炎龍逆鱗', actionLabel: '擊碎炎龍逆鱗', effectDesc: '火焰噴吐扇角縮窄（86°→56°）、全體大招傷害降 15%', thresholdRatio: 0.08 }),
             recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
             fallbackDb: Object.freeze({
                 n: '巴拉卡斯', lv: 95, s: 'L', hard: true, race: '龍', e: 'fire',

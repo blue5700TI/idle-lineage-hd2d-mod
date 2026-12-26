@@ -328,15 +328,15 @@
         var du = eu - z.u;
         var dv = ev - z.v;
         var dist = Math.hypot(du, dv);
-        if (dist > z.radius) return false;
+        if (dist > z.radius + 1e-9) return false;
         if (z.shape === 'cone') {
-            if (dist <= 0.65) return true;
+            if (dist <= 0.65 + 1e-9) return true;
             var ang = Math.atan2(dv, du);
             var diff = ang - (Number(z.coneAngleRad) || 0);
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             var half = Math.max(0.1, Number(z.coneHalfAngleRad) || VALAKAS_BREATH_HALF_ANGLE_RAD);
-            return Math.abs(diff) <= half;
+            return Math.abs(diff) <= half + 1e-9;
         }
         return true;
     }
@@ -886,7 +886,7 @@
                 memberIntents: {}
             },
             companions: [],
-            squadScatter: { until: 0, cdUntil: 0, threatKey: null, goals: {} },
+            squadScatter: { until: 0, cdUntil: 0, threatKey: null, evadingCone: false, goals: {} },
             tacticalShield: null, // { id, until }
             bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false, rush: null, rushMods: NEUTRAL_RUSH_MODS, settled: false, defeated: false }, // 本場生效的血盟誓約與連戰祝福，隨首領生成一起定案
             mobs: [],
@@ -1946,7 +1946,7 @@
                     if (cu !== tu && cv !== tv && !map.isWalkable(tu, cv) && !map.isWalkable(cu, tv)) break;
                 }
                 best = { u: nu, v: nv, dist: dist };
-                if (stopWhen && stopWhen(nu, nv)) break;
+                if (stopWhen && stopWhen(best)) break;
             }
             return best;
         }
@@ -1957,45 +1957,82 @@
             return (Array.isArray(cs.zones) && cs.zones.length > 0) ? cs.zones : [{ u: cs.castU, v: cs.castV, radius: cs.radius }];
         }
 
-        // 所有詠唱中的紅圈：need 為圓心到安全點的距離
-        function listCastThreats(margin) {
+        // 散開的落點預留安全距離，原始詠唱範圍仍供命中與起點判定使用。
+        function listCastThreats(forScatter) {
             var list = [];
             for (var i = 0; i < state.mobs.length; i++) {
                 var zones = castZonesOf(state.mobs[i]);
                 for (var z = 0; z < zones.length; z++) {
-                    list.push({ u: zones[z].u, v: zones[z].v, need: zones[z].radius + margin, mob: state.mobs[i] });
+                    var zone = zones[z];
+                    var avoid = zone;
+                    if (forScatter) {
+                        avoid = zone.shape === 'cone' ? Object.assign({}, zone, {
+                            radius: zone.radius + 0.8,
+                            coneHalfAngleRad: (zone.coneHalfAngleRad || VALAKAS_BREATH_HALF_ANGLE_RAD) + 0.18
+                        }) : Object.assign({}, zone, { radius: zone.radius + SCATTER_CAST_MARGIN });
+                    }
+                    list.push({ zone: zone, avoid: avoid, mob: state.mobs[i] });
                 }
             }
             return list;
         }
 
-        function worstThreat(u, v, threats) {
-            var worst = null;
+        function isEscapePoint(u, v, threats) {
+            if (isInSafeZone(u, v) || !canWalkPoint(u, v)) return false;
             for (var i = 0; i < threats.length; i++) {
-                var gap = dist2D(u, v, threats[i].u, threats[i].v) - threats[i].need;
-                if (!worst || gap < worst.gap) worst = { gap: gap, threat: threats[i] };
+                if (isPointInBossZone(u, v, threats[i].avoid)) return false;
             }
-            return worst;
+            return true;
         }
 
-        // 從指定點逃離所有威脅：先試遠離圓心的方向，被牆擋住才逐步偏轉；取最短的安全路線，都不安全就取離圈最遠的
-        function findEscapePoint(u, v, threats, maxDist, fallbackAngle) {
-            var worst = worstThreat(u, v, threats);
-            if (!worst || worst.gap >= 0) return { u: u, v: v, dist: 0, safe: true };
-            var away = dist2D(u, v, worst.threat.u, worst.threat.v) > 0.05
-                ? Math.atan2(v - worst.threat.v, u - worst.threat.u)
-                : fallbackAngle;
-            var best = null;
-            var isSafe = function (pu, pv) { return worstThreat(pu, pv, threats).gap >= 0; };
-            for (var k = 0; k < 16; k++) {
-                var ang = away + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
-                var p = marchWalkable(u, v, Math.cos(ang), Math.sin(ang), maxDist, isSafe);
-                p.gap = worstThreat(p.u, p.v, threats).gap;
-                p.safe = p.gap >= 0;
-                var better = !best || (p.safe !== best.safe ? p.safe : (p.safe ? p.dist < best.dist - 1e-6 : p.gap > best.gap + 1e-6));
-                if (better) best = p;
+        // 同伴走最短安全路線；瞬移沿可通行的射線找最遠安全落點。
+        function findEscapePoint(u, v, threats, maxDist, fallbackAngle, teleport) {
+            var stay = { u: u, v: v, dist: 0 };
+            var worst = null;
+            var depth = -Infinity;
+            for (var i = 0; i < threats.length; i++) {
+                var t = threats[i];
+                // 已經站在龍背或側翼的同伴不必為了額外餘裕移動。
+                var z = t.zone.shape === 'cone' ? t.zone : t.avoid;
+                if (!isPointInBossZone(u, v, z)) continue;
+                var inside = z.radius - dist2D(u, v, z.u, z.v);
+                if (inside > depth) { worst = t; depth = inside; }
             }
-            return best;
+            if (!worst && !teleport) return stay;
+            var angles = [];
+            var away = fallbackAngle;
+            if (worst) {
+                var zone = worst.zone;
+                if (dist2D(u, v, zone.u, zone.v) > 0.05) {
+                    away = Math.atan2(v - zone.v, u - zone.u);
+                } else if (teleport) {
+                    var caster = worst.mob;
+                    away = dist2D(u, v, caster.u, caster.v) > 0.05
+                        ? Math.atan2(v - caster.v, u - caster.u) : fallbackAngle + Math.PI;
+                }
+                if (zone.shape === 'cone') {
+                    var axis = zone.coneAngleRad || 0;
+                    var side = Math.sin(away - axis) < 0 ? -1 : 1;
+                    // 先沿較近的扇邊往斜後方撤，再試另一側、側向與龍背。
+                    var turn = side * Math.PI / 4;
+                    angles.push(axis + 3 * turn, axis - 3 * turn, axis + 2 * turn, axis - 2 * turn, axis + Math.PI);
+                }
+            }
+            for (var k = 0; k < 16; k++) {
+                angles.push(away + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8);
+            }
+            var best = null;
+            function consider(p) {
+                if (!isEscapePoint(p.u, p.v, threats)) return false;
+                if (!best || (teleport ? p.dist > best.dist : p.dist < best.dist)) best = p;
+                return !teleport;
+            }
+            for (var a = 0; a < angles.length; a++) {
+                var limit = !teleport && best ? best.dist : maxDist;
+                marchWalkable(u, v, Math.cos(angles[a]), Math.sin(angles[a]), limit, consider);
+                if (teleport && best && best.dist === maxDist) break;
+            }
+            return best || stay;
         }
 
         function resolveTeleportDest(cmd) {
@@ -2013,21 +2050,8 @@
             }
             var facing = ((Number(player.dir8) || 0) - 4) * Math.PI / 4;
             if (!du && !dv) {
-                var threats = listCastThreats(0.1);
-                var worst = worstThreat(player.u, player.v, threats);
-                if (worst && worst.gap < 0) {
-                    // 紅圈常常就落在腳下，圓心重疊時改往施法者的反方向退
-                    var caster = worst.threat.mob;
-                    var back = dist2D(player.u, player.v, caster.u, caster.v) > 0.05
-                        ? Math.atan2(player.v - caster.v, player.u - caster.u)
-                        : facing + Math.PI;
-                    var esc = findEscapePoint(player.u, player.v, threats, TELEPORT_MAX_DIST, back);
-                    if (esc.dist > 0) {
-                        // 方向定案後仍取該方向最遠可走點，但不會因此又衝進另一個圈
-                        var far = marchWalkable(player.u, player.v, (esc.u - player.u) / esc.dist, (esc.v - player.v) / esc.dist, TELEPORT_MAX_DIST);
-                        return (!esc.safe || worstThreat(far.u, far.v, threats).gap >= 0) ? far : esc;
-                    }
-                }
+                var threats = listCastThreats(false);
+                if (threats.length) return findEscapePoint(player.u, player.v, threats, TELEPORT_MAX_DIST, facing, true);
                 du = Math.cos(facing);
                 dv = Math.sin(facing);
             }
@@ -2051,8 +2075,8 @@
             var fromV = player.v;
             var pauseSec = TELEPORT_PAUSE_SEC;
             // 從詠唱中的紅圈閃出來時，自動戰鬥等那個圈落下才追回去，否則 0.35 秒後又走回圈內挨打
-            listCastThreats(0).forEach(function (t) {
-                if (dist2D(fromU, fromV, t.u, t.v) <= t.need && dist2D(dest.u, dest.v, t.u, t.v) > t.need) {
+            listCastThreats(false).forEach(function (t) {
+                if (isPointInBossZone(fromU, fromV, t.zone) && !isPointInBossZone(dest.u, dest.v, t.zone)) {
                     pauseSec = Math.max(pauseSec, t.mob.castState.duration - t.mob.castState.elapsed + 0.05);
                 }
             });
@@ -2085,6 +2109,7 @@
             if (!sc.until) return false;
             sc.until = 0;
             sc.threatKey = null;
+            sc.evadingCone = false;
             sc.goals = {};
             emit({ type: 'squad_scatter', active: false, durationSec: SCATTER_SEC, cdSec: tacCdSec(SCATTER_CD_SEC), reason: reason, u: player.u, v: player.v });
             return true;
@@ -2111,8 +2136,11 @@
         // 逃離目標點：紅圈新增、消失或移動（審判落雷會跟人跑）時才重算，平時沿用避免抖動
         function refreshScatterGoals() {
             var sc = state.squadScatter;
-            var threats = listCastThreats(SCATTER_CAST_MARGIN);
-            var key = threats.map(function (t) { return t.mob.uid + ':' + Math.round(t.u * 2) + ':' + Math.round(t.v * 2) + ':' + t.need; }).join('|');
+            var threats = listCastThreats(true);
+            var key = threats.map(function (t) {
+                var z = t.zone;
+                return [t.mob.uid, Math.round(z.u * 2), Math.round(z.v * 2), z.radius, z.shape, z.coneAngleRad, z.coneHalfAngleRad].join(':');
+            }).join('|');
             if (!threats.length) {
                 var near = null;
                 for (var i = 0; i < state.mobs.length; i++) {
@@ -2121,15 +2149,19 @@
                     if (!near || dist2D(player.u, player.v, m.u, m.v) < dist2D(player.u, player.v, near.u, near.v)) near = m;
                 }
                 near = near || findNearestAliveMob(SCATTER_MAX_RUN);
-                if (near) threats = [{ u: near.u, v: near.v, need: SCATTER_BOSS_DIST, mob: near }];
+                if (near) {
+                    var zone = { u: near.u, v: near.v, radius: SCATTER_BOSS_DIST };
+                    threats = [{ zone: zone, avoid: zone, mob: near }];
+                }
                 key = 'boss:' + (near ? near.uid : '');
             }
             if (key === sc.threatKey) return;
             sc.threatKey = key;
+            sc.evadingCone = threats.some(function (t) { return t.zone.shape === 'cone'; });
             sc.goals = {};
             for (var ci = 0; ci < state.companions.length; ci++) {
                 var c = state.companions[ci];
-                sc.goals[c.uid] = findEscapePoint(c.u, c.v, threats, SCATTER_MAX_RUN, ci * 2.4);
+                sc.goals[c.uid] = findEscapePoint(c.u, c.v, threats, SCATTER_MAX_RUN, ci * 2.4, false);
             }
         }
 
@@ -2137,8 +2169,16 @@
             var goal = state.squadScatter.goals[c.uid];
             c.targetMobUid = null;
             c.state = COMPANION_STATES.FOLLOW;
-            if (goal && dist2D(c.u, c.v, goal.u, goal.v) > 0.12) {
-                moveEntityToward(c, goal.u, goal.v, c.speed * SCATTER_SPEED_MULT, dtSec);
+            if (goal) {
+                var speed = c.speed * SCATTER_SPEED_MULT;
+                var remaining = dist2D(c.u, c.v, goal.u, goal.v);
+                if (remaining > 0.12) {
+                    moveEntityToward(c, goal.u, goal.v, speed, dtSec);
+                } else if (state.squadScatter.evadingCone && remaining <= speed * dtSec) {
+                    // 貼臉撤離時，提早停下幾百分之一格也可能仍在必中範圍。
+                    c.u = goal.u;
+                    c.v = goal.v;
+                }
             }
             var moved = Math.hypot(c.u - c.prevU, c.v - c.prevV);
             c.moving = moved > 1e-4;
@@ -2877,7 +2917,8 @@
                 var movedC = Math.hypot(c.u - c.prevU, c.v - c.prevV);
                 if (movedC > 1e-4) c.walkDistAccum += movedC;
             }
-            separateCompanions(dtSec);
+            // 閃避扇形時停用隊形推擠，避免把側翼同伴推回扇內。
+            if (!scattering || !state.squadScatter.evadingCone) separateCompanions(dtSec);
         }
 
         /**

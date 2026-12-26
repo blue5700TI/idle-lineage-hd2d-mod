@@ -139,7 +139,7 @@ test('六王部位規格凍結值；野外頭目與召喚物沒有部位', () =>
         elder: ['mana_scepter', '魔力權杖', '擊碎魔力權杖', '雷電能量蓄力 +0.8s、大招傷害 -15%'],
         kurt: ['iron_greatshield', '黑鐵巨盾', '擊碎黑鐵巨盾', '停止盾擊暈眩、架勢反彈減半'],
         giltas: ['abyss_scepter', '異界魔杖', '破壞異界魔杖', '血壁反傷減半（40%→20%）、持續縮短至 4.5s'],
-        valakas: ['dragon_scale', '炎龍逆鱗', '擊碎炎龍逆鱗', '火焰噴吐扇角縮窄（86°→56°）、龍息與火雨傷害降 15%']
+        valakas: ['dragon_scale', '炎龍逆鱗', '擊碎炎龍逆鱗', '火焰噴吐扇角縮窄（86°→56°）、全體大招傷害降 15%']
     };
     assert.deepEqual(Object.keys(expected), [...HALL.BOSS_ORDER]);
     for (const [bossId, [id, name, actionLabel, effectDesc]] of Object.entries(expected)) {

@@ -70,7 +70,7 @@ test('模組：零 Emoji、UMD 雙寫、無 ctx 遮蔽、不含任何寫入儲�
 test('10 枚勳章與 6 階稱號：規格一致且整份凍結', () => {
     assert.deepEqual(CHRON.CHRONICLE_MEDALS.map((m) => [m.id, m.name, m.tier]), [
         ['first_blood', '初試鋒芒', 'bronze'],
-        ['six_boss_clear', '亞丁六王制霸', 'silver'],
+        ['six_boss_clear', '亞丁全王制霸', 'silver'],
         ['sss_master', '完美無瑕', 'silver'],
         ['six_heroic', '英雄破曉', 'gold'],
         ['speed_slayer', '極速斬首', 'gold'],
@@ -80,6 +80,8 @@ test('10 枚勳章與 6 階稱號：規格一致且整份凍結', () => {
         ['collector_half', '神裝收藏家', 'silver'],
         ['collector_all', '亞丁大滿貫', 'mythic']
     ]);
+    assert.equal(CHRON.CHRONICLE_MEDALS.find((m) => m.id === 'six_boss_clear').desc, '殿堂全部首領各完成至少 1 場正式討伐');
+    assert.equal(CHRON.CHRONICLE_MEDALS.find((m) => m.id === 'six_heroic').desc, '殿堂全部首領各完成至少 1 場英雄難度正式討伐');
     assert.deepEqual(CHRON.CHRONICLE_TITLES.map((t) => [t.name, t.tier, t.minMedals]), [
         ['亞丁旅者', 'common', 0], ['討伐新銳', 'bronze', 1], ['破陣先鋒', 'silver', 3],
         ['殿堂征服者', 'gold', 5], ['亞丁英靈', 'epic', 8], ['不朽傳奇', 'mythic', 10]

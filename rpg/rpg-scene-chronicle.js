@@ -23,9 +23,9 @@
 
     var CHRONICLE_MEDALS = Object.freeze([
         Object.freeze({ id: 'first_blood', name: '初試鋒芒', tier: 'bronze', desc: '完成任意 1 場正式討伐，單王或連戰皆可' }),
-        Object.freeze({ id: 'six_boss_clear', name: '亞丁六王制霸', tier: 'silver', desc: '六位首領各完成至少 1 場正式討伐' }),
+        Object.freeze({ id: 'six_boss_clear', name: '亞丁全王制霸', tier: 'silver', desc: '殿堂全部首領各完成至少 1 場正式討伐' }),
         Object.freeze({ id: 'sss_master', name: '完美無瑕', tier: 'silver', desc: '討伐任意首領獲得 SSS 評級' }),
-        Object.freeze({ id: 'six_heroic', name: '英雄破曉', tier: 'gold', desc: '六位首領各完成至少 1 場英雄難度正式討伐' }),
+        Object.freeze({ id: 'six_heroic', name: '英雄破曉', tier: 'gold', desc: '殿堂全部首領各完成至少 1 場英雄難度正式討伐' }),
         Object.freeze({ id: 'speed_slayer', name: '極速斬首', tier: 'gold', desc: '以英雄難度在 60 秒內擊敗任意首領' }),
         Object.freeze({ id: 'trio_rush', name: '三王連戰制霸', tier: 'silver', desc: '正式全通《三王初試煉》' }),
         Object.freeze({ id: 'hexad_rush', name: '亞丁終極傳奇', tier: 'mythic', desc: '正式全通《六王終極連戰》' }),

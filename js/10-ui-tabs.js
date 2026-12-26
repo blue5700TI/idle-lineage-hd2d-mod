@@ -2709,10 +2709,11 @@ function renderSquadPanel() {
                     _ordTagHtml = `<span class="l1-squad-order-tag" title="個別戰術指令：${_ordLbl}">${_ordLbl}</span>`;
                 }
             }
+            let _safeAllyName = String(a._allyName || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             let _gearBtnHtml = `<button type="button" class="l1-squad-gear-btn" title="設定此隊員技能與指令" onclick="openAllySkillConfig('${s}')">技</button>`;
             if (a._downed) {   // 🤝 Phase 3：倒地→灰顯卡片。返生術＝手動鈕（消耗MP·無冷卻立即）；復活卷軸＝v2.6.6 改自動（15秒冷卻結束身上有卷軸即自動使用），此處只顯示狀態文字（不可點）。每幀更新。
                 return `<div class="bg-slate-900/70 border border-red-900 rounded p-2 flex items-center justify-between gap-2" style="opacity:0.85;">
-                    <div class="text-sm flex items-center gap-1 min-w-0"><span class="font-bold text-slate-400 truncate">${a._allyName}</span> <span class="text-slate-600 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span> ${_ordTagHtml} <span class="text-red-400 font-bold whitespace-nowrap">【倒地】</span></div>
+                    <div class="text-sm flex items-center gap-1 min-w-0"><span class="font-bold text-slate-400 truncate">${_safeAllyName}</span> <span class="text-slate-600 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span> ${_ordTagHtml} <span class="text-red-400 font-bold whitespace-nowrap">【倒地】</span></div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button id="squad-rez-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#1e3a8a;border-color:#3b82f6;color:#bfdbfe;" onclick="reviveMercenary('${s}','rez')">返生術</button>
                         <span id="squad-revive-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#3f1d1d;border-color:#7f1d1d;color:#fca5a5;cursor:default;" title="倒地 15 秒後，若身上有復活卷軸將自動使用。">卷軸</span>
@@ -2722,7 +2723,7 @@ function renderSquadPanel() {
             }
             return `<div class="bg-slate-800/60 border border-slate-600 rounded p-2 flex flex-col gap-1 ally-compact-card">
                 <div class="ally-compact-head text-sm">
-                    <span class="font-bold text-amber-200 ally-compact-name">${a._allyName}</span>
+                    <span class="font-bold text-amber-200 ally-compact-name">${_safeAllyName}</span>
                     <span class="text-slate-400 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span>
                     ${_ordTagHtml}
                     <div class="bar-bg ally-exp-bar"><div id="squad-exp-${s}" class="bar-fill bg-yellow-500" style="width:0%"></div><div id="squad-exp-txt-${s}" class="bar-text text-white">0%</div></div>
@@ -2786,10 +2787,11 @@ function renderSquadPanel() {
                 <div class="l1-ally-skill-row"><span class="l1-ally-skill-lbl">保命</span><div class="l1-ally-skill-safes"><span class="l1-ally-skill-pct" title="低於此％時，喝隊長設定的藥水回血。0 = 關閉。">喝水&lt;<input type="number" min="0" max="100" value="${potPct}" onchange="setAllyPotHp('${s}', this.value)">%</span><span class="l1-ally-skill-pct" title="低於此％時，暫停施放消耗 HP 的技能（龍騎士 HP 技／轉換技能／立方和諧），退回普攻。0 = 關閉。">停技&lt;<input type="number" min="0" max="100" value="${skillPct}" onchange="setAllyHpSkill('${s}', this.value)">%</span></div></div>
                 ${_allyAutoBuffChips(a)}
             </div>` : '';
+            let _safeSkillName = String(a._allyName || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             return `<div class="l1-ally-skill-card${isOpen ? ' is-open' : ''}">
                 <div class="l1-ally-skill-head" onclick="toggleAllySkillCard('${s}')">
                     <span class="l1-ally-skill-caret">${isOpen ? '▾' : '▸'}</span>
-                    <span class="l1-ally-skill-name">${a._allyName} <em>Lv.${a.lv || 1} #${s}</em></span>
+                    <span class="l1-ally-skill-name">${_safeSkillName} <em>Lv.${a.lv || 1} #${s}</em></span>
                     ${_headSummaryHtml}
                 </div>
                 ${_bodyHtml}

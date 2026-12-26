@@ -4,14 +4,24 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 獨力實作，03:45 排程啟動 GPT 接手審查，0% Claude）
+## 目前狀態（2026-12-27 · Antigravity × Codex 雙線完修＋紅隊雙 🟢 GO，0% Claude，待使用者點頭推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.6.0` 標籤目前在 `2fa0417c4`；**本地已連貫完成 `v4.7.0`（`73787a60f`）與 `v4.8.0` 兩棒獨立提交（尚未 push，等使用者驗收點頭再推）**。
-- **額度與排程決策（使用者 2026-12-27 01:15 明確指示）**：**嚴禁動用 Claude 額度（0% Claude）**；已建立 T3 單次排程 `scheduled-task:fcc95bcb-42d0-4672-b0b5-0864ccad4ee9` 於 **2026-12-27 03:45 (+08:00)**（Codex 03:40 重置完 5 分鐘後）自動喚醒啟動 **GPT (Codex)** 對 `v4.7.0` 與 `v4.8.0` 補跑獨立紅隊審查與收尾。
-- SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.6.0` 標籤目前在 `2fa0417c4`；**本地已連續完成 `v4.7.0`（`73787a60f`）、`v4.8.0`（`40e1ed139`）與 `v4.8.1`（紅隊雙 🟢 GO 修復包）三棒獨立提交（尚未 push，等使用者親口點頭再推）**。
+- **額度紀錄**：本波全程嚴守使用者指示 **0% Claude 額度**；由 Antigravity 獨力實作 `v4.7.0`＋`v4.8.0`，再於 03:45 喚醒 **Codex（GPT-6.3-Astra）** 執行雙路獨立紅隊審查、雙線零衝突修復與多輪實機複檢，全數達成 **雙 🟢 GO**（`v4.7.0` 8/8 PASS + `v4.8.0` 8/8 PASS，`verify-all.mjs --release` 8/8、446/446 單元測試全綠）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-0421` / `code-049fd89639de`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.8.1 雙路紅隊審查全清收口包（1227-0421 · Antigravity × Codex GPT-6.3-Astra，0% Claude，基準 40e1ed139）**
+  - **v4.7.0 紅隊審查 2 P0 + 4 P1 + 2 P2 全清（Codex 實機複檢 8/8 🟢 GO）**：
+    - `mod/mod-shell-integrate.js`：全面導入 `safeRunSaveGame`＋深拷貝 `prevAllies` 失敗回滾（`saveGame=false` 或 `QuotaExceededError` 零記憶體殘留、零註冊表同步）；解散與 `quickRefreshAllMercenaries` 全面改採**原子兩段式寫入**（先驗證隊長槽落盤、新快照 `_expGained=0` 後才寫入待領帳本與同步註冊表，實測兩次連續失敗後重載僅精準結算 1 次）；`scanAccountMercenarySlots` 改單次線性掃描（16 槽從 240 次解壓降至 ≤15 次＋5s TTL 快取）；`quickToggleMercenarySlot` 獨立拒絕本尊槽 `self_slot`；補齊 5 秒未來時間戳時鐘容錯與手機 `.mmr-msg` 重繪保留；`AFK_TOGGLES` 關閉 `mod_shell_integrate` 時三支 API 回 `disabled`。
+    - `js/10-ui-tabs.js`、`js/06-status-allies.js`：補齊隊伍卡、技能卡、NPC 畫面、`toggleAlly`、`_settleAllyExp`、`_settleAllyExpDirect`、裝備／任務管理與系統日誌全路徑 `_escMercHtml` HTML 轉義（桌機＋手機四條解散路徑 0 個未轉義 HTML 元素）。
+    - `ui/l1-dock.js`、`ui/l1-window-manager.js`：抽出 `syncDragonStatusPill()` 併入定期 `syncHudValues()`；關閉 `mod_shell_integrate` 時隱藏底座快召鈕、阻擋 `open/toggle('community','recruit')` 並於 1 秒心跳與開關事件即時將已開啟的招募分頁隱藏且切回 `team` 分頁（無須重整）。
+  - **v4.8.0 火龍巴拉卡斯紅隊審查 3 P1 + 5 P2 全清（Codex 實機複檢 8/8 🟢 GO）**：
+    - `rpg/rpg-combat.js`、`rpg/rpg-boss-hall.js`、`rpg/rpg-scene-chronicle.js`（Codex 後端線）：`[V]` 散開改用 `isPointInBossZone` 真正避開扇形龍息（600 組實測正面同伴 0 受傷、龍背安全同伴 0 位移）；無方向 `[Q]` 瞬移多角自動搜尋安全點避開全部危險區（600 組 0 傷害、完全封鎖回 `blocked` 不扣卷軸）；命中邊界補 `1e-9` 容差；破鱗說明改「全體大招傷害降 15%」；名冊勳章改「亞丁全王制霸／殿堂全部首領」（保留原勳章 ID 與六王連戰）。
+    - `rpg/rpg-scene-entities.js`、`rpg/rpg-scene-hall-modal.js`、`styles/client-shell.css`（Antigravity 前端線）：桌機嵌入式 `#rpg-boss-bar-wrap` 移至左上緊湊 `(14,42)` `288px` 徹底釋放火龍龍頭與扇形起點視野；扇形預警狂暴時排除圓形 6 條符文與黃色大橢圓改描扇形金焰外廓；`boss_cast_dodged` 檢查 `dodgedUids` 僅主角真正閃避時飄字播音；手機 `390×844` 選王重繪自動捲回所選首領卡片；名冊 KPI 改「全王制霸」。
+  - **驗證**：擴充 `tests/unit/v470-idle-bridge-squad.test.mjs`、`boss-hall-valakas.test.mjs`、`v440-partbreak-intel.test.mjs`、`v460-chronicle.test.mjs`；雙簽章（`1227-0421` / `code-049fd89639de`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支語法、45 支單元測試 446/446、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；Codex 無頭 Chrome 159 真實 7 槽存檔桌機＋手機終審複檢取得 **v4.7.0 🟢 GO ＋ v4.8.0 🟢 GO**（0 `console.error`／0 `pageerror`／0 `HTTP>=400`）。**未覆蓋**：實體手機實機觸控。
 
 - **v4.8.0 四大龍殿堂首發：第 7 位終局頭目《火龍 巴拉卡斯（`valakas`）》（1227-0148 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 73787a60f）**
   - **專屬火山熔岩龍巢大底圖與原廠雙圖鎖定 HD 立繪（零污染 `assets/`）**：新增 `rpg/arenas/arena_valakas.jpg`（`1920×1080` 真 `2:1` 斜角火山玄武岩大平臺＋4 座外緣火山尖柱＋東南拱橋安全整備區＋56px 邊緣暗角，經 1:1 格網校準 `spawnPoint (28.5, 18.0)`、`altarCenter (16.5, 16.5)`、`scale: 0.86`）與 `rpg/ui/l1_boss_valakas_hd.jpg`（`640×360` 100% 鎖定原廠 `assets/anim/巴拉卡斯/skill_6.png` 造型：深血紅鱗甲、淡粉紅長鬃毛、象牙白彎角與翼骨刺、暗黑紅脈巨翼、雙分叉紅尾、骨白四爪）；本體動畫直接按需抽幀載入專案既有 `assets/anim/巴拉卡斯/`（`578×407` 巨龍全序列＋原廠 8 幀 `skill_effect` 火焰噴吐特效，跳過不存在的 `hurt_` 杜絕 404），同步納管 `rpg-bundle-manifest.js`、`getKeepUrls()` 與 `sw.js`。
@@ -98,9 +108,10 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.6+ 路線圖）
+## 下一步候選（v4.8+ 路線圖）
 
-- **後續方向**：先實機暢玩三王／六王連戰與英靈名冊，依實際遊玩手感規劃下一階段（如新終局首領、英雄稱號外觀或更多原廠 8 向變身）。
+- **立即待決定**：是否同意將本地 3 棒提交（`v4.7.0` 殿堂戰況徽章×16 槽傭兵快召 ＋ `v4.8.0` 第 7 王火龍巴拉卡斯 ＋ `v4.8.1` 雙路紅隊雙 GO 修復包）推送上線（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.8.1` 標籤）。
+- **後續內容方向**：四大龍接棒（地龍安塔瑞斯／水龍法利昂／風龍林德拜爾）或傲慢之塔十王爬塔（100F 鐮刀死神）。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 
