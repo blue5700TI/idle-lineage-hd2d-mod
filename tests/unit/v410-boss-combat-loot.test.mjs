@@ -533,3 +533,11 @@ test('v4.1 英雄巴風特實戰：閃圈＋斷招優於站樁平砍', () => {
     assert.ok(smart.every((r) => r.perf.interrupts >= 1 && COMBAT.computeHeroicRareMult(r.perf) >= 1.35));
     assert.ok(stand.every((r) => COMBAT.computeHeroicRareMult(r.perf) === 1));
 });
+
+test('v4.1 實機回歸守門：2D 殿堂開啟時攔截放置端 Tab 快捷鍵、手機選王彈窗禁止橫向溢位', () => {
+    const worldMapSrc = readFileSync(new URL('../../js/11-world-map.js', import.meta.url), 'utf8');
+    assert.match(worldMapSrc, /window\.MOD_RPG\s*&&\s*typeof window\.MOD_RPG\.isOpen === 'function'\s*&&\s*window\.MOD_RPG\.isOpen\(\)/, 'js/11-world-map.js 須於 2D 殿堂開啟時放行 Tab 給 2D 切怪');
+    const sceneSrc = readFileSync(new URL('../../rpg/rpg-scene.js', import.meta.url), 'utf8');
+    assert.match(sceneSrc, /#rpg-hall-body\{[^}]*overflow-x:hidden/, '手機選王彈窗須鎖定 overflow-x:hidden 避免橫向溢位裁切');
+    assert.match(sceneSrc, /\.rpg-hall-diffs\{flex:1 1 100%;display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, '手機選王三難度鈕須改為 3 欄自適應防撐寬');
+});

@@ -849,6 +849,8 @@ function returnToPledgeBase() {
 if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('keydown', function (e) {
         if (!_hkInGame() || _hkTyping(e.target)) return;
+        // 2D 討伐殿堂開啟中：讓位給 2D 戰鬥快捷鍵（避免 Tab 切怪誤開放置端背包視窗）
+        if (typeof window !== 'undefined' && window.MOD_RPG && typeof window.MOD_RPG.isOpen === 'function' && window.MOD_RPG.isOpen()) return;
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {   // 只吃「純 Ctrl/⌘＋鍵」；放行 Ctrl+Shift+* 瀏覽器快捷（開發者工具／強制重載）
             let k = (e.key || '').toLowerCase();
             if (k === 's') { e.preventDefault(); _hkSwitchTab('skill'); return; }
