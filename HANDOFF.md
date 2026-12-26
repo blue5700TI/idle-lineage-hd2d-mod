@@ -6,8 +6,8 @@
 
 ## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
 
-- 開發分支 **`v4-unified`**。遠端 `mod/v4-unified` 在 `54aee7af9`；之後的 commit 都只在本機，沒有使用者明確同意不可 push。
-- **提醒**：GitHub Pages 目前從 **`private-mod`** 分支發布（線上仍為舊版 `1209-0208`），未來若要將 v4.0 上線需同步考慮發布分支設定。
+- 開發分支 **`v4-unified`** 與線上 GitHub Pages 分支 **`private-mod`** 均已於本次發版同步推送至遠端 `mod` 並打上 **`v4.1`** 標籤（之後的新改動一樣須經使用者明確同意才可 push）。
+- 線上遊玩網址：`https://blue5700ti.github.io/idle-lineage-hd2d-mod/`（由 `private-mod` 分支發布，版本 **`1226-1404`** / `code-905ff44a8841`）。
 - 版本 **`1226-1404`**，`CODE_VERSION: code-905ff44a8841`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（35 支單元測試 **258/258**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
@@ -95,8 +95,7 @@
 
 ## 下一步候選（v4.0 路線圖）
 
-- **待使用者親口核准發版推送**：`v4-unified` 已通過 `verify-all.mjs --release` 8/8（258/258）且舊工具腳本全數收清；待使用者確認要推送 `mod/v4-unified` 及是否同步更新 GitHub Pages 發布分支（`private-mod`）與打 `v4.1` 標籤。
-- **v4.1 V2 已全數收官**；後續新玩法候選：第 6 位終局 BOSS「吉爾塔斯」（血壁空間隨機反射近戰／遠程／魔法）、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區。
+- **已正式發版 v4.1（`1226-1404`）上線**；後續新玩法候選：第 6 位終局 BOSS「吉爾塔斯」（血壁空間隨機反射近戰／遠程／魔法）、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區。
 - **v4.1+ 新玩法候選**：討伐殿堂新增經典第 6 王、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區與原創 BOSS。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
