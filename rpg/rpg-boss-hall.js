@@ -898,27 +898,29 @@
             return { version: 2, bosses: bosses, rush: rush, history: [] };
         }
 
-        function loadState() {
+        function loadState(readOnly) {
             var base = createEmptyState();
-            if (!storage || typeof storage.getItem !== 'function') return base;
+            if (!storage || typeof storage.getItem !== 'function') return applyCompensationsToState(base, readOnly);
             try {
                 var key = resolveStorageKey();
                 var raw = storage.getItem(key);
-                // 分角帳本首次讀取：若舊共用帳本有資料且尚未標記遷移，平滑繼承一次
+                // 分角帳本首次讀取：若舊共用帳本有資料且尚未標記遷移，平滑繼承一次（唯讀模式只讀不寫）
                 if (!raw && scopeKey) {
                     var migratedFlag = storage.getItem('mod_boss_hall_ledger_migrated_v2');
                     var legacyRaw = !migratedFlag ? storage.getItem(LEDGER_STORAGE_KEY) : null;
                     if (legacyRaw) {
                         raw = legacyRaw;
-                        try {
-                            storage.setItem(key, legacyRaw);
-                            storage.setItem('mod_boss_hall_ledger_migrated_v2', scopeKey);
-                        } catch (eMig) {}
+                        if (!readOnly) {
+                            try {
+                                storage.setItem(key, legacyRaw);
+                                storage.setItem('mod_boss_hall_ledger_migrated_v2', scopeKey);
+                            } catch (eMig) {}
+                        }
                     }
                 }
-                if (!raw) return applyCompensationsToState(base);
+                if (!raw) return applyCompensationsToState(base, readOnly);
                 var parsed = JSON.parse(raw);
-                if (!parsed || typeof parsed !== 'object') return applyCompensationsToState(base);
+                if (!parsed || typeof parsed !== 'object') return applyCompensationsToState(base, readOnly);
                 if (parsed.bosses && typeof parsed.bosses === 'object') {
                     for (var i = 0; i < BOSS_ORDER.length; i++) {
                         var bid = BOSS_ORDER[i];
@@ -954,7 +956,11 @@
                     base.history = parsed.history.slice(0, 10);
                 }
             } catch (e) {}
-            return applyCompensationsToState(base);
+            return applyCompensationsToState(base, readOnly);
+        }
+
+        function peekState() {
+            return loadState(true);
         }
 
         function saveState(st) {
@@ -1019,7 +1025,7 @@
             }
             return pendingCompensations[sk] || null;
         }
-        function applyCompensationsToState(st) {
+        function applyCompensationsToState(st, readOnly) {
             var b = getCompBucket(false);
             if (!b || !st) return st;
             var dirtyComp = false;
@@ -1049,8 +1055,8 @@
                     dirtyComp = true;
                 }
             }
-            // 若儲存空間已恢復，順手把待還原狀態落盤並清掉補償表
-            if (dirtyComp && saveState(st)) {
+            // 若儲存空間已恢復且非唯讀模式，順手把待還原狀態落盤並清掉補償表
+            if (!readOnly && dirtyComp && saveState(st)) {
                 delete pendingCompensations[resolveStorageKey()];
             }
             return st;
@@ -1357,7 +1363,8 @@
         }
 
         return {
-            getState: loadState,
+            getState: function () { return loadState(false); },
+            peekState: peekState,
             setScopeKey: setScopeKey,
             getStorageKey: resolveStorageKey,
             getBossRecord: getBossRecord,

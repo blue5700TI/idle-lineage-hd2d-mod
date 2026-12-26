@@ -1,10 +1,12 @@
 /**
  * rpg/rpg-scene.js — 2D 斜角 RPG／BOSS 討伐殿堂主入口與模組協調器
  *
- * v4.1.2 模組化架構（零行為變更）：
+ * v4.5.1 模組化架構（零行為變更）：
  * - styles/rpg-scene.css        ：雙龍 HUD、選王與戰報樣式表
  * - rpg/rpg-scene-data.js       ：純資料表、角色／同伴預設與精靈規格工具（MOD_RPG_DATA）
- * - rpg/rpg-scene-hud.js        ：DOM 模板、快捷列、小地圖、選王殿堂與戰報控制器（MOD_RPG_SCENE_HUD）
+ * - rpg/rpg-scene-hud.js        ：DOM 模板、快捷列、小地圖與介面整合（MOD_RPG_SCENE_HUD）
+ * - rpg/rpg-scene-hall-modal.js ：選王殿堂、連戰、進場與印記商店（MOD_RPG_SCENE_HALL_MODAL）
+ * - rpg/rpg-scene-report.js     ：戰報結算與敗退復活守衛（MOD_RPG_SCENE_REPORT）
  * - rpg/rpg-scene-assets.js     ：資產預載、圖集度量與精靈錨點混入（MOD_RPG_SCENE_ASSETS）
  * - rpg/rpg-scene-renderer.js   ：地表烘焙、物件、氛圍光影與三段畫質混入（MOD_RPG_SCENE_RENDERER）
  * - rpg/rpg-scene-entities.js   ：實體視覺同步、戰鬥事件消費與疊層 VFX 混入（MOD_RPG_SCENE_ENTITIES）
@@ -36,7 +38,10 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=54682a6e59', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=52f1b99b6f', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=2f42280b52', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-chronicle.js?v=adb28ccd4a', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=8e43032788', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
@@ -75,12 +80,19 @@
     function ensureRpgSubmodulesLoaded() {
         var allReady = true;
         for (var i = 0; i < SUBMODULE_DEFS.length; i++) {
-            if (typeof root[SUBMODULE_DEFS[i].globalKey] === 'undefined') { allReady = false; break; }
+            if (!SUBMODULE_DEFS[i].optional && typeof root[SUBMODULE_DEFS[i].globalKey] === 'undefined') { allReady = false; break; }
         }
         if (allReady) return Promise.resolve(true);
         if (submodulesPromise) return submodulesPromise;
         submodulesPromise = Promise.all(SUBMODULE_DEFS.map(function (def) {
-            return loadScriptOnce(def.url, def.globalKey);
+            var p = loadScriptOnce(def.url, def.globalKey);
+            if (def.optional) {
+                return p.catch(function (err) {
+                    if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-scene] optional submodule failed:', def.url, err && err.message);
+                    return null;
+                });
+            }
+            return p;
         })).then(function () {
             return true;
         }).catch(function (err) {
@@ -456,11 +468,15 @@
 
         var D = root.MOD_RPG_DATA;
         var HUD_MOD = root.MOD_RPG_SCENE_HUD;
+        var HALL_MODAL_MOD = root.MOD_RPG_SCENE_HALL_MODAL;
+        var REPORT_MOD = root.MOD_RPG_SCENE_REPORT;
         var ASSETS_MOD = root.MOD_RPG_SCENE_ASSETS;
         var RENDERER_MOD = root.MOD_RPG_SCENE_RENDERER;
         var ENTITIES_MOD = root.MOD_RPG_SCENE_ENTITIES;
         if (!D || typeof D.readSandboxPlayerPreset !== 'function'
             || !HUD_MOD || typeof HUD_MOD.buildHudHtml !== 'function' || typeof HUD_MOD.createHudController !== 'function'
+            || !HALL_MODAL_MOD || typeof HALL_MODAL_MOD.createHallModalController !== 'function'
+            || !REPORT_MOD || typeof REPORT_MOD.createReportController !== 'function'
             || !ASSETS_MOD || typeof ASSETS_MOD.createMethods !== 'function'
             || !RENDERER_MOD || typeof RENDERER_MOD.createMethods !== 'function'
             || !ENTITIES_MOD || typeof ENTITIES_MOD.createMethods !== 'function') {

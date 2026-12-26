@@ -8,6 +8,9 @@ export const RPG_SCENE_JS_FILES = [
     'rpg/rpg-scene.js',
     'rpg/rpg-scene-data.js',
     'rpg/rpg-scene-hud.js',
+    'rpg/rpg-scene-hall-modal.js',
+    'rpg/rpg-scene-report.js',
+    'rpg/rpg-scene-chronicle.js',
     'rpg/rpg-scene-assets.js',
     'rpg/rpg-scene-renderer.js',
     'rpg/rpg-scene-entities.js'

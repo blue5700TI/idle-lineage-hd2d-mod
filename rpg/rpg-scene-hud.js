@@ -1,7 +1,6 @@
 /**
- * rpg/rpg-scene-hud.js — 2D 斜角 RPG DOM 模板、雙龍 HUD、小地圖、快捷列、選王殿堂與戰報控制器
- *
- * 由 rpg/rpg-scene.js 抽離（零行為變更），提供 buildHudHtml() 與 createHudController(ctx)。
+ * rpg/rpg-scene-hud.js — 2D 斜角 RPG 介面模板、雙龍 HUD、小地圖與快捷列。
+ * 每個場景各自建立選王殿堂及戰報控制器，共用同一份場景狀態。
  */
 (function (root) {
     'use strict';
@@ -239,142 +238,58 @@
     }
 
     function createHudController(ctx) {
-        var D = ctx.D;
-        var readSandboxPlayerPreset = D.readSandboxPlayerPreset;
-        var COMPANION_PRESET_ORDER = D.COMPANION_PRESET_ORDER;
-        var COMPANION_PRESET_LABELS = D.COMPANION_PRESET_LABELS;
-        var TACTIC_MODE_LABELS = D.TACTIC_MODE_LABELS;
-        var buildPresetCompanions = D.buildPresetCompanions;
-        var readCompanionsFromPlayer = D.readCompanionsFromPlayer;
-        var QUALITY_ORDER = D.QUALITY_ORDER;
-        var QUALITY_LABELS = D.QUALITY_LABELS;
-        var CLASSIC_HOTBAR_ICONS = D.CLASSIC_HOTBAR_ICONS;
-        var L1_PIXEL_FONT_STACK = D.L1_PIXEL_FONT_STACK;
-        var BASE_WALK_SPEED = D.BASE_WALK_SPEED;
-        var MORPH_WALK_SPEED = D.MORPH_WALK_SPEED;
-        var MORPH_PRESETS = D.MORPH_PRESETS;
+        var {
+            D, embeddedClient, iso, maps, combatApi, bossHallApi, hallState, options, initialQuality,
+            initialMorph, initialWpnKey, initialPartyPreset, originX, originY, H, avatarName,
+            sharedBuffDockEl, hudLayer, engine, saveBridge
+        } = ctx;
+        var {
+            COMPANION_PRESET_ORDER, COMPANION_PRESET_LABELS, TACTIC_MODE_LABELS, buildPresetCompanions,
+            readCompanionsFromPlayer, QUALITY_ORDER, QUALITY_LABELS, CLASSIC_HOTBAR_ICONS,
+            L1_PIXEL_FONT_STACK, BASE_WALK_SPEED, MORPH_WALK_SPEED, MORPH_PRESETS
+        } = D;
 
-        var runtime = ctx.runtime;
-        var embeddedClient = ctx.embeddedClient;
-        var iso = ctx.iso;
-        var maps = ctx.maps;
-        var combatApi = ctx.combatApi;
-        var bossHallApi = ctx.bossHallApi;
-        var resolveLedgerScopeKey = ctx.resolveLedgerScopeKey;
-        var bossHallLedger = ctx.bossHallLedger;
-        var hallState = ctx.hallState;
-        var options = ctx.options;
-        var initialQuality = ctx.initialQuality;
-        var initialMorph = ctx.initialMorph;
-        var initialWpnKey = ctx.initialWpnKey;
-        var initialPartyPreset = ctx.initialPartyPreset;
-        var originX = ctx.originX;
-        var originY = ctx.originY;
-        var H = ctx.H;
-        var avatarName = ctx.avatarName;
-        var sharedBuffDockEl = ctx.sharedBuffDockEl;
-        var hudLayer = ctx.hudLayer;
-        var engine = ctx.engine;
-        var saveBridge = ctx.saveBridge;
-
-        var mapTitleEl = hudLayer.querySelector('#rpg-map-title');
-        var badgeModeEl = hudLayer.querySelector('#rpg-badge-mode');
-        var bossHallBtnEl = hudLayer.querySelector('#rpg-btn-boss-hall');
-        var bossHallModalEl = hudLayer.querySelector('#rpg-boss-hall-modal');
-        var bossHallBodyEl = hudLayer.querySelector('#rpg-hall-body');
-        var battleReportModalEl = hudLayer.querySelector('#rpg-battle-report-modal');
-        var battleReportTitleEl = hudLayer.querySelector('#rpg-report-title');
-        var battleReportBodyEl = hudLayer.querySelector('#rpg-report-body');
-        var rushBlessingModalEl = hudLayer.querySelector('#rpg-rush-blessing-modal');
-        var rushBlessingTitleEl = hudLayer.querySelector('#rpg-rush-blessing-title');
-        var rushBlessingSubEl = hudLayer.querySelector('#rpg-rush-blessing-sub');
-        var rushBlessingBodyEl = hudLayer.querySelector('#rpg-rush-blessing-body');
-        var rushStripEl = hudLayer.querySelector('#rpg-rush-strip');
-        var rushStageTxtEl = hudLayer.querySelector('#rpg-rush-stage-txt');
-        var rushBlessPillsEl = hudLayer.querySelector('#rpg-rush-bless-pills');
-        var morphBtnEl = hudLayer.querySelector('#rpg-btn-morph');
-        var hpBarEl = hudLayer.querySelector('#rpg-bar-hp');
-        var hpTxtEl = hudLayer.querySelector('#rpg-txt-hp');
-        var mpBarEl = hudLayer.querySelector('#rpg-bar-mp');
-        var mpTxtEl = hudLayer.querySelector('#rpg-txt-mp');
-        var expBarEl = hudLayer.querySelector('#rpg-bar-exp');
-        var lvTxtEl = hudLayer.querySelector('#rpg-txt-lv');
-        var expTxtEl = hudLayer.querySelector('#rpg-txt-exp');
-        var statAcEl = hudLayer.querySelector('#rpg-stat-ac');
-        var statPotsEl = hudLayer.querySelector('#rpg-stat-pots');
-        var statKillsEl = hudLayer.querySelector('#rpg-stat-kills');
-        var statGoldEl = hudLayer.querySelector('#rpg-stat-gold');
-        var zoneFlagEl = hudLayer.querySelector('#rpg-zone-flag');
-        var togglePartyBtnEl = hudLayer.querySelector('#rpg-btn-toggle-party');
-        var toggleMmBtnEl = hudLayer.querySelector('#rpg-btn-toggle-mm');
-        var buffToggleBtnEl = hudLayer.querySelector('#rpg-buff-toggle');
-        var roleEl = hudLayer.querySelector('#rpg-hud-role');
-        var sandboxLvBtnEl = hudLayer.querySelector('#rpg-btn-sandbox-lv');
-        var statsEl = hudLayer.querySelector('#rpg-hud-stats');
-        var targetEl = hudLayer.querySelector('#rpg-hud-target');
-        var logEl = hudLayer.querySelector('#rpg-combat-log');
-        var toastEl = hudLayer.querySelector('#rpg-toast');
+        function el(id) { return hudLayer.querySelector('#rpg-' + id); }
+        var mapTitleEl = el('map-title'), badgeModeEl = el('badge-mode'), bossHallBtnEl = el('btn-boss-hall');
+        var bossHallModalEl = el('boss-hall-modal'), bossHallBodyEl = el('hall-body');
+        var battleReportModalEl = el('battle-report-modal'), battleReportTitleEl = el('report-title'), battleReportBodyEl = el('report-body');
+        var rushBlessingModalEl = el('rush-blessing-modal'), rushBlessingTitleEl = el('rush-blessing-title');
+        var rushBlessingSubEl = el('rush-blessing-sub'), rushBlessingBodyEl = el('rush-blessing-body');
+        var rushStripEl = el('rush-strip'), rushStageTxtEl = el('rush-stage-txt'), rushBlessPillsEl = el('rush-bless-pills');
+        var morphBtnEl = el('btn-morph'), hpBarEl = el('bar-hp'), hpTxtEl = el('txt-hp');
+        var mpBarEl = el('bar-mp'), mpTxtEl = el('txt-mp'), expBarEl = el('bar-exp'), lvTxtEl = el('txt-lv');
+        var expTxtEl = el('txt-exp'), statAcEl = el('stat-ac'), statPotsEl = el('stat-pots');
+        var statKillsEl = el('stat-kills'), statGoldEl = el('stat-gold'), zoneFlagEl = el('zone-flag');
+        var togglePartyBtnEl = el('btn-toggle-party'), toggleMmBtnEl = el('btn-toggle-mm');
+        var buffToggleBtnEl = el('buff-toggle'), roleEl = el('hud-role'), sandboxLvBtnEl = el('btn-sandbox-lv');
+        var statsEl = el('hud-stats'), targetEl = el('hud-target'), logEl = el('combat-log'), toastEl = el('toast');
         ctx.hotbarEl = (embeddedClient && root.L1_DOCK && typeof root.L1_DOCK.getHotbarElement === 'function' && root.L1_DOCK.getHotbarElement()) || hudLayer.querySelector('#rpg-hotbar');
-        var etbTitleEl = hudLayer.querySelector('#rpg-etb-title');
-        var etbHallBtnEl = hudLayer.querySelector('#rpg-etb-hall');
-        var etbRecallBtnEl = hudLayer.querySelector('#rpg-etb-recall');
-        var etbMorphBtnEl = hudLayer.querySelector('#rpg-etb-morph');
-        var etbPartyBtnEl = hudLayer.querySelector('#rpg-etb-party');
-        var etbMmBtnEl = hudLayer.querySelector('#rpg-etb-mm');
-        var etbQualityBtnEl = hudLayer.querySelector('#rpg-etb-quality');
-        var etbZoomBtnEl = hudLayer.querySelector('#rpg-etb-zoom');
-        var etbSyncBtnEl = hudLayer.querySelector('#rpg-etb-sync');
-        var etbExitBtnEl = hudLayer.querySelector('#rpg-etb-exit');
-        var deathBannerEl = hudLayer.querySelector('#rpg-death-banner');
-        var deathMsgEl = hudLayer.querySelector('#rpg-death-msg');
-        var syncBtnEl = hudLayer.querySelector('#rpg-btn-sync');
-        var recallBtnEl = hudLayer.querySelector('#rpg-btn-recall');
-        var buffStripEl = hudLayer.querySelector('#rpg-buff-strip');
-        var partyPanelEl = hudLayer.querySelector('#rpg-party-panel');
-        var partyListEl = hudLayer.querySelector('#rpg-party-list');
-        var tacticBtnEl = hudLayer.querySelector('#rpg-btn-tactic');
-        var partyBtnEl = hudLayer.querySelector('#rpg-btn-party');
-        var bossBarWrapEl = hudLayer.querySelector('#rpg-boss-bar-wrap');
-        var bossNameEl = hudLayer.querySelector('#rpg-boss-name');
-        var bossTagEl = hudLayer.querySelector('#rpg-boss-tag');
-        var bossHpEl = hudLayer.querySelector('#rpg-boss-hp');
-        var bossHpTxtEl = hudLayer.querySelector('#rpg-boss-hp-txt');
-        var bossCastWrapEl = hudLayer.querySelector('#rpg-boss-cast-wrap');
-        var bossCastLabelEl = hudLayer.querySelector('#rpg-boss-cast-label');
-        var bossCastBarEl = hudLayer.querySelector('#rpg-boss-cast-bar');
-        var bossStaggerWrapEl = hudLayer.querySelector('#rpg-boss-stagger-wrap');
-        var bossStaggerLabelEl = hudLayer.querySelector('#rpg-boss-stagger-label');
-        var bossStaggerBarEl = hudLayer.querySelector('#rpg-boss-stagger-bar');
-        var partBreakWrapEl = hudLayer.querySelector('#rpg-part-break-wrap');
-        var partBreakLabelEl = hudLayer.querySelector('#rpg-part-break-label');
-        var partBreakBarEl = hudLayer.querySelector('#rpg-part-break-bar');
-        var reflectWallBannerEl = hudLayer.querySelector('#rpg-reflect-wall-banner');
-        var frostBannerEl = hudLayer.querySelector('#rpg-frost-banner');
-        var debuffStripEl = hudLayer.querySelector('#rpg-debuff-strip');
-        var tacBarEl = hudLayer.querySelector('#rpg-tactical-bar');
-        var tacTeleBtnEl = hudLayer.querySelector('#rpg-tac-tele');
-        var tacShieldBtnEl = hudLayer.querySelector('#rpg-tac-shield');
-        var tacScatterBtnEl = hudLayer.querySelector('#rpg-tac-scatter');
+        var etbTitleEl = el('etb-title'), etbHallBtnEl = el('etb-hall'), etbRecallBtnEl = el('etb-recall');
+        var etbMorphBtnEl = el('etb-morph'), etbPartyBtnEl = el('etb-party'), etbMmBtnEl = el('etb-mm');
+        var etbQualityBtnEl = el('etb-quality'), etbZoomBtnEl = el('etb-zoom');
+        var etbSyncBtnEl = el('etb-sync'), etbExitBtnEl = el('etb-exit');
+        var deathBannerEl = el('death-banner'), deathMsgEl = el('death-msg'), syncBtnEl = el('btn-sync'), recallBtnEl = el('btn-recall');
+        var buffStripEl = el('buff-strip'), partyPanelEl = el('party-panel'), partyListEl = el('party-list');
+        var tacticBtnEl = el('btn-tactic'), partyBtnEl = el('btn-party');
+        var bossBarWrapEl = el('boss-bar-wrap'), bossNameEl = el('boss-name'), bossTagEl = el('boss-tag');
+        var bossHpEl = el('boss-hp'), bossHpTxtEl = el('boss-hp-txt');
+        var bossCastWrapEl = el('boss-cast-wrap'), bossCastLabelEl = el('boss-cast-label'), bossCastBarEl = el('boss-cast-bar');
+        var bossStaggerWrapEl = el('boss-stagger-wrap'), bossStaggerLabelEl = el('boss-stagger-label');
+        var bossStaggerBarEl = el('boss-stagger-bar'), partBreakWrapEl = el('part-break-wrap');
+        var partBreakLabelEl = el('part-break-label'), partBreakBarEl = el('part-break-bar');
+        var reflectWallBannerEl = el('reflect-wall-banner'), frostBannerEl = el('frost-banner');
+        var debuffStripEl = el('debuff-strip'), tacBarEl = el('tactical-bar'), tacTeleBtnEl = el('tac-tele');
+        var tacShieldBtnEl = el('tac-shield'), tacScatterBtnEl = el('tac-scatter');
         ctx.lastFormalCommitOk = true;
-        var sfxBtnEl = hudLayer.querySelector('#rpg-btn-sfx');
-        var bgmBtnEl = hudLayer.querySelector('#rpg-btn-bgm');
+        var sfxBtnEl = el('btn-sfx'), bgmBtnEl = el('btn-bgm');
         if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-        var qualityBtnEl = hudLayer.querySelector('#rpg-btn-quality');
-        var mmBoxEl = hudLayer.querySelector('#rpg-minimap-box');
-        var mmBodyEl = hudLayer.querySelector('#rpg-mm-body');
-        var mmTitleEl = hudLayer.querySelector('#rpg-mm-title');
-        var mmCoordEl = hudLayer.querySelector('#rpg-mm-coord');
-        var mmModeEl = hudLayer.querySelector('#rpg-mm-mode');
-        var mmToggleEl = hudLayer.querySelector('#rpg-mm-toggle');
-        var mmCanvas = hudLayer.querySelector('#rpg-minimap-canvas');
+        var qualityBtnEl = el('btn-quality'), mmBoxEl = el('minimap-box'), mmBodyEl = el('mm-body');
+        var mmTitleEl = el('mm-title'), mmCoordEl = el('mm-coord'), mmModeEl = el('mm-mode');
+        var mmToggleEl = el('mm-toggle'), mmCanvas = el('minimap-canvas');
         var mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
-        var chatSpearEl = hudLayer.querySelector('#rpg-chat-spear');
-        var l1TooltipEl = hudLayer.querySelector('#rpg-l1-tooltip');
-        var exitModalEl = hudLayer.querySelector('#rpg-exit-modal');
-        var exitRetryBtnEl = hudLayer.querySelector('#rpg-exit-retry');
-        var exitIdleBtnEl = hudLayer.querySelector('#rpg-exit-idle');
-        var exitCancelBtnEl = hudLayer.querySelector('#rpg-exit-cancel');
-        var exitCloseBtnEl = hudLayer.querySelector('#rpg-exit-close');
+        var chatSpearEl = el('chat-spear'), l1TooltipEl = el('l1-tooltip'), exitModalEl = el('exit-modal');
+        var exitRetryBtnEl = el('exit-retry'), exitIdleBtnEl = el('exit-idle');
+        var exitCancelBtnEl = el('exit-cancel'), exitCloseBtnEl = el('exit-close');
 
         // 原廠黑底細白框懸停提示氣泡（Classic Tooltip）統一代理，完全取代瀏覽器白底原生 title
         var activeTipTarget = null;
@@ -424,9 +339,7 @@
             if (rel && activeTipTarget.contains && activeTipTarget.contains(rel)) return;
             hideClassicTooltip();
         });
-        hudLayer.addEventListener('mousedown', function () {
-            hideClassicTooltip();
-        });
+        hudLayer.addEventListener('mousedown', hideClassicTooltip);
 
         function syncChatSpear() {
             if (!chatSpearEl || !logEl) return;
@@ -441,27 +354,29 @@
             var travel = Math.max(0, trackH - spearH);
             chatSpearEl.style.transform = 'translateY(' + Math.round((ratio - 0.5) * travel) + 'px)';
         }
-        if (logEl) {
-            logEl.addEventListener('scroll', syncChatSpear, { passive: true });
-        }
+        if (logEl) logEl.addEventListener('scroll', syncChatSpear, { passive: true });
 
-        var mobileDrawerBtnEl = hudLayer.querySelector('#rpg-mobile-drawer-btn');
-        if (mobileDrawerBtnEl) {
-            mobileDrawerBtnEl.addEventListener('click', function () {
+        // 兩套工具列共用操作，嵌入版切換後另更新工具列狀態。
+        function bindButton(button, action, refresh) {
+            if (!button) return;
+            button.addEventListener('click', function () {
                 this.blur();
-                var opened = hudLayer.getAttribute('data-mobile-open') === '1';
-                hudLayer.setAttribute('data-mobile-open', opened ? '0' : '1');
-                mobileDrawerBtnEl.textContent = opened ? '隊伍／日誌' : '收合隊伍／日誌';
+                action();
+                if (refresh) syncHud();
             });
         }
-        if (togglePartyBtnEl && partyPanelEl) {
-            togglePartyBtnEl.addEventListener('click', function () {
-                this.blur();
-                var show = partyPanelEl.style.display === 'none';
-                partyPanelEl.style.display = show ? 'block' : 'none';
-                togglePartyBtnEl.classList.toggle('is-active', show);
-            });
+        var mobileDrawerBtnEl = el('mobile-drawer-btn');
+        bindButton(mobileDrawerBtnEl, function () {
+            var opened = hudLayer.getAttribute('data-mobile-open') === '1';
+            hudLayer.setAttribute('data-mobile-open', opened ? '0' : '1');
+            mobileDrawerBtnEl.textContent = opened ? '隊伍／日誌' : '收合隊伍／日誌';
+        });
+        function togglePartyPanel() {
+            var show = partyPanelEl.style.display === 'none';
+            partyPanelEl.style.display = show ? 'block' : 'none';
+            if (togglePartyBtnEl) togglePartyBtnEl.classList.toggle('is-active', show);
         }
+        if (partyPanelEl) bindButton(togglePartyBtnEl, togglePartyPanel);
         function setMinimapMode(nextMode) {
             ui.minimapMode = nextMode === 'parchment' ? 'parchment' : 'radar';
             var isParch = ui.minimapMode === 'parchment';
@@ -475,37 +390,27 @@
             bakeMinimapBase();
             renderMinimap();
         }
-        if (toggleMmBtnEl && mmBoxEl) {
-            toggleMmBtnEl.addEventListener('click', function () {
-                this.blur();
-                if (mmBoxEl.style.display === 'none') {
-                    mmBoxEl.style.display = 'block';
-                    setMinimapMode('radar');
-                    toggleMmBtnEl.classList.add('is-active');
-                } else if (ui.minimapMode === 'radar') {
-                    setMinimapMode('parchment');
-                    toggleMmBtnEl.classList.add('is-active');
-                    showToast('已切換經典古羊皮紙副本戰術圖', '#f3e5c2');
-                } else {
-                    mmBoxEl.style.display = 'none';
-                    toggleMmBtnEl.classList.remove('is-active');
-                }
-            });
+        function cycleMinimap() {
+            if (mmBoxEl.style.display === 'none') {
+                mmBoxEl.style.display = 'block';
+                setMinimapMode('radar');
+                if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
+            } else if (ui.minimapMode === 'radar') {
+                setMinimapMode('parchment');
+                if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
+                showToast('已切換經典古羊皮紙副本戰術圖', '#f3e5c2');
+            } else {
+                mmBoxEl.style.display = 'none';
+                if (toggleMmBtnEl) toggleMmBtnEl.classList.remove('is-active');
+            }
         }
-        if (mmModeEl) {
-            mmModeEl.addEventListener('click', function () {
-                this.blur();
-                setMinimapMode(ui.minimapMode === 'parchment' ? 'radar' : 'parchment');
-            });
-        }
-        if (buffToggleBtnEl && buffStripEl) {
-            buffToggleBtnEl.addEventListener('click', function () {
-                this.blur();
-                var hidden = buffStripEl.style.display === 'none';
-                buffStripEl.style.display = hidden ? 'flex' : 'none';
-                buffToggleBtnEl.innerHTML = hidden ? '&#9652;' : '&#9662;';
-            });
-        }
+        if (mmBoxEl) bindButton(toggleMmBtnEl, cycleMinimap);
+        bindButton(mmModeEl, function () { setMinimapMode(ui.minimapMode === 'parchment' ? 'radar' : 'parchment'); });
+        if (buffStripEl) bindButton(buffToggleBtnEl, function () {
+            var hidden = buffStripEl.style.display === 'none';
+            buffStripEl.style.display = hidden ? 'flex' : 'none';
+            buffToggleBtnEl.innerHTML = hidden ? '&#9652;' : '&#9662;';
+        });
         var mmBaseCanvas = document.createElement('canvas');
         mmBaseCanvas.width = 222;
         mmBaseCanvas.height = 222;
@@ -527,37 +432,16 @@
             bgmEnabled: options.bgmEnabled !== undefined
                 ? (options.bgmEnabled === true)
                 : !!(root.L1_AUDIO && typeof root.L1_AUDIO.getBgmState === 'function' && root.L1_AUDIO.getBgmState().on),
-            minimapCollapsed: false,
-            hoverTile: null,
-            hoverMobUid: null,
-            mouseHoldMove: false,
-            mouseHoldActive: false,
-            mouseDownTime: 0,
-            mouseHoldTimer: 0,
-            lastKbVecKey: '0,0',
-            toastTimer: null,
+            minimapCollapsed: false, hoverTile: null, hoverMobUid: null,
+            mouseHoldMove: false, mouseHoldActive: false, mouseDownTime: 0, mouseHoldTimer: 0,
+            lastKbVecKey: '0,0', toastTimer: null,
             debugFlags: { showGrid: false, showCollision: false, showPath: false, showAnchors: false, showTopDown: false },
-            frameIntervals: [],
-            lastFrameTime: 0,
-            perf: { fps: 60, p50: 16.7, p95: 16.7 },
-            ready: false,
-            playerAnimTimer: 0,
-            playerFrameIdx: 0,
-            playerAttackAnimTtl: 0,
-            playerSkillAnimTtl: 0,
-            playerSkillAnimDur: 0.46,
-            playerHurtTtl: 0,
-            playerLastMorphRight: true,
-            playerRecoilX: 0,
-            playerRecoilY: 0,
-            playerWalkBobPhase: 0,
-            renderWalkDist: 0,
-            prevRenderX: null,
-            prevRenderY: null,
-            gridWalkDist: 0,
-            prevGridU: null,
-            prevGridV: null,
-            portalCooldownSec: 0
+            frameIntervals: [], lastFrameTime: 0, perf: { fps: 60, p50: 16.7, p95: 16.7 }, ready: false,
+            playerAnimTimer: 0, playerFrameIdx: 0, playerAttackAnimTtl: 0,
+            playerSkillAnimTtl: 0, playerSkillAnimDur: 0.46, playerHurtTtl: 0, playerLastMorphRight: true,
+            playerRecoilX: 0, playerRecoilY: 0, playerWalkBobPhase: 0,
+            renderWalkDist: 0, prevRenderX: null, prevRenderY: null,
+            gridWalkDist: 0, prevGridU: null, prevGridV: null, portalCooldownSec: 0
         };
 
         function showToast(text, color) {
@@ -616,14 +500,9 @@
             if (pNum === 2) {
                 // F2 頁：範圍法術、雙藥水、光環、回城、魔龍強攻 + 兩格原廠空槽（F11/F12 襯線浮水印）
                 raw = [
-                    { kind: 'skill', slot: 3 },
-                    { kind: 'skill', slot: 8 },
-                    { kind: 'skill', slot: 9 },
-                    { kind: 'skill', slot: 7 },
+                    ...[3, 8, 9, 7].map(skillEntry),
                     { kind: 'action', actionId: 'recall', name: '回城卷軸', keyHint: 'H', icon: '卷' },
-                    { kind: 'skill', slot: 10 },
-                    { kind: 'empty' },
-                    { kind: 'empty' }
+                    skillEntry(10), { kind: 'empty' }, { kind: 'empty' }
                 ];
             } else if (pNum === 3) {
                 // F3 頁：隊伍戰術、編隊、變身、討伐殿堂、羊皮紙地圖、魔龍強攻 + 兩格原廠空槽
@@ -633,23 +512,13 @@
                     { kind: 'action', actionId: 'cycle_morph', name: '切換變身外觀', keyHint: 'F7', icon: '變' },
                     { kind: 'action', actionId: 'open_hall', name: '討伐殿堂選王', keyHint: 'F8', icon: '殿' },
                     { kind: 'action', actionId: 'toggle_parchment', name: '古羊皮紙戰術圖', keyHint: 'F9', icon: '圖' },
-                    { kind: 'skill', slot: 10 },
-                    { kind: 'empty' },
-                    { kind: 'empty' }
+                    skillEntry(10), { kind: 'empty' }, { kind: 'empty' }
                 ];
             } else {
                 // F1 頁（預設 2×4 主力戰鬥）：普攻、遠攻、治癒、精準/核心技、斷招必殺、職業光環、紅水、綠水＋勇水
-                raw = [
-                    { kind: 'skill', slot: 1 },
-                    { kind: 'skill', slot: 2 },
-                    { kind: 'skill', slot: 4 },
-                    { kind: 'skill', slot: 5 },
-                    { kind: 'skill', slot: 6 },
-                    { kind: 'skill', slot: 7 },
-                    { kind: 'skill', slot: 8 },
-                    { kind: 'skill', slot: 9 }
-                ];
+                raw = [1, 2, 4, 5, 6, 7, 8, 9].map(skillEntry);
             }
+            function skillEntry(slot) { return { kind: 'skill', slot: slot }; }
             return raw.map(function (ent, idx) {
                 var fKey = FKEY_LABELS[idx];
                 if (ent.kind === 'skill') {
@@ -663,14 +532,9 @@
 
         function triggerHotbarAction(actionId) {
             if (actionId === 'recall') return triggerRecallHome();
-            if (actionId === 'cycle_tactic') {
-                return cycleHallTacticManualOrAuto();
-            }
+            if (actionId === 'cycle_tactic') return cycleHallTacticManualOrAuto();
             if (actionId === 'cycle_party') return applyCompanionPreset();
-            if (actionId === 'cycle_morph') {
-                var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
-                return setAppearance({ morph: MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length] });
-            }
+            if (actionId === 'cycle_morph') return cycleMorph();
             if (actionId === 'open_hall') { openBossHallModal(); return { ok: true }; }
             if (actionId === 'toggle_parchment') {
                 if (mmBoxEl) {
@@ -768,16 +632,10 @@
             return r;
         }
 
-        if (tacTeleBtnEl) tacTeleBtnEl.addEventListener('click', function () { this.blur(); triggerTeleportScrollAction(); });
-        if (tacShieldBtnEl) tacShieldBtnEl.addEventListener('click', function () { this.blur(); triggerTacticalShieldAction(); });
-        if (tacScatterBtnEl) tacScatterBtnEl.addEventListener('click', function () { this.blur(); triggerSquadScatterAction(); });
-
-        if (recallBtnEl) {
-            recallBtnEl.addEventListener('click', function () {
-                this.blur();
-                triggerRecallHome();
-            });
-        }
+        bindButton(tacTeleBtnEl, triggerTeleportScrollAction);
+        bindButton(tacShieldBtnEl, triggerTacticalShieldAction);
+        bindButton(tacScatterBtnEl, triggerSquadScatterAction);
+        bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
             if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
@@ -841,10 +699,7 @@
                 if (ent.kind === 'empty') {
                     btn.title = ent.fKey + ' 空白快捷槽（切換 F1／F2／F3 頁籤）';
                     btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>';
-                    btn.addEventListener('click', function () {
-                        btn.blur();
-                        triggerHotbarFKey(ent.fKey);
-                    });
+                    bindButton(btn, function () { triggerHotbarFKey(ent.fKey); });
                     ctx.hotbarEl.appendChild(btn);
                     hotbarFSlots[ent.fKey] = { btn: btn, entry: ent };
                     return;
@@ -864,10 +719,7 @@
                     var aImg = btn.querySelector('.rpg-hd-icon');
                     var aTxt = btn.querySelector('.rpg-emoji-icon');
                     aImg.onerror = function () { aImg.style.display = 'none'; aTxt.style.display = 'block'; aImg.dataset.failed = '1'; };
-                    btn.addEventListener('click', function () {
-                        btn.blur();
-                        triggerHotbarFKey(ent.fKey);
-                    });
+                    bindButton(btn, function () { triggerHotbarFKey(ent.fKey); });
                     ctx.hotbarEl.appendChild(btn);
                     hotbarFSlots[ent.fKey] = { btn: btn, entry: ent, img: aImg, emoji: aTxt };
                     return;
@@ -908,10 +760,7 @@
                     });
                 }
 
-                btn.addEventListener('click', function () {
-                    btn.blur();
-                    triggerHotbarSlot(sk.slot);
-                });
+                bindButton(btn, function () { triggerHotbarSlot(sk.slot); });
                 ctx.hotbarEl.appendChild(btn);
                 var rec = { btn: btn, mask: btn.querySelector('.rpg-cd-mask'), img: imgEl, emoji: emojiEl, skill: sk, potTag: btn.querySelector('[data-pot-qty]'), entry: ent };
                 hotbarBtns[sk.slot] = rec;
@@ -952,161 +801,6 @@
             engine.dispatchCommand({ type: 'revive' });
             deathBannerEl.style.display = 'none';
             appendLog('已在安全入口復活', '#86efac');
-            syncHud();
-        });
-
-        function applyPlayerStatsObj(stObj) {
-            if (!stObj || !engine || !engine.player) return;
-            var p = engine.player;
-            p.name = stObj.name || p.name;
-            p.avatar = stObj.avatar || p.avatar;
-            p.cls = stObj.cls || p.cls;
-            p.mastery = stObj.mastery !== undefined ? stObj.mastery : p.mastery;
-            p.lv = Math.max(1, Math.floor(Number(stObj.lv) || p.lv));
-            p.gold = stObj.gold !== undefined ? Math.max(0, Math.floor(Number(stObj.gold) || 0)) : p.gold;
-            p.mhp = Math.max(100, Math.floor(Number(stObj.mhp) || p.mhp));
-            p.hp = p.mhp;
-            p.mmp = Math.max(40, Math.floor(Number(stObj.mmp) || p.mmp));
-            p.mp = p.mmp;
-            p.ac = stObj.ac !== undefined ? stObj.ac : p.ac;
-            p.dr = stObj.dr !== undefined ? stObj.dr : p.dr;
-            p.mr = stObj.mr !== undefined ? stObj.mr : p.mr;
-            p.er = stObj.er !== undefined ? stObj.er : (p.er || 0);
-            p.resFire = stObj.resFire !== undefined ? stObj.resFire : (p.resFire || 0);
-            p.resWater = stObj.resWater !== undefined ? stObj.resWater : (p.resWater || 0);
-            p.resEarth = stObj.resEarth !== undefined ? stObj.resEarth : (p.resEarth || 0);
-            p.resWind = stObj.resWind !== undefined ? stObj.resWind : (p.resWind || 0);
-            p.resNone = stObj.resNone !== undefined ? stObj.resNone : (p.resNone || 0);
-            p.hpRegen = stObj.hpRegen !== undefined ? stObj.hpRegen : (p.hpRegen || 3);
-            p.mpRegen = stObj.mpRegen !== undefined ? stObj.mpRegen : (p.mpRegen || 2);
-            p.isRanged = !!stObj.isRanged;
-            p.meleeDmg = stObj.meleeDmg !== undefined ? stObj.meleeDmg : p.meleeDmg;
-            p.meleeHit = stObj.meleeHit !== undefined ? stObj.meleeHit : p.meleeHit;
-            p.extraHit = stObj.extraHit !== undefined ? stObj.extraHit : (p.extraHit || 0);
-            p.extraDmg = stObj.extraDmg !== undefined ? stObj.extraDmg : p.extraDmg;
-            p.meleeCrit = stObj.meleeCrit !== undefined ? stObj.meleeCrit : p.meleeCrit;
-            p.meleeCritDmg = stObj.meleeCritDmg !== undefined ? stObj.meleeCritDmg : (p.meleeCritDmg || 50);
-            p.rangedDmg = stObj.rangedDmg !== undefined ? stObj.rangedDmg : p.rangedDmg;
-            p.rangedHit = stObj.rangedHit !== undefined ? stObj.rangedHit : p.rangedHit;
-            p.rangedCrit = stObj.rangedCrit !== undefined ? stObj.rangedCrit : p.rangedCrit;
-            p.rangedCritDmg = stObj.rangedCritDmg !== undefined ? stObj.rangedCritDmg : p.rangedCritDmg;
-            p.int = stObj.int !== undefined ? stObj.int : p.int;
-            p.itemSp = stObj.itemSp !== undefined ? stObj.itemSp : (p.itemSp || 0);
-            p.magicDmg = stObj.magicDmg !== undefined ? stObj.magicDmg : (p.magicDmg || 0);
-            p.magicCrit = stObj.magicCrit !== undefined ? stObj.magicCrit : (p.magicCrit || 0);
-            p.magicCritDmg = stObj.magicCritDmg !== undefined ? stObj.magicCritDmg : (p.magicCritDmg || 50);
-            p.wpnDmgS = stObj.wpnDmgS !== undefined ? stObj.wpnDmgS : p.wpnDmgS;
-            p.wpnDmgL = stObj.wpnDmgL !== undefined ? stObj.wpnDmgL : p.wpnDmgL;
-            p.wpnEnMult = stObj.wpnEnMult !== undefined ? stObj.wpnEnMult : (p.wpnEnMult || 1);
-            p.finalDmgMult = stObj.finalDmgMult !== undefined ? stObj.finalDmgMult : (p.finalDmgMult || 1);
-            p.wpnEle = stObj.wpnEle !== undefined ? stObj.wpnEle : (p.wpnEle || '');
-            p.unBonus = !!stObj.unBonus;
-            p.isDualBlade = !!stObj.isDualBlade;
-            p.isClaw = !!stObj.isClaw;
-            p.isCrush = !!stObj.isCrush;
-            p.equipExtraAtk = stObj.equipExtraAtk !== undefined ? stObj.equipExtraAtk : (p.equipExtraAtk || 0);
-            p.offhandRatio = stObj.offhandRatio !== undefined ? stObj.offhandRatio : (p.offhandRatio || 0);
-            p.dmgReduceMult = stObj.dmgReduceMult !== undefined ? stObj.dmgReduceMult : (p.dmgReduceMult || 1);
-            p.liveBuffFlags = stObj.liveBuffFlags ? Object.assign({}, stObj.liveBuffFlags) : {};
-            p.attackRange = stObj.attackRange !== undefined ? stObj.attackRange : (p.isRanged ? 5.5 : 1.65);
-            p.attackIntervalSec = stObj.attackIntervalSec !== undefined ? stObj.attackIntervalSec : p.attackIntervalSec;
-            if (stObj.potions !== undefined) p.potions = stObj.potions;
-            if (stObj.potId !== undefined) p.potId = stObj.potId;
-            if (stObj.potName !== undefined) p.potName = stObj.potName;
-            if (stObj.potHealAmount !== undefined) p.potHealAmount = stObj.potHealAmount;
-            if (stObj.potCdSec !== undefined) p.potCdSec = stObj.potCdSec;
-            if (stObj.autoPotPct !== undefined) p.autoPotPct = stObj.autoPotPct;
-            if (typeof engine.applyPlayerProfile === 'function') engine.applyPlayerProfile(stObj);
-            if (stObj.hasLivePlayer) p.exp = Math.max(0, Math.floor(Number(stObj.exp) || 0));
-            p.nextExp = stObj.hasLivePlayer ? combatApi.nextLevelExp(p.lv, true) : Math.max(100, p.lv * 200);
-            p.dead = false;
-            if (deathBannerEl) deathBannerEl.style.display = 'none';
-            var livePartyNow = stObj.hasLivePlayer ? readCompanionsFromPlayer() : [];
-            if (stObj.hasLivePlayer && engine.setCompanions) {
-                ui.partyPreset = 'live_party';
-                engine.setCompanions(livePartyNow);
-                if (ctx.sceneRef) {
-                    if (ctx.sceneRef.queueCompanionAssets) {
-                        var addedLive = ctx.sceneRef.queueCompanionAssets(livePartyNow, { criticalOnly: false });
-                        if (addedLive > 0 && ctx.sceneRef._kickLoader) ctx.sceneRef._kickLoader();
-                    }
-                    if (ctx.sceneRef.rebuildCompanionVisuals) ctx.sceneRef.rebuildCompanionVisuals();
-                    if (ctx.sceneRef.applyQualityVisuals) ctx.sceneRef.applyQualityVisuals(ui.quality);
-                }
-            } else if (ui.partyPreset !== 'live_party' && engine.setCompanions) {
-                var scaledComps = buildPresetCompanions(ui.partyPreset, p.lv);
-                engine.setCompanions(scaledComps);
-                if (ctx.sceneRef) {
-                    if (ctx.sceneRef.queueCompanionAssets) {
-                        var added = ctx.sceneRef.queueCompanionAssets(scaledComps, { criticalOnly: false });
-                        if (added > 0 && ctx.sceneRef._kickLoader) ctx.sceneRef._kickLoader();
-                    }
-                    if (ctx.sceneRef.rebuildCompanionVisuals) ctx.sceneRef.rebuildCompanionVisuals();
-                    if (ctx.sceneRef.applyQualityVisuals) ctx.sceneRef.applyQualityVisuals(ui.quality);
-                }
-            }
-        }
-
-        function applySandboxPowerTier(tierId, silent) {
-            if (saveBridge && saveBridge.getStats().liveSyncEnabled) {
-                if (!silent) showToast('正式互通中不可切換測試等級', '#fbbf24');
-                return { ok: false, reason: 'live_sync_active' };
-            }
-            var targetTier = tierId || 'lv55';
-            var nextPreset = readSandboxPlayerPreset(targetTier);
-            hallState.sandboxPowerTier = nextPreset.powerTier || targetTier;
-            applyPlayerStatsObj(nextPreset);
-            syncHud();
-            if (!silent) {
-                var tierDesc = (bossHallApi && bossHallApi.SANDBOX_POWER_PRESETS && bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier])
-                    ? bossHallApi.SANDBOX_POWER_PRESETS[hallState.sandboxPowerTier].label
-                    : ('Lv.' + nextPreset.lv);
-                showToast('測試戰力已切換為 ' + tierDesc, '#7dd3fc');
-                appendLog('已切換測試副本戰力：【' + tierDesc + '】（玩家 Lv.' + nextPreset.lv + ' / HP ' + nextPreset.mhp + '，同行隊伍同步強化）', '#7dd3fc');
-            }
-            return { ok: true, tier: hallState.sandboxPowerTier, lv: nextPreset.lv };
-        }
-
-        if (sandboxLvBtnEl) {
-            sandboxLvBtnEl.addEventListener('click', function () {
-                this.blur();
-                var orderT = (bossHallApi && bossHallApi.SANDBOX_POWER_ORDER) ? bossHallApi.SANDBOX_POWER_ORDER : ['lv35', 'lv55', 'lv75'];
-                var curIdx = orderT.indexOf(hallState.sandboxPowerTier || 'lv55');
-                var nextTier = orderT[(curIdx + 1) % orderT.length];
-                applySandboxPowerTier(nextTier, false);
-            });
-        }
-
-        syncBtnEl.addEventListener('click', async function () {
-            if (!saveBridge) return;
-            if (hallState.trialLabel) {
-                showToast('試穿沙盒模式固定隔離，無法切為正式互通', '#fbbf24');
-                appendLog('試穿打王沙盒已強制隔離，絕不影響正式存檔。', '#fbbf24');
-                return;
-            }
-            if (ctx.mapData && ctx.mapData.isBossHall) {
-                showToast('討伐殿堂場內鎖定正式／練習資格，請返回選王畫面重新進場', '#fbbf24');
-                appendLog('討伐殿堂場內不可切換正式／練習互通（防資格混用與異常回血）。', '#fbbf24');
-                return;
-            }
-            var cur = saveBridge.getStats();
-            if (cur.liveSyncEnabled) {
-                saveBridge.disableLiveSync();
-                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                applySandboxPowerTier(hallState.sandboxPowerTier || 'lv55', true);
-                appendLog('已切回隔離測試副本模式（後續戰鬥不寫正式存檔）', '#fde68a');
-            } else {
-                var res = await saveBridge.enableLiveSync();
-                if (res.ok) {
-                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    var liveStat = readSandboxPlayerPreset();
-                    applyPlayerStatsObj(liveStat);
-                    appendLog('已啟用正式進度雙模式互通（已自動建立快照 #' + (res.snapshotId || 'N/A') + '）', '#4ade80');
-                } else {
-                    if (typeof console !== 'undefined' && console.warn) console.warn('[rpg-scene] enableLiveSync failed:', res && res.reason);
-                    appendLog('無法啟用正式互通：' + translateSyncError(res && res.reason), '#fbbf24');
-                }
-            }
             syncHud();
         });
 
@@ -1232,15 +926,9 @@
             playBossHitByFx: function (fxKey) {
                 if (!this.canPlay()) return;
                 var fxToSpell = {
-                    fx_lightning_strike: '極道落雷',
-                    fx_thunder_storm: '雷霆風暴',
-                    fx_judgment: '極光雷電',
-                    fx_flame_quake: '火風暴',
-                    fx_quake_burst: '震裂術',
-                    fx_earthquake: '地裂術',
-                    fx_tornado: '龍捲風',
-                    fx_hell_fang: '地獄之牙',
-                    fx_stun: '衝擊之暈'
+                    fx_lightning_strike: '極道落雷', fx_thunder_storm: '雷霆風暴', fx_judgment: '極光雷電',
+                    fx_flame_quake: '火風暴', fx_quake_burst: '震裂術', fx_earthquake: '地裂術',
+                    fx_tornado: '龍捲風', fx_hell_fang: '地獄之牙', fx_stun: '衝擊之暈'
                 };
                 var sp = fxToSpell[fxKey] || '地裂術';
                 this.playSpell(sp);
@@ -1347,42 +1035,36 @@
         syncSfxButton();
         syncBgmButton();
 
-        if (sfxBtnEl) {
-            sfxBtnEl.addEventListener('click', function () {
-                this.blur();
-                if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleSfx === 'function') {
-                    ui.sfxEnabled = !!root.L1_AUDIO.toggleSfx();
+        bindButton(sfxBtnEl, function () {
+            if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleSfx === 'function') {
+                ui.sfxEnabled = !!root.L1_AUDIO.toggleSfx();
+                if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
+            } else {
+                ui.sfxEnabled = !ui.sfxEnabled;
+                try {
+                    if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
                     if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
-                } else {
-                    ui.sfxEnabled = !ui.sfxEnabled;
-                    try {
-                        if (typeof setSfxOn === 'function') setSfxOn(ui.sfxEnabled);
-                        if (ui.sfxEnabled) { rpgSfx.warmup(); rpgSfx.playCue('ui_click'); }
-                        if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
-                    } catch (e) {}
-                }
-                syncSfxButton();
-                showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#f5d58c' : '#94a3b8');
-            });
-        }
-        if (bgmBtnEl) {
-            bgmBtnEl.addEventListener('click', function () {
-                this.blur();
-                if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleBgm === 'function') {
-                    ui.bgmEnabled = !!root.L1_AUDIO.toggleBgm();
-                } else {
-                    ui.bgmEnabled = !ui.bgmEnabled;
-                    try {
-                        if (typeof setBgmOn === 'function') setBgmOn(ui.bgmEnabled);
-                        if (ui.bgmEnabled) rpgBgm.playForMap(ctx.mapData);
-                        else rpgBgm.stop();
-                        if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
-                    } catch (e) {}
-                }
-                syncBgmButton();
-                showToast(ui.bgmEnabled ? '已開啟 2D 專屬背景音樂' : '已關閉背景音樂', ui.bgmEnabled ? '#f5d58c' : '#94a3b8');
-            });
-        }
+                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
+                } catch (e) {}
+            }
+            syncSfxButton();
+            showToast(ui.sfxEnabled ? '已開啟戰鬥音效' : '已切換為靜音', ui.sfxEnabled ? '#f5d58c' : '#94a3b8');
+        });
+        bindButton(bgmBtnEl, function () {
+            if (root.L1_AUDIO && typeof root.L1_AUDIO.toggleBgm === 'function') {
+                ui.bgmEnabled = !!root.L1_AUDIO.toggleBgm();
+            } else {
+                ui.bgmEnabled = !ui.bgmEnabled;
+                try {
+                    if (typeof setBgmOn === 'function') setBgmOn(ui.bgmEnabled);
+                    if (ui.bgmEnabled) rpgBgm.playForMap(ctx.mapData);
+                    else rpgBgm.stop();
+                    if (root.MOD_AUDIO_FX && typeof root.MOD_AUDIO_FX.syncQuickBar === 'function') root.MOD_AUDIO_FX.syncQuickBar();
+                } catch (e) {}
+            }
+            syncBgmButton();
+            showToast(ui.bgmEnabled ? '已開啟 2D 專屬背景音樂' : '已關閉背景音樂', ui.bgmEnabled ? '#f5d58c' : '#94a3b8');
+        });
         var unsubAudio = null;
         if (root.L1_AUDIO && typeof root.L1_AUDIO.subscribe === 'function') {
             unsubAudio = root.L1_AUDIO.subscribe(function (st) {
@@ -1408,16 +1090,20 @@
             parchmentBgImg.src = 'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2';
         }
 
+        var arenaColors = {
+            thunder_spire: { base: '#1e293b', water: '#071121', pillar: '#38bdf8', wall: '#334155', road: '#4a607a', altar: '#1d3b5c', stone: '#2b4159' },
+            blood_forge: { base: '#292120', water: '#b91c1c', pillar: '#f97316', wall: '#1c1917', road: '#57463d', altar: '#5c191e', stone: '#322926' },
+            undead_throne: { base: '#1e293b', water: '#09141d', pillar: '#2dd4bf', wall: '#141b24', road: '#6b2128', altar: '#1e3f49', stone: '#2c3746' },
+            wind_citadel: { base: '#1c2633', water: '#060d18', pillar: '#e2e8f0', wall: '#182230', road: '#3d4f66', altar: '#1b384d', stone: '#263242' }
+        };
         function bakeMinimapBase() {
             if (!mmBaseCtx || !ctx.mapData) return;
-            var cw = mmBaseCanvas.width;
-            var ch = mmBaseCanvas.height;
-            var cellW = cw / ctx.mapData.width;
-            var cellH = ch / ctx.mapData.height;
-            var G = maps.GROUND;
-            var P = maps.PROP;
+            var cw = mmBaseCanvas.width, ch = mmBaseCanvas.height;
+            var cellW = cw / ctx.mapData.width, cellH = ch / ctx.mapData.height;
+            var G = maps.GROUND, P = maps.PROP;
             var isDungeon = ctx.mapData.theme === 'dungeon';
             var arenaTheme = ctx.mapData.isBossHall ? (ctx.mapData.arenaTheme || '') : '';
+            var palette = Object.prototype.hasOwnProperty.call(arenaColors, arenaTheme) ? arenaColors[arenaTheme] : null;
             var isParch = ui.minimapMode === 'parchment';
             mmBaseCtx.clearRect(0, 0, cw, ch);
             if (isParch) {
@@ -1468,42 +1154,15 @@
                         continue;
                     }
                     var col = isDungeon ? '#292420' : '#1b3524';
-                    if (arenaTheme === 'thunder_spire') {
-                        col = '#1e293b';
-                        if (g === G.WATER) col = '#071121';
-                        else if (p === P.PILLAR) col = '#38bdf8';
-                        else if (blocked || p === P.WALL) col = '#334155';
+                    if (palette) {
+                        col = palette.base;
+                        if (g === G.WATER) col = palette.water;
+                        else if (p === P.PILLAR) col = palette.pillar;
+                        else if (blocked || p === P.WALL) col = palette.wall;
                         else if (g === G.SAFE) col = '#854d0e';
-                        else if (g === G.ROAD) col = '#4a607a';
-                        else if (g === G.ALTAR) col = '#1d3b5c';
-                        else if (g === G.STONE) col = '#2b4159';
-                    } else if (arenaTheme === 'blood_forge') {
-                        col = '#292120';
-                        if (g === G.WATER) col = '#b91c1c';
-                        else if (p === P.PILLAR) col = '#f97316';
-                        else if (blocked || p === P.WALL) col = '#1c1917';
-                        else if (g === G.SAFE) col = '#854d0e';
-                        else if (g === G.ROAD) col = '#57463d';
-                        else if (g === G.ALTAR) col = '#5c191e';
-                        else if (g === G.STONE) col = '#322926';
-                    } else if (arenaTheme === 'undead_throne') {
-                        col = '#1e293b';
-                        if (g === G.WATER) col = '#09141d';
-                        else if (p === P.PILLAR) col = '#2dd4bf';
-                        else if (blocked || p === P.WALL) col = '#141b24';
-                        else if (g === G.SAFE) col = '#854d0e';
-                        else if (g === G.ROAD) col = '#6b2128';
-                        else if (g === G.ALTAR) col = '#1e3f49';
-                        else if (g === G.STONE) col = '#2c3746';
-                    } else if (arenaTheme === 'wind_citadel') {
-                        col = '#1c2633';
-                        if (g === G.WATER) col = '#060d18';
-                        else if (p === P.PILLAR) col = '#e2e8f0';
-                        else if (blocked || p === P.WALL) col = '#182230';
-                        else if (g === G.SAFE) col = '#854d0e';
-                        else if (g === G.ROAD) col = '#3d4f66';
-                        else if (g === G.ALTAR) col = '#1b384d';
-                        else if (g === G.STONE) col = '#263242';
+                        else if (g === G.ROAD) col = palette.road;
+                        else if (g === G.ALTAR) col = palette.altar;
+                        else if (g === G.STONE) col = palette.stone;
                     } else {
                         if (g === G.WATER) col = '#0c4a6e';
                         else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
@@ -1557,22 +1216,23 @@
             }
         }
 
+        function drawMinimapMarker(x, y, radius, fill, stroke, width) {
+            mmCtx.beginPath();
+            mmCtx.arc(x, y, radius, 0, Math.PI * 2);
+            if (fill) { mmCtx.fillStyle = fill; mmCtx.fill(); }
+            if (stroke) { mmCtx.strokeStyle = stroke; mmCtx.lineWidth = width; mmCtx.stroke(); }
+        }
         function renderMinimap() {
             if (!mmCtx || ui.minimapCollapsed || !ctx.mapData) return;
-            var cw = mmCanvas.width;
-            var ch = mmCanvas.height;
-            var cellW = cw / ctx.mapData.width;
-            var cellH = ch / ctx.mapData.height;
+            var cw = mmCanvas.width, ch = mmCanvas.height;
+            var cellW = cw / ctx.mapData.width, cellH = ch / ctx.mapData.height;
             var isParch = ui.minimapMode === 'parchment';
             mmCtx.drawImage(mmBaseCanvas, 0, 0);
 
             if (ctx.mapData.portalPoint) {
                 var ptx = (ctx.mapData.portalPoint.u + 0.5) * cellW;
                 var pty = (ctx.mapData.portalPoint.v + 0.5) * cellH;
-                mmCtx.fillStyle = isParch ? '#3b5998' : '#38bdf8';
-                mmCtx.beginPath();
-                mmCtx.arc(ptx, pty, isParch ? 4.2 : 3.4, 0, Math.PI * 2);
-                mmCtx.fill();
+                drawMinimapMarker(ptx, pty, isParch ? 4.2 : 3.4, isParch ? '#3b5998' : '#38bdf8');
             }
             var portalList = Array.isArray(ctx.mapData.portals) && ctx.mapData.portals.length
                 ? ctx.mapData.portals
@@ -1581,13 +1241,8 @@
                 var dpItem = portalList[dpli];
                 var dpx = (dpItem.u + 0.5) * cellW;
                 var dpy = (dpItem.v + 0.5) * cellH;
-                mmCtx.fillStyle = isParch ? '#6d28d9' : '#c084fc';
-                mmCtx.beginPath();
-                mmCtx.arc(dpx, dpy, isParch ? 4.8 : 4.0, 0, Math.PI * 2);
-                mmCtx.fill();
-                mmCtx.strokeStyle = isParch ? '#fff4d6' : '#fde047';
-                mmCtx.lineWidth = 1.2;
-                mmCtx.stroke();
+                drawMinimapMarker(dpx, dpy, isParch ? 4.8 : 4.0, isParch ? '#6d28d9' : '#c084fc',
+                    isParch ? '#fff4d6' : '#fde047', 1.2);
                 if (isParch) {
                     mmCtx.font = '12px ' + L1_PIXEL_FONT_STACK;
                     mmCtx.fillStyle = '#3b1566';
@@ -1613,63 +1268,29 @@
             for (var mi = 0; mi < engine.state.mobs.length; mi++) {
                 var mb = engine.state.mobs[mi];
                 if (mb.state === combatApi.MOB_STATES.DEAD) continue;
-                var mx = mb.u * cellW;
-                var my = mb.v * cellH;
-                mmCtx.fillStyle = mb.role === 'boss' ? (isParch ? '#991b1b' : '#facc15') : (mb.role === 'elite' ? '#d97706' : '#dc2626');
-                mmCtx.beginPath();
-                mmCtx.arc(mx, my, mb.role === 'boss' ? 5.2 : (mb.role === 'elite' ? 3.5 : 2.6), 0, Math.PI * 2);
-                mmCtx.fill();
-                if (mb.role === 'boss') {
-                    mmCtx.strokeStyle = isParch ? '#fef08a' : '#ef4444';
-                    mmCtx.lineWidth = 1.8;
-                    mmCtx.beginPath();
-                    mmCtx.arc(mx, my, 6.4, 0, Math.PI * 2);
-                    mmCtx.stroke();
-                }
-                if (engine.state.targetMobUid === mb.uid) {
-                    mmCtx.strokeStyle = '#ffffff';
-                    mmCtx.lineWidth = 1.4;
-                    mmCtx.beginPath();
-                    mmCtx.arc(mx, my, 5.4, 0, Math.PI * 2);
-                    mmCtx.stroke();
-                }
+                var mx = mb.u * cellW, my = mb.v * cellH;
+                var mobColor = mb.role === 'boss' ? (isParch ? '#991b1b' : '#facc15') : (mb.role === 'elite' ? '#d97706' : '#dc2626');
+                drawMinimapMarker(mx, my, mb.role === 'boss' ? 5.2 : (mb.role === 'elite' ? 3.5 : 2.6), mobColor);
+                if (mb.role === 'boss') drawMinimapMarker(mx, my, 6.4, null, isParch ? '#fef08a' : '#ef4444', 1.8);
+                if (engine.state.targetMobUid === mb.uid) drawMinimapMarker(mx, my, 5.4, null, '#ffffff', 1.4);
             }
 
             var compListMm = engine.state.companions || [];
             for (var cmi = 0; cmi < compListMm.length; cmi++) {
                 var cm = compListMm[cmi];
-                var cmx = cm.u * cellW;
-                var cmy = cm.v * cellH;
-                mmCtx.fillStyle = cm.state === 'DOWNED' ? '#64748b' : (isParch ? '#15803d' : '#4ade80');
-                mmCtx.beginPath();
-                mmCtx.arc(cmx, cmy, 3.0, 0, Math.PI * 2);
-                mmCtx.fill();
+                drawMinimapMarker(cm.u * cellW, cm.v * cellH, 3, cm.state === 'DOWNED' ? '#64748b' : (isParch ? '#15803d' : '#4ade80'));
             }
 
-            var px = engine.player.u * cellW;
-            var py = engine.player.v * cellH;
-            mmCtx.fillStyle = isParch ? '#1d4ed8' : '#38bdf8';
-            mmCtx.strokeStyle = '#ffffff';
-            mmCtx.lineWidth = 1.5;
-            mmCtx.beginPath();
-            mmCtx.arc(px, py, 4.4, 0, Math.PI * 2);
-            mmCtx.fill();
-            mmCtx.stroke();
-
-            if (mmCoordEl) {
-                mmCoordEl.textContent = Math.floor(engine.player.u) + ', ' + Math.floor(engine.player.v);
-            }
+            drawMinimapMarker(engine.player.u * cellW, engine.player.v * cellH, 4.4, isParch ? '#1d4ed8' : '#38bdf8', '#ffffff', 1.5);
+            if (mmCoordEl) mmCoordEl.textContent = Math.floor(engine.player.u) + ', ' + Math.floor(engine.player.v);
         }
 
-        if (mmToggleEl && mmBodyEl) {
-            mmToggleEl.addEventListener('click', function () {
-                this.blur();
-                ui.minimapCollapsed = !ui.minimapCollapsed;
-                mmBodyEl.style.display = ui.minimapCollapsed ? 'none' : '';
-                mmToggleEl.textContent = ui.minimapCollapsed ? '＋' : '—';
-                if (!ui.minimapCollapsed) renderMinimap();
-            });
-        }
+        if (mmBodyEl) bindButton(mmToggleEl, function () {
+            ui.minimapCollapsed = !ui.minimapCollapsed;
+            mmBodyEl.style.display = ui.minimapCollapsed ? 'none' : '';
+            mmToggleEl.textContent = ui.minimapCollapsed ? '＋' : '—';
+            if (!ui.minimapCollapsed) renderMinimap();
+        });
 
         if (mmCanvas) {
             mmCanvas.addEventListener('click', function (ev) {
@@ -1815,11 +1436,7 @@
             }
             syncModalOpenClass();
             ctx.mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
-            ctx.hallTacticState = null;
-            lastHallTacticSyncSec = -999;
-            if (engine && typeof engine.dispatchCommand === 'function') {
-                engine.dispatchCommand({ type: 'clear_manual_tactic' });
-            }
+            resetHallTactics();
             var bhCfg = (targetId === 'boss_hall' && mapOpts) ? {
                 bossId: mapOpts.bossId || 'blackelder',
                 difficulty: mapOpts.difficulty || 'practice',
@@ -1865,1555 +1482,42 @@
             return true;
         }
 
-        function formatSecLabel(sec) {
-            var s = Math.max(0, Math.ceil(Number(sec) || 0));
-            if (s >= 60) return Math.floor(s / 60) + 'm' + (s % 60 > 0 ? (s % 60) + 's' : '');
-            return s + 's';
+        function resetHallTactics() {
+            ctx.hallTacticState = null;
+            lastHallTacticSyncSec = -999;
+            if (engine && typeof engine.dispatchCommand === 'function') engine.dispatchCommand({ type: 'clear_manual_tactic' });
         }
 
-        var PENDING_RUSH_BONUS_PREFIX = 'mod_pending_rush_bonus_v1__';
-        var ticketGuardMap = Object.create(null);
-        function getPendingRushStorageKey() {
-            return PENDING_RUSH_BONUS_PREFIX + resolveLedgerScopeKey();
-        }
-        function loadPendingRushBonusList() {
-            try {
-                if (typeof sessionStorage === 'undefined') return [];
-                var raw = sessionStorage.getItem(getPendingRushStorageKey());
-                if (!raw) return [];
-                var parsed = JSON.parse(raw);
-                var arr = Array.isArray(parsed) ? parsed : (parsed && parsed.runId ? [parsed] : []);
-                return arr.filter(function (x) { return !!(x && x.runId && x.grantsMap); });
-            } catch (e) {
-                return [];
-            }
-        }
-        function writePendingRushBonusList(list) {
-            try {
-                if (typeof sessionStorage === 'undefined') return;
-                if (!list || !list.length) sessionStorage.removeItem(getPendingRushStorageKey());
-                else sessionStorage.setItem(getPendingRushStorageKey(), JSON.stringify(list));
-            } catch (e) {}
-        }
-        function savePendingRushBonus(rec) {
-            if (!rec || !rec.runId) return;
-            var list = loadPendingRushBonusList().filter(function (x) { return x.runId !== rec.runId; });
-            list.push(rec);
-            writePendingRushBonusList(list);
-        }
-        function clearPendingRushBonus(runId) {
-            if (!runId) {
-                writePendingRushBonusList([]);
-                return;
-            }
-            var list = loadPendingRushBonusList().filter(function (x) { return x.runId !== runId; });
-            writePendingRushBonusList(list);
-        }
-        function renderPendingRushBonusBannerHtml() {
-            var list = loadPendingRushBonusList();
-            if (!list.length) return '';
-            return list.map(function (item) {
-                return '<div class="rpg-rush-bonus-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-                    + '<span>✦ 未入帳全通加碼印記：【' + (item.name || '連戰試煉') + '】</span>'
-                    + '<button type="button" data-hall-retry-bonus="' + item.runId + '" class="rpg-hall-sigil-btn">立即補領全通印記</button>'
-                    + '</div>';
-            }).join('');
-        }
-        async function claimPendingRushBonusByRunId(pend) {
-            if (!pend || !pend.runId || !pend.grantsMap || !saveBridge || typeof saveBridge.grantRushBonusSigils !== 'function') {
-                return { ok: false, reason: 'no_bridge' };
-            }
-            if (typeof saveBridge.canEnterLive === 'function') {
-                var cwP = saveBridge.canEnterLive();
-                if (!cwP || !cwP.ok) return cwP || { ok: false, reason: 'not_active_writer' };
-            }
-            var wasLive = !!(saveBridge.getStats && saveBridge.getStats().liveSyncEnabled);
-            var enabledHere = false;
-            if (!wasLive) {
-                var enP = await saveBridge.enableLiveSync({ skipSnapshot: true });
-                if (!enP || !enP.ok) return enP || { ok: false, reason: 'sandbox_mode' };
-                enabledHere = true;
-            }
-            try {
-                var rP = saveBridge.grantRushBonusSigils(pend.runId, pend.grantsMap);
-                if (rP && rP.ok) {
-                    clearPendingRushBonus(pend.runId);
-                    if (bossHallLedger && typeof bossHallLedger.recordRushVictory === 'function') {
-                        bossHallLedger.recordRushVictory(pend.rushId, pend.difficulty || 'authentic', pend.totalElapsedSec || 0, Date.now(), true);
-                    }
-                }
-                return rP;
-            } finally {
-                if (enabledHere && saveBridge && typeof saveBridge.disableLiveSync === 'function') {
-                    saveBridge.disableLiveSync();
-                }
-            }
-        }
-
-        function enterRushStage(stageIdx, carryVitals) {
-            var rush = hallState.activeRush;
-            if (!rush || !Array.isArray(rush.bosses) || stageIdx < 0 || stageIdx >= rush.bosses.length) return false;
-            var bId = rush.bosses[stageIdx];
-            rush.stageIndex = stageIdx;
-            rush.stageSettled = false;
-            var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
-                ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
-                : 0;
-            var aggForComp = (bossHallApi && typeof bossHallApi.aggregateRushBlessings === 'function')
-                ? bossHallApi.aggregateRushBlessings(rush.blessings)
-                : { stageHealBonusPct: 0 };
-            var compHealRatio = 0.35 + (aggForComp.stageHealBonusPct || 0);
-            // 過關時復活重傷同伴至 70% 血量，存活同伴同步套用 35% + 祝福過關額外回血
-            if (stageIdx > 0 && engine && engine.state && Array.isArray(engine.state.companions)) {
-                for (var ci = 0; ci < engine.state.companions.length; ci++) {
-                    var cm = engine.state.companions[ci];
-                    if (!cm) continue;
-                    if (cm.state === combatApi.COMPANION_STATES.DOWNED) {
-                        cm.state = combatApi.COMPANION_STATES.FOLLOW;
-                        cm.hp = Math.max(1, Math.round((cm.mhp || 100) * 0.70));
-                    } else {
-                        cm.hp = Math.min(cm.mhp || 100, Math.round((cm.hp || 1) + (cm.mhp || 100) * compHealRatio));
-                    }
-                }
-            }
-            var bossLootOpts = {
-                difficulty: rush.difficulty,
-                heroicBonusRoll: rush.difficulty === 'heroic',
-                pityTriggered: false,
-                partyDropMult: Math.min(8, 1 + activeMercCnt),
-                relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
-            };
-            var rushPayload = {
-                runId: rush.runId,
-                rushId: rush.rushId,
-                stageIndex: stageIdx,
-                stageTotal: rush.stageTotal,
-                blessings: rush.blessings.slice(),
-                carryVitals: carryVitals || null
-            };
-            switchMap('boss_hall', 1, null, null, {
-                bossId: bId,
-                difficulty: rush.difficulty,
-                formalMode: rush.formalMode,
-                oaths: rush.oaths.slice(),
-                rush: rushPayload,
-                lootOpts: bossLootOpts
-            });
-            if (engine.setAutoCombat) engine.setAutoCombat(true);
-            var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
-            if (bossSpawned) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSpawned.uid });
-            try {
-                ctx.hallTacticState = null;
-                lastHallTacticSyncSec = -999;
-                if (engine && typeof engine.dispatchCommand === 'function') engine.dispatchCommand({ type: 'clear_manual_tactic' });
-                syncBossHallTactics(true);
-            } catch (e) {}
-            appendLog('【' + rush.name + '】第 ' + (stageIdx + 1) + ' / ' + rush.stageTotal + ' 關開戰！目標：' + (bossHallApi.getBossSpec(bId).displayName || bId), '#fde047');
-            syncHud();
-            return true;
-        }
-
-        async function startBossRush(rushId, difficulty, formalMode, payTicket, oathIdsOverride) {
-            if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
-            hallEntering = true;
-            var enabledLiveHere = false;
-            try {
-                var rushCatalog = bossHallApi && bossHallApi.BOSS_RUSH_CATALOG;
-                var spec = rushCatalog && (rushCatalog[rushId] || rushCatalog.trio);
-                if (!spec) return { ok: false, reason: 'rush_not_found' };
-                var diff = difficulty || hallState.selectedDifficulty || 'practice';
-                // P2-4：無論正式或練習模式，一律拒收非法難度參數
-                if (diff !== 'practice' && diff !== 'authentic' && diff !== 'heroic') {
-                    showToast(translateSyncError('invalid_difficulty'), '#fbbf24');
-                    reshowDefeatReportIfDead();
-                    return { ok: false, reason: 'invalid_difficulty' };
-                }
-                var wantFormal = !!formalMode;
-                // P1-4 / P1-B：依路線各自記錄防重入時間鎖，交錯呼叫（三王→單王→三王）同樣擋下雙扣
-                if (wantFormal && payTicket) {
-                    var nowTkMs = Date.now();
-                    var tkGuardKey = 'rush:' + spec.id + ':' + diff;
-                    if (ticketGuardMap[tkGuardKey] && (nowTkMs - ticketGuardMap[tkGuardKey]) < 800) {
-                        return { ok: false, reason: 'entering_in_progress' };
-                    }
-                    ticketGuardMap[tkGuardKey] = nowTkMs;
-                }
-                if (wantFormal && hallState.trialLabel) {
-                    showToast('試穿沙盒僅限隔離練習，不可正式連戰領獎', '#fbbf24');
-                    reshowDefeatReportIfDead();
-                    return { ok: false, reason: 'trial_mode_isolated' };
-                }
-                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
-                var rawOaths = Array.isArray(oathIdsOverride) ? oathIdsOverride : (Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths : []);
-                var activeOaths = (bossHallApi && typeof bossHallApi.normalizeOathIds === 'function')
-                    ? bossHallApi.normalizeOathIds(rawOaths, diff)
-                    : [];
-
-                if (wantFormal) {
-                    if (diff === 'practice') {
-                        showToast('體驗版限免費練習，正式連戰請選原版真身或英雄強化', '#fbbf24');
-                        reshowDefeatReportIfDead();
-                        return { ok: false, reason: 'practice_tier_no_formal_loot' };
-                    }
-                    if (!saveBridge) {
-                        showToast('正式存檔橋接尚未就緒', '#fbbf24');
-                        reshowDefeatReportIfDead();
-                        return { ok: false, reason: 'no_bridge' };
-                    }
-                    // P1-3：每次正式開場一律透過 canEnterLive 重新驗權（攔截沙盒／失鎖／陳舊分頁／陣亡）
-                    if (typeof saveBridge.canEnterLive === 'function') {
-                        var cwRush = saveBridge.canEnterLive();
-                        if (!cwRush || !cwRush.ok) {
-                            showToast(translateSyncError(cwRush && cwRush.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwRush || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
-                    if (bossHallLedger && typeof bossHallLedger.setScopeKey === 'function') {
-                        bossHallLedger.setScopeKey(resolveLedgerScopeKey());
-                    }
-                    // P0-2 / P2-4：先驗冷卻與餘額，全部通過後才啟用正式互通與執行帳本／扣款
-                    var needRushTicketPay = false;
-                    var rushCostToPay = 0;
-                    if (bossHallLedger && typeof bossHallLedger.canEnterRushFormal === 'function') {
-                        var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : 0;
-                        var rGate = bossHallLedger.canEnterRushFormal(spec.id, diff, Date.now(), lpGold);
-                        if (!rGate.ok) {
-                            if (rGate.reason === 'cooldown_active') {
-                                rushCostToPay = rGate.rushTicketGold || rGate.ticketGold;
-                                if (!payTicket) {
-                                    showToast('連戰冷卻尚餘 ' + formatSecLabel(rGate.cooldownLeftSec) + '（可付 ' + rushCostToPay.toLocaleString() + ' 金急襲或免費練習）', '#fbbf24');
-                                    reshowDefeatReportIfDead();
-                                    return rGate;
-                                }
-                                if (lpGold < rushCostToPay) {
-                                    showToast(translateSyncError('insufficient_gold', rushCostToPay), '#f87171');
-                                    reshowDefeatReportIfDead();
-                                    return { ok: false, reason: 'insufficient_gold', needGold: rushCostToPay };
-                                }
-                                needRushTicketPay = true;
-                            } else {
-                                showToast(translateSyncError(rGate.reason), '#fbbf24');
-                                reshowDefeatReportIfDead();
-                                return rGate;
-                            }
-                        }
-                    }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enRes = await saveBridge.enableLiveSync();
-                        if (!enRes.ok) {
-                            showToast(translateSyncError(enRes.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return enRes;
-                        }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    // P1-A：await 快照後再次以 canWriteLive 二次驗權，確保未於等待期間失鎖或切入沙盒
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cwAfter = saveBridge.canWriteLive();
-                        if (!cwAfter || !cwAfter.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cwAfter && cwAfter.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwAfter || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
-                    if (needRushTicketPay) {
-                        // P1-2：先寫入帳本急襲次數，成功才扣金幣落盤；扣金失敗只還原帳本，徹底避免二次退款存檔失敗導致少金！
-                        var tkRes = (bossHallLedger && typeof bossHallLedger.consumeRushModeTicket === 'function')
-                            ? bossHallLedger.consumeRushModeTicket(spec.id, Date.now())
-                            : { ok: true };
-                        if (tkRes && tkRes.ok === false) {
-                            if (enabledLiveHere) {
-                                saveBridge.disableLiveSync();
-                                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                            }
-                            showToast(translateSyncError(tkRes.reason || 'ledger_save_failed'), '#f87171');
-                            reshowDefeatReportIfDead();
-                            return tkRes;
-                        }
-                        var ded = saveBridge.deductGoldForTicket(rushCostToPay, 'boss_rush_' + spec.id);
-                        if (!ded.ok) {
-                            if (tkRes && tkRes.prevSnapshot && bossHallLedger && typeof bossHallLedger.restoreRushModeTicket === 'function') {
-                                bossHallLedger.restoreRushModeTicket(spec.id, tkRes.prevSnapshot);
-                            }
-                            if (enabledLiveHere) {
-                                saveBridge.disableLiveSync();
-                                if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                            }
-                            showToast(translateSyncError(ded.reason, rushCostToPay), '#f87171');
-                            reshowDefeatReportIfDead();
-                            return ded;
-                        }
-                        appendLog('已支付 ' + rushCostToPay.toLocaleString() + ' 金幣急襲門票進入【' + spec.name + '】！', '#fde047');
-                    }
-                } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
-                    saveBridge.disableLiveSync();
-                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                }
-
-                if (localHasLiveRole) {
-                    var syncedNow = readSandboxPlayerPreset();
-                    applyPlayerStatsObj(syncedNow);
-                    if (syncedNow.avatar || syncedNow.wpnKey || syncedNow.morph !== undefined) {
-                        ui.appearance.avatar = syncedNow.avatar || ui.appearance.avatar;
-                        ui.appearance.wpnKey = syncedNow.wpnKey || ui.appearance.wpnKey;
-                        ui.appearance.morph = syncedNow.morph || null;
-                    }
-                    if (embeddedClient && typeof document !== 'undefined' && document.documentElement) {
-                        document.documentElement.classList.add('l1-rpg-live-buffs');
-                        try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBarR) {}
-                    }
-                }
-                hallState.selectedRushId = spec.id;
-                hallState.selectedDifficulty = diff;
-                hallState.formalEntry = wantFormal;
-                hallState.selectedOaths = activeOaths.slice();
-                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
-                engine.player.dead = false;
-                engine.player.hp = engine.player.mhp;
-                engine.player.mp = engine.player.mmp;
-
-                hallState.activeRush = {
-                    runId: 'rush_' + spec.id + '_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
-                    rushId: spec.id,
-                    name: spec.name,
-                    bosses: spec.bosses.slice(),
-                    difficulty: diff,
-                    formalMode: wantFormal,
-                    oaths: activeOaths.slice(),
-                    stageIndex: 0,
-                    stageTotal: spec.bosses.length,
-                    blessings: [],
-                    totalElapsedSec: 0,
-                    stagesCleared: 0,
-                    stageSettled: false,
-                    cooldownStarted: false,
-                    hadCommitFailure: false,
-                    hadLedgerFailure: false
-                };
-                enterRushStage(0, null);
-                return { ok: true, rushId: spec.id, difficulty: diff, formalMode: wantFormal };
-            } finally {
-                hallEntering = false;
-            }
-        }
-
-        function openRushBlessingModal(clearedReport) {
-            var rush = hallState.activeRush;
-            if (!rush || !rushBlessingModalEl || !rushBlessingBodyEl || !bossHallApi) return;
-            var modalRunId = rush.runId;
-            var modalStageIdx = rush.stageIndex;
-            var nextIdx = rush.stageIndex + 1;
-            var nextBossId = rush.bosses[nextIdx];
-            var nextSpec = bossHallApi.getBossSpec(nextBossId);
-            var aggNow = typeof bossHallApi.aggregateRushBlessings === 'function' ? bossHallApi.aggregateRushBlessings(rush.blessings) : { stageHealBonusPct: 0 };
-            var hpHealPctShow = Math.round((0.35 + (aggNow.stageHealBonusPct || 0)) * 100);
-            var healSubTxt = hpHealPctShow > 35
-                ? ('全隊整補 ' + hpHealPctShow + '% 血量／35% 魔力')
-                : '全隊整補 35% 血魔';
-            if (rushBlessingTitleEl) {
-                rushBlessingTitleEl.textContent = '第 ' + (rush.stageIndex + 1) + ' / ' + rush.stageTotal + ' 關通關！選擇一項天堂祝福';
-            }
-            if (rushBlessingSubEl) {
-                rushBlessingSubEl.textContent = healSubTxt + '｜下一關：' + (nextSpec ? nextSpec.displayName : nextBossId);
-            }
-            var choices = typeof bossHallApi.rollRushBlessingChoices === 'function'
-                ? bossHallApi.rollRushBlessingChoices(rush.blessings, Math.random, 3)
-                : [];
-            rushBlessingBodyEl.innerHTML = choices.map(function (bl) {
-                return '<button type="button" class="rpg-rush-card" data-rush-pick="' + bl.id + '">'
-                    + '<span class="rpg-rush-card-tag" style="color:' + (bl.color || '#fde047') + '">' + (bl.tag || '祝福') + '</span>'
-                    + '<div class="rpg-rush-card-name">' + bl.name + '</div>'
-                    + '<div class="rpg-rush-card-desc">' + bl.shortDesc + '</div>'
-                    + '<div class="rpg-rush-card-cta">裝備此祝福並進入下一關</div>'
-                    + '</button>';
-            }).join('');
-
-            var cardPicked = false;
-            rushBlessingBodyEl.querySelectorAll('[data-rush-pick]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    // P1-4：嚴格檢核單次選卡鎖、runId 與關次，杜絕雙擊兩張卡或舊卡跳過新場首關
-                    if (cardPicked || !ui.rushModalOpen) return;
-                    var curRush = hallState.activeRush;
-                    if (!curRush || curRush.runId !== modalRunId || curRush.stageIndex !== modalStageIdx) return;
-                    cardPicked = true;
-                    rushBlessingBodyEl.innerHTML = '';
-                    var pickId = btn.getAttribute('data-rush-pick');
-                    var chosen = choices.find(function (c) { return c.id === pickId; }) || choices[0];
-                    if (chosen) {
-                        curRush.blessings.push(chosen.id);
-                        rpgSfx.playCue('victory_fanfare');
-                        appendLog('已領取天堂祝福【' + chosen.name + '】：' + chosen.shortDesc, chosen.color || '#fde047');
-                    }
-                    rushBlessingModalEl.style.display = 'none';
-                    ui.rushModalOpen = false;
-                    syncModalOpenClass();
-                    var aggAfter = typeof bossHallApi.aggregateRushBlessings === 'function' ? bossHallApi.aggregateRushBlessings(curRush.blessings) : { stageHealBonusPct: 0 };
-                    var instPct = (chosen && chosen.effect && chosen.effect.instantHealPct) ? chosen.effect.instantHealPct : 0;
-                    var hpGainPct = 0.35 + (aggAfter.stageHealBonusPct || 0) + instPct;
-                    var mpGainPct = 0.35 + instPct;
-                    var p = engine.player;
-                    var carryHp = Math.min(p.mhp || 100, Math.round((p.hp || 1) + (p.mhp || 100) * hpGainPct));
-                    var carryMp = Math.min(p.mmp || 100, Math.round((p.mp || 0) + (p.mmp || 100) * mpGainPct));
-                    enterRushStage(nextIdx, { hp: carryHp, mp: carryMp, potions: p.potions });
-                });
-            });
-
-            ui.rushModalOpen = true;
-            rushBlessingModalEl.style.display = 'flex';
-            syncModalOpenClass();
-        }
-
-        function handleBossHallCleared(report) {
-            var rush = hallState.activeRush;
-            var isRushEvent = !!(report && report.rush && report.rush.rushId);
-            if (isRushEvent) {
-                // P0-3：收到已過期或不匹配 runId/stageIndex 之連戰勝利事件時直接丟棄，絕不退回單王結算！
-                if (!rush || rush.runId !== report.rush.runId || rush.stageIndex !== report.rush.stageIndex || rush.stageSettled) {
-                    return;
-                }
-                rush.stageSettled = true;
-            }
-            var canRecordFormal = !report.formalMode || ctx.lastFormalCommitOk;
-            if (report.formalMode && !canRecordFormal) report.writeSkipped = true;
-            if (!rush) {
-                var recRes = (bossHallLedger && canRecordFormal)
-                    ? bossHallLedger.recordVictory(report.bossId, report.difficulty, report, Date.now(), report.formalMode)
-                    : null;
-                try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
-                showBattleReportModal(report, recRes);
-                return;
-            }
-            if (rush.formalMode && !canRecordFormal) rush.hadCommitFailure = true;
-            rush.totalElapsedSec += Number(report.elapsedSec || 0);
-            rush.stagesCleared += 1;
-            if (rush.stageIndex + 1 < rush.stageTotal) {
-                openRushBlessingModal(report);
-                return;
-            }
-            // 全通最後一關：結算連戰帳本與全通多王印記加碼（若任一關曾寫入失鎖則不發全通加碼；全通存檔失敗則存進 sessionStorage 待領並提供重試）
-            var allStagesCommitted = !rush.formalMode || (canRecordFormal && !rush.hadCommitFailure);
-            if (rush.formalMode && !allStagesCommitted) report.writeSkipped = true;
-            var bonusGrants = null;
-            var bonusRes = null;
-            var bonusFailed = false;
-            var bonusFailReason = '';
-            if (rush.formalMode && allStagesCommitted && bossHallApi && typeof bossHallApi.computeRushClearBonusMap === 'function') {
-                bonusGrants = bossHallApi.computeRushClearBonusMap(rush.rushId, rush.difficulty, true);
-                if (saveBridge && typeof saveBridge.grantRushBonusSigils === 'function' && bonusGrants && Object.keys(bonusGrants).length > 0) {
-                    bonusRes = saveBridge.grantRushBonusSigils(rush.runId, bonusGrants);
-                    if (bonusRes && bonusRes.ok) {
-                        clearPendingRushBonus(rush.runId);
-                        appendLog('✦ 【' + rush.name + '】全通加碼：已入帳共 ' + bonusRes.totalGranted + ' 枚全王討伐印記！', '#fef08a');
-                    } else {
-                        bonusFailed = true;
-                        bonusFailReason = (bonusRes && bonusRes.reason) || 'save_failed';
-                        savePendingRushBonus({
-                            runId: rush.runId,
-                            rushId: rush.rushId,
-                            name: rush.name,
-                            difficulty: rush.difficulty,
-                            formalMode: true,
-                            totalElapsedSec: rush.totalElapsedSec,
-                            grantsMap: bonusGrants,
-                            failReason: bonusFailReason,
-                            ts: Date.now()
-                        });
-                        appendLog('警告：連戰全通加碼印記寫入失敗（' + translateSyncError(bonusFailReason) + '），可於戰報或選王連戰頁點擊補領。', '#f87171');
-                    }
-                }
-            }
-            var shouldRecordFormalRush = !rush.formalMode || (allStagesCommitted && !bonusFailed);
-            var rushRec = (bossHallLedger && typeof bossHallLedger.recordRushVictory === 'function' && shouldRecordFormalRush)
-                ? bossHallLedger.recordRushVictory(rush.rushId, rush.difficulty, rush.totalElapsedSec, Date.now(), rush.formalMode)
-                : null;
-            if (rushRec && rushRec.ok === false) {
-                appendLog('警告：連戰通關紀錄寫入帳本失敗（' + translateSyncError(rushRec.reason || 'ledger_save_failed') + '）。', '#f87171');
-            }
-            report.rushSummary = {
-                cleared: true,
-                runId: rush.runId,
-                rushId: rush.rushId,
-                difficulty: rush.difficulty,
-                formalMode: rush.formalMode,
-                name: rush.name,
-                stagesCleared: rush.stagesCleared,
-                stageTotal: rush.stageTotal,
-                totalElapsedSec: rush.totalElapsedSec,
-                blessings: rush.blessings.slice(),
-                oaths: rush.oaths.slice(),
-                bonusGrants: (bonusRes && bonusRes.ok) ? bonusRes.grants : null,
-                pendingBonusGrants: bonusFailed ? bonusGrants : null,
-                bonusFailReason: bonusFailed ? bonusFailReason : '',
-                totalBonusGranted: (bonusRes && bonusRes.ok) ? bonusRes.totalGranted : 0,
-                isNewRecord: !!(rushRec && rushRec.isNewRecord)
-            };
-            hallState.activeRush = null;
-            try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
-            showBattleReportModal(report, rushRec);
-        }
-
-        function handleBossHallFailed(report) {
-            var rush = hallState.activeRush;
-            var isRushEvent = !!(report && report.rush && report.rush.rushId);
-            if (isRushEvent) {
-                if (!rush || rush.runId !== report.rush.runId || rush.stageIndex !== report.rush.stageIndex || rush.stageSettled) {
-                    return;
-                }
-                rush.stageSettled = true;
-            }
-            if (rush) {
-                if (!Array.isArray(report.oaths) || !report.oaths.length) {
-                    report.oaths = rush.oaths.slice();
-                }
-                report.rushSummary = {
-                    cleared: false,
-                    runId: rush.runId,
-                    rushId: rush.rushId,
-                    difficulty: rush.difficulty,
-                    formalMode: rush.formalMode,
-                    name: rush.name,
-                    stagesCleared: rush.stagesCleared,
-                    failedAtStage: rush.stageIndex + 1,
-                    stageTotal: rush.stageTotal,
-                    totalElapsedSec: rush.totalElapsedSec + Number(report.elapsedSec || 0),
-                    blessings: rush.blessings.slice(),
-                    oaths: rush.oaths.slice(),
-                    bonusGrants: null,
-                    totalBonusGranted: 0
-                };
-                hallState.activeRush = null;
-            }
-            showBattleReportModal(report, null);
-        }
-
-        var hallEntering = false;
-        async function enterBossHall(bossId, difficulty, formalMode, payTicket, oathIdsOverride, useIntel) {
-            if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
-            hallEntering = true;
-            var enabledLiveHere = false;
-            try {
-                var bId = bossId || hallState.selectedBossId || 'blackelder';
-                var diff = difficulty || hallState.selectedDifficulty || 'practice';
-                // P2-4：無論正式或練習模式，一律拒收非法難度參數
-                if (diff !== 'practice' && diff !== 'authentic' && diff !== 'heroic') {
-                    showToast(translateSyncError('invalid_difficulty'), '#fbbf24');
-                    reshowDefeatReportIfDead();
-                    return { ok: false, reason: 'invalid_difficulty' };
-                }
-                var wantFormal = !!formalMode;
-                var wantIntel = !!useIntel;
-                if (wantFormal && payTicket) {
-                    var nowSingleTk = Date.now();
-                    var singleTkKey = 'boss:' + bId + ':' + diff;
-                    if (ticketGuardMap[singleTkKey] && (nowSingleTk - ticketGuardMap[singleTkKey]) < 800) {
-                        return { ok: false, reason: 'entering_in_progress' };
-                    }
-                    ticketGuardMap[singleTkKey] = nowSingleTk;
-                }
-                var rawOaths = Array.isArray(oathIdsOverride) ? oathIdsOverride : (Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths : []);
-                var activeOaths = (bossHallApi && typeof bossHallApi.normalizeOathIds === 'function')
-                    ? bossHallApi.normalizeOathIds(rawOaths, diff)
-                    : [];
-                if (wantFormal && hallState.trialLabel) {
-                    showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
-                    reshowDefeatReportIfDead();
-                    return { ok: false, reason: 'trial_mode_isolated' };
-                }
-                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
-
-                // P0 守衛：先驗權限、冷卻與門票扣款，未通過前絕不提前開啟正式互通或覆寫角色血量，防止免費原地復活與異常啟用互通！
-                if (wantFormal) {
-                    if (diff === 'practice') {
-                        showToast('體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
-                        reshowDefeatReportIfDead();
-                        return { ok: false, reason: 'practice_tier_no_formal_loot' };
-                    }
-                    if (!saveBridge) {
-                        showToast('正式存檔橋接尚未就緒', '#fbbf24');
-                        reshowDefeatReportIfDead();
-                        return { ok: false, reason: 'no_bridge' };
-                    }
-                    if (typeof saveBridge.canEnterLive === 'function') {
-                        var cwBoss = saveBridge.canEnterLive();
-                        if (!cwBoss || !cwBoss.ok) {
-                            showToast(translateSyncError(cwBoss && cwBoss.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwBoss || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
-                    if (bossHallLedger && typeof bossHallLedger.setScopeKey === 'function') {
-                        bossHallLedger.setScopeKey(resolveLedgerScopeKey());
-                    }
-                    var needSingleIntel = false;
-                    var needSingleTicket = false;
-                    var singleRushCost = 0;
-                    if (bossHallLedger) {
-                        var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : 0;
-                        var gate = bossHallLedger.canEnterFormal(bId, diff, Date.now(), lpGold);
-                        if (!gate.ok) {
-                            if (gate.reason === 'cooldown_active') {
-                                singleRushCost = gate.rushTicketGold || gate.ticketGold;
-                                if (wantIntel) {
-                                    needSingleIntel = true;
-                                } else if (!payTicket) {
-                                    showToast('冷卻尚餘 ' + formatSecLabel(gate.cooldownLeftSec) + '（可付 ' + singleRushCost.toLocaleString() + ' 金急襲或使用王蹤情報）', '#fbbf24');
-                                    reshowDefeatReportIfDead();
-                                    return gate;
-                                } else {
-                                    if (lpGold < singleRushCost) {
-                                        showToast(translateSyncError('insufficient_gold', singleRushCost), '#f87171');
-                                        reshowDefeatReportIfDead();
-                                        return { ok: false, reason: 'insufficient_gold', needGold: singleRushCost };
-                                    }
-                                    needSingleTicket = true;
-                                }
-                            } else {
-                                showToast(translateSyncError(gate.reason), '#fbbf24');
-                                reshowDefeatReportIfDead();
-                                return gate;
-                            }
-                        }
-                    }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enRes = await saveBridge.enableLiveSync();
-                        if (!enRes.ok) {
-                            showToast(translateSyncError(enRes.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return enRes;
-                        }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    // P1-A：await 快照後再次以 canWriteLive 二次驗權，確保未於等待期間失鎖或切入沙盒
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cwAfter = saveBridge.canWriteLive();
-                        if (!cwAfter || !cwAfter.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cwAfter && cwAfter.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwAfter || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
-                    if (needSingleIntel) {
-                        if (typeof saveBridge.consumeBossIntel !== 'function') {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast('王蹤情報模組未就緒', '#f87171');
-                            reshowDefeatReportIfDead();
-                            return { ok: false, reason: 'no_boss_intel' };
-                        }
-                        var intelRes = saveBridge.consumeBossIntel(bId);
-                        if (!intelRes || !intelRes.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(intelRes && intelRes.reason), '#f87171');
-                            reshowDefeatReportIfDead();
-                            return intelRes || { ok: false, reason: 'no_boss_intel' };
-                        }
-                        appendLog('已使用【王蹤情報】免費跳過冷卻進入正式討伐！', '#7dd3fc');
-                    } else if (needSingleTicket) {
-                        var sTkRes = (bossHallLedger && typeof bossHallLedger.consumeRushTicket === 'function')
-                            ? bossHallLedger.consumeRushTicket(bId, Date.now())
-                            : { ok: true };
-                        if (sTkRes && sTkRes.ok === false) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(sTkRes.reason || 'ledger_save_failed'), '#f87171');
-                            reshowDefeatReportIfDead();
-                            return sTkRes;
-                        }
-                        var ded = saveBridge.deductGoldForTicket(singleRushCost, 'boss_hall_' + bId);
-                        if (!ded.ok) {
-                            if (sTkRes && sTkRes.prevSnapshot && bossHallLedger && typeof bossHallLedger.restoreRushTicket === 'function') {
-                                bossHallLedger.restoreRushTicket(bId, sTkRes.prevSnapshot);
-                            }
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(ded.reason, singleRushCost), '#f87171');
-                            reshowDefeatReportIfDead();
-                            return ded;
-                        }
-                        appendLog('已支付 ' + singleRushCost.toLocaleString() + ' 金幣急襲門票進入正式討伐！', '#fde047');
-                    }
-                } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
-                    saveBridge.disableLiveSync();
-                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                }
-
-                // 通過全部閘門後才套用本尊數值、外觀與血量
-                if (localHasLiveRole) {
-                    var syncedNow = readSandboxPlayerPreset();
-                    applyPlayerStatsObj(syncedNow);
-                    if (syncedNow.avatar || syncedNow.wpnKey || syncedNow.morph !== undefined) {
-                        ui.appearance.avatar = syncedNow.avatar || ui.appearance.avatar;
-                        ui.appearance.wpnKey = syncedNow.wpnKey || ui.appearance.wpnKey;
-                        ui.appearance.morph = syncedNow.morph || null;
-                    }
-                    if (embeddedClient && typeof document !== 'undefined' && document.documentElement) {
-                        document.documentElement.classList.add('l1-rpg-live-buffs');
-                        try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBar2) {}
-                    }
-                }
-                hallState.selectedBossId = bId;
-                hallState.selectedDifficulty = diff;
-                hallState.formalEntry = wantFormal;
-                hallState.selectedOaths = activeOaths.slice();
-                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
-                var liveNow = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
-                if (!wantFormal && !liveNow && !localHasLiveRole && !hallState.trialLabel) {
-                    if (bossHallApi && bossHallApi.recommendedSandboxTier && bossHallApi.SANDBOX_POWER_ORDER) {
-                        var orderT = bossHallApi.SANDBOX_POWER_ORDER;
-                        var recTier = bossHallApi.recommendedSandboxTier(diff, bId);
-                        if (orderT.indexOf(hallState.sandboxPowerTier || 'lv55') < orderT.indexOf(recTier)) {
-                            applySandboxPowerTier(recTier, true);
-                            var rPreset = bossHallApi.SANDBOX_POWER_PRESETS[recTier];
-                            if (rPreset) showToast('已自動調整測試戰力至 ' + rPreset.label, '#7dd3fc');
-                        }
-                    }
-                    if (engine.player.dead || engine.player.hp < engine.player.mhp * 0.6) {
-                        engine.player.dead = false;
-                        engine.player.hp = engine.player.mhp;
-                        engine.player.mp = engine.player.mmp;
-                    }
-                } else if (engine.player.dead || !wantFormal) {
-                    engine.player.dead = false;
-                    engine.player.hp = engine.player.mhp;
-                    engine.player.mp = engine.player.mmp;
-                }
-                var enterGate = bossHallLedger ? bossHallLedger.canEnterFormal(bId, diff, Date.now(), 0) : null;
-                // 與原版對齊：掉寶人數倍率只計存活傭兵（不含寵物／召喚獸）
-                var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
-                    ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
-                    : 0;
-                var bossLootOpts = {
-                    difficulty: diff,
-                    heroicBonusRoll: diff === 'heroic',
-                    pityTriggered: !!(wantFormal && diff === 'heroic' && enterGate && enterGate.pityReady),
-                    partyDropMult: Math.min(8, 1 + activeMercCnt),
-                    relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
-                };
-                switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal, oaths: activeOaths, lootOpts: bossLootOpts });
-                // 開戰進殿堂預設自動鎖王平 A（可隨時點魔龍頭或按 0／WASD 接管）
-                if (engine.setAutoCombat) engine.setAutoCombat(true);
-                var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
-                if (bossSpawned) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSpawned.uid });
-                try {
-                    ctx.hallTacticState = null;
-                    lastHallTacticSyncSec = -999;
-                    if (engine && typeof engine.dispatchCommand === 'function') {
-                        engine.dispatchCommand({ type: 'clear_manual_tactic' });
-                    }
-                    syncBossHallTactics(true);
-                } catch (e) {}
-                syncHud();
-                return { ok: true, bossId: bId, difficulty: diff, formalMode: wantFormal };
-            } finally {
-                hallEntering = false;
-            }
-        }
-
-        var BOSS_ACCENTS = {
-            blackelder: '#a855f7',
-            baphomet: '#ef4444',
-            dk: '#f97316',
-            elder: '#38bdf8',
-            kurt: '#cbd5e1',
-            giltas: '#e11d48'
-        };
-
-        function renderBossHallModal() {
-            if (!bossHallBodyEl || !bossHallApi) return;
-            if (bossHallLedger && typeof bossHallLedger.setScopeKey === 'function') {
-                bossHallLedger.setScopeKey(resolveLedgerScopeKey());
-            }
-            var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
-            // P1 修正：選王面板僅做唯讀快照展示，絕不在此呼叫 applyPlayerStatsObj，避免開面板就免費回滿血魔或復活！
-            var displaySnap = localHasLiveRole ? readSandboxPlayerPreset() : engine.player;
-            var order = bossHallApi.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
-            var diffs = bossHallApi.DIFFICULTY_ORDER || ['practice', 'authentic', 'heroic'];
-            var curDiff = hallState.selectedDifficulty || (localHasLiveRole ? 'authentic' : 'practice');
-            var curBoss = (hallState.selectedBossId && bossHallApi.BOSS_CATALOG[hallState.selectedBossId]) ? hallState.selectedBossId : order[0];
-            hallState.selectedBossId = curBoss;
-            var lpGold = (typeof player !== 'undefined' && player && player.cls) ? (Number(player.gold) || 0) : null;
-            var liveSyncOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
-            var tierOrder = bossHallApi.SANDBOX_POWER_ORDER || ['lv35', 'lv55', 'lv75'];
-            var tierPresets = bossHallApi.SANDBOX_POWER_PRESETS || {};
-            var curTier = hallState.sandboxPowerTier || 'lv55';
-            var compCount = localHasLiveRole ? readCompanionsFromPlayer().length : ((engine && engine.state && engine.state.companions) ? engine.state.companions.length : 0);
-
-            var curMercCnt = 0;
-            var mercCap = 3;
-            try {
-                if (localHasLiveRole) {
-                    mercCap = (typeof allyActiveCap === 'function') ? Math.min(7, Number(allyActiveCap()) || 3) : ((player.cls === 'royal' || player.cls === '王族') ? 7 : 3);
-                }
-                if (engine && engine.state && Array.isArray(engine.state.companions)) {
-                    curMercCnt = engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).length;
-                } else if (localHasLiveRole && Array.isArray(player.allies)) {
-                    curMercCnt = Math.min(mercCap, player.allies.filter(Boolean).length);
-                }
-            } catch (eMc) {}
-            var mercInlineHtml = (localHasLiveRole && curMercCnt < mercCap)
-                ? ('<span id="rpg-hall-merc-tip" class="rpg-hall-merc-inline">'
-                    + '傭兵 <strong>' + curMercCnt + '/' + mercCap + '</strong>（掉寶 ×' + (curMercCnt + 1) + '→×' + (mercCap + 1) + '）'
-                    + '<button type="button" id="rpg-hall-recruit-merc" class="rpg-hall-merc-btn">招募傭兵</button>'
-                    + '</span>')
-                : '';
-
-            var powerHtml = hallState.trialLabel
-                ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
-                : (localHasLiveRole
-                    ? '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊：Lv.' + Math.floor(displaySnap.lv) + ' ' + (displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行 ' + compCount + ' 名</span>' + mercInlineHtml + '</div>'
-                    : ('<div class="rpg-hall-power">'
-                        + '<span class="rpg-hall-power-lbl">測試戰力</span>'
-                        + tierOrder.map(function (tid) {
-                            var tp = tierPresets[tid];
-                            if (!tp) return '';
-                            var act = curTier === tid;
-                            return '<button type="button" data-sandbox-tier="' + tid + '" class="' + (act ? 'is-on' : '') + '">' + tp.label + '</button>';
-                        }).join('')
-                        + '</div>'));
-
-            var diffBtnsHtml = '<div class="rpg-hall-diffs">' + diffs.map(function (did) {
-                var td = bossHallApi.DIFFICULTY_TIERS[did];
-                var active = curDiff === did;
-                return '<button type="button" data-hall-diff="' + did + '" class="' + (active ? 'is-on' : '') + '">'
-                    + td.label + (td.allowFormalLoot ? '（可領真掉寶）' : '（僅練習）')
-                    + '</button>';
-            }).join('') + '</div>';
-
-            var intelAll = (typeof bossHallApi.getBossIntelState === 'function')
-                ? bossHallApi.getBossIntelState(localHasLiveRole ? player : null)
-                : { counts: {} };
-            var intelCounts = (intelAll && intelAll.counts) || {};
-
-            var rosterHtml = order.map(function (bid) {
-                var sp = bossHallApi.BOSS_CATALOG[bid];
-                var rec = bossHallLedger ? bossHallLedger.getBossRecord(bid) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
-                var bestSec = rec.bestClearSec && rec.bestClearSec[curDiff] != null ? (rec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
-                var cdLeft = bossHallLedger ? bossHallLedger.getCooldownLeftSec(bid, Date.now()) : 0;
-                var tierProf = bossHallApi.resolveBossCombatProfile(bid, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[sp.mobId] : null);
-                var hasIntelB = (intelCounts[bid] || 0) >= 1;
-                var cdTxt = cdLeft > 0 ? (hasIntelB ? '情報免冷卻' : ('冷卻 ' + formatSecLabel(cdLeft))) : (hasIntelB ? '情報 1/1' : '可正式討伐');
-                var cdCol = cdLeft > 0 ? (hasIntelB ? '#7dd3fc' : '#fbbf24') : (hasIntelB ? '#7dd3fc' : '#86efac');
-                var isSel = bid === curBoss;
-                var artUrl = 'rpg/ui/l1_boss_' + bid + '_hd.jpg?v=l1boss8';
-                var accent = BOSS_ACCENTS[bid] || '#d9a441';
-                return '<button type="button" data-hall-select="' + bid + '" class="rpg-hall-roster-item' + (isSel ? ' is-selected' : '') + '" style="--boss-accent:' + accent + '">'
-                    + '<div class="rpg-hall-thumb" style="background-image:url(\'' + artUrl + '\')"></div>'
-                    + '<div class="rpg-hall-rinfo">'
-                    + '  <div class="rpg-hall-rname">' + sp.displayName + '</div>'
-                    + '  <div class="rpg-hall-rstats">Lv.' + tierProf.lv + ' · HP ' + tierProf.hp.toLocaleString() + '</div>'
-                    + '  <div class="rpg-hall-rmeta"><span>最快 ' + bestSec + '</span><span style="color:' + cdCol + '">' + cdTxt + '</span></div>'
-                    + '</div>'
-                    + '</button>';
-            }).join('');
-
-            var selSp = bossHallApi.BOSS_CATALOG[curBoss];
-            var selRec = bossHallLedger ? bossHallLedger.getBossRecord(curBoss) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
-            var selBest = selRec.bestClearSec && selRec.bestClearSec[curDiff] != null ? (selRec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
-            var selCd = bossHallLedger ? bossHallLedger.getCooldownLeftSec(curBoss, Date.now()) : 0;
-            var selProf = bossHallApi.resolveBossCombatProfile(curBoss, curDiff, (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs[selSp.mobId] : null);
-            var selCdTxt = selCd > 0 ? ('冷卻剩餘 ' + formatSecLabel(selCd)) : '可正式討伐';
-            var selDiffObj = bossHallApi.DIFFICULTY_TIERS[curDiff];
-            var formalDisabled = curDiff === 'practice';
-            var needTicket = selCd > 0 && !formalDisabled;
-            var selGate = bossHallLedger ? bossHallLedger.canEnterFormal(curBoss, curDiff, Date.now(), lpGold || 0) : null;
-            var selRushCost = (selGate && selGate.rushTicketGold) ? selGate.rushTicketGold : (selSp.ticketGold || 10000);
-            var selPityCnt = (selGate && selGate.pityCount != null) ? selGate.pityCount : 0;
-            var selPityMax = (selGate && selGate.pityThreshold) || (bossHallApi.PITY_THRESHOLD || 10);
-            var selPityReady = !!(selGate && selGate.pityReady);
-            var selBestGrade = (selRec.bestGrade && selRec.bestGrade[curDiff]) ? selRec.bestGrade[curDiff] : '';
-            var selArtUrl = 'rpg/ui/l1_boss_' + curBoss + '_hd.jpg?v=l1boss8';
-            var mechs = String(selSp.summary || '').split(/\s*[／/]\s*/).filter(Boolean);
-            var mechHtml = mechs.map(function (m) {
-                return '<span class="rpg-hall-mech-chip">' + m + '</span>';
-            }).join('') + (selSp.breakablePart
-                ? ('<span class="rpg-hall-mech-chip is-part" title="' + selSp.breakablePart.effectDesc + '（正式擊殺印記 +1）">破綻破壞：' + selSp.breakablePart.actionLabel + '</span>')
-                : '');
-            var hasCurIntel = (intelCounts[curBoss] || 0) >= 1;
-            var whItems = null;
-            try {
-                if (typeof loadWarehouse === 'function') {
-                    var whObj = loadWarehouse();
-                    if (whObj && Array.isArray(whObj.items)) whItems = whObj.items;
-                } else if (typeof warehouse !== 'undefined' && warehouse && Array.isArray(warehouse.items)) {
-                    whItems = warehouse.items;
-                }
-            } catch (eWh) {}
-            var heroicHpMult = (curDiff === 'heroic' && typeof bossHallApi.computeHeroicPartyHpMult === 'function')
-                ? bossHallApi.computeHeroicPartyHpMult(curMercCnt)
-                : 1;
-            var shownBossHp = curDiff === 'heroic' ? Math.round(selProf.hp * heroicHpMult) : selProf.hp;
-            var curOaths = (typeof bossHallApi.normalizeOathIds === 'function')
-                ? bossHallApi.normalizeOathIds(hallState.selectedOaths || [], curDiff)
-                : [];
-            var sigilState = (typeof bossHallApi.getSigilState === 'function')
-                ? bossHallApi.getSigilState(localHasLiveRole ? player : null, curBoss)
-                : { count: 0, counts: {} };
-            var curSigilCnt = Number(sigilState && sigilState.count) || 0;
-            var sigilShopOpen = !!hallState.sigilShopOpen;
-            var sigilCatalog = (typeof bossHallApi.getBossSigilCatalog === 'function' && typeof DB !== 'undefined' && DB.items)
-                ? bossHallApi.getBossSigilCatalog(curBoss, DB.items, localHasLiveRole ? player : null, whItems)
-                : [];
-            var oathsHtml = '';
-            if (curDiff === 'heroic' && Array.isArray(bossHallApi.OATH_ORDER) && bossHallApi.OATH_CATALOG) {
-                var expNorm = typeof bossHallApi.computeSigilReward === 'function'
-                    ? bossHallApi.computeSigilReward({ bossId: curBoss, difficulty: 'heroic', gradeRank: 'S', formalMode: true, oathIds: curOaths }).count
-                    : (2 + curOaths.length);
-                var expSss = typeof bossHallApi.computeSigilReward === 'function'
-                    ? bossHallApi.computeSigilReward({ bossId: curBoss, difficulty: 'heroic', gradeRank: 'SSS', formalMode: true, oathIds: curOaths }).count
-                    : (3 + curOaths.length);
-                oathsHtml = '<div id="rpg-hall-oaths" class="rpg-hall-oaths">'
-                    + '<div class="rpg-hall-oaths-head">'
-                    + '  <span>血盟誓約（每立 1 條印記 +1，不影響掉率）</span>'
-                    + '  <span>預期：通關 <strong>' + expNorm + '</strong> ／ SSS <strong>' + expSss + '</strong> 枚</span>'
-                    + '</div>'
-                    + '<div class="rpg-hall-oaths-list">'
-                    + bossHallApi.OATH_ORDER.map(function (oid) {
-                        var od = bossHallApi.OATH_CATALOG[oid];
-                        if (!od) return '';
-                        var isOn = curOaths.indexOf(oid) >= 0;
-                        return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">'
-                            + (isOn ? '✓ ' : '') + od.label
-                            + '</button>';
-                    }).join('')
-                    + '</div></div>';
-            }
-            var featDrops = (typeof bossHallApi.getBossFeaturedDrops === 'function' && typeof DB !== 'undefined' && DB.items)
-                ? bossHallApi.getBossFeaturedDrops(curBoss, DB.items, localHasLiveRole ? player : null, whItems)
-                : [];
-            var sigilHeaderRight = '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">'
-                + '<span id="rpg-hall-sigil-count" class="rpg-hall-sigil-pill">討伐印記：' + curSigilCnt + ' 枚</span>'
-                + (sigilCatalog.length
-                    ? ('<button type="button" id="rpg-hall-sigil-toggle" class="rpg-hall-sigil-btn' + (sigilShopOpen ? ' is-on' : '') + '">'
-                        + (sigilShopOpen ? '返回焦點大寶' : '印記定向兌換') + '</button>')
-                    : '')
-                + (curDiff === 'heroic' && !sigilShopOpen
-                    ? ('<span class="rpg-hall-pity' + (selPityReady ? ' is-ready' : '') + '">'
-                        + (selPityReady ? '本場英雄保底必出大寶！' : ('英雄保底 ' + selPityCnt + '/' + selPityMax))
-                        + '</span>')
-                    : '')
-                + '</div>';
-            var featHtml = '';
-            if (sigilShopOpen && sigilCatalog.length) {
-                featHtml = '<div style="display:flex;flex-direction:column;gap:4px">'
-                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'
-                    + '  <span class="rpg-hall-mech-title">定向兌換（限未持有、每件每角限換 1 次、不附祝福）</span>'
-                    +    sigilHeaderRight
-                    + '</div>'
-                    + '<div id="rpg-hall-sigil-shop" class="rpg-hall-sigil-shop">'
-                    + sigilCatalog.map(function (it) {
-                        var rowCls = 'rpg-hall-sigil-row' + (it.isLegend || it.isRelic ? ' is-legend' : '');
-                        var btnTxt = '兌換';
-                        var btnDis = false;
-                        if (!localHasLiveRole) { btnTxt = '需載入角色'; btnDis = true; }
-                        else if (it.owned) { btnTxt = '已持有'; btnDis = true; }
-                        else if (it.exchanged) { btnTxt = '已兌換'; btnDis = true; }
-                        else if (!it.canExchange) { btnTxt = '差 ' + Math.max(1, it.cost - curSigilCnt) + ' 枚'; btnDis = true; }
-                        return '<div class="' + rowCls + '">'
-                            + '<span class="rpg-hall-sigil-name">' + (it.owned ? '✓ ' : '✦ ') + it.name + '</span>'
-                            + '<span style="display:inline-flex;align-items:center">'
-                            + '  <span class="rpg-hall-sigil-cost">' + it.cost + ' 枚</span>'
-                            + '  <button type="button" data-sigil-exchange="' + it.id + '" class="rpg-hall-sigil-exbtn"' + (btnDis ? ' disabled' : '') + '>' + btnTxt + '</button>'
-                            + '</span>'
-                            + '</div>';
-                    }).join('')
-                    + '</div></div>';
-            } else if (featDrops.length) {
-                featHtml = '<div style="display:flex;flex-direction:column;gap:4px">'
-                    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'
-                    + '  <span class="rpg-hall-mech-title">焦點大寶池（完整原版掉落＋頭目祝福／萬能藥）</span>'
-                    +    sigilHeaderRight
-                    + '</div>'
-                    + '<div class="rpg-hall-loot-chips">'
-                    + featDrops.map(function (fd) {
-                        var cls = 'rpg-hall-drop-chip' + (fd.owned ? ' is-owned' : (fd.isLegend || fd.isRelic ? ' is-legend' : ''));
-                        return '<span class="' + cls + '">' + (fd.owned ? '✓ ' : '✦ ') + fd.name + (fd.owned ? '（已持有）' : '') + '</span>';
-                    }).join('')
-                    + '</div></div>';
-            }
-            var ruleNote = formalDisabled
-                ? '體驗版不耗水、不計冷卻，切至真身或英雄可領真實掉寶與討伐印記。'
-                : (curDiff === 'heroic'
-                    ? ('雙重掉寶＋S/SSS 最高 1.75×＋討伐印記｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）')
-                    : ('原版掉落＋傭兵倍率＋討伐印記 1 枚｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）'));
-
-            var heroHtml = '<div class="rpg-hall-hero">'
-                + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selArtUrl + '\')">'
-                + '    <div class="rpg-hall-hero-scrim"></div>'
-                + '    <div class="rpg-hall-hero-top">'
-                + (hasCurIntel ? '<span id="rpg-hall-intel-pill" class="rpg-hall-hero-pill is-intel">王蹤情報 1/1（可免冷卻）</span>' : '')
-                + (selBestGrade ? ('<span class="rpg-hall-hero-pill">最高評級：<strong>' + selBestGrade + '</strong></span>') : '')
-                + '      <span class="rpg-hall-hero-pill">最快通關：<strong>' + selBest + '</strong></span>'
-                + '      <span class="rpg-hall-hero-pill' + (selCd > 0 ? ' is-cd' : '') + '">' + selCdTxt + '</span>'
-                + '    </div>'
-                + '    <div class="rpg-hall-hero-head">'
-                + '      <div class="rpg-hall-hero-arena">' + (selSp.arenaTitle || '') + '</div>'
-                + '      <div class="rpg-hall-hero-title">' + selSp.displayName + '</div>'
-                + '      <div class="rpg-hall-hero-badges">'
-                + '        <span>Lv.' + selProf.lv + '</span>'
-                + '        <span>HP ' + shownBossHp.toLocaleString() + (curDiff === 'heroic' && curMercCnt > 0 ? ('（同行 ×' + heroicHpMult.toFixed(2) + '）') : '') + '</span>'
-                + '        <span>' + selDiffObj.label + '</span>'
-                + '      </div>'
-                + '    </div>'
-                + '  </div>'
-                + '  <div class="rpg-hall-hero-body">'
-                + '    <div style="display:flex;flex-direction:column;gap:4px">'
-                + (!sigilShopOpen ? ('      <div class="rpg-hall-mech-title">頭目核心機制與警戒</div><div class="rpg-hall-mech-list">' + mechHtml + '</div>') : '')
-                +        featHtml
-                + (!sigilShopOpen ? oathsHtml : '')
-                + (!sigilShopOpen ? ('      <div class="rpg-hall-rule-note">' + ruleNote + '</div>') : '')
-                + '    </div>'
-                + '    <div class="rpg-hall-actions">'
-                + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">' + (localHasLiveRole ? '免費練習（同本尊・不耗水）' : '免費練習') + '</button>'
-                + (needTicket && hasCurIntel
-                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-intel="1" class="rpg-hall-act-primary">使用王蹤情報免費討伐</button>'
-                    : (needTicket
-                        ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushCost.toLocaleString() + ' 金急襲</button>'
-                        : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐（領真掉寶）') + '</button>'))
-                + '    </div>'
-                + '  </div>'
-                + '</div>';
-
-            var hallMode = hallState.hallMode === 'rush' ? 'rush' : 'single';
-            var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
-                + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（6 王）</button>'
-                + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
-                + '</div>';
-
-            if (hallMode === 'rush' && bossHallApi.BOSS_RUSH_CATALOG && Array.isArray(bossHallApi.BOSS_RUSH_ORDER)) {
-                var rushOrder = bossHallApi.BOSS_RUSH_ORDER;
-                var curRushId = (hallState.selectedRushId && bossHallApi.BOSS_RUSH_CATALOG[hallState.selectedRushId]) ? hallState.selectedRushId : rushOrder[0];
-                hallState.selectedRushId = curRushId;
-                var rushRosterHtml = rushOrder.map(function (rid) {
-                    var rsp = bossHallApi.BOSS_RUSH_CATALOG[rid];
-                    var rRec = (bossHallLedger && typeof bossHallLedger.getRushRecord === 'function') ? bossHallLedger.getRushRecord(rid) : { bestClearSec: {} };
-                    var rBest = rRec && rRec.bestClearSec && rRec.bestClearSec[curDiff] != null ? (rRec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
-                    var rCd = (bossHallLedger && typeof bossHallLedger.getRushCooldownLeftSec === 'function') ? bossHallLedger.getRushCooldownLeftSec(rid, Date.now()) : 0;
-                    var rCdTxt = rCd > 0 ? ('冷卻 ' + formatSecLabel(rCd)) : '可正式連戰';
-                    var rArt = 'rpg/ui/l1_boss_' + rsp.bosses[rsp.bosses.length - 1] + '_hd.jpg?v=l1boss8';
-                    var isSelR = rid === curRushId;
-                    return '<button type="button" data-rush-select="' + rid + '" class="rpg-hall-roster-item' + (isSelR ? ' is-selected' : '') + '" style="--boss-accent:' + (rid === 'hexad' ? '#e11d48' : '#f59e0b') + '">'
-                        + '<div class="rpg-hall-thumb" style="background-image:url(\'' + rArt + '\')"></div>'
-                        + '<div class="rpg-hall-rinfo">'
-                        + '  <div class="rpg-hall-rname">' + rsp.name + '</div>'
-                        + '  <div class="rpg-hall-rstats">' + rsp.bosses.length + ' 關連戰 · 全通各王印記 +' + rsp.clearBonusPerBoss + '</div>'
-                        + '  <div class="rpg-hall-rmeta"><span>最快 ' + rBest + '</span><span style="color:' + (rCd > 0 ? '#fbbf24' : '#86efac') + '">' + rCdTxt + '</span></div>'
-                        + '</div>'
-                        + '</button>';
-                }).join('');
-
-                var selRush = bossHallApi.BOSS_RUSH_CATALOG[curRushId];
-                var selRushRec = (bossHallLedger && typeof bossHallLedger.getRushRecord === 'function') ? bossHallLedger.getRushRecord(curRushId) : { bestClearSec: {} };
-                var selRushBest = selRushRec && selRushRec.bestClearSec && selRushRec.bestClearSec[curDiff] != null ? (selRushRec.bestClearSec[curDiff].toFixed(1) + 's') : '—';
-                var selRushGate = (bossHallLedger && typeof bossHallLedger.canEnterRushFormal === 'function') ? bossHallLedger.canEnterRushFormal(curRushId, curDiff, Date.now(), lpGold || 0) : null;
-                var selRushCd = (selRushGate && selRushGate.cooldownLeftSec) || 0;
-                var selRushTicket = (selRushGate && selRushGate.rushTicketGold) || selRush.ticketGold;
-                var selRushNeedTicket = selRushCd > 0 && curDiff !== 'practice';
-                var selRushArt = 'rpg/ui/l1_boss_' + selRush.bosses[selRush.bosses.length - 1] + '_hd.jpg?v=l1boss8';
-                var routeChainHtml = selRush.bosses.map(function (bid, idx) {
-                    var bsp = bossHallApi.getBossSpec(bid);
-                    return (idx > 0 ? '<span class="rpg-rush-arrow">→</span>' : '')
-                        + '<span class="rpg-rush-node">' + (idx + 1) + '. ' + (bsp ? bsp.name : bid) + '</span>';
-                }).join('');
-                var rushCurOaths = (typeof bossHallApi.normalizeOathIds === 'function')
-                    ? bossHallApi.normalizeOathIds(hallState.selectedOaths || [], curDiff)
-                    : [];
-                var rushOathsHtml = '';
-                if (curDiff === 'heroic' && Array.isArray(bossHallApi.OATH_ORDER) && bossHallApi.OATH_CATALOG) {
-                    rushOathsHtml = '<div id="rpg-hall-oaths" class="rpg-hall-oaths">'
-                        + '<div class="rpg-hall-oaths-head"><span>血盟誓約（每關皆生效，每立 1 條每關印記 +1）</span><span>已立 <strong>' + rushCurOaths.length + '</strong> 條</span></div>'
-                        + '<div class="rpg-hall-oaths-list">'
-                        + bossHallApi.OATH_ORDER.map(function (oid) {
-                            var od = bossHallApi.OATH_CATALOG[oid];
-                            if (!od) return '';
-                            var isOn = rushCurOaths.indexOf(oid) >= 0;
-                            return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">' + (isOn ? '✓ ' : '') + od.label + '</button>';
-                        }).join('')
-                        + '</div></div>';
-                }
-                var rushHeroHtml = '<div class="rpg-hall-hero">'
-                    + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selRushArt + '\')">'
-                    + '    <div class="rpg-hall-hero-scrim"></div>'
-                    + '    <div class="rpg-hall-hero-top">'
-                    + '      <span class="rpg-hall-hero-pill">最快總耗時：<strong>' + selRushBest + '</strong></span>'
-                    + '      <span class="rpg-hall-hero-pill' + (selRushCd > 0 ? ' is-cd' : '') + '">' + (selRushCd > 0 ? ('冷卻剩餘 ' + formatSecLabel(selRushCd)) : '可正式連戰') + '</span>'
-                    + '    </div>'
-                    + '    <div class="rpg-hall-hero-head">'
-                    + '      <div class="rpg-hall-hero-arena">亞丁連戰試煉｜跨關延續血魔・關間 3 選 1 天堂祝福</div>'
-                    + '      <div class="rpg-hall-hero-title">' + selRush.name + '</div>'
-                    + '      <div class="rpg-hall-hero-badges">'
-                    + '        <span>共 ' + selRush.bosses.length + ' 關</span>'
-                    + '        <span>全通各王印記 +' + selRush.clearBonusPerBoss + '</span>'
-                    + '        <span>' + (bossHallApi.DIFFICULTY_TIERS[curDiff] ? bossHallApi.DIFFICULTY_TIERS[curDiff].label : curDiff) + '</span>'
-                    + '      </div>'
-                    + '    </div>'
-                    + '  </div>'
-                    + '  <div class="rpg-hall-hero-body">'
-                    + '    <div style="display:flex;flex-direction:column;gap:6px">'
-                    + '      <div class="rpg-hall-mech-title">試煉首領順序</div>'
-                    + '      <div class="rpg-rush-route-chain">' + routeChainHtml + '</div>'
-                    + '      <div class="rpg-rush-bonus-box">✦ 每擊敗一關即整補 35% 血魔並自 9 張天堂卷軸中 <strong>3 選 1 強化</strong>（僅限本輪生效，絕不影響永久數值）；中途陣亡保留已過關卡之掉寶與印記，全通額外獲得全路線 <strong>各王印記 +' + selRush.clearBonusPerBoss + ' 枚</strong>（獨立冷卻 ' + Math.round(selRush.cooldownSec / 60) + ' 分）。</div>'
-                    +        rushOathsHtml
-                    + '    </div>'
-                    + '    <div class="rpg-hall-actions">'
-                    + '      <button type="button" data-rush-go="' + curRushId + '" data-formal="0" class="rpg-hall-act-secondary">免費練習連戰（不耗水）</button>'
-                    + (selRushNeedTicket
-                        ? '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushTicket.toLocaleString() + ' 金急襲連戰</button>'
-                        : '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" ' + (curDiff === 'practice' ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (curDiff === 'practice' ? '正式連戰（需切換難度）' : '正式連戰（領真掉寶＋加碼）') + '</button>')
-                    + '    </div>'
-                    + '  </div>'
-                    + '</div>';
-
-                var pendingRushHtml = renderPendingRushBonusBannerHtml();
-
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
-                    + pendingRushHtml
-                    + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
-                    + '<div class="rpg-hall-stage">'
-                    + '  <div class="rpg-hall-roster is-rush">' + rushRosterHtml + '</div>'
-                    +    rushHeroHtml
-                    + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
-            } else {
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
-                    + renderPendingRushBonusBannerHtml()
-                    + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
-                    + '<div class="rpg-hall-stage">'
-                    + '  <div class="rpg-hall-roster">' + rosterHtml + '</div>'
-                    +    heroHtml
-                    + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
-            }
-
-            bossHallBodyEl.querySelectorAll('[data-hall-retry-bonus]').forEach(function (hallRetryBonusBtn) {
-                hallRetryBonusBtn.addEventListener('click', async function () {
-                    var targetRunId = hallRetryBonusBtn.getAttribute('data-hall-retry-bonus');
-                    var pend = loadPendingRushBonusList().find(function (x) { return x.runId === targetRunId; });
-                    if (!pend) return;
-                    hallRetryBonusBtn.disabled = true;
-                    var rP = await claimPendingRushBonusByRunId(pend);
-                    if (rP && rP.ok) {
-                        rpgSfx.playCue('victory_fanfare');
-                        showToast('全通加碼印記補領成功（共 +' + rP.totalGranted + ' 枚）！', '#fde047');
-                        renderBossHallModal();
-                    } else {
-                        hallRetryBonusBtn.disabled = false;
-                        showToast(translateSyncError(rP && rP.reason), '#f87171');
-                    }
-                });
-            });
-            var modeSingleBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-single');
-            if (modeSingleBtn) modeSingleBtn.addEventListener('click', function () { hallState.hallMode = 'single'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
-            var modeRushBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-rush');
-            if (modeRushBtn) modeRushBtn.addEventListener('click', function () { hallState.hallMode = 'rush'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
-            bossHallBodyEl.querySelectorAll('[data-rush-select]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    hallState.selectedRushId = btn.getAttribute('data-rush-select') || 'trio';
-                    rpgSfx.playCue('ui_click');
-                    renderBossHallModal();
-                });
-            });
-            bossHallBodyEl.querySelectorAll('[data-rush-go]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var rid = btn.getAttribute('data-rush-go');
-                    var isFormal = btn.getAttribute('data-formal') === '1';
-                    var useTicket = btn.getAttribute('data-ticket') === '1';
-                    startBossRush(rid, hallState.selectedDifficulty, isFormal, useTicket);
-                });
-            });
-
-            bossHallBodyEl.querySelectorAll('[data-hall-select]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    hallState.selectedBossId = btn.getAttribute('data-hall-select') || order[0];
-                    renderBossHallModal();
-                });
-            });
-
-            bossHallBodyEl.querySelectorAll('[data-sandbox-tier]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var tid = btn.getAttribute('data-sandbox-tier');
-                    applySandboxPowerTier(tid, false);
-                    renderBossHallModal();
-                });
-            });
-
-            bossHallBodyEl.querySelectorAll('[data-hall-diff]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    hallState.selectedDifficulty = btn.getAttribute('data-hall-diff') || 'practice';
-                    renderBossHallModal();
-                });
-            });
-            bossHallBodyEl.querySelectorAll('[data-hall-go]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var bid = btn.getAttribute('data-hall-go');
-                    var isFormal = btn.getAttribute('data-formal') === '1';
-                    var useTicket = btn.getAttribute('data-ticket') === '1';
-                    var useIntel = btn.getAttribute('data-intel') === '1';
-                    enterBossHall(bid, hallState.selectedDifficulty, isFormal, useTicket, null, useIntel);
-                });
-            });
-            bossHallBodyEl.querySelectorAll('[data-hall-oath]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var oid = btn.getAttribute('data-hall-oath');
-                    if (!oid) return;
-                    var list = Array.isArray(hallState.selectedOaths) ? hallState.selectedOaths.slice() : [];
-                    var idx = list.indexOf(oid);
-                    if (idx >= 0) list.splice(idx, 1);
-                    else list.push(oid);
-                    hallState.selectedOaths = list;
-                    rpgSfx.playCue('ui_click');
-                    renderBossHallModal();
-                });
-            });
-            var sigilToggleBtn = bossHallBodyEl.querySelector('#rpg-hall-sigil-toggle');
-            if (sigilToggleBtn) {
-                sigilToggleBtn.addEventListener('click', function () {
-                    hallState.sigilShopOpen = !hallState.sigilShopOpen;
-                    rpgSfx.playCue('ui_click');
-                    renderBossHallModal();
-                });
-            }
-            bossHallBodyEl.querySelectorAll('[data-sigil-exchange]').forEach(function (btn) {
-                btn.addEventListener('click', async function () {
-                    var itemId = btn.getAttribute('data-sigil-exchange');
-                    if (!itemId || !saveBridge || typeof saveBridge.exchangeSigil !== 'function') {
-                        showToast('印記兌換橋接尚未就緒', '#fbbf24');
-                        return;
-                    }
-                    btn.disabled = true;
-                    try {
-                        var exRes = await saveBridge.exchangeSigil(curBoss, itemId, { warehouseItems: whItems });
-                        if (exRes && exRes.ok) {
-                            rpgSfx.playCue('victory_fanfare');
-                            showToast('兌換成功！獲得【' + (exRes.itemName || itemId) + '】（剩餘 ' + (exRes.remainingSigils || 0) + ' 枚）', '#fde047');
-                            appendLog('以 ' + (exRes.cost || 0) + ' 枚討伐印記定向兌換【' + (exRes.itemName || itemId) + '】！', '#fde047');
-                            renderBossHallModal();
-                        } else {
-                            btn.disabled = false;
-                            showToast(translateSyncError(exRes && exRes.reason), '#f87171');
-                        }
-                    } catch (eEx) {
-                        btn.disabled = false;
-                        showToast('兌換時發生例外，印記已保留', '#f87171');
-                    }
-                });
-            });
-            var recruitMercBtn = bossHallBodyEl.querySelector('#rpg-hall-recruit-merc');
-            if (recruitMercBtn) {
-                recruitMercBtn.addEventListener('click', function () {
-                    rpgSfx.playCue('ui_click');
-                    if (typeof ctx.closeRpgScene === 'function') ctx.closeRpgScene();
-                    setTimeout(function () {
-                        try {
-                            if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.open === 'function') {
-                                root.L1_WIN_MGR.open('squad');
-                            } else if (typeof switchTab === 'function') {
-                                switchTab('squad');
-                            } else {
-                                var sqBtn = typeof document !== 'undefined' && document.querySelector('[data-tab="squad"], #btn-tab-squad');
-                                if (sqBtn) sqBtn.click();
-                            }
-                        } catch (eSq) {}
-                    }, 80);
-                });
-            }
-            var freeRoamBtn = bossHallBodyEl.querySelector('#rpg-hall-free-roam');
-            if (freeRoamBtn) {
-                freeRoamBtn.addEventListener('click', function () {
-                    if (ctx.mapData && ctx.mapData.mapId === 'talking_island_outskirts') {
-                        if (bossHallModalEl) bossHallModalEl.style.display = 'none';
-                        syncModalOpenClass();
-                        showToast('已進入自由試跑／變身展示（說話之島村外）', '#86efac');
-                    } else {
-                        switchMap('talking_island_outskirts');
-                    }
-                });
-            }
-        }
-
-        function openBossHallModal() {
-            if (!bossHallModalEl) return;
-            // P2-3：打開選王畫面時先隱藏戰報，防止敗退重啟遇冷卻時雙視窗疊加遮擋急襲按鈕（關閉選王後由 reshowDefeatReportIfDead 恢復）
-            if (battleReportModalEl) battleReportModalEl.style.display = 'none';
-            try {
-                if (typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel
-                    && saveBridge && typeof saveBridge.backfillLegacySigils === 'function' && bossHallLedger) {
-                    if (typeof bossHallLedger.setScopeKey === 'function') bossHallLedger.setScopeKey(resolveLedgerScopeKey());
-                    var bfRes = saveBridge.backfillLegacySigils(bossHallLedger);
-                    if (bfRes && bfRes.ok && bfRes.total > 0) {
-                        showToast('已依歷史英雄通關補發 ' + bfRes.total + ' 枚討伐印記！', '#fde047');
-                        appendLog('歷史英雄通關一次性補發討伐印記共 ' + bfRes.total + ' 枚', '#fde047');
-                    }
-                }
-            } catch (eBf) {}
-            renderBossHallModal();
-            if (bossHallBodyEl) bossHallBodyEl.scrollTop = 0;
-            bossHallModalEl.style.display = 'flex';
-            syncModalOpenClass();
-        }
-
-        // 殿堂內陣亡不顯示 #rpg-death-banner，改由敗退報告三顆按鈕負責復活；
-        // 因此陣亡期間報告不可被關掉（Close/Esc），從「切換目標王」選單退出時要回到報告，否則會卡在死亡狀態無入口。
-        function isDeadInBossHall() {
-            return !!(engine && engine.player && engine.player.dead && ctx.mapData && ctx.mapData.isBossHall);
-        }
-        function reshowDefeatReportIfDead() {
-            if (isDeadInBossHall() && hallState.lastReport && battleReportModalEl) battleReportModalEl.style.display = 'flex';
-            syncModalOpenClass();
-        }
-
-        function showBattleReportModal(report, recInfo) {
-            if (!battleReportModalEl || !battleReportBodyEl || !report) return;
-            hallState.lastReport = report;
-            var repCloseEl = hudLayer.querySelector('#rpg-report-close');
-            if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
-            var isWin = report.outcome === 'victory';
-            if (battleReportTitleEl) {
-                battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
-                battleReportTitleEl.style.color = isWin ? '#f8dc92' : '#f2a298';
-            }
-            var gradeObj = report.grade || null;
-            var gradeHtml = gradeObj
-                ? '<span class="rpg-rep-grade" style="color:' + (gradeObj.color || '#fde047') + '">' + gradeObj.label + '</span>'
-                : '';
-            var oathTagsHtml = (Array.isArray(report.oaths) && report.oaths.length && bossHallApi && bossHallApi.OATH_CATALOG)
-                ? report.oaths.map(function (oid) {
-                    var od = bossHallApi.OATH_CATALOG[oid];
-                    return od ? ('<span class="rpg-rep-oath-tag">' + od.label + '</span>') : '';
-                }).join('')
-                : '';
-            var partTagHtml = (report.partBreak && report.partBreak.broken)
-                ? ('<span id="rpg-rep-part-tag" class="rpg-rep-part-tag">✓ 部位破壞：' + (report.partBreak.actionLabel || report.partBreak.partName) + '</span>')
-                : '';
-            var mvpHtml = report.mvp
-                ? '<div class="rpg-rep-banner' + (isWin ? ' is-win' : ' is-loss') + '">'
-                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + oathTagsHtml + partTagHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
-                + '  <div class="rpg-rep-meta"><span>' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong>' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong></span>'
-                + (recInfo && recInfo.isNewRecord ? ' <span class="rpg-rep-newrec">新紀錄</span>' : '')
-                + ' <span>｜ 團隊 DPS <strong class="rpg-rep-dps">' + report.teamDps + '</strong></span></div>'
-                + '</div>'
-                : '';
-
-            var rows = (report.members || []).map(function (m) {
-                var isMvp = report.mvp && report.mvp.uid === m.uid;
-                return '<div class="rpg-rep-row' + (isMvp ? ' is-mvp' : '') + '">'
-                    + '<div class="rpg-rep-row-head">'
-                    + '  <strong class="rpg-rep-row-name">' + m.name + (isMvp ? ' [MVP]' : '') + '</strong>'
-                    + '  <span class="rpg-rep-row-dmg">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
-                    + '</div>'
-                    + '<div class="rpg-rep-bar-track"><div class="rpg-rep-bar-fill" style="width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
-                    + '<div class="rpg-rep-row-stats">'
-                    + '  <span>承傷 ' + m.damageTaken.toLocaleString() + '</span>'
-                    + '  <span>治療 ' + m.healingDone.toLocaleString() + '</span>'
-                    + '  <span>斷招 ' + m.interrupts + '</span>'
-                    + '  <span>閃招 ' + m.dodges + '</span>'
-                    + (m.downedCount > 0 ? '<span class="rpg-rep-downed">重傷 ' + m.downedCount + '</span>' : '')
-                    + '</div>'
-                    + '</div>';
-            }).join('');
-
-            var loot = report.loot || { exp: 0, gold: 0, drops: [] };
-            var dropsArr = Array.isArray(loot.drops) ? loot.drops : [];
-            var majorDrops = dropsArr.filter(function (d) {
-                return bossHallApi && typeof bossHallApi.isMajorLootDrop === 'function'
-                    ? bossHallApi.isMajorLootDrop(d)
-                    : !!(d && (d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea));
-            });
-            var formatDropLabel = function (d) {
-                if (!d) return '';
-                var tags = [];
-                if (d.blessed) tags.push('祝福');
-                if (d.isPanacea) tags.push('萬能藥');
-                if (d.isPity) tags.push('保底');
-                if (d.isHeroicBonus) tags.push('英雄加碼');
-                return (d.blessed ? '祝福的 ' : '') + d.name + (tags.length ? ' [' + tags.join('·') + ']' : '');
-            };
-            var jackpotHtml = (isWin && majorDrops.length > 0)
-                ? '<div class="rpg-rep-jackpot">✦ 傳說出貨！' + majorDrops.map(formatDropLabel).join('、') + '</div>'
-                : '';
-            var dropsStr = dropsArr.length ? dropsArr.map(formatDropLabel).join('、') : '無';
-            var pityNote = (isWin && report.formalMode && report.difficulty === 'heroic' && recInfo && recInfo.pityThreshold)
-                ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
-                : '';
-            var sigilParts = [];
-            if (report.sigilReward) {
-                sigilParts.push('基礎 ' + (report.sigilReward.base || 0));
-                if (report.sigilReward.oathBonus > 0) sigilParts.push('誓約 ' + report.sigilReward.oathBonus);
-                if (report.sigilReward.partBreakBonus > 0) sigilParts.push('破壞 ' + report.sigilReward.partBreakBonus);
-            }
-            var sigilRepHtml = (isWin && report.formalMode && !report.writeSkipped && report.sigilReward && report.sigilReward.count > 0)
-                ? ('<span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
-                    + (sigilParts.length > 1 ? ('（' + sigilParts.join('＋') + '）') : '')
-                    + '</span>')
-                : '';
-            var lootHtml = '<div class="rpg-rep-loot">'
-                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : (report.writeSkipped ? '寫入權已轉移・未寫入存檔' : (report.formalMode ? '已寫入正式存檔' : '測試練習模擬'))) + '）：</strong>'
-                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote + sigilRepHtml
-                + '<br>掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
-                + '</div>';
-
-            var mech = report.mechanics;
-            var mechInner = '';
-            if (mech && report.bossId === 'elder') {
-                mechInner = '雷電能量 斷招 <strong>' + (mech.channelInterrupts || 0) + '</strong>／蓄滿 <strong>' + (mech.channelReleased || 0) + '</strong>'
-                    + ' ｜ 幻影擊破 <strong>' + (mech.addsKilled || 0) + '/' + (mech.addsSummoned || 0) + '</strong>';
-            } else if (mech && report.bossId === 'kurt') {
-                mechInner = '盾擊 命中 <strong>' + (mech.shieldBashHits || 0) + '</strong>／閃開 <strong>' + (mech.shieldBashDodged || 0) + '</strong>'
-                    + ' ｜ 架勢反彈 <strong>' + (mech.stanceReflectDmg || 0).toLocaleString() + '</strong>'
-                    + ' ｜ 審判落雷 波及 <strong>' + (mech.judgmentVictims || 0) + '</strong> 人次';
-            } else if (mech && report.bossId === 'giltas') {
-                mechInner = '血壁空間 展開 <strong>' + (mech.reflectWalls || 0) + '</strong>／斷招阻止 <strong>' + (mech.reflectWallInterrupts || 0) + '</strong>'
-                    + ' ｜ 血壁反傷 <strong>' + (mech.reflectWallDmg || 0).toLocaleString() + '</strong>'
-                    + ' ｜ 沙塵暴沉默 <strong>' + (mech.silenceHits || 0) + '</strong> 次';
-            }
-            var mechHtml = mechInner
-                ? '<div id="rpg-rep-mech" class="rpg-rep-mech">' + mechInner + '</div>'
-                : '';
-            var rushSumHtml = '';
-            if (report.rushSummary) {
-                var rs = report.rushSummary;
-                var blNames = (rs.blessings || []).map(function (bid) {
-                    var bo = bossHallApi && bossHallApi.RUSH_BLESSING_CATALOG && bossHallApi.RUSH_BLESSING_CATALOG[bid];
-                    return bo ? bo.name.replace(/卷軸$/, '') : bid;
-                });
-                var bonusStr = '';
-                if (rs.bonusGrants && rs.totalBonusGranted > 0) {
-                    var bp = Object.keys(rs.bonusGrants).map(function (bid) {
-                        var bsp = bossHallApi && bossHallApi.getBossSpec(bid);
-                        return (bsp ? bsp.name : bid) + ' +' + rs.bonusGrants[bid];
-                    });
-                    bonusStr = '<br>✦ 全通加碼印記：' + bp.join('、') + '（共 +' + rs.totalBonusGranted + ' 枚）';
-                } else if (rs.pendingBonusGrants) {
-                    bonusStr = '<br><span style="color:#fca5a5">全通印記寫入未完成（' + translateSyncError(rs.bonusFailReason) + '）</span> '
-                        + '<button type="button" id="rpg-rep-retry-bonus" class="rpg-hall-sigil-btn" style="margin-left:6px">重試領取全通印記</button>';
-                }
-                rushSumHtml = '<div id="rpg-rep-rush" class="rpg-rep-rush-banner">'
-                    + (rs.cleared
-                        ? ('✦ 連戰全通！【' + rs.name + '】' + rs.stagesCleared + '/' + rs.stageTotal + ' 關制霸（總耗時 ' + Number(rs.totalElapsedSec || 0).toFixed(1) + 's' + (rs.isNewRecord ? '・新紀錄' : '') + '）')
-                        : ('連戰止步第 ' + rs.failedAtStage + ' / ' + rs.stageTotal + ' 關（已通關 ' + rs.stagesCleared + ' 關之掉寶與印記均已保留，未獲全通加碼）'))
-                    + (blNames.length ? ('<br>本輪祝福：' + blNames.join('・')) : '')
-                    + bonusStr
-                    + '</div>';
-            }
-            battleReportBodyEl.innerHTML = rushSumHtml
-                + jackpotHtml
-                + mvpHtml
-                + mechHtml
-                + '<div class="rpg-rep-list">' + rows + '</div>'
-                + lootHtml
-                + '<div class="rpg-rep-actions">'
-                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.rushSummary ? '重啟連戰' : '再戰一場') + '</button>'
-                + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
-                + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
-                + '</div>';
-
-            var retryBonusBtn = battleReportBodyEl.querySelector('#rpg-rep-retry-bonus');
-            if (retryBonusBtn && report.rushSummary && report.rushSummary.pendingBonusGrants) {
-                retryBonusBtn.addEventListener('click', async function () {
-                    var rsP = report.rushSummary;
-                    if (!rsP.pendingBonusGrants) return;
-                    retryBonusBtn.disabled = true;
-                    var r2 = await claimPendingRushBonusByRunId({
-                        runId: rsP.runId,
-                        rushId: rsP.rushId,
-                        difficulty: rsP.difficulty || report.difficulty,
-                        totalElapsedSec: rsP.totalElapsedSec,
-                        grantsMap: rsP.pendingBonusGrants
-                    });
-                    if (r2 && r2.ok) {
-                        rsP.bonusGrants = r2.grants;
-                        rsP.totalBonusGranted = r2.totalGranted;
-                        rsP.pendingBonusGrants = null;
-                        rsP.bonusFailReason = '';
-                        rpgSfx.playCue('victory_fanfare');
-                        showToast('全通加碼印記補領成功（共 +' + r2.totalGranted + ' 枚）！', '#fde047');
-                        showBattleReportModal(report, recInfo);
-                    } else {
-                        retryBonusBtn.disabled = false;
-                        showToast(translateSyncError(r2 && r2.reason), '#f87171');
-                    }
-                });
-            }
-            battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', async function () {
-                rpgSfx.playCue('ui_click');
-                battleReportModalEl.style.display = 'none';
-                syncModalOpenClass();
-                if (report.rushSummary) {
-                    var retryOaths = (Array.isArray(report.oaths) && report.oaths.length)
-                        ? report.oaths
-                        : (Array.isArray(report.rushSummary.oaths) ? report.rushSummary.oaths : []);
-                    var rrRes = await startBossRush(report.rushSummary.rushId, report.difficulty, report.formalMode, false, retryOaths);
-                    // P2-3：遇冷卻中直接打開連戰選王頁並定位該路線，讓玩家可直接點急襲或練習
-                    if (rrRes && !rrRes.ok && rrRes.reason === 'cooldown_active') {
-                        hallState.hallMode = 'rush';
-                        hallState.selectedRushId = report.rushSummary.rushId;
-                        openBossHallModal();
-                    }
-                } else {
-                    var brRes = await enterBossHall(report.bossId, report.difficulty, report.formalMode, false, report.oaths);
-                    if (brRes && !brRes.ok && brRes.reason === 'cooldown_active') {
-                        hallState.hallMode = 'single';
-                        hallState.selectedBossId = report.bossId;
-                        openBossHallModal();
-                    }
-                }
-            });
-            battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
-                rpgSfx.playCue('ui_click');
-                battleReportModalEl.style.display = 'none';
-                syncModalOpenClass();
-                openBossHallModal();
-            });
-            battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
-                rpgSfx.playCue('ui_click');
-                battleReportModalEl.style.display = 'none';
-                syncModalOpenClass();
-                if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
-                switchMap('talking_island_outskirts');
-            });
-
-            battleReportModalEl.style.display = 'flex';
-            syncModalOpenClass();
-        }
-
-        if (bossHallBtnEl) {
-            bossHallBtnEl.addEventListener('click', function () {
-                this.blur();
-                openBossHallModal();
-            });
-        }
+        // 戰報重試會呼叫進場流程，進場失敗時才回呼戰報，避免初始化時互相依賴。
+        var shared = { scene: ctx, rpgSfx, showToast, appendLog, translateSyncError, switchMap, syncModalOpenClass, battleReportModalEl };
+        var hall = root.MOD_RPG_SCENE_HALL_MODAL.createHallModalController({
+            ...shared, ui, syncHud, resetHallTactics, syncBossHallTactics,
+            bossHallModalEl, bossHallBodyEl, deathBannerEl, sandboxLvBtnEl, syncBtnEl,
+            rushBlessingModalEl, rushBlessingTitleEl, rushBlessingSubEl, rushBlessingBodyEl,
+            reshowDefeatReportIfDead: function () { report.reshowDefeatReportIfDead(); }
+        });
+        var report = root.MOD_RPG_SCENE_REPORT.createReportController({
+            ...shared, hall, battleReportTitleEl, battleReportBodyEl
+        });
+        var { enterBossHall, startBossRush, openBossHallModal, applyPlayerStatsObj, applySandboxPowerTier } = hall;
+        var { isDeadInBossHall, reshowDefeatReportIfDead, handleBossHallCleared, handleBossHallFailed, showBattleReportModal } = report;
+        hall.bindEntryControls();
+        bindButton(bossHallBtnEl, openBossHallModal);
         var hallCloseBtn = hudLayer.querySelector('#rpg-hall-close');
         if (hallCloseBtn) hallCloseBtn.addEventListener('click', function () { if (bossHallModalEl) bossHallModalEl.style.display = 'none'; reshowDefeatReportIfDead(); syncModalOpenClass(); });
         var repCloseBtn = hudLayer.querySelector('#rpg-report-close');
         if (repCloseBtn) repCloseBtn.addEventListener('click', function () { if (isDeadInBossHall()) return; if (battleReportModalEl) battleReportModalEl.style.display = 'none'; syncModalOpenClass(); });
 
-        qualityBtnEl.addEventListener('click', function () {
-            this.blur();
+        function cycleQuality() {
             var idx = QUALITY_ORDER.indexOf(ui.quality);
             applyQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
-        });
-
-        if (morphBtnEl) {
-            morphBtnEl.addEventListener('click', function () {
-                this.blur();
-                var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
-                var nextMorph = MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length];
-                setAppearance({ morph: nextMorph });
-            });
         }
+        function cycleMorph() {
+            var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
+            return setAppearance({ morph: MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length] });
+        }
+        bindButton(qualityBtnEl, cycleQuality);
+        bindButton(morphBtnEl, cycleMorph);
 
         function cycleHallTacticManualOrAuto(forceRestoreAuto) {
             if (!engine || typeof engine.dispatchCommand !== 'function') return { ok: false };
@@ -3443,10 +1547,7 @@
         }
 
         if (tacticBtnEl) {
-            tacticBtnEl.addEventListener('click', function () {
-                this.blur();
-                cycleHallTacticManualOrAuto(false);
-            });
+            bindButton(tacticBtnEl, function () { cycleHallTacticManualOrAuto(false); });
             tacticBtnEl.addEventListener('contextmenu', function (ev) {
                 ev.preventDefault();
                 this.blur();
@@ -3454,12 +1555,7 @@
             });
         }
 
-        if (partyBtnEl) {
-            partyBtnEl.addEventListener('click', function () {
-                this.blur();
-                applyCompanionPreset(null);
-            });
-        }
+        bindButton(partyBtnEl, function () { applyCompanionPreset(null); });
 
         var lastBuffHtml = '';
         function resolveBuffIconClass(bf) {
@@ -3992,96 +2088,37 @@
 
         function bindOverlayChromeEvents() {
             if (embeddedClient) {
-                if (etbHallBtnEl) etbHallBtnEl.addEventListener('click', function () { this.blur(); openBossHallModal(); });
-                if (etbRecallBtnEl) etbRecallBtnEl.addEventListener('click', function () { this.blur(); triggerRecallHome(); });
-                if (etbMorphBtnEl) etbMorphBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    var idx = MORPH_PRESETS.indexOf(ui.appearance.morph);
-                    setAppearance({ morph: MORPH_PRESETS[(idx + 1) % MORPH_PRESETS.length] });
-                    syncHud();
-                });
-                if (etbPartyBtnEl && partyPanelEl) etbPartyBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    var show = partyPanelEl.style.display === 'none';
-                    partyPanelEl.style.display = show ? 'block' : 'none';
-                    if (togglePartyBtnEl) togglePartyBtnEl.classList.toggle('is-active', show);
-                    syncHud();
-                });
-                if (etbMmBtnEl && mmBoxEl) etbMmBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    if (mmBoxEl.style.display === 'none') {
-                        mmBoxEl.style.display = 'block';
-                        setMinimapMode('radar');
-                        if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
-                    } else if (ui.minimapMode === 'radar') {
-                        setMinimapMode('parchment');
-                        if (toggleMmBtnEl) toggleMmBtnEl.classList.add('is-active');
-                        showToast('已切換經典古羊皮紙副本戰術圖', '#f3e5c2');
-                    } else {
-                        mmBoxEl.style.display = 'none';
-                        if (toggleMmBtnEl) toggleMmBtnEl.classList.remove('is-active');
-                    }
-                    syncHud();
-                });
-                if (etbQualityBtnEl) etbQualityBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    var idx = QUALITY_ORDER.indexOf(ui.quality);
-                    applyQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
-                    syncHud();
-                });
-                if (etbZoomBtnEl) etbZoomBtnEl.addEventListener('click', function () { this.blur(); cycleZoom(); });
-                if (etbSyncBtnEl && syncBtnEl) etbSyncBtnEl.addEventListener('click', function () { this.blur(); syncBtnEl.click(); });
-                if (etbExitBtnEl) etbExitBtnEl.addEventListener('click', function () { this.blur(); openExitModal(); });
+                bindButton(etbHallBtnEl, openBossHallModal);
+                bindButton(etbRecallBtnEl, triggerRecallHome);
+                bindButton(etbMorphBtnEl, cycleMorph, true);
+                if (partyPanelEl) bindButton(etbPartyBtnEl, togglePartyPanel, true);
+                if (mmBoxEl) bindButton(etbMmBtnEl, cycleMinimap, true);
+                bindButton(etbQualityBtnEl, cycleQuality, true);
+                bindButton(etbZoomBtnEl, cycleZoom);
+                if (syncBtnEl) bindButton(etbSyncBtnEl, function () { syncBtnEl.click(); });
+                bindButton(etbExitBtnEl, openExitModal);
             }
 
-            var resetCamBtn = hudLayer.querySelector('#rpg-btn-reset-cam');
-            if (resetCamBtn) {
-                resetCamBtn.addEventListener('click', function () {
-                    this.blur();
-                    cycleZoom();
-                });
-            }
-            var exitBtn = hudLayer.querySelector('#rpg-btn-exit');
-            if (exitBtn) {
-                exitBtn.addEventListener('click', function () {
-                    this.blur();
-                    if (exitModalEl && exitModalEl.style.display === 'flex') closeExitModal();
-                    else openExitModal();
-                });
-            }
-            if (exitRetryBtnEl) {
-                exitRetryBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    closeExitModal();
-                    if (ctx.mapData && ctx.mapData.isBossHall) {
-                        enterBossHall(hallState.selectedBossId, hallState.selectedDifficulty, hallState.formalEntry, false);
-                    } else {
-                        openBossHallModal();
-                    }
-                });
-            }
-            if (exitIdleBtnEl) {
-                exitIdleBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    closeExitModal();
-                    ctx.closeRpgScene();
-                });
-            }
-            if (exitCancelBtnEl) exitCancelBtnEl.addEventListener('click', function () { this.blur(); closeExitModal(); });
-            if (exitCloseBtnEl) exitCloseBtnEl.addEventListener('click', function () { this.blur(); closeExitModal(); });
-            if (exitModalEl) {
-                exitModalEl.addEventListener('click', function (ev) {
-                    if (ev.target === exitModalEl) closeExitModal();
-                });
-            }
-
-            var dragonPvpBtnEl = hudLayer.querySelector('#rpg-dragon-pvp-btn');
-            if (dragonPvpBtnEl) {
-                dragonPvpBtnEl.addEventListener('click', function () {
-                    this.blur();
-                    triggerHotbarSlot(10);
-                });
-            }
+            bindButton(el('btn-reset-cam'), cycleZoom);
+            bindButton(el('btn-exit'), function () {
+                if (exitModalEl && exitModalEl.style.display === 'flex') closeExitModal();
+                else openExitModal();
+            });
+            bindButton(exitRetryBtnEl, function () {
+                closeExitModal();
+                if (ctx.mapData && ctx.mapData.isBossHall) {
+                    enterBossHall(hallState.selectedBossId, hallState.selectedDifficulty, hallState.formalEntry, false);
+                } else {
+                    openBossHallModal();
+                }
+            });
+            bindButton(exitIdleBtnEl, function () { closeExitModal(); ctx.closeRpgScene(); });
+            bindButton(exitCancelBtnEl, closeExitModal);
+            bindButton(exitCloseBtnEl, closeExitModal);
+            if (exitModalEl) exitModalEl.addEventListener('click', function (ev) {
+                if (ev.target === exitModalEl) closeExitModal();
+            });
+            bindButton(el('dragon-pvp-btn'), function () { triggerHotbarSlot(10); });
             var chatUpBtn = hudLayer.querySelector('#rpg-chat-up');
             var chatDnBtn = hudLayer.querySelector('#rpg-chat-dn');
             if (chatUpBtn && logEl) chatUpBtn.addEventListener('click', function () { logEl.scrollTop = Math.max(0, logEl.scrollTop - 42); syncChatSpear(); });
@@ -4109,47 +2146,14 @@
         ctx.ui = ui;
 
         return {
-            ui: ui,
-            rpgSfx: rpgSfx,
-            rpgBgm: rpgBgm,
-            bossHallModalEl: bossHallModalEl,
-            battleReportModalEl: battleReportModalEl,
-            deathMsgEl: deathMsgEl,
-            exitModalEl: exitModalEl,
-            showToast: showToast,
-            appendLog: appendLog,
-            translateSyncError: translateSyncError,
-            triggerHotbarFKey: triggerHotbarFKey,
-            switchHotbarPage: switchHotbarPage,
-            triggerRecallHome: triggerRecallHome,
-            triggerTeleportScrollAction: triggerTeleportScrollAction,
-            triggerTacticalShieldAction: triggerTacticalShieldAction,
-            triggerSquadScatterAction: triggerSquadScatterAction,
-            triggerHotbarSlot: triggerHotbarSlot,
-            rebuildHotbarButtons: rebuildHotbarButtons,
-            applyPlayerStatsObj: applyPlayerStatsObj,
-            applySandboxPowerTier: applySandboxPowerTier,
-            renderMinimap: renderMinimap,
-            resolveOpeningZoom: resolveOpeningZoom,
-            computeOpeningCamFocus: computeOpeningCamFocus,
-            applyQuality: applyQuality,
-            setAppearance: setAppearance,
-            applyCompanionPreset: applyCompanionPreset,
-            switchMap: switchMap,
-            enterBossHall: enterBossHall,
-            startBossRush: startBossRush,
-            handleBossHallCleared: handleBossHallCleared,
-            handleBossHallFailed: handleBossHallFailed,
-            openBossHallModal: openBossHallModal,
-            isDeadInBossHall: isDeadInBossHall,
-            reshowDefeatReportIfDead: reshowDefeatReportIfDead,
-            showBattleReportModal: showBattleReportModal,
-            syncHud: syncHud,
-            openExitModal: openExitModal,
-            closeExitModal: closeExitModal,
-            cycleZoom: cycleZoom,
-            bindOverlayChromeEvents: bindOverlayChromeEvents,
-            cleanupHud: cleanupHud
+            ui, rpgSfx, rpgBgm, bossHallModalEl, battleReportModalEl, deathMsgEl, exitModalEl,
+            showToast, appendLog, translateSyncError, triggerHotbarFKey, switchHotbarPage,
+            triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction,
+            triggerHotbarSlot, rebuildHotbarButtons, applyPlayerStatsObj, applySandboxPowerTier,
+            renderMinimap, resolveOpeningZoom, computeOpeningCamFocus, applyQuality, setAppearance, applyCompanionPreset,
+            switchMap, enterBossHall, startBossRush, handleBossHallCleared, handleBossHallFailed,
+            openBossHallModal, isDeadInBossHall, reshowDefeatReportIfDead, showBattleReportModal,
+            syncHud, openExitModal, closeExitModal, cycleZoom, bindOverlayChromeEvents, cleanupHud
         };
     }
 

@@ -1,0 +1,372 @@
+/** 討伐戰報、連戰結算與敗退復活守衛。 */
+(function (root) {
+    'use strict';
+
+    function createReportController(deps) {
+        var {
+            scene, rpgSfx, showToast, appendLog, translateSyncError, switchMap, syncModalOpenClass,
+            battleReportModalEl, battleReportTitleEl, battleReportBodyEl
+        } = deps;
+        var { engine, saveBridge, hallState, bossHallApi, bossHallLedger, hudLayer } = scene;
+        var {
+            enterBossHall, startBossRush, openBossHallModal, openRushBlessingModal,
+            savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
+        } = deps.hall;
+
+        function handleBossHallCleared(report) {
+            var rush = hallState.activeRush;
+            var isRushEvent = !!(report && report.rush && report.rush.rushId);
+            if (isRushEvent) {
+                // P0-3：收到已過期或不匹配 runId/stageIndex 之連戰勝利事件時直接丟棄，絕不退回單王結算！
+                if (!rush || rush.runId !== report.rush.runId || rush.stageIndex !== report.rush.stageIndex || rush.stageSettled) {
+                    return;
+                }
+                rush.stageSettled = true;
+            }
+            var canRecordFormal = !report.formalMode || scene.lastFormalCommitOk;
+            if (report.formalMode && !canRecordFormal) report.writeSkipped = true;
+            if (!rush) {
+                var recRes = (bossHallLedger && canRecordFormal)
+                    ? bossHallLedger.recordVictory(report.bossId, report.difficulty, report, Date.now(), report.formalMode)
+                    : null;
+                try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
+                showBattleReportModal(report, recRes);
+                return;
+            }
+            if (rush.formalMode && !canRecordFormal) rush.hadCommitFailure = true;
+            rush.totalElapsedSec += Number(report.elapsedSec || 0);
+            rush.stagesCleared += 1;
+            if (rush.stageIndex + 1 < rush.stageTotal) {
+                openRushBlessingModal(report);
+                return;
+            }
+            // 全通最後一關：結算連戰帳本與全通多王印記加碼（若任一關曾寫入失鎖則不發全通加碼；全通存檔失敗則存進 sessionStorage 待領並提供重試）
+            var allStagesCommitted = !rush.formalMode || (canRecordFormal && !rush.hadCommitFailure);
+            if (rush.formalMode && !allStagesCommitted) report.writeSkipped = true;
+            var bonusGrants = null;
+            var bonusRes = null;
+            var bonusFailed = false;
+            var bonusFailReason = '';
+            if (rush.formalMode && allStagesCommitted && bossHallApi && typeof bossHallApi.computeRushClearBonusMap === 'function') {
+                bonusGrants = bossHallApi.computeRushClearBonusMap(rush.rushId, rush.difficulty, true);
+                if (saveBridge && typeof saveBridge.grantRushBonusSigils === 'function' && bonusGrants && Object.keys(bonusGrants).length > 0) {
+                    bonusRes = saveBridge.grantRushBonusSigils(rush.runId, bonusGrants);
+                    if (bonusRes && bonusRes.ok) {
+                        clearPendingRushBonus(rush.runId);
+                        appendLog('✦ 【' + rush.name + '】全通加碼：已入帳共 ' + bonusRes.totalGranted + ' 枚全王討伐印記！', '#fef08a');
+                    } else {
+                        bonusFailed = true;
+                        bonusFailReason = (bonusRes && bonusRes.reason) || 'save_failed';
+                        savePendingRushBonus({
+                            runId: rush.runId,
+                            rushId: rush.rushId,
+                            name: rush.name,
+                            difficulty: rush.difficulty,
+                            formalMode: true,
+                            totalElapsedSec: rush.totalElapsedSec,
+                            grantsMap: bonusGrants,
+                            failReason: bonusFailReason,
+                            ts: Date.now()
+                        });
+                        appendLog('警告：連戰全通加碼印記寫入失敗（' + translateSyncError(bonusFailReason) + '），可於戰報或選王連戰頁點擊補領。', '#f87171');
+                    }
+                }
+            }
+            var shouldRecordFormalRush = !rush.formalMode || (allStagesCommitted && !bonusFailed);
+            var rushRec = (bossHallLedger && typeof bossHallLedger.recordRushVictory === 'function' && shouldRecordFormalRush)
+                ? bossHallLedger.recordRushVictory(rush.rushId, rush.difficulty, rush.totalElapsedSec, Date.now(), rush.formalMode)
+                : null;
+            if (rushRec && rushRec.ok === false) {
+                appendLog('警告：連戰通關紀錄寫入帳本失敗（' + translateSyncError(rushRec.reason || 'ledger_save_failed') + '）。', '#f87171');
+            }
+            report.rushSummary = {
+                cleared: true,
+                runId: rush.runId,
+                rushId: rush.rushId,
+                difficulty: rush.difficulty,
+                formalMode: rush.formalMode,
+                name: rush.name,
+                stagesCleared: rush.stagesCleared,
+                stageTotal: rush.stageTotal,
+                totalElapsedSec: rush.totalElapsedSec,
+                blessings: rush.blessings.slice(),
+                oaths: rush.oaths.slice(),
+                bonusGrants: (bonusRes && bonusRes.ok) ? bonusRes.grants : null,
+                pendingBonusGrants: bonusFailed ? bonusGrants : null,
+                bonusFailReason: bonusFailed ? bonusFailReason : '',
+                totalBonusGranted: (bonusRes && bonusRes.ok) ? bonusRes.totalGranted : 0,
+                isNewRecord: !!(rushRec && rushRec.isNewRecord)
+            };
+            hallState.activeRush = null;
+            try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
+            showBattleReportModal(report, rushRec);
+        }
+
+        function handleBossHallFailed(report) {
+            var rush = hallState.activeRush;
+            var isRushEvent = !!(report && report.rush && report.rush.rushId);
+            if (isRushEvent) {
+                if (!rush || rush.runId !== report.rush.runId || rush.stageIndex !== report.rush.stageIndex || rush.stageSettled) {
+                    return;
+                }
+                rush.stageSettled = true;
+            }
+            if (rush) {
+                if (!Array.isArray(report.oaths) || !report.oaths.length) {
+                    report.oaths = rush.oaths.slice();
+                }
+                report.rushSummary = {
+                    cleared: false,
+                    runId: rush.runId,
+                    rushId: rush.rushId,
+                    difficulty: rush.difficulty,
+                    formalMode: rush.formalMode,
+                    name: rush.name,
+                    stagesCleared: rush.stagesCleared,
+                    failedAtStage: rush.stageIndex + 1,
+                    stageTotal: rush.stageTotal,
+                    totalElapsedSec: rush.totalElapsedSec + Number(report.elapsedSec || 0),
+                    blessings: rush.blessings.slice(),
+                    oaths: rush.oaths.slice(),
+                    bonusGrants: null,
+                    totalBonusGranted: 0
+                };
+                hallState.activeRush = null;
+            }
+            showBattleReportModal(report, null);
+        }
+
+        // 殿堂內陣亡不顯示 #rpg-death-banner，改由敗退報告三顆按鈕負責復活；
+        // 因此陣亡期間報告不可被關掉（Close/Esc），從「切換目標王」選單退出時要回到報告，否則會卡在死亡狀態無入口。
+        function isDeadInBossHall() {
+            return !!(engine && engine.player && engine.player.dead && scene.mapData && scene.mapData.isBossHall);
+        }
+        function reshowDefeatReportIfDead() {
+            if (isDeadInBossHall() && hallState.lastReport && battleReportModalEl) battleReportModalEl.style.display = 'flex';
+            syncModalOpenClass();
+        }
+
+        function showBattleReportModal(report, recInfo) {
+            if (!battleReportModalEl || !battleReportBodyEl || !report) return;
+            hallState.lastReport = report;
+            var repCloseEl = hudLayer.querySelector('#rpg-report-close');
+            if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
+            var isWin = report.outcome === 'victory';
+            if (battleReportTitleEl) {
+                battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                battleReportTitleEl.style.color = isWin ? '#f8dc92' : '#f2a298';
+            }
+            var gradeObj = report.grade || null;
+            var gradeHtml = gradeObj
+                ? '<span class="rpg-rep-grade" style="color:' + (gradeObj.color || '#fde047') + '">' + gradeObj.label + '</span>'
+                : '';
+            var oathTagsHtml = (Array.isArray(report.oaths) && report.oaths.length && bossHallApi && bossHallApi.OATH_CATALOG)
+                ? report.oaths.map(function (oid) {
+                    var od = bossHallApi.OATH_CATALOG[oid];
+                    return od ? ('<span class="rpg-rep-oath-tag">' + od.label + '</span>') : '';
+                }).join('')
+                : '';
+            var partTagHtml = (report.partBreak && report.partBreak.broken)
+                ? ('<span id="rpg-rep-part-tag" class="rpg-rep-part-tag">✓ 部位破壞：' + (report.partBreak.actionLabel || report.partBreak.partName) + '</span>')
+                : '';
+            var mvpHtml = report.mvp
+                ? '<div class="rpg-rep-banner' + (isWin ? ' is-win' : ' is-loss') + '">'
+                + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + gradeHtml + oathTagsHtml + partTagHtml + '<span class="rpg-rep-mvp-tag">' + report.mvp.title + '</span><strong class="rpg-rep-mvp-name">' + report.mvp.name + '</strong></div>'
+                + '  <div class="rpg-rep-meta"><span>' + (isWin ? '通關耗時' : '戰鬥耗時') + ' <strong>' + Number(report.elapsedSec || 0).toFixed(1) + 's</strong></span>'
+                + (recInfo && recInfo.isNewRecord ? ' <span class="rpg-rep-newrec">新紀錄</span>' : '')
+                + ' <span>｜ 團隊 DPS <strong class="rpg-rep-dps">' + report.teamDps + '</strong></span></div>'
+                + '</div>'
+                : '';
+
+            var rows = (report.members || []).map(function (m) {
+                var isMvp = report.mvp && report.mvp.uid === m.uid;
+                return '<div class="rpg-rep-row' + (isMvp ? ' is-mvp' : '') + '">'
+                    + '<div class="rpg-rep-row-head">'
+                    + '  <strong class="rpg-rep-row-name">' + m.name + (isMvp ? ' [MVP]' : '') + '</strong>'
+                    + '  <span class="rpg-rep-row-dmg">' + m.damageDealt.toLocaleString() + ' 傷 (' + m.dps + ' DPS · ' + m.dmgSharePct + '%)</span>'
+                    + '</div>'
+                    + '<div class="rpg-rep-bar-track"><div class="rpg-rep-bar-fill" style="width:' + Math.max(2, Math.min(100, m.dmgSharePct)) + '%"></div></div>'
+                    + '<div class="rpg-rep-row-stats">'
+                    + '  <span>承傷 ' + m.damageTaken.toLocaleString() + '</span>'
+                    + '  <span>治療 ' + m.healingDone.toLocaleString() + '</span>'
+                    + '  <span>斷招 ' + m.interrupts + '</span>'
+                    + '  <span>閃招 ' + m.dodges + '</span>'
+                    + (m.downedCount > 0 ? '<span class="rpg-rep-downed">重傷 ' + m.downedCount + '</span>' : '')
+                    + '</div>'
+                    + '</div>';
+            }).join('');
+
+            var loot = report.loot || { exp: 0, gold: 0, drops: [] };
+            var dropsArr = Array.isArray(loot.drops) ? loot.drops : [];
+            var majorDrops = dropsArr.filter(function (d) {
+                return bossHallApi && typeof bossHallApi.isMajorLootDrop === 'function'
+                    ? bossHallApi.isMajorLootDrop(d)
+                    : !!(d && (d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea));
+            });
+            var formatDropLabel = function (d) {
+                if (!d) return '';
+                var tags = [];
+                if (d.blessed) tags.push('祝福');
+                if (d.isPanacea) tags.push('萬能藥');
+                if (d.isPity) tags.push('保底');
+                if (d.isHeroicBonus) tags.push('英雄加碼');
+                return (d.blessed ? '祝福的 ' : '') + d.name + (tags.length ? ' [' + tags.join('·') + ']' : '');
+            };
+            var jackpotHtml = (isWin && majorDrops.length > 0)
+                ? '<div class="rpg-rep-jackpot">✦ 傳說出貨！' + majorDrops.map(formatDropLabel).join('、') + '</div>'
+                : '';
+            var dropsStr = dropsArr.length ? dropsArr.map(formatDropLabel).join('、') : '無';
+            var pityNote = (isWin && report.formalMode && report.difficulty === 'heroic' && recInfo && recInfo.pityThreshold)
+                ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
+                : '';
+            var sigilParts = [];
+            if (report.sigilReward) {
+                sigilParts.push('基礎 ' + (report.sigilReward.base || 0));
+                if (report.sigilReward.oathBonus > 0) sigilParts.push('誓約 ' + report.sigilReward.oathBonus);
+                if (report.sigilReward.partBreakBonus > 0) sigilParts.push('破壞 ' + report.sigilReward.partBreakBonus);
+            }
+            var sigilRepHtml = (isWin && report.formalMode && !report.writeSkipped && report.sigilReward && report.sigilReward.count > 0)
+                ? ('<span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
+                    + (sigilParts.length > 1 ? ('（' + sigilParts.join('＋') + '）') : '')
+                    + '</span>')
+                : '';
+            var lootHtml = '<div class="rpg-rep-loot">'
+                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : (report.writeSkipped ? '寫入權已轉移・未寫入存檔' : (report.formalMode ? '已寫入正式存檔' : '測試練習模擬'))) + '）：</strong>'
+                + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote + sigilRepHtml
+                + '<br>掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
+                + '</div>';
+
+            var mech = report.mechanics;
+            var mechInner = '';
+            if (mech && report.bossId === 'elder') {
+                mechInner = '雷電能量 斷招 <strong>' + (mech.channelInterrupts || 0) + '</strong>／蓄滿 <strong>' + (mech.channelReleased || 0) + '</strong>'
+                    + ' ｜ 幻影擊破 <strong>' + (mech.addsKilled || 0) + '/' + (mech.addsSummoned || 0) + '</strong>';
+            } else if (mech && report.bossId === 'kurt') {
+                mechInner = '盾擊 命中 <strong>' + (mech.shieldBashHits || 0) + '</strong>／閃開 <strong>' + (mech.shieldBashDodged || 0) + '</strong>'
+                    + ' ｜ 架勢反彈 <strong>' + (mech.stanceReflectDmg || 0).toLocaleString() + '</strong>'
+                    + ' ｜ 審判落雷 波及 <strong>' + (mech.judgmentVictims || 0) + '</strong> 人次';
+            } else if (mech && report.bossId === 'giltas') {
+                mechInner = '血壁空間 展開 <strong>' + (mech.reflectWalls || 0) + '</strong>／斷招阻止 <strong>' + (mech.reflectWallInterrupts || 0) + '</strong>'
+                    + ' ｜ 血壁反傷 <strong>' + (mech.reflectWallDmg || 0).toLocaleString() + '</strong>'
+                    + ' ｜ 沙塵暴沉默 <strong>' + (mech.silenceHits || 0) + '</strong> 次';
+            }
+            var mechHtml = mechInner
+                ? '<div id="rpg-rep-mech" class="rpg-rep-mech">' + mechInner + '</div>'
+                : '';
+            var rushSumHtml = '';
+            if (report.rushSummary) {
+                var rs = report.rushSummary;
+                var blNames = (rs.blessings || []).map(function (bid) {
+                    var bo = bossHallApi && bossHallApi.RUSH_BLESSING_CATALOG && bossHallApi.RUSH_BLESSING_CATALOG[bid];
+                    return bo ? bo.name.replace(/卷軸$/, '') : bid;
+                });
+                var bonusStr = '';
+                if (rs.bonusGrants && rs.totalBonusGranted > 0) {
+                    var bp = Object.keys(rs.bonusGrants).map(function (bid) {
+                        var bsp = bossHallApi && bossHallApi.getBossSpec(bid);
+                        return (bsp ? bsp.name : bid) + ' +' + rs.bonusGrants[bid];
+                    });
+                    bonusStr = '<br>✦ 全通加碼印記：' + bp.join('、') + '（共 +' + rs.totalBonusGranted + ' 枚）';
+                } else if (rs.pendingBonusGrants) {
+                    bonusStr = '<br><span style="color:#fca5a5">全通印記寫入未完成（' + translateSyncError(rs.bonusFailReason) + '）</span> '
+                        + '<button type="button" id="rpg-rep-retry-bonus" class="rpg-hall-sigil-btn" style="margin-left:6px">重試領取全通印記</button>';
+                }
+                rushSumHtml = '<div id="rpg-rep-rush" class="rpg-rep-rush-banner">'
+                    + (rs.cleared
+                        ? ('✦ 連戰全通！【' + rs.name + '】' + rs.stagesCleared + '/' + rs.stageTotal + ' 關制霸（總耗時 ' + Number(rs.totalElapsedSec || 0).toFixed(1) + 's' + (rs.isNewRecord ? '・新紀錄' : '') + '）')
+                        : ('連戰止步第 ' + rs.failedAtStage + ' / ' + rs.stageTotal + ' 關（已通關 ' + rs.stagesCleared + ' 關之掉寶與印記均已保留，未獲全通加碼）'))
+                    + (blNames.length ? ('<br>本輪祝福：' + blNames.join('・')) : '')
+                    + bonusStr
+                    + '</div>';
+            }
+            battleReportBodyEl.innerHTML = rushSumHtml
+                + jackpotHtml
+                + mvpHtml
+                + mechHtml
+                + '<div class="rpg-rep-list">' + rows + '</div>'
+                + lootHtml
+                + '<div class="rpg-rep-actions">'
+                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.rushSummary ? '重啟連戰' : '再戰一場') + '</button>'
+                + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
+                + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
+                + '</div>';
+
+            var retryBonusBtn = battleReportBodyEl.querySelector('#rpg-rep-retry-bonus');
+            if (retryBonusBtn && report.rushSummary && report.rushSummary.pendingBonusGrants) {
+                retryBonusBtn.addEventListener('click', async function () {
+                    var rsP = report.rushSummary;
+                    if (!rsP.pendingBonusGrants) return;
+                    retryBonusBtn.disabled = true;
+                    var r2 = await claimPendingRushBonusByRunId({
+                        runId: rsP.runId,
+                        rushId: rsP.rushId,
+                        difficulty: rsP.difficulty || report.difficulty,
+                        totalElapsedSec: rsP.totalElapsedSec,
+                        grantsMap: rsP.pendingBonusGrants
+                    });
+                    if (r2 && r2.ok) {
+                        rsP.bonusGrants = r2.grants;
+                        rsP.totalBonusGranted = r2.totalGranted;
+                        rsP.pendingBonusGrants = null;
+                        rsP.bonusFailReason = '';
+                        rpgSfx.playCue('victory_fanfare');
+                        showToast('全通加碼印記補領成功（共 +' + r2.totalGranted + ' 枚）！', '#fde047');
+                        showBattleReportModal(report, recInfo);
+                    } else {
+                        retryBonusBtn.disabled = false;
+                        showToast(translateSyncError(r2 && r2.reason), '#f87171');
+                    }
+                });
+            }
+            battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', async function () {
+                rpgSfx.playCue('ui_click');
+                battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
+                if (report.rushSummary) {
+                    var retryOaths = (Array.isArray(report.oaths) && report.oaths.length)
+                        ? report.oaths
+                        : (Array.isArray(report.rushSummary.oaths) ? report.rushSummary.oaths : []);
+                    var rrRes = await startBossRush(report.rushSummary.rushId, report.difficulty, report.formalMode, false, retryOaths);
+                    // P2-3：遇冷卻中直接打開連戰選王頁並定位該路線，讓玩家可直接點急襲或練習
+                    if (rrRes && !rrRes.ok && rrRes.reason === 'cooldown_active') {
+                        hallState.hallMode = 'rush';
+                        hallState.selectedRushId = report.rushSummary.rushId;
+                        openBossHallModal();
+                    }
+                } else {
+                    var brRes = await enterBossHall(report.bossId, report.difficulty, report.formalMode, false, report.oaths);
+                    if (brRes && !brRes.ok && brRes.reason === 'cooldown_active') {
+                        hallState.hallMode = 'single';
+                        hallState.selectedBossId = report.bossId;
+                        openBossHallModal();
+                    }
+                }
+            });
+            battleReportBodyEl.querySelector('#rpg-rep-hall').addEventListener('click', function () {
+                rpgSfx.playCue('ui_click');
+                battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
+                openBossHallModal();
+            });
+            battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
+                rpgSfx.playCue('ui_click');
+                battleReportModalEl.style.display = 'none';
+                syncModalOpenClass();
+                if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
+                switchMap('talking_island_outskirts');
+            });
+
+            battleReportModalEl.style.display = 'flex';
+            syncModalOpenClass();
+        }
+
+        return {
+            isDeadInBossHall, reshowDefeatReportIfDead,
+            handleBossHallCleared, handleBossHallFailed, showBattleReportModal
+        };
+    }
+
+    var exported = { createReportController: createReportController };
+    root.MOD_RPG_SCENE_REPORT = exported;
+    if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+})(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra）
+## 目前狀態（2026-12-27 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.5.0`** 標籤已同步至最新版本（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-2347`，**v4.5.0 連戰試煉 Boss Rush × 關間 3 選 1 天堂祝福**，經 GPT-6.3-Astra 三輪紅隊審查取得 **🟢 GO**）。
-- 本地版本 **`1226-2347`**，`CODE_VERSION: code-a11a5f7d0b54`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（42 支單元測試 **399/399**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.6.0`** 標籤已同步至最新版本（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1227-0023`，**v4.6.0 純展示版《亞丁英靈名冊》＋ `v4.5.1` `rpg-scene-hud.js` 模組拆解**，雙邊交叉紅隊審查皆取得 **🟢 GO**）。
+- 本地版本 **`1227-0023`**，`CODE_VERSION: code-494d8a3ce721`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（68 支語法、43 支單元測試 **425/425**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.6.0 純展示版《亞丁英靈名冊》× `v4.5.1` `rpg-scene-hud.js` 模組瘦身 ＋ 雙邊交叉審查雙 GO（1227-0023 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra，基準 cbb88ed8d）**
+  - **架構大瘦身（GPT-6.3-Astra 實作、Claude Opus 5.6 交叉審查 🟢 GO）**：將 4,117 行 `rpg/rpg-scene-hud.js` 零退化拆分為 3 支動態按需子模組——`rpg/rpg-scene-hud.js`（2,168 行，專責底部雙龍 HUD、快捷列、小地圖、音效與 `syncHud`）、`rpg/rpg-scene-hall-modal.js`（選王大舞台、連戰試煉、印記商店、3 選 1 祝福、英靈名冊與進場閘門）與 `rpg/rpg-scene-report.js`（372 行，戰報結算與敗退復活守衛）；完整保留 HUD 既有 41 個方法屬性與 v4.5.0 終審 GO 全部防線，嚴格維持 `index.html <= 75` 支 `<script>`、登入頁 0 請求、0 Emoji 與無 `ctx` 遮蔽。
+  - **純展示版《亞丁英靈名冊》（Claude Opus 5.6 核心＋Gemini 古典卷軸 UI、GPT-6.3-Astra 交叉審查 🟢 GO）**：新增選配動態子模組 `rpg/rpg-scene-chronicle.js`（`MOD_RPG_CHRONICLE`，`optional: true` 載入失敗不影響 2D 殿堂開啟）與選王頁第 3 分頁「亞丁英靈名冊」（`.rpg-chr-*` 暗金羊皮卷軸樣式，3 子頁：**首領與連戰戰績**／**10 枚古典榮譽勳章＋6 階稱號**／**32 件去重焦點大寶圖鑑＋全部／已持有／尚缺篩選**）。
+  - **100% 純唯讀、零寫入、零數值膨脹與 XSS 防護**：`rpg/rpg-boss-hall.js` 帳本新增純唯讀 `peekState()`（`loadState(true)` 絕不觸發舊帳本遷移或補償落盤）；選王控制器對 `chronicle` 分頁走早退分支且跳過 `backfillLegacySigils`（實測開啟與切頁 `storage.setItem === 0`、`saveGame === 0`）；`formatBestSec` 容錯損毀字串秒數、`escapeHtml` 全覆蓋角色名與待補領橫幅。
+  - **驗證**：新增 `tests/unit/v460-chronicle.test.mjs`（24/24 全綠，含 7 份真實 `.testdata/` 存檔逐件收藏比對、未遷移帳本與補償零寫入、損毀字串與 XSS 逃逸測試）並更新 `tests/unit/v412-rpg-scene-modular.test.mjs`（8 支動態子模組守門）；雙簽章（`1227-0023` / `code-494d8a3ce721`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支語法、43 支、425/425、`FORBIDDEN_HITS=0`）**；真 Chrome 實機驗證雙過：`run-v450-live.mjs` 拆檔後三王連戰全程零退化（`V450_LIVE_ALL_PASS`）＋`run-v460-live.mjs` 真實 Lv.84 王族存檔（26/32＝81%、尚缺 6 件、`loginSubmoduleReqs=0`、`storageImmutable=true`、手機 `390×844` `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）並親眼審查全部 4 張截圖。**未覆蓋**：實體手機實機觸控。
 
 - **v4.5.0 壓軸終局玩法：連戰試煉（Boss Rush）× 關間 3 選 1 天堂祝福 ＋ 三方紅隊審查全清 GO（1226-2347 · Gemini × Claude Opus 5.6 × GPT-6.3-Astra，基準 77e56f0c7）**
   - **雙試煉路線與獨立帳本（`rpg/rpg-boss-hall.js`、`rpg/rpg-combat.js`、`rpg/rpg-save-bridge.js`）**：新增 **《三王初試煉》**（黑長者 → 巴風特 → 克特，獨立冷卻 30 分／急襲 50,000 金／全通各王印記 +2 共 +6 枚）與 **《六王終極連戰》**（長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯，獨立冷卻 60 分／急襲 150,000 金／全通各王印記 +3 共 +18 枚），與單王冷卻／急襲完全隔離；跨關延續殘血殘魔與剩餘藥水、每關通關整補 35% 血魔（重傷同伴 70% 復歸）並自 **9 張純正天堂卷軸祝福**（破綻延時／破甲重擊／嗜血吸血／魔力湧泉／瞬步號令／神聖庇護／狂戰血氣／血盟誓師／白水補給）中 **3 選 1**（僅當輪記憶體生效，離開即歸零絕不污染 `SIG1`，均具 `maxStacks` 上限）；過關自動清除灼燒／劇毒防選卡前被燒死，神聖庇護同步涵蓋 DoT 與反傷；中途陣亡保留已過關卡之掉寶與印記。
@@ -65,11 +71,6 @@
   - **演出與獨立審查／實機驗收修復**：選王介面新增焦點大寶池（含已持有標記）、保底條並壓緊一屏免捲動（嵌入式 `1280×800` 與手機 `390×844` 均 0 溢位完整顯示開戰牌匾）；實戰 HUD 新增金色破綻倒數條與冰藍藥水霜化警示條、王倒地噴泉式多道分級光柱與戰報評級／傳說出貨橫幅；修復 2 項審查 P0（大寶與保底池排除材料／普通裝祝福、`enterBossHall` 先過冷卻與門票檢查並加鎖防陣亡重試免費復活）及 2 項實機抓出 Bug（`js/11-world-map.js` 於 `MOD_RPG.isOpen()` 攔截放置端 `Tab` 快捷鍵防誤彈背包蓋住戰報、`rpg/rpg-scene.js` 行動斷點 `.rpg-hall-diffs` 改 3 欄自適應＋`overflow-x: hidden` 根治手機 `390px` 選王左偏裁切）。
   - **驗證**：新增 `tests/unit/v410-boss-combat-loot.test.mjs`，雙簽章（`1226-1334` / `code-233653d43fb9`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（34 支、241/241、`FORBIDDEN_HITS=0`）**；真 Chrome 載入真實 `SIG1` 存檔完成 6 路徑深度實機驗收（`1280×800` 與 `390×844` 觸控，`0 pageerror` / `0 console.error` / `0 HTTP>=400`）：走位保留鎖定＋不關自動戰鬥、`Tab` 不開背包、英雄黑長者正式擊殺（`S 精湛討伐` 與第 10 場保底 `SSS 完美制霸` 觸發 `✦ 傳說出貨！長老項鍊 [保底]`）寫回 `player.inv`／EXP／金幣／冷卻／保底歸零並經 `page.reload()` 持久化確認、急襲 `10,000 → 20,000` 金真實扣款遞增、自然陣亡按「再戰一場」被冷卻閘門擋下絕不復活、手機選王 `bodyOverflowX: 0`。**未覆蓋**：實體手機實機觸控。
 
-- **v4.0 發版收官：放置端 15 種變身原廠 8 向跨步＋橫幅彈窗裁切修復＋長時壓測（1226-1122 · Gemini × Claude Opus 5.6，基準 d3d637e87）**
-  - **放置端 8 向跨步全面擴充（`ui/l1-field-walk.js`、`styles/l1-field-stage.css`）**：從 2 種死騎擴充至全部 **15 種**已有原廠 `.spr` 圖集之變身（`死亡騎士`、`烈焰的死亡騎士`、`真死亡騎士 冥皇丹特斯`、`巴風特`、`思克巴`、`黑騎士`、`黑長者`、`長老`、`克特`、`石頭高崙`、`骷髏弓箭手`、`骷髏斧手`、`骷髏槍兵`、`史巴托`、`人形殭屍` 6 幀），改採 `pack` 層級快取去重（冷啟動 0 請求）、離線逐一疊合校準各變身獨立 `footY`/`cxOff`、主角金圈跟隨 `--m5-foot-y`/`--m5-foot-x`、失敗 15s 冷卻重試與無幀防隱形守衛。純顯示層，零干擾數值／亂數／存檔。
-  - **非官方橫幅 × 2D 討伐殿堂補測與修復（`rpg/rpg-scene.js`、`mod/mod-bootstrap.js`）**：補測桌機登入直進／桌機嵌入／手機 390×844 有 92px 兩行真橫幅情境；抓出手機選王彈窗因 `max-height: 90vh` 頂端被橫幅吃 4px、底部按鈕截半及魔改總控台 `88vh` 矮螢幕溢出，均改為相對外層容器之 `max-height: calc(100% - 8px)` 與 `box-sizing: border-box` 並複驗 10 視口×30 組全過。
-  - **獨立審查＋長時掛機壓測＋冒煙相容**：Claude Opus 5.6 獨立變異測試強化 `tests/unit/v400-m5-field.test.mjs` 並完成單人 33s＋七人滿編 3 輪 100s 真瀏覽器長時掛機壓測（DOM 9547→9504、Heap 78.9→69.9 MB、回城後特效層與畫布 0/0 歸零、0 `pageerror`）；`scripts/smoke-hooks.mjs` 新增系統 Chrome 自動回退，`verify-all.mjs --release` **8/8 全綠（222/222）**。實戰親眼驗收巴風特／黑騎士／克特／黑長者 8 向跨步與腳底金圈對位（未覆蓋：實體手機、數小時跨夜掛機）。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.3–v4.5 終局借鏡路線定案（2026-12-26 拍板）**：依序推進 v4.3（討伐印記定向防歪 24/60 枚跟角色走＋三條英雄血盟誓約純加印記不通膨掉率＋傭兵助戰引導）→ v4.4（《Monster Hunter》破綻部位破壞＋放置端「王蹤情報」免冷卻）→ v4.5（六王連戰試煉 Boss Rush＋關間 3 選 1 天堂祝福）；反對每日打卡疲勞、反對恐怖地帶時鐘輪替與免金幣通行證。
@@ -85,11 +86,9 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.5+ 路線圖）
+## 下一步候選（v4.6+ 路線圖）
 
-- **後續候選（三方分工：Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  1. **純展示版「亞丁英靈名冊」**（六王戰績／最快紀錄／連戰制霸勳章／33 件焦點大寶收集圖鑑，純榮譽展示不疊加永久數值膨脹）。
-  2. **`rpg/rpg-scene-hud.js`（~4,100 行）模組瘦身重構**（拆出選王與連戰彈窗、戰報視窗與快捷列控制器，降低日後維護成本）。
+- **後續方向**：先實機暢玩三王／六王連戰與英靈名冊，依實際遊玩手感規劃下一階段（如新終局首領、英雄稱號外觀或更多原廠 8 向變身）。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 
