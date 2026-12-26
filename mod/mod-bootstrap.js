@@ -211,9 +211,9 @@
 
             var ov = document.createElement('div');
             ov.id = 'mod-console-modal';
-            ov.style.cssText = 'position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:var(--m-nav-h,0px);z-index:170000;background:rgba(2,6,23,0.8);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;';
+            ov.style.cssText = 'position:fixed;top:var(--orig-bar-h,0px);left:0;right:0;bottom:var(--m-nav-h,0px);z-index:170000;background:rgba(2,6,23,0.8);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;';
             ov.innerHTML = [
-                '<div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(720px,96vw);max-height:88vh;display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8);overflow:hidden">',
+                '<div style="background:#0f172a;border:1px solid #475569;border-radius:14px;width:min(720px,96vw);max-height:calc(100% - 8px);display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8);overflow:hidden;box-sizing:border-box">',
                 '  <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b;background:#0b1220">',
                 '    <strong style="font-size:15px;color:#fde68a">🎛️ 魔改總控台</strong>',
                 '    <button id="mod-console-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',

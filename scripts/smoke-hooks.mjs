@@ -48,7 +48,8 @@ await new Promise((r) => server.listen(PORT, r));
 
 // 橫幅只在「非官方網域」出現,127.0.0.1 看不到 → 用假網域指回本機,讓遊戲自己掛出真的橫幅來驗
 const BANNER_URL = `http://lineage.test:${PORT}/index.html`;
-const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP lineage.test 127.0.0.1'] });
+const launchOpts = { args: ['--host-resolver-rules=MAP lineage.test 127.0.0.1'] };
+const browser = await chromium.launch(launchOpts).catch(() => chromium.launch({ ...launchOpts, channel: 'chrome' }));
 const logs = [];
 // 「檔案沒載完」與「外掛沒掛上」看起來一模一樣(都是那支外掛沒印 hooks OK),但要修的地方完全不同。
 // 每頁都收 pageerror / requestfailed,失敗時先印這兩份 → 不必再靠重跑猜是不是假紅。

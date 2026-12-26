@@ -25,8 +25,8 @@ html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display
 #battle-view[data-m5="classic_hd2d"] #player-morph-sprite::before {
     content: "";
     position: absolute;
-    bottom: 42px;
-    left: 50%;
+    bottom: var(--m5-foot-y, 42px);
+    left: calc(50% + var(--m5-foot-x, 0px));
     translate: -50% 0;
     width: 47px;
     height: 14px;

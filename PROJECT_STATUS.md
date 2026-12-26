@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md — 放置天堂 HD-2D 雙模式版進度（v4.0 一體化原生重組・M5.5 發版前收官）
 
-- **分支**：`v4-unified`（前階段穩定標籤：`v3.0-stable`；本機基準 `4ec33abc4`，未推送）
-- **版本指紋**：`BUILD_ID: 1225-1846`｜`CODE_VERSION: code-c47f16c15c08`（`verify-all.mjs` 7/7、33 支單元測試 **221/221**、`FORBIDDEN_HITS=0`）
-- **架構定位**：自 `v4-unified`（v4.0）起正式脫鉤 `pp771007`／`shines871` 上游鏡像機制，轉型為零建置純靜態一體化原生專案，100% 維持既有 `SIG1` 正式存檔相容、`assets/` 與 `public/` 純淨不汙染；原生分層為 `core/`（8 支）、`ui/`（7 支）、`data/`（2 支）、`styles/`（7 支）、`audio/`（1 支），根目錄 76 支 `afk-*.js` 收斂至 1 支逃生門地基 `afk-toggles.js`。
+- **分支**：`v4-unified`（前階段穩定標籤：`v3.0-stable`；本機最新收官未推送）
+- **版本指紋**：`BUILD_ID: 1226-1122`｜`CODE_VERSION: code-93f327a6dd2f`（**`verify-all.mjs --release` 8/8 全過**、33 支單元測試 **222/222**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙測試通過）
+- **架構定位**：自 `v4-unified`（v4.0）起正式脫鉤 `pp771007`／`shines871` 上游鏡像機制，轉型為零建置純靜態一體化原生專案，100% 維持既有 `SIG1` 正式存檔相容、`assets/` 與 `public/` 純淨不汙染；原生分層為 `core/`（8 支）、`ui/`（7 支）、`data/`（2 支）、`styles/`（8 支）、`audio/`（1 支），根目錄 76 支 `afk-*.js` 收斂至 1 支逃生門地基 `afk-toggles.js`。
 - **預設畫質策略**：**`✨ HD-2D 原味`**（三段即時切換：**`✨ HD-2D 原味` / `🕹️ 純經典` / `🔋 省電`**，已移除「全 HD 重製」單張切腿／浮空角色分支）；保留 100% 原版全 16 職業武器 8 向動畫、239 種變身、551 隻怪物逐幀動作、129 組原版 `assets/fx/` 魔法特效與 64×64 原版圖示。
 - **視覺與圖集盤點**：`rpg/arenas/` 共 **43 張**預渲染 HD-2D 大底圖（4 張 `1920×1080` 討伐殿堂＋16 張 `1600×900` 野外分區覆蓋 140+ 鍵名＋23 張 `1600×900` 安全區功能地景）；`rpg/` 共 **5 組**預烘焙 Atlas（`rpg-boot-bundle`、`rpg-extra-bundle`、`rpg-zone-ti2f-bundle`、`rpg-zone-boss-bundle`、`rpg-companions-bundle`，每張皆 `<= 2048×2048`）；另保留 `rpg/hd/`（28 件 WebP，共 **392 KB**）。
 - **本地引擎鎖定**：`vendor/phaser.min.js`（Phaser `v3.87.0`，MIT 授權，SHA-256：`3fa1b12c88a8246fb5f563bfe6f7e0fe2c22fb61088f77dc54d076e335b3879e`）
@@ -66,6 +66,7 @@
 | **v4.0 M4（16 大野外分區 HD-2D 大底圖與零閃爍查表）** | ✅ 完成 | 新增 10 張 `1600×900` 分區 HD-2D 野外底圖（深層地監、象牙塔、伊娃王國、龍之谷深處地監、傲慢中高層、歐瑞雪原、風木荒漠與蟻洞、夢幻之島、遺忘之島、拉斯塔巴德／魔族聖殿），與既有 6 張構成 **16 大區域**覆蓋 **140+** 高頻練功鍵名；`applyAreaBackground()` 改原生同步查表根除閃爍競態（標籤 `v4-m4`） | `91e3bc1e1`；站立帶離線體檢與 `1920×977` 實機連切全過、`verify-all.mjs` 7/7（29 支、**198/198**、`FORBIDDEN_HITS=0`） |
 | **v4.0 M5–M5.4（滿版野外戰場動態演出 × 23 城重校 × 宣戰與地圖資格同步）** | ✅ 完成 | **M5 / M5.1 / M5.2**：建置 `ui/l1-field-{stage,fx,walk}.js` 與 `styles/l1-field-stage.css`，實作主角＋傭兵＋寵物分排接敵、共用 RPG 八向死騎跨步、八方向羽箭與法術對位、4×3 掉寶光柱與傷害分流；120 Tick 固定亂數校驗與 `v4-m4` 逐擊 0 差異（零干擾攻速／傷害／亂數）。<br>**M5.3**：依待機首幀重校全 23 城 144–198 個可見對象腳點、名牌與點擊區，維持滿版背景。<br>**M5.4**：完成宣戰面板置頂暫收（支援野外開啟）、友好度跨門檻即時放行與 `#map-lock-hint` 未開放原因提示、僅於成功跨城才收合倉庫、純 CSS NPC 指向光圈；同步將 `scripts/load-testsave.mjs` 升級為原生 `LZ1:` 壓縮（7 槽真實存檔僅 **547 KB** 防爆槽） | `abf1a2937`、`a13893fe8`、`1d5090975`、`3b75327b2`、`84513c25f`、`01de1aad0`、`7cbe646bc`；隔離 Chrome 多視口與 7 槽真實 `SIG1` 存檔實測通過 |
 | **v4.0 M5.5 + 方案 A/B/C（發版前健檢收官・野外戰鬥與港口克特實測精修）** | ✅ 完成 | **M5.5 發版前健檢收官（7 項 P0＋核心 P1）**：`js/13-shop-save.js` 還原重整抑制蓋檔、`mod/mod-sandbox-rules.js` 補攔截 `Storage.prototype.clear` 與沙盒刪除鎖、`core/offline-engine.js` 不二次覆寫 `Storage.prototype`、`rpg/rpg-scene.js` `getKeepUrls()` 納入全 43 張大底圖（129 URL 去重）、`sw.js` `reconcileCode()` 補齊淘汰、`ui/l1-dock.js` 與 `ui/l1-field-stage.js` 重排止血與 `document.hidden`／省電降載、`ui/mobile-compact.js` 真實視窗選擇器與手機 `#map-lock-pop` 避讓、`ui/l1-window-manager.js` 統一 `#town-interaction-container` 掛 `document.body` 與由上而下 `Escape` 關閉鏈、`core/game-settings.js` 第 7/14 項修補與文案白話化。<br>**方案 A/B/C（純顯示層）**：`js/03-combat-core.js` 微補跑不清場瞬移（僅 `_hidden || owed >= 10` 清場）；`ui/l1-field-stage.js` 高攻速同目標續接沿用剩餘時間、`150–280ms` 跑速、收斂 `boss-zoom` `radius` 上限 8px 並重調 2:1 貼身三角包圍圈 `arc`＋動態景深 `zIndex`＋原地 `lunge=0`＋主動 `engage()`；`ui/l1-field-walk.js` 8 向死騎步頻 `64ms`/`82ms`、提前 `35ms` 交棒揮刀幀；`js/09-vfx-render.js` 8fps `_fieldStageEngage()` | `c28fcb5f5`、`1a6774d8b`、`4ec33abc4`、方案 C；雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-c47f16c15c08`）；說話之島港口實戰影片 `.scratch/m55-verify/talking-port-v2.webm` 4 FPS 逐幀驗收通過（`medianDx=43px`、`medianPToKnight=36px`、`pageErrors=0`、`consoleErrors=0`、`httpFails=0`） |
+| **v4.0 發版收官（橫幅讓位・動態景深・15 種變身 8 向跨步・CI／文件對齊與長時壓測）** | ✅ 完成 | **線上版橫幅讓位與動態景深**：補齊 `styles/banner-offset.css` 與 `afk-toggles.js` `--orig-bar-h` 量測、`js/09` 改由 `L1_FIELD_STAGE.depth()` 單一寫入消除層級閃跳（前後遮擋錯誤 84→0）；修復手機 92px 兩行橫幅下 2D 討伐殿堂彈窗與魔改總控台頂底裁切。<br>**放置端 15 種變身原廠 8 向跨步（`ui/l1-field-walk.js`、`styles/l1-field-stage.css`）**：按 `pack` 層級快取支援 4 包預烘焙圖集全 15 種變身（含巴風特、思克巴、黑騎士、黑長者、長老、克特、冥皇丹特斯、高崙、骷髏系、史巴托與 6 幀人形殭屍），逐一離線疊合校準 `footY`/`cxOff`、主角腳底金圈跟隨 CSS 變數、失敗 15s 冷卻重試與無幀防隱形守衛。<br>**CI／文件清理與冒煙守門**：安全停用 `.github/workflows/sync-upstream.yml`、全面對齊 `docs/`（11 份）與 `.claude/skills/` 至 v4.0；`scripts/smoke-hooks.mjs` 補系統 Chrome 回退支援 | 雙簽章（`1226-1122` / `code-93f327a6dd2f`）與 **`node scripts/verify-all.mjs --release` 8/8 全過**（33 支、**222/222**、`FORBIDDEN_HITS=0`、含真瀏覽器冒煙通過）；10 視口×30 組彈窗檢查全過；單人 33s＋七人滿編 3 輪 100s 長時壓測 DOM/Heap/儲存零膨脹且回城特效 0/0 歸零；實戰親眼驗收巴風特／黑騎士／克特／黑長者 8 向跨步與腳底金圈 |
 
 ---
 
@@ -76,7 +77,7 @@
 | `core/` | 8 支 | 原生核心服務：`game-settings.js`（14 項設定與逃生門）、`mode-controller.js`、`save-engine.js`、`offline-engine.js`、`world-systems.js`、`items-economy.js`、`codex-service.js`、`wiki-codex.js` |
 | `ui/` | 7 支 | 介面與舞台：`l1-window-manager.js`、`l1-dock.js`、`l1-stage-idle.js`、`l1-field-stage.js`、`l1-field-fx.js`、`l1-field-walk.js`、`mobile-compact.js` |
 | `data/` | 2 支 | 靜態場景資料：`db-town-scenes.js`（23 座安全區）、`db-field-scenes.js`（16 大野外主題覆蓋 140+ 鍵名） |
-| `styles/` | 7 支 | 原生樣式：`tokens.css`、`classic-theme.css`、`login-shrine.css`、`client-shell.css`、`windows.css`、`l1-field-stage.css`、`mobile-compact.css` |
+| `styles/` | 8 支 | 原生樣式：`tokens.css`、`classic-theme.css`、`login-shrine.css`、`client-shell.css`、`windows.css`、`l1-field-stage.css`、`mobile-compact.css`、`banner-offset.css` |
 | `audio/` | 1 支 | `audio-engine.js` 統一雙模式古典音景引擎 |
 | `afk-toggles.js` | 1 支 | 原根目錄 76 支 `afk-*.js` 收斂後僅保留之逃生門開關地基 |
 | `rpg/arenas/` | 43 張 | 預渲染 HD-2D 大底圖（4 張 `1920×1080` 殿堂＋16 張 `1600×900` 野外＋23 張 `1600×900` 安全區） |
@@ -88,18 +89,18 @@
 ## v4.0 發版前檢查清單與未覆蓋項目
 
 ### 已完成
-- [x] `node scripts/verify-all.mjs` 7/7 關全數通過（33 支單元測試 **221/221**、台灣用語禁用詞 `FORBIDDEN_HITS=0`、資產邊界純淨）
-- [x] 雙簽章通過（`BUILD_ID: 1225-1846`、`CODE_VERSION: code-c47f16c15c08`）
-- [x] 桌機／近方形／平板／手機窄版（`2200×1940`、`1280×800`、`820×1180`、`390×844`）載入真實 7 槽 `SIG1` 存檔完成實機驗證（`pageErrors=0`、`httpFails=0`）
-- [x] M5 120 Tick 固定亂數校驗與 `v4-m4` 逐擊 0 差異，確認動態演出零干擾戰鬥數值與亂數
-- [x] M5.5-B/C 滿編 7 人實戰錄影 4 FPS 逐幀驗收通過（象牙塔 6F、古魯丁地監 5F 與說話之島港口克特皆 0 次誤清場、貼身 2:1 三角圍毆不重疊不揮空氣、回城瞬間清場零殘留）
-- [x] 已移除根目錄未追蹤之歷史交接檔 `M54-HANDOFF.md`
+- [x] `node scripts/verify-all.mjs --release` **8/8 關全數通過**（33 支單元測試 **222/222**、台灣用語禁用詞 `FORBIDDEN_HITS=0`、資產邊界純淨、第 8 關真瀏覽器冒煙通過）
+- [x] 雙簽章通過（`BUILD_ID: 1226-1122`、`CODE_VERSION: code-93f327a6dd2f`）
+- [x] 桌機／近方形／平板／手機窄版（`2200×1940`、`1280×800`、`820×1180`、`390×844`）載入真實 7 槽 `SIG1` 存檔完成實機驗證（含非官方真橫幅下 2D 討伐殿堂 10 視口×30 組全過、`pageErrors=0`、`httpFails=0`）
+- [x] M5 120 Tick 固定亂數校驗與 `v4-m4` 逐擊 0 差異，放置端 15 種變身 8 向跨步純顯示層驗證通過
+- [x] 單人 33 秒＋七人滿編連跑 3 輪 100 秒真瀏覽器長時掛機壓測（DOM／記憶體／儲存量零膨脹、回城特效與畫布 0/0 歸零）
+- [x] 過時上游同步 CI 停用、`docs/`（11 份）與 `.claude/skills/` 對齊 v4.0 完成
 
 ### 待辦／未實機覆蓋
-- [ ] 使用者本機實機試玩 `1225-1846` 並回報手感／畫面微調項目
+- [ ] 使用者本機實機試玩 `1226-1122` 並決定是否發版
 - [ ] 實體手機實機體驗（目前僅完成瀏覽器窄版與觸控模擬）
-- [ ] 整夜掛機長時穩定度壓測（記憶體與存檔配額追蹤）
-- [ ] 發版打版號標籤，並經使用者明確同意後再執行 `git push`
+- [ ] 數小時以上跨夜掛機實測（已完成 100 秒七人高強度三輪壓測）
+- [ ] 發版打版號標籤，並經使用者明確同意後再執行 `git push`（注意 GitHub Pages 目前從 `private-mod` 分支發布）
 
 ---
 
@@ -107,5 +108,5 @@
 
 1. 若本機尚未啟動開發伺服器，於 `c:\lineage-hd2d` 透過原生 `node` 靜態伺服器啟動 `http://127.0.0.1:8766`（支援 `Accept-Ranges: bytes`、`?v=` `immutable` 快取，且 `index.html`、`sw.js`、`version.json` 維持 `no-cache`）。
 2. 因 `sw.js` 刻意不啟用 `skipWaiting`，更新版本後請先**關閉所有舊的 `127.0.0.1:8766` 分頁**，再開新分頁造訪 `http://127.0.0.1:8766/` 並按 **`Ctrl+F5`**。
-3. 核對 `http://127.0.0.1:8766/version.json` 應顯示 **`"build": "1225-1846"`**（`code-c47f16c15c08`）。
+3. 核對 `http://127.0.0.1:8766/version.json` 應顯示 **`"build": "1226-1122"`**（`code-93f327a6dd2f`）。
 4. 雙模式入口：登入後即進入全螢幕經典 PC 放置客戶端，點擊 **「🏛️ 討伐殿堂」／「⚔️ 2D 斜角 RPG」** 可切入 2D 斜角 BOSS 討伐殿堂（五王：**黑長者／巴風特／死亡騎士王／長老／克特**）；畫質支援 **`✨ HD-2D 原味`（預設）／`🕹️ 純經典`／`🔋 省電`** 三段即時切換。

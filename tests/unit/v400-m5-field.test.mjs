@@ -222,17 +222,239 @@ test('連續掉寶十二格不重疊且一般物品不擠掉稀有物', () => {
     assert.equal(new Set(view.children.map(n => n.style.left + '/' + n.style.top)).size, 12);
 });
 
-test('兩套死騎圖集均有完整八向四幀及裁邊定位', () => {
-    for (const [pack, prefix] of [['boot', 'dk8'], ['extra', 'fdk8']]) {
-        const { frames, meta } = JSON.parse(read('rpg/rpg-' + pack + '-bundle.json'));
-        for (let d = 0; d < 8; d++) for (let i = 0; i < 4; i++) {
-            const key = prefix + '_d' + d + '_walk_' + i;
-            const { frame, sourceSize: size, spriteSourceSize: trim } = frames[key];
-            const m = meta.metrics[key];
-            const x = m.originX * size.w - trim.x, y = m.originY * size.h - trim.y;
-            assert.ok(x >= 0 && x <= frame.w && y > 0 && y <= frame.h + 1, key);
+test('全部 15 種放置端 8 向變身圖集均有完整八向行走幀、精準定位、狀態切換與失敗冷卻重試', async () => {
+    const packFiles = {
+        boot: 'rpg/rpg-boot-bundle.json',
+        extra: 'rpg/rpg-extra-bundle.json',
+        zoneBoss: 'rpg/rpg-zone-boss-bundle.json',
+        zoneTi2f: 'rpg/rpg-zone-ti2f-bundle.json'
+    };
+    const packData = Object.fromEntries(Object.entries(packFiles).map(([k, p]) => [k, JSON.parse(read(p))]));
+
+    function createWalkEnv({ customFetch, vecDirFn } = {}) {
+        const fetches = [];
+        const imgDecodes = [];
+        const rafQueue = [];
+        let rafId = 0;
+        let nowMs = 100000;
+        const ctx = vm.createContext({
+            L1_FIELD_STAGE: { mode: 'classic_hd2d' },
+            MOD_RPG_BUNDLES: {
+                bootJson: 'boot.json', bootPng: 'boot.png',
+                extraJson: 'extra.json', extraPng: 'extra.png',
+                zoneBossJson: 'zoneBoss.json', zoneBossPng: 'zoneBoss.png',
+                zoneTi2fJson: 'zoneTi2f.json', zoneTi2fPng: 'zoneTi2f.png'
+            },
+            Date: { now: () => nowMs },
+            Image: class {
+                set src(v) { this._src = v; }
+                decode() { imgDecodes.push(this._src); return Promise.resolve(); }
+            },
+            fetch(url) {
+                fetches.push(url);
+                if (customFetch) return customFetch(url);
+                const key = url.replace('.json', '');
+                return Promise.resolve({ ok: true, json: () => Promise.resolve(packData[key]) });
+            },
+            _vec2dir: vecDirFn || ((vx, vy) => (vx >= 0 ? 2 : 6)),
+            requestAnimationFrame(fn) { rafQueue.push(fn); return ++rafId; },
+            cancelAnimationFrame() {},
+            document: {
+                createElement() {
+                    const calls = [];
+                    return {
+                        style: {}, dataset: {}, hidden: true, width: 0, height: 0,
+                        getContext: () => ({ clearRect(...a) { calls.push(['clear', ...a]); }, drawImage(...a) { calls.push(['draw', ...a]); } }),
+                        remove() { this._removed = true; },
+                        _calls: calls
+                    };
+                }
+            }
+        });
+        ctx.window = ctx;
+        vm.runInContext(read('ui/l1-field-walk.js'), ctx);
+        const makeEl = () => {
+            const props = {};
+            return {
+                isConnected: true, children: [], attrs: {},
+                style: {
+                    setProperty(k, v) { props[k] = v; },
+                    getPropertyValue(k) { return props[k] || ''; },
+                    removeProperty(k) { delete props[k]; },
+                    _props: props
+                },
+                appendChild(c) { this.children.push(c); },
+                setAttribute(k, v) { this.attrs[k] = v; },
+                removeAttribute(k) { delete this.attrs[k]; }
+            };
+        };
+        const flush = async () => {
+            for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));
+        };
+        return { ctx, walk: ctx.L1_FIELD_WALK, fetches, imgDecodes, rafQueue, makeEl, flush, advanceNow: ms => { nowMs += ms; } };
+    }
+
+    const env = createWalkEnv();
+    const { ctx, walk, fetches, imgDecodes, rafQueue, makeEl, flush } = env;
+    const keys = walk.supportedKeys();
+    assert.equal(keys.length, 15);
+
+    // 1. 全部 15 種變身之 8 向 × walkFrames 幀定位都在合法裁邊範圍內
+    for (const key of keys) {
+        const spec = walk.getSpec(key);
+        assert.ok(spec && packData[spec.pack], key);
+        const { frames, meta } = packData[spec.pack];
+        for (let d = 0; d < 8; d++) {
+            for (let i = 0; i < spec.walkFrames; i++) {
+                const fk = `${spec.prefix}_d${d}_walk_${i}`;
+                const entry = frames[fk];
+                const m = meta.metrics[fk];
+                assert.ok(entry && m, fk);
+                const { frame, sourceSize: size, spriteSourceSize: trim } = entry;
+                const x = m.originX * size.w - trim.x, y = m.originY * size.h - trim.y;
+                assert.ok(x >= 0 && x <= frame.w && y > 0 && y <= frame.h + 1, fk);
+            }
         }
     }
+
+    // 2. 冷啟動未綁定前 0 請求；同包多隻變身僅 fetch 一次
+    assert.equal(fetches.length, 0);
+    const elBapho = makeEl();
+    const elDarkk = makeEl();
+    const elKurt = makeEl();
+    const elZombie = makeEl();
+    walk.bind(elBapho, 'morph:巴風特', 'idle');
+    walk.bind(elDarkk, 'morph:黑騎士', 'idle');
+    walk.bind(elKurt, 'morph:克特', 'idle');
+    walk.bind(elZombie, 'morph:人形殭屍', 'idle');
+    await flush();
+    assert.equal(fetches.filter(u => u === 'extra.json').length, 1);
+    assert.equal(imgDecodes.filter(u => u === 'extra.png').length, 1);
+    assert.equal(fetches.filter(u => u === 'zoneBoss.json').length, 1);
+    assert.equal(fetches.filter(u => u === 'zoneTi2f.json').length, 1);
+
+    // 3. 克特定位精準驗證（獨立 footY=22, cxOff=-16 與腳圈 CSS 變數）+ 回程方向反轉
+    assert.equal(elKurt.style.getPropertyValue('--m5-foot-y'), '15px');
+    assert.equal(elKurt.style.getPropertyValue('--m5-foot-x'), '-16px');
+    const kurtSpec = walk.getSpec('morph:克特');
+    const kf0 = packData.zoneBoss.frames['kurt8_d2_walk_0'];
+    const km0 = packData.zoneBoss.meta.metrics['kurt8_d2_walk_0'];
+    const kOx = km0.originX * kf0.sourceSize.w - kf0.spriteSourceSize.x;
+    const kOy = km0.originY * kf0.sourceSize.h - kf0.spriteSourceSize.y;
+    const anim = { currentTime: 10, playState: 'running', contact: { approach: 200, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } };
+    walk.move(elKurt, anim);
+    rafQueue.shift()();
+    const kCanvas = elKurt.children[0];
+    assert.equal(kCanvas.hidden, false);
+    assert.equal(elKurt.attrs['data-stride'], '');
+    assert.equal(kCanvas.dataset.frame, 'kurt8_d2_walk_0');
+    assert.equal(kCanvas.style.left, `calc(50% - ${kOx - kurtSpec.cxOff}px)`);
+    assert.equal(kCanvas.style.bottom, `${kurtSpec.footY - kf0.frame.h + kOy}px`);
+
+    // 回程 t >= back 時向量應反轉（vx = -x < 0 → dir = 6）
+    anim.currentTime = 2505;
+    rafQueue.shift()();
+    assert.equal(kCanvas.dataset.frame, 'kurt8_d6_walk_0');
+    walk.stop(elKurt);
+    rafQueue.length = 0;
+
+    // 4. 人形殭屍 6 幀輪播（確認第 5、6 幀 walk_4 / walk_5 可播放）與同尺寸切幀 clearRect
+    const zAnim = { currentTime: 64 * 4 + 2, playState: 'running', contact: { approach: 600, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } };
+    walk.move(elZombie, zAnim);
+    rafQueue.shift()();
+    const zCanvas = elZombie.children[0];
+    assert.equal(zCanvas.dataset.frame, 'zombie8_d2_walk_4');
+    // 預先把寬高對齊下一幀以驗證 clearRect 路徑
+    const zf5 = packData.zoneTi2f.frames['zombie8_d2_walk_5'].frame;
+    zCanvas.width = zf5.w;
+    zCanvas.height = zf5.h;
+    zCanvas._calls.length = 0;
+    zAnim.currentTime = 64 * 5 + 2;
+    rafQueue.shift()();
+    assert.equal(zCanvas.dataset.frame, 'zombie8_d2_walk_5');
+    assert.ok(zCanvas._calls.some(c => c[0] === 'clear'));
+
+    // 節點從 DOM 移除後，下一個 rAF 應自動停止並隱藏畫布
+    elZombie.isConnected = false;
+    rafQueue.shift()();
+    assert.equal(zCanvas.hidden, true);
+    assert.equal(elZombie.attrs['data-stride'], undefined);
+    rafQueue.length = 0;
+
+    // 5. 同節點換變身（克特 → 巴風特）應立刻隱藏舊幀並改用新前綴與新腳圈座標
+    walk.bind(elKurt, 'morph:巴風特', 'idle');
+    assert.equal(kCanvas.hidden, true);
+    assert.equal(elKurt.attrs['data-stride'], undefined);
+    assert.equal(elKurt.style.getPropertyValue('--m5-foot-y'), '63px');
+    assert.equal(elKurt.style.getPropertyValue('--m5-foot-x'), '0px');
+    anim.currentTime = 10;
+    walk.move(elKurt, anim);
+    rafQueue.shift()();
+    assert.equal(kCanvas.dataset.frame, 'bapho8_d2_walk_0');
+
+    // 6. 死亡與切換省電皆應清理畫布與腳圈變數
+    walk.bind(elDarkk, 'morph:黑騎士', 'death');
+    assert.equal(elDarkk.children[0]._removed, true);
+    assert.equal(elDarkk.style.getPropertyValue('--m5-foot-y'), '');
+
+    ctx.L1_FIELD_STAGE.mode = 'eco';
+    walk.bind(elKurt, 'morph:巴風特', 'idle');
+    assert.equal(kCanvas._removed, true);
+    assert.equal(elKurt.style.getPropertyValue('--m5-foot-y'), '');
+
+    // 7. 邊界：_vec2dir 回傳越界（9 / NaN）不可設 data-stride 使角色隱形
+    const badDirEnv = createWalkEnv({ vecDirFn: () => 9 });
+    const elBadDir = badDirEnv.makeEl();
+    badDirEnv.walk.bind(elBadDir, 'morph:死亡騎士', 'idle');
+    await badDirEnv.flush();
+    badDirEnv.walk.move(elBadDir, { currentTime: 10, playState: 'running', contact: { approach: 200, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } });
+    badDirEnv.rafQueue.shift()();
+    assert.equal(elBadDir.children[0].hidden, true);
+    assert.equal(elBadDir.attrs['data-stride'], undefined);
+
+    // 8. 邊界：單一變身缺幀只跳過自己不影響同包其他變身
+    const brokenExtra = structuredClone(packData.extra);
+    delete brokenExtra.frames['bapho8_d0_walk_0'];
+    const partialEnv = createWalkEnv({
+        customFetch: url => Promise.resolve({ ok: true, json: () => Promise.resolve(url === 'extra.json' ? brokenExtra : packData[url.replace('.json', '')]) })
+    });
+    const elBadBapho = partialEnv.makeEl(), elGoodDarkk = partialEnv.makeEl();
+    partialEnv.walk.bind(elBadBapho, 'morph:巴風特', 'idle');
+    partialEnv.walk.bind(elGoodDarkk, 'morph:黑騎士', 'idle');
+    await partialEnv.flush();
+    partialEnv.walk.move(elBadBapho, { currentTime: 10, playState: 'running', contact: { approach: 200, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } });
+    partialEnv.walk.move(elGoodDarkk, { currentTime: 10, playState: 'running', contact: { approach: 200, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } });
+    partialEnv.rafQueue.shift()();
+    partialEnv.rafQueue.shift()();
+    assert.equal(elBadBapho.children[0].hidden, true);
+    assert.equal(elGoodDarkk.children[0].hidden, false);
+    assert.equal(elGoodDarkk.children[0].dataset.frame, 'darkk8_d2_walk_0');
+
+    // 9. 邊界：網路失敗不拋錯、冷卻期內不狂刷、超過冷卻期恢復後自動重試成功
+    let failNetwork = true;
+    const retryEnv = createWalkEnv({
+        customFetch: url => failNetwork
+            ? Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) })
+            : Promise.resolve({ ok: true, json: () => Promise.resolve(packData[url.replace('.json', '')]) })
+    });
+    const elRetry = retryEnv.makeEl();
+    retryEnv.walk.bind(elRetry, 'morph:克特', 'idle');
+    await retryEnv.flush();
+    assert.equal(retryEnv.fetches.length, 1);
+    // 冷卻期內不重複請求
+    retryEnv.walk.bind(elRetry, 'morph:克特', 'idle');
+    await retryEnv.flush();
+    assert.equal(retryEnv.fetches.length, 1);
+    // 超過 15s 冷卻期且網路恢復，應自動重試成功
+    failNetwork = false;
+    retryEnv.advanceNow(16000);
+    retryEnv.walk.bind(elRetry, 'morph:克特', 'idle');
+    await retryEnv.flush();
+    assert.equal(retryEnv.fetches.length, 2);
+    retryEnv.walk.move(elRetry, { currentTime: 10, playState: 'running', contact: { approach: 200, back: 2500, dx: 80, dy: 10, x: 80, y: 10 } });
+    retryEnv.rafQueue.shift()();
+    assert.equal(elRetry.children[0].hidden, false);
+    assert.equal(elRetry.children[0].dataset.frame, 'kurt8_d2_walk_0');
 });
 
 test('狀態重繪解碼空檔仍沿用腳底定位，傷害避開整列名稱與徽章', () => {
