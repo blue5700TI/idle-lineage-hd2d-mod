@@ -47,7 +47,9 @@
             '    <div id="rpg-boss-stagger-label" style="font-size:10px;font-weight:700;color:#fde047;margin-bottom:2px">破綻爆發！全隊增傷 ×1.5</div>',
             '    <div style="background:#3b2b0a;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-stagger-bar" style="height:100%;background:linear-gradient(90deg,#f59e0b,#fef08a);width:100%"></div></div>',
             '  </div>',
+            '  <div id="rpg-reflect-wall-banner"></div>',
             '  <div id="rpg-frost-banner">藥水霜化中：喝水恢復減半</div>',
+            '  <div id="rpg-debuff-strip"></div>',
             '  <div id="rpg-tactical-bar">',
             '    <button type="button" id="rpg-tac-tele" class="rpg-tac-btn" title="消耗瞬間移動卷軸短距閃招（無無敵幀，4 秒冷卻）[Q]">[Q] 瞬移</button>',
             '    <button type="button" id="rpg-tac-shield" class="rpg-tac-btn" title="施放職業專屬限時護盾（聖結界／反擊屏障／絕對屏障）[E]">[E] 護盾</button>',
@@ -322,7 +324,9 @@
         var bossStaggerWrapEl = hudLayer.querySelector('#rpg-boss-stagger-wrap');
         var bossStaggerLabelEl = hudLayer.querySelector('#rpg-boss-stagger-label');
         var bossStaggerBarEl = hudLayer.querySelector('#rpg-boss-stagger-bar');
+        var reflectWallBannerEl = hudLayer.querySelector('#rpg-reflect-wall-banner');
         var frostBannerEl = hudLayer.querySelector('#rpg-frost-banner');
+        var debuffStripEl = hudLayer.querySelector('#rpg-debuff-strip');
         var tacBarEl = hudLayer.querySelector('#rpg-tactical-bar');
         var tacTeleBtnEl = hudLayer.querySelector('#rpg-tac-tele');
         var tacShieldBtnEl = hudLayer.querySelector('#rpg-tac-shield');
@@ -718,6 +722,7 @@
             var r = engine.dispatchCommand({ type: 'cast_tactical_shield' });
             if (r && !r.ok) {
                 if (r.reason === 'no_shield_skill') showToast('尚未習得聖結界／反擊屏障／絕對屏障', '#cbd5e1');
+                else if (r.reason === 'silenced') showToast('沉默中！暫時無法施放護盾法術', '#e879f9');
                 else if (r.reason === 'cooldown') showToast('護盾冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
                 else if (r.reason === 'no_mp') showToast('魔力不足，無法施放護盾', '#93c5fd');
             }
@@ -781,6 +786,8 @@
                     showToast(((engine && engine.player && engine.player.potName) || '治癒藥水') + '已用完', '#f87171');
                 } else if (r.reason === 'stunned') {
                     showToast('暈眩中，只能喝藥水', '#a5b4fc');
+                } else if (r.reason === 'silenced') {
+                    showToast('沉默中！暫時無法施法（仍可平砍／喝水／瞬移）', '#e879f9');
                 }
             }
             syncHud();
@@ -1195,7 +1202,8 @@
             baphomet: 'boss',
             dk: 'music162',
             elder: 'music153',
-            kurt: 'music125'
+            kurt: 'music125',
+            giltas: 'music133'
         };
         var rpgBgm = {
             audioEl: null,
@@ -1941,7 +1949,8 @@
             baphomet: '#ef4444',
             dk: '#f97316',
             elder: '#38bdf8',
-            kurt: '#cbd5e1'
+            kurt: '#cbd5e1',
+            giltas: '#e11d48'
         };
 
         function renderBossHallModal() {
@@ -2262,6 +2271,10 @@
                 mechInner = '盾擊 命中 <strong>' + (mech.shieldBashHits || 0) + '</strong>／閃開 <strong>' + (mech.shieldBashDodged || 0) + '</strong>'
                     + ' ｜ 架勢反彈 <strong>' + (mech.stanceReflectDmg || 0).toLocaleString() + '</strong>'
                     + ' ｜ 審判落雷 波及 <strong>' + (mech.judgmentVictims || 0) + '</strong> 人次';
+            } else if (mech && report.bossId === 'giltas') {
+                mechInner = '血壁空間 展開 <strong>' + (mech.reflectWalls || 0) + '</strong>／斷招阻止 <strong>' + (mech.reflectWallInterrupts || 0) + '</strong>'
+                    + ' ｜ 血壁反傷 <strong>' + (mech.reflectWallDmg || 0).toLocaleString() + '</strong>'
+                    + ' ｜ 沙塵暴沉默 <strong>' + (mech.silenceHits || 0) + '</strong> 次';
             }
             var mechHtml = mechInner
                 ? '<div id="rpg-rep-mech" class="rpg-rep-mech">' + mechInner + '</div>'
@@ -2683,9 +2696,15 @@
                         var intrSlot = (combatApi && typeof combatApi.getInterruptSlotForClass === 'function')
                             ? combatApi.getInterruptSlotForClass(engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS)
                             : null;
-                        bossCastLabelEl.textContent = intrSlot
-                            ? ('蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
-                            : ('蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
+                        if (bossMob.castState.castKind === 'reflect_wall' || bossMob.castState.harmless) {
+                            bossCastLabelEl.textContent = intrSlot
+                                ? ('蓄力【血壁空間】快按 [' + intrSlot.keyLabel + '] 斷招阻止反傷並開破綻！')
+                                : '蓄力【血壁空間】即將展開三系反傷結界！';
+                        } else {
+                            bossCastLabelEl.textContent = intrSlot
+                                ? ('蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
+                                : ('蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
+                        }
                     } else {
                         bossCastWrapEl.style.display = 'none';
                     }
@@ -2699,6 +2718,19 @@
                             bossStaggerWrapEl.style.display = 'none';
                         }
                     }
+                    var snapTac = (engine.getTacticalState ? engine.getTacticalState() : (engine.getSnapshot ? engine.getSnapshot() : null));
+                    if (reflectWallBannerEl) {
+                        var rw = snapTac && snapTac.bossReflectWall;
+                        if (rw && rw.remainingSec > 0.05) {
+                            var rwCls = rw.kind === 'melee' ? 'is-melee' : (rw.kind === 'ranged' ? 'is-ranged' : 'is-magic');
+                            var rwTxt = '【血壁空間】反彈' + (rw.kindLabel || rw.kind) + '攻擊 ' + rw.remainingSec.toFixed(1) + 's（停手或切換攻擊！）';
+                            if (reflectWallBannerEl.className !== rwCls) reflectWallBannerEl.className = rwCls;
+                            if (reflectWallBannerEl.textContent !== rwTxt) reflectWallBannerEl.textContent = rwTxt;
+                            reflectWallBannerEl.style.display = 'block';
+                        } else {
+                            reflectWallBannerEl.style.display = 'none';
+                        }
+                    }
                     if (frostBannerEl) {
                         var frostLeft = (!p.dead) ? Math.max(0, (p.potFrostUntil || 0) - (engine.state.simTimeSec || 0)) : 0;
                         if (frostLeft > 0.05) {
@@ -2708,8 +2740,27 @@
                             frostBannerEl.style.display = 'none';
                         }
                     }
-                    if (tacBarEl && (engine.getTacticalState || engine.getSnapshot)) {
-                        var snapTac = engine.getTacticalState ? engine.getTacticalState() : engine.getSnapshot();
+                    if (debuffStripEl) {
+                        var pTac = snapTac && snapTac.player;
+                        var dbTags = [];
+                        if (!p.dead && pTac) {
+                            if ((pTac.silenceSec || 0) > 0.05) dbTags.push('<span class="rpg-debuff-tag is-silence">沉默 ' + pTac.silenceSec.toFixed(1) + 's</span>');
+                            if ((pTac.burnSec || 0) > 0.05) dbTags.push('<span class="rpg-debuff-tag is-burn">灼燒 ' + pTac.burnSec.toFixed(1) + 's</span>');
+                            if ((pTac.poisonSec || 0) > 0.05) dbTags.push('<span class="rpg-debuff-tag is-poison">劇毒 ' + pTac.poisonSec.toFixed(1) + 's</span>');
+                        }
+                        var dbHtml = dbTags.join('');
+                        if (dbHtml) {
+                            if (ui._lastDebuffHtml !== dbHtml) {
+                                ui._lastDebuffHtml = dbHtml;
+                                debuffStripEl.innerHTML = dbHtml;
+                            }
+                            debuffStripEl.style.display = 'flex';
+                        } else {
+                            ui._lastDebuffHtml = '';
+                            debuffStripEl.style.display = 'none';
+                        }
+                    }
+                    if (tacBarEl && snapTac) {
                         if (tacTeleBtnEl && snapTac.teleportScroll) {
                             var ts = snapTac.teleportScroll;
                             var tsCd = Number(ts.cdSec) || 0;
@@ -2753,7 +2804,9 @@
                 } else {
                     bossBarWrapEl.style.display = 'none';
                     if (bossStaggerWrapEl) bossStaggerWrapEl.style.display = 'none';
+                    if (reflectWallBannerEl) reflectWallBannerEl.style.display = 'none';
                     if (frostBannerEl) frostBannerEl.style.display = 'none';
+                    if (debuffStripEl) debuffStripEl.style.display = 'none';
                 }
             }
 

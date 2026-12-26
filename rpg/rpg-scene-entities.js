@@ -46,21 +46,25 @@
                 if (!m || !this.mobVisuals) return null;
                 if (this.mobVisuals.has(m.uid)) return this.mobVisuals.get(m.uid);
                 var isBossMob = m.role === 'boss';
-                var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isBossMob ? 0.84 : 0.56, isBossMob ? 0.68 : 0.48);
+                var isGiantBoss = !!(MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
+                var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isGiantBoss ? 1.85 : (isBossMob ? 0.84 : 0.56), isGiantBoss ? 1.35 : (isBossMob ? 0.68 : 0.48));
                 var auraRing = null;
                 if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
                     var auraCol = (ctx.mapData.isBossHall && ctx.mapData.atmosphere && ctx.mapData.atmosphere.bossAuraColor)
                         ? ctx.mapData.atmosphere.bossAuraColor
-                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : 0x2dd4bf));
+                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : 0x2dd4bf)));
                     auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
-                        .setScale(0.95, 0.95)
+                        .setScale(isGiantBoss ? 2.15 : 0.95, isGiantBoss ? 1.65 : 0.95)
                         .setTint(auraCol)
                         .setBlendMode(PhaserLib.BlendModes.ADD)
                         .setAlpha(0.42);
                 }
-                var hoverRing = this.add.ellipse(0, 0, isBossMob ? 64 : 48, isBossMob ? 30 : 23, 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
-                var ring = this.add.ellipse(0, 0, isBossMob ? 60 : 44, isBossMob ? 28 : 21, 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
-                var preciseRing = this.add.ellipse(0, 0, isBossMob ? 68 : 52, isBossMob ? 32 : 25, 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
+                var reflectWallRing = isGiantBoss
+                    ? this.add.ellipse(0, 0, 230, 118, 0xe11d48, 0.14).setStrokeStyle(3.5, 0xf43f5e, 0.95).setVisible(false)
+                    : null;
+                var hoverRing = this.add.ellipse(0, 0, isGiantBoss ? 185 : (isBossMob ? 64 : 48), isGiantBoss ? 92 : (isBossMob ? 30 : 23), 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
+                var ring = this.add.ellipse(0, 0, isGiantBoss ? 175 : (isBossMob ? 60 : 44), isGiantBoss ? 86 : (isBossMob ? 28 : 21), 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
+                var preciseRing = this.add.ellipse(0, 0, isGiantBoss ? 196 : (isBossMob ? 68 : 52), isGiantBoss ? 98 : (isBossMob ? 32 : 25), 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
                 var sprDef = AUTHENTIC_SPR_8DIR_DEFS[m.name];
                 var def8 = ANIM_8DIR_DEFS[m.name];
                 var initMobKey = 'mob_' + m.name + '_idle_0';
@@ -88,12 +92,12 @@
                 }).setOrigin(0.5, 1);
 
                 var visObj = {
-                    sprite: sprite, shadow: shadow, auraRing: auraRing, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
+                    sprite: sprite, shadow: shadow, auraRing: auraRing, reflectWallRing: reflectWallRing, hoverRing: hoverRing, ring: ring, preciseRing: preciseRing,
                     hpBg: hpBg, hpFill: hpFill, label: label, atkAnimTtl: 0, atkAnimDur: 0.28,
                     hurtAnimTtl: 0, recoilX: 0, recoilY: 0, lastWantRight: false,
                     prevWorldX: null, prevWorldY: null, walkDistAccum: 0,
                     prevGridU: null, prevGridV: null, gridWalkDist: 0, movingGraceTtl: 0,
-                    lastHeadOffset: 56
+                    lastHeadOffset: isGiantBoss ? 148 : 56
                 };
                 this.mobVisuals.set(m.uid, visObj);
                 return visObj;
@@ -103,6 +107,7 @@
                 this.mobVisuals.forEach(function (vis) {
                     vis.sprite.destroy(); vis.shadow.destroy(); vis.ring.destroy();
                     if (vis.auraRing) vis.auraRing.destroy();
+                    if (vis.reflectWallRing) vis.reflectWallRing.destroy();
                     if (vis.hoverRing) vis.hoverRing.destroy();
                     vis.preciseRing.destroy(); vis.hpBg.destroy(); vis.hpFill.destroy(); vis.label.destroy();
                 });
@@ -354,8 +359,11 @@
                     var pos = iso.gridToWorld(gp.u, gp.v, originX, originY);
                     var vis = this.mobVisuals.get(m.uid);
                     var hOff = vis && vis.lastHeadOffset ? vis.lastHeadOffset : 58;
+                    var isGiantPick = !!(MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
+                    var halfW = isGiantPick ? 105 : 36;
+                    var padBot = isGiantPick ? 36 : 18;
                     // 以怪物實際腳底至頭頂建立寬容點擊外框，兼顧遠近與重疊距離判斷
-                    if (Math.abs(wx - pos.x) <= 36 && wy >= pos.y - hOff - 8 && wy <= pos.y + 18) {
+                    if (Math.abs(wx - pos.x) <= halfW && wy >= pos.y - hOff - 10 && wy <= pos.y + padBot) {
                         var score = Math.hypot(wx - pos.x, wy - (pos.y - hOff * 0.5));
                         if (score < bestScore) { bestScore = score; best = m; }
                     }
@@ -596,8 +604,22 @@
                     } else if (ev.type === 'boss_cast_start') {
                         ctx.hud.rpgSfx.playCue('boss_warn');
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(bcPos.x, bcPos.y - 76, '' + ev.skn + '！', ev.colorKind === 'cancel' ? '#e879f9' : (ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')), 16);
-                        if (ev.skn === '審判落雷' && ev.followName) {
+                        var bcCol = ev.colorKind === 'cancel' ? '#e879f9'
+                            : (ev.colorKind === 'blood_wall' ? '#fb7185'
+                                : (ev.colorKind === 'sand' ? '#fbbf24'
+                                    : (ev.colorKind === 'poison' ? '#4ade80'
+                                        : (ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')))));
+                        this.spawnFloatingText(bcPos.x, bcPos.y - (ev.mobName === '吉爾塔斯' ? 148 : 76), '' + ev.skn + '！', bcCol, 16);
+                        if (allowVfx && ev.mobName === '吉爾塔斯' && this.hasTex('mob_吉爾塔斯_skfx_0')) {
+                            this.spawnSpriteFx('mob_吉爾塔斯_skfx', 6, bcPos.x, bcPos.y - 36, { duration: 0.72, fps: 10, scale: 0.76, addBlend: true });
+                        }
+                        if (ev.castKind === 'reflect_wall' || ev.colorKind === 'blood_wall') {
+                            ctx.hud.appendLog(ev.mobName + ' 正在詠唱【血壁空間】！立刻使用斷招技可阻止反傷結界並開啟破綻！', '#fb7185');
+                        } else if (ev.castKind === 'sandstorm' || ev.colorKind === 'sand') {
+                            ctx.hud.appendLog(ev.mobName + ' 掀起【沙塵暴】！閃離土黃警戒圈或斷招，命中將沉默無法施法！', '#fbbf24');
+                        } else if (ev.castKind === 'poison_storm' || ev.colorKind === 'poison') {
+                            ctx.hud.appendLog(ev.mobName + ' 釋放【毒氣風暴】！避開墨綠劇毒雙環防止劇毒侵蝕！', '#4ade80');
+                        } else if (ev.skn === '審判落雷' && ev.followName) {
                             ctx.hud.appendLog(ev.mobName + ' 用【審判落雷】點名 ' + ev.followName + '！紅圈會跟著他，快離開隊友！', '#fca5a5');
                         } else if (ev.skn === '盾擊') {
                             ctx.hud.appendLog(ev.mobName + ' 舉盾衝撞【盾擊】！往後退閃開，被打中會暈眩！', '#e2e8f0');
@@ -605,6 +627,34 @@
                             ctx.hud.appendLog(ev.mobName + ' 開始詠唱【' + ev.skn + '】！未打斷或未閃離將驅散增益！', '#e879f9');
                         } else {
                             ctx.hud.appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
+                        }
+                    } else if (ev.type === 'boss_reflect_wall_start') {
+                        ctx.hud.rpgSfx.playCue('boss_stance');
+                        var rwPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var rwHex = ev.kind === 'melee' ? 0xef4444 : (ev.kind === 'ranged' ? 0xf59e0b : 0xa855f7);
+                        var rwTxtCol = ev.kind === 'melee' ? '#fca5a5' : (ev.kind === 'ranged' ? '#fde68a' : '#e9d5ff');
+                        var rwLbl = ev.kindLabel || (ev.kind === 'melee' ? '近距離' : (ev.kind === 'ranged' ? '遠距離' : '魔法'));
+                        this.spawnFloatingText(rwPos.x, rwPos.y - 156, '血壁空間：反彈' + rwLbl + '！', rwTxtCol, 18);
+                        if (allowVfx) {
+                            if (this.hasTex('mob_吉爾塔斯_skfx_0')) {
+                                this.spawnSpriteFx('mob_吉爾塔斯_skfx', 6, rwPos.x, rwPos.y - 36, { duration: 0.78, fps: 10, scale: 0.85, addBlend: true });
+                            }
+                            this.activeVfx.push({ kind: 'shock_ring', x: rwPos.x, y: rwPos.y, radiusPx: 125, color: rwHex, ttl: 0.56, maxTtl: 0.56 });
+                            this.spawnDynamicLight(rwPos.x, rwPos.y - 18, rwHex, 240, 0.72, { intensity: 0.68 });
+                        }
+                        ctx.hud.appendLog('【血壁空間】' + (ev.mobName || '吉爾塔斯') + ' 展開「' + rwLbl + '反射」' + (ev.duration || 6.5) + ' 秒！請切換攻擊方式、停手或開絕對屏障！', rwTxtCol);
+                    } else if (ev.type === 'boss_reflect_wall_hit') {
+                        var rwhPos = iso.gridToWorld(ev.u != null ? ev.u : engine.player.u, ev.v != null ? ev.v : engine.player.v, originX, originY);
+                        var rwhHex = ev.kind === 'melee' ? 0xef4444 : (ev.kind === 'ranged' ? 0xf59e0b : 0xa855f7);
+                        if (allowVfx) {
+                            this.spawnPhysicsSparks(rwhPos.x, rwhPos.y - 26, rwhHex, 6, { speed: 120, upVel: 85, ttl: 0.28 });
+                        }
+                        if (ev.sourceUid === 'player') {
+                            this.spawnFloatingText(rwhPos.x, rwhPos.y - 60, '血壁反傷 -' + ev.dmg, '#fb7185', 16);
+                        }
+                    } else if (ev.type === 'boss_reflect_wall_end') {
+                        if (ev.reason === 'expired') {
+                            ctx.hud.appendLog((ev.mobName || '吉爾塔斯') + ' 的【血壁空間】已消散，全力進攻！', '#86efac');
                         }
                     } else if (ev.type === 'boss_stance_start') {
                         ctx.hud.rpgSfx.playCue('boss_stance');
@@ -664,10 +714,21 @@
                             }
                         }
                         ctx.hud.appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！' + (ev.staggerSec > 0 ? ' ' + ev.mobName + ' 露出破綻 ' + ev.staggerSec + 's，全隊傷害提高' + stgMultTxt + '！' : ''), '#fde047');
-                    } else if (ev.type === 'player_status_applied' && ev.status === 'pot_frost') {
-                        var frPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
-                        this.spawnFloatingText(frPos.x, frPos.y - 64, '藥水霜化！補血減半', '#7dd3fc', 15);
-                        ctx.hud.appendLog('遭到頭目大招侵蝕：【藥水霜化】持續 ' + (ev.durSec || 8) + ' 秒（喝水恢復減半）！', '#7dd3fc');
+                    } else if (ev.type === 'player_status_applied') {
+                        var stAppPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
+                        if (ev.status === 'pot_frost') {
+                            this.spawnFloatingText(stAppPos.x, stAppPos.y - 64, '藥水霜化！補血減半', '#7dd3fc', 15);
+                            ctx.hud.appendLog('遭到頭目大招侵蝕：【藥水霜化】持續 ' + (ev.durSec || 8) + ' 秒（喝水恢復減半）！', '#7dd3fc');
+                        } else if (ev.status === 'silence') {
+                            this.spawnFloatingText(stAppPos.x, stAppPos.y - 68, '沉默！無法施法', '#e879f9', 16);
+                            ctx.hud.appendLog('遭到【' + (ev.skn || '沙塵暴') + '】侵襲：【沉默】持續 ' + (ev.durSec || 3.5) + ' 秒（暫時無法施放法術）！', '#e879f9');
+                        } else if (ev.status === 'burn') {
+                            this.spawnFloatingText(stAppPos.x, stAppPos.y - 62, '灼燒！', '#fb923c', 15);
+                            ctx.hud.appendLog('遭到【' + (ev.skn || '岩漿流星雨') + '】灼傷：持續灼燒 ' + (ev.durSec || 6) + ' 秒！', '#fb923c');
+                        } else if (ev.status === 'poison') {
+                            this.spawnFloatingText(stAppPos.x, stAppPos.y - 62, '劇毒！', '#4ade80', 15);
+                            ctx.hud.appendLog('遭到【' + (ev.skn || '毒氣風暴') + '】感染：劇毒持續 ' + (ev.durSec || 8) + ' 秒！', '#4ade80');
+                        }
                     } else if (ev.type === 'boss_cast_dodged' || ev.type === 'boss_cast_hit') {
                         var isHitEv = ev.type === 'boss_cast_hit';
                         if (isHitEv) ctx.hud.rpgSfx.playBossHitByFx(ev.fxKey || (ev.zones && ev.zones[0] && ev.zones[0].fxKey));
@@ -684,6 +745,8 @@
                                 var zp = iso.gridToWorld(zList[zfi].u, zList[zfi].v, originX, originY);
                                 var fxKeyZ = zList[zfi].fxKey || ev.fxKey || (ev.enraged ? 'fx_quake_burst' : 'fx_earthquake');
                                 var fxMeta = fxKeyZ === 'fx_judgment' ? { cnt: 8, scale: 1.25, dur: 0.66 }
+                                    : fxKeyZ === 'fx_meteor' ? { cnt: 8, scale: 1.38, dur: 0.68 }
+                                    : fxKeyZ === 'fx_poison_storm' ? { cnt: 4, scale: 1.50, dur: 0.58 }
                                     : fxKeyZ === 'fx_stun' ? { cnt: 4, scale: 1.4, dur: 0.5 }
                                     : fxKeyZ === 'fx_lightning_strike' ? { cnt: 6, scale: 1.15, dur: 0.55 }
                                     : (fxKeyZ === 'fx_thunder_storm' ? { cnt: 7, scale: 1.2, dur: 0.62 }
@@ -699,7 +762,11 @@
                                     this.spawnSpriteFx(fxKeyZ, fxMeta.cnt, zp.x, zp.y - 12, { duration: fxMeta.dur, fps: 12, scale: fxMeta.scale });
                                 }
                                 var isLightZ = (fxKeyZ === 'fx_lightning_strike' || fxKeyZ === 'fx_thunder_storm' || ev.colorKind === 'lightning');
-                                var zCol = ev.colorKind === 'cancel' ? 0xc026d3 : (isLightZ ? 0x38bdf8 : (ev.colorKind === 'vamp' ? 0xf43f5e : 0xf97316));
+                                var zCol = ev.colorKind === 'cancel' ? 0xc026d3
+                                    : (ev.colorKind === 'sand' ? 0xf59e0b
+                                        : (ev.colorKind === 'poison' ? 0x22c55e
+                                            : (ev.colorKind === 'blood_wall' ? 0xe11d48
+                                                : (isLightZ ? 0x38bdf8 : (ev.colorKind === 'vamp' ? 0xf43f5e : 0xf97316)))));
                                 var zRadPx = ((zList[zfi].radius || 2.3) * 34);
                                 this.activeVfx.push({ kind: 'shock_ring', x: zp.x, y: zp.y, radiusPx: zRadPx, color: zCol, ttl: 0.44, maxTtl: 0.44 });
                                 this.activeVfx.push({ kind: 'lens_flare', x: zp.x, y: zp.y - 10, color: isLightZ ? 0xbae6fd : 0xfef08a, size: 28, ttl: 0.22, maxTtl: 0.22 });
@@ -741,19 +808,25 @@
                         var dp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         if (!ev.hit) this.spawnFloatingText(dp.x, dp.y - 50, 'MISS', '#94a3b8', 12);
                         else if (ev.target === 'player') {
-                            ctx.hud.rpgSfx.playPlayerHurt();
-                            ui.playerHurtTtl = 0.12;
-                            var rdx = lastMobAtkWorld ? (dp.x - lastMobAtkWorld.x) : -1;
-                            var rdy = lastMobAtkWorld ? (dp.y - lastMobAtkWorld.y) : 0.3;
-                            var rlen = Math.hypot(rdx, rdy);
-                            var rnx = rlen > 1 ? (rdx / rlen) : -0.9;
-                            var rny = rlen > 1 ? (rdy / rlen) : 0.3;
-                            ui.playerRecoilX = rnx * 6.5;
-                            ui.playerRecoilY = rny * 3.8;
-                            if (allowVfx) {
-                                this.activeVfx.push({ kind: 'hit_spark', x: dp.x, y: dp.y - 24, color: 0xff6b6b, ttl: 0.18, maxTtl: 0.18, seed: i * 1.7 + performance.now() * 0.01 });
+                            if (ev.dotKind === 'burn' || ev.dotKind === 'poison') {
+                                var dotCol = ev.dotKind === 'burn' ? '#fb923c' : '#4ade80';
+                                var dotLbl = ev.dotKind === 'burn' ? ('灼燒 -' + ev.dmg) : ('劇毒 -' + ev.dmg);
+                                this.spawnFloatingText(dp.x, dp.y - 54, dotLbl, dotCol, 13);
+                            } else {
+                                ctx.hud.rpgSfx.playPlayerHurt();
+                                ui.playerHurtTtl = 0.12;
+                                var rdx = lastMobAtkWorld ? (dp.x - lastMobAtkWorld.x) : -1;
+                                var rdy = lastMobAtkWorld ? (dp.y - lastMobAtkWorld.y) : 0.3;
+                                var rlen = Math.hypot(rdx, rdy);
+                                var rnx = rlen > 1 ? (rdx / rlen) : -0.9;
+                                var rny = rlen > 1 ? (rdy / rlen) : 0.3;
+                                ui.playerRecoilX = rnx * 6.5;
+                                ui.playerRecoilY = rny * 3.8;
+                                if (allowVfx) {
+                                    this.activeVfx.push({ kind: 'hit_spark', x: dp.x, y: dp.y - 24, color: 0xff6b6b, ttl: 0.18, maxTtl: 0.18, seed: i * 1.7 + performance.now() * 0.01 });
+                                }
+                                this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
                             }
-                            this.spawnFloatingText(dp.x, dp.y - 52, '-' + ev.dmg, '#f87171', 15);
                         } else if (ev.target === 'companion') {
                             var compHvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
                             if (compHvis) compHvis.hurtAnimTtl = 0.22;
@@ -907,8 +980,12 @@
                                 var dCnt8 = Math.min(6, dDef8.death || 4);
                                 this.spawnSpriteFx('a8_' + dDef8.folder + '_d' + dDir + '_death', dCnt8, kp.x, kp.y, { ox: 0.5, oy: 0.84, scale: 1.04, fps: 8, duration: dCnt8 / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
                             } else {
-                                var dCntS = (MOB_SINGLE_DIR_DEFS[ev.mobName] && MOB_SINGLE_DIR_DEFS[ev.mobName].death) || 4;
-                                this.spawnSpriteFx('mob_' + ev.mobName + '_death', dCntS, kp.x, kp.y, { ox: 0.5, oy: 0.84, scale: 1.08, fps: 8, duration: dCntS / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
+                                var sDefKill = MOB_SINGLE_DIR_DEFS[ev.mobName];
+                                var dCntS = (sDefKill && sDefKill.death) || 4;
+                                var dScale = (sDefKill && sDefKill.giantBoss) ? (ui.quality === 'hd2d' ? (sDefKill.scaleHd || 0.62) : (sDefKill.scaleClassic || 0.54)) : 1.08;
+                                var dOx = (sDefKill && sDefKill.anchorOx != null) ? sDefKill.anchorOx : 0.5;
+                                var dOy = (sDefKill && sDefKill.anchorOy != null) ? sDefKill.anchorOy : 0.84;
+                                this.spawnSpriteFx('mob_' + ev.mobName + '_death', dCntS, kp.x, kp.y, { ox: dOx, oy: dOy, scale: dScale, fps: 8, duration: dCntS / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
                             }
                         }
                         if (ev.noLoot) {
@@ -1466,6 +1543,7 @@
                     vis.sprite.setVisible(alive);
                     vis.shadow.setVisible(alive && !isPowerSave);
                     if (vis.auraRing) vis.auraRing.setVisible(alive && !isPowerSave);
+                    if (vis.reflectWallRing) vis.reflectWallRing.setVisible(false);
                     vis.hpBg.setVisible(alive);
                     vis.hpFill.setVisible(alive);
                     vis.label.setVisible(alive);
@@ -1502,10 +1580,28 @@
                     vis.shadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5);
                     if (vis.auraRing && !isPowerSave) {
                         var auWave = Math.sin(time * 0.0032);
+                        var isGiantAu = !!(MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
                         vis.auraRing.setPosition(pos.x, pos.y + 2)
                             .setDepth(depth - 0.55)
-                            .setScale(0.92 + auWave * 0.06, 0.92 + auWave * 0.06)
+                            .setScale((isGiantAu ? 2.15 : 0.92) + auWave * 0.06, (isGiantAu ? 1.65 : 0.92) + auWave * 0.06)
                             .setAlpha(0.36 + auWave * 0.08);
+                    }
+                    if (vis.reflectWallRing) {
+                        var rwActive = !!(m.reflectWall && m.reflectWall.until > (engine.state.simTimeSec || 0));
+                        if (rwActive) {
+                            var rwKind = m.reflectWall.kind;
+                            var rwCol = rwKind === 'melee' ? 0xef4444 : (rwKind === 'ranged' ? 0xf59e0b : 0xa855f7);
+                            var rwPulse = 1 + Math.sin(time * 0.011) * 0.05;
+                            vis.reflectWallRing
+                                .setPosition(pos.x, pos.y - 6)
+                                .setScale(rwPulse)
+                                .setDepth(depth + 0.2)
+                                .setFillStyle(rwCol, 0.14)
+                                .setStrokeStyle(3.6, rwCol, 0.95)
+                                .setVisible(true);
+                        } else {
+                            vis.reflectWallRing.setVisible(false);
+                        }
                     }
                     if (vis.hoverRing) {
                         var hPulse = 1 + Math.sin(time * 0.008) * 0.08;
@@ -1646,21 +1742,30 @@
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
                             headOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 54) * m8Scale) + 10;
                         } else {
-                            // 單向原版經典怪（石頭高崙／骷髏弓箭手／夏洛伯）：v1.1.0 真實 4 幀跨步・擺臂・八足交替爬行（杜絕冰壺漂移，0px 跳動）
+                            // 單向原版經典怪與半身破地巨型魔王（吉爾塔斯）：完整原廠序列渲染
                             var mobTexKey = null;
                             var useMobSynthWalk = false;
                             var mobWalkPack = null;
-                            var sFlipX = MOB_SYMMETRIC[m.name] ? false : (wantRight !== !!MOB_CLASSIC_NATIVE_RIGHT[m.name]);
                             var sDef = MOB_SINGLE_DIR_DEFS[m.name] || { idle: 3, atk: MOB_ATK_FRAME_COUNTS[m.name] || 4 };
+                            var isGiantM = !!sDef.giantBoss;
+                            var sFlipX = (isGiantM || MOB_SYMMETRIC[m.name]) ? false : (wantRight !== !!MOB_CLASSIC_NATIVE_RIGHT[m.name]);
                             vis.sprite.setFlipX(sFlipX);
-                            if (vis.atkAnimTtl > 0.06) {
+                            if (isGiantM && m.castState && sDef.sk > 0) {
+                                var skIdxG = Math.floor((time * 0.009) + m.phase) % sDef.sk;
+                                var skKeyG = 'mob_' + m.name + '_sk_' + skIdxG;
+                                if (this.hasTex(skKeyG)) mobTexKey = skKeyG;
+                            } else if (vis.atkAnimTtl > 0.06) {
                                 var atkCnt = sDef.atk || 4;
                                 var maf = Math.min(atkCnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * atkCnt));
                                 var mak = 'mob_' + m.name + '_atk_' + maf;
                                 if (this.hasTex(mak)) mobTexKey = mak;
-                            } else if (vis.hurtAnimTtl > 0 && this.hasTex('mob_' + m.name + '_hurt_0')) {
-                                mobTexKey = 'mob_' + m.name + '_hurt_0';
-                            } else if (isMobMoving && !isPowerSave) {
+                            } else if (vis.hurtAnimTtl > 0) {
+                                var hCntG = isGiantM ? Math.max(1, sDef.hurt || 1) : 1;
+                                var hIdxG = Math.min(hCntG - 1, Math.floor((1 - Math.min(1, vis.hurtAnimTtl / 0.22)) * hCntG));
+                                var hKeyG = 'mob_' + m.name + '_hurt_' + hIdxG;
+                                if (this.hasTex(hKeyG)) mobTexKey = hKeyG;
+                                else if (this.hasTex('mob_' + m.name + '_hurt_0')) mobTexKey = 'mob_' + m.name + '_hurt_0';
+                            } else if (!isGiantM && isMobMoving && !isPowerSave) {
                                 var mWalkKind = (m.name === '石頭高崙') ? 'golem' : ((m.name === '夏洛伯') ? 'spider' : 'biped');
                                 mobWalkPack = this.getOrBuildMonsterWalk('mob:' + m.name, 'mob_' + m.name + '_idle_0', mWalkKind);
                                 if (mobWalkPack && mobWalkPack.frames && mobWalkPack.frames.length === 4) {
@@ -1678,28 +1783,42 @@
                                 else if (this.hasTex('mob_' + m.name + '_idle_0')) mobTexKey = 'mob_' + m.name + '_idle_0';
                             }
                             if (mobTexKey) this.setSpriteTex(vis.sprite, mobTexKey);
-                            var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
-                            if (useMobSynthWalk && mobWalkPack) {
-                                this.applySpriteOrigin(vis.sprite, mobWalkPack.ox, mobWalkPack.oy, sFlipX);
+                            var baseScale = isGiantM
+                                ? (ui.quality === 'hd2d' ? (sDef.scaleHd || 0.62) : (sDef.scaleClassic || 0.54))
+                                : (ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84));
+                            if (isGiantM) {
+                                this.applySpriteOrigin(vis.sprite, sDef.anchorOx != null ? sDef.anchorOx : 0.54, sDef.anchorOy != null ? sDef.anchorOy : 0.78, false);
+                                vis.sprite.setScale(baseScale);
+                                vis.sprite.setAngle(0);
+                                mRecoilX = 0; mRecoilY = 0;
+                                headOffset = Math.round(235 * baseScale) + 12;
                             } else {
-                                var curMobMet = mobTexKey ? (this.getTextureMetrics(mobTexKey) || mobMet) : mobMet;
-                                this.applySpriteOrigin(
-                                    vis.sprite,
-                                    curMobMet ? (curMobMet.footOriginX != null ? curMobMet.footOriginX : curMobMet.originX) : 0.5,
-                                    curMobMet ? curMobMet.originY : 0.85,
-                                    sFlipX
-                                );
+                                var mobMet = this.getBaseAnchorMetrics('mob:' + m.name, ['mob_' + m.name + '_idle_0', mobTexKey]);
+                                if (useMobSynthWalk && mobWalkPack) {
+                                    this.applySpriteOrigin(vis.sprite, mobWalkPack.ox, mobWalkPack.oy, sFlipX);
+                                } else {
+                                    var curMobMet = mobTexKey ? (this.getTextureMetrics(mobTexKey) || mobMet) : mobMet;
+                                    this.applySpriteOrigin(
+                                        vis.sprite,
+                                        curMobMet ? (curMobMet.footOriginX != null ? curMobMet.footOriginX : curMobMet.originX) : 0.5,
+                                        curMobMet ? curMobMet.originY : 0.85,
+                                        sFlipX
+                                    );
+                                }
+                                vis.sprite.setScale(baseScale);
+                                vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
+                                headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                             }
-                            var baseScale = ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84);
-                            vis.sprite.setScale(baseScale);
-                            vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
-                            headOffset = Math.round((mobMet ? mobMet.visH : 54) * baseScale) + 10;
                         }
                         if (vis.sprite.setTint && vis.sprite.clearTint) {
+                            var rwTint = (m.reflectWall && m.reflectWall.until > engine.state.simTimeSec)
+                                ? (m.reflectWall.kind === 'melee' ? 0xffb3b3 : (m.reflectWall.kind === 'ranged' ? 0xffe4a3 : 0xd8b4fe))
+                                : 0;
                             if (m.isPhantom) vis.sprite.setTint(mHurtRatio > 0.45 ? 0xe0f7ff : 0x9be7ff); // 長老幻影受擊時仍保持淡青
                             else if (mHurtRatio > 0.72) vis.sprite.setTint(0xffffff);
                             else if (mHurtRatio > 0.45) vis.sprite.setTint(0xffd8d8);
-                            else if (m.staggerUntil > engine.state.simTimeSec) vis.sprite.setTint(0xfde68a); // 長老破綻
+                            else if (m.staggerUntil > engine.state.simTimeSec) vis.sprite.setTint(0xfde68a); // 斷招破綻
+                            else if (rwTint) vis.sprite.setTint(rwTint); // 吉爾塔斯血壁空間三色結界提示
                             else if (m.guardUntil > engine.state.simTimeSec) vis.sprite.setTint(0xbfdbfe); // 克特架勢
                             else if (isHovered) vis.sprite.setTint(0xfff1c9);
                             else vis.sprite.clearTint();
@@ -1710,18 +1829,19 @@
                     vis.lastHeadOffset = headOffset;
                     vis.sprite.setPosition(pos.x + mRecoilX, pos.y + lungeY + mRecoilY).setDepth(depth);
                     var ratio = Math.max(0, Math.min(1, m.hp / Math.max(1, m.maxHp)));
-                    // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋
+                    // 血條與名稱永遠浮在樹冠上方，避免被樹木遮擋；巨型殿堂主王（如吉爾塔斯）由頂部專屬大血條呈現，隱藏重疊世界浮動名牌避免撞入頂部 HUD
+                    var hideWorldBossPlate = !!(ctx.mapData && ctx.mapData.isBossHall && m.role === 'boss' && MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
                     var uiDepth = 480000 + Math.round(pos.y);
                     if (vis._lastLocked !== isLocked) {
                         vis._lastLocked = isLocked;
                         vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
                     }
-                    vis.hpBg.setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
-                    vis.hpFill.setPosition(pos.x - (m.role === 'boss' ? 27 : 20), pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
-                    vis.label.setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
+                    vis.hpBg.setVisible(!hideWorldBossPlate).setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
+                    vis.hpFill.setVisible(!hideWorldBossPlate).setPosition(pos.x - (m.role === 'boss' ? 27 : 20), pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
+                    vis.label.setVisible(!hideWorldBossPlate).setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
                     if (isLocked) {
                         lockedPos = pos;
-                        lockedHeadOff = headOffset;
+                        lockedHeadOff = hideWorldBossPlate ? Math.max(84, headOffset - 46) : headOffset;
                     }
                 }
                 if (this.targetArrow) {
@@ -1933,25 +2053,48 @@
                         var cKind = zd.colorKind || cs.colorKind;
                         var pulse = 0.6 + 0.4 * Math.sin(nowMs * 0.012 + zdi);
                         var isDkFire = (bm.mobId === 'dk' && cKind === 'fire');
-                        var fillCol = cKind === 'cancel' ? 0xc026d3 : (cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626))));
-                        var innerStrokeCol = cKind === 'cancel' ? 0xf0abfc : (cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5))));
-                        var runeCol = cKind === 'cancel' ? 0xf5d0fe : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a));
+                        var isHarmlessChannel = !!(cs.harmless || zd.harmless || cKind === 'blood_wall');
+                        var fillCol = cKind === 'cancel' ? 0xc026d3
+                            : (cKind === 'blood_wall' ? 0xbe123c
+                                : (cKind === 'sand' ? 0xd97706
+                                    : (cKind === 'poison' ? 0x16a34a
+                                        : (cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626)))))));
+                        var innerStrokeCol = cKind === 'cancel' ? 0xf0abfc
+                            : (cKind === 'blood_wall' ? 0xfda4af
+                                : (cKind === 'sand' ? 0xfde68a
+                                    : (cKind === 'poison' ? 0x86efac
+                                        : (cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5)))))));
+                        var runeCol = cKind === 'cancel' ? 0xf5d0fe
+                            : (cKind === 'blood_wall' ? 0xfda4af
+                                : (cKind === 'sand' ? 0xfef08a
+                                    : (cKind === 'poison' ? 0x86efac
+                                        : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a)))));
 
-                        // 1. 全範圍淡紅警戒底＋隨蓄力擴張的各王主題色內圈
-                        vg.fillStyle(0xef4444, 0.14);
-                        vg.fillEllipse(cw.x, cw.y, rx * 2, ry * 2);
-                        vg.fillStyle(fillCol, 0.22 + cp * 0.28);
-                        vg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
-                        vg.lineStyle(1.8, innerStrokeCol, 0.85);
-                        vg.strokeEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                        if (isHarmlessChannel) {
+                            // 血壁空間蓄力：圈內不扣血，改畫紫紅旋轉魔陣環提示「快斷招阻止反傷」而非紅圈閃避
+                            vg.fillStyle(fillCol, 0.10 + cp * 0.14);
+                            vg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                            vg.lineStyle(3.0, 0xf43f5e, 0.55 + 0.35 * pulse);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.lineStyle(1.8, 0xfda4af, 0.85);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                        } else {
+                            // 1. 全範圍淡紅警戒底＋隨蓄力擴張的各王主題色內圈
+                            vg.fillStyle(0xef4444, 0.14);
+                            vg.fillEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.fillStyle(fillCol, 0.22 + cp * 0.28);
+                            vg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                            vg.lineStyle(1.8, innerStrokeCol, 0.85);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
 
-                        // 2. 統一雙層亮紅警戒外環＋脈衝高光邊緣
-                        vg.lineStyle(6.0, 0xef4444, 0.32 + 0.18 * pulse);
-                        vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
-                        vg.lineStyle(3.2, 0xff2d2d, 0.98);
-                        vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
-                        vg.lineStyle(1.5, 0xfef08a, 0.72 * pulse);
-                        vg.strokeEllipse(cw.x, cw.y, rx * 1.94, ry * 1.94);
+                            // 2. 統一雙層亮紅警戒外環＋脈衝高光邊緣
+                            vg.lineStyle(6.0, 0xef4444, 0.32 + 0.18 * pulse);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.lineStyle(3.2, 0xff2d2d, 0.98);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.lineStyle(1.5, 0xfef08a, 0.72 * pulse);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 1.94, ry * 1.94);
+                        }
 
                         if (ui.quality !== 'powersave') {
                             var spin = nowMs * 0.004 + zdi;

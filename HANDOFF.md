@@ -6,11 +6,17 @@
 
 ## 目前狀態（2026-12-26 · Gemini × Claude Opus 5.6）
 
-- 開發分支 **`v4-unified`** 目前領先遠端 2 筆本地 commit（**v4.1.1 安全止血 × 效能精修**＋**v4.1.2 `rpg/rpg-scene.js` 模組化拆解**，均尚未 push，待使用者明確同意）；遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.1`** 標籤目前在 `4ee8aea17`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1404`）。
-- 本地版本 **`1226-1654`**，`CODE_VERSION: code-804a0e9f21ae`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（38 支單元測試 **293/293**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 **`v4.1.2`** 標籤已推至 `396e0aafe`（線上 GitHub Pages `https://blue5700ti.github.io/idle-lineage-hd2d-mod/` 版本 `1226-1654`）；開發分支 **`v4-unified`** 目前領先遠端 1 筆本地 commit（**v4.2.0 第 6 位終局 BOSS《異界魔王 吉爾塔斯》**，尚未 push，待使用者明確同意）。
+- 本地版本 **`1226-1729`**，`CODE_VERSION: code-b8e5cd31a6c3`。**`node scripts/verify-all.mjs --release` 8/8 全數通過**（39 支單元測試 **314/314**、`FORBIDDEN_HITS=0`、含第 8 關真瀏覽器冒煙測試全外掛 hooks OK）。SW 不使用 `skipWaiting`，先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.2.0 路線 A：第 6 位終局 BOSS《異界魔王 吉爾塔斯（`giltas` / `sanct_giltas`）》（1226-1729 · Gemini × Claude Opus 5.6，基準 396e0aafe）**
+  - **專屬受詛咒聖地大底圖與原廠鎖定選王圖（零污染 `assets/`）**：新增 `rpg/arenas/arena_giltas.jpg`（`1920×1080` 真 `2:1` 斜角八角黑曜石召喚平台、中央暗紅熔岩裂隙、6 座紫火方尖碑與東南斷橋，經 `.scratch/calib_giltas.png` 1:1 對位 `spawnPoint: (28.0, 14.5)`、`altarCenter: (14.0, 13.5)`）與 `rpg/ui/l1_boss_giltas_hd.jpg`（`640×360` 雙圖鎖定原圖 `assets/anim/吉爾塔斯/skill_6.png` HD Remaster，零翅膀／零披風／零武器）；本體動畫直接按需抽幀載入專案既有 `assets/anim/吉爾塔斯/`（42 幀半身破地序列）與 `assets/fx/{流星雨,劇毒漩渦}/`。
+  - **四大原廠終局機制與英雄血池平衡（`rpg/rpg-boss-hall.js`、`rpg/map-prototype.js`、`rpg/rpg-combat.js`）**：坐鎮中央裂隙 `stationaryBoss`（`attackRange: 4.8`、近戰打擊半徑放大至 `<= 3.6` 格、普攻 `atkDmgScale: 0.42`、`authenticHpOverride: 58,000`、`heroicHpTarget: 62,000`／6 傭縮放 `143,840`）；實作可斷招 **【血壁空間】**（1.6s `harmless` 紫紅魔陣詠唱 → 6.5s 隨機近距離／遠距離／魔法 40% 反傷、單次上限 35% MaxHP、絕對屏障免疫）、**【岩漿流星雨】**（3/5 區＋6s 灼燒 DoT＋英雄藥水霜化）、**【沙塵暴】**（可斷招＋3.5s 沉默阻擋耗魔技回 `silenced`）、**【毒氣風暴】**（≤50% HP 雙環＋8s 劇毒 DoT）與英雄 ≤55% HP 集體相消術；完整掛接 `DB.mobs.sanct_giltas` 掉落與 8 件焦點大寶（吉爾塔斯之劍／魔杖、腐壞的長弓、反叛者的盾牌、流星雨／究極光裂術／治癒能量風暴、吉爾塔斯的封印），舊 5 王帳本自動相容補鍵。
+  - **場景演出與視覺親眼精修（`rpg/rpg-scene*.js`、`styles/rpg-scene.css`）**：接通三色 `#rpg-reflect-wall-banner`（紅近戰／金遠程／紫魔法）與脈動結界光環、`#rpg-debuff-strip` 沉默／灼燒／劇毒條、戰報血壁／沉默統計、巨型頭目點擊半寬 `105px` 與 6 王一屏選王版面；親眼驗收實機截圖後精修隱藏巨型殿堂主王重疊世界名牌避免撞入頂部 HUD，並將流星雨落地焦痕由硬黑橢圓改為柔和多層暗紅焦暈與鋸齒熔岩龜裂。
+  - **驗證**：新增 `tests/unit/boss-hall-giltas.test.mjs`（21/21 全綠），雙簽章（`1226-1729` / `code-b8e5cd31a6c3`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（65 支語法、39 支、314/314、`FORBIDDEN_HITS=0`）**；真 Chrome 實機驗證 `.scratch/giltas-verify/run-giltas-live.mjs` 全過並親眼審查全部 5 張截圖（`1280×800` 6 王一屏選王＋8 大寶、實戰流星雨灼燒與柔和焦暈、血壁空間魔法紫環＋遠程金環雙色實拍、通關戰報含血壁／沉默指標、手機 `390×844` `overflowX=0`，`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機、正式存檔實扣 50,000 金急襲、滿編 6–7 傭實機截圖（已由 Node 模擬與單元測試覆蓋）。
 
 - **v4.1.2 架構大瘦身：將 9,527 行 `rpg/rpg-scene.js` 零退化拆為 6 支模組 JS ＋ 1 支純 CSS（1226-1654 · Gemini × Claude Opus 5.6，基準 12dc5d627）**
   - **零增加首頁 `<script>`（嚴格維持 75 支）**：抽出 `styles/rpg-scene.css`（330 行，由 `index.html` `<link>` 掛載，相對路徑改 `../rpg/ui/...`），並將 5 支子模組改為與 Phaser 同步之按需並聯載入器 `ensureRpgSubmodulesLoaded()`（登入首頁 0 請求、進遊戲後背景預熱）：`rpg/rpg-scene-data.js`（791 行）、`rpg/rpg-scene-hud.js`（2,987 行）、`rpg/rpg-scene-assets.js`（1,326 行）、`rpg/rpg-scene-renderer.js`（1,083 行）、`rpg/rpg-scene-entities.js`（2,193 行）；主協調器 `rpg/rpg-scene.js` 由 9,527 行瘦身至 **1,303 行**。
@@ -60,11 +66,6 @@
   - `smoke-hooks.mjs` 移除 6 支退役外掛、改用假網域驗真橫幅、新增桌機殼讓位檢查，可直接從根目錄執行。
   - 實測（真實存檔）：桌機 1280×800 與 iPhone 13 的首頁／城鎮／野外、iPad 直拿的首頁／城鎮，頂端無控制項被蓋。未測：實體手機、有橫幅時的 2D 討伐殿堂。
 
-- **v4.0 M5.5-C 說話之島港口實測精修：`boss-zoom` 體型退距與 2:1 貼身三角包圍圈（1225-1846 · Antigravity，基準 4ec33abc4）**
-  - **錄影診斷（`.scratch/m55-verify/talking-port-real.webm`）**：抓出打 `boss-zoom` 頭目（克特）時 `radius` 上限 22px 疊加 `arc[0][0]=58` 讓主角往左倒退 `-37px`（距克特 `89px` 隔空揮刀），且主角與騎士幾乎重疊在 `35%` 豎線上。
-  - **修復（`ui/l1-field-stage.js`，純顯示層零改動數值／亂數）**：將 `radius` 收斂為 `Math.min(8, Math.max(0, Math.round((p.size - 36) * 0.25)))`；重調 2:1 貼身包圍圈 `arc = [[36, 4], [18, -22], [14, 24], [-28, -20], [-26, 22], [-4, -30], [-4, 32], [-38, 2]]`（`lane 0–2` 全在左側確保 3 向變身正向揮刀）；於 `attack()` 補上動態景深 `zIndex`（安全範圍 `8..28`，附 `el.style` 守衛）。
-  - **驗證**：`tests/unit/v400-m55-audit-fixes.test.mjs` 新增 `boss-zoom` 刀距與 `lane 0..2` 分離間距斷言，雙簽章與 `node scripts/verify-all.mjs` 7/7 通過（33 支、**221/221**、`FORBIDDEN_HITS=0`、`code-c47f16c15c08`）；重錄 `.scratch/m55-verify/talking-port-v2.webm`（`pageErrors=[]`、`consoleErrors=[]`、`httpFails=[]`）：主角對克特距離由 `89px`（倒退 `-37px`）精修至 `medianDx=43px`（範圍 `[43, 59]`），主角與騎士間距 `medianPToKnight=36px`（範圍 `[35, 77]`），`pZ=15–17 > kZ=11–13`，4 FPS 高解析逐幀親眼確認三人呈立體三角貼身圍毆、清晰分離零重疊。
-
 ## 使用者的決定（不要推翻，除非使用者重新提）
 
 - **v4.1 討伐殿堂設計原則（2026-12-26 拍板）**：保留原版真身血量不動、拒絕「戰力自適應血池／魂系無敵翻滾／強制減傷護盾／純百分比紅圈」；以天堂原味「大招吃真實攻速揮擊＋全王蓄力斷招 3 秒 `1.5×` 破綻＋DB 紅圈傷害與藥水霜化＋完整全表掉寶／英雄雙骰／10 場大寶保底」拉滿打王與拼掉寶爽感。
@@ -78,10 +79,10 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.0 路線圖）
+## 下一步候選（v4.2+ 路線圖）
 
-- **已正式發版 v4.1（`1226-1404`）上線**；後續新玩法候選：第 6 位終局 BOSS「吉爾塔斯」（血壁空間隨機反射近戰／遠程／魔法）、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區。
-- **v4.1+ 新玩法候選**：討伐殿堂新增經典第 6 王、五王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區與原創 BOSS。
+- **待使用者決定是否推送 `v4.2.0` 上線**（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.2.0` 標籤）。
+- **後續新玩法候選**：六王連戰試煉（Boss Rush）或 `MOD-10` 原創高階練功區與原創 BOSS。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 

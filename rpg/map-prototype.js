@@ -553,6 +553,7 @@
      * - dk (`undead_throne`): 古魯丁深層亡靈大殿（東南古墓拱門＋羅盤大廳＋東北骸骨王座）
      * - elder：沿用黑長者雷霆高台底圖與碰撞，只把王的光環與中央光點改成金色
      * - kurt (`wind_citadel`): 風洞石窟・銀騎士團審判殿堂（東南寬石橋＋中央八芒星圓陣＋六座冰藍火盆石柱＋北側銀石王座）
+     * - giltas (`cursed_sanctuary`): 受詛咒的黑暗妖精聖地（八角黑曜石廣場＋中央熔岩裂隙＋六座方尖碑＋東南斷橋），王半身破地不移動
      */
     function createBossHallArena(bossId, seed) {
         var bId = bossId || 'blackelder';
@@ -561,7 +562,8 @@
             baphomet: { mobId: 'baphomet', name: '巴風特', title: '討伐殿堂：巴風特血獄祭壇', shortTitle: '殿堂：巴風特' },
             dk: { mobId: 'dk', name: '死亡騎士', title: '討伐殿堂：冥界死亡騎士王座', shortTitle: '殿堂：死騎王' },
             elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' },
-            kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：風洞騎士審判殿堂', shortTitle: '殿堂：克特' }
+            kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：風洞騎士審判殿堂', shortTitle: '殿堂：克特' },
+            giltas: { mobId: 'sanct_giltas', name: '吉爾塔斯', title: '討伐殿堂：受詛咒的黑暗妖精聖地', shortTitle: '殿堂：吉爾塔斯', stationaryBoss: true }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -798,6 +800,77 @@
                     { u: 12.0, v: 4.0, color: 0x94a3b8, radius: 145, intensity: 0.20, phase: 1.8 }
                 ]
             };
+        } else if (bId === 'giltas') {
+            arenaTheme = 'cursed_sanctuary';
+            backdrop = {
+                key: 'arena_bg_giltas',
+                urlKey: 'giltas',
+                anchorU: 14.0,
+                anchorV: 13.5,
+                scale: 0.86
+            };
+            // 1. 外圍深淵熔岩裂谷
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 2. 東南側黑曜石斷橋（對齊 calib_giltas.png 右下石橋 u=24..30, v=13..17）＋橋上安全整備區
+            carveRect(21, 13, 27, 16, GROUND.ROAD);
+            carveRect(27, 13, 30, 16, GROUND.SAFE);
+
+            // 3. 中央八角黑曜石召喚法陣廣場 (u: 5..23, v: 5..22)
+            for (var gu = 5; gu <= 23; gu++) {
+                for (var gv = 5; gv <= 22; gv++) {
+                    var dxG = Math.abs(gu - 14.0);
+                    var dyG = Math.abs(gv - 13.5);
+                    if (dxG + dyG <= 13.0) {
+                        var isRune = dxG <= 5.0 && dyG <= 5.0 && (dxG + dyG) <= 7.5;
+                        carveTile(gu, gv, isRune ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.0, v: 14.5 };
+            portalPoint = { u: 29, v: 15 };
+            altarCenter = { u: 14.0, v: 13.5 };
+            bossSpawn = { u: 14.0, v: 13.5 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 4. 外緣 6 座黑曜石裂紋方尖碑（對應 calib_giltas.png 柱基座標，都在可走廣場之外）
+            coverPillars = [
+                { u: 3, v: 10, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
+                { u: 10, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
+                { u: 18, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
+                { u: 25, v: 10, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
+                { u: 10, v: 24, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
+                { u: 3, v: 17, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'cursed_rift', u: 14, v: 13 },
+                { kind: 'cursed_obelisk', u: 3, v: 10 },
+                { kind: 'cursed_obelisk', u: 10, v: 2 },
+                { kind: 'cursed_obelisk', u: 18, v: 2 },
+                { kind: 'cursed_obelisk', u: 25, v: 10 },
+                { kind: 'cursed_obelisk', u: 10, v: 24 },
+                { kind: 'cursed_obelisk', u: 3, v: 17 }
+            ];
+            atmosphere = {
+                theme: 'cursed_sanctuary',
+                hazardKind: 'lava',
+                vignetteColor: 'rgba(18, 4, 14, 0.64)',
+                particleKind: 'ember',
+                bossAuraColor: 0xe11d48,
+                lightPoints: [
+                    // 6 座方尖碑頂端暗紫／猩紅火光（座標為底圖火焰位置）＋中央裂隙暗紅熔岩光
+                    { u: -1.0, v: 5.8, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 0.2 },
+                    { u: 6.3, v: -1.5, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 1.1 },
+                    { u: 13.7, v: -1.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 2.0 },
+                    { u: 21.0, v: 5.9, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 2.9 },
+                    { u: 6.4, v: 20.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 3.8 },
+                    { u: -1.0, v: 13.2, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 4.7 },
+                    { u: 14.0, v: 13.5, color: 0xdc2626, radius: 185, intensity: 0.26, phase: 0.6 }
+                ]
+            };
         } else {
             arenaTheme = 'thunder_spire';
             backdrop = {
@@ -896,6 +969,7 @@
         var monsterSpawns = [
             { mobId: meta.mobId, name: meta.name, role: 'boss', u: bossSpawn.u, v: bossSpawn.v, respawnSec: 999999, bossId: bId }
         ];
+        if (meta.stationaryBoss) monsterSpawns[0].stationaryBoss = true;
 
         var portals = [
             { u: portalPoint.u, v: portalPoint.v, targetMapId: 'talking_island_outskirts', spawnU: 5.5, spawnV: 5.5, label: '返回說話之島村外' }

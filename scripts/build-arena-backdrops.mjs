@@ -27,7 +27,8 @@ const BACKDROP_SPECS = [
     { id: 'blackelder', anchorU: 14.5, anchorV: 11.5, scale: 0.88 },
     { id: 'baphomet', anchorU: 14.5, anchorV: 12.0, scale: 0.84 },
     { id: 'dk', anchorU: 13.0, anchorV: 14.5, scale: 0.86 },
-    { id: 'kurt', anchorU: 13.5, anchorV: 14.0, scale: 0.86 }
+    { id: 'kurt', anchorU: 13.5, anchorV: 14.0, scale: 0.86 },
+    { id: 'giltas', anchorU: 14.0, anchorV: 13.5, scale: 0.86 }
 ];
 
 const psScript = `
@@ -41,7 +42,8 @@ $specs = @(
   @{ id='blackelder'; au=14.5; av=11.5; scale=0.88 },
   @{ id='baphomet';   au=14.5; av=12.0; scale=0.84 },
   @{ id='dk';         au=13.0; av=14.5; scale=0.86 },
-  @{ id='kurt';       au=13.5; av=14.0; scale=0.86 }
+  @{ id='kurt';       au=13.5; av=14.0; scale=0.86 },
+  @{ id='giltas';     au=14.0; av=13.5; scale=0.86 }
 )
 
 $jpegCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1

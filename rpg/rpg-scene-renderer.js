@@ -230,6 +230,12 @@
                             else if (gt === G.ROAD) { fill = checker ? '#2d3b4d' : '#263242'; stroke = 'rgba(186,230,253,0.32)'; }
                             else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
                             else { fill = checker ? '#212b38' : '#1b2430'; stroke = 'rgba(148,163,184,0.34)'; }
+                        } else if (aTheme === 'cursed_sanctuary') {
+                            if (gt === G.WATER) { fill = checker ? '#16060c' : '#220810'; stroke = 'rgba(225,29,72,0.22)'; }
+                            else if (gt === G.ALTAR) { fill = checker ? '#30101e' : '#250c17'; stroke = 'rgba(244,63,94,0.42)'; }
+                            else if (gt === G.ROAD) { fill = checker ? '#312633' : '#281f2a'; stroke = 'rgba(192,132,252,0.32)'; }
+                            else if (gt === G.SAFE) { fill = checker ? '#3b3328' : '#332b22'; stroke = 'rgba(217,119,6,0.55)'; }
+                            else { fill = checker ? '#211c24' : '#1b171e'; stroke = 'rgba(147,51,234,0.30)'; }
                         } else {
                             if (gt === G.ROAD) { fill = isDungeon ? (checker ? '#443e37' : '#3d3730') : (checker ? '#57534e' : '#4e4a46'); stroke = 'rgba(107,101,95,0.45)'; }
                             else if (gt === G.SAFE) { fill = isDungeon ? (checker ? '#3b3328' : '#332b22') : (checker ? '#2d4a3e' : '#264136'); stroke = 'rgba(217,119,6,0.55)'; }
@@ -606,6 +612,18 @@
                     gt.generateTexture('tex_prop_tree', 60, 82);
                     gt.destroy();
                 }
+                if (!this.textures.exists('arena_pillar_cursed')) {
+                    var gc = this.make.graphics({ x: 0, y: 0, add: false });
+                    var hC = 54, ccx = W / 2 + 2, ccy = hC + H / 2 + 2;
+                    gc.fillStyle(0x2a1d32, 1);
+                    gc.beginPath(); gc.moveTo(ccx - 16, ccy); gc.lineTo(ccx, ccy + 10); gc.lineTo(ccx, ccy + 10 - hC); gc.lineTo(ccx - 12, ccy - hC); gc.closePath(); gc.fillPath();
+                    gc.fillStyle(0x1a1122, 1);
+                    gc.beginPath(); gc.moveTo(ccx, ccy + 10); gc.lineTo(ccx + 16, ccy); gc.lineTo(ccx + 12, ccy - hC); gc.lineTo(ccx, ccy + 10 - hC); gc.closePath(); gc.fillPath();
+                    gc.fillStyle(0xe11d48, 0.85); gc.fillCircle(ccx, ccy - hC - 4, 5);
+                    gc.fillStyle(0xf0abfc, 0.72); gc.fillCircle(ccx, ccy - hC - 5, 2.5);
+                    gc.generateTexture('arena_pillar_cursed', W + 4, hC + H + 8);
+                    gc.destroy();
+                }
             },
 
             buildProps: function () {
@@ -828,16 +846,24 @@
                                 dgGfx.lineBetween(mx, my, ex, ey);
                             }
                         } else {
-                            dgGfx.fillStyle(0x090505, ga * 0.56);
-                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 1.65, gd.radius * 0.82);
-                            dgGfx.lineStyle(2.0, gd.color, ga * 0.68);
+                            // 柔和多層焦暈＋鋸齒熔岩裂紋（避免硬邊純黑圓盤破壞實景大底圖質感）
+                            dgGfx.fillStyle(0x120604, ga * 0.22);
+                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 1.55, gd.radius * 0.76);
+                            dgGfx.fillStyle(0x0b0403, ga * 0.30);
+                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 0.96, gd.radius * 0.48);
+                            dgGfx.fillStyle(gd.color, ga * 0.16);
+                            dgGfx.fillEllipse(gd.x, gd.y, gd.radius * 0.54, gd.radius * 0.27);
+                            dgGfx.lineStyle(1.4, gd.color, ga * 0.58);
                             for (var si = 0; si < 5; si++) {
                                 var sang = gd.seed + si * 1.256;
-                                var sx1 = gd.x + Math.cos(sang) * gd.radius * 0.22;
-                                var sy1 = gd.y + Math.sin(sang) * gd.radius * 0.11;
-                                var sx2 = gd.x + Math.cos(sang + 0.25) * gd.radius * 0.78;
-                                var sy2 = gd.y + Math.sin(sang + 0.25) * gd.radius * 0.39;
-                                dgGfx.lineBetween(sx1, sy1, sx2, sy2);
+                                var sx1 = gd.x + Math.cos(sang) * gd.radius * 0.14;
+                                var sy1 = gd.y + Math.sin(sang) * gd.radius * 0.07;
+                                var smx = gd.x + Math.cos(sang + 0.14) * gd.radius * 0.42;
+                                var smy = gd.y + Math.sin(sang + 0.14) * gd.radius * 0.21;
+                                var sx2 = gd.x + Math.cos(sang - 0.08) * gd.radius * 0.68;
+                                var sy2 = gd.y + Math.sin(sang - 0.08) * gd.radius * 0.34;
+                                dgGfx.lineBetween(sx1, sy1, smx, smy);
+                                dgGfx.lineBetween(smx, smy, sx2, sy2);
                             }
                         }
                     }

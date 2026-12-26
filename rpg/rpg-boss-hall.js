@@ -21,7 +21,7 @@
     var LEDGER_STORAGE_KEY = 'mod_boss_hall_ledger_v1';
     var PITY_THRESHOLD = 10;
 
-    // 討伐殿堂五王規格表（數值基準嚴格核對 js/00-data.js DB.mobs 與 js/01-drops-config.js MOB_DROPS）
+    // 討伐殿堂六王規格表（數值基準嚴格核對 js/00-data.js DB.mobs 與 js/01-drops-config.js MOB_DROPS）
     var BOSS_CATALOG = Object.freeze({
         blackelder: Object.freeze({
             id: 'blackelder',
@@ -153,10 +153,40 @@
                 lv: 29, hp: 1150, ac: -20, mr: 35, dr: 3, exp: 950,
                 goldMin: 250, goldMax: 700, atkSpd: 1.3, dmg: [3, 16], db: 8, hit: 16
             })
+        }),
+        // 第 6 王：吉爾塔斯（等級與攻防對齊 DB.mobs.sanct_giltas；44 萬 HP 壓成 95,000，避免真身變成 15 分鐘沙包）
+        giltas: Object.freeze({
+            id: 'giltas',
+            mobId: 'sanct_giltas',
+            name: '吉爾塔斯',
+            displayName: '異界魔王 吉爾塔斯',
+            icon: '',
+            arenaTitle: '討伐殿堂：受詛咒的黑暗妖精聖地',
+            shortTitle: '殿堂：吉爾塔斯',
+            cooldownSec: 1800,
+            ticketGold: 50000,
+            castBaseDmg: 520,
+            // DB 普攻 5d158+403（期望約 800）壓成殿堂可玩基準；與大招 1255 → 520 同一壓縮比
+            atkDmgScale: 0.42,
+            authenticHpOverride: 58000,
+            heroicHpTarget: 62000,
+            featuredDrops: Object.freeze(['wpn_giltas_sword', 'wpn_giltas_wand', 'wpn_rotten_longbow', 'shd_rebel', 'bk_meteor', 'bk_disintegrate', 'bk_heal_energy_storm', 'item_giltas_seal']),
+            summary: '血壁空間三系反傷（可斷招） ／ 岩漿流星雨灼燒 ／ 沙塵暴沉默 ／ 半血毒氣風暴',
+            recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '吉爾塔斯', lv: 99, s: 'L', hard: true,
+                hp: 440000, ac: -99, mr: 300, exp: 9802,
+                goldMin: 50000, goldMax: 200000, atkSpd: 2,
+                dmg: [5, 158], db: 403, hit: 132
+            }),
+            practiceStats: Object.freeze({
+                lv: 60, hp: 3200, ac: -32, mr: 60, dr: 6, exp: 3200,
+                goldMin: 1200, goldMax: 3000, atkSpd: 1.6, dmg: [4, 28], db: 16, hit: 32
+            })
         })
     });
 
-    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt']);
+    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas']);
 
     var DIFFICULTY_TIERS = Object.freeze({
         practice: Object.freeze({
@@ -292,10 +322,10 @@
         var src = dbMob || spec.fallbackDb;
         var baseDmg = Array.isArray(src.dmg) ? src.dmg : spec.fallbackDb.dmg;
         var isHeroic = tier.id === 'heroic';
-        // 原版真身血量嚴格維持原 DB × authenticHpMult 不動；英雄難度改採各王專屬終局血池（避免黑長者 6 秒蒸發或死騎變 78k 沙包）
+        // 原版真身血量維持原 DB × authenticHpMult（吉爾塔斯另有 authenticHpOverride）；英雄難度改採各王專屬終局血池（避免黑長者 6 秒蒸發或死騎變 78k 沙包）
         var resolvedHp = isHeroic && spec.heroicHpTarget > 0
             ? spec.heroicHpTarget
-            : Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult * (spec.authenticHpMult || 1)));
+            : (!isHeroic && spec.authenticHpOverride > 0) ? spec.authenticHpOverride : Math.max(100, Math.round(((src && src.hp) || spec.fallbackDb.hp) * tier.hpMult * (spec.authenticHpMult || 1)));
         return {
             bossId: spec.id,
             mobId: spec.mobId,
@@ -317,6 +347,7 @@
             cdMult: tier.cdMult,
             castBaseDmg: spec.castBaseDmg || 0,
             castDmgScale: spec.castDmgScale || 1,
+            atkDmgScale: spec.atkDmgScale || 1,
             difficultyTag: tier.id,
             difficultyLabel: tier.label
         };
@@ -678,7 +709,9 @@
         var mech = {
             channels: 0, channelInterrupts: 0, channelReleased: 0, addsSummoned: 0, addsKilled: 0,
             // 克特：盾擊命中／閃開、架勢反彈總量、審判落雷波及人次；玩家被王大招命中總次數
-            shieldBashHits: 0, shieldBashDodged: 0, stanceReflectDmg: 0, judgmentVictims: 0, playerCastHitsTaken: 0
+            shieldBashHits: 0, shieldBashDodged: 0, stanceReflectDmg: 0, judgmentVictims: 0, playerCastHitsTaken: 0,
+            // 吉爾塔斯：血壁展開／被斷次數、全隊吃到的反傷總量、玩家被沉默次數
+            reflectWalls: 0, reflectWallInterrupts: 0, reflectWallDmg: 0, silenceHits: 0
         };
         var addUidSet = {};
         var battleId = String(opts.battleId || (bossSpec.id + '_' + Date.now().toString(36) + '_' + (++battleSeq)));
@@ -762,6 +795,7 @@
             } else if (ev.type === 'boss_cast_interrupted') {
                 markEngaged(t);
                 if (ev.skn === '雷電能量') mech.channelInterrupts += 1;
+                if (ev.castKind === 'reflect_wall') mech.reflectWallInterrupts += 1;
                 ensureMember(ev.sourceUid || 'player').interrupts += 1;
             } else if (ev.type === 'boss_cast_dodged') {
                 markEngaged(t);
@@ -797,6 +831,12 @@
                 if (ev.skn === '盾擊') mech.shieldBashHits += 1;
             } else if (ev.type === 'boss_stance_reflect' && ev.dmg > 0) {
                 mech.stanceReflectDmg += Math.floor(ev.dmg);
+            } else if (ev.type === 'boss_reflect_wall_start') {
+                mech.reflectWalls += 1;
+            } else if (ev.type === 'boss_reflect_wall_hit' && ev.dmg > 0) {
+                mech.reflectWallDmg += Math.floor(ev.dmg);
+            } else if (ev.type === 'player_status_applied' && ev.status === 'silence') {
+                mech.silenceHits += 1;
             } else if (ev.type === 'boss_judgment_strike') {
                 mech.judgmentVictims += Math.max(0, Number(ev.victims) || 0);
             } else if (ev.type === 'mob_killed') {

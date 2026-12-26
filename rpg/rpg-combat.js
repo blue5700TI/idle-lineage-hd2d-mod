@@ -179,7 +179,7 @@
     var CLASS_ATK_MAX_MULT = 4.2;
 
     // 紅圈招式傷害基準（DB.mobs 主招 dmg/db 期望值）；殿堂由 profile.castBaseDmg 傳入，此表供野外真身兜底
-    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421 });
+    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520 });
     var HEROIC_CAST_MULT = 1.25;
     var HEROIC_CAST_MIN_HP_PCT = 0.16;
     var POT_FROST_SEC = 8.0;
@@ -228,7 +228,7 @@
     });
 
     // 英雄難度高階王「集體相消術」
-    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true });
+    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true, sanct_giltas: true });
     var MASS_CANCEL_NAME = '集體相消術';
     var MASS_CANCEL_HP_PCT = 0.6;
     var MASS_CANCEL_CAST_SEC = 1.8;
@@ -263,6 +263,40 @@
     var KURT_JUDGMENT_DUR = 3.0;
     var KURT_JUDGMENT_DMG_MULT = 1.4;
     var KURT_JUDGMENT_PARALYZE_SEC = 1.5;
+
+    // 討伐殿堂第 6 王「吉爾塔斯」專屬機制常數
+    var GILTAS_MOB_ID = 'sanct_giltas';
+    var GILTAS_ATTACK_RANGE = 4.8;
+    var GILTAS_CAST_RANGE = 9.5; // 王不會走路，施法距離要蓋過玩家最遠射程（三重矢 6.5），否則站遠就能白打
+    var GILTAS_MELEE_REACH = 3.6;
+    var GILTAS_SIEGE_RADIUS = 2.5;
+    var GILTAS_MASS_CANCEL_HP_PCT = 0.55;
+    var GILTAS_WALL_CAST_SEC = 1.6;
+    var GILTAS_WALL_SEC = 6.5;
+    var GILTAS_WALL_REFLECT = 0.40;
+    var GILTAS_WALL_CAP_PCT = 0.35;
+    var GILTAS_WALL_MIN_GAP_SEC = 16.0; // DB 冷卻 160 tick
+    var GILTAS_WALL_RADIUS = 2.6; // 只供畫面顯示，站在圈內不受傷
+    var GILTAS_WALL_KINDS = Object.freeze(['melee', 'ranged', 'magic']);
+    var GILTAS_WALL_LABELS = Object.freeze({ melee: '近距離', ranged: '遠距離', magic: '魔法' });
+    var GILTAS_METEOR_RADIUS = 2.2;
+    var GILTAS_METEOR_CAST_SEC = 1.45;
+    var GILTAS_SAND_RADIUS = 3.4;
+    var GILTAS_SAND_CAST_SEC = 1.5;
+    var GILTAS_SAND_DMG_MULT = 0.45;
+    var GILTAS_SILENCE_SEC = 3.5;
+    var GILTAS_POISON_RADIUS = 2.5;
+    var GILTAS_POISON_CAST_SEC = 1.5;
+    var GILTAS_POISON_DMG_MULT = 0.6;
+    var GILTAS_CYCLE = Object.freeze(['meteor', 'sandstorm', 'reflect_wall']);
+    var GILTAS_CYCLE_ENRAGED = Object.freeze(['poison_storm', 'reflect_wall', 'meteor', 'sandstorm']);
+
+    // 持續傷害：dmgPct 為每跳相對招式基準的比例；until／每跳傷害／下一跳時間直接掛在受害者身上
+    var DOT_DEFS = Object.freeze({
+        burn: Object.freeze({ durSec: 6.0, tickSec: 1.5, dmgPct: 0.14, untilKey: 'burnUntil', dmgKey: 'burnTickDmg', nextKey: 'burnNextAt', sourceKey: 'burnSource' }),
+        poison: Object.freeze({ durSec: 8.0, tickSec: 2.0, dmgPct: 0.16, untilKey: 'poisonUntil', dmgKey: 'poisonTickDmg', nextKey: 'poisonNextAt', sourceKey: 'poisonSource' })
+    });
+    var DOT_KINDS = Object.freeze(Object.keys(DOT_DEFS));
 
     function getInterruptSlotForClass(hotbarSkills) {
         if (!Array.isArray(hotbarSkills)) return null;
@@ -579,6 +613,7 @@
         }
         var dice = Array.isArray(mob.dmg) ? mob.dmg : [1, 4];
         var rolled = rollDice(rng, dice[0], dice[1]) + (mob.db || 0);
+        if (mob.atkDmgScale > 0 && mob.atkDmgScale !== 1) rolled = Math.max(1, Math.floor(rolled * mob.atkDmgScale));
         var drMit = Math.max(1, rolled - effDr);
         var mult = (defender.dmgReduceMult != null && defender.dmgReduceMult > 0) ? defender.dmgReduceMult : 1;
         var dmg = Math.max(1, Math.floor(drMit * mult));
@@ -749,6 +784,9 @@
             skillCds: {},
             buffs: {},
             stunUntil: 0, // 暈眩／麻痺（克特盾擊、審判落雷）：期間不能移動、普攻、放技能（藥水仍可用）
+            silenceUntil: 0, // 沉默（沙塵暴）：期間不能放耗魔技能，走位、普攻、喝水、瞬移、散開照常
+            burnUntil: 0, // 灼燒（岩漿流星雨）
+            poisonUntil: 0, // 劇毒（毒氣風暴）
             potFrostUntil: 0, // 藥水霜化（英雄王紅圈命中）：期間藥水恢復量減半
             manualMovePauseUntil: 0, // 手動走位後暫停自動追擊到此時間點
             learnedSkills: null, // 已學技能（陣列或 {id: 真值}），決定可用的限時護盾
@@ -922,6 +960,9 @@
             var noLoot = !!(sp.noLoot || isSummonAdd);
             var bossStats = isBoss ? resolveBossStats(dbMob, sp.bossId || sp.mobId, hallConfig.difficulty) : null;
             var maxHp = sp.hpOverride != null ? sp.hpOverride : (bossStats ? bossStats.hp : (dbMob ? dbMob.hp : (role === 'elite' ? 150 : (role === 'ranged' ? 12 : 6))));
+            // 半身破地的巨型魔王：整場不移動，直接坐在刷點上（不加半格偏移，才會對準裂隙中央）
+            var stationaryBoss = !!(sp.stationaryBoss || sp.mobId === GILTAS_MOB_ID);
+            var tileOffset = stationaryBoss ? 0 : 0.5;
             var aggroRange = isBoss ? 8.2 : (isSummonAdd ? 12.0 : ((dbMob && dbMob.beh === '主動') ? 5.5 : (role === 'elite' ? 4.5 : 3.8)));
             return {
                 uid: sp.uid || ('mob_' + (idx + 1)),
@@ -950,6 +991,12 @@
                 cdMult: bossStats ? (bossStats.cdMult || 1) : 1,
                 castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
                 castBaseDmg: bossStats ? (Number(bossStats.castBaseDmg) || 0) : 0,
+                atkDmgScale: bossStats ? (Number(bossStats.atkDmgScale) || 1) : 1,
+                stationaryBoss: stationaryBoss,
+                hitboxRadius: stationaryBoss ? GILTAS_MELEE_REACH : 0, // 體型巨大：離中心這麼近就算打得到（0＝一般體型）
+                reflectWall: null, // 血壁空間 { kind, until, duration }
+                reflectWallReadyAt: 0,
+                lastReflectKind: null,
                 isPhantom: !!sp.isPhantom,
                 staggerUntil: 0,
                 guardUntil: 0,
@@ -957,16 +1004,16 @@
                 difficultyTag: bossStats ? bossStats.difficultyTag : 'normal',
                 hp: maxHp,
                 maxHp: maxHp,
-                spawnU: sp.u + 0.5,
-                spawnV: sp.v + 0.5,
-                u: sp.u + 0.5,
-                v: sp.v + 0.5,
-                prevU: sp.u + 0.5,
-                prevV: sp.v + 0.5,
+                spawnU: sp.u + tileOffset,
+                spawnV: sp.v + tileOffset,
+                u: sp.u + tileOffset,
+                v: sp.v + tileOffset,
+                prevU: sp.u + tileOffset,
+                prevV: sp.v + tileOffset,
                 dir8: 5,
                 state: isSummonAdd ? MOB_STATES.CHASE : MOB_STATES.IDLE,
                 aggroRange: isBoss ? ((map && map.isBossHall) ? 8.2 : 7.0) : (isSummonAdd ? 12.0 : ((dbMob && dbMob.beh === '主動') ? 5.5 : (role === 'elite' ? 4.5 : 3.8))),
-                attackRange: isBoss ? (sp.mobId === 'blackelder' ? 4.4 : 2.1) : (role === 'ranged' ? 4.8 : (role === 'elite' ? 1.85 : 1.55)),
+                attackRange: isBoss ? (sp.mobId === 'blackelder' ? 4.4 : (stationaryBoss ? GILTAS_ATTACK_RANGE : 2.1)) : (role === 'ranged' ? 4.8 : (role === 'elite' ? 1.85 : 1.55)),
                 leashRange: isBoss ? ((map && map.isBossHall) ? 14.5 : 12.0) : (isSummonAdd ? 18.0 : 9.5),
                 moveSpeed: isBoss ? 1.85 : (isSummonAdd ? 2.25 : (role === 'elite' ? 1.55 : 2.15)),
                 attackCd: 0,
@@ -1012,6 +1059,7 @@
                         m.hit = bs.hit;
                         m.cdMult = bs.cdMult || 1;
                         m.castBaseDmg = Number(bs.castBaseDmg) || 0;
+                        m.atkDmgScale = Number(bs.atkDmgScale) || 1;
                         m.difficultyTag = bs.difficultyTag;
                     }
                 }
@@ -1065,7 +1113,7 @@
             var total = map.isBossHall ? base.length : (countOverride || base.length);
             for (var i = 0; i < total; i++) {
                 var sp = base[i % base.length];
-                var spawnSpec = { mobId: sp.mobId, bossId: sp.bossId, name: sp.name, role: sp.role, u: sp.u, v: sp.v, respawnSec: sp.respawnSec };
+                var spawnSpec = { mobId: sp.mobId, bossId: sp.bossId, name: sp.name, role: sp.role, u: sp.u, v: sp.v, respawnSec: sp.respawnSec, stationaryBoss: sp.stationaryBoss };
                 if (i >= base.length) {
                     for (var tries = 0; tries < 40; tries++) {
                         var ru = 10 + Math.floor(rng() * (map.width - 12));
@@ -1102,7 +1150,13 @@
             return Math.hypot(u1 - u2, v1 - v2);
         }
 
+        // 對巨型魔王的有效射程：近戰放寬到牠的體型邊緣，本來就打得更遠的不受影響
+        function reachTo(mob, range) {
+            return mob && mob.hitboxRadius > 0 ? Math.max(range, mob.hitboxRadius) : range;
+        }
+
         function moveEntityToward(ent, tu, tv, speed, dtSec) {
+            if (ent.stationaryBoss) return true;
             var du = tu - ent.u;
             var dv = tv - ent.v;
             var d = Math.hypot(du, dv);
@@ -1292,6 +1346,7 @@
             mob.respawnTimer = mob.respawnSec;
             mob.preciseUntil = 0;
             mob.castState = null;
+            endReflectWall(mob, 'death');
             mob.stunUntil = 0;
             if (state.targetMobUid === mob.uid) state.targetMobUid = null;
 
@@ -1341,6 +1396,38 @@
             return { settled: true, killEventId: killEventId, exp: expGain, gold: goldGain, drops: drops, noLoot: noLoot, bossPerf: bossPerf, heroicRareMult: heroicRareMult, hasMajorLoot: hasMajorLoot };
         }
 
+        function endReflectWall(mob, reason) {
+            if (!mob.reflectWall) return;
+            var kind = mob.reflectWall.kind;
+            mob.reflectWall = null;
+            emit({ type: 'boss_reflect_wall_end', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], reason: reason, u: mob.u, v: mob.v });
+        }
+
+        // 血壁空間：本次傷害屬於被反射的那一系就彈回攻擊者。直接扣攻擊者的血、不再走 damageMob，因此不會遞迴
+        function applyReflectWall(mob, rawDmg, meta) {
+            var rw = mob.reflectWall;
+            if (!rw || rw.until <= state.simTimeSec || meta.counter || meta.dot) return;
+            if ((meta.magic ? 'magic' : (meta.ranged ? 'ranged' : 'melee')) !== rw.kind) return;
+            var uid = meta.sourceUid || 'player';
+            var comp = null;
+            if (uid !== 'player') {
+                comp = state.companions.find(function (c) { return c.uid === uid; });
+                if (!comp || comp.state === COMPANION_STATES.DOWNED) return;
+            }
+            // 單次上限為攻擊者最大生命的 35%，一次爆擊不會直接把滿血的人彈死
+            var dmg = Math.max(1, Math.min(Math.round(rawDmg * GILTAS_WALL_REFLECT), Math.floor((comp || player).mhp * GILTAS_WALL_CAP_PCT)));
+            if (comp) {
+                damageCompanion(comp, dmg, mob);
+            } else if (isAbsBarrierOn()) {
+                emitShieldAbsorb(mob, '血壁空間');
+                return;
+            } else {
+                dmg = damagePlayer(dmg, mob);
+                if (dmg <= 0) return;
+            }
+            emit({ type: 'boss_reflect_wall_hit', mobUid: mob.uid, mobName: mob.name, sourceUid: uid, kind: rw.kind, dmg: dmg, u: mob.u, v: mob.v });
+        }
+
         function damageMob(mob, dmg, meta) {
             if (!mob || mob.state === MOB_STATES.DEAD) return false;
             meta = meta || {};
@@ -1354,6 +1441,7 @@
                 var rawForReflect = dmg;
                 if (stanceOn) dmgMod *= KURT_STANCE_DMG_MULT;
                 if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
+                if (mob.reflectWall && dmg < mob.hp) applyReflectWall(mob, rawForReflect, meta); // 最後一擊不反彈，避免同歸於盡
                 if (stanceOn && meta.melee) {
                     var reflectDmg = Math.max(1, Math.round(rawForReflect * KURT_STANCE_REFLECT));
                     var srcUidR = meta.sourceUid || 'player';
@@ -1410,6 +1498,8 @@
             state.pendingSkillSlot = null;
             state.manualMoveVec = null;
             resumeEngage();
+            clearAilments(player);
+            state.companions.forEach(clearAilments);
             endSquadScatter('recall');
             player.u = map ? map.spawnPoint.u : 5.5;
             player.v = map ? map.spawnPoint.v : 5.5;
@@ -1482,6 +1572,7 @@
                 return { ok: true, id: 'sk_abs_barrier', active: false, cancelled: true };
             }
             if (isPlayerStunned()) return { ok: false, reason: 'stunned' };
+            if (isPlayerSilenced()) return { ok: false, reason: 'silenced' };
             var def = resolveTacticalShield();
             if (!def) return { ok: false, reason: 'no_shield_skill' };
             var cd = player.skillCds.tactical_shield || 0;
@@ -1518,7 +1609,7 @@
         }
 
         // 回傳實際扣到的傷害（安全區或絕對屏障為 0）
-        function damagePlayer(dmg, mob) {
+        function damagePlayer(dmg, mob, dotKind) {
             if (player.dead || isInSafeZone(player.u, player.v)) return 0;
             var immune = isAbsBarrierOn();
             dmg = shieldedDmg(dmg);
@@ -1531,10 +1622,12 @@
                 dmg: dmg,
                 hit: dmg > 0,
                 ele: immune ? 'immune' : 'hurt',
+                dotKind: dotKind || null,
                 sourceName: mob ? mob.name : ''
             });
             if (player.hp <= 0) {
                 player.dead = true;
+                clearAilments(player);
                 endTacticalShield('death');
                 endSquadScatter('player_dead');
                 state.path = [];
@@ -1572,7 +1665,7 @@
 
         function castZonesOf(mob) {
             var cs = mob.castState;
-            if (!cs || mob.state === MOB_STATES.DEAD) return [];
+            if (!cs || cs.castKind === 'reflect_wall' || mob.state === MOB_STATES.DEAD) return []; // 血壁詠唱圈沒有傷害，不用躲
             return (Array.isArray(cs.zones) && cs.zones.length > 0) ? cs.zones : [{ u: cs.castU, v: cs.castV, radius: cs.radius }];
         }
 
@@ -1853,7 +1946,7 @@
             var frontCount = state.companions.filter(function (c) { return c.formationRow === 'front'; }).length;
             var isBack = comp.formationRow === 'back';
             var stepRad = isBack ? Math.PI / 10 : Math.min(Math.PI * 2 / 9, Math.PI * 2 / (frontCount + 1));
-            var radius = isBack ? Math.min(4.4, comp.atkRange * 0.82) : Math.min(1.4, comp.atkRange * 0.85);
+            var radius = isBack ? Math.min(4.4, comp.atkRange * 0.82) : (tgt.hitboxRadius > 0 ? GILTAS_SIEGE_RADIUS : Math.min(1.4, comp.atkRange * 0.85));
             var ang = Math.atan2(player.v - tgt.v, player.u - tgt.u)
                 + (comp.slotIdx % 2 ? 1 : -1) * (Math.floor(comp.slotIdx / 2) + 1) * stepRad;
             var su = tgt.u + Math.cos(ang) * radius;
@@ -2007,6 +2100,7 @@
                     hurtFlash: old ? old.hurtFlash : 0,
                     targetMobUid: old ? old.targetMobUid : null
                 });
+                if (old && !downed) copyAilments(old, next[next.length - 1]);
             }
             assignFormationSlots(next);
             state.companions = next;
@@ -2114,6 +2208,7 @@
                 comp.downedTimer = 12.0;
                 comp.moving = false;
                 comp.targetMobUid = null;
+                clearAilments(comp);
                 emit({
                     type: 'companion_downed',
                     compUid: comp.uid,
@@ -2194,6 +2289,8 @@
                 damageMob(tgt, res.dmg, {
                     sourceUid: comp.uid,
                     melee: comp.attackKind === 'melee' || comp.kind === 'pet',
+                    ranged: comp.attackKind === 'ranged',
+                    magic: comp.attackKind === 'mage',
                     hit: true,
                     heavy: !!res.heavy,
                     crit: !!res.crit,
@@ -2313,7 +2410,7 @@
         }
 
         function findLowHpAllyForHeal(comp) {
-            if (!comp.canHeal || comp.healCd > 0) return null;
+            if (!comp.canHeal || comp.healCd > 0 || comp.silenceUntil > state.simTimeSec) return null;
             if (state.manualTacticOverride && state.tacticMode === TACTIC_MODES.HOLD) return null;
             var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
             if (intent && (intent.order === 'hold' || intent.allowHeal === false)) return null;
@@ -2456,11 +2553,14 @@
 
                 if (tgt) {
                     var dtgt = dist2D(c.u, c.v, tgt.u, tgt.v);
-                    if (dtgt <= c.atkRange) {
+                    var compReach = reachTo(tgt, c.atkRange);
+                    // 打巨型魔王時先往內站一步再停，免得全隊卡在射程邊緣來回抖動
+                    var holdDist = (compReach > c.atkRange && c.state !== COMPANION_STATES.ATTACK) ? compReach - 0.6 : compReach;
+                    if (dtgt <= holdDist) {
                         c.moving = false;
                         c.state = COMPANION_STATES.ATTACK;
                         if (iso && iso.gridVecToDir8) c.dir8 = iso.gridVecToDir8(tgt.u - c.u, tgt.v - c.v);
-                        if (c.attackCd <= 0) {
+                        if (c.attackCd <= 0 && !(c.attackKind === 'mage' && c.silenceUntil > state.simTimeSec)) {
                             executeCompanionStrike(c, tgt, false);
                         }
                     } else {
@@ -2534,7 +2634,7 @@
             if (!mob || mob.state === MOB_STATES.DEAD || player.dead || isAbsBarrierOn()) return false;
             if (player.attackCd > 0) return false;
             var d = dist2D(player.u, player.v, mob.u, mob.v);
-            if (d > player.attackRange) return false;
+            if (d > reachTo(mob, player.attackRange)) return false;
 
             if (iso && iso.gridVecToDir8) {
                 player.dir8 = iso.gridVecToDir8(mob.u - player.u, mob.v - player.v);
@@ -2543,7 +2643,7 @@
             var swingCount = 1 + Math.max(0, Math.min(3, Math.floor(player.equipExtraAtk || 0)));
             if (player.offhandRatio > 0 && rng() < player.offhandRatio) swingCount += 1;
             for (var sw = 0; sw < swingCount; sw++) {
-                if (mob.state === MOB_STATES.DEAD) break;
+                if (mob.state === MOB_STATES.DEAD || player.dead) break;
                 var res = computePhysicalHit(rng, player, mob);
                 if (sw === 0) {
                     emit({
@@ -2561,7 +2661,11 @@
                     });
                 }
                 if (res.hit) {
-                    damageMob(mob, res.dmg, Object.assign({}, res, { melee: player.attackRange <= 2.6 }));
+                    damageMob(mob, res.dmg, Object.assign({}, res, {
+                        melee: player.attackRange <= 2.6,
+                        ranged: player.isRanged || player.attackRange > 2.6,
+                        magic: player.cls === 'mage' && !player.isRanged
+                    }));
                 } else if (sw === 0) {
                     emit({ type: 'damage_number', target: 'mob', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, hit: false, ele: 'miss' });
                 }
@@ -2659,7 +2763,7 @@
                 state.manualMoveVec = null;
                 resumeEngage();
                 // 若不在射程內，自動規劃路線走過去
-                if (dist2D(player.u, player.v, mob.u, mob.v) > player.attackRange && map && iso) {
+                if (dist2D(player.u, player.v, mob.u, mob.v) > reachTo(mob, player.attackRange) && map && iso) {
                     var pr = iso.findPath(map, player.u, player.v, Math.floor(mob.u), Math.floor(mob.v));
                     state.path = pr.path || [];
                 }
@@ -2734,6 +2838,7 @@
 
                 if (isPlayerStunned() && sk.type !== 'potion') return { ok: false, reason: 'stunned' };
                 if (isAbsBarrierOn() && sk.type !== 'potion' && sk.type !== 'recall') return { ok: false, reason: 'abs_barrier' };
+                if (isPlayerSilenced() && sk.mp > 0) return { ok: false, reason: 'silenced' };
                 var cdLeft = player.skillCds[sk.id] || 0;
                 if (cdLeft > 0) return { ok: false, reason: 'cooldown', cdLeft: +cdLeft.toFixed(2) };
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
@@ -2821,7 +2926,7 @@
                     if (tgt) state.targetMobUid = tgt.uid;
                 }
                 if (!tgt) return { ok: false, reason: 'no_target' };
-                if (dist2D(player.u, player.v, tgt.u, tgt.v) > sk.range) {
+                if (dist2D(player.u, player.v, tgt.u, tgt.v) > reachTo(tgt, sk.range)) {
                     if (cmd.smartApproach && map && iso) {
                         state.pendingSkillSlot = sk.slot;
                         state.manualMoveVec = null;
@@ -2926,7 +3031,7 @@
                                 if (tgt.state === MOB_STATES.DEAD) break;
                                 var rComp = activeComps[ri];
                                 // 近戰同伴距離較遠時向前跨步突擊至戰線，確保視覺不隔空揮刀
-                                if (rComp.atkRange < 2.5 && dist2D(rComp.u, rComp.v, tgt.u, tgt.v) > 2.0) {
+                                if (rComp.atkRange < 2.5 && dist2D(rComp.u, rComp.v, tgt.u, tgt.v) > reachTo(tgt, 2.0)) {
                                     var dash = getSiegeSpot(rComp, tgt);
                                     rComp.u = dash.u;
                                     rComp.v = dash.v;
@@ -2949,7 +3054,7 @@
                         totalClassDmg += swingDmg;
                         damageMob(tgt, swingDmg, {
                             hit: true, heavy: swing.heavy, crit: swing.crit, graze: !swing.hit || swing.graze,
-                            ele: sk.ele || 'holy', melee: !player.isRanged,
+                            ele: sk.ele || 'holy', melee: !player.isRanged, ranged: player.isRanged,
                             hits: hitsC, hitIndex: ch, skillId: sk.id
                         });
                     }
@@ -2962,11 +3067,11 @@
                     emit({ type: 'skill_cast', skillId: sk.id, skillName: sk.name, hits: hitsN, u: player.u, v: player.v, tu: tgt.u, tv: tgt.v, ele: 'arrow' });
                     var intRanged = tryInterruptMob(tgt);
                     for (var rh = 0; rh < hitsN; rh++) {
-                        if (tgt.state === MOB_STATES.DEAD) break;
+                        if (tgt.state === MOB_STATES.DEAD || player.dead) break;
                         var shot = computePhysicalHit(rng, player, tgt);
                         var arrowDmg = shot.hit ? Math.max(4, Math.floor(shot.dmg * 0.85)) : Math.max(2, Math.floor((player.meleeDmg || 8) * 0.45));
                         totalRanged += arrowDmg;
-                        damageMob(tgt, arrowDmg, { hit: true, crit: shot.crit, ele: 'arrow', hits: hitsN, hitIndex: rh, skillId: sk.id });
+                        damageMob(tgt, arrowDmg, { hit: true, crit: shot.crit, ele: 'arrow', ranged: true, hits: hitsN, hitIndex: rh, skillId: sk.id });
                     }
                     return { ok: true, dmg: totalRanged, hits: hitsN, target: tgt.uid, interrupted: intRanged };
                 }
@@ -2975,7 +3080,7 @@
                     var magS = rollPlayerMagic(tgt);
                     emit({ type: 'skill_cast', skillId: sk.id, skillName: sk.name, fxId: sk.fxId, u: player.u, v: player.v, tu: tgt.u, tv: tgt.v, ele: sk.ele || 'magic' });
                     var intMagic = tryInterruptMob(tgt);
-                    damageMob(tgt, magS.dmg, { hit: true, crit: magS.crit, ele: sk.ele || 'magic' });
+                    damageMob(tgt, magS.dmg, { hit: true, crit: magS.crit, ele: sk.ele || 'magic', magic: true });
                     return { ok: true, dmg: magS.dmg, target: tgt.uid, interrupted: intMagic };
                 }
 
@@ -2988,7 +3093,7 @@
                         if (m2.state === MOB_STATES.DEAD) continue;
                         if (dist2D(tgt.u, tgt.v, m2.u, m2.v) <= sk.radius) {
                             var magA = rollPlayerMagic(m2);
-                            damageMob(m2, magA.dmg, { hit: true, crit: magA.crit, ele: 'fire' });
+                            damageMob(m2, magA.dmg, { hit: true, crit: magA.crit, ele: 'fire', magic: true });
                             hits++;
                         }
                     }
@@ -3001,12 +3106,12 @@
 
         function findNearestAliveMob(maxDist) {
             var best = null;
-            var bestD = maxDist || Infinity;
+            var bestD = Infinity;
             for (var i = 0; i < state.mobs.length; i++) {
                 var m = state.mobs[i];
                 if (m.state === MOB_STATES.DEAD) continue;
                 var d = dist2D(player.u, player.v, m.u, m.v);
-                if (d < bestD) {
+                if (d < bestD && d < reachTo(m, maxDist || Infinity)) {
                     bestD = d;
                     best = m;
                 }
@@ -3016,6 +3121,80 @@
 
         function isPlayerStunned() {
             return !player.dead && player.stunUntil > state.simTimeSec;
+        }
+
+        function isPlayerSilenced() {
+            return !player.dead && player.silenceUntil > state.simTimeSec;
+        }
+
+        // 沉默與灼燒／劇毒：玩家與同伴共用同一組欄位
+        function clearAilments(ent) {
+            ent.silenceUntil = 0;
+            DOT_KINDS.forEach(function (kind) { ent[DOT_DEFS[kind].untilKey] = 0; });
+        }
+
+        function copyAilments(from, to) {
+            to.silenceUntil = from.silenceUntil || 0;
+            DOT_KINDS.forEach(function (kind) {
+                var def = DOT_DEFS[kind];
+                [def.untilKey, def.dmgKey, def.nextKey, def.sourceKey].forEach(function (k) { to[k] = from[k]; });
+            });
+        }
+
+        function emitAilment(ent, status, sec, mob, skn) {
+            var isP = ent === player;
+            emit({ type: isP ? 'player_status_applied' : 'companion_status_applied', status: status, durSec: sec, compUid: isP ? null : ent.uid, name: ent.name, mobName: mob.name, skn: skn, u: ent.u, v: ent.v });
+        }
+
+        function silencePartyMember(ent, sec, mob, skn) {
+            ent.silenceUntil = Math.max(ent.silenceUntil || 0, state.simTimeSec + sec);
+            if (ent === player) state.pendingSkillSlot = null;
+            emitAilment(ent, 'silence', sec, mob, skn);
+        }
+
+        // 重複命中只刷新持續時間、不疊層，也不打亂原本的跳傷節奏
+        function applyDot(ent, kind, mob, skn) {
+            var def = DOT_DEFS[kind];
+            var now = state.simTimeSec;
+            var resPct = effResistPct((kind === 'burn' ? ent.resFire : ent.resNone) || 0);
+            var raw = rollBossCastDmg(mob, def.dmgPct) * Math.max(0.25, 1 - resPct / 100);
+            if (kind === 'poison') raw *= mrMult(ent.mr || 0);
+            var reduce = ent.dmgReduceMult > 0 ? ent.dmgReduceMult : 1;
+            // 減傷最多抵掉 75%，高減傷角色仍要在意站位
+            var tickDmg = Math.max(1, Math.round(Math.max(raw * 0.25, raw - (ent.dr || 0)) * reduce));
+            var active = ent[def.untilKey] > now;
+            ent[def.dmgKey] = active ? Math.max(ent[def.dmgKey] || 0, tickDmg) : tickDmg;
+            if (!active) ent[def.nextKey] = now + def.tickSec;
+            ent[def.untilKey] = now + def.durSec;
+            ent[def.sourceKey] = mob.name;
+            emitAilment(ent, kind, def.durSec, mob, skn);
+        }
+
+        function stepAilments(ent) {
+            var isP = ent === player;
+            var now = state.simTimeSec + 1e-6;
+            if (isP ? player.dead : ent.state === COMPANION_STATES.DOWNED) return;
+            if (isInSafeZone(ent.u, ent.v)) { clearAilments(ent); return; }
+            for (var i = 0; i < DOT_KINDS.length; i++) {
+                var kind = DOT_KINDS[i];
+                var def = DOT_DEFS[kind];
+                if (!(ent[def.untilKey] > 0)) continue;
+                if (now >= ent[def.nextKey] && ent[def.nextKey] <= ent[def.untilKey] + 1e-6) {
+                    ent[def.nextKey] += def.tickSec;
+                    var src = { name: ent[def.sourceKey] };
+                    if (isP) damagePlayer(ent[def.dmgKey], src, kind);
+                    else damageCompanion(ent, ent[def.dmgKey], src);
+                    if (isP ? player.dead : ent.state === COMPANION_STATES.DOWNED) return;
+                }
+                if (now >= ent[def.untilKey]) {
+                    ent[def.untilKey] = 0;
+                    if (isP) emit({ type: 'player_status_expired', status: kind, u: ent.u, v: ent.v });
+                }
+            }
+            if (ent.silenceUntil > 0 && now >= ent.silenceUntil) {
+                ent.silenceUntil = 0;
+                if (isP) emit({ type: 'player_status_expired', status: 'silence', u: ent.u, v: ent.v });
+            }
         }
 
         // 讓玩家或同伴暈眩／麻痺（取較長者，不疊加）
@@ -3212,7 +3391,7 @@
 
         function canMassCancel(mob) {
             return mob.role === 'boss' && mob.difficultyTag === 'heroic' && MASS_CANCEL_BOSSES[mob.mobId] === true
-                && mob.hp <= mob.maxHp * MASS_CANCEL_HP_PCT && state.simTimeSec >= (mob.massCancelReadyAt || 0);
+                && mob.hp <= mob.maxHp * (mob.mobId === GILTAS_MOB_ID ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT) && state.simTimeSec >= (mob.massCancelReadyAt || 0);
         }
 
         // 集體相消術：以王為中心的大圈，不造成傷害；可斷招
@@ -3233,6 +3412,49 @@
                 zones: zones, colorKind: 'cancel', duration: MASS_CANCEL_CAST_SEC, enraged: enraged
             });
             return true;
+        }
+
+        // 血壁空間：可斷招的自我增益，詠唱完成才展開
+        function startReflectWall(mob) {
+            var enraged = mob.hp <= mob.maxHp * 0.5;
+            var zones = [{ u: mob.u, v: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall' }];
+            mob.reflectWallReadyAt = state.simTimeSec + GILTAS_WALL_MIN_GAP_SEC * (mob.cdMult || 1);
+            mob.castCd = 5.6 * (mob.cdMult || 1);
+            mob.castState = {
+                skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
+                castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall',
+                zones: zones, elapsed: 0, duration: GILTAS_WALL_CAST_SEC, enraged: enraged
+            };
+            emit({
+                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
+                skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
+                u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS,
+                zones: zones, colorKind: 'blood_wall', duration: GILTAS_WALL_CAST_SEC, enraged: enraged
+            });
+            return true;
+        }
+
+        function resolveReflectWall(mob) {
+            var pool = GILTAS_WALL_KINDS.filter(function (k) { return k !== mob.lastReflectKind; });
+            var kind = pool[Math.floor(rng() * pool.length)];
+            mob.lastReflectKind = kind;
+            mob.reflectWall = { kind: kind, until: state.simTimeSec + GILTAS_WALL_SEC, duration: GILTAS_WALL_SEC };
+            emit({ type: 'boss_reflect_wall_start', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], duration: GILTAS_WALL_SEC, u: mob.u, v: mob.v });
+        }
+
+        function getBossReflectWall() {
+            for (var i = 0; i < state.mobs.length; i++) {
+                var m = state.mobs[i];
+                var rw = m.reflectWall;
+                if (!rw || m.state === MOB_STATES.DEAD || rw.until <= state.simTimeSec) continue;
+                return { mobUid: m.uid, kind: rw.kind, kindLabel: GILTAS_WALL_LABELS[rw.kind], remainingSec: rw.until - state.simTimeSec, duration: rw.duration };
+            }
+            return null;
+        }
+
+        function getAilmentSecs() {
+            var left = function (until) { return Math.max(0, (until || 0) - state.simTimeSec); };
+            return { silenceSec: left(player.silenceUntil), burnSec: left(player.burnUntil), poisonSec: left(player.poisonUntil) };
         }
 
         function resolveMassCancel(mob, cs) {
@@ -3290,8 +3512,51 @@
             var stunKind = 'stun';
             var followEnt = null;
             var followLockAt = 0;
+            var castKind = null;
+            var dotOnHit = null;
+            var silenceOnHit = 0;
 
-            if (mob.mobId === 'dk') {
+            if (mob.mobId === GILTAS_MOB_ID) {
+                var gCycle = enraged ? GILTAS_CYCLE_ENRAGED : GILTAS_CYCLE;
+                castKind = gCycle[mob.castCycle % gCycle.length];
+                mob.castCycle += 1;
+                if (castKind === 'reflect_wall') {
+                    if (!mob.reflectWall && state.simTimeSec >= mob.reflectWallReadyAt) return startReflectWall(mob);
+                    castKind = 'meteor'; // 上一道血壁還沒過冷卻，改放流星雨
+                }
+                mob.castCd = (enraged ? 4.6 : 5.4) * cdMult;
+                if (castKind === 'sandstorm') {
+                    skn = '沙塵暴';
+                    dur = GILTAS_SAND_CAST_SEC;
+                    colorKind = 'sand';
+                    castDmgMult = GILTAS_SAND_DMG_MULT;
+                    silenceOnHit = GILTAS_SILENCE_SEC;
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: GILTAS_SAND_RADIUS, fxKey: 'fx_tornado', colorKind: colorKind }];
+                } else if (castKind === 'poison_storm') {
+                    skn = '毒氣風暴';
+                    dur = GILTAS_POISON_CAST_SEC;
+                    colorKind = 'poison';
+                    castDmgMult = GILTAS_POISON_DMG_MULT;
+                    dotOnHit = 'poison';
+                    // 雙環：一環罩主目標，另一環罩隨機隊員；單人時改落在主目標身後，封住直線後退
+                    var pPick = pickRandomPartyTarget(mob, 11) || targetEnt;
+                    var pu = pPick.u, pv = pPick.v;
+                    if (dist2D(pu, pv, targetEnt.u, targetEnt.v) < 1.5) {
+                        var pAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                        pu = targetEnt.u + Math.cos(pAng) * 2.6;
+                        pv = targetEnt.v + Math.sin(pAng) * 2.6;
+                    }
+                    zones = [
+                        { u: targetEnt.u, v: targetEnt.v, radius: GILTAS_POISON_RADIUS, fxKey: 'fx_poison_storm', colorKind: colorKind },
+                        { u: pu, v: pv, radius: GILTAS_POISON_RADIUS, fxKey: 'fx_poison_storm', colorKind: colorKind }
+                    ];
+                } else {
+                    skn = '岩漿流星雨';
+                    dur = GILTAS_METEOR_CAST_SEC;
+                    dotOnHit = 'burn';
+                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, GILTAS_METEOR_RADIUS, 'fx_meteor', 'fire');
+                }
+            } else if (mob.mobId === 'dk') {
                 if (enraged && !mob.summonedAdds) {
                     spawnBossAddGuards(mob);
                 }
@@ -3430,6 +3695,9 @@
                 dmgMult: castDmgMult,
                 stunOnHit: stunOnHit,
                 stunKind: stunKind,
+                castKind: castKind,
+                dotOnHit: dotOnHit,
+                silenceOnHit: silenceOnHit,
                 followEnt: followEnt,
                 followLockAt: followLockAt,
                 targetedPlayer: targetEnt === player,
@@ -3452,6 +3720,7 @@
                 zones: zones,
                 colorKind: colorKind,
                 duration: dur,
+                castKind: castKind,
                 channel: channel,
                 followUid: followEnt ? (followEnt === player ? 'player' : followEnt.uid) : null,
                 followName: followEnt ? (followEnt === player ? (player.name || '主角') : followEnt.name) : null,
@@ -3480,6 +3749,7 @@
                 if (m.attackCd > 0) m.attackCd = Math.max(0, m.attackCd - dtSec);
                 if (m.castCd > 0) m.castCd = Math.max(0, m.castCd - dtSec);
                 if (m.waveDelayTimer > 0) m.waveDelayTimer = Math.max(0, m.waveDelayTimer - dtSec);
+                if (m.reflectWall && state.simTimeSec >= m.reflectWall.until) endReflectWall(m, 'expired');
                 if (m.preciseUntil > 0 && state.simTimeSec >= m.preciseUntil) {
                     m.preciseUntil = 0;
                     m.preciseAmp = 0;
@@ -3504,6 +3774,7 @@
                         m.stunUntil = 0;
                         m.staggerUntil = 0;
                         m.guardUntil = 0;
+                        m.reflectWallReadyAt = 0;
                         m.stateTimer = 1.5;
                         if (m.role === 'boss') resetBossPerf();
                         emit({ type: 'mob_respawn', mobUid: m.uid, u: m.u, v: m.v });
@@ -3522,10 +3793,12 @@
                 if (m.state === MOB_STATES.LEASH) {
                     m.castState = null;
                     m.waveQueue = 0;
+                    endReflectWall(m, 'reset');
                     m.lastTargetType = null;
                     var arrivedHome = moveEntityToward(m, m.spawnU, m.spawnV, m.moveSpeed * 1.4, dtSec);
                     m.hp = Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * 0.2 * dtSec));
-                    if (arrivedHome || dToHome < 0.3) {
+                    // 不會走路的王一脫戰就在原點，要等血補滿才算歸位，否則等於瞬間回滿
+                    if (m.stationaryBoss ? m.hp >= m.maxHp : (arrivedHome || dToHome < 0.3)) {
                         m.hp = m.maxHp;
                         m.state = MOB_STATES.IDLE;
                         m.stateTimer = 1.5;
@@ -3559,6 +3832,10 @@
                         m.castState = null;
                         if (cs.castKind === 'mass_cancel') {
                             resolveMassCancel(m, cs);
+                            continue;
+                        }
+                        if (cs.castKind === 'reflect_wall') {
+                            resolveReflectWall(m);
                             continue;
                         }
                         var zones = (Array.isArray(cs.zones) && cs.zones.length > 0)
@@ -3621,6 +3898,8 @@
                                 emit({ type: 'player_status_applied', status: 'pot_frost', durSec: POT_FROST_SEC, mobName: m.name, skn: cs.skn, u: player.u, v: player.v });
                             }
                             if (cs.stunOnHit > 0) stunPartyMember(player, true, cs.stunOnHit, cs.stunKind, m);
+                            if (cs.silenceOnHit > 0 && !player.dead) silencePartyMember(player, cs.silenceOnHit, m, cs.skn);
+                            if (cs.dotOnHit && !player.dead) applyDot(player, cs.dotOnHit, m, cs.skn);
                         }
                         var castVictims = (playerZone && !playerAbsorbed) ? 1 : 0;
 
@@ -3641,6 +3920,8 @@
                                 damageCompanion(comp, compCastDmg, m);
                                 castVictims += 1;
                                 if (cs.stunOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
+                                if (cs.silenceOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) silencePartyMember(comp, cs.silenceOnHit, m, cs.skn);
+                                if (cs.dotOnHit && comp.state !== COMPANION_STATES.DOWNED) applyDot(comp, cs.dotOnHit, m, cs.skn);
                             } else if (dist2D(comp.u, comp.v, m.u, m.v) <= 13.5) {
                                 dodgedUids.push(comp.uid);
                             }
@@ -3712,6 +3993,7 @@
                         m.state = MOB_STATES.CHASE;
                         continue;
                     }
+                    if (m.stationaryBoss) continue;
                     m.stateTimer -= dtSec;
                     if (m.stateTimer <= 0) {
                         var pu = Math.floor(m.spawnU + (rng() * 4 - 2));
@@ -3753,7 +4035,7 @@
                     m.lastTargetType = chaseTgt.isPlayer ? 'player' : 'companion';
                     var cEnt = chaseTgt.ent;
                     var dToChase = chaseTgt.dist;
-                    var castTrigRange = (m.mobId === 'blackelder') ? 7.8 : 6.5;
+                    var castTrigRange = m.stationaryBoss ? GILTAS_CAST_RANGE : ((m.mobId === 'blackelder') ? 7.8 : 6.5);
                     if (m.role === 'boss' && m.castCd <= 0 && dToChase <= castTrigRange) {
                         startBossCast(m, cEnt, false);
                         continue;
@@ -3775,7 +4057,7 @@
                     m.lastTargetType = atkTgt.isPlayer ? 'player' : 'companion';
                     var aEnt = atkTgt.ent;
                     var dToAtk = atkTgt.dist;
-                    var castTrigRangeA = (m.mobId === 'blackelder') ? 7.8 : 6.5;
+                    var castTrigRangeA = m.stationaryBoss ? GILTAS_CAST_RANGE : ((m.mobId === 'blackelder') ? 7.8 : 6.5);
                     if (m.role === 'boss' && m.castCd <= 0 && dToAtk <= castTrigRangeA) {
                         startBossCast(m, aEnt, false);
                         continue;
@@ -3887,6 +4169,8 @@
             state.stepCount += 1;
             if (state.tacticalShield && !getActiveShield()) endTacticalShield('expired');
             if (state.squadScatter.until && !isScatterActive()) endSquadScatter('expired');
+            stepAilments(player);
+            state.companions.forEach(stepAilments);
             if (state.repathCooldown > 0) state.repathCooldown = Math.max(0, state.repathCooldown - dtSec);
 
             // 冷卻遞減
@@ -3980,7 +4264,7 @@
                 // 若有待施放的智慧技能，進入射程立即施放
                 if (!player.dead && state.pendingSkillSlot && tgt && tgt.state !== MOB_STATES.DEAD) {
                     var pendSk = hotbarSkills.find(function (s) { return s.slot === state.pendingSkillSlot; });
-                    if (pendSk && dist2D(player.u, player.v, tgt.u, tgt.v) <= pendSk.range) {
+                    if (pendSk && dist2D(player.u, player.v, tgt.u, tgt.v) <= reachTo(tgt, pendSk.range)) {
                         var pendSlot = state.pendingSkillSlot;
                         state.pendingSkillSlot = null;
                         state.path = [];
@@ -3993,7 +4277,7 @@
                 var chasing = false;
                 if (!player.dead && !state.manualPath && tgt && tgt.state !== MOB_STATES.DEAD) {
                     var dTgt = dist2D(player.u, player.v, tgt.u, tgt.v);
-                    if (dTgt <= player.attackRange) {
+                    if (dTgt <= reachTo(tgt, player.attackRange)) {
                         state.path = [];
                         if (state.autoAttack) {
                             executePlayerBasicAttack(tgt);
@@ -4074,7 +4358,9 @@
                     count: player.teleportScrolls || 0,
                     cdSec: player.skillCds.teleport_scroll || 0,
                     unlimited: !liveSyncMode
-                }
+                },
+                player: getAilmentSecs(),
+                bossReflectWall: getBossReflectWall()
             };
         }
 
@@ -4089,7 +4375,8 @@
                 teleportScroll: tac.teleportScroll,
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
-                player: Object.assign({}, player, {
+                bossReflectWall: tac.bossReflectWall,
+                player: Object.assign({}, player, tac.player, {
                     potFrostLeftSec: Math.max(0, player.potFrostUntil - state.simTimeSec),
                     lootBag: Object.assign({}, player.lootBag),
                     skillCds: Object.assign({}, player.skillCds),
@@ -4133,6 +4420,8 @@
             endSquadScatter('map');
             state.squadScatter.cdUntil = 0;
             player.potFrostUntil = 0;
+            clearAilments(player);
+            state.companions.forEach(clearAilments);
             player.u = map.spawnPoint.u;
             player.v = map.spawnPoint.v;
             player.prevU = player.u;
@@ -4213,6 +4502,33 @@
             judgmentDur: KURT_JUDGMENT_DUR,
             judgmentParalyzeSec: KURT_JUDGMENT_PARALYZE_SEC
         },
+        GILTAS_MECHANICS: Object.freeze({
+            mobId: GILTAS_MOB_ID,
+            attackRange: GILTAS_ATTACK_RANGE,
+            castRange: GILTAS_CAST_RANGE,
+            meleeReach: GILTAS_MELEE_REACH,
+            massCancelHpPct: GILTAS_MASS_CANCEL_HP_PCT,
+            wallCastSec: GILTAS_WALL_CAST_SEC,
+            wallSec: GILTAS_WALL_SEC,
+            wallReflect: GILTAS_WALL_REFLECT,
+            wallCapPct: GILTAS_WALL_CAP_PCT,
+            wallMinGapSec: GILTAS_WALL_MIN_GAP_SEC,
+            wallKinds: GILTAS_WALL_KINDS,
+            wallKindLabels: GILTAS_WALL_LABELS,
+            meteorRadius: GILTAS_METEOR_RADIUS,
+            meteorCastSec: GILTAS_METEOR_CAST_SEC,
+            meteorZones: 3,
+            meteorZonesEnraged: 5,
+            sandRadius: GILTAS_SAND_RADIUS,
+            sandCastSec: GILTAS_SAND_CAST_SEC,
+            silenceSec: GILTAS_SILENCE_SEC,
+            poisonRadius: GILTAS_POISON_RADIUS,
+            poisonCastSec: GILTAS_POISON_CAST_SEC,
+            burn: DOT_DEFS.burn,
+            poison: DOT_DEFS.poison,
+            cycle: GILTAS_CYCLE,
+            cycleEnraged: GILTAS_CYCLE_ENRAGED
+        }),
         createRng: createRng,
         stretchedHitExpectedValue: stretchedHitExpectedValue,
         classicHealMagicBonus: classicHealMagicBonus,

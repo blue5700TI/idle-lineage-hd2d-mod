@@ -27,18 +27,19 @@
             blackelder: 'rpg/arenas/arena_blackelder.jpg',
             baphomet: 'rpg/arenas/arena_baphomet.jpg',
             dk: 'rpg/arenas/arena_dk.jpg',
-            kurt: 'rpg/arenas/arena_kurt.jpg'
+            kurt: 'rpg/arenas/arena_kurt.jpg',
+            giltas: 'rpg/arenas/arena_giltas.jpg'
         },
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/rpg-scene-data.js?v=cf617e1af8', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=589d0cf1a4', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-assets.js?v=84e7b2a3dc', globalKey: 'MOD_RPG_SCENE_ASSETS' },
-        { url: 'rpg/rpg-scene-renderer.js?v=d26b641ecf', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=9df1973488', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-data.js?v=6668930821', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-hud.js?v=8fe9ac4a6b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-assets.js?v=8a9925e78e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-renderer.js?v=4cec9eca69', globalKey: 'MOD_RPG_SCENE_RENDERER' },
+        { url: 'rpg/rpg-scene-entities.js?v=b2a94c2f5a', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -241,6 +242,7 @@
             'rpg/ui/l1_boss_dk_hd.jpg?v=l1boss8',
             'rpg/ui/l1_boss_elder_hd.jpg?v=l1boss8',
             'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_giltas_hd.jpg?v=l1boss8',
             'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
         var seen = new Set();

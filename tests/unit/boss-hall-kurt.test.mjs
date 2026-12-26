@@ -46,7 +46,7 @@ function runUntil(engine, pred, maxSteps) {
 }
 
 test('Kurt is the 5th Boss Hall boss: authentic aligns DB.mobs.kurt without HP scaling, cooldown/ticket between Baphomet and DK', () => {
-    assert.deepEqual(BOSS_HALL.BOSS_ORDER, ['blackelder', 'baphomet', 'dk', 'elder', 'kurt']);
+    assert.deepEqual(BOSS_HALL.BOSS_ORDER.slice(0, 5), ['blackelder', 'baphomet', 'dk', 'elder', 'kurt']);
     const spec = BOSS_HALL.getBossSpec('kurt');
     assert.equal(BOSS_HALL.getBossSpec('克特').id, 'kurt');
     const ba = BOSS_HALL.BOSS_CATALOG.baphomet, dk = BOSS_HALL.BOSS_CATALOG.dk;
