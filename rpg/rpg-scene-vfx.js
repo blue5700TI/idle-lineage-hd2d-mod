@@ -685,10 +685,14 @@
                         ctx.hud.rpgSfx.playMobKill(ev.mobName);
                         ctx.lastFormalCommitOk = true;
                         var isBossHallMap = !!(ctx.mapData && ctx.mapData.isBossHall);
+                        var activeToiNow = ctx.hallState && ctx.hallState.activeToi;
                         var activeRushNow = ctx.hallState && ctx.hallState.activeRush;
                         var formalAllowedNow = !isBossHallMap
                             || (activeRushNow ? !!activeRushNow.formalMode : !!(ctx.hallState && ctx.hallState.formalEntry));
-                        if (!ev.noLoot && formalAllowedNow && saveBridge && saveBridge.getStats().liveSyncEnabled) {
+                        if (activeToiNow) {
+                            // 傲慢之塔攀塔遠征：每層戰利品一律暫存於遠征戰利品箱，待撤離／100F 制霸／陣亡 50% 保底時由 commitToiPayout 單筆原子結算落盤
+                            ctx.hud.appendLog('本層戰利品已封存入傲慢遠征戰利品箱（撤離或制霸時一次結算入袋）。', '#fde68a');
+                        } else if (!ev.noLoot && formalAllowedNow && saveBridge && saveBridge.getStats().liveSyncEnabled) {
                             // P0-1 雙向原子保護：正式連戰首次領獎時先鎖帳本冷卻；帳本寫入失敗就拒絕發獎，存檔寫入失敗就還原冷卻！
                             var claimRes = null;
                             var needRushClaim = !!(activeRushNow && activeRushNow.formalMode && !activeRushNow.cooldownStarted

@@ -270,6 +270,20 @@
             var bId = rush.bosses[stageIdx];
             rush.stageIndex = stageIdx;
             rush.stageSettled = false;
+            // 跨層續爬整補：重傷同伴 70% 復歸，存活同伴同步回復 45% HP
+            if (floorIdx > 0 && engine && engine.state && Array.isArray(engine.state.companions)) {
+                var toiHealPct = (toiApi.TOI_CONFIG && toiApi.TOI_CONFIG.carryHpPct) || 0.45;
+                for (var tci = 0; tci < engine.state.companions.length; tci++) {
+                    var tcm = engine.state.companions[tci];
+                    if (!tcm) continue;
+                    if (tcm.state === combatApi.COMPANION_STATES.DOWNED) {
+                        tcm.state = combatApi.COMPANION_STATES.FOLLOW;
+                        tcm.hp = Math.max(1, Math.round((tcm.mhp || 100) * 0.70));
+                    } else {
+                        tcm.hp = Math.min(tcm.mhp || 100, Math.round((tcm.hp || 1) + (tcm.mhp || 100) * toiHealPct));
+                    }
+                }
+            }
             var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
                 ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
                 : 0;
@@ -487,6 +501,7 @@
                 engine.player.hp = engine.player.mhp;
                 engine.player.mp = engine.player.mmp;
 
+                hallState.activeToi = null;
                 hallState.activeRush = {
                     runId: 'rush_' + spec.id + '_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
                     rushId: spec.id,
@@ -742,6 +757,7 @@
                         try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (eBar2) {}
                     }
                 }
+                hallState.activeToi = null;
                 hallState.selectedBossId = bId;
                 hallState.selectedDifficulty = diff;
                 hallState.formalEntry = wantFormal;
@@ -1182,10 +1198,12 @@
                     + '</span>')
                 : '';
 
-            // v4.11.0 選王頁本尊列：依目前選中首領推薦對應抗性／練功一鍵快換鈕（不撐高高度、零 Emoji）
+            // v4.11.0 選王頁本尊列：依目前選中首領推薦對應抗性／練功一鍵快換鈕（場內／沙盒／陣亡嚴格鎖定不寫正式存檔）
             var quickPresetHtml = '';
             var epHallApi = root.MOD_EQUIP_PRESETS;
-            if (localHasLiveRole && !hallState.trialLabel && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
+            var inActiveArena = !!(scene.mapData && scene.mapData.isBossHall);
+            var sandboxActiveNow = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
+            if (localHasLiveRole && !hallState.trialLabel && !inActiveArena && !sandboxActiveNow && !player.dead && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
                 var recPresetId = (typeof epHallApi.getRecommendedPresetIdForBoss === 'function')
                     ? epHallApi.getRecommendedPresetIdForBoss(curBoss)
                     : 'farm';
@@ -1193,13 +1211,13 @@
                 var epMatch = epList.find(function (x) { return x.id === recPresetId; }) || epList[0];
                 if (epMatch) {
                     var hasSaved = epMatch.savedCount > 0;
-                    var btnText = hasSaved ? ('換：' + epMatch.name) : ('自動挑' + (epMatch.shortLabel || epMatch.name) + '裝');
+                    var btnText = hasSaved ? ('換：' + epMatch.name) : ('預覽' + (epMatch.shortLabel || epMatch.name) + '裝');
                     var pdH = (player && player.d) ? player.d : {};
                     var resTip = '目前抗性 地' + Math.floor(Number(pdH.resEarth != null ? pdH.resEarth : player.resEarth) || 0)
                         + ' / 水' + Math.floor(Number(pdH.resWater != null ? pdH.resWater : player.resWater) || 0)
                         + ' / 風' + Math.floor(Number(pdH.resWind != null ? pdH.resWind : player.resWind) || 0)
                         + ' / 火' + Math.floor(Number(pdH.resFire != null ? pdH.resFire : player.resFire) || 0)
-                        + '｜點擊以原版原子交易一鍵換裝';
+                        + (hasSaved ? '｜點擊以原版原子交易一鍵換裝' : '｜尚未儲存此方案：點擊先預覽件數，再按一次確認換穿');
                     quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>';
                 }
             }
@@ -1683,12 +1701,29 @@
             var quickPresetBtn = bossHallBodyEl.querySelector('#rpg-hall-quick-preset');
             if (quickPresetBtn && root.MOD_EQUIP_PRESETS) {
                 quickPresetBtn.addEventListener('click', async function () {
-                    quickPresetBtn.disabled = true;
+                    if (scene.mapData && scene.mapData.isBossHall) {
+                        showToast('請先離開戰鬥場地再更換裝備方案', '#fbbf24');
+                        return;
+                    }
+                    if (root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive()) {
+                        showToast('魔改沙盒啟用中，禁止寫入裝備方案', '#fbbf24');
+                        return;
+                    }
                     rpgSfx.playCue('ui_click');
+                    var pid = quickPresetBtn.getAttribute('data-preset-id') || 'farm';
+                    var pfocus = quickPresetBtn.getAttribute('data-preset-focus') || 'farm';
+                    var isSaved = quickPresetBtn.getAttribute('data-preset-saved') === '1';
+                    var armed = quickPresetBtn.getAttribute('data-preset-armed') === '1';
+                    if (!isSaved && !armed && typeof root.MOD_EQUIP_PRESETS.recommendPresetLoadout === 'function') {
+                        var recPv = root.MOD_EQUIP_PRESETS.recommendPresetLoadout(pfocus, player);
+                        var chCnt = (recPv && recPv.changeCount) || 0;
+                        quickPresetBtn.setAttribute('data-preset-armed', '1');
+                        quickPresetBtn.textContent = '確認換 ' + chCnt + ' 件並存入';
+                        showToast('自動挑裝預覽：預計更換 ' + chCnt + ' 件裝備，再點一次即可原子換穿並存入方案', '#fde047');
+                        return;
+                    }
+                    quickPresetBtn.disabled = true;
                     try {
-                        var pid = quickPresetBtn.getAttribute('data-preset-id') || 'farm';
-                        var pfocus = quickPresetBtn.getAttribute('data-preset-focus') || 'farm';
-                        var isSaved = quickPresetBtn.getAttribute('data-preset-saved') === '1';
                         var res = isSaved
                             ? await root.MOD_EQUIP_PRESETS.applyPreset(pid)
                             : await root.MOD_EQUIP_PRESETS.applyRecommendedLoadout(pfocus, true);
@@ -1772,6 +1807,20 @@
             var st = sess.getState();
             var fl = toiApi.getToiFloorSpec(floorIdx);
             if (!fl) return { ok: false, reason: 'invalid_floor' };
+            // 跨層續爬整補：重傷同伴 70% 復歸，存活同伴同步回復 45% HP
+            if (floorIdx > 0 && engine && engine.state && Array.isArray(engine.state.companions)) {
+                var toiHealPct = (toiApi.TOI_CONFIG && toiApi.TOI_CONFIG.carryHpPct) || 0.45;
+                for (var tci = 0; tci < engine.state.companions.length; tci++) {
+                    var tcm = engine.state.companions[tci];
+                    if (!tcm) continue;
+                    if (tcm.state === combatApi.COMPANION_STATES.DOWNED) {
+                        tcm.state = combatApi.COMPANION_STATES.FOLLOW;
+                        tcm.hp = Math.max(1, Math.round((tcm.mhp || 100) * 0.70));
+                    } else {
+                        tcm.hp = Math.min(tcm.mhp || 100, Math.round((tcm.hp || 1) + (tcm.mhp || 100) * toiHealPct));
+                    }
+                }
+            }
             var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
                 ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
                 : 0;
@@ -1816,8 +1865,17 @@
             try {
                 var diff = difficulty === 'authentic' ? 'authentic' : 'practice';
                 var wantFormal = !!formalMode;
+                if (wantFormal && payTicket) {
+                    var nowToiTk = Date.now();
+                    var toiTkKey = 'toi:' + diff;
+                    if (ticketGuardMap[toiTkKey] && (nowToiTk - ticketGuardMap[toiTkKey]) < 800) {
+                        return { ok: false, reason: 'entering_in_progress' };
+                    }
+                    ticketGuardMap[toiTkKey] = nowToiTk;
+                }
                 if (wantFormal && hallState.trialLabel) {
                     showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
+                    reshowDefeatReportIfDead();
                     return { ok: false, reason: 'trial_mode_isolated' };
                 }
                 var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
@@ -1825,11 +1883,12 @@
                 if (wantFormal) {
                     if (!localHasLiveRole || !saveBridge) {
                         showToast('請先載入正式角色再啟動正式攀塔遠征', '#fbbf24');
+                        reshowDefeatReportIfDead();
                         return { ok: false, reason: 'no_live_role' };
                     }
                     if (typeof saveBridge.canEnterLive === 'function') {
                         var cw = saveBridge.canEnterLive();
-                        if (!cw || !cw.ok) { showToast(translateSyncError(cw && cw.reason), '#fbbf24'); return cw || { ok: false, reason: 'not_active_writer' }; }
+                        if (!cw || !cw.ok) { showToast(translateSyncError(cw && cw.reason), '#fbbf24'); reshowDefeatReportIfDead(); return cw || { ok: false, reason: 'not_active_writer' }; }
                     }
                     var cdLeft = toiLedger ? toiLedger.getCooldownLeftSec(Date.now()) : 0;
                     var ticketCost = toiApi.TOI_CONFIG.ticketGold || 150000;
@@ -1839,11 +1898,12 @@
                     }
                     if (cdLeft > 0 && payTicket && (Number(player.gold) || 0) < ticketCost) {
                         showToast(translateSyncError('insufficient_gold', ticketCost), '#f87171');
+                        reshowDefeatReportIfDead();
                         return { ok: false, reason: 'insufficient_gold', needGold: ticketCost };
                     }
                     if (!saveBridge.getStats().liveSyncEnabled) {
                         var enR = await saveBridge.enableLiveSync();
-                        if (!enR || !enR.ok) { showToast(translateSyncError(enR && enR.reason), '#fbbf24'); return enR || { ok: false, reason: 'live_sync_failed' }; }
+                        if (!enR || !enR.ok) { showToast(translateSyncError(enR && enR.reason), '#fbbf24'); reshowDefeatReportIfDead(); return enR || { ok: false, reason: 'live_sync_failed' }; }
                         enabledLiveHere = true;
                         if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
                     }
@@ -1852,6 +1912,7 @@
                         if (!cw2 || !cw2.ok) {
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                             showToast(translateSyncError(cw2 && cw2.reason), '#fbbf24');
+                            reshowDefeatReportIfDead();
                             return cw2 || { ok: false, reason: 'not_active_writer' };
                         }
                     }
@@ -1860,6 +1921,7 @@
                         if (!mk || mk.ok === false) {
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                             showToast('傲慢之塔帳本寫入失敗，未扣金幣', '#f87171');
+                            reshowDefeatReportIfDead();
                             return { ok: false, reason: 'ledger_save_failed' };
                         }
                         var ded = saveBridge.deductGoldForTicket(ticketCost, 'toi_expedition_ticket');
@@ -1867,10 +1929,17 @@
                             if (toiLedger && mk.prevSnapshot) toiLedger.restoreSnapshot(mk.prevSnapshot);
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                             showToast(translateSyncError(ded && ded.reason, ticketCost), '#f87171');
+                            reshowDefeatReportIfDead();
                             return ded || { ok: false, reason: 'deduct_failed' };
                         }
                     } else if (toiLedger) {
-                        toiLedger.markFormalEntry(Date.now(), false);
+                        var mkFree = toiLedger.markFormalEntry(Date.now(), false);
+                        if (!mkFree || mkFree.ok === false) {
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast('傲慢之塔冷卻帳本寫入失敗，無法啟動正式遠征', '#f87171');
+                            reshowDefeatReportIfDead();
+                            return { ok: false, reason: 'ledger_save_failed' };
+                        }
                     }
                 } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
                     saveBridge.disableLiveSync();
@@ -1897,19 +1966,44 @@
             }
         }
 
+        function settleToiExpeditionPayout(outcome, payObj, sessState, toiLedger, stageReport, showReportCb) {
+            var commitOk = true;
+            if (sessState.formalMode) {
+                if (!saveBridge || typeof saveBridge.commitToiPayout !== 'function') {
+                    commitOk = false;
+                } else {
+                    var cpRes = saveBridge.commitToiPayout(sessState.runId, payObj);
+                    commitOk = !!(cpRes && cpRes.ok);
+                    if (!commitOk) {
+                        stageReport.writeSkipped = true;
+                        appendLog('警告：傲慢遠征結算寫入正式存檔失敗（' + translateSyncError(cpRes && cpRes.reason) + '），本次不計入帳本紀錄。', '#f87171');
+                    }
+                }
+            }
+            if (sessState.formalMode && commitOk && toiLedger) {
+                toiLedger.recordExpeditionResult(Object.assign({}, payObj, { formalMode: true }), Date.now());
+            }
+            stageReport.toiSummary = Object.assign({ outcome: outcome, totalFloors: 7, formalCommitOk: commitOk }, payObj);
+            hallState.activeToi = null;
+            if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+            return commitOk;
+        }
+
         function handleToiStageResult(won, stageReport, showReportCb) {
             var toiApi = root.MOD_RPG_TOI;
             var sess = hallState.activeToi;
             if (!toiApi || !sess) return false;
             var st = sess.getState();
+            // 嚴格核對 runId 與 stageIndex，杜絕單王／連戰或過期事件被傲慢之塔劫持
+            var rInfo = stageReport && stageReport.rush;
+            if (!rInfo || rInfo.rushId !== 'toi_expedition' || rInfo.runId !== st.runId || rInfo.stageIndex !== st.stageIndex) {
+                return false;
+            }
             var toiLedger = getToiLedger();
 
             if (!won) {
                 var defPay = sess.buildDefeatGuaranteePayout();
-                if (toiLedger) toiLedger.recordExpeditionResult(defPay, Date.now());
-                stageReport.toiSummary = Object.assign({ outcome: 'defeat_guarantee', totalFloors: 7 }, defPay);
-                hallState.activeToi = null;
-                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                settleToiExpeditionPayout('defeat_guarantee', defPay, st, toiLedger, stageReport, showReportCb);
                 return true;
             }
 
@@ -1922,25 +2016,19 @@
             });
             if (!rec || !rec.ok) return false;
 
-            // 7 層全通（擊敗 100F 邪惡的鐮刀死神）：立即全額結算＋制霸加碼
+            // 7 層全通（擊敗 100F 邪惡的鐮刀死神）：立即單筆原子結算＋制霸加碼
             if (rec.isSummitClear) {
                 var sumPay = sess.buildExtractionPayout();
-                if (toiLedger) toiLedger.recordExpeditionResult(sumPay, Date.now());
-                stageReport.toiSummary = Object.assign({ outcome: 'summit_clear', totalFloors: 7 }, sumPay);
-                hallState.activeToi = null;
                 rpgSfx.playCue('victory_fanfare');
-                appendLog('✦ 恭喜制霸傲慢之塔 100F【邪惡的鐮刀死神】！全 7 層遠征戰利品全額入袋！', '#fde047');
-                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                appendLog('✦ 恭喜制霸傲慢之塔 100F【邪惡的鐮刀死神】！全 7 層遠征戰利品全額結算！', '#fde047');
+                settleToiExpeditionPayout('summit_clear', sumPay, st, toiLedger, stageReport, showReportCb);
                 return true;
             }
 
             // 1–6 層通關：彈出《風險與報酬：撤離保底 vs 選 1 項傲慢祝福續爬加碼》抉擇視窗
             if (!rushBlessingModalEl || !rushBlessingBodyEl) {
                 var fallbackPay = sess.buildExtractionPayout();
-                if (toiLedger) toiLedger.recordExpeditionResult(fallbackPay, Date.now());
-                stageReport.toiSummary = Object.assign({ outcome: 'extracted', totalFloors: 7 }, fallbackPay);
-                hallState.activeToi = null;
-                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                settleToiExpeditionPayout('extracted', fallbackPay, st, toiLedger, stageReport, showReportCb);
                 return true;
             }
 
@@ -1951,6 +2039,8 @@
                 ? bossHallApi.rollRushBlessingChoices(st.pickedBlessings, seedNum, 3)
                 : [];
             var pickedOrExtracted = false;
+            var expectedRunId = st.runId;
+            var expectedStageIndex = st.stageIndex;
 
             var cardsHtml = choices.map(function (c) {
                 return '<button type="button" class="rpg-rush-card" data-toi-climb="' + escapeHtml(c.id) + '" style="--bl-col:' + escapeHtml(c.color || '#fde047') + '">'
@@ -1980,25 +2070,26 @@
             var extBtn = rushBlessingBodyEl.querySelector('#rpg-toi-extract-now');
             if (extBtn) {
                 extBtn.addEventListener('click', function () {
-                    if (pickedOrExtracted || !ui.rushModalOpen) return;
+                    var curSess = hallState.activeToi;
+                    var curSt = curSess ? curSess.getState() : null;
+                    if (pickedOrExtracted || !ui.rushModalOpen || !curSt || curSt.runId !== expectedRunId || curSt.stageIndex !== expectedStageIndex) return;
                     pickedOrExtracted = true;
                     rushBlessingBodyEl.innerHTML = '';
                     rushBlessingModalEl.style.display = 'none';
                     ui.rushModalOpen = false;
                     syncModalOpenClass();
                     var extPay = sess.buildExtractionPayout();
-                    if (toiLedger) toiLedger.recordExpeditionResult(extPay, Date.now());
-                    stageReport.toiSummary = Object.assign({ outcome: 'extracted', totalFloors: 7 }, extPay);
-                    hallState.activeToi = null;
                     rpgSfx.playCue('victory_fanfare');
                     appendLog('成功從傲慢之塔第 ' + extPay.clearedFloors + ' 層撤離，帶走全額遠征戰利品！', '#86efac');
-                    if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                    settleToiExpeditionPayout('extracted', extPay, st, toiLedger, stageReport, showReportCb);
                 });
             }
 
             rushBlessingBodyEl.querySelectorAll('[data-toi-climb]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    if (pickedOrExtracted || !ui.rushModalOpen) return;
+                    var curSess = hallState.activeToi;
+                    var curSt = curSess ? curSess.getState() : null;
+                    if (pickedOrExtracted || !ui.rushModalOpen || !curSt || curSt.runId !== expectedRunId || curSt.stageIndex !== expectedStageIndex) return;
                     pickedOrExtracted = true;
                     var pickId = btn.getAttribute('data-toi-climb');
                     rushBlessingBodyEl.innerHTML = '';

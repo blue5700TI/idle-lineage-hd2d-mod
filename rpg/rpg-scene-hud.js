@@ -582,7 +582,7 @@
         }
 
         function triggerRecallHome() {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'use_skill', skillId: 'item_home_scroll' });
             if (r && r.ok) {
                 if (bossStaggerWrapEl) bossStaggerWrapEl.style.display = 'none';
@@ -597,7 +597,7 @@
         }
 
         function triggerTeleportScrollAction() {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'use_teleport_scroll' });
             if (r && !r.ok) {
                 var tm = { no_teleport_scroll: '背包缺少瞬間移動卷軸！', blocked: '前方受阻，瞬移未消耗卷軸', cooldown: '瞬移卷軸冷卻中（' + (r.cdLeft || 0) + 's）', abs_barrier: '絕對屏障期間無法使用瞬移卷軸', stunned: '暈眩或麻痺狀態無法使用瞬移卷軸' };
@@ -608,7 +608,7 @@
         }
 
         function triggerTacticalShieldAction() {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'cast_tactical_shield' });
             if (r && !r.ok) {
                 var sm = { no_shield_skill: '尚未習得聖結界／反擊屏障／絕對屏障', silenced: '沉默中！暫時無法施放護盾法術', cooldown: '護盾冷卻中（' + (r.cdLeft || 0) + 's）', no_mp: '魔力不足，無法施放護盾' };
@@ -619,7 +619,7 @@
         }
 
         function triggerSquadScatterAction() {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'squad_scatter' });
             if (r && !r.ok) {
                 if (r.reason === 'no_companions') showToast('目前沒有同行夥伴可下達散開指令', '#cbd5e1');
@@ -628,7 +628,7 @@
             syncHud(); return r;
         }
         function triggerSynergyUltimateAction() {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'cast_synergy_ultimate' });
             if (r && !r.ok) {
                 var rMap = { not_enough_energy: '血盟連攜能量不足（目前 ' + (r.energy || 0) + '%／需 100%）', cooldown: '終極奧義冷卻中（' + (r.cdLeft || 0) + 's）', no_target: '場上目前沒有可鎖定的目標', abs_barrier: '絕對屏障期間無法施放終極奧義', stunned: '暈眩或麻痺狀態無法施放終極奧義', silenced: '沉默狀態無法施放終極奧義' };
@@ -644,7 +644,7 @@
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
-            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var item = hotbarBtns[slot];
             if (item && item.btn) {
                 item.btn.style.transform = 'scale(0.94)';
@@ -1434,15 +1434,15 @@
             return iso.gridToWorld(pu, pv, originX, originY);
         }
 
-        function syncModalOpenClass() {
-            if (typeof document === 'undefined' || !document.documentElement) return;
-            var anyOpen = !!(
-                (bossHallModalEl && bossHallModalEl.style.display === 'flex')
+        function isAnyModalOpen() {
+            return !!(ui.rushModalOpen
+                || (bossHallModalEl && bossHallModalEl.style.display === 'flex')
                 || (battleReportModalEl && battleReportModalEl.style.display === 'flex')
                 || (rushBlessingModalEl && rushBlessingModalEl.style.display === 'flex')
-                || (exitModalEl && exitModalEl.style.display === 'flex')
-            );
-            document.documentElement.classList.toggle('l1-rpg-modal-open', anyOpen);
+                || (exitModalEl && exitModalEl.style.display === 'flex'));
+        }
+        function syncModalOpenClass() {
+            if (typeof document !== 'undefined' && document.documentElement) document.documentElement.classList.toggle('l1-rpg-modal-open', isAnyModalOpen());
         }
 
         function switchMap(nextMapId, mobCountOverride, spawnU, spawnV, mapOpts) {
@@ -1452,9 +1452,8 @@
             if (battleReportModalEl) battleReportModalEl.style.display = 'none';
             if (rushBlessingModalEl) rushBlessingModalEl.style.display = 'none';
             ui.rushModalOpen = false;
-            if (!mapOpts || !mapOpts.rush) {
-                hallState.activeRush = null;
-            }
+            if (!mapOpts || !mapOpts.rush) { hallState.activeRush = null; }
+            if (!mapOpts || !mapOpts.rush || mapOpts.rush.rushId !== 'toi_expedition') { hallState.activeToi = null; }
             syncModalOpenClass();
             ctx.mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
             resetHallTactics();
@@ -2182,7 +2181,7 @@
             triggerHotbarSlot, rebuildHotbarButtons, applyPlayerStatsObj, applySandboxPowerTier,
             renderMinimap, resolveOpeningZoom, computeOpeningCamFocus, applyQuality, setAppearance, applyCompanionPreset,
             switchMap, enterBossHall, startBossRush, handleBossHallCleared, handleBossHallFailed,
-            openBossHallModal, isDeadInBossHall, reshowDefeatReportIfDead, showBattleReportModal,
+            openBossHallModal, isDeadInBossHall, reshowDefeatReportIfDead, showBattleReportModal, isAnyModalOpen,
             syncHud, openExitModal, closeExitModal, cycleZoom, bindOverlayChromeEvents, cleanupHud
         };
     }

@@ -50,19 +50,19 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=dbd27a24e5', globalKey: 'MOD_MAPS' },
-        { url: 'rpg/rpg-boss-ai.js?v=b9f3bbff0e', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=ed62570712', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
+        { url: 'rpg/rpg-combat.js?v=99f05673f3', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=d2690a5e39', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=a2b9d46943', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=36c89b560a', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=86a8a4b64b', globalKey: 'MOD_RPG_SCENE_REPORT' },
-        { url: 'rpg/rpg-scene-chronicle.js?v=b21c94e790', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
-        { url: 'rpg/rpg-toi.js?v=e00987df0f', globalKey: 'MOD_RPG_TOI', optional: true },
+        { url: 'rpg/rpg-scene-hud.js?v=c35662cdac', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=a67d93d150', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=e65df861f2', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
+        { url: 'rpg/rpg-toi.js?v=21e07ea84c', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=1e1a27cd45', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=170ad14c14', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=3b1104de98', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=f19ad94a15', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=e7a918e495', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -965,7 +965,7 @@
                 };
                 window.addEventListener('blur', this._onWindowBlur);
                 this._onWindowKeyDown = function (ev) {
-                    if (ui.rushModalOpen) return;
+                    if (ui.rushModalOpen || (hud && hud.isAnyModalOpen && hud.isAnyModalOpen())) return;
                     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
                     if (D.isTypingElement(document.activeElement)) return;
                     var k = ev.key;

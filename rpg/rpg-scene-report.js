@@ -299,6 +299,7 @@
                     + '<br>遠征結算：金幣 +' + Number(ts.gold || 0).toLocaleString()
                     + '｜EXP +' + Number(ts.exp || 0).toLocaleString()
                     + '｜累計戰利品 ' + ((ts.drops && ts.drops.length) || 0) + ' 件'
+                    + (report.writeSkipped ? '<br><span style="color:#fca5a5">（正式存檔寫入未完成，請釋放儲存空間或檢查分頁寫入權）</span>' : (report.formalMode ? '（已原子入帳正式存檔）' : '（免費練習體驗・不計入正式存檔）'))
                     + '</div>';
             }
             battleReportBodyEl.innerHTML = toiSumHtml
@@ -307,7 +308,7 @@
                 + mvpHtml
                 + mechHtml
                 + '<div class="rpg-rep-list">' + rows + '</div>'
-                + lootHtml
+                + (report.toiSummary ? '' : lootHtml)
                 + '<div class="rpg-rep-actions">'
                 + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')) + '</button>'
                 + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'

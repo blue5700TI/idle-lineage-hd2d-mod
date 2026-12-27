@@ -1028,8 +1028,20 @@
             ? '<div id="mod-ep-msg" style="margin-top:6px;font-size:12px;font-weight:700;color:' + esc(simState.presetMsgColor || '#86efac') + '">' + esc(simState.presetMsg) + '</div>'
             : '<div id="mod-ep-msg" style="display:none;margin-top:6px;font-size:12px;font-weight:700"></div>';
 
-        var disAttr = live ? '' : ' disabled';
-        var applyDisAttr = (live && selObj.savedCount > 0) ? '' : ' disabled';
+        var sandboxOn = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
+        var writerGateOk = true;
+        try {
+            var rtW = root.MOD_RUNTIME || root.MOD_WRITER_LOCK;
+            if (rtW && typeof rtW.canWriteNow === 'function') writerGateOk = !!(rtW.canWriteNow() && rtW.canWriteNow().ok);
+        } catch (eWg) {}
+        var canWritePresets = !!(live && !player.dead && !sandboxOn && writerGateOk);
+        var disAttr = canWritePresets ? '' : ' disabled';
+        var applyDisAttr = (canWritePresets && selObj.savedCount > 0) ? '' : ' disabled';
+        var gateHint = sandboxOn
+            ? '魔改沙盒啟用中，已鎖定禁止覆寫裝備方案'
+            : (!writerGateOk ? '目前為唯讀分頁，無法寫入裝備方案'
+                : (live && player.dead ? '角色陣亡中，請先復活後再換裝'
+                    : '採原版交易鎖與件數守恆驗證，受詛咒裝備自動跳過'));
 
         return [
             '<div id="mod-ep-panel" style="background:linear-gradient(180deg,#1c1610,#130f0b);border:1px solid #6b5328;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">',
@@ -1042,7 +1054,7 @@
             '    <button type="button" id="mod-ep-save"' + disAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #c29b45;background:#3a2b12;color:#fef3c7">存目前穿戴至「' + esc(selObj.name) + '」</button>',
             '    <button type="button" id="mod-ep-apply"' + applyDisAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #4ade80;background:#14532d;color:#dcfce7">一鍵換穿「' + esc(selObj.name) + '」</button>',
             '    <button type="button" id="mod-ep-rec"' + disAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #60a5fa;background:#1e3a5f;color:#dbeafe">自動挑最佳「' + esc(selObj.shortLabel || selObj.name) + '」</button>',
-            '    <span style="font-size:11px;color:#9c907b">採原版交易鎖與件數守恆驗證，受詛咒裝備自動跳過</span>',
+            '    <span style="font-size:11px;color:' + (canWritePresets ? '#9c907b' : '#fca5a5') + '">' + esc(gateHint) + '</span>',
             '  </div>',
             previewHtml,
             msgHtml,

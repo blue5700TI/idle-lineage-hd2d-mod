@@ -267,12 +267,16 @@
         }
 
         function canMassCancel(mob) {
-            var hpPct = (mob.mobId === C.GILTAS_MOB_ID || mob.mobId === C.VALAKAS_MOB_ID || mob.mobId === C.ANTARAS_MOB_ID || mob.mobId === C.FAFURION_MOB_ID || mob.mobId === C.LINDVIOR_MOB_ID)
+            var hpPct = (mob.mobId === C.GILTAS_MOB_ID || mob.mobId === C.VALAKAS_MOB_ID || mob.mobId === C.ANTARAS_MOB_ID || mob.mobId === C.FAFURION_MOB_ID || mob.mobId === C.LINDVIOR_MOB_ID || mob.isToiBoss)
                 ? C.GILTAS_MASS_CANCEL_HP_PCT : C.MASS_CANCEL_HP_PCT;
             var hallApi = getBossHallApi();
             var spec = (hallApi && hallApi.BOSS_CATALOG) ? (hallApi.BOSS_CATALOG[mob.bossId] || hallApi.BOSS_CATALOG[mob.mobId]) : null;
-            var allowCancel = (spec && typeof spec.massCancel === 'boolean') ? spec.massCancel : (C.MASS_CANCEL_BOSSES[mob.mobId] === true);
-            return mob.role === 'boss' && mob.difficultyTag === 'heroic' && allowCancel
+            var allowCancel = mob.massCancel === true
+                || ((spec && typeof spec.massCancel === 'boolean') ? spec.massCancel : (C.MASS_CANCEL_BOSSES[mob.mobId] === true));
+            var diffAllowed = mob.isToiBoss
+                ? (mob.difficultyTag === 'authentic' || mob.difficultyTag === 'heroic')
+                : (mob.difficultyTag === 'heroic');
+            return mob.role === 'boss' && diffAllowed && allowCancel
                 && mob.hp <= mob.maxHp * hpPct && state.simTimeSec >= (mob.massCancelReadyAt || 0);
         }
 
@@ -562,7 +566,7 @@
             mob.castCycle += 1;
             mob.castCd = (p.enraged ? 4.1 : 4.9) * p.cdMult;
             if (k === 'blood_mist') {
-                p.skn = '血霧吸血'; p.dur = 1.65; p.colorKind = 'blood'; p.castDmgMult = p.partBroken ? 0.95 : 1.18; p.dotOnHit = 'poison';
+                p.skn = '血霧吸血'; p.dur = 1.65; p.colorKind = 'blood'; p.castDmgMult = p.partBroken ? 0.95 : 1.18; p.dotOnHit = 'poison'; p.vampHeal = true;
                 p.zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.4, fxKey: 'fx_earthquake', colorKind: 'blood' }];
             } else {
                 p.skn = '暗影禁錮'; p.dur = 2.2; p.channel = true; p.colorKind = 'blood'; p.stunOnHit = 1.6; p.stunKind = 'stun';

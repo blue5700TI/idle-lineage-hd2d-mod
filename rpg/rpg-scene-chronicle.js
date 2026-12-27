@@ -376,11 +376,22 @@
 
         var toiRec = null;
         try {
-            var toiApi = opts.toiApi || (root && root.MOD_RPG_TOI);
-            if (toiApi && typeof toiApi.createToiLedger === 'function') {
-                var tScope = (opts.ledger && typeof opts.ledger.getScopeKey === 'function') ? opts.ledger.getScopeKey() : 'default';
-                var tLed = toiApi.createToiLedger({ scopeKey: tScope });
-                toiRec = tLed.peekState();
+            if (opts.toiLedger && typeof opts.toiLedger.peekState === 'function') {
+                toiRec = opts.toiLedger.peekState();
+            } else {
+                var toiApi = opts.toiApi || (root && root.MOD_RPG_TOI);
+                if (toiApi && typeof toiApi.createToiLedger === 'function') {
+                    var tScope = 'default';
+                    if (opts.ledger && typeof opts.ledger.getScopeKey === 'function') {
+                        tScope = opts.ledger.getScopeKey() || 'default';
+                    } else if (opts.ledger && typeof opts.ledger.getStorageKey === 'function') {
+                        var rawK = String(opts.ledger.getStorageKey() || '');
+                        var mSc = rawK.match(/^mod_boss_hall_ledger_v\d+_(.+)$/);
+                        if (mSc && mSc[1]) tScope = mSc[1];
+                    }
+                    var tLed = toiApi.createToiLedger({ scopeKey: tScope, storage: opts.storage });
+                    toiRec = tLed.peekState();
+                }
             }
         } catch (eToi) {}
 

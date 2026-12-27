@@ -22,10 +22,16 @@
 
     // 已成功入帳的連戰獎勵，依執行環境分開記：重新進場會換一個橋接，去重要跨橋接有效
     var rushCommittedByRuntime = new WeakMap();
+    var toiCommittedByRuntime = new WeakMap();
 
     function rushCommittedSet(runtime) {
         if (!rushCommittedByRuntime.has(runtime)) rushCommittedByRuntime.set(runtime, new Set());
         return rushCommittedByRuntime.get(runtime);
+    }
+
+    function toiCommittedSet(runtime) {
+        if (!toiCommittedByRuntime.has(runtime)) toiCommittedByRuntime.set(runtime, new Set());
+        return toiCommittedByRuntime.get(runtime);
     }
 
     function createSaveBridge(deps) {
@@ -794,6 +800,77 @@
             return { ok: true, itemId: targetId, remaining: left };
         }
 
+        /**
+         * 傲慢之塔遠征結算單筆原子寫入（撤離全額／100F 制霸加碼／陣亡 50% 保底）
+         * 具備 runId 去重、角色深拷貝快照與 flushToDisk(true) 強制落盤失敗完整回滾。
+         */
+        var settledToiRuns = new Set();
+        function commitToiPayout(runId, payout) {
+            var rid = String(runId || '').trim();
+            if (!rid) return { ok: false, reason: 'invalid_run_id' };
+            if (!payout || typeof payout !== 'object') return { ok: false, reason: 'invalid_payout' };
+            var gate = canWriteLive();
+            if (!gate.ok) return { ok: false, reason: gate.reason };
+            var lp = gate.player;
+            var eventKey = 'toi_payout_' + rid;
+            var rtToiSet = runtime ? toiCommittedSet(runtime) : null;
+            if (settledToiRuns.has(eventKey) || (rtToiSet && rtToiSet.has(eventKey)) || (runtime && typeof runtime.hasClaimedEvent === 'function' && runtime.hasClaimedEvent(eventKey))) {
+                return { ok: false, reason: 'duplicate_run_id', runId: rid };
+            }
+
+            var goldGain = Math.max(0, Math.floor(Number(payout.gold) || 0));
+            var expGain = Math.max(0, Math.floor(Number(payout.exp) || 0));
+            var drops = Array.isArray(payout.drops) ? payout.drops : [];
+
+            var snapFull = null;
+            try { snapFull = JSON.parse(JSON.stringify(lp)); } catch (eS) { snapFull = null; }
+            var snapDropsAdded = 0;
+            var dbRef = (typeof DB !== 'undefined' && DB && DB.items) ? DB : ((typeof root !== 'undefined' && root.DB && root.DB.items) ? root.DB : null);
+
+            lp.gold = (Number(lp.gold) || 0) + goldGain;
+            lp.exp = (Number(lp.exp) || 0) + expGain;
+            callCheckLevelUp();
+
+            for (var i = 0; i < drops.length; i++) {
+                var dr = drops[i];
+                if (!dr || !dr.id) continue;
+                var cntAdd = Math.max(1, Math.floor(Number(dr.count) || 1));
+                if (dbRef && !dbRef.items[dr.id]) continue;
+                callGainItem(dr.id, cntAdd, true, dr.blessed ? 1 : 0);
+                bridgeState.totalSyncedDrops += cntAdd;
+                snapDropsAdded += cntAdd;
+            }
+
+            bridgeState.dirty = true;
+            if (!flushToDisk(true)) {
+                if (snapFull && typeof snapFull === 'object') {
+                    var curK = Object.keys(lp);
+                    for (var rk = 0; rk < curK.length; rk++) {
+                        if (!Object.prototype.hasOwnProperty.call(snapFull, curK[rk])) delete lp[curK[rk]];
+                    }
+                    var oldK = Object.keys(snapFull);
+                    for (var ok = 0; ok < oldK.length; ok++) lp[oldK[ok]] = snapFull[oldK[ok]];
+                    try {
+                        if (typeof recomputeStats === 'function') recomputeStats();
+                        else if (typeof root !== 'undefined' && typeof root.recomputeStats === 'function') root.recomputeStats();
+                    } catch (eR) {}
+                }
+                bridgeState.totalSyncedDrops = Math.max(0, bridgeState.totalSyncedDrops - snapDropsAdded);
+                bridgeState.dirty = false;
+                return { ok: false, reason: 'save_failed', runId: rid };
+            }
+
+            settledToiRuns.add(eventKey);
+            if (rtToiSet) rtToiSet.add(eventKey);
+            if (runtime && typeof runtime.claimEventOnce === 'function') {
+                try { runtime.claimEventOnce(eventKey); } catch (eC) {}
+            }
+            bridgeState.totalSyncedExp += expGain;
+            bridgeState.totalSyncedGold += goldGain;
+            callUpdateUI();
+            return { ok: true, runId: rid, gold: goldGain, exp: expGain, dropCount: snapDropsAdded };
+        }
+
         function getStats() {
             return {
                 liveSyncEnabled: bridgeState.liveSyncEnabled,
@@ -813,6 +890,7 @@
             enableLiveSync: enableLiveSync,
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
+            commitToiPayout: commitToiPayout,
             backfillLegacySigils: backfillLegacySigils,
             grantRushBonusSigils: grantRushBonusSigils,
             exchangeSigil: exchangeSigil,

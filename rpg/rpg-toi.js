@@ -207,6 +207,7 @@
             breakablePart: Object.assign({ thresholdRatio: sp.breakablePart.hpPct || 0.09 }, sp.breakablePart),
             massCancel: !!sp.massCancel && !isPrac,
             lootRareMult: sp.lootRareMult,
+            isToi: true,
             toiFloor: sp.floor
         };
     }
@@ -413,19 +414,22 @@
         }
 
         function recordExpeditionResult(res, nowMs) {
+            if (!res || !res.formalMode) {
+                return { ok: true, skipped: 'practice_mode', state: peekState() };
+            }
             var now = Number(nowMs) || Date.now();
             var st = peekState();
-            var cleared = Math.max(0, Math.min(7, Math.floor(Number(res && res.clearedFloors) || 0)));
+            var cleared = Math.max(0, Math.min(7, Math.floor(Number(res.clearedFloors) || 0)));
             if (cleared > st.bestFloor) st.bestFloor = cleared;
-            if (res && res.mode === 'summit_clear') {
+            if (res.mode === 'summit_clear') {
                 st.summitClears += 1;
                 var sec = Number(res.totalElapsedSec) || 0;
                 if (sec > 0 && (!st.bestSummitSec || sec < st.bestSummitSec)) st.bestSummitSec = +sec.toFixed(2);
             }
-            if (res && (res.mode === 'extracted' || res.mode === 'summit_clear')) {
+            if (res.mode === 'extracted' || res.mode === 'summit_clear') {
                 st.totalExtractions += 1;
             }
-            if (res && res.formalMode && cleared > 0) {
+            if (cleared > 0) {
                 st.lastFormalAt = now;
             }
             var wr = writeState(st);

@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 三彈連發＋真人模擬實戰錄影審查收官：`v4.11.0`＋`v4.12.0`＋`v5.0.0`＋`v5.0.1`，0% Claude / 0% Codex，待請示推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini `v5.0.2` 三路紅隊全清止血包完成，三路終審全 🟢 GO，0% Claude / 0% Codex，待請示推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地累積 4 筆乾淨提交：`v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位）→ `v5.0.0`（傲慢之塔攀塔遠征七巨頭至 100F 鐮刀死神）→ `v5.0.1`（真人模擬實戰錄影審查 3 項 UI 精修），尚未 push，待使用者親口同意再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1250` / `code-37c4d97fdb4f`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前在 `0509dd607`；**本地最新提交 `v5.0.2`（三路 Neon 紅隊審查 8 P0 ＋ 12 P1 ＋ 8 P2 共 28 項全清，經獨立三路終審全拿 🟢 GO），尚未 push，待使用者親口同意再推上線更新**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1936` / `code-189fc1e87d80`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.0.2 三路獨立 Neon 紅隊審查 28 項全清止血包（1227-1936 · Antigravity 純 Gemini Neon，0% Claude / 0% Codex，基準 0509dd607）**
+  - **線 A（`v4.11.0` 一鍵裝備方案，8/8 清零 · 終審 🟢 GO）**：`mod/mod-equip-presets.js` `checkWriterGate()` 新增 `MOD_SANDBOX_RULES.isActive()` 沙盒拒寫（`sandbox_readonly`）；單件裝備（尤其 `gw` 詞綴裝）換穿保留原 `uid` 不失配、僅堆疊拆件配新 `uid`；`runSafeTransaction`/`mergeBackToInv`/`callPostEquipHooks` 補齊 `deps` 透傳並支援 `deps.recomputeStats`；換雙手武同步保護受詛咒 `offwpn` 防 `syncDualWield` 強卸；跨槽互換前處理跳過受詛咒目標槽；`scoreItemForFocus` 補算 `dmgBonus` 並以 `isTwoHandedWeapon` 支援戰士雙手鈍器配盾；`mod/mod-workbench.js` 依沙盒／唯讀／陣亡同步置灰按鈕；`rpg/rpg-scene-hall-modal.js` 戰鬥場內／沙盒／陣亡嚴格隱藏並拒點 `#rpg-hall-quick-preset`，未存方案採兩段確認預覽。
+  - **線 B（`v4.12.0` 全 8 職終極奧義與小隊合擊，7/7 清零 · 終審 🟢 GO）**：`rpg/rpg-combat.js` 主角與同伴合擊補齊 `ranged`/`magic` 標記（涵蓋中文法師同伴 `attackKind === 'mage'`）對齊吉爾塔斯血壁系別；多段奧義整輪僅於第 1 段結算反傷受 35% MaxHP 上限保護、主角死亡即刻中止主角與同伴迴圈；`revive` 清空 `state.synergy`、脫戰清零 `armorBreakUntil`；保底傷害改讀 `wpnDmgL/S`＋`rangedDmg`；秒殺首領時 `allyOrigins` 為空絕不對屍體射光束，`totalPlayerDmg`/`totalAllyDmg` 採實際扣血量；`rpg/rpg-scene-hud.js`（維持 2,197 行 `<= 2200`）匯出 `isAnyModalOpen()` 並於鍵盤與全 6 個戰術／快捷入口統一攔截四種彈窗。
+  - **線 C（`v5.0.0–v5.0.1` 傲慢之塔攀塔遠征，13/13 清零 · 終審 🟢 GO）**：`rpg/rpg-save-bridge.js` 新增銀行級原子結算 `commitToiPayout(runId, payout)`（`WeakMap` 跨 bridge 實例去重、整份角色深拷貝快照、`flushToDisk(true)` 失敗完整回滾）；`rpg/rpg-scene-vfx.js` 於 `activeToi` 存活時暫緩單層 `commitKillEvent` 讓陣亡 50% 保底與 100F 25 萬金加碼貨真價實原子入帳；`rpg/rpg-toi.js` `recordExpeditionResult` 對免費練習嚴格回 `skipped: 'practice_mode'` 零寫入；`switchMap`/`enterBossHall`/`startBossRush` 清空 `activeToi` 且 `handleToiStageResult` 雙核 `rushId/runId/stageIndex` 杜絕劫持；非急襲帳本寫入失敗拒開並還原互通、急襲補 `ticketGuardMap` 800ms 鎖、早退補呼 `reshowDefeatReportIfDead()`、跨層復活重傷同伴 70%＋存活補 45%；`rpg/rpg-scene-chronicle.js` 優先讀 `opts.toiLedger` 並修正單底線正則還原多槽 `scopeKey`；91F 巫妖與 100F 死神於 `authentic` 半血正確觸發集體相消術、51F 吸血鬼血霧補 `vampHeal`＋破綻減半回血、戰報 `toiFloorNum` 改讀 `floor` 且去重矛盾 `lootHtml`。
+  - **驗證**：新增 `tests/unit/v502-redteam-fixes.test.mjs`（涵蓋三路全部 P0/P1/P2 回歸守門），雙簽章（`1227-1936` / `code-189fc1e87d80`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（72 支語法、51 支單元測試 478/478、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；經三路全新獨立 Neon 終審紅隊逐項實測全數取得 **🟢 GO（A 8/8、B 7/7、C 10/10 組）**。**未覆蓋**：實體手機實機觸控。
 
 - **v5.0.1 真人模擬實戰逐幀錄影審查與 3 項 UI 精修（1227-1250 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 7cf7ea5b5）**
   - **翡翠金邊安全撤離主鈕（`styles/rpg-scene.css`、`rpg/rpg-scene-hall-modal.js`）**：首輪逐幀審查影片抓出樓層抉擇彈窗「見好就收・立即撤離帶走全部戰利品」因套用僅限 `#rpg-boss-hall-modal` 的按鈕類名而呈現無框白字；改設專屬 `.rpg-toi-extract-btn`（古典翡翠深綠漸層＋2px 亮金邊框＋hover 提亮），一眼可辨。

@@ -87,7 +87,22 @@
         return (root && root.player && root.player.cls) ? root.player : null;
     }
 
+    function isSandboxActiveNow(deps) {
+        if (deps && typeof deps.isSandboxActive === 'function') {
+            try { return !!deps.isSandboxActive(); } catch (e0) {}
+        }
+        try {
+            if (root && root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function') {
+                return !!root.MOD_SANDBOX_RULES.isActive();
+            }
+        } catch (e1) {}
+        return false;
+    }
+
     function checkWriterGate(deps) {
+        if (isSandboxActiveNow(deps)) {
+            return { ok: false, reason: 'sandbox_readonly' };
+        }
         if (deps && typeof deps.canWriteNow === 'function') {
             var r0 = deps.canWriteNow();
             return (r0 && r0.ok) ? { ok: true } : { ok: false, reason: (r0 && r0.reason) || 'read_only_tab' };
@@ -257,7 +272,7 @@
         if (!eqItem || isVirtualArrow(eqItem)) return;
         if (deps && typeof deps.invMergeBack === 'function') {
             if (deps.invMergeBack(eqItem)) return;
-        } else if (typeof invMergeBack === 'function' && p === getLivePlayer()) {
+        } else if (typeof invMergeBack === 'function' && p === getLivePlayer(deps)) {
             if (invMergeBack(eqItem)) return;
         } else {
             var sig = canonicalSig(eqItem, dbItems);
@@ -275,9 +290,11 @@
     }
 
     function runSafeTransaction(label, p, action, deps) {
-        var runTx = (deps && deps.runItemTransaction)
-            || (typeof runItemTransaction === 'function' ? runItemTransaction : null);
-        if (runTx && p === getLivePlayer()) {
+        if (deps && typeof deps.runItemTransaction === 'function') {
+            return Promise.resolve(deps.runItemTransaction(label, action));
+        }
+        var runTx = typeof runItemTransaction === 'function' ? runItemTransaction : null;
+        if (runTx && p === getLivePlayer(deps)) {
             return Promise.resolve(runTx(label, action));
         }
         // 單元測試或無全域交易包裝時，做同步深拷貝原子回滾
@@ -295,10 +312,15 @@
     }
 
     function callPostEquipHooks(p, deps) {
-        try { if (deps && typeof deps.syncShahaArrow === 'function') deps.syncShahaArrow(); else if (typeof syncShahaArrow === 'function' && p === getLivePlayer()) syncShahaArrow(); } catch (e0) {}
-        try { if (deps && typeof deps.syncDualWield === 'function') deps.syncDualWield(); else if (typeof syncDualWield === 'function' && p === getLivePlayer()) syncDualWield(); } catch (e1) {}
-        try { if (deps && typeof deps.calcStats === 'function') deps.calcStats(); else if (typeof calcStats === 'function' && p === getLivePlayer()) calcStats(); } catch (e2) {}
-        try { if (deps && typeof deps.saveGame === 'function') return deps.saveGame(); else if (typeof saveGame === 'function' && p === getLivePlayer()) return saveGame(); } catch (e3) { return false; }
+        var liveP = getLivePlayer(deps);
+        try { if (deps && typeof deps.syncShahaArrow === 'function') deps.syncShahaArrow(); else if (typeof syncShahaArrow === 'function' && p === liveP) syncShahaArrow(); } catch (e0) {}
+        try { if (deps && typeof deps.syncDualWield === 'function') deps.syncDualWield(); else if (typeof syncDualWield === 'function' && p === liveP) syncDualWield(); } catch (e1) {}
+        try {
+            if (deps && typeof deps.calcStats === 'function') deps.calcStats();
+            else if (deps && typeof deps.recomputeStats === 'function') deps.recomputeStats();
+            else if (typeof calcStats === 'function' && p === liveP) calcStats();
+        } catch (e2) {}
+        try { if (deps && typeof deps.saveGame === 'function') return deps.saveGame(); else if (typeof saveGame === 'function' && p === liveP) return saveGame(); } catch (e3) { return false; }
         return true;
     }
 
@@ -407,14 +429,14 @@
                 if (curEq.bless === 'cursed') continue;
                 var curSig = canonicalSig(curEq, dbItems);
                 if (desiredSigs[curSlot] === curSig) continue;
-                // 若別的目標槽正需要這件裝備，先退回背包以供目標槽領取
+                // 若別的目標槽正需要這件裝備（且該目標槽本身未被詛咒鎖死），先退回背包以供目標槽領取
                 var neededElsewhere = false;
                 for (var oi = 0; oi < GEAR_SLOTS.length; oi++) {
                     var oSl = GEAR_SLOTS[oi];
-                    if (oSl !== curSlot && desiredSigs[oSl] === curSig) {
-                        neededElsewhere = true;
-                        break;
-                    }
+                    if (oSl === curSlot || desiredSigs[oSl] !== curSig) continue;
+                    if (p.eq[oSl] && p.eq[oSl].bless === 'cursed') continue;
+                    neededElsewhere = true;
+                    break;
                 }
                 if (neededElsewhere) {
                     p.eq[curSlot] = null;
@@ -503,15 +525,27 @@
                     }
                 }
 
-                // 雙手武器 ↔ 盾牌、副手武器 ↔ 盾牌／臂甲互斥防詛咒檢查與安全退回
-                if (slot === 'wpn' && isTwoHandedWeapon(invItem, dbItems, deps) && p.eq.shield && !(dbItems[p.eq.shield.id] && dbItems[p.eq.shield.id].armguard)) {
-                    if (p.eq.shield.bless === 'cursed') {
+                // 雙手武器 ↔ 盾牌／副手武器、副手武器 ↔ 盾牌／臂甲互斥防詛咒檢查與安全退回
+                if (slot === 'wpn' && isTwoHandedWeapon(invItem, dbItems, deps)) {
+                    var hasNonArmguardShield = !!(p.eq.shield && !(dbItems[p.eq.shield.id] && dbItems[p.eq.shield.id].armguard));
+                    if (hasNonArmguardShield && p.eq.shield.bless === 'cursed') {
                         summary.skippedCursed.push({ slot: 'shield', name: formatItemLabel(p.eq.shield, dbItems) });
                         continue;
                     }
-                    var oldSh = p.eq.shield;
-                    p.eq.shield = null;
-                    mergeBackToInv(p, oldSh, dbItems, deps);
+                    if (p.eq.offwpn && p.eq.offwpn.bless === 'cursed') {
+                        summary.skippedCursed.push({ slot: 'offwpn', name: formatItemLabel(p.eq.offwpn, dbItems) });
+                        continue;
+                    }
+                    if (hasNonArmguardShield) {
+                        var oldSh = p.eq.shield;
+                        p.eq.shield = null;
+                        mergeBackToInv(p, oldSh, dbItems, deps);
+                    }
+                    if (p.eq.offwpn) {
+                        var oldOff2h = p.eq.offwpn;
+                        p.eq.offwpn = null;
+                        mergeBackToInv(p, oldOff2h, dbItems, deps);
+                    }
                 } else if (slot === 'shield' && !(def && def.armguard) && p.eq.wpn && isTwoHandedWeapon(p.eq.wpn, dbItems, deps)) {
                     if (p.eq.wpn.bless === 'cursed') {
                         summary.skippedCursed.push({ slot: 'wpn', name: formatItemLabel(p.eq.wpn, dbItems) });
@@ -551,7 +585,9 @@
                     failReason = 'inventory_index_lost';
                     throw new Error(failReason);
                 }
-                var equippedCopy = Object.assign({}, invItem, { cnt: 1, uid: callUid(deps) });
+                var curQty = itemQty(invItem);
+                var keepUid = (curQty <= 1 && invItem.uid) ? invItem.uid : callUid(deps);
+                var equippedCopy = Object.assign({}, invItem, { cnt: 1, uid: keepUid });
                 equippedCopy.junk = false;
                 delete equippedCopy.junkSince;
                 delete equippedCopy._autoSellQty;
@@ -638,7 +674,7 @@
         var resWi = Number(def.resWind) || 0;
         var resF = Number(def.resFire) || 0;
         var dmgScore = (Number(def.dmgS) || 0) + (Number(def.dmgL) || 0) + (Number(def.hit) || 0) * 1.4
-            + (Number(def.dmg) || 0) * 2.5 + (Number(def.sp) || 0) * 6 + Math.max(0, en) * 2.2
+            + ((Number(def.dmg) || 0) + (Number(def.dmgBonus) || 0)) * 2.5 + (Number(def.sp) || 0) * 6 + Math.max(0, en) * 2.2
             + (item.bless === true ? 4 : 0) + (item.anc ? 6 : 0);
         if (focus === 'earth') return resE * 100 + mrVal * 1.5 + acBonus * 1.2 + dmgScore * 0.25;
         if (focus === 'water') return resW * 100 + mrVal * 1.5 + acBonus * 1.2 + dmgScore * 0.25;
@@ -702,9 +738,8 @@
                 chosen[slot] = { id: eq[slot].id, sig: canonicalSig(eq[slot], dbItems), name: formatItemLabel(eq[slot], dbItems) };
                 continue;
             }
-            // 若主手已選雙手武器，盾牌位只允許臂甲
-            var wpnChosen = chosen.wpn ? dbItems[chosen.wpn.id] : null;
-            var wpnIs2H = !!(wpnChosen && (wpnChosen.w2h || wpnChosen.isBow));
+            // 若主手已選雙手武器（含戰士巨斧精通判定），盾牌位只允許臂甲
+            var wpnIs2H = !!(chosen.wpn && isTwoHandedWeapon({ id: chosen.wpn.id }, dbItems, deps));
             var cands = candidatesForSlot(slot);
             var picked = null;
             for (var ci = 0; ci < cands.length; ci++) {

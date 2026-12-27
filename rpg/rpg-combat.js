@@ -1287,6 +1287,8 @@
                 castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
                 castBaseDmg: bossStats ? (Number(bossStats.castBaseDmg) || 0) : 0,
                 toiRareMult: bossStats ? (Number(bossStats.lootRareMult) || 1) : 1,
+                massCancel: !!(bossStats && bossStats.massCancel),
+                isToiBoss: !!(bossStats && (bossStats.isToi || bossStats.toiFloor > 0)),
                 atkDmgScale: bossStats ? (Number(bossStats.atkDmgScale) || 1) : 1,
                 castFloorScale: bossStats ? (Number(bossStats.castFloorScale) || 1) : 1,
                 oathCastTimeScale: bossStats ? (Number(bossStats.oathCastTimeScale) || 1) : 1,
@@ -1785,7 +1787,7 @@
                     hallReport.bossId = toiWinSpec.id;
                     hallReport.bossName = toiWinSpec.displayName;
                     hallReport.isToi = true;
-                    hallReport.toiFloorNum = toiWinSpec.floorNum;
+                    hallReport.toiFloorNum = toiWinSpec.floor;
                     hallReport.toiFloorLabel = toiWinSpec.floorLabel;
                 }
                 hallReport.oaths = state.bossHall.oaths.slice();
@@ -1869,13 +1871,13 @@
         // 血壁空間：本次傷害屬於被反射的那一系就彈回攻擊者。直接扣攻擊者的血、不再走 damageMob，因此不會遞迴
         function applyReflectWall(mob, rawDmg, meta) {
             var rw = mob.reflectWall;
-            if (!rw || rw.until <= state.simTimeSec || meta.counter || meta.dot) return;
-            if ((meta.magic ? 'magic' : (meta.ranged ? 'ranged' : 'melee')) !== rw.kind) return;
+            if (!rw || rw.until <= state.simTimeSec || meta.counter || meta.dot || meta.noReflect) return false;
+            if ((meta.magic ? 'magic' : (meta.ranged ? 'ranged' : 'melee')) !== rw.kind) return false;
             var uid = meta.sourceUid || 'player';
             var comp = null;
             if (uid !== 'player') {
                 comp = state.companions.find(function (c) { return c.uid === uid; });
-                if (!comp || comp.state === COMPANION_STATES.DOWNED) return;
+                if (!comp || comp.state === COMPANION_STATES.DOWNED) return false;
             }
             // 單次上限為攻擊者最大生命的 35%，一次爆擊不會直接把滿血的人彈死
             var dmg = Math.max(1, Math.min(Math.round(rawDmg * (rw.ratio || wallReflectRatio(mob))), Math.floor((comp || player).mhp * GILTAS_WALL_CAP_PCT)));
@@ -1884,12 +1886,13 @@
                 dmg = rushTakenDmg(dmg);
             } else if (isAbsBarrierOn()) {
                 emitShieldAbsorb(mob, '血壁空間');
-                return;
+                return true;
             } else {
                 dmg = damagePlayer(dmg, mob);
-                if (dmg <= 0) return;
+                if (dmg <= 0) return false;
             }
             emit({ type: 'boss_reflect_wall_hit', mobUid: mob.uid, mobName: mob.name, sourceUid: uid, kind: rw.kind, dmg: dmg, u: mob.u, v: mob.v });
+            return true;
         }
 
         function damageMob(mob, dmg, meta) {
@@ -1912,7 +1915,7 @@
                 if (dmgMod !== 1) dmg = Math.max(1, Math.round(dmg * dmgMod));
                 var lethal = dmg >= mob.hp; // 最後一擊不反彈（血壁與架勢皆同），避免同歸於盡
                 if (mob.reflectWall && !lethal) applyReflectWall(mob, rawForReflect, meta);
-                if (stanceOn && meta.melee && !lethal) {
+                if (stanceOn && meta.melee && !lethal && !meta.noReflect) {
                     var reflectDmg = Math.max(1, Math.round(rawForReflect * (isPartBroken(mob) ? KURT_BROKEN_STANCE_REFLECT : KURT_STANCE_REFLECT)));
                     var srcUidR = meta.sourceUid || 'player';
                     if (srcUidR === 'player') {
@@ -1992,6 +1995,7 @@
             // 強制所有正在追擊的怪脫戰回位；水龍治療水珠不應漂移回血，直接清場並重置召喚狀態
             for (var i = 0; i < state.mobs.length; i++) {
                 var m = state.mobs[i];
+                if (m.armorBreakUntil) m.armorBreakUntil = 0;
                 if (m.role === 'boss' && m.summonedAdds) m.summonedAdds = false;
                 if (m.isHealOrb) continue;
                 if (m.state === MOB_STATES.CHASE || m.state === MOB_STATES.ATTACK) {
@@ -2008,6 +2012,7 @@
             player.potFrostUntil = 0;
             player.hp = player.mhp;
             player.mp = player.mmp;
+            state.synergy = { energy: 0, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 };
             recallToSafeZone('revive');
             emit({ type: 'player_revive', u: player.u, v: player.v });
         }
@@ -2135,7 +2140,7 @@
                         failReport.bossId = toiFailSpec.id;
                         failReport.bossName = toiFailSpec.displayName;
                         failReport.isToi = true;
-                        failReport.toiFloorNum = toiFailSpec.floorNum;
+                        failReport.toiFloorNum = toiFailSpec.floor;
                         failReport.toiFloorLabel = toiFailSpec.floorLabel;
                     }
                     failReport.oaths = state.bossHall.oaths.slice();
@@ -3432,13 +3437,17 @@
                 }
 
                 // 計算主角終極奧義多段爆發（物攻走真實揮擊、法職走魔攻公式）
+                // 多段奧義對反傷／血壁整輪僅於第 1 段結算一次（防止 3–5 段連彈突破 35% 上限秒殺滿血主角），且主角死亡即刻中止迴圈
                 var uHits = Math.max(1, ult.hits || 3);
                 var totalPlayerDmg = 0;
                 var partBefore = (uTgt.partBreak && uTgt.partBreak.dmg) || 0;
                 var partBrokenBefore = !!(uTgt.partBreak && uTgt.partBreak.broken);
                 var uDead = false;
                 for (var uhi = 0; uhi < uHits; uhi++) {
-                    if (uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) { uDead = true; break; }
+                    if (player.dead || uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) {
+                        if (uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) uDead = true;
+                        break;
+                    }
                     var hitDmg = 0;
                     var isCrit = true;
                     if (ult.mode === 'magic') {
@@ -3451,18 +3460,23 @@
                         var perMult = Math.max(1.05, equivMult / uHits);
                         var atkObj = getPlayerAttacker();
                         var baseSw = computePhysicalHit(rng, atkObj, uTgt);
-                        var floorSwing = Math.max(25, Math.round((atkObj.wpnMax || 16) + (atkObj.meleeDmg || 12) + (atkObj.extraDmg || 0)));
+                        var wpnDie = uTgt.size === 'L' ? (atkObj.wpnDmgL || 16) : (atkObj.wpnDmgS || 16);
+                        var baseStatDmg = (ult.mode === 'ranged' && atkObj.rangedDmg != null) ? atkObj.rangedDmg : (atkObj.meleeDmg || 12);
+                        var floorSwing = Math.max(25, Math.round(wpnDie + baseStatDmg + (atkObj.extraDmg || 0)));
                         var swRaw = baseSw.hit ? Math.max(floorSwing, baseSw.dmg) : floorSwing;
                         hitDmg = Math.max(30, Math.round(swRaw * perMult));
                         isCrit = true;
                     }
-                    totalPlayerDmg += hitDmg;
+                    var hpBeforeP = uTgt.hp;
                     uDead = damageMob(uTgt, hitDmg, {
                         sourceUid: 'player',
                         hit: true,
                         heavy: true,
                         crit: isCrit,
                         melee: ult.mode === 'melee',
+                        ranged: ult.mode === 'ranged',
+                        magic: ult.mode === 'magic',
+                        noReflect: uhi > 0,
                         ele: ult.ele,
                         skillId: ult.id,
                         hits: uHits,
@@ -3470,18 +3484,19 @@
                         partDmgMult: ult.partMult,
                         noSynergyGain: true
                     });
+                    totalPlayerDmg += Math.max(0, hpBeforeP - uTgt.hp);
                 }
 
-                // 全體存活同行同伴同步發動連攜合擊（即使正在躲圈亦於原位發射合擊光束不拉進危險區）
+                // 全體存活同行同伴同步發動連攜合擊（主角若已被反死或目標已死則不發動，且不對屍體射光束）
                 var allyOrigins = [];
                 var totalAllyDmg = 0;
                 for (var uci = 0; uci < state.companions.length; uci++) {
+                    if (player.dead || uDead || uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) break;
                     var uc = state.companions[uci];
                     if (!uc || uc.state === COMPANION_STATES.DOWNED || uc.hp <= 0) continue;
                     allyOrigins.push({ uid: uc.uid, name: uc.name, u: uc.u, v: uc.v });
-                    if (uDead || uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) continue;
-                    var cBase = Math.max(14, Math.round(((uc.meleeDmg || 22) + (uc.extraDmg || 6) + (uc.weaponMax || 14)) * (ult.allyMult || 1.9)));
-                    totalAllyDmg += cBase;
+                    var cBase = Math.max(14, Math.round(((uc.meleeDmg || 22) + (uc.extraDmg || 6) + (uc.weaponMax || uc.wpnDmgL || uc.wpnDmgS || 14)) * (ult.allyMult || 1.9)));
+                    var isCompMagic = uc.attackKind === 'mage' || uc.cls === 'mage' || uc.cls === 'illusion';
                     emit({
                         type: 'companion_attack',
                         compUid: uc.uid,
@@ -3491,18 +3506,24 @@
                         dmg: cBase,
                         hit: true,
                         rally: true,
-                        ranged: true
+                        ranged: !isCompMagic,
+                        magic: isCompMagic
                     });
+                    var hpBeforeC = uTgt.hp;
                     uDead = damageMob(uTgt, cBase, {
                         sourceUid: uc.uid,
                         hit: true,
                         heavy: true,
                         crit: true,
                         melee: false,
+                        ranged: !isCompMagic,
+                        magic: isCompMagic,
+                        noReflect: false,
                         ele: ult.ele,
                         partDmgMult: ult.partMult,
                         noSynergyGain: true
                     });
+                    totalAllyDmg += Math.max(0, hpBeforeC - uTgt.hp);
                 }
 
                 var partAfter = (uTgt.partBreak && uTgt.partBreak.dmg) || 0;
@@ -4368,8 +4389,12 @@
                         }
 
                         if (cs.vampHeal && totalVampDrain > 0 && m.state !== MOB_STATES.DEAD) {
-                            var healSelf = Math.max(20, Math.round(totalVampDrain * 0.45));
+                            var vampRatio = (m.mobId === 'pride_vampire_boss' && isPartBroken(m)) ? 0.22 : 0.45;
+                            var healSelf = Math.max(20, Math.round(totalVampDrain * vampRatio));
+                            var oldBossHp = m.hp;
                             m.hp = Math.min(m.maxHp, m.hp + healSelf);
+                            var actualHeal = Math.max(0, Math.round(m.hp - oldBossHp));
+                            if (actualHeal > 0) emit({ type: 'boss_vamp_heal', mobUid: m.uid, mobName: m.name, amount: actualHeal, u: m.u, v: m.v });
                         }
                         if (playerZone) counterAttacker(m, 'cast');
                     }
