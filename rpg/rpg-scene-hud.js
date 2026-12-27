@@ -58,6 +58,7 @@
             '    <button type="button" id="rpg-tac-tele" class="rpg-tac-btn" title="消耗瞬間移動卷軸短距閃招（無無敵幀，4 秒冷卻）[Q]">[Q] 瞬移</button>',
             '    <button type="button" id="rpg-tac-shield" class="rpg-tac-btn" title="施放職業專屬限時護盾（聖結界／反擊屏障／絕對屏障）[E]">[E] 護盾</button>',
             '    <button type="button" id="rpg-tac-scatter" class="rpg-tac-btn" title="命令同行夥伴立即散開躲避紅圈（再次按下歸位）[V]">[V] 散開</button>',
+            '    <button type="button" id="rpg-tac-ult" class="rpg-tac-btn rpg-tac-ult" title="累積小隊連攜能量達 100% 時釋放職業終極奧義與全員合擊破部位 [R]">[R] 奧義 0%</button>',
             '  </div>',
             '</div>',
 
@@ -279,7 +280,7 @@
         var partBreakLabelEl = el('part-break-label'), partBreakBarEl = el('part-break-bar');
         var reflectWallBannerEl = el('reflect-wall-banner'), frostBannerEl = el('frost-banner');
         var debuffStripEl = el('debuff-strip'), tacBarEl = el('tactical-bar'), tacTeleBtnEl = el('tac-tele');
-        var tacShieldBtnEl = el('tac-shield'), tacScatterBtnEl = el('tac-scatter');
+        var tacShieldBtnEl = el('tac-shield'), tacScatterBtnEl = el('tac-scatter'), tacUltBtnEl = el('tac-ult');
         ctx.lastFormalCommitOk = true;
         var sfxBtnEl = el('btn-sfx'), bgmBtnEl = el('btn-bgm');
         if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
@@ -599,11 +600,8 @@
             if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
             var r = engine.dispatchCommand({ type: 'use_teleport_scroll' });
             if (r && !r.ok) {
-                if (r.reason === 'no_teleport_scroll') showToast('背包缺少瞬間移動卷軸！', '#fca5a5');
-                else if (r.reason === 'blocked') showToast('前方受阻，瞬移未消耗卷軸', '#fde047');
-                else if (r.reason === 'cooldown') showToast('瞬移卷軸冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
-                else if (r.reason === 'abs_barrier') showToast('絕對屏障期間無法使用瞬移卷軸', '#fca5a5');
-                else if (r.reason === 'stunned') showToast('暈眩或麻痺狀態無法使用瞬移卷軸', '#fca5a5');
+                var tm = { no_teleport_scroll: '背包缺少瞬間移動卷軸！', blocked: '前方受阻，瞬移未消耗卷軸', cooldown: '瞬移卷軸冷卻中（' + (r.cdLeft || 0) + 's）', abs_barrier: '絕對屏障期間無法使用瞬移卷軸', stunned: '暈眩或麻痺狀態無法使用瞬移卷軸' };
+                if (tm[r.reason]) showToast(tm[r.reason], (r.reason === 'blocked' || r.reason === 'cooldown') ? '#fde047' : '#fca5a5');
             }
             syncHud();
             return r;
@@ -613,10 +611,8 @@
             if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
             var r = engine.dispatchCommand({ type: 'cast_tactical_shield' });
             if (r && !r.ok) {
-                if (r.reason === 'no_shield_skill') showToast('尚未習得聖結界／反擊屏障／絕對屏障', '#cbd5e1');
-                else if (r.reason === 'silenced') showToast('沉默中！暫時無法施放護盾法術', '#e879f9');
-                else if (r.reason === 'cooldown') showToast('護盾冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
-                else if (r.reason === 'no_mp') showToast('魔力不足，無法施放護盾', '#93c5fd');
+                var sm = { no_shield_skill: '尚未習得聖結界／反擊屏障／絕對屏障', silenced: '沉默中！暫時無法施放護盾法術', cooldown: '護盾冷卻中（' + (r.cdLeft || 0) + 's）', no_mp: '魔力不足，無法施放護盾' };
+                if (sm[r.reason]) showToast(sm[r.reason], r.reason === 'silenced' ? '#e879f9' : '#fde047');
             }
             syncHud();
             return r;
@@ -629,13 +625,22 @@
                 if (r.reason === 'no_companions') showToast('目前沒有同行夥伴可下達散開指令', '#cbd5e1');
                 else if (r.reason === 'cooldown') showToast('散開指令冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
             }
-            syncHud();
-            return r;
+            syncHud(); return r;
+        }
+        function triggerSynergyUltimateAction() {
+            if (ui.rushModalOpen) return { ok: false, reason: 'rush_modal_open' };
+            var r = engine.dispatchCommand({ type: 'cast_synergy_ultimate' });
+            if (r && !r.ok) {
+                var rMap = { not_enough_energy: '血盟連攜能量不足（目前 ' + (r.energy || 0) + '%／需 100%）', cooldown: '終極奧義冷卻中（' + (r.cdLeft || 0) + 's）', no_target: '場上目前沒有可鎖定的目標', abs_barrier: '絕對屏障期間無法施放終極奧義', stunned: '暈眩或麻痺狀態無法施放終極奧義', silenced: '沉默狀態無法施放終極奧義' };
+                if (rMap[r.reason]) showToast(rMap[r.reason], r.reason === 'silenced' ? '#e879f9' : '#fde047');
+            }
+            syncHud(); return r;
         }
 
         bindButton(tacTeleBtnEl, triggerTeleportScrollAction);
         bindButton(tacShieldBtnEl, triggerTacticalShieldAction);
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
+        bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -2031,6 +2036,15 @@
                                 ? ('[V] 歸位 ' + scRem.toFixed(1) + 's')
                                 : (scCd > 0.05 ? ('[V] 散開 ' + Math.ceil(scCd) + 's') : '[V] 散開躲圈');
                         }
+                        if (tacUltBtnEl && snapTac.synergy) {
+                            var sy = snapTac.synergy, syPct = Math.max(0, Math.min(100, Number(sy.pct) || 0)), syCd = Number(sy.cdSec) || 0, syReady = !!(sy.ready && !p.dead);
+                            tacUltBtnEl.disabled = !!(p.dead || !syReady);
+                            tacUltBtnEl.classList.toggle('is-ready', syReady);
+                            tacUltBtnEl.classList.toggle('is-cd', !syReady);
+                            tacUltBtnEl.style.setProperty('--ult-pct', syPct + '%');
+                            tacUltBtnEl.title = '【' + (sy.ultName || '終極奧義') + '】連攜能量 ' + syPct + '%／100% [R]';
+                            tacUltBtnEl.textContent = syReady ? ('[R] ' + (sy.shortLabel || '奧義') + ' 就緒') : (syCd > 0.05 ? ('[R] 冷卻 ' + Math.ceil(syCd) + 's') : ('[R] 奧義 ' + syPct + '%'));
+                        }
                     }
                 } else {
                     bossBarWrapEl.style.display = 'none';
@@ -2164,7 +2178,7 @@
         return {
             ui, rpgSfx, rpgBgm, bossHallModalEl, battleReportModalEl, deathMsgEl, exitModalEl,
             showToast, appendLog, translateSyncError, triggerHotbarFKey, switchHotbarPage,
-            triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction,
+            triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction, triggerSynergyUltimateAction,
             triggerHotbarSlot, rebuildHotbarButtons, applyPlayerStatsObj, applySandboxPowerTier,
             renderMinimap, resolveOpeningZoom, computeOpeningCamFocus, applyQuality, setAppearance, applyCompanionPreset,
             switchMap, enterBossHall, startBossRush, handleBossHallCleared, handleBossHallFailed,

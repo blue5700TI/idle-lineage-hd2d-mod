@@ -368,11 +368,15 @@
 .rpg-debuff-tag.is-burn{background:rgba(124,45,18,0.92);border-color:#fb923c;color:#ffedd5;}
 .rpg-debuff-tag.is-poison{background:rgba(20,83,45,0.92);border-color:#4ade80;color:#dcfce7;}
 #rpg-tactical-bar{display:flex;gap:5px;margin-top:5px;pointer-events:auto;justify-content:center;}
-.rpg-tac-btn{flex:1;min-width:0;padding:3px 5px;cursor:pointer;font-size:10.5px;font-weight:700;color:#efe5cf;background:linear-gradient(180deg,rgba(44,36,26,0.94) 0%,rgba(20,16,12,0.96) 100%);border:1px solid #8a734a;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}
+#rpg-tactical-bar{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;}
+.rpg-tac-btn{min-width:0;padding:3px 5px;cursor:pointer;font-size:10.5px;font-weight:700;color:#efe5cf;background:linear-gradient(180deg,rgba(44,36,26,0.94) 0%,rgba(20,16,12,0.96) 100%);border:1px solid #8a734a;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}
 .rpg-tac-btn:hover{border-color:#f5d58c;filter:brightness(1.14);}
 .rpg-tac-btn.is-active{border-color:#fde047;background:linear-gradient(180deg,rgba(120,82,20,0.95) 0%,rgba(68,44,10,0.96) 100%);color:#fef08a;box-shadow:0 0 8px rgba(250,204,21,0.35);}
 .rpg-tac-btn.is-scatter{border-color:#38bdf8;background:linear-gradient(180deg,rgba(14,74,110,0.95) 0%,rgba(12,38,64,0.96) 100%);color:#bae6fd;box-shadow:0 0 8px rgba(56,189,248,0.35);}
 .rpg-tac-btn.is-cd,.rpg-tac-btn:disabled{opacity:0.58;cursor:not-allowed;}
+.rpg-tac-ult{position:relative;background:linear-gradient(90deg,rgba(161,98,7,0.72) 0%,rgba(202,138,4,0.72) var(--ult-pct,0%),rgba(22,18,14,0.96) var(--ult-pct,0%),rgba(22,18,14,0.96) 100%);border-color:#9a7838;}
+.rpg-tac-ult.is-ready{opacity:1 !important;cursor:pointer !important;border-color:#fde047;color:#fffbeb;background:linear-gradient(180deg,rgba(180,83,9,0.96) 0%,rgba(120,53,15,0.98) 100%);box-shadow:0 0 12px rgba(250,204,21,0.58),inset 0 1px 0 rgba(255,251,235,0.45);animation:rpgUltPulse 1.2s ease-in-out infinite;}
+@keyframes rpgUltPulse{0%,100%{filter:brightness(1.0);}50%{filter:brightness(1.22);}}
 .rpg-rep-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px;padding-top:6px;border-top:1px solid #4d4131;}
 .rpg-rep-btn{padding:7px 15px;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:0.5px;color:#efe5cf;background:linear-gradient(180deg,#3d362c 0%,#211d18 100%);border:1px solid #96825f;text-shadow:0 1px 2px #000;}
 .rpg-rep-btn:hover{filter:brightness(1.16);border-color:#ebd098;color:#fff7e0;}

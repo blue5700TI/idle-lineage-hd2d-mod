@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 推進三彈連發，已完成第一彈 `v4.11.0`，0% Claude / 0% Codex，未推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 推進三彈連發，已完成第一彈 `v4.11.0`＋第二彈 `v4.12.0`，0% Claude / 0% Codex，未推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地最新提交 `v4.11.0`（一鍵裝備方案與原子安全換裝），尚未 push，等三彈全部完成後請示使用者親口點頭再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1140` / `code-42b855661d0c`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地累積 `v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位），尚未 push，等三彈全部完成後請示使用者親口點頭再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1151` / `code-71f1bcf8bc7c`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.12.0 全 8 大職業終極奧義與小隊合擊連攜破部位系統（1227-1148 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 12173ae26）**
+  - **全 8 職專屬終極奧義表與連攜充能引擎（`rpg/rpg-combat.js`，0 Emoji）**：嚴格對齊 `js/00-data.js` 真實技能鍵值（王族 `sk_royal_kingguard` 王者號令・天威審判、騎士 `sk_counter_barrier` 反擊屏障・霸王破陣、妖精 `sk_elf_preciseshot` 精準射擊・神風五連矢、法師 `sk_disintegrate` 究極光裂術、黑妖 `sk_dark_armorbreak` 破壞盔甲・影襲三斬、龍騎 `sk_dragon_deathlightning` 奪命之雷・龍血屠戮、幻術 `sk_illu_avatar` 幻覺：化身・心靈粉碎、戰士 `sk_warrior_outlaw` 亡命之徒・泰坦裂地）；透過普攻（+3.5/+5）、技能（+7）、傭兵攻擊（+1.2）、手動斷招（+25）、閃避紅圈（+14）與擊碎召喚物（+18）累積連攜氣槽至 100%，連戰關間保留最多 50%，`grant_synergy_energy` 於 `liveSyncMode` 嚴格拒絕防作弊。
+  - **全員合擊與 2.2×–2.6× 破部位爆發**：按 `[R]` 釋放時自動強斷蓄力首領、先開 3.0–3.5s 強制破綻窗再執行主角多段真實揮擊／魔攻奧義＋全體存活同行夥伴原位同步齊射（破部位傷害倍率 2.2×–2.6×），並觸發職業專屬戰術效果（王族／幻術全隊增傷光環、騎士／戰士減傷霸體、黑妖 6s 破甲 +22% 易傷、龍騎 15% 最大生命吸血）。
+  - **戰術列 `[R]` 充能條與 2026 合擊演出（`rpg/rpg-scene-hud.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-vfx.js`、`styles/rpg-scene.css`）**：底部戰術列新增第 4 顆 `#rpg-tac-ult`（金焰橫向進度條＋滿槽脈衝發光），接通鍵盤 `R` 熱鍵（連戰選卡彈窗期間嚴格攔截），`rpg-scene-hud.js` 維持 2,199 行不破 2,200 瘦身守門；`rpg-scene-vfx.js` 新增雙層擴散星芒衝擊波（`synergy_ring`）、全員合擊雷光束連線（`synergy_beam`）、震屏與雙重古典戰歌音效。
+  - **驗證**：新增 `tests/unit/v4120-class-ultimates-synergy.test.mjs`（5 項全過）；雙簽章（`1227-1151` / `code-71f1bcf8bc7c`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（71 支語法、49 支單元測試 469/469、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 進地龍殿堂實戰確認 `[R] 奧義` 充能閃耀與按鍵 `R` 觸發全隊光束合擊 VFX＋戰鬥日誌（`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼審查截圖。**未覆蓋**：實體手機實機觸控。
 
 - **v4.11.0 一鍵裝備方案（練功／四屬抗性／高魔防）與原子安全換裝（1227-1140 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 956d79482）**
   - **原子裝備方案核心（`mod/mod-equip-presets.js`，UMD 雙寫＋`AFK_TOGGLES` 逃生開關 `mod_equip_presets`，0 DOM / 0 Emoji）**：涵蓋 19 戰鬥裝備槽與等級解鎖，內建 6 套方案（練功輸出／地抗打王／水抗打王／風抗打王／火抗打王／高魔防套）與 10 王推薦方案對照；經原版 `runItemTransaction`＋`MOD_WRITER_LOCK.canWriteNow()` 原子執行，強制檢查全身＋背包非虛擬件數前後 100% 守恆（不含沙哈虛擬箭），完整處理雙手武／臂甲／盾牌互斥、詛咒裝備保護、唯一標記、同名耳環與雙戒上限 2，失敗整筆回滾；方案輕量存於 `player.modEquipPresets` 100% 相容 `SIG1`；另提供純唯讀 `recommendPresetLoadout()` 依抗性／魔防／輸出自動挑選最佳配裝。

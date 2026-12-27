@@ -171,6 +171,66 @@
     var BOSS_STAGGER_SEC = 3.0;
     var BOSS_STAGGER_DMG_MULT = 1.5;
 
+    // v4.12.0：全 8 大職業終極奧義與小隊合擊連攜破部位系統（嚴格對應 js/00-data.js 真實技能鍵值）
+    var SYNERGY_MAX = 100;
+    var SYNERGY_CD_SEC = 8.0;
+    var CLASS_ULTIMATES = Object.freeze({
+        royal: Object.freeze({
+            cls: 'royal', id: 'sk_royal_kingguard', name: '王者號令・天威審判', shortLabel: '王者號令',
+            mode: 'melee', hits: 3, dmgMult: 2.8, partMult: 2.4, staggerSec: 3.2, allyMult: 2.2,
+            auraSec: 8.0, auraDmgBonus: 0.18, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
+            ele: 'holy', color: '#fde047', hex: 0xfde047
+        }),
+        knight: Object.freeze({
+            cls: 'knight', id: 'sk_counter_barrier', name: '反擊屏障・霸王破陣', shortLabel: '霸王破陣',
+            mode: 'melee', hits: 2, dmgMult: 3.1, partMult: 2.5, staggerSec: 3.5, allyMult: 1.9,
+            auraSec: 5.0, auraDmgBonus: 0, auraDrBonus: 0.30, armorBreakSec: 0, healPct: 0,
+            ele: 'stun', color: '#fb923c', hex: 0xfb923c
+        }),
+        elf: Object.freeze({
+            cls: 'elf', id: 'sk_elf_preciseshot', name: '精準射擊・神風五連矢', shortLabel: '神風五連',
+            mode: 'ranged', hits: 5, dmgMult: 2.9, partMult: 2.2, staggerSec: 3.2, allyMult: 1.9,
+            auraSec: 6.0, auraDmgBonus: 0.12, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
+            ele: 'arrow', color: '#38bdf8', hex: 0x38bdf8
+        }),
+        mage: Object.freeze({
+            cls: 'mage', id: 'sk_disintegrate', name: '究極光裂術', shortLabel: '究極光裂',
+            mode: 'magic', hits: 3, dmgMult: 3.0, partMult: 2.2, staggerSec: 3.0, allyMult: 1.85,
+            auraSec: 0, auraDmgBonus: 0, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
+            magicTier: 10, baseDice: [10, 12], dmgBase: 95,
+            ele: 'holy', color: '#c084fc', hex: 0xc084fc
+        }),
+        dark: Object.freeze({
+            cls: 'dark', id: 'sk_dark_armorbreak', name: '破壞盔甲・影襲三斬', shortLabel: '破甲影襲',
+            mode: 'melee', hits: 3, dmgMult: 3.0, partMult: 2.6, staggerSec: 3.0, allyMult: 1.9,
+            auraSec: 0, auraDmgBonus: 0, auraDrBonus: 0, armorBreakSec: 6.0, healPct: 0,
+            ele: 'dark', color: '#f43f5e', hex: 0xf43f5e
+        }),
+        dragon: Object.freeze({
+            cls: 'dragon', id: 'sk_dragon_deathlightning', name: '奪命之雷・龍血屠戮', shortLabel: '奪命之雷',
+            mode: 'melee', hits: 4, dmgMult: 2.95, partMult: 2.5, staggerSec: 3.2, allyMult: 1.9,
+            auraSec: 0, auraDmgBonus: 0, auraDrBonus: 0, armorBreakSec: 0, healPct: 0.15,
+            ele: 'fire', color: '#f59e0b', hex: 0xf59e0b
+        }),
+        illusion: Object.freeze({
+            cls: 'illusion', id: 'sk_illu_avatar', name: '幻覺：化身・心靈粉碎', shortLabel: '幻覺化身',
+            mode: 'magic', hits: 3, dmgMult: 2.75, partMult: 2.2, staggerSec: 3.2, allyMult: 2.0,
+            auraSec: 8.0, auraDmgBonus: 0.20, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
+            magicTier: 8, baseDice: [8, 10], dmgBase: 72,
+            ele: 'holy', color: '#a855f7', hex: 0xa855f7
+        }),
+        warrior: Object.freeze({
+            cls: 'warrior', id: 'sk_warrior_outlaw', name: '亡命之徒・泰坦裂地', shortLabel: '泰坦裂地',
+            mode: 'melee', hits: 3, dmgMult: 3.2, partMult: 2.6, staggerSec: 3.5, allyMult: 1.9,
+            auraSec: 6.0, auraDmgBonus: 0, auraDrBonus: 0.25, armorBreakSec: 0, healPct: 0,
+            ele: 'stun', color: '#ef4444', hex: 0xef4444
+        })
+    });
+
+    function getUltimateForClass(cls) {
+        return CLASS_ULTIMATES[cls] || CLASS_ULTIMATES.royal;
+    }
+
     // 手動走位後暫停自動追擊的秒數（自動戰鬥本身不關閉）
     var MANUAL_MOVE_PAUSE_SEC = 0.55;
 
@@ -938,10 +998,22 @@
             companions: [],
             squadScatter: { until: 0, cdUntil: 0, threatKey: null, evadingCone: false, goals: {} },
             tacticalShield: null, // { id, until }
+            synergy: { energy: 0, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 },
             bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false, rush: null, rushMods: NEUTRAL_RUSH_MODS, settled: false, defeated: false }, // 本場生效的血盟誓約與連戰祝福，隨首領生成一起定案
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
         };
+
+        function addSynergyEnergy(delta) {
+            if (!(delta > 0) || player.dead) return;
+            var prev = state.synergy.energy || 0;
+            var next = Math.min(SYNERGY_MAX, +(prev + delta).toFixed(2));
+            state.synergy.energy = next;
+            if (prev < SYNERGY_MAX && next >= SYNERGY_MAX) {
+                var uDef = getUltimateForClass(player.cls);
+                emit({ type: 'synergy_ready', ultId: uDef.id, ultName: uDef.name, shortLabel: uDef.shortLabel, color: uDef.color, u: player.u, v: player.v });
+            }
+        }
 
         function resetBossPerf() {
             state.bossPerf = { castHitsTaken: 0, interrupts: 0, dodges: 0 };
@@ -1317,12 +1389,16 @@
             return !!(liveSyncMode && hallConfig.formalMode);
         }
 
-        // 只有斷招後的破綻期間打得動部位
-        function applyPartBreakDamage(mob, actualDmg) {
+        // 只有斷招後的破綻期間打得動部位（奧義合擊可額外套用 partMult 部位加倍）
+        function applyPartBreakDamage(mob, actualDmg, extraMult) {
             var pb = mob.partBreak;
-            if (!pb || pb.broken || !(mob.staggerUntil > state.simTimeSec) || !(actualDmg > 0)) return;
-            pb.dmg = Math.min(pb.maxHp, pb.dmg + Math.round(actualDmg * state.bossHall.rushMods.partDmgMult));
-            if (pb.dmg < pb.maxHp) return;
+            if (!pb || pb.broken || !(mob.staggerUntil > state.simTimeSec) || !(actualDmg > 0)) return 0;
+            var mult = state.bossHall.rushMods.partDmgMult * (extraMult > 0 ? extraMult : 1);
+            var added = Math.round(actualDmg * mult);
+            var before = pb.dmg;
+            pb.dmg = Math.min(pb.maxHp, pb.dmg + added);
+            var delta = pb.dmg - before;
+            if (pb.dmg < pb.maxHp) return delta;
             pb.broken = true;
             mob.staggerUntil = Math.max(mob.staggerUntil, state.simTimeSec + PART_BREAK_STAGGER_SEC);
             // 已經在進行中的招式也立刻吃到削弱（預警圈大小與詠唱時間不中途改變）
@@ -1334,6 +1410,7 @@
                 partId: pb.id, partName: pb.name, actionLabel: pb.actionLabel, effectDesc: pb.effectDesc,
                 u: mob.u, v: mob.v, bonusSigil: isFormalHall() && mob.difficultyTag !== 'practice' ? 1 : 0
             });
+            return delta;
         }
 
         function getBossPartBreak() {
@@ -1790,6 +1867,8 @@
                 var dmgMod = 1;
                 // 詠唱被斷後的「破綻」受傷 ×1.5（全王通用）；長老幻影存活時本體受傷 -25%
                 if (mob.staggerUntil > state.simTimeSec) dmgMod *= BOSS_STAGGER_DMG_MULT + mods.staggerMultBonus;
+                if (state.synergy.auraUntil > state.simTimeSec && state.synergy.auraDmgBonus > 0) dmgMod *= (1 + state.synergy.auraDmgBonus);
+                if (mob.armorBreakUntil > state.simTimeSec) dmgMod *= 1.22;
                 if (mob.role === 'boss' && mob.mobId === 'elder' && hasAlivePhantoms()) dmgMod *= ELDER_PHANTOM_SHIELD_MULT;
                 // 克特之盾・架勢：受傷 -75%，近戰命中反彈 25%（以減傷前的傷害計）
                 var stanceOn = mob.guardUntil > state.simTimeSec;
@@ -1842,10 +1921,18 @@
                 dmgEv.skillId = meta.skillId;
             }
             emit(dmgEv);
-            applyPartBreakDamage(mob, actualDmg);
+            applyPartBreakDamage(mob, actualDmg, meta.partDmgMult || 1);
             if (byPlayer) applyLifesteal(actualDmg);
+            if (!meta.noSynergyGain && actualDmg > 0) {
+                if (byPlayer) {
+                    addSynergyEnergy(3.5 + (meta.crit ? 1.5 : 0) + (meta.skillId ? 3.5 : 0));
+                } else if (meta.sourceUid && meta.sourceUid !== 'player') {
+                    addSynergyEnergy(1.2);
+                }
+            }
 
             if (mob.hp <= 0) {
+                if (!meta.noSynergyGain && mob.noLoot && mob.role !== 'boss') addSynergyEnergy(18);
                 settleMobKill(mob);
                 return true;
             }
@@ -1978,6 +2065,9 @@
             if (player.dead || isInSafeZone(player.u, player.v)) return 0;
             var immune = isAbsBarrierOn();
             dmg = shieldedDmg(dmg);
+            if (!immune && dmg > 0 && state.synergy.auraUntil > state.simTimeSec && state.synergy.auraDrBonus > 0) {
+                dmg = Math.max(1, Math.round(dmg * (1 - state.synergy.auraDrBonus)));
+            }
             player.hp = Math.max(0, player.hp - dmg);
             emit({
                 type: 'damage_number',
@@ -3214,6 +3304,198 @@
             if (cmd.type === 'cast_tactical_shield') return castTacticalShield();
             if (cmd.type === 'squad_scatter') return startSquadScatter();
             if (cmd.type === 'squad_regroup') return { ok: true, active: false, cancelled: endSquadScatter('regroup') };
+            if (cmd.type === 'grant_synergy_energy') {
+                if (liveSyncMode) return { ok: false, reason: 'forbidden_in_live_sync' };
+                var gAmt = Number(cmd.amount);
+                if (!(gAmt > 0)) gAmt = SYNERGY_MAX;
+                addSynergyEnergy(gAmt);
+                return { ok: true, energy: state.synergy.energy };
+            }
+            if (cmd.type === 'cast_synergy_ultimate') {
+                if (player.dead) return { ok: false, reason: 'dead' };
+                if (isPlayerStunned()) return { ok: false, reason: 'stunned' };
+                if (isPlayerSilenced()) return { ok: false, reason: 'silenced' };
+                if (isAbsBarrierOn()) return { ok: false, reason: 'abs_barrier' };
+                var synCdLeft = Math.max(0, (state.synergy.cdUntil || 0) - state.simTimeSec);
+                if (synCdLeft > 0.01) return { ok: false, reason: 'cooldown', cdLeft: +synCdLeft.toFixed(1) };
+                if ((state.synergy.energy || 0) < SYNERGY_MAX) {
+                    return { ok: false, reason: 'not_enough_energy', energy: Math.floor(state.synergy.energy || 0) };
+                }
+                // 自動鎖定目標：已鎖定存活目標 > 存活首領 > 最近存活敵人
+                var uTgt = findMob(state.targetMobUid);
+                if (!uTgt || uTgt.state === MOB_STATES.DEAD) {
+                    uTgt = null;
+                    for (var ui0 = 0; ui0 < state.mobs.length; ui0++) {
+                        if (state.mobs[ui0].role === 'boss' && state.mobs[ui0].state !== MOB_STATES.DEAD) { uTgt = state.mobs[ui0]; break; }
+                    }
+                    if (!uTgt) {
+                        var bestUd = Infinity;
+                        for (var ui1 = 0; ui1 < state.mobs.length; ui1++) {
+                            var cm1 = state.mobs[ui1];
+                            if (cm1.state === MOB_STATES.DEAD) continue;
+                            var d1 = dist2D(player.u, player.v, cm1.u, cm1.v);
+                            if (d1 < bestUd) { bestUd = d1; uTgt = cm1; }
+                        }
+                    }
+                }
+                if (!uTgt) return { ok: false, reason: 'no_target' };
+
+                var ult = getUltimateForClass(player.cls);
+                state.targetMobUid = uTgt.uid;
+                state.synergy.energy = 0;
+                state.synergy.cdUntil = state.simTimeSec + SYNERGY_CD_SEC;
+                player.dir8 = iso.gridVecToDir8(uTgt.u - player.u, uTgt.v - player.v);
+
+                // 先強斷目標蓄力並強制開啟破綻窗，讓整輪奧義與全隊合擊全部吃到破綻＋破部位加倍
+                var ultInterrupted = false;
+                if (uTgt.castState && uTgt.castState.duration > 0) {
+                    var uCast = uTgt.castState;
+                    uTgt.castState = null;
+                    uTgt.stunUntil = Math.max(uTgt.stunUntil || 0, state.simTimeSec + 2.5);
+                    state.bossPerf.interrupts += 1;
+                    ultInterrupted = true;
+                    emit({
+                        type: 'boss_cast_interrupted',
+                        sourceUid: 'player',
+                        mobUid: uTgt.uid,
+                        mobName: uTgt.name,
+                        skillName: ult.name,
+                        skn: uCast.skn,
+                        castKind: uCast.castKind || null,
+                        u: uTgt.u, v: uTgt.v, castU: uCast.castU, castV: uCast.castV,
+                        stunSec: 2.5,
+                        staggerSec: ult.staggerSec,
+                        staggerMult: BOSS_STAGGER_DMG_MULT + state.bossHall.rushMods.staggerMultBonus
+                    });
+                }
+                uTgt.staggerUntil = Math.max(uTgt.staggerUntil || 0, state.simTimeSec + ult.staggerSec + state.bossHall.rushMods.staggerBonusSec);
+                if (ult.armorBreakSec > 0) {
+                    uTgt.armorBreakUntil = Math.max(uTgt.armorBreakUntil || 0, state.simTimeSec + ult.armorBreakSec);
+                }
+                if (ult.auraSec > 0) {
+                    state.synergy.auraUntil = Math.max(state.synergy.auraUntil || 0, state.simTimeSec + ult.auraSec);
+                    state.synergy.auraDmgBonus = ult.auraDmgBonus || 0;
+                    state.synergy.auraDrBonus = ult.auraDrBonus || 0;
+                }
+                if (ult.healPct > 0) {
+                    var uMaxHp = Math.max(1, Math.floor(player.mhp || player.maxHp || 100));
+                    var uHeal = Math.max(1, Math.floor(uMaxHp * ult.healPct));
+                    var uOldHp = player.hp;
+                    player.hp = Math.min(uMaxHp, player.hp + uHeal);
+                    var uActualHeal = Math.max(0, Math.floor(player.hp - uOldHp));
+                    if (uActualHeal > 0) emit({ type: 'player_heal', amount: uActualHeal, u: player.u, v: player.v, source: ult.name });
+                }
+
+                // 計算主角終極奧義多段爆發（物攻走真實揮擊、法職走魔攻公式）
+                var uHits = Math.max(1, ult.hits || 3);
+                var totalPlayerDmg = 0;
+                var partBefore = (uTgt.partBreak && uTgt.partBreak.dmg) || 0;
+                var partBrokenBefore = !!(uTgt.partBreak && uTgt.partBreak.broken);
+                var uDead = false;
+                for (var uhi = 0; uhi < uHits; uhi++) {
+                    if (uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) { uDead = true; break; }
+                    var hitDmg = 0;
+                    var isCrit = true;
+                    if (ult.mode === 'magic') {
+                        var uCoef = magicDamageCoef(player.int, (player.itemSp || 0) + (player.magicDmg || 0), 0, ult.magicTier || 8);
+                        var uCritMult = 1 + (player.magicCritDmg || 50) / 100;
+                        var uRaw = (rollDice(rng, ult.baseDice[0], ult.baseDice[1]) + (ult.dmgBase || 60)) * uCoef * uCritMult * (ult.dmgMult / uHits);
+                        hitDmg = Math.max(25, Math.floor(uRaw * mrMult(uTgt.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)));
+                    } else {
+                        var equivMult = Math.max(ult.dmgMult, Math.min(5.2, 2.5 / getPlayerAttackIntervalSec()));
+                        var perMult = Math.max(1.05, equivMult / uHits);
+                        var atkObj = getPlayerAttacker();
+                        var baseSw = computePhysicalHit(rng, atkObj, uTgt);
+                        var floorSwing = Math.max(25, Math.round((atkObj.wpnMax || 16) + (atkObj.meleeDmg || 12) + (atkObj.extraDmg || 0)));
+                        var swRaw = baseSw.hit ? Math.max(floorSwing, baseSw.dmg) : floorSwing;
+                        hitDmg = Math.max(30, Math.round(swRaw * perMult));
+                        isCrit = true;
+                    }
+                    totalPlayerDmg += hitDmg;
+                    uDead = damageMob(uTgt, hitDmg, {
+                        sourceUid: 'player',
+                        hit: true,
+                        heavy: true,
+                        crit: isCrit,
+                        melee: ult.mode === 'melee',
+                        ele: ult.ele,
+                        skillId: ult.id,
+                        hits: uHits,
+                        hitIndex: uhi,
+                        partDmgMult: ult.partMult,
+                        noSynergyGain: true
+                    });
+                }
+
+                // 全體存活同行同伴同步發動連攜合擊（即使正在躲圈亦於原位發射合擊光束不拉進危險區）
+                var allyOrigins = [];
+                var totalAllyDmg = 0;
+                for (var uci = 0; uci < state.companions.length; uci++) {
+                    var uc = state.companions[uci];
+                    if (!uc || uc.state === COMPANION_STATES.DOWNED || uc.hp <= 0) continue;
+                    allyOrigins.push({ uid: uc.uid, name: uc.name, u: uc.u, v: uc.v });
+                    if (uDead || uTgt.state === MOB_STATES.DEAD || uTgt.hp <= 0) continue;
+                    var cBase = Math.max(14, Math.round(((uc.meleeDmg || 22) + (uc.extraDmg || 6) + (uc.weaponMax || 14)) * (ult.allyMult || 1.9)));
+                    totalAllyDmg += cBase;
+                    emit({
+                        type: 'companion_attack',
+                        compUid: uc.uid,
+                        compName: uc.name,
+                        mobUid: uTgt.uid,
+                        u: uc.u, v: uc.v, tu: uTgt.u, tv: uTgt.v,
+                        dmg: cBase,
+                        hit: true,
+                        rally: true,
+                        ranged: true
+                    });
+                    uDead = damageMob(uTgt, cBase, {
+                        sourceUid: uc.uid,
+                        hit: true,
+                        heavy: true,
+                        crit: true,
+                        melee: false,
+                        ele: ult.ele,
+                        partDmgMult: ult.partMult,
+                        noSynergyGain: true
+                    });
+                }
+
+                var partAfter = (uTgt.partBreak && uTgt.partBreak.dmg) || 0;
+                var partBrokenNow = !partBrokenBefore && !!(uTgt.partBreak && uTgt.partBreak.broken);
+                emit({
+                    type: 'synergy_ultimate_cast',
+                    cls: ult.cls,
+                    ultId: ult.id,
+                    ultName: ult.name,
+                    shortLabel: ult.shortLabel,
+                    color: ult.color,
+                    hex: ult.hex,
+                    hits: uHits,
+                    totalPlayerDmg: totalPlayerDmg,
+                    allyCount: allyOrigins.length,
+                    totalAllyDmg: totalAllyDmg,
+                    allyOrigins: allyOrigins,
+                    partDmgAdded: Math.max(0, partAfter - partBefore),
+                    partBroken: partBrokenNow,
+                    interrupted: ultInterrupted,
+                    targetUid: uTgt.uid,
+                    targetName: uTgt.name,
+                    u: player.u, v: player.v,
+                    tu: uTgt.u, tv: uTgt.v
+                });
+                return {
+                    ok: true,
+                    ultId: ult.id,
+                    ultName: ult.name,
+                    targetUid: uTgt.uid,
+                    totalPlayerDmg: totalPlayerDmg,
+                    allyCount: allyOrigins.length,
+                    totalAllyDmg: totalAllyDmg,
+                    partDmgAdded: Math.max(0, partAfter - partBefore),
+                    partBroken: partBrokenNow,
+                    interrupted: ultInterrupted
+                };
+            }
 
             if (cmd.type === 'set_tactic') {
                 return setTacticMode(cmd.mode, { manual: cmd.manual });
@@ -3394,6 +3676,7 @@
                     var stagger = targetMob.role === 'boss' ? BOSS_STAGGER_SEC + state.bossHall.rushMods.staggerBonusSec : 0;
                     if (stagger > 0) targetMob.staggerUntil = state.simTimeSec + stagger;
                     state.bossPerf.interrupts += 1;
+                    addSynergyEnergy(25);
                     emit({
                         type: 'boss_cast_interrupted',
                         sourceUid: 'player',
@@ -4013,6 +4296,9 @@
                         }
 
                         if (!playerZone || dodgedUids.length > 0) {
+                            if (!playerZone && !isInSafeZone(player.u, player.v) && dist2D(player.u, player.v, m.u, m.v) <= 13.5) {
+                                addSynergyEnergy(14);
+                            }
                             emit({
                                 type: 'boss_cast_dodged',
                                 mobUid: m.uid,
@@ -4473,6 +4759,9 @@
 
         function getTacticalState() {
             var shieldDef = getActiveShield() || resolveTacticalShield();
+            var ultDef = getUltimateForClass(player.cls);
+            var synEnergy = Math.floor(state.synergy.energy || 0);
+            var synCd = Math.max(0, (state.synergy.cdUntil || 0) - state.simTimeSec);
             return {
                 squadScatter: {
                     active: isScatterActive(),
@@ -4491,6 +4780,18 @@
                     count: player.teleportScrolls || 0,
                     cdSec: player.skillCds.teleport_scroll || 0,
                     unlimited: !liveSyncMode
+                },
+                synergy: {
+                    energy: synEnergy,
+                    maxEnergy: SYNERGY_MAX,
+                    pct: Math.max(0, Math.min(100, Math.floor((synEnergy / SYNERGY_MAX) * 100))),
+                    ready: synEnergy >= SYNERGY_MAX && synCd <= 0.01 && !player.dead,
+                    cdSec: +synCd.toFixed(2),
+                    ultId: ultDef.id,
+                    ultName: ultDef.name,
+                    shortLabel: ultDef.shortLabel,
+                    color: ultDef.color,
+                    auraLeftSec: Math.max(0, +((state.synergy.auraUntil || 0) - state.simTimeSec).toFixed(2))
                 },
                 player: getAilmentSecs(),
                 bossReflectWall: getBossReflectWall(),
@@ -4512,6 +4813,7 @@
                 squadScatter: tac.squadScatter,
                 tacticalShield: tac.tacticalShield,
                 teleportScroll: tac.teleportScroll,
+                synergy: tac.synergy,
                 simTimeSec: +state.simTimeSec.toFixed(3),
                 stepCount: state.stepCount,
                 bossReflectWall: tac.bossReflectWall,
@@ -4567,6 +4869,9 @@
             endTacticalShield('map');
             endSquadScatter('map');
             state.squadScatter.cdUntil = 0;
+            // 連戰下一關保留最多 50 連攜能量，單王或重開歸零
+            var keepSyn = (hallConfig.rush && hallConfig.rush.stageIndex > 0) ? Math.min(50, Math.floor(state.synergy.energy || 0)) : 0;
+            state.synergy = { energy: keepSyn, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 };
             player.potFrostUntil = 0;
             clearAilments(player);
             state.companions.forEach(clearAilments);
@@ -4628,6 +4933,9 @@
         TACTIC_MODES: TACTIC_MODES,
         HOTBAR_SKILLS: HOTBAR_SKILLS,
         SKILL_DEFS: SKILL_DEFS,
+        CLASS_ULTIMATES: CLASS_ULTIMATES,
+        getUltimateForClass: getUltimateForClass,
+        SYNERGY_MAX: SYNERGY_MAX,
         buildHotbarForClass: buildHotbarForClass,
         getInterruptSlotForClass: getInterruptSlotForClass,
         BOSS_STAGGER: { sec: BOSS_STAGGER_SEC, dmgMult: BOSS_STAGGER_DMG_MULT },

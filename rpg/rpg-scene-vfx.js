@@ -223,6 +223,39 @@
                                 this.activeVfx.push({ kind: 'hit_spark', x: ct0.x, y: ct0.y - 22, color: 0xfacc15, ttl: 0.22, maxTtl: 0.22, crit: true, seed: performance.now() * 0.01 });
                             }
                         }
+                    } else if (ev.type === 'synergy_ready') {
+                        ctx.hud.rpgSfx.playCue('victory_fanfare');
+                        var srPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(srPos.x, srPos.y - 78, '[R] ' + (ev.shortLabel || '終極奧義') + ' 就緒！', ev.color || '#fde047', 16);
+                        ctx.hud.appendLog('血盟連攜能量蓄滿！按下 [R] 釋放【' + (ev.ultName || '終極奧義') + '】並發動全隊合擊！', ev.color || '#fde047');
+                    } else if (ev.type === 'synergy_ultimate_cast') {
+                        ctx.hud.rpgSfx.playCue('boss_break');
+                        ctx.hud.rpgSfx.playCue('victory_fanfare');
+                        var uSrc = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var uDst = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
+                        var uHex = ev.hex || 0xfde047;
+                        var uCol = ev.color || '#fde047';
+                        if (this.cameras && this.cameras.main && ui.quality !== 'powersave') {
+                            this.cameras.main.shake(220, 0.0075);
+                        }
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'synergy_ring', x: uSrc.x, y: uSrc.y - 10, radiusPx: 120, color: uHex, ttl: 0.62, maxTtl: 0.62 });
+                            this.activeVfx.push({ kind: 'synergy_ring', x: uDst.x, y: uDst.y - 14, radiusPx: 145, color: uHex, ttl: 0.72, maxTtl: 0.72 });
+                            this.activeVfx.push({ kind: 'synergy_beam', sx: uSrc.x, sy: uSrc.y - 26, tx: uDst.x, ty: uDst.y - 24, color: uHex, width: 5.0, ttl: 0.45, maxTtl: 0.45 });
+                            this.activeVfx.push({ kind: 'pillar', x: uDst.x, y: uDst.y, color: uHex, ttl: 0.56, maxTtl: 0.56 });
+                            var origins = Array.isArray(ev.allyOrigins) ? ev.allyOrigins : [];
+                            for (var uoi = 0; uoi < origins.length; uoi++) {
+                                var ao = iso.gridToWorld(origins[uoi].u, origins[uoi].v, originX, originY);
+                                this.activeVfx.push({ kind: 'synergy_beam', sx: ao.x, sy: ao.y - 22, tx: uDst.x, ty: uDst.y - 22, color: 0xfef08a, width: 3.0, ttl: 0.40, maxTtl: 0.40 });
+                            }
+                        }
+                        this.spawnFloatingText(uDst.x, uDst.y - 86, '【奧義】' + (ev.ultName || '終極奧義'), uCol, 18);
+                        if (ev.allyCount > 0) {
+                            this.spawnFloatingText(uSrc.x, uSrc.y - 68, '血盟合擊 ×' + ev.allyCount + '（破部位）', '#fef08a', 14);
+                        }
+                        ctx.hud.appendLog('發動【' + (ev.ultName || '終極奧義') + '】造成 ' + Math.floor(ev.totalPlayerDmg || 0).toLocaleString() + ' 傷害'
+                            + (ev.allyCount > 0 ? ('＋' + ev.allyCount + ' 名同伴連攜合擊 ' + Math.floor(ev.totalAllyDmg || 0).toLocaleString()) : '')
+                            + (ev.partDmgAdded > 0 ? ('（部位傷害 +' + Math.floor(ev.partDmgAdded).toLocaleString() + '）') : '') + '！', uCol);
                     } else if (ev.type === 'companion_rally') {
                         ctx.hud.rpgSfx.playSpell('勇猛意志');
                         var rpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
@@ -1115,6 +1148,21 @@
                         vg.fillEllipse(fx.x, fx.y, fx.radiusPx * 2 * (0.4 + p * 0.6), fx.radiusPx * (0.4 + p * 0.6));
                         vg.lineStyle(2, fx.color, alpha);
                         vg.strokeEllipse(fx.x, fx.y, fx.radiusPx * 2 * (0.4 + p * 0.6), fx.radiusPx * (0.4 + p * 0.6));
+                    } else if (fx.kind === 'synergy_ring') {
+                        var srRad = fx.radiusPx * (0.28 + p * 0.85);
+                        vg.fillStyle(fx.color, alpha * 0.16);
+                        vg.fillEllipse(fx.x, fx.y, srRad * 2, srRad);
+                        vg.lineStyle(4.0, fx.color, alpha * 0.95);
+                        vg.strokeEllipse(fx.x, fx.y, srRad * 2, srRad);
+                        vg.lineStyle(1.8, 0xffffff, alpha * 0.88);
+                        vg.strokeEllipse(fx.x, fx.y, srRad * 1.68, srRad * 0.84);
+                    } else if (fx.kind === 'synergy_beam') {
+                        vg.lineStyle((fx.width || 4) + 3.2, fx.color, alpha * 0.35);
+                        vg.lineBetween(fx.sx, fx.sy, fx.tx, fx.ty);
+                        vg.lineStyle(fx.width || 4, fx.color, alpha * 0.92);
+                        vg.lineBetween(fx.sx, fx.sy, fx.tx, fx.ty);
+                        vg.lineStyle(1.6, 0xffffff, alpha * 0.95);
+                        vg.lineBetween(fx.sx, fx.sy, fx.tx, fx.ty);
                     } else if (fx.kind === 'pillar') {
                         var hgt = 126 * (1 - p * 0.25);
                         vg.fillStyle(fx.color, alpha * 0.38); vg.fillRect(fx.x - 10, fx.y - hgt, 20, hgt);
