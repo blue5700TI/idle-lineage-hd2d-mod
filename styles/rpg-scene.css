@@ -8,6 +8,9 @@
 #mod-rpg-hud button,#mod-rpg-hud input{font-family:inherit;}
 #mod-rpg-hud,#mod-rpg-hud *{font-synthesis:none;-webkit-font-smoothing:none;}
 #rpg-boss-bar-wrap{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:340px;z-index:20;}
+@media (min-width: 960px){
+  #rpg-boss-bar-wrap{top:14px;left:14px;transform:none;width:288px;padding:5px 8px !important;background:rgba(15,10,18,0.86) !important;}
+}
 #rpg-mobile-drawer-btn{display:none;}
 #rpg-top-tools::-webkit-scrollbar{display:none;}
 /* === 100% 原廠 1998《天堂 1》Sprite.pak (406/431/562/766/468/460/392-405/670) 原像素一體式控制座 === */
@@ -161,6 +164,12 @@
 .rpg-hall-power button{padding:4px 8px;cursor:pointer;font-size:11px;font-weight:700;color:#d6cebe;background:#1c1a18;border:1px solid #5c5347;}
 .rpg-hall-power button.is-on{background:#1d4ed8;border-color:#38bdf8;color:#fff;}
 .rpg-hall-stage{display:grid;grid-template-columns:minmax(204px,242px) 1fr;gap:10px;align-items:stretch;}
+.rpg-hall-roster-col{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.rpg-hall-group-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;}
+.rpg-hall-group-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 5px;font-size:11px;font-weight:700;cursor:pointer;color:#b8ad99;background:linear-gradient(180deg,#231f1c 0%,#131110 100%);border:1px solid #4e4437;transition:border-color .12s,color .12s,background .12s;}
+.rpg-hall-group-tab:hover{border-color:#b89758;color:#f4e6c8;}
+.rpg-hall-group-tab.is-on{border-color:#eab962;color:#fef3c7;background:linear-gradient(180deg,rgba(104,70,26,0.82) 0%,rgba(36,24,14,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,179,0.24);}
+.rpg-hall-gt-dot{width:6px;height:6px;background:#38bdf8;box-shadow:0 0 6px #38bdf8;display:inline-block;}
 .rpg-hall-roster{display:flex;flex-direction:column;gap:2px;}
 .rpg-hall-roster-item{position:relative;display:flex;align-items:center;gap:6px;padding:2px 6px 2px 7px;text-align:left;cursor:pointer;background:linear-gradient(180deg,rgba(30,27,25,0.92) 0%,rgba(16,14,13,0.96) 100%);border:1px solid #4c4336;color:#dcd5c6;transition:border-color .12s,transform .08s,background .12s;}
 .rpg-hall-roster-item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--boss-accent,#b8924e);opacity:0.65;}
@@ -376,7 +385,7 @@
   .rpg-hall-stage{grid-template-columns:minmax(0,1fr);}
   .rpg-hall-roster{flex-direction:row;overflow-x:auto;max-width:100%;padding-bottom:4px;}
   .rpg-hall-roster-item{min-width:162px;max-width:190px;flex-shrink:0;}
-  .rpg-hall-roster.is-rush{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-x:visible;gap:6px;padding-bottom:0;}
+  .rpg-hall-roster.is-rush{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));overflow-x:visible;gap:5px;padding-bottom:0;}
   .rpg-hall-roster.is-rush .rpg-hall-roster-item{min-width:0;max-width:none;padding:4px 5px;gap:5px;}
   .rpg-hall-roster.is-rush .rpg-hall-thumb{width:32px;height:32px;}
   .rpg-hall-hero{min-width:0;max-width:100%;}

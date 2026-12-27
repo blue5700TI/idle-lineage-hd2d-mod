@@ -802,6 +802,9 @@
             elder: '#38bdf8',
             kurt: '#cbd5e1',
             giltas: '#e11d48',
+            antaras: '#22c55e',
+            fafurion: '#38bdf8',
+            lindvior: '#a78bfa',
             valakas: '#f97316'
         };
 
@@ -900,9 +903,9 @@
                         + '  </div>'
                         + '  <div class="rpg-chr-kpis">'
                         + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.totalFormalClears || 0) + '</div><div class="rpg-chr-kpi-k">正式討伐</div></div>'
-                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.bossesConquered || 0) + ' / ' + (sm.bossTotal || 7) + '</div><div class="rpg-chr-kpi-k">全王制霸</div></div>'
-                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.collectionOwned || 0) + ' / ' + (sm.collectionTotal || 32) + '</div><div class="rpg-chr-kpi-k">大寶 ' + (sm.collectionPct || 0) + '%</div></div>'
-                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.medalsUnlocked || 0) + ' / ' + (sm.medalsTotal || 10) + '</div><div class="rpg-chr-kpi-k">榮譽勳章</div></div>'
+                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.bossesConquered || 0) + ' / ' + (sm.bossTotal || 10) + '</div><div class="rpg-chr-kpi-k">全王制霸</div></div>'
+                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.collectionOwned || 0) + ' / ' + (sm.collectionTotal || 52) + '</div><div class="rpg-chr-kpi-k">大寶 ' + (sm.collectionPct || 0) + '%</div></div>'
+                        + '    <div class="rpg-chr-kpi"><div class="rpg-chr-kpi-v">' + (sm.medalsUnlocked || 0) + ' / ' + (sm.medalsTotal || 11) + '</div><div class="rpg-chr-kpi-k">榮譽勳章</div></div>'
                         + '  </div>'
                         + '</div>';
 
@@ -1084,7 +1087,29 @@
                 : { counts: {} };
             var intelCounts = (intelAll && intelAll.counts) || {};
 
-            var rosterHtml = order.map(function (bid) {
+            // 單王名單依「經典六王／亞丁四大龍」分組顯示，讓 10 王於 1280×800 與手機皆一屏免捲動
+            var groups = Array.isArray(bossHallApi.BOSS_GROUPS) && bossHallApi.BOSS_GROUPS.length > 0
+                ? bossHallApi.BOSS_GROUPS
+                : [{ id: 'all', label: '全部首領', bosses: order }];
+            var activeGroupObj = groups[0];
+            for (var gi = 0; gi < groups.length; gi++) {
+                if (groups[gi].bosses.indexOf(curBoss) >= 0) {
+                    activeGroupObj = groups[gi];
+                    break;
+                }
+            }
+            var groupTabsHtml = groups.length > 1
+                ? ('<div class="rpg-hall-group-tabs">' + groups.map(function (gr) {
+                    var on = gr.id === activeGroupObj.id;
+                    var hasGrIntel = gr.bosses.some(function (gb) { return (intelCounts[gb] || 0) >= 1; });
+                    return '<button type="button" data-hall-group="' + gr.id + '" class="rpg-hall-group-tab' + (on ? ' is-on' : '') + '">'
+                        + gr.label + '（' + gr.bosses.length + '）' + (hasGrIntel ? '<span class="rpg-hall-gt-dot" title="此分組持有王蹤情報"></span>' : '')
+                        + '</button>';
+                }).join('') + '</div>')
+                : '';
+            var visibleBossOrder = activeGroupObj.bosses;
+
+            var rosterHtml = visibleBossOrder.map(function (bid) {
                 var sp = bossHallApi.BOSS_CATALOG[bid];
                 var rec = bossHallLedger ? bossHallLedger.getBossRecord(bid) : { bestClearSec: {}, formalClears: 0, practiceClears: 0 };
                 var bestSec = formatBestSec(rec && rec.bestClearSec ? rec.bestClearSec[curDiff] : null);
@@ -1285,7 +1310,7 @@
                     var rCdTxt = rCd > 0 ? ('冷卻 ' + formatSecLabel(rCd)) : '可正式連戰';
                     var rArt = 'rpg/ui/l1_boss_' + rsp.bosses[rsp.bosses.length - 1] + '_hd.jpg?v=l1boss8';
                     var isSelR = rid === curRushId;
-                    return '<button type="button" data-rush-select="' + rid + '" class="rpg-hall-roster-item' + (isSelR ? ' is-selected' : '') + '" style="--boss-accent:' + (rid === 'hexad' ? '#e11d48' : '#f59e0b') + '">'
+                    return '<button type="button" data-rush-select="' + rid + '" class="rpg-hall-roster-item' + (isSelR ? ' is-selected' : '') + '" style="--boss-accent:' + (rid === 'dragons' ? '#f97316' : (rid === 'hexad' ? '#e11d48' : '#f59e0b')) + '">'
                         + '<div class="rpg-hall-thumb" style="background-image:url(\'' + rArt + '\')"></div>'
                         + '<div class="rpg-hall-rinfo">'
                         + '  <div class="rpg-hall-rname">' + rsp.name + '</div>'
@@ -1381,7 +1406,7 @@
                     + renderPendingRushBonusBannerHtml()
                     + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
                     + '<div class="rpg-hall-stage">'
-                    + '  <div class="rpg-hall-roster">' + rosterHtml + '</div>'
+                    + '  <div class="rpg-hall-roster-col">' + groupTabsHtml + '<div class="rpg-hall-roster">' + rosterHtml + '</div></div>'
                     +    heroHtml
                     + '</div>'
                     + '<div class="rpg-hall-footer">'
@@ -1407,6 +1432,22 @@
                 });
             });
 
+            bossHallBodyEl.querySelectorAll('[data-hall-group]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var gid = btn.getAttribute('data-hall-group');
+                    var grs = Array.isArray(bossHallApi.BOSS_GROUPS) ? bossHallApi.BOSS_GROUPS : [];
+                    for (var g2 = 0; g2 < grs.length; g2++) {
+                        if (grs[g2].id === gid && grs[g2].bosses.length > 0) {
+                            if (grs[g2].bosses.indexOf(hallState.selectedBossId) < 0) {
+                                hallState.selectedBossId = grs[g2].bosses[0];
+                            }
+                            break;
+                        }
+                    }
+                    rpgSfx.playCue('ui_click');
+                    renderBossHallModal();
+                });
+            });
             bossHallBodyEl.querySelectorAll('[data-hall-select]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     hallState.selectedBossId = btn.getAttribute('data-hall-select') || order[0];

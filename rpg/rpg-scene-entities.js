@@ -52,7 +52,7 @@
                 if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
                     var auraCol = (ctx.mapData.isBossHall && ctx.mapData.atmosphere && ctx.mapData.atmosphere.bossAuraColor)
                         ? ctx.mapData.atmosphere.bossAuraColor
-                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : (m.mobId === 'valakas' ? 0xea580c : 0x2dd4bf))));
+                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : (m.mobId === 'antaras' ? 0x22c55e : (m.mobId === 'fafurion' ? 0x38bdf8 : (m.mobId === 'lindvior' ? 0xa78bfa : (m.mobId === 'valakas' ? 0xea580c : 0x2dd4bf)))))));
                     auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
                         .setScale(isGiantBoss ? 2.15 : 0.95, isGiantBoss ? 1.65 : 0.95)
                         .setTint(auraCol)
@@ -77,17 +77,19 @@
                 }
                 var texKey = initMobKey;
                 var sprite;
-                if (this.hasTex(texKey)) {
+                if (m.isHealOrb) {
+                    sprite = this.add.circle(0, 0, 15, 0x38bdf8, 0.86).setStrokeStyle(3, 0xe0f2fe, 0.96);
+                } else if (this.hasTex(texKey)) {
                     sprite = this.createSprite(0, 0, texKey);
                 } else {
                     var col = isBossMob ? 0xdc2626 : (m.role === 'elite' ? 0xf59e0b : (m.role === 'ranged' ? 0xa855f7 : 0xef4444));
                     sprite = this.add.circle(0, 0, isBossMob ? 18 : (m.role === 'elite' ? 14 : 10), col);
                 }
                 var hpBg = this.add.rectangle(0, 0, isBossMob ? 56 : 42, 5, 0x080706, 0.92).setStrokeStyle(1, 0x6b5031, 0.95);
-                var hpFill = this.add.rectangle(0, 0, isBossMob ? 54 : 40, 3, isBossMob ? 0xc82820 : (m.role === 'elite' ? 0xc9922b : 0xb82e26), 1).setOrigin(0, 0.5);
-                var label = this.add.text(0, 0, m.name + ' Lv.' + m.lv, {
+                var hpFill = this.add.rectangle(0, 0, isBossMob ? 54 : 40, 3, m.isHealOrb ? 0x38bdf8 : (isBossMob ? 0xc82820 : (m.role === 'elite' ? 0xc9922b : 0xb82e26)), 1).setOrigin(0, 0.5);
+                var label = this.add.text(0, 0, m.isHealOrb ? m.name : (m.name + ' Lv.' + m.lv), {
                     font: '12px ' + L1_PIXEL_FONT_STACK,
-                    color: isBossMob ? '#f4d58d' : (m.isSummonAdd ? '#f0b3a8' : (m.role === 'elite' ? '#e8c978' : '#f0b3a8')),
+                    color: m.isHealOrb ? '#7dd3fc' : (isBossMob ? '#f4d58d' : (m.isSummonAdd ? '#f0b3a8' : (m.role === 'elite' ? '#e8c978' : '#f0b3a8'))),
                     stroke: '#070605', strokeThickness: 3
                 }).setOrigin(0.5, 1);
 
@@ -604,19 +606,32 @@
                     } else if (ev.type === 'boss_cast_start') {
                         ctx.hud.rpgSfx.playCue('boss_warn');
                         var bcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var isGiantCast = !!(MOB_SINGLE_DIR_DEFS[ev.mobName] && MOB_SINGLE_DIR_DEFS[ev.mobName].giantBoss);
                         var bcCol = ev.colorKind === 'cancel' ? '#e879f9'
                             : (ev.colorKind === 'blood_wall' ? '#fb7185'
                                 : (ev.colorKind === 'sand' ? '#fbbf24'
-                                    : (ev.colorKind === 'poison' ? '#4ade80'
-                                        : (ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')))));
-                        this.spawnFloatingText(bcPos.x, bcPos.y - ((ev.mobName === '吉爾塔斯' || ev.mobName === '巴拉卡斯') ? 148 : 76), '' + ev.skn + '！', bcCol, 16);
+                                    : (ev.colorKind === 'poison' || ev.colorKind === 'earth' ? '#4ade80'
+                                        : (ev.colorKind === 'water' || ev.colorKind === 'lightning' ? '#7dd3fc' : (ev.enraged ? '#fb7185' : '#fde047')))));
+                        this.spawnFloatingText(bcPos.x, bcPos.y - (isGiantCast ? 148 : 76), '' + ev.skn + '！', bcCol, 16);
                         if (allowVfx && ev.mobName === '吉爾塔斯' && this.hasTex('mob_吉爾塔斯_skfx_0')) {
                             this.spawnSpriteFx('mob_吉爾塔斯_skfx', 6, bcPos.x, bcPos.y - 36, { duration: 0.72, fps: 10, scale: 0.76, addBlend: true });
+                        } else if (allowVfx && ev.mobName === '安塔瑞斯' && this.hasTex('mob_安塔瑞斯_skfx_0')) {
+                            this.spawnSpriteFx('mob_安塔瑞斯_skfx', 9, bcPos.x, bcPos.y - 26, { duration: 0.85, fps: 11, scale: 1.15, addBlend: true });
+                        } else if (allowVfx && ev.mobName === '法利昂' && this.hasTex('mob_法利昂_skfx_0')) {
+                            this.spawnSpriteFx('mob_法利昂_skfx', 11, bcPos.x, bcPos.y - 26, { duration: 0.88, fps: 12, scale: 1.12, addBlend: true });
+                        } else if (allowVfx && ev.mobName === '林德拜爾' && this.hasTex('mob_林德拜爾_skfx_0')) {
+                            this.spawnSpriteFx('mob_林德拜爾_skfx', 3, bcPos.x, bcPos.y - 34, { duration: 0.65, fps: 8, scale: 1.15, addBlend: true });
                         } else if (allowVfx && ev.mobName === '巴拉卡斯' && this.hasTex('mob_巴拉卡斯_skfx_0')) {
                             this.spawnSpriteFx('mob_巴拉卡斯_skfx', 8, bcPos.x, bcPos.y - 26, { duration: 0.85, fps: 10, scale: 1.18, addBlend: true });
                         }
                         if (ev.castKind === 'reflect_wall' || ev.colorKind === 'blood_wall') {
                             ctx.hud.appendLog(ev.mobName + ' 正在詠唱【血壁空間】！立刻使用斷招技可阻止反傷結界並開啟破綻！', '#fb7185');
+                        } else if (ev.castKind === 'earth_ring') {
+                            ctx.hud.appendLog(ev.mobName + ' 蓄力【大地怒吼】外環震地！衝進地龍身邊內圈即可安全閃避！', '#4ade80');
+                        } else if (ev.castKind === 'frost_breath') {
+                            ctx.hud.appendLog(ev.mobName + ' 蓄力【寒冰噴吐】扇形吐息！請往側面或龍背繞行閃避！', '#7dd3fc');
+                        } else if (ev.castKind === 'seal_domain') {
+                            ctx.hud.appendLog(ev.mobName + ' 詠唱【封印禁地】！快斷招阻止大範圍沉默並開啟破綻！', '#c4b5fd');
                         } else if (ev.castKind === 'sandstorm' || ev.colorKind === 'sand') {
                             ctx.hud.appendLog(ev.mobName + ' 掀起【沙塵暴】！閃離土黃警戒圈或斷招，命中將沉默無法施法！', '#fbbf24');
                         } else if (ev.castKind === 'poison_storm' || ev.colorKind === 'poison') {
@@ -630,6 +645,17 @@
                         } else {
                             ctx.hud.appendLog('' + ev.mobName + ' 開始詠唱【' + ev.skn + '】！請閃避警戒圈或使用斷招技！', ev.colorKind === 'lightning' ? '#7dd3fc' : '#fca5a5');
                         }
+                    } else if (ev.type === 'boss_orb_heal') {
+                        var ohFrom = iso.gridToWorld(ev.fromU, ev.fromV, originX, originY);
+                        var ohTo = iso.gridToWorld(ev.toU, ev.toV, originX, originY);
+                        this.spawnFloatingText(ohTo.x, ohTo.y - 135, '生命之泉 +' + Math.floor(ev.amount || 0), '#7dd3fc', 15);
+                        if (allowVfx) {
+                            this.vfxEffects.push({
+                                kind: 'bolt', x1: ohFrom.x, y1: ohFrom.y - 16, x2: ohTo.x, y2: ohTo.y - 42,
+                                color: 0x38bdf8, ttl: 0.42, maxTtl: 0.42
+                            });
+                        }
+                        ctx.hud.appendLog('【生命之泉水珠】為 ' + (ev.bossName || '法利昂') + ' 回復 ' + Math.floor(ev.amount || 0) + ' HP！請優先擊碎水珠！', '#7dd3fc');
                     } else if (ev.type === 'boss_reflect_wall_start') {
                         ctx.hud.rpgSfx.playCue('boss_stance');
                         var rwPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
@@ -2132,22 +2158,67 @@
                         var fillCol = cKind === 'cancel' ? 0xc026d3
                             : (cKind === 'blood_wall' ? 0xbe123c
                                 : (cKind === 'sand' ? 0xd97706
-                                    : (cKind === 'poison' ? 0x16a34a
-                                        : (cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626)))))));
+                                    : (cKind === 'poison' || cKind === 'earth' ? 0x16a34a
+                                        : (cKind === 'water' ? 0x0284c7
+                                            : (cKind === 'lightning' ? 0x8b5cf6 : (cKind === 'vamp' ? 0xe11d48 : (cKind === 'shield' ? 0x94a3b8 : (isDkFire ? 0xf97316 : 0xdc2626))))))));
                         var innerStrokeCol = cKind === 'cancel' ? 0xf0abfc
                             : (cKind === 'blood_wall' ? 0xfda4af
                                 : (cKind === 'sand' ? 0xfde68a
-                                    : (cKind === 'poison' ? 0x86efac
-                                        : (cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5)))))));
+                                    : (cKind === 'poison' || cKind === 'earth' ? 0x86efac
+                                        : (cKind === 'water' ? 0x7dd3fc
+                                            : (cKind === 'lightning' ? 0xc4b5fd : (cKind === 'vamp' ? 0xfda4af : (cKind === 'shield' ? 0xf1f5f9 : (isDkFire ? 0xfdba74 : 0xfca5a5))))))));
                         var runeCol = cKind === 'cancel' ? 0xf5d0fe
                             : (cKind === 'blood_wall' ? 0xfda4af
                                 : (cKind === 'sand' ? 0xfef08a
-                                    : (cKind === 'poison' ? 0x86efac
-                                        : (cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a)))));
+                                    : (cKind === 'poison' || cKind === 'earth' ? 0x86efac
+                                        : (cKind === 'water' || cKind === 'lightning' ? 0xbae6fd : (isDkFire ? 0xfdba74 : 0xfef08a)))));
 
                         var isCone = zd.shape === 'cone';
+                        var isRing = zd.shape === 'ring';
                         var coneOuterPts = null;
-                        if (isCone) {
+                        if (isRing) {
+                            // 甜甜圈外環震地預警（地龍安塔瑞斯）：外環亮紅警戒＋內圈翡翠綠提示「貼身安全」
+                            var inR = Math.max(0.5, Number(zd.innerRadius) || 3.0);
+                            var outR = Math.max(inR + 1.0, Number(zd.radius) || 8.4);
+                            var inRx = inR * (W * 0.5);
+                            var inRy = inR * (H * 0.5);
+                            var progR = inR + (outR - inR) * cp;
+                            var progRx = progR * (W * 0.5);
+                            var progRy = progR * (H * 0.5);
+                            // 分段四邊形環帶填色，確保內圈完全透明不被紅底蓋住
+                            var ringSegs = 28;
+                            for (var rsi = 0; rsi < ringSegs; rsi++) {
+                                var ra0 = (rsi / ringSegs) * Math.PI * 2;
+                                var ra1 = ((rsi + 1) / ringSegs) * Math.PI * 2;
+                                var qFull = [
+                                    { x: cw.x + Math.cos(ra0) * inRx, y: cw.y + Math.sin(ra0) * inRy },
+                                    { x: cw.x + Math.cos(ra0) * rx,   y: cw.y + Math.sin(ra0) * ry },
+                                    { x: cw.x + Math.cos(ra1) * rx,   y: cw.y + Math.sin(ra1) * ry },
+                                    { x: cw.x + Math.cos(ra1) * inRx, y: cw.y + Math.sin(ra1) * inRy }
+                                ];
+                                vg.fillStyle(0xef4444, 0.16);
+                                vg.fillPoints(qFull, true);
+                                var qProg = [
+                                    { x: cw.x + Math.cos(ra0) * inRx,   y: cw.y + Math.sin(ra0) * inRy },
+                                    { x: cw.x + Math.cos(ra0) * progRx, y: cw.y + Math.sin(ra0) * progRy },
+                                    { x: cw.x + Math.cos(ra1) * progRx, y: cw.y + Math.sin(ra1) * progRy },
+                                    { x: cw.x + Math.cos(ra1) * inRx,   y: cw.y + Math.sin(ra1) * inRy }
+                                ];
+                                vg.fillStyle(fillCol, 0.22 + cp * 0.28);
+                                vg.fillPoints(qProg, true);
+                            }
+                            vg.lineStyle(4.8, 0xef4444, 0.34 + 0.18 * pulse);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.lineStyle(2.8, 0xff2d2d, 0.96);
+                            vg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
+                            vg.lineStyle(1.8, 0x86efac, 0.90);
+                            vg.strokeEllipse(cw.x, cw.y, progRx * 2, progRy * 2);
+                            // 內圈安全帶提示（柔綠光環）
+                            vg.fillStyle(0x22c55e, 0.10 + 0.04 * pulse);
+                            vg.fillEllipse(cw.x, cw.y, inRx * 2, inRy * 2);
+                            vg.lineStyle(2.4, 0x4ade80, 0.92);
+                            vg.strokeEllipse(cw.x, cw.y, inRx * 2, inRy * 2);
+                        } else if (isCone) {
                             // 扇形火焰龍息預警：以真 2:1 斜角頂點多邊形繪製（讓玩家 0.1s 看懂往側面或龍背繞）
                             var cAng = Number(zd.coneAngleRad) || 0;
                             var cHalf = Math.max(0.1, Number(zd.coneHalfAngleRad) || 0.75);
@@ -2206,7 +2277,7 @@
 
                         if (ui.quality !== 'powersave') {
                             var spin = nowMs * 0.004 + zdi;
-                            if (!isCone) {
+                            if (!isCone && !isRing) {
                                 vg.lineStyle(1.5, runeCol, 0.65);
                                 for (var rk = 0; rk < 6; rk++) {
                                     var ra = spin + rk * (Math.PI / 3);

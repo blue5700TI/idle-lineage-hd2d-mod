@@ -85,7 +85,7 @@ function resolveBreath(eng, boss) {
 
 test('v4.8.0 火龍巴拉卡斯：第 7 王規格、三檔血池、8 件焦點大寶與 11 件印記目錄全部對應真實掉落表', () => {
     assert.equal(BOSS_HALL.BOSS_ORDER.at(-1), 'valakas');
-    assert.equal(BOSS_HALL.BOSS_ORDER.length, 7);
+    assert.equal(BOSS_HALL.BOSS_ORDER.length, 10);
     assert.equal(BOSS_HALL.getBossSpec('巴拉卡斯').id, 'valakas');
     assert.equal(BOSS_HALL.getBossSpec('valakas').id, 'valakas');
     assert.equal(SPEC.cooldownSec, 1200);
@@ -364,9 +364,9 @@ test('v4.8.0 火龍巴拉卡斯：放置端王蹤情報匹配、舊 6 王帳本�
         warehouseItems: [],
         dbItems: ORIGINAL.DB.items
     });
-    assert.equal(snap.bosses.length, 7);
+    assert.equal(snap.bosses.length, 10);
     assert.equal(snap.bosses.at(-1).id, 'valakas');
-    assert.equal(snap.collection.totalCount, 39);
+    assert.equal(snap.collection.totalCount, 52);
     const armor = snap.collection.items.find((x) => x.id === 'arm_82');
     assert.ok(armor && armor.cost === 60 && armor.bossIds.includes('valakas'));
     const belt = snap.collection.items.find((x) => x.id === 'acc_130');

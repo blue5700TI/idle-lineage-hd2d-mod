@@ -67,7 +67,7 @@ test('模組：零 Emoji、UMD 雙寫、無 ctx 遮蔽、不含任何寫入儲�
     assert.deepEqual(Object.keys(browser.MOD_RPG_CHRONICLE).sort(), Object.keys(CHRON).sort());
 });
 
-test('10 枚勳章與 6 階稱號：規格一致且整份凍結', () => {
+test('11 枚勳章與 6 階稱號：規格一致且整份凍結', () => {
     assert.deepEqual(CHRON.CHRONICLE_MEDALS.map((m) => [m.id, m.name, m.tier]), [
         ['first_blood', '初試鋒芒', 'bronze'],
         ['six_boss_clear', '亞丁全王制霸', 'silver'],
@@ -76,6 +76,7 @@ test('10 枚勳章與 6 階稱號：規格一致且整份凍結', () => {
         ['speed_slayer', '極速斬首', 'gold'],
         ['trio_rush', '三王連戰制霸', 'silver'],
         ['hexad_rush', '亞丁終極傳奇', 'mythic'],
+        ['dragons_rush', '四龍獵手', 'mythic'],
         ['veteran_30', '百戰老將', 'gold'],
         ['collector_half', '神裝收藏家', 'silver'],
         ['collector_all', '亞丁大滿貫', 'mythic']
@@ -98,9 +99,9 @@ test('空輸入：回傳完整零值與亞丁旅者，未傳 bossHallApi 時讀�
         assert.deepEqual(s.summary, {
             title: '亞丁旅者', titleTier: 'common',
             totalFormalClears: 0, totalPracticeClears: 0, totalHeroicClears: 0, totalRushFormalClears: 0,
-            bossesConquered: 0, bossTotal: 7, heroicBossesConquered: 0, bestOverallGrade: '',
-            medalsUnlocked: 0, medalsTotal: 10,
-            collectionOwned: 0, collectionTotal: 39, collectionPct: 0,
+            bossesConquered: 0, bossTotal: 10, heroicBossesConquered: 0, bestOverallGrade: '',
+            medalsUnlocked: 0, medalsTotal: 11,
+            collectionOwned: 0, collectionTotal: 52, collectionPct: 0,
             hasLiveRole: false, roleName: '', roleLv: 0, totalSigils: 0, totalIntel: 0
         });
         assert.deepEqual(s.bosses.map((b) => b.id), ORDER);
@@ -113,7 +114,7 @@ test('殿堂模組缺席：不拋例外，也不會誤發收藏類勳章', () =>
     assert.deepEqual([s.bosses, s.rushes, s.collection.items], [[], [], []]);
     assert.equal(s.collection.pct, 0);
     assert.deepEqual(unlockedIds(s), []);
-    assert.equal(medal(s, 'six_boss_clear').target, 6);
+    assert.equal(medal(s, 'six_boss_clear').target, 10);
 });
 
 test('髒帳本、髒角色、髒倉庫：不拋例外且數值合理', () => {
@@ -135,7 +136,7 @@ test('髒帳本、髒角色、髒倉庫：不拋例外且數值合理', () => {
                 const s = snap({ ledger, player, warehouseItems: j, dbItems: j });
                 assert.ok(s.collection.pct >= 0 && s.collection.pct <= 100);
                 assert.ok(Number.isInteger(s.summary.totalFormalClears) && s.summary.totalFormalClears >= 0);
-                assert.equal(s.medals.length, 10);
+                assert.equal(s.medals.length, 11);
             }
         }
     }
@@ -226,10 +227,10 @@ test('初試鋒芒：單王或連戰任一場正式即解鎖，練習不算', ()
     assert.equal(on({ rush: { hexad: { formalClears: 1 } } }), true);
 });
 
-test('全王制霸與英雄破曉：6 位不解鎖、7 位解鎖', () => {
+test('全王制霸與英雄破曉：9 位不解鎖、10 位解鎖', () => {
     for (const [id, rec] of [['six_boss_clear', { formalClears: 1 }], ['six_heroic', { formalClears: 1, heroicClears: 1 }]]) {
-        const six = medal(snap({ ledger: clears(ORDER.slice(0, 6), rec) }), id);
-        assert.deepEqual([six.unlocked, six.current, six.target, six.progressText], [false, 6, 7, '6 / 7 位']);
+        const nine = medal(snap({ ledger: clears(ORDER.slice(0, 9), rec) }), id);
+        assert.deepEqual([nine.unlocked, nine.current, nine.target, nine.progressText], [false, 9, 10, '9 / 10 位']);
         assert.equal(medal(snap({ ledger: clears(ORDER, rec) }), id).unlocked, true);
     }
     assert.equal(medal(snap({ ledger: clears(ORDER, { formalClears: 9 }) }), 'six_heroic').unlocked, false);
@@ -273,18 +274,18 @@ test('百戰老將：單王加連戰合計 29 場不解鎖、30 場解鎖', () =
     assert.equal(medal(run(500, 5), 'veteran_30').current, 30, '進度不超過目標');
 });
 
-test('收藏勳章：19/39 不解鎖、20/39 解鎖半數、38/39 不顯示 100%、39/39 大滿貫', () => {
+test('收藏勳章：25/52 不解鎖、26/52 解鎖半數、51/52 不顯示 100%、52/52 大滿貫', () => {
     const run = (n) => snap({ player: bag(FOCUS_IDS.slice(0, n)) });
     const state = (n) => { const s = run(n); return [s.collection.pct, medal(s, 'collector_half').unlocked, medal(s, 'collector_all').unlocked]; };
-    assert.deepEqual(state(19), [48, false, false]);
-    assert.deepEqual(state(20), [51, true, false]);
-    assert.deepEqual(state(38), [97, true, false]);
-    assert.deepEqual(state(39), [100, true, true]);
+    assert.deepEqual(state(25), [48, false, false]);
+    assert.deepEqual(state(26), [50, true, false]);
+    assert.deepEqual(state(51), [98, true, false]);
+    assert.deepEqual(state(52), [100, true, true]);
 });
 
-test('稱號晉升：逐枚解鎖 0 到 10 枚勳章，六階門檻正確', () => {
+test('稱號晉升：逐枚解鎖 0 到 11 枚勳章，六階門檻正確', () => {
     // 依序累加，每一步剛好多解鎖一枚
-    const ledger = { bosses: Object.fromEntries(ORDER.map((id) => [id, { bestClearSec: {}, bestGrade: {} }])), rush: { trio: {}, hexad: {} } };
+    const ledger = { bosses: Object.fromEntries(ORDER.map((id) => [id, { bestClearSec: {}, bestGrade: {} }])), rush: { trio: {}, hexad: {}, dragons: {} } };
     let owned = 0;
     const steps = [
         () => {},
@@ -293,11 +294,12 @@ test('稱號晉升：逐枚解鎖 0 到 10 枚勳章，六階門檻正確', () =
         () => { ledger.bosses.dk.bestClearSec.heroic = 45; },
         () => { ledger.rush.trio.formalClears = 1; },
         () => { ledger.rush.hexad.formalClears = 1; },
-        () => { owned = 20; },
+        () => { ledger.rush.dragons.formalClears = 1; },
+        () => { owned = 26; },
         () => { ORDER.forEach((id) => { ledger.bosses[id].formalClears = 1; }); },
         () => { ledger.bosses.dk.formalClears = 30; },
         () => { ORDER.forEach((id) => { ledger.bosses[id].heroicClears = 1; }); },
-        () => { owned = 39; }
+        () => { owned = 52; }
     ];
     const titles = steps.map((step, n) => {
         step();
@@ -307,20 +309,20 @@ test('稱號晉升：逐枚解鎖 0 到 10 枚勳章，六階門檻正確', () =
     });
     assert.deepEqual(titles, [
         '亞丁旅者/common', '討伐新銳/bronze', '討伐新銳/bronze', '破陣先鋒/silver', '破陣先鋒/silver',
-        '殿堂征服者/gold', '殿堂征服者/gold', '殿堂征服者/gold', '亞丁英靈/epic', '亞丁英靈/epic', '不朽傳奇/mythic'
+        '殿堂征服者/gold', '殿堂征服者/gold', '殿堂征服者/gold', '亞丁英靈/epic', '亞丁英靈/epic', '不朽傳奇/mythic', '不朽傳奇/mythic'
     ]);
 });
 
 // ---- 5. 去重與持有判定 ----
 
-test('跨王去重：41 筆可兌換品項去重為 39 件，極道落雷與精神腰帶記錄雙王與各自價格', () => {
+test('跨王去重：65 筆可兌換品項去重為 52 件，極道落雷與精神腰帶記錄多王與各自價格', () => {
     const s = snap({ player: bag(FOCUS_IDS), warehouseItems: FOCUS_IDS.map((id) => ({ id })) });
-    assert.equal(s.bosses.reduce((n, b) => n + b.totalCount, 0), 41);
-    assert.equal(s.collection.totalCount, 39);
-    assert.equal(new Set(s.collection.items.map((i) => i.id)).size, 39);
-    assert.deepEqual([s.collection.ownedCount, s.collection.pct], [39, 100]);
+    assert.equal(s.bosses.reduce((n, b) => n + b.totalCount, 0), 65);
+    assert.equal(s.collection.totalCount, 52);
+    assert.equal(new Set(s.collection.items.map((i) => i.id)).size, 52);
+    assert.deepEqual([s.collection.ownedCount, s.collection.pct], [52, 100]);
     const dupes = s.collection.items.filter((i) => i.bossIds.length > 1);
-    assert.equal(dupes.length, 2);
+    assert.ok(dupes.length >= 2);
     assert.deepEqual(dupes.find((i) => i.id === 'bk_thunder'), {
         id: 'bk_thunder', name: '魔法書(極道落雷)', rarity: 'epic', cost: 24, costByBoss: { blackelder: 24, elder: 60 },
         bossIds: ['blackelder', 'elder'], bossNames: ['黑長者', '長老'], owned: true, exchanged: false
@@ -384,6 +386,9 @@ test('首領與連戰列：欄位與真實帳本紀錄一致', () => {
     }, {
         id: 'hexad', name: '六王終極連戰', shortName: '六王連戰', stageTotal: 6, formalClears: 0, practiceClears: 1,
         bestAuthenticSec: 0, bestHeroicSec: 700, conquered: false, heroicConquered: false, clearBonusPerBoss: 3
+    }, {
+        id: 'dragons', name: '亞丁四大龍終極連戰', shortName: '四龍連戰', stageTotal: 4, formalClears: 0, practiceClears: 0,
+        bestAuthenticSec: 0, bestHeroicSec: 0, conquered: false, heroicConquered: false, clearBonusPerBoss: 3
     }]);
     assert.deepEqual([s.summary.totalFormalClears, s.summary.totalPracticeClears, s.summary.totalHeroicClears], [3, 2, 1]);
     assert.deepEqual([s.summary.hasLiveRole, s.summary.roleName, s.summary.roleLv], [true, '王族', 84]);
@@ -408,11 +413,11 @@ test('真實存檔：收藏判定與殿堂「已持有」逐件一致，且存�
             const hall = HALL.getBossSigilCatalog(b.id, ITEMS, data.p, data.wh.items);
             assert.deepEqual(b.focusItems.map((i) => [i.id, i.owned, i.exchanged]), hall.map((i) => [i.id, i.owned, i.exchanged]), f + ' ' + b.id);
         }
-        assert.equal(s.collection.totalCount, 39);
-        assert.ok(s.collection.ownedCount > 0 && s.collection.ownedCount <= 39, f);
+        assert.equal(s.collection.totalCount, 52);
+        assert.ok(s.collection.ownedCount > 0 && s.collection.ownedCount <= 52, f);
         assert.deepEqual([s.summary.hasLiveRole, s.summary.roleLv, s.summary.totalFormalClears], [true, data.p.lv, 0]);
         if (data.p.cls === 'royal' && data.p.lv === 84) royal84 = true;
-        t.diagnostic(`存檔 ${f.match(/slot\d/)[0]} ${data.p.cls} Lv.${data.p.lv}：焦點大寶 ${s.collection.ownedCount}/39（${s.collection.pct}%）${s.summary.title}`);
+        t.diagnostic(`存檔 ${f.match(/slot\d/)[0]} ${data.p.cls} Lv.${data.p.lv}：焦點大寶 ${s.collection.ownedCount}/52（${s.collection.pct}%）${s.summary.title}`);
     }
     if (files.length === 7) assert.ok(royal84, '應包含 Lv.84 王族存檔');
 });

@@ -19,7 +19,7 @@
 
     var SPEED_SLAYER_SEC = 60;
     var VETERAN_CLEARS = 30;
-    var DEFAULT_BOSS_TOTAL = 6;
+    var DEFAULT_BOSS_TOTAL = 10;
 
     var CHRONICLE_MEDALS = Object.freeze([
         Object.freeze({ id: 'first_blood', name: '初試鋒芒', tier: 'bronze', desc: '完成任意 1 場正式討伐，單王或連戰皆可' }),
@@ -29,6 +29,7 @@
         Object.freeze({ id: 'speed_slayer', name: '極速斬首', tier: 'gold', desc: '以英雄難度在 60 秒內擊敗任意首領' }),
         Object.freeze({ id: 'trio_rush', name: '三王連戰制霸', tier: 'silver', desc: '正式全通《三王初試煉》' }),
         Object.freeze({ id: 'hexad_rush', name: '亞丁終極傳奇', tier: 'mythic', desc: '正式全通《六王終極連戰》' }),
+        Object.freeze({ id: 'dragons_rush', name: '四龍獵手', tier: 'mythic', desc: '正式全通《亞丁四大龍終極連戰》' }),
         Object.freeze({ id: 'veteran_30', name: '百戰老將', tier: 'gold', desc: '累計完成 30 場正式討伐，單王與連戰合計' }),
         Object.freeze({ id: 'collector_half', name: '神裝收藏家', tier: 'silver', desc: '持有半數以上的焦點大寶' }),
         Object.freeze({ id: 'collector_all', name: '亞丁大滿貫', tier: 'mythic', desc: '持有全部焦點大寶' })
@@ -305,6 +306,7 @@
             speed_slayer: flag(fastest > 0 && fastest <= SPEED_SLAYER_SEC, fastest > 0 ? '最快 ' + fastest + ' 秒' : '尚無紀錄'),
             trio_rush: goal(facts.rushClears.trio || 0, 1, '次'),
             hexad_rush: goal(facts.rushClears.hexad || 0, 1, '次'),
+            dragons_rush: goal(facts.rushClears.dragons || 0, 1, '次'),
             veteran_30: goal(facts.totalFormalClears, VETERAN_CLEARS, '場'),
             collector_half: goal(col.ownedCount, Math.ceil(col.totalCount / 2), '件'),
             collector_all: goal(col.ownedCount, col.totalCount, '件')

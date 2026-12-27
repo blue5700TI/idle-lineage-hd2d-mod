@@ -190,7 +190,97 @@
                 goldMin: 1200, goldMax: 3000, atkSpd: 1.6, dmg: [4, 28], db: 16, hit: 32
             })
         }),
-        // 第 7 王：四大龍殿堂首發・火龍 巴拉卡斯（對齊 DB.mobs.valakas；20 萬 HP 依 2D 殿堂節奏定為 64k 真身 / 72k 英雄）
+        // 第 7 王：四大龍・地龍 安塔瑞斯（對齊 DB.mobs.antaras）
+        antaras: Object.freeze({
+            id: 'antaras',
+            mobId: 'antaras',
+            name: '安塔瑞斯',
+            displayName: '地龍 安塔瑞斯',
+            title: '討伐殿堂：安塔瑞斯結晶龍穴',
+            shortTitle: '殿堂：地龍 安塔瑞斯',
+            group: 'dragons',
+            cooldownSec: 1200,
+            ticketGold: 50000,
+            authenticHpMult: 1,
+            atkDmgScale: 0.44,
+            authenticHpOverride: 56000,
+            heroicHpTarget: 64000,
+            featuredDrops: Object.freeze(['arm_81', 'acc_116', 'acc_117', 'arm_88', 'bk_counter_barrier', 'bk_resurrection', 'acc_121', 'acc_122']),
+            summary: '大地怒吼外環震地（貼身內圈安全） ／ 地裂術轟擊 ／ 毒氣風暴蓄力斷招',
+            breakablePart: Object.freeze({ id: 'earth_armor', name: '地龍岩甲', actionLabel: '震碎地龍岩甲', effectDesc: '大地怒吼外環縮減（8.4→6.8 格）、全體大招傷害降 15%', thresholdRatio: 0.08 }),
+            recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '安塔瑞斯', lv: 93, s: 'L', hard: true, race: '龍', e: 'earth',
+                hp: 150000, ac: -80, mr: 200, exp: 9200,
+                goldMin: 19236, goldMax: 26524, atkSpd: 1.5,
+                dmg: [4, 94], db: 38, hit: 128
+            }),
+            practiceStats: Object.freeze({
+                lv: 63, hp: 3200, ac: -32, mr: 60, dr: 6, exp: 3200,
+                goldMin: 1400, goldMax: 3200, atkSpd: 1.6, dmg: [4, 28], db: 16, hit: 32
+            })
+        }),
+        // 第 8 王：四大龍・水龍 法利昂（對齊 DB.mobs.fafurion）
+        fafurion: Object.freeze({
+            id: 'fafurion',
+            mobId: 'fafurion',
+            name: '法利昂',
+            displayName: '水龍 法利昂',
+            title: '討伐殿堂：法利昂沉沒神殿',
+            shortTitle: '殿堂：水龍 法利昂',
+            group: 'dragons',
+            cooldownSec: 1200,
+            ticketGold: 50000,
+            authenticHpMult: 1,
+            atkDmgScale: 0.44,
+            authenticHpOverride: 54000,
+            heroicHpTarget: 62000,
+            featuredDrops: Object.freeze(['arm_80', 'acc_116', 'acc_117', 'arm_88', 'bk_counter_barrier', 'bk_blizzard', 'bk_elf_eleres', 'acc_120']),
+            summary: '寒冰扇形噴吐（繞背閃避） ／ 生命之泉治療水珠轉火 ／ 巨水炮 ／ 冰裂術斷招',
+            breakablePart: Object.freeze({ id: 'water_core', name: '水龍冰心', actionLabel: '擊碎水龍冰心', effectDesc: '寒冰噴吐扇角縮窄（84°→54°）、全體大招傷害降 15%', thresholdRatio: 0.08 }),
+            recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '法利昂', lv: 93, s: 'L', hard: true, race: '龍', e: 'water',
+                hp: 130000, ac: -80, mr: 250, exp: 9400,
+                goldMin: 18236, goldMax: 28524, atkSpd: 2,
+                dmg: [5, 79], db: 101, hit: 128
+            }),
+            practiceStats: Object.freeze({
+                lv: 63, hp: 3100, ac: -32, mr: 65, dr: 6, exp: 3200,
+                goldMin: 1400, goldMax: 3200, atkSpd: 1.6, dmg: [4, 28], db: 16, hit: 32
+            })
+        }),
+        // 第 9 王：四大龍・風龍 林德拜爾（對齊 DB.mobs.lindvior）
+        lindvior: Object.freeze({
+            id: 'lindvior',
+            mobId: 'lindvior',
+            name: '林德拜爾',
+            displayName: '風龍 林德拜爾',
+            title: '討伐殿堂：林德拜爾暴風雷崖',
+            shortTitle: '殿堂：風龍 林德拜爾',
+            group: 'dragons',
+            cooldownSec: 1200,
+            ticketGold: 50000,
+            authenticHpMult: 1,
+            atkDmgScale: 0.44,
+            authenticHpOverride: 52000,
+            heroicHpTarget: 60000,
+            featuredDrops: Object.freeze(['arm_83', 'bk_dark_armorbreak', 'acc_116', 'acc_117', 'arm_88', 'bk_invisible', 'wpn_crimson_spear', 'wpn_claw_abyss']),
+            summary: '多區閃電風暴 ／ 雷霆電擊追蹤俯衝 ／ 封印禁地沉默蓄力斷招',
+            breakablePart: Object.freeze({ id: 'wind_wing', name: '風龍雷翼', actionLabel: '撕裂風龍雷翼', effectDesc: '閃電風暴縮減為 3 區、全體大招傷害降 15%', thresholdRatio: 0.08 }),
+            recommendedTiers: Object.freeze({ practice: 'lv75', authentic: 'lv75', heroic: 'lv75' }),
+            fallbackDb: Object.freeze({
+                n: '林德拜爾', lv: 90, s: 'L', hard: true, race: '龍', e: 'wind',
+                hp: 120000, ac: -90, mr: 200, exp: 7922,
+                goldMin: 13236, goldMax: 21524, atkSpd: 1,
+                dmg: [3, 86], db: 26, hit: 128
+            }),
+            practiceStats: Object.freeze({
+                lv: 62, hp: 3000, ac: -32, mr: 60, dr: 6, exp: 3100,
+                goldMin: 1300, goldMax: 3000, atkSpd: 1.5, dmg: [4, 27], db: 15, hit: 32
+            })
+        }),
+        // 第 10 王：四大龍壓軸・火龍 巴拉卡斯（對齊 DB.mobs.valakas；20 萬 HP 依 2D 殿堂節奏定為 64k 真身 / 72k 英雄）
         valakas: Object.freeze({
             id: 'valakas',
             mobId: 'valakas',
@@ -198,6 +288,7 @@
             displayName: '火龍 巴拉卡斯',
             title: '討伐殿堂：巴拉卡斯熔岩龍巢',
             shortTitle: '殿堂：火龍 巴拉卡斯',
+            group: 'dragons',
             cooldownSec: 1200,
             ticketGold: 50000,
             authenticHpMult: 1,
@@ -221,7 +312,12 @@
         })
     });
 
-    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'valakas']);
+    var BOSS_ORDER = Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'antaras', 'fafurion', 'lindvior', 'valakas']);
+
+    var BOSS_GROUPS = Object.freeze([
+        Object.freeze({ id: 'classic', label: '經典六王', bosses: Object.freeze(['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas']) }),
+        Object.freeze({ id: 'dragons', label: '亞丁四大龍', bosses: Object.freeze(['antaras', 'fafurion', 'lindvior', 'valakas']) })
+    ]);
 
     var DIFFICULTY_TIERS = Object.freeze({
         practice: Object.freeze({
@@ -538,6 +634,18 @@
             wpn_giltas_sword: 60, wpn_giltas_wand: 60, wpn_rotten_longbow: 60, shd_rebel: 60,
             bk_meteor: 24, bk_disintegrate: 24, bk_heal_energy_storm: 24
         }),
+        antaras: Object.freeze({
+            arm_81: 60, acc_116: 60, acc_117: 60, arm_88: 24,
+            bk_counter_barrier: 24, bk_resurrection: 24, acc_121: 24, acc_122: 24
+        }),
+        fafurion: Object.freeze({
+            arm_80: 60, acc_116: 60, acc_117: 60, arm_88: 24,
+            bk_counter_barrier: 24, bk_blizzard: 24, bk_elf_eleres: 24, acc_120: 24
+        }),
+        lindvior: Object.freeze({
+            arm_83: 24, bk_dark_armorbreak: 24, acc_116: 24, acc_117: 24,
+            arm_88: 24, bk_invisible: 24, wpn_crimson_spear: 24, wpn_claw_abyss: 24
+        }),
         valakas: Object.freeze({
             arm_82: 60, acc_116: 60, acc_117: 60, amu_str: 60, amu_int: 60,
             blt_body: 24, acc_130: 24, acc_131: 24
@@ -738,7 +846,7 @@
 
     // ---- 亞丁連戰試煉（多王連戰＋關間祝福） ----
 
-    var BOSS_RUSH_ORDER = Object.freeze(['trio', 'hexad']);
+    var BOSS_RUSH_ORDER = Object.freeze(['trio', 'hexad', 'dragons']);
 
     var BOSS_RUSH_CATALOG = Object.freeze({
         trio: Object.freeze({
@@ -752,6 +860,12 @@
             bosses: Object.freeze(['elder', 'blackelder', 'baphomet', 'kurt', 'dk', 'giltas']),
             cooldownSec: 3600, ticketGold: 150000, clearBonusPerBoss: 3,
             summary: '長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯｜全通六王印記各 +3'
+        }),
+        dragons: Object.freeze({
+            id: 'dragons', name: '亞丁四大龍終極連戰', shortName: '四龍連戰',
+            bosses: Object.freeze(['antaras', 'fafurion', 'lindvior', 'valakas']),
+            cooldownSec: 3600, ticketGold: 200000, clearBonusPerBoss: 3,
+            summary: '地龍安塔瑞斯 → 水龍法利昂 → 風龍林德拜爾 → 火龍巴拉卡斯｜全通四龍印記各 +3'
         })
     });
 
@@ -1675,6 +1789,7 @@
         PITY_THRESHOLD: PITY_THRESHOLD,
         BOSS_CATALOG: BOSS_CATALOG,
         BOSS_ORDER: BOSS_ORDER,
+        BOSS_GROUPS: BOSS_GROUPS,
         DIFFICULTY_TIERS: DIFFICULTY_TIERS,
         DIFFICULTY_ORDER: DIFFICULTY_ORDER,
         SANDBOX_POWER_PRESETS: SANDBOX_POWER_PRESETS,

@@ -318,8 +318,19 @@
                         if (engine.state.mobs[mi] && engine.state.mobs[mi].name) nameSet.add(engine.state.mobs[mi].name);
                     }
                 }
+                var bossDefaultMap = {
+                    dk: ['死亡騎士', '黑騎士'],
+                    blackelder: ['黑長者'],
+                    elder: ['長老', '長老幻影'],
+                    kurt: ['克特'],
+                    giltas: ['吉爾塔斯'],
+                    antaras: ['安塔瑞斯'],
+                    fafurion: ['法利昂'],
+                    lindvior: ['林德拜爾'],
+                    valakas: ['巴拉卡斯']
+                };
                 var defaults = (targetMap && targetMap.isBossHall)
-                    ? ((targetMap.bossId === 'dk') ? ['死亡騎士', '黑騎士'] : ((targetMap.bossId === 'blackelder') ? ['黑長者'] : ((targetMap.bossId === 'elder') ? ['長老', '長老幻影'] : ((targetMap.bossId === 'kurt') ? ['克特'] : ((targetMap.bossId === 'giltas') ? ['吉爾塔斯'] : ((targetMap.bossId === 'valakas') ? ['巴拉卡斯'] : ['巴風特']))))))
+                    ? (bossDefaultMap[targetMap.bossId] || ['巴風特'])
                     : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
                         ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
                         : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')
@@ -395,9 +406,9 @@
                         }
                     }
                 }, this);
-                // 吉爾塔斯與火龍巴拉卡斯專屬原廠法術特效按需載入（流星雨、劇毒漩渦）
-                if (!criticalOnly && targetMap && targetMap.isBossHall && (targetMap.bossId === 'giltas' || targetMap.bossId === 'valakas')) {
-                    if (!this._meteorFxQueued) {
+                // 吉爾塔斯與四大龍專屬原廠法術特效按需載入（流星雨、劇毒漩渦）
+                if (!criticalOnly && targetMap && targetMap.isBossHall && (targetMap.bossId === 'giltas' || targetMap.bossId === 'valakas' || targetMap.bossId === 'antaras')) {
+                    if ((targetMap.bossId === 'giltas' || targetMap.bossId === 'valakas') && !this._meteorFxQueued) {
                         this._meteorFxQueued = true;
                         var meteorBase = 'assets/fx/' + encodeURIComponent('流星雨') + '/';
                         for (var mfi = 0; mfi < 8; mfi++) {
@@ -405,7 +416,7 @@
                             if (!this.hasTex(mfk)) { this.load.image(mfk, meteorBase + '762-0_' + (mfi * 2) + '.png'); added++; }
                         }
                     }
-                    if (targetMap.bossId === 'giltas' && !this._poisonFxQueued) {
+                    if ((targetMap.bossId === 'giltas' || targetMap.bossId === 'antaras') && !this._poisonFxQueued) {
                         this._poisonFxQueued = true;
                         var poisBase = 'assets/fx/' + encodeURIComponent('劇毒漩渦') + '/';
                         for (var pfi = 0; pfi < 4; pfi++) {

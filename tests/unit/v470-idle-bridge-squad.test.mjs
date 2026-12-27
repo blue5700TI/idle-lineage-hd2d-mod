@@ -80,14 +80,15 @@ test('v4.7.0：computeBossHallBridgeSummary 徽章優先序（情報 > 連戰就
     assert.equal(sRush.badge.focusHallMode, 'rush');
     assert.equal(sRush.readyRushCount, BOSS_HALL.BOSS_RUSH_ORDER.length);
 
-    // 雙連戰都進入冷卻，僅單王就緒
+    // 全連戰路線都進入冷卻，僅單王就緒
     const rushCdLedger = {
         peekState() {
             return {
                 bosses: {},
                 rush: {
                     trio: { lastFormalClearAt: nowMs - 60_000 },
-                    hexad: { lastFormalClearAt: nowMs - 60_000 }
+                    hexad: { lastFormalClearAt: nowMs - 60_000 },
+                    dragons: { lastFormalClearAt: nowMs - 60_000 }
                 }
             };
         }
@@ -116,7 +117,8 @@ test('v4.7.0：computeBossHallBridgeSummary 徽章優先序（情報 > 連戰就
                     bosses: allCdBosses,
                     rush: {
                         trio: { lastFormalClearAt: nowMs - 10_000 },
-                        hexad: { lastFormalClearAt: nowMs - 10_000 }
+                        hexad: { lastFormalClearAt: nowMs - 10_000 },
+                        dragons: { lastFormalClearAt: nowMs - 10_000 }
                     }
                 };
             }

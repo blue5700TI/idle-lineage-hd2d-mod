@@ -564,6 +564,9 @@
             elder: { mobId: 'elder', name: '長老', title: '討伐殿堂：長老議會高台', shortTitle: '殿堂：長老' },
             kurt: { mobId: 'kurt', name: '克特', title: '討伐殿堂：風洞騎士審判殿堂', shortTitle: '殿堂：克特' },
             giltas: { mobId: 'sanct_giltas', name: '吉爾塔斯', title: '討伐殿堂：受詛咒的黑暗妖精聖地', shortTitle: '殿堂：吉爾塔斯', stationaryBoss: true },
+            antaras: { mobId: 'antaras', name: '安塔瑞斯', title: '討伐殿堂：安塔瑞斯結晶龍穴', shortTitle: '殿堂：地龍 安塔瑞斯', stationaryBoss: true },
+            fafurion: { mobId: 'fafurion', name: '法利昂', title: '討伐殿堂：法利昂沉沒神殿', shortTitle: '殿堂：水龍 法利昂', stationaryBoss: true },
+            lindvior: { mobId: 'lindvior', name: '林德拜爾', title: '討伐殿堂：林德拜爾暴風雷崖', shortTitle: '殿堂：風龍 林德拜爾', stationaryBoss: true },
             valakas: { mobId: 'valakas', name: '巴拉卡斯', title: '討伐殿堂：巴拉卡斯熔岩龍巢', shortTitle: '殿堂：火龍 巴拉卡斯', stationaryBoss: true }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
@@ -870,6 +873,183 @@
                     { u: 6.4, v: 20.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 3.8 },
                     { u: -1.0, v: 13.2, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 4.7 },
                     { u: 14.0, v: 13.5, color: 0xdc2626, radius: 185, intensity: 0.26, phase: 0.6 }
+                ]
+            };
+        } else if (bId === 'antaras') {
+            arenaTheme = 'earth_lair';
+            backdrop = {
+                key: 'arena_bg_antaras',
+                urlKey: 'antaras',
+                anchorU: 16.0,
+                anchorV: 16.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 東南側雙火盆石拱橋（1:1 對齊 calib_antaras.png u=24..31, v=14..18）
+            carveRect(23, 14, 27, 18, GROUND.ROAD);
+            carveRect(27, 14, 31, 18, GROUND.SAFE);
+
+            // 中央八角古符文石臺（1:1 對齊 calib_antaras.png，半徑 10.2 格）
+            for (var au = 5; au <= 27; au++) {
+                for (var av = 5; av <= 27; av++) {
+                    var distA = Math.hypot(au - 16.0, av - 16.0);
+                    if (distA <= 10.2) {
+                        carveTile(au, av, distA <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.5, v: 16.5 };
+            portalPoint = { u: 29, v: 17 };
+            altarCenter = { u: 16.0, v: 16.0 };
+            bossSpawn = { u: 16.0, v: 16.0 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            coverPillars = [
+                { u: 7, v: 11, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
+                { u: 11, v: 7, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
+                { u: 11, v: 25, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
+                { u: 24, v: 11, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'earth_crystal', u: 7, v: 11 },
+                { kind: 'earth_crystal', u: 11, v: 7 },
+                { kind: 'earth_crystal', u: 11, v: 25 },
+                { kind: 'earth_crystal', u: 24, v: 11 }
+            ];
+            atmosphere = {
+                theme: 'earth_lair',
+                hazardKind: 'poison',
+                vignetteColor: 'rgba(8, 22, 14, 0.58)',
+                particleKind: 'spore',
+                bossAuraColor: 0x22c55e,
+                lightPoints: [
+                    { u: 16.0, v: 16.0, color: 0x22c55e, radius: 195, intensity: 0.24, phase: 0.3 },
+                    { u: 26.0, v: 14.5, color: 0xf59e0b, radius: 130, intensity: 0.32, phase: 1.1 },
+                    { u: 26.0, v: 18.5, color: 0xf59e0b, radius: 130, intensity: 0.32, phase: 2.0 },
+                    { u: 8.0, v: 8.0, color: 0x10b981, radius: 160, intensity: 0.28, phase: 2.9 },
+                    { u: 22.0, v: 8.0, color: 0x10b981, radius: 160, intensity: 0.28, phase: 3.7 }
+                ]
+            };
+        } else if (bId === 'fafurion') {
+            arenaTheme = 'water_lair';
+            backdrop = {
+                key: 'arena_bg_fafurion',
+                urlKey: 'fafurion',
+                anchorU: 16.0,
+                anchorV: 16.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 東南側沉沒神殿拱橋（1:1 對齊 calib_fafurion.png u=24..31, v=14..18）
+            carveRect(23, 14, 27, 18, GROUND.ROAD);
+            carveRect(27, 14, 31, 18, GROUND.SAFE);
+
+            // 中央八角沉沒神殿平臺（1:1 對齊 calib_fafurion.png，半徑 10.4 格）
+            for (var fu = 5; fu <= 27; fu++) {
+                for (var fv = 5; fv <= 27; fv++) {
+                    var distF = Math.hypot(fu - 16.0, fv - 16.0);
+                    if (distF <= 10.4) {
+                        carveTile(fu, fv, distF <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.5, v: 16.5 };
+            portalPoint = { u: 29, v: 17 };
+            altarCenter = { u: 16.0, v: 16.0 };
+            bossSpawn = { u: 16.0, v: 16.0 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            coverPillars = [
+                { u: 7, v: 10, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
+                { u: 11, v: 6, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
+                { u: 12, v: 25, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
+                { u: 25, v: 11, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'ice_obelisk', u: 7, v: 10 },
+                { kind: 'ice_obelisk', u: 11, v: 6 },
+                { kind: 'ice_obelisk', u: 12, v: 25 },
+                { kind: 'ice_obelisk', u: 25, v: 11 }
+            ];
+            atmosphere = {
+                theme: 'water_lair',
+                hazardKind: 'frost',
+                vignetteColor: 'rgba(6, 18, 32, 0.58)',
+                particleKind: 'mist',
+                bossAuraColor: 0x38bdf8,
+                lightPoints: [
+                    { u: 16.0, v: 16.0, color: 0x38bdf8, radius: 200, intensity: 0.28, phase: 0.5 },
+                    { u: 7.0, v: 10.0, color: 0x7dd3fc, radius: 150, intensity: 0.30, phase: 1.4 },
+                    { u: 11.0, v: 6.0, color: 0x7dd3fc, radius: 150, intensity: 0.30, phase: 2.3 },
+                    { u: 25.0, v: 11.0, color: 0x38bdf8, radius: 150, intensity: 0.30, phase: 3.1 },
+                    { u: 12.0, v: 25.0, color: 0x38bdf8, radius: 150, intensity: 0.28, phase: 4.0 }
+                ]
+            };
+        } else if (bId === 'lindvior') {
+            arenaTheme = 'wind_lair';
+            backdrop = {
+                key: 'arena_bg_lindvior',
+                urlKey: 'lindvior',
+                anchorU: 16.0,
+                anchorV: 16.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 東南側暴風天空石橋（1:1 對齊 calib_lindvior.png u=25..31, v=14..18）
+            carveRect(24, 14, 27, 18, GROUND.ROAD);
+            carveRect(27, 14, 31, 18, GROUND.SAFE);
+
+            // 中央八角暴風神殿平臺（1:1 對齊 calib_lindvior.png，半徑 10.6 格）
+            for (var lu = 5; lu <= 27; lu++) {
+                for (var lv = 5; lv <= 27; lv++) {
+                    var distL = Math.hypot(lu - 16.0, lv - 16.0);
+                    if (distL <= 10.6) {
+                        carveTile(lu, lv, distL <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.5, v: 16.5 };
+            portalPoint = { u: 29, v: 17 };
+            altarCenter = { u: 16.0, v: 16.0 };
+            bossSpawn = { u: 16.0, v: 16.0 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            coverPillars = [
+                { u: 7, v: 10, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
+                { u: 10, v: 24, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
+                { u: 21, v: 25, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
+                { u: 22, v: 7, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false }
+            ];
+            decorProps = [
+                { kind: 'storm_spire', u: 7, v: 10 },
+                { kind: 'storm_spire', u: 10, v: 24 },
+                { kind: 'storm_spire', u: 21, v: 25 },
+                { kind: 'storm_spire', u: 22, v: 7 }
+            ];
+            atmosphere = {
+                theme: 'wind_lair',
+                hazardKind: 'storm',
+                vignetteColor: 'rgba(12, 16, 28, 0.58)',
+                particleKind: 'spark',
+                bossAuraColor: 0xa78bfa,
+                lightPoints: [
+                    { u: 16.0, v: 16.0, color: 0xc4b5fd, radius: 195, intensity: 0.25, phase: 0.4 },
+                    { u: 7.0, v: 10.0, color: 0x818cf8, radius: 155, intensity: 0.32, phase: 1.2 },
+                    { u: 22.0, v: 7.0, color: 0x38bdf8, radius: 155, intensity: 0.32, phase: 2.2 },
+                    { u: 10.0, v: 24.0, color: 0xa78bfa, radius: 150, intensity: 0.30, phase: 3.0 },
+                    { u: 21.0, v: 25.0, color: 0x818cf8, radius: 150, intensity: 0.30, phase: 3.9 }
                 ]
             };
         } else if (bId === 'valakas') {

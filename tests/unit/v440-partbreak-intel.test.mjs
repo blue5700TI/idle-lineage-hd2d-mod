@@ -139,6 +139,9 @@ test('六王部位規格凍結值；野外頭目與召喚物沒有部位', () =>
         elder: ['mana_scepter', '魔力權杖', '擊碎魔力權杖', '雷電能量蓄力 +0.8s、大招傷害 -15%'],
         kurt: ['iron_greatshield', '黑鐵巨盾', '擊碎黑鐵巨盾', '停止盾擊暈眩、架勢反彈減半'],
         giltas: ['abyss_scepter', '異界魔杖', '破壞異界魔杖', '血壁反傷減半（40%→20%）、持續縮短至 4.5s'],
+        antaras: ['earth_armor', '地龍岩甲', '震碎地龍岩甲', '大地怒吼外環縮減（8.4→6.8 格）、全體大招傷害降 15%'],
+        fafurion: ['water_core', '水龍冰心', '擊碎水龍冰心', '寒冰噴吐扇角縮窄（84°→54°）、全體大招傷害降 15%'],
+        lindvior: ['wind_wing', '風龍雷翼', '撕裂風龍雷翼', '閃電風暴縮減為 3 區、全體大招傷害降 15%'],
         valakas: ['dragon_scale', '炎龍逆鱗', '擊碎炎龍逆鱗', '火焰噴吐扇角縮窄（86°→56°）、全體大招傷害降 15%']
     };
     assert.deepEqual(Object.keys(expected), [...HALL.BOSS_ORDER]);
@@ -426,7 +429,7 @@ test('最後一擊同時打爆部位：先破壞再擊殺，加成算得到', ()
 
 test('matchIdleBossId：掃過原版全部怪物，只有六王本尊命中', () => {
     const hits = Object.entries(MOBS).map(([key, m]) => [key, HALL.matchIdleBossId(m)]).filter(([, id]) => id);
-    assert.deepEqual(Object.fromEntries(hits), { blackelder: 'blackelder', baphomet: 'baphomet', dk: 'dk', elder: 'elder', kurt: 'kurt', sanct_giltas: 'giltas', valakas: 'valakas' });
+    assert.deepEqual(Object.fromEntries(hits), { blackelder: 'blackelder', baphomet: 'baphomet', dk: 'dk', elder: 'elder', kurt: 'kurt', sanct_giltas: 'giltas', antaras: 'antaras', fafurion: 'fafurion', lindvior: 'lindvior', valakas: 'valakas' });
     for (const id of ['blackelder', 'baphomet', 'dk', 'elder', 'kurt']) assert.equal(HALL.matchIdleBossId({ id }), id);
     assert.equal(HALL.matchIdleBossId({ id: 'sanct_giltas' }), 'giltas');
     for (const n of ['象牙塔黑長者', '炎魔的巴風特', '死亡的司祭(巴風特)', '火焰之影親衛隊(巴風特)', '長老幻影', '長老隨從', '海克特', '', undefined]) {
@@ -441,7 +444,7 @@ const hero = (extra) => Object.assign({ cls: 'knight', name: '測試', lv: 60, d
 const WRITER = { canWriteNow: () => ({ ok: true, reason: '' }), getStatus: () => ({ isWriter: true, epochCurrent: true }) };
 const LOCKED = { canWriteNow: () => ({ ok: false, reason: 'not_active_writer' }) };
 const SANDBOX = { isActive: () => true };
-const NONE = { blackelder: 0, baphomet: 0, dk: 0, elder: 0, kurt: 0, giltas: 0, valakas: 0 };
+const NONE = { blackelder: 0, baphomet: 0, dk: 0, elder: 0, kurt: 0, giltas: 0, antaras: 0, fafurion: 0, lindvior: 0, valakas: 0 };
 
 test('getBossIntelState 唯讀且耐髒資料', () => {
     assert.deepEqual(HALL.getBossIntelState(null), { counts: NONE, has: undefined, total: 0 });

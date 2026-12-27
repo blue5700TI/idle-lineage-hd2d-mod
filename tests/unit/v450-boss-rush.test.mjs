@@ -22,7 +22,7 @@ const NEUTRAL = {
 // ---- 1. 目錄、抽卡與彙整 ----
 
 test('連戰目錄與九張祝福凍結值', () => {
-    assert.deepEqual(HALL.BOSS_RUSH_ORDER, ['trio', 'hexad']);
+    assert.deepEqual(HALL.BOSS_RUSH_ORDER, ['trio', 'hexad', 'dragons']);
     assert.deepEqual(HALL.BOSS_RUSH_CATALOG, {
         trio: {
             id: 'trio', name: '三王初試煉', shortName: '三王連戰', bosses: ['blackelder', 'baphomet', 'kurt'],
@@ -31,6 +31,10 @@ test('連戰目錄與九張祝福凍結值', () => {
         hexad: {
             id: 'hexad', name: '六王終極連戰', shortName: '六王連戰', bosses: ['elder', 'blackelder', 'baphomet', 'kurt', 'dk', 'giltas'],
             cooldownSec: 3600, ticketGold: 150000, clearBonusPerBoss: 3, summary: '長老 → 黑長者 → 巴風特 → 克特 → 死騎 → 吉爾塔斯｜全通六王印記各 +3'
+        },
+        dragons: {
+            id: 'dragons', name: '亞丁四大龍終極連戰', shortName: '四龍連戰', bosses: ['antaras', 'fafurion', 'lindvior', 'valakas'],
+            cooldownSec: 3600, ticketGold: 200000, clearBonusPerBoss: 3, summary: '地龍安塔瑞斯 → 水龍法利昂 → 風龍林德拜爾 → 火龍巴拉卡斯｜全通四龍印記各 +3'
         }
     });
     assert.deepEqual([...HALL.BOSS_RUSH_CATALOG.hexad.bosses].sort(), [...HALL.BOSS_ORDER.slice(0, 6)].sort());
@@ -141,7 +145,7 @@ test('舊帳本自動補齊連戰欄位，原有單王紀錄一筆不動', () =>
     const store = memStorage({ mod_boss_hall_ledger_v1: JSON.stringify(old) });
     for (const scope of ['s1_舊角色', undefined]) { // 先測分角帳本繼承，再測共用帳本
         const led = HALL.createBossHallLedger(store, scope);
-        assert.deepEqual(led.getState().rush, { trio: EMPTY_RUSH, hexad: EMPTY_RUSH });
+        assert.deepEqual(led.getState().rush, { trio: EMPTY_RUSH, hexad: EMPTY_RUSH, dragons: EMPTY_RUSH });
         assert.equal(led.canEnterRushFormal('trio', 'heroic', T0, 0).ok, true);
         led.recordRushVictory('trio', 'heroic', 200, T0, true);
         assert.deepEqual(led.getBossRecord('dk'), old.bosses.dk);

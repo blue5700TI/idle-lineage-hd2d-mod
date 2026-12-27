@@ -179,7 +179,7 @@
     var CLASS_ATK_MAX_MULT = 4.2;
 
     // 紅圈招式傷害基準（DB.mobs 主招 dmg/db 期望值）；殿堂由 profile.castBaseDmg 傳入，此表供野外真身兜底
-    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520, valakas: 545 });
+    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520, antaras: 515, fafurion: 505, lindvior: 495, valakas: 545 });
     var HEROIC_CAST_MULT = 1.25;
     var HEROIC_CAST_MIN_HP_PCT = 0.16;
     var POT_FROST_SEC = 8.0;
@@ -229,7 +229,7 @@
     });
 
     // 英雄難度高階王「集體相消術」
-    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true, sanct_giltas: true, valakas: true });
+    var MASS_CANCEL_BOSSES = Object.freeze({ blackelder: true, baphomet: true, dk: true, sanct_giltas: true, antaras: true, fafurion: true, lindvior: true, valakas: true });
     var MASS_CANCEL_NAME = '集體相消術';
     var MASS_CANCEL_HP_PCT = 0.6;
     var MASS_CANCEL_CAST_SEC = 1.8;
@@ -281,7 +281,7 @@
     // 部位破壞（限本場）：斷招破綻期間累積傷害打滿門檻即破壞，對應招式永久削弱
     var PART_BREAK_MIN_HP = 220;
     var PART_BREAK_STAGGER_SEC = 1.5; // 破壞瞬間至少保留這麼久的破綻
-    var PART_BROKEN_CAST_DMG_MULT = Object.freeze({ blackelder: 0.85, baphomet: 0.85, elder: 0.85, valakas: 0.85 });
+    var PART_BROKEN_CAST_DMG_MULT = Object.freeze({ blackelder: 0.85, baphomet: 0.85, elder: 0.85, antaras: 0.85, fafurion: 0.85, lindvior: 0.85, valakas: 0.85 });
     var DK_BROKEN_QUAKE_RADIUS_MULT = 0.72;
     var DK_BROKEN_ATK_DMG_MULT = 0.85;
     var BAPHOMET_BROKEN_RADIUS_MULT = 0.75;
@@ -303,7 +303,53 @@
     var GILTAS_CYCLE = Object.freeze(['meteor', 'sandstorm', 'reflect_wall']);
     var GILTAS_CYCLE_ENRAGED = Object.freeze(['poison_storm', 'reflect_wall', 'meteor', 'sandstorm']);
 
-    // 討伐殿堂第 7 王「火龍 巴拉卡斯」專屬機制常數（四大龍首發：扇形龍息繞背＋流星雨＋火牢＋可斷招龍吼）
+    // 討伐殿堂亞丁四大龍專屬機制常數（地龍安塔瑞斯／水龍法利昂／風龍林德拜爾／火龍巴拉卡斯）
+    var ANTARAS_MOB_ID = 'antaras';
+    var ANTARAS_RING_INNER_RADIUS = 3.0;         // 甜甜圈內圈安全帶（貼近地龍本體安全）
+    var ANTARAS_RING_OUTER_RADIUS = 8.4;         // 未破岩甲外環震地半徑
+    var ANTARAS_RING_BROKEN_OUTER_RADIUS = 6.8;  // 震碎地龍岩甲後外環縮減
+    var ANTARAS_RING_CAST_SEC = 1.65;
+    var ANTARAS_RING_DMG_MULT = 1.30;
+    var ANTARAS_QUAKE_RADIUS = 2.2;
+    var ANTARAS_QUAKE_CAST_SEC = 1.35;
+    var ANTARAS_TOXIC_RADIUS = 5.4;
+    var ANTARAS_TOXIC_CAST_SEC = 2.1;
+    var ANTARAS_TOXIC_HEROIC_CAST_SEC = 1.85;
+    var ANTARAS_CYCLE = Object.freeze(['earth_ring', 'earth_quake', 'toxic_storm']);
+    var ANTARAS_CYCLE_ENRAGED = Object.freeze(['earth_ring', 'toxic_storm', 'earth_quake']);
+
+    var FAFURION_MOB_ID = 'fafurion';
+    var FAFURION_ORB_NAME = '生命之泉水珠';
+    var FAFURION_ORB_HEAL_INTERVAL_SEC = 4.0;
+    var FAFURION_ORB_HEAL_PCT = 0.035;
+    var FAFURION_BREATH_RADIUS = 7.6;
+    var FAFURION_BREATH_HALF_ANGLE_RAD = (42 * Math.PI) / 180;        // 84° 寒冰扇角
+    var FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD = (27 * Math.PI) / 180; // 54° 破冰心縮窄
+    var FAFURION_BREATH_CAST_SEC = 1.55;
+    var FAFURION_BREATH_DMG_MULT = 1.28;
+    var FAFURION_CANNON_RADIUS = 2.1;
+    var FAFURION_CANNON_CAST_SEC = 1.30;
+    var FAFURION_FISSURE_RADIUS = 5.4;
+    var FAFURION_FISSURE_CAST_SEC = 2.1;
+    var FAFURION_FISSURE_HEROIC_CAST_SEC = 1.8;
+    var FAFURION_FISSURE_STUN_SEC = 1.4;
+    var FAFURION_CYCLE = Object.freeze(['frost_breath', 'hydro_cannon', 'ice_fissure']);
+    var FAFURION_CYCLE_ENRAGED = Object.freeze(['frost_breath', 'ice_fissure', 'hydro_cannon']);
+
+    var LINDVIOR_MOB_ID = 'lindvior';
+    var LINDVIOR_STORM_RADIUS = 2.0;
+    var LINDVIOR_STORM_CAST_SEC = 1.30;
+    var LINDVIOR_DIVE_RADIUS = 3.2;
+    var LINDVIOR_DIVE_CAST_SEC = 1.55;
+    var LINDVIOR_DIVE_FOLLOW_SEC = 0.65;
+    var LINDVIOR_DIVE_STUN_SEC = 1.3;
+    var LINDVIOR_SEAL_RADIUS = 5.6;
+    var LINDVIOR_SEAL_CAST_SEC = 2.05;
+    var LINDVIOR_SEAL_HEROIC_CAST_SEC = 1.75;
+    var LINDVIOR_SEAL_SILENCE_SEC = 3.5;
+    var LINDVIOR_CYCLE = Object.freeze(['lightning_storm', 'thunder_dive', 'seal_domain']);
+    var LINDVIOR_CYCLE_ENRAGED = Object.freeze(['lightning_storm', 'seal_domain', 'thunder_dive']);
+
     var VALAKAS_MOB_ID = 'valakas';
     var VALAKAS_BREATH_RADIUS = 7.8;
     var VALAKAS_BREATH_HALF_ANGLE_RAD = (43 * Math.PI) / 180;        // 86° 全扇角（未破逆鱗）
@@ -329,6 +375,10 @@
         var dv = ev - z.v;
         var dist = Math.hypot(du, dv);
         if (dist > z.radius + 1e-9) return false;
+        if (z.shape === 'ring') {
+            var innerR = Math.max(0, Number(z.innerRadius) || 0);
+            return dist >= innerR - 1e-9;
+        }
         if (z.shape === 'cone') {
             if (dist <= 0.65 + 1e-9) return true;
             var ang = Math.atan2(dv, du);
@@ -1969,7 +2019,10 @@
                         avoid = zone.shape === 'cone' ? Object.assign({}, zone, {
                             radius: zone.radius + 0.8,
                             coneHalfAngleRad: (zone.coneHalfAngleRad || VALAKAS_BREATH_HALF_ANGLE_RAD) + 0.18
-                        }) : Object.assign({}, zone, { radius: zone.radius + SCATTER_CAST_MARGIN });
+                        }) : (zone.shape === 'ring' ? Object.assign({}, zone, {
+                            innerRadius: Math.max(0.4, (Number(zone.innerRadius) || ANTARAS_RING_INNER_RADIUS) - 0.35),
+                            radius: zone.radius + 0.8
+                        }) : Object.assign({}, zone, { radius: zone.radius + SCATTER_CAST_MARGIN }));
                     }
                     list.push({ zone: zone, avoid: avoid, mob: state.mobs[i] });
                 }
@@ -1992,8 +2045,8 @@
             var depth = -Infinity;
             for (var i = 0; i < threats.length; i++) {
                 var t = threats[i];
-                // 已經站在龍背或側翼的同伴不必為了額外餘裕移動。
-                var z = t.zone.shape === 'cone' ? t.zone : t.avoid;
+                // 已經站在龍背／側翼或地龍甜甜圈安全內圈的同伴不必為了額外餘裕移動。
+                var z = (t.zone.shape === 'cone' || t.zone.shape === 'ring') ? t.zone : t.avoid;
                 if (!isPointInBossZone(u, v, z)) continue;
                 var inside = z.radius - dist2D(u, v, z.u, z.v);
                 if (inside > depth) { worst = t; depth = inside; }
@@ -2016,6 +2069,9 @@
                     // 先沿較近的扇邊往斜後方撤，再試另一側、側向與龍背。
                     var turn = side * Math.PI / 4;
                     angles.push(axis + 3 * turn, axis - 3 * turn, axis + 2 * turn, axis - 2 * turn, axis + Math.PI);
+                } else if (zone.shape === 'ring') {
+                    // 甜甜圈外環：優先往內衝入安全核心圈，或沿徑向撤至外環之外。
+                    angles.push(away + Math.PI, away + Math.PI * 0.85, away - Math.PI * 0.85, away);
                 }
             }
             for (var k = 0; k < 16; k++) {
@@ -3564,6 +3620,68 @@
             return false;
         }
 
+        // 水龍法利昂半血「生命之泉」：召喚 2 顆治療水珠（無掉落、原地不動、每 4s 為水龍回復 3.5% MaxHP，逼迫轉火擊碎）
+        function spawnFafurionHealOrbs(boss) {
+            if (!boss || boss.summonedAdds) return [];
+            boss.summonedAdds = true;
+            var offsets = [
+                { du: -3.2, dv: 2.2 },
+                { du: 3.2, dv: -2.2 }
+            ];
+            var diff = boss.difficultyTag || 'practice';
+            var orbHp = diff === 'heroic' ? 2400 : (diff === 'authentic' ? 1600 : 480);
+            var orbLv = diff === 'heroic' ? 78 : (diff === 'authentic' ? 72 : 55);
+            var spawned = [];
+            for (var oi = 0; oi < offsets.length; oi++) {
+                var ox = boss.u + offsets[oi].du;
+                var oy = boss.v + offsets[oi].dv;
+                if (map && !canWalkPoint(ox, oy)) {
+                    ox = boss.u + (oi === 0 ? -2.0 : 2.0);
+                    oy = boss.v;
+                }
+                var orbMob = createMobInstance({
+                    uid: 'add_forb_' + (state.mobs.length + 1) + '_' + oi,
+                    mobId: 'fafurion_orb',
+                    name: FAFURION_ORB_NAME,
+                    role: 'normal',
+                    isSummonAdd: true,
+                    isHealOrb: true,
+                    noLoot: true,
+                    u: Math.floor(ox),
+                    v: Math.floor(oy),
+                    hpOverride: orbHp,
+                    lvOverride: orbLv,
+                    acOverride: diff === 'practice' ? 0 : -15,
+                    dmgOverride: [1, 2],
+                    dbOverride: 0,
+                    hitOverride: 1,
+                    respawnSec: 999999
+                }, state.mobs.length);
+                orbMob.u = ox;
+                orbMob.v = oy;
+                orbMob.prevU = ox;
+                orbMob.prevV = oy;
+                orbMob.isHealOrb = true;
+                orbMob.speed = 0;
+                orbMob.difficultyTag = boss.difficultyTag;
+                orbMob.orbHealTimer = FAFURION_ORB_HEAL_INTERVAL_SEC;
+                orbMob.orbBossUid = boss.uid;
+                state.mobs.push(orbMob);
+                spawned.push(orbMob);
+            }
+            emit({
+                type: 'boss_summon_adds',
+                mobUid: boss.uid,
+                mobName: boss.name,
+                addName: FAFURION_ORB_NAME,
+                count: spawned.length,
+                addUids: spawned.map(function (a) { return a.uid; }),
+                u: boss.u,
+                v: boss.v
+            });
+            return spawned;
+        }
+
         // 長老半血「長老議會」：召喚 2 名長老幻影（無掉落、遠距、每 6s 對隨機隊員放小落雷）
         function spawnElderPhantoms(boss) {
             if (!boss || boss.summonedAdds) return [];
@@ -3724,7 +3842,8 @@
         }
 
         function canMassCancel(mob) {
-            var hpPct = (mob.mobId === GILTAS_MOB_ID || mob.mobId === VALAKAS_MOB_ID) ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT;
+            var hpPct = (mob.mobId === GILTAS_MOB_ID || mob.mobId === VALAKAS_MOB_ID || mob.mobId === ANTARAS_MOB_ID || mob.mobId === FAFURION_MOB_ID || mob.mobId === LINDVIOR_MOB_ID)
+                ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT;
             return mob.role === 'boss' && mob.difficultyTag === 'heroic' && MASS_CANCEL_BOSSES[mob.mobId] === true
                 && mob.hp <= mob.maxHp * hpPct && state.simTimeSec >= (mob.massCancelReadyAt || 0);
         }
@@ -3862,7 +3981,100 @@
             var partBroken = isPartBroken(mob);
             var extraCastSec = 0;
 
-            if (mob.mobId === VALAKAS_MOB_ID) {
+            if (mob.mobId === ANTARAS_MOB_ID) {
+                var aCycle = enraged ? ANTARAS_CYCLE_ENRAGED : ANTARAS_CYCLE;
+                castKind = aCycle[mob.castCycle % aCycle.length];
+                mob.castCycle += 1;
+                mob.castCd = (enraged ? 4.5 : 5.3) * cdMult;
+                if (castKind === 'earth_ring') {
+                    skn = '大地怒吼';
+                    dur = ANTARAS_RING_CAST_SEC;
+                    colorKind = 'earth';
+                    castDmgMult = ANTARAS_RING_DMG_MULT;
+                    dotOnHit = 'poison';
+                    var outerR = partBroken ? ANTARAS_RING_BROKEN_OUTER_RADIUS : ANTARAS_RING_OUTER_RADIUS;
+                    zones = [{
+                        u: mob.u, v: mob.v, radius: outerR,
+                        shape: 'ring', innerRadius: ANTARAS_RING_INNER_RADIUS,
+                        fxKey: 'mob_安塔瑞斯_skfx', colorKind: 'earth'
+                    }];
+                } else if (castKind === 'toxic_storm') {
+                    skn = '毒氣風暴';
+                    dur = mob.difficultyTag === 'heroic' ? ANTARAS_TOXIC_HEROIC_CAST_SEC : ANTARAS_TOXIC_CAST_SEC;
+                    channel = true;
+                    colorKind = 'poison';
+                    castDmgMult = 1.05;
+                    dotOnHit = 'poison';
+                    zones = [{ u: mob.u, v: mob.v, radius: ANTARAS_TOXIC_RADIUS, fxKey: 'fx_poison_storm', colorKind: 'poison' }];
+                } else {
+                    skn = '地裂術';
+                    dur = ANTARAS_QUAKE_CAST_SEC;
+                    colorKind = 'earth';
+                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, ANTARAS_QUAKE_RADIUS, 'fx_earthquake', 'earth');
+                }
+            } else if (mob.mobId === FAFURION_MOB_ID) {
+                var fCycle = enraged ? FAFURION_CYCLE_ENRAGED : FAFURION_CYCLE;
+                castKind = fCycle[mob.castCycle % fCycle.length];
+                mob.castCycle += 1;
+                mob.castCd = (enraged ? 4.4 : 5.2) * cdMult;
+                if (castKind === 'frost_breath') {
+                    skn = '寒冰噴吐';
+                    dur = FAFURION_BREATH_CAST_SEC;
+                    colorKind = 'water';
+                    castDmgMult = FAFURION_BREATH_DMG_MULT;
+                    var fAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                    var fHalf = partBroken ? FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD : FAFURION_BREATH_HALF_ANGLE_RAD;
+                    zones = [{
+                        u: mob.u, v: mob.v, radius: FAFURION_BREATH_RADIUS,
+                        shape: 'cone', coneAngleRad: fAng, coneHalfAngleRad: fHalf,
+                        fxKey: 'mob_法利昂_skfx', colorKind: 'water'
+                    }];
+                } else if (castKind === 'ice_fissure') {
+                    skn = '冰裂術';
+                    dur = mob.difficultyTag === 'heroic' ? FAFURION_FISSURE_HEROIC_CAST_SEC : FAFURION_FISSURE_CAST_SEC;
+                    channel = true;
+                    colorKind = 'water';
+                    castDmgMult = 1.1;
+                    stunOnHit = FAFURION_FISSURE_STUN_SEC;
+                    stunKind = 'stun';
+                    zones = [{ u: mob.u, v: mob.v, radius: FAFURION_FISSURE_RADIUS, fxKey: 'mob_法利昂_skfx', colorKind: 'water' }];
+                } else {
+                    skn = '巨水炮';
+                    dur = FAFURION_CANNON_CAST_SEC;
+                    colorKind = 'water';
+                    zones = buildStormZones(targetEnt, enraged ? 4 : 3, FAFURION_CANNON_RADIUS, 'mob_法利昂_skfx', 'water');
+                }
+            } else if (mob.mobId === LINDVIOR_MOB_ID) {
+                var lCycle = enraged ? LINDVIOR_CYCLE_ENRAGED : LINDVIOR_CYCLE;
+                castKind = lCycle[mob.castCycle % lCycle.length];
+                mob.castCycle += 1;
+                mob.castCd = (enraged ? 4.2 : 5.0) * cdMult;
+                if (castKind === 'seal_domain') {
+                    skn = '封印禁地';
+                    dur = mob.difficultyTag === 'heroic' ? LINDVIOR_SEAL_HEROIC_CAST_SEC : LINDVIOR_SEAL_CAST_SEC;
+                    channel = true;
+                    colorKind = 'lightning';
+                    castDmgMult = 0.95;
+                    silenceOnHit = LINDVIOR_SEAL_SILENCE_SEC;
+                    zones = [{ u: mob.u, v: mob.v, radius: LINDVIOR_SEAL_RADIUS, fxKey: 'fx_thunder_storm', colorKind: 'lightning' }];
+                } else if (castKind === 'thunder_dive') {
+                    skn = '電擊俯衝';
+                    dur = LINDVIOR_DIVE_CAST_SEC;
+                    colorKind = 'lightning';
+                    castDmgMult = 1.2;
+                    stunOnHit = LINDVIOR_DIVE_STUN_SEC;
+                    stunKind = 'stun';
+                    followEnt = targetEnt;
+                    followLockAt = LINDVIOR_DIVE_FOLLOW_SEC;
+                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: LINDVIOR_DIVE_RADIUS, fxKey: 'fx_judgment', colorKind: 'lightning' }];
+                } else {
+                    skn = '閃電風暴';
+                    dur = LINDVIOR_STORM_CAST_SEC;
+                    colorKind = 'lightning';
+                    var stormCnt = partBroken ? 3 : (enraged ? 5 : 4);
+                    zones = buildStormZones(targetEnt, stormCnt, LINDVIOR_STORM_RADIUS, 'fx_lightning_strike', 'lightning');
+                }
+            } else if (mob.mobId === VALAKAS_MOB_ID) {
                 var vCycle = enraged ? VALAKAS_CYCLE_ENRAGED : VALAKAS_CYCLE;
                 castKind = vCycle[mob.castCycle % vCycle.length];
                 mob.castCycle += 1;
@@ -4371,6 +4583,38 @@
                 }
                 if (m.role === 'boss' && m.mobId === 'elder' && !m.summonedAdds && m.hp <= m.maxHp * 0.5) {
                     spawnElderPhantoms(m);
+                }
+                if (m.role === 'boss' && m.mobId === FAFURION_MOB_ID && !m.summonedAdds && m.hp <= m.maxHp * 0.6) {
+                    spawnFafurionHealOrbs(m);
+                }
+                if (m.isHealOrb) {
+                    m.orbHealTimer = (m.orbHealTimer != null ? m.orbHealTimer : FAFURION_ORB_HEAL_INTERVAL_SEC) - dtSec;
+                    if (m.orbHealTimer <= 0) {
+                        m.orbHealTimer = FAFURION_ORB_HEAL_INTERVAL_SEC;
+                        var fBoss = null;
+                        for (var fbi = 0; fbi < state.mobs.length; fbi++) {
+                            if (state.mobs[fbi].uid === m.orbBossUid && state.mobs[fbi].state !== MOB_STATES.DEAD) {
+                                fBoss = state.mobs[fbi];
+                                break;
+                            }
+                        }
+                        if (fBoss && fBoss.hp < fBoss.maxHp) {
+                            var pct = fBoss.difficultyTag === 'practice' ? 0.025 : FAFURION_ORB_HEAL_PCT;
+                            var healAmt = Math.max(80, Math.round(fBoss.maxHp * pct));
+                            fBoss.hp = Math.min(fBoss.maxHp, fBoss.hp + healAmt);
+                            emit({
+                                type: 'boss_orb_heal',
+                                orbUid: m.uid,
+                                orbName: m.name,
+                                bossUid: fBoss.uid,
+                                bossName: fBoss.name,
+                                amount: healAmt,
+                                fromU: m.u, fromV: m.v,
+                                toU: fBoss.u, toV: fBoss.v
+                            });
+                        }
+                    }
+                    continue;
                 }
                 if (m.isPhantom && m.castCd <= 0 && (m.state === MOB_STATES.CHASE || m.state === MOB_STATES.ATTACK)) {
                     var phTgt = pickRandomPartyTarget(m, 8.5);
@@ -4966,6 +5210,38 @@
             roarStunSec: VALAKAS_ROAR_STUN_SEC,
             cycle: VALAKAS_CYCLE,
             cycleEnraged: VALAKAS_CYCLE_ENRAGED,
+            isPointInBossZone: isPointInBossZone
+        }),
+        DRAGON_MECHANICS: Object.freeze({
+            antaras: Object.freeze({
+                mobId: ANTARAS_MOB_ID,
+                ringInnerRadius: ANTARAS_RING_INNER_RADIUS,
+                ringOuterRadius: ANTARAS_RING_OUTER_RADIUS,
+                brokenRingOuterRadius: ANTARAS_RING_BROKEN_OUTER_RADIUS,
+                cycle: ANTARAS_CYCLE,
+                cycleEnraged: ANTARAS_CYCLE_ENRAGED
+            }),
+            fafurion: Object.freeze({
+                mobId: FAFURION_MOB_ID,
+                orbName: FAFURION_ORB_NAME,
+                orbHealIntervalSec: FAFURION_ORB_HEAL_INTERVAL_SEC,
+                orbHealPct: FAFURION_ORB_HEAL_PCT,
+                breathRadius: FAFURION_BREATH_RADIUS,
+                breathHalfAngleRad: FAFURION_BREATH_HALF_ANGLE_RAD,
+                brokenBreathHalfAngleRad: FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD,
+                cycle: FAFURION_CYCLE,
+                cycleEnraged: FAFURION_CYCLE_ENRAGED
+            }),
+            lindvior: Object.freeze({
+                mobId: LINDVIOR_MOB_ID,
+                stormRadius: LINDVIOR_STORM_RADIUS,
+                diveRadius: LINDVIOR_DIVE_RADIUS,
+                diveFollowSec: LINDVIOR_DIVE_FOLLOW_SEC,
+                sealRadius: LINDVIOR_SEAL_RADIUS,
+                sealSilenceSec: LINDVIOR_SEAL_SILENCE_SEC,
+                cycle: LINDVIOR_CYCLE,
+                cycleEnraged: LINDVIOR_CYCLE_ENRAGED
+            }),
             isPointInBossZone: isPointInBossZone
         }),
         createRng: createRng,
