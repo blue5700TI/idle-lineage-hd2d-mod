@@ -58,11 +58,11 @@
         sk_heal1: { id: 'sk_heal1', name: '初級治癒術', type: 'heal', mp: 8, cdSec: 1.5, range: 0, baseDice: 2, sides: 6, mult: 1, icon: '' },
         sk_shield: { id: 'sk_shield', name: '保護罩', type: 'self_buff', mp: 6, cdSec: 1.0, durSec: 30, acDelta: -2, fxId: 'fx_shield_buff', shortLabel: '護盾', icon: '' },
         sk_royal_precise: { id: 'sk_royal_precise', name: '精準目標', type: 'debuff', mp: 12, cdSec: 8.0, range: 6.0, durSec: 12.0, dmgAmp: 0.25, icon: '' },
-        sk_royal_callally: { id: 'sk_royal_callally', name: '呼喚盟友', type: 'class_atk', mp: 30, cdSec: 5.5, range: 4.8, mult: 2.35, bonusDmg: 22, interruptBoss: true, stunSec: 2.0, ele: 'holy', fxId: 'fx_call_ally', icon: '' },
+        sk_royal_callally: { id: 'sk_royal_callally', name: '呼喚盟友', type: 'class_atk', mp: 18, cdSec: 5.5, range: 4.8, mult: 2.35, bonusDmg: 22, interruptBoss: true, stunSec: 2.0, ele: 'holy', fxId: 'fx_call_ally', icon: '' },
         sk_royal_burnweapon: { id: 'sk_royal_burnweapon', name: '灼熱武器', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, extraDmg: 5, meleeHit: 5, fxId: 'fx_shield_buff', shortLabel: '灼熱', icon: '' },
         sk_royal_bravewill: { id: 'sk_royal_bravewill', name: '勇猛意志', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, braveProcChance: 0.15, braveMult: 1.5, fxId: 'fx_shield_buff', shortLabel: '勇猛', icon: '' },
         sk_royal_shield: { id: 'sk_royal_shield', name: '閃亮之盾', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, acDelta: -8, fxId: 'fx_shield_buff', shortLabel: '閃亮', icon: '' },
-        sk_shock_stun: { id: 'sk_shock_stun', name: '衝擊之暈', type: 'class_atk', mp: 12, cdSec: 6.0, range: 2.2, mult: 1.85, bonusDmg: 15, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '' },
+        sk_shock_stun: { id: 'sk_shock_stun', name: '衝擊之暈', type: 'class_atk', mp: 8, cdSec: 6.0, range: 2.2, mult: 1.85, bonusDmg: 15, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '' },
         sk_reduction_armor: { id: 'sk_reduction_armor', name: '增幅防禦', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 4, fxId: 'fx_shield_buff', shortLabel: '增防', icon: '' },
         sk_elf_triple: { id: 'sk_elf_triple', name: '三重矢', type: 'multi_ranged', mp: 15, cdSec: 2.5, range: 6.5, hits: 3, interruptBoss: true, interruptOnlyOnCast: true, stunSec: 1.5, ele: 'arrow', icon: '' },
         sk_elf_stormshot: { id: 'sk_elf_stormshot', name: '暴風神射', type: 'self_buff', mp: 25, cdSec: 1.0, durSec: 30, extraDmg: 6, meleeHit: 3, fxId: 'fx_haste', shortLabel: '暴風', icon: '' },
@@ -75,6 +75,9 @@
         sk_dragon_slaughter: { id: 'sk_dragon_slaughter', name: '屠宰者', type: 'class_atk', mp: 12, cdSec: 5.0, range: 2.4, mult: 2.25, hits: 3, bonusDmg: 20, interruptBoss: true, stunSec: 1.5, ele: 'fire', icon: '' },
         sk_dragon_armor: { id: 'sk_dragon_armor', name: '龍之護鎧', type: 'self_buff', mp: 0, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '龍鎧', icon: '' },
         sk_illu_confuse: { id: 'sk_illu_confuse', name: '混亂', type: 'magic_single', mp: 15, cdSec: 2.2, range: 5.5, ele: 'none', baseDice: [2, 11], dmgBase: 14, tier: 2, interruptBoss: true, stunSec: 1.5, icon: '' },
+        sk_illu_mindbreak: { id: 'sk_illu_mindbreak', name: '心靈破壞', type: 'magic_single', mp: 24, cdSec: 3.5, range: 5.5, ele: 'none', baseDice: [6, 8], dmgBase: 30, tier: 5, interruptBoss: true, stunSec: 2.0, icon: '' },
+        sk_illu_avatar: { id: 'sk_illu_avatar', name: '幻覺：化身', type: 'self_buff', mp: 30, cdSec: 1.0, durSec: 30, extraDmg: 10, fxId: 'fx_shield_buff', shortLabel: '化身', icon: '' },
+        sk_illu_ogre: { id: 'sk_illu_ogre', name: '幻覺：歐吉', type: 'self_buff', mp: 20, cdSec: 1.0, durSec: 30, extraDmg: 4, meleeHit: 4, fxId: 'fx_shield_buff', shortLabel: '歐吉', icon: '' },
         sk_illu_mirror: { id: 'sk_illu_mirror', name: '鏡像', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, acDelta: -5, fxId: 'fx_shield_buff', shortLabel: '鏡像', icon: '' },
         sk_warrior_roar: { id: 'sk_warrior_roar', name: '咆哮', type: 'class_atk', mp: 8, cdSec: 5.0, range: 3.0, mult: 1.9, bonusDmg: 18, interruptBoss: true, stunSec: 2.0, ele: 'stun', fxId: 'fx_stun', icon: '' },
         sk_warrior_endurance: { id: 'sk_warrior_endurance', name: '體能強化', type: 'self_buff', mp: 10, cdSec: 1.0, durSec: 30, drDelta: 5, fxId: 'fx_shield_buff', shortLabel: '強化', icon: '' }
@@ -148,12 +151,12 @@
             auraCycle = ['sk_dragon_armor'];
         } else if (c === 'illusion') {
             slotMap[2] = Object.assign({}, SKILL_DEFS.sk_illu_confuse);
-            slotMap[3] = Object.assign({}, SKILL_DEFS.sk_illu_mirror);
+            slotMap[3] = Object.assign({}, SKILL_DEFS.sk_illu_ogre);
             slotMap[4] = Object.assign({}, SKILL_DEFS.item_red_pot);
-            slotMap[5] = Object.assign({}, SKILL_DEFS.sk_illu_mirror);
-            slotMap[6] = Object.assign({}, SKILL_DEFS.sk_illu_confuse);
+            slotMap[5] = Object.assign({}, SKILL_DEFS.sk_illu_avatar);
+            slotMap[6] = Object.assign({}, SKILL_DEFS.sk_illu_mindbreak);
             slotMap[7] = Object.assign({}, SKILL_DEFS.sk_illu_mirror);
-            auraCycle = ['sk_illu_mirror'];
+            auraCycle = ['sk_illu_mirror', 'sk_illu_ogre', 'sk_illu_avatar'];
         }
 
         var list = [];
@@ -195,7 +198,7 @@
         }),
         mage: Object.freeze({
             cls: 'mage', id: 'sk_disintegrate', name: '究極光裂術', shortLabel: '究極光裂',
-            mode: 'magic', hits: 3, dmgMult: 3.0, partMult: 2.2, staggerSec: 3.0, allyMult: 1.85,
+            mode: 'magic', hits: 3, dmgMult: 1.15, partMult: 2.2, staggerSec: 3.0, allyMult: 1.85,
             auraSec: 0, auraDmgBonus: 0, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
             magicTier: 10, baseDice: [10, 12], dmgBase: 95,
             ele: 'holy', color: '#c084fc', hex: 0xc084fc
@@ -214,7 +217,7 @@
         }),
         illusion: Object.freeze({
             cls: 'illusion', id: 'sk_illu_avatar', name: '幻覺：化身・心靈粉碎', shortLabel: '幻覺化身',
-            mode: 'magic', hits: 3, dmgMult: 2.75, partMult: 2.2, staggerSec: 3.2, allyMult: 2.0,
+            mode: 'magic', hits: 3, dmgMult: 1.35, partMult: 2.2, staggerSec: 3.2, allyMult: 2.0,
             auraSec: 8.0, auraDmgBonus: 0.20, auraDrBonus: 0, armorBreakSec: 0, healPct: 0,
             magicTier: 8, baseDice: [8, 10], dmgBase: 72,
             ele: 'holy', color: '#a855f7', hex: 0xa855f7
@@ -878,10 +881,17 @@
         var baseP = config.playerStats || {};
         var initMhp = Math.max(1, Math.floor(Number(baseP.mhp) || 260));
         var initMmp = Math.max(0, Math.floor(Number(baseP.mmp) || 95));
+        var initCls = baseP.cls || 'royal';
+        var initIsRanged = !!baseP.isRanged;
+        var initIsMageWand = baseP.isMageWand !== undefined ? !!baseP.isMageWand : (initCls === 'mage' && !initIsRanged);
+        var initIsQigu = baseP.isQigu !== undefined
+            ? !!baseP.isQigu
+            : (initCls === 'illusion' && !initIsRanged && ((Number(baseP.wpnDmgL) || 0) > 0 || (Number(baseP.wpnDmgS) || 0) > 0));
+        var initQiguIgnoreMr = baseP.qiguIgnoreMr !== undefined ? !!baseP.qiguIgnoreMr : ((baseP.mastery || '') === 'i_qigu');
         var player = {
             name: baseP.name || '亞丁王族',
             avatar: baseP.avatar || '王子',
-            cls: baseP.cls || 'royal',
+            cls: initCls,
             mastery: baseP.mastery || '',
             lv: baseP.lv || 10,
             exp: Math.max(0, Math.floor(Number(baseP.exp) || 0)),
@@ -902,7 +912,10 @@
             resNone: baseP.resNone || 0,
             hpRegen: baseP.hpRegen != null ? baseP.hpRegen : 3,
             mpRegen: baseP.mpRegen != null ? baseP.mpRegen : 2,
-            isRanged: !!baseP.isRanged,
+            isRanged: initIsRanged,
+            isQigu: initIsQigu,
+            qiguIgnoreMr: initQiguIgnoreMr,
+            isMageWand: initIsMageWand,
             meleeDmg: baseP.meleeDmg != null ? baseP.meleeDmg : 8,
             meleeHit: baseP.meleeHit != null ? baseP.meleeHit : 10,
             meleeCrit: baseP.meleeCrit != null ? baseP.meleeCrit : 8,
@@ -932,7 +945,8 @@
             dmgReduceMult: baseP.dmgReduceMult != null ? baseP.dmgReduceMult : 1,
             liveBuffFlags: baseP.liveBuffFlags ? Object.assign({}, baseP.liveBuffFlags) : {},
             attackIntervalSec: baseP.attackIntervalSec || 0.72,
-            attackRange: baseP.attackRange || (baseP.isRanged ? 5.5 : 1.65),
+            attackRange: baseP.attackRange || (initIsRanged ? 5.5 : (initIsMageWand ? 4.8 : 1.65)),
+            meleeHitMpCount: 0,
             speedTilesPerSec: baseP.speedTilesPerSec || 4.4,
             u: map ? map.spawnPoint.u : 5.5,
             v: map ? map.spawnPoint.v : 5.5,
@@ -1156,9 +1170,9 @@
             if (pots != null) player.potions = Math.max(0, pots);
         }
 
-        // 主角攻擊用的數值：祝福的暴擊率只在計算當下疊加，不寫回角色
-        function getPlayerAttacker() {
-            var bonus = state.bossHall.rushMods.critBonus;
+        // 主角攻擊用的數值：祝福與奧義暴擊加成只在計算當下疊加，不寫回角色
+        function getPlayerAttacker(extraCritBonus) {
+            var bonus = (state.bossHall.rushMods.critBonus || 0) + (extraCritBonus || 0);
             if (!(bonus > 0)) return player;
             return Object.assign({}, player, {
                 meleeCrit: (player.meleeCrit || 5) + bonus,
@@ -2413,11 +2427,11 @@
         }
 
         /**
-         * 讀取王族團隊可共享增益（灼熱武器、閃亮之盾、勇猛意志）
+         * 讀取團隊可共享增益（王族：灼熱武器／閃亮之盾／勇猛意志；幻術：幻覺：化身／幻覺：歐吉）
          */
         function getTeamAuraBonuses() {
             var res = { meleeHit: 0, extraDmg: 0, acDelta: 0, braveProcChance: 0, braveMult: 1, sharedBuffs: {} };
-            var sharedIds = ['sk_royal_burnweapon', 'sk_royal_shield', 'sk_royal_bravewill'];
+            var sharedIds = ['sk_royal_burnweapon', 'sk_royal_shield', 'sk_royal_bravewill', 'sk_illu_avatar', 'sk_illu_ogre'];
             for (var i = 0; i < sharedIds.length; i++) {
                 var bid = sharedIds[i];
                 var b = player.buffs[bid];
@@ -2792,10 +2806,10 @@
             var effComp = buildCompanionWithAura(comp);
             var res;
             if (comp.attackKind === 'mage') {
-                var coefC = magicDamageCoef(comp.int || 16, (comp.itemSp || 0) + (comp.magicDmg || 0), 0, 2);
+                var coefC = magicDamageCoef(comp.int || 16, comp.itemSp || 0, 0, 2);
                 var critC = rng() * 100 < (comp.magicCrit || 6);
                 var critMultC = critC ? (1 + (comp.magicCritDmg || 50) / 100) : 1;
-                var mBase = (rollDice(rng, 2, 8) + 8) * coefC * critMultC;
+                var mBase = (rollDice(rng, 2, 8) + 8 + Math.max(0, Number(comp.magicDmg) || 0)) * coefC * critMultC;
                 var mDmg = Math.max(4, Math.floor(mBase * mrMult(tgt.mr || 0) * (comp.wpnEnMult || 1) * (comp.finalDmgMult || 1)));
                 res = { hit: true, dmg: mDmg, heavy: false, crit: critC, graze: false, brave: false };
             } else {
@@ -3214,10 +3228,93 @@
                 player.dir8 = iso.gridVecToDir8(mob.u - player.u, mob.v - player.v);
             }
             player.attackCd = getPlayerAttackIntervalSec();
-            var swingCount = 1 + Math.max(0, Math.min(3, Math.floor(player.equipExtraAtk || 0)));
-            if (player.offhandRatio > 0 && rng() < player.offhandRatio) swingCount += 1;
+
+            // 法師非弓持魔杖：零耗魔遠程魔力彈（比照法師同伴射程 4.8，對齊原版加法 magicDmg 公式）
+            if (player.cls === 'mage' && !player.isRanged) {
+                var mCoef = magicDamageCoef(player.int, player.itemSp || 0, 0, 1);
+                var mCritRate = (player.magicCrit || 0) + (state.bossHall.rushMods.critBonus || 0);
+                var mCrit = rng() * 100 < mCritRate;
+                var mCritMult = mCrit ? (1 + (player.magicCritDmg || 50) / 100) : 1;
+                var mBase = rollDice(rng, 2, 6) + 6 + Math.max(0, Number(player.magicDmg) || 0);
+                var mDmg = Math.max(1, Math.floor(mBase * mCoef * mCritMult * mrMult(mob.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)));
+                if (mob.preciseUntil > 0) {
+                    mDmg = Math.max(1, Math.floor(mDmg * (1 + (mob.preciseAmp || 0.25))));
+                }
+                emit({
+                    type: 'player_attack',
+                    mobUid: mob.uid,
+                    u: player.u,
+                    v: player.v,
+                    tu: mob.u,
+                    tv: mob.v,
+                    dir8: player.dir8,
+                    hit: true,
+                    heavy: false,
+                    crit: mCrit,
+                    brave: false,
+                    magic: true,
+                    ranged: true
+                });
+                damageMob(mob, mDmg, {
+                    hit: true,
+                    heavy: false,
+                    crit: mCrit,
+                    graze: false,
+                    melee: false,
+                    ranged: true,
+                    magic: true,
+                    ele: 'magic'
+                });
+                return true;
+            }
+
+            // 幻術師持奇古獸：對齊原版 js/03-combat-core.js qiguPlayerAttack 必中魔攻普攻（2D 殿堂採 0.62x 節奏縮放與 50% 魔抗穿透）
+            if (player.cls === 'illusion' && player.isQigu) {
+                var qBonus = getPlayerBuffBonuses(player);
+                var qDie = Math.max(1, Number(player.wpnDmgL) || 20);
+                var qBase = (1 + Math.floor(rng() * qDie)) + (player.extraDmg || 0) + (qBonus.extraDmg || 0) + Math.max(0, Number(player.magicDmg) || 0);
+                var qCoef = magicDamageCoef(player.int, player.itemSp || 0, 0, 0);
+                var qMrMult = player.qiguIgnoreMr ? mrMult((mob.mr || 0) * 0.5) : mrMult(mob.mr || 0);
+                var qEleMult = (player.wpnEle && mob.ele) ? elementCounterMult(player.wpnEle, mob.ele) : 1;
+                var qDmg = Math.max(1, Math.floor(qBase * qCoef * 0.62 * qMrMult * qEleMult * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)));
+                if (mob.preciseUntil > 0) {
+                    qDmg = Math.max(1, Math.floor(qDmg * (1 + (mob.preciseAmp || 0.25))));
+                }
+                emit({
+                    type: 'player_attack',
+                    mobUid: mob.uid,
+                    u: player.u,
+                    v: player.v,
+                    tu: mob.u,
+                    tv: mob.v,
+                    dir8: player.dir8,
+                    hit: true,
+                    heavy: false,
+                    crit: false,
+                    brave: false,
+                    magic: true,
+                    melee: true
+                });
+                damageMob(mob, qDmg, {
+                    hit: true,
+                    heavy: false,
+                    crit: false,
+                    graze: false,
+                    melee: true,
+                    ranged: false,
+                    magic: true,
+                    ele: player.wpnEle || 'magic'
+                });
+                return true;
+            }
+
+            var mainSwings = 1 + Math.max(0, Math.min(3, Math.floor(player.equipExtraAtk || 0)));
+            var hasOffhandSwing = player.offhandRatio > 0 && rng() < player.offhandRatio;
+            var swingCount = mainSwings + (hasOffhandSwing ? 1 : 0);
+            var isMeleePhys = !player.isRanged && player.attackRange <= 2.6 && player.cls !== 'mage' && player.cls !== 'illusion';
             for (var sw = 0; sw < swingCount; sw++) {
                 if (mob.state === MOB_STATES.DEAD || player.dead) break;
+                var isOffhand = hasOffhandSwing && sw === swingCount - 1;
                 var res = computePhysicalHit(rng, getPlayerAttacker(), mob);
                 if (sw === 0) {
                     emit({
@@ -3235,11 +3332,23 @@
                     });
                 }
                 if (res.hit) {
-                    damageMob(mob, res.dmg, Object.assign({}, res, {
+                    var hitDmg = isOffhand ? Math.max(1, Math.floor(res.dmg * 0.35)) : res.dmg;
+                    damageMob(mob, hitDmg, Object.assign({}, res, {
+                        dmg: hitDmg,
                         melee: player.attackRange <= 2.6,
                         ranged: player.isRanged || player.attackRange > 2.6,
-                        magic: player.cls === 'mage' && !player.isRanged
+                        magic: false
                     }));
+                    // 近戰物理職普攻命中每 4 下回復 2 MP（改善長戰續航）
+                    if (isMeleePhys && !player.dead) {
+                        player.meleeHitMpCount = (player.meleeHitMpCount || 0) + 1;
+                        if (player.meleeHitMpCount >= 4) {
+                            player.meleeHitMpCount = 0;
+                            if (player.mp < player.mmp) {
+                                player.mp = Math.min(player.mmp, player.mp + 2);
+                            }
+                        }
+                    }
                 } else if (sw === 0) {
                     emit({ type: 'damage_number', target: 'mob', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, hit: false, ele: 'miss' });
                 }
@@ -3398,7 +3507,8 @@
                 state.synergy.cdUntil = state.simTimeSec + SYNERGY_CD_SEC;
                 player.dir8 = iso.gridVecToDir8(uTgt.u - player.u, uTgt.v - player.v);
 
-                // 先強斷目標蓄力並強制開啟破綻窗，讓整輪奧義與全隊合擊全部吃到破綻＋破部位加倍
+                // 目標正在詠唱時，先強斷蓄力並立刻開啟破綻窗（獎勵抓時機斷招）；
+                // 未詠唱時，將破綻窗與團隊增傷光環延至主角奧義結算後才掛上（供同伴合擊與後續團隊追擊吃滿）
                 var ultInterrupted = false;
                 if (uTgt.castState && uTgt.castState.duration > 0) {
                     var uCast = uTgt.castState;
@@ -3406,6 +3516,7 @@
                     uTgt.stunUntil = Math.max(uTgt.stunUntil || 0, state.simTimeSec + 2.5);
                     state.bossPerf.interrupts += 1;
                     ultInterrupted = true;
+                    uTgt.staggerUntil = Math.max(uTgt.staggerUntil || 0, state.simTimeSec + ult.staggerSec + state.bossHall.rushMods.staggerBonusSec);
                     emit({
                         type: 'boss_cast_interrupted',
                         sourceUid: 'player',
@@ -3419,15 +3530,6 @@
                         staggerSec: ult.staggerSec,
                         staggerMult: BOSS_STAGGER_DMG_MULT + state.bossHall.rushMods.staggerMultBonus
                     });
-                }
-                uTgt.staggerUntil = Math.max(uTgt.staggerUntil || 0, state.simTimeSec + ult.staggerSec + state.bossHall.rushMods.staggerBonusSec);
-                if (ult.armorBreakSec > 0) {
-                    uTgt.armorBreakUntil = Math.max(uTgt.armorBreakUntil || 0, state.simTimeSec + ult.armorBreakSec);
-                }
-                if (ult.auraSec > 0) {
-                    state.synergy.auraUntil = Math.max(state.synergy.auraUntil || 0, state.simTimeSec + ult.auraSec);
-                    state.synergy.auraDmgBonus = ult.auraDmgBonus || 0;
-                    state.synergy.auraDrBonus = ult.auraDrBonus || 0;
                 }
                 if (ult.healPct > 0) {
                     var uMaxHp = Math.max(1, Math.floor(player.mhp || player.maxHp || 100));
@@ -3451,23 +3553,27 @@
                         break;
                     }
                     var hitDmg = 0;
-                    var isCrit = true;
+                    var isCrit = false;
                     if (ult.mode === 'magic') {
-                        var uCoef = magicDamageCoef(player.int, (player.itemSp || 0) + (player.magicDmg || 0), 0, ult.magicTier || 8);
-                        var uCritMult = 1 + (player.magicCritDmg || 50) / 100;
-                        var uRaw = (rollDice(rng, ult.baseDice[0], ult.baseDice[1]) + (ult.dmgBase || 60)) * uCoef * uCritMult * (ult.dmgMult / uHits);
+                        var uCoef = magicDamageCoef(player.int, player.itemSp || 0, 0, ult.magicTier || 8);
+                        var uCritRate = Math.min(100, (player.magicCrit || 6) + 25 + (state.bossHall.rushMods.critBonus || 0));
+                        isCrit = rng() * 100 < uCritRate;
+                        var uCritMult = isCrit ? (1 + Math.min(45, player.magicCritDmg || 50) / 100) : 1;
+                        var uBase = rollDice(rng, ult.baseDice[0], ult.baseDice[1]) + (ult.dmgBase || 60) + Math.max(0, Number(player.magicDmg) || 0);
+                        var uRaw = uBase * uCoef * uCritMult * (ult.dmgMult / uHits);
                         hitDmg = Math.max(25, Math.floor(uRaw * mrMult(uTgt.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)));
                     } else {
-                        var equivMult = Math.max(ult.dmgMult, Math.min(5.2, 2.5 / getPlayerAttackIntervalSec()));
+                        var equivMult = Math.max(ult.dmgMult, Math.min(11.0, Math.max(3.5, 3.2 / getPlayerAttackIntervalSec())));
+                        if (ult.mode === 'ranged') equivMult *= 1.35;
                         var perMult = Math.max(1.05, equivMult / uHits);
-                        var atkObj = getPlayerAttacker();
+                        var atkObj = getPlayerAttacker(35);
                         var baseSw = computePhysicalHit(rng, atkObj, uTgt);
                         var wpnDie = uTgt.size === 'L' ? (atkObj.wpnDmgL || 16) : (atkObj.wpnDmgS || 16);
                         var baseStatDmg = (ult.mode === 'ranged' && atkObj.rangedDmg != null) ? atkObj.rangedDmg : (atkObj.meleeDmg || 12);
                         var floorSwing = Math.max(25, Math.round(wpnDie + baseStatDmg + (atkObj.extraDmg || 0)));
                         var swRaw = baseSw.hit ? Math.max(floorSwing, baseSw.dmg) : floorSwing;
                         hitDmg = Math.max(30, Math.round(swRaw * perMult));
-                        isCrit = true;
+                        isCrit = !!baseSw.crit;
                     }
                     var hpBeforeP = uTgt.hp;
                     uDead = damageMob(uTgt, hitDmg, {
@@ -3487,6 +3593,21 @@
                         noSynergyGain: true
                     });
                     totalPlayerDmg += Math.max(0, hpBeforeP - uTgt.hp);
+                }
+
+                // 主角奧義結算後才掛上破綻窗（若未斷招）、破甲與團隊光環，供後續同伴合擊光束與團隊追擊吃滿
+                if (!player.dead && !uDead && uTgt.state !== MOB_STATES.DEAD && uTgt.hp > 0) {
+                    if (!ultInterrupted) {
+                        uTgt.staggerUntil = Math.max(uTgt.staggerUntil || 0, state.simTimeSec + ult.staggerSec + state.bossHall.rushMods.staggerBonusSec);
+                    }
+                    if (ult.armorBreakSec > 0) {
+                        uTgt.armorBreakUntil = Math.max(uTgt.armorBreakUntil || 0, state.simTimeSec + ult.armorBreakSec);
+                    }
+                }
+                if (!player.dead && ult.auraSec > 0) {
+                    state.synergy.auraUntil = Math.max(state.synergy.auraUntil || 0, state.simTimeSec + ult.auraSec);
+                    state.synergy.auraDmgBonus = ult.auraDmgBonus || 0;
+                    state.synergy.auraDrBonus = ult.auraDrBonus || 0;
                 }
 
                 // 全體存活同行同伴同步發動連攜合擊（主角若已被反死或目標已死則不發動，且不對屍體射光束）
@@ -3685,7 +3806,7 @@
                         atkIntervalMult: sk.atkIntervalMult || 1,
                         extraMpRegen: sk.extraMpRegen || 0
                     };
-                    var isTeamShared = sk.id === 'sk_royal_burnweapon' || sk.id === 'sk_royal_shield' || sk.id === 'sk_royal_bravewill';
+                    var isTeamShared = sk.id === 'sk_royal_burnweapon' || sk.id === 'sk_royal_shield' || sk.id === 'sk_royal_bravewill' || sk.id === 'sk_illu_avatar' || sk.id === 'sk_illu_ogre';
                     emit({
                         type: 'buff_applied',
                         skillId: sk.id,
@@ -3764,12 +3885,12 @@
                     return true;
                 }
 
-                // 玩家法術：與法師同伴同一套公式（魔攻、魔爆、魔防、武器強化）
+                // 玩家法術：與法師同伴同一套公式（對齊原版：magicDmg 加一次進基底骰值，不併入 itemSp）
                 function rollPlayerMagic(targetMob) {
-                    var coef = magicDamageCoef(player.int, (player.itemSp || 0) + (player.magicDmg || 0), 0, sk.tier);
+                    var coef = magicDamageCoef(player.int, player.itemSp || 0, 0, sk.tier);
                     var crit = rng() * 100 < (player.magicCrit || 0) + state.bossHall.rushMods.critBonus;
                     var critMult = crit ? (1 + (player.magicCritDmg || 50) / 100) : 1;
-                    var raw = (rollDice(rng, sk.baseDice[0], sk.baseDice[1]) + (sk.dmgBase || 0)) * coef * critMult;
+                    var raw = (rollDice(rng, sk.baseDice[0], sk.baseDice[1]) + (sk.dmgBase || 0) + Math.max(0, Number(player.magicDmg) || 0)) * coef * critMult;
                     return {
                         crit: crit,
                         dmg: Math.max(1, Math.floor(raw * mrMult(targetMob.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)))
@@ -3854,7 +3975,7 @@
                     for (var rh = 0; rh < hitsN; rh++) {
                         if (tgt.state === MOB_STATES.DEAD || player.dead) break;
                         var shot = computePhysicalHit(rng, getPlayerAttacker(), tgt);
-                        var arrowDmg = shot.hit ? Math.max(4, Math.floor(shot.dmg * 0.85)) : Math.max(2, Math.floor((player.meleeDmg || 8) * 0.45));
+                        var arrowDmg = shot.hit ? Math.max(4, Math.floor(shot.dmg * 0.95)) : Math.max(2, Math.floor((player.meleeDmg || 8) * 0.45));
                         totalRanged += arrowDmg;
                         damageMob(tgt, arrowDmg, { hit: true, crit: shot.crit, ele: 'arrow', ranged: true, hits: hitsN, hitIndex: rh, skillId: sk.id });
                     }

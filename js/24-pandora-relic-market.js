@@ -17,6 +17,9 @@
     const WANDERER_CHANCE = 0.50;
     const GOLD_WANDERER_CHANCE = 0.30;
     const WANDERER_CARD_CHANCE = 0.10;
+    const GOLD_BUYER_BASE_MAX_MULT = 12;      // 非超安定金幣收購倍率上限（防 50×–100× 印鈔）
+    const GOLD_BUYER_MAX_MULT = 20;           // 含超安定最高倍率上限
+    const GOLD_BUYER_ABS_CAP = 5000000;       // 單筆金幣收購絕對上限（500 萬金幣）
 
     // 🚫 v3.5.53 出沒排除（用戶拍板）：攻城三城（限持城者進入·NPC 形同碰不到）＋炎魔謁見所＋席琳神殿；
     //    其餘安全區皆可出沒（含 傲慢之塔入口/時空裂痕入口/沉默洞穴/長老會議廳/希培利亞村莊/貝希摩斯）。
@@ -285,7 +288,7 @@
             let expiresAt = Math.max(0, Math.floor(Number(w.expiresAt) || 0));
             if (spawnedAt) w.expiresAt = Math.min(expiresAt || (spawnedAt + WANDERER_LIFE_MS), spawnedAt + WANDERER_LIFE_MS);
             w.currency = currency;   // 舊存檔未記錄幣別者一律視為原本的龍鑽收購。
-            if (currency === 'gold') w.price = Math.max(1, Math.floor(Number(w.price) || 1));
+            if (currency === 'gold') w.price = Math.min(GOLD_BUYER_ABS_CAP, Math.max(1, Math.floor(Number(w.price) || 1)));
             else w.reward = Math.max(1, Math.floor(Number(w.reward) || 1));
             w.alignmentValue = _normalizeAlignmentValue(w.alignmentValue);
             w.dismissed = !!w.dismissed;
@@ -625,8 +628,42 @@
         return w && w.currency === 'gold' ? 'gold' : 'diamond';
     }
 
+    let _shopItemIdCacheRef = null;
+    let _shopItemIdCacheSet = null;
+    function _getShopItemIdSet() {
+        let lists = (typeof SHOP_LISTS !== 'undefined' && SHOP_LISTS)
+            ? SHOP_LISTS
+            : ((typeof window !== 'undefined' && window.SHOP_LISTS) ? window.SHOP_LISTS : null);
+        if (!lists || typeof lists !== 'object') return new Set();
+        if (_shopItemIdCacheRef === lists && _shopItemIdCacheSet) return _shopItemIdCacheSet;
+        let out = new Set();
+        Object.keys(lists).forEach(k => {
+            let arr = lists[k];
+            if (!Array.isArray(arr)) return;
+            for (let i = 0; i < arr.length; i++) {
+                if (arr[i]) out.add(String(arr[i]));
+            }
+        });
+        _shopItemIdCacheRef = lists;
+        _shopItemIdCacheSet = out;
+        return out;
+    }
+
+    function _goldBuyerPriceCap(d, en) {
+        let basePrice = Math.max(1, Math.floor(Math.max(0, Number(d && d.p) || 0)));
+        let over = (en == null || !d || !_isEnhanceableDef(d))
+            ? 0
+            : Math.max(0, Math.floor(Number(en) || 0) - _safeValue(d));
+        let overMult = over === 1 ? 1.2 : over === 2 ? 1.5 : over >= 3 ? 2 : 1;
+        let maxMult = Math.min(GOLD_BUYER_MAX_MULT, GOLD_BUYER_BASE_MAX_MULT * overMult);
+        return Math.max(1, Math.min(Math.floor(basePrice * maxMult), GOLD_BUYER_ABS_CAP));
+    }
+
     function _goldBuyerPrice(w) {
-        return Math.max(1, Math.floor(Number(w && w.price) || 1));
+        let raw = Math.max(1, Math.floor(Number(w && w.price) || 1));
+        let d = (w && w.itemId && typeof DB !== 'undefined' && DB.items) ? DB.items[w.itemId] : null;
+        if (!d || !(Number(d.p) > 0)) return Math.min(raw, GOLD_BUYER_ABS_CAP);
+        return Math.min(raw, _goldBuyerPriceCap(d, w.en));
     }
 
     function _makeGoldBuyerPrice(st, d, mult, alignmentValue) {
@@ -637,10 +674,12 @@
             && _rand(st, 'wander-gold-lowball') < 0.5;
         let rollMax = lowball
             ? Math.max(1, Math.floor((basePrice - 1) / mult))
-            : Math.max(1, basePrice * 50);
+            : Math.max(1, basePrice * GOLD_BUYER_BASE_MAX_MULT);
         let rolledPrice = 1 + Math.floor(_rand(st, 'wander-gold-price') * rollMax);
         let price = Math.max(1, Math.floor(rolledPrice * mult));
-        return lowball ? Math.min(basePrice - 1, price) : price;
+        let capMult = Math.min(GOLD_BUYER_MAX_MULT, GOLD_BUYER_BASE_MAX_MULT * mult);
+        let maxPrice = Math.max(1, Math.min(Math.floor(basePrice * capMult), GOLD_BUYER_ABS_CAP));
+        return lowball ? Math.min(basePrice - 1, Math.min(price, maxPrice)) : Math.min(price, maxPrice);
     }
 
     function _buyerTitle(w) {
@@ -669,8 +708,12 @@
 
     function _wandererItemPool(currency) {
         if (typeof DB === 'undefined' || !DB.items) return [];
-        let maxWeight = currency === 'gold' ? 80 : 10;
+        let isGold = currency === 'gold';
+        let maxWeight = isGold ? 80 : 10;
+        // 金幣收購池排除常駐商店直售商品，徹底封堵「隔壁商店買白裝轉賣翻倍」套利（不影響龍之鑽石收購）
+        let shopIds = isGold ? _getShopItemIdSet() : null;
         return Object.keys(DB.items).filter(id => {
+            if (shopIds && shopIds.has(id)) return false;
             let d = DB.items[id];
             let w = Math.floor(Number(d && d.gachaWeight) || 0);
             return !!(d && d.n && !d.relic && w >= 1 && w <= maxWeight);
@@ -1981,6 +2024,21 @@
     window.pandoraGetSharedDiamonds = pandoraGetSharedDiamonds;
     window.pandoraAdjustSharedDiamonds = pandoraAdjustSharedDiamonds;
     window.pandoraRestoreSharedDiamonds = pandoraRestoreSharedDiamonds;
+    window.pandoraGetGoldBuyerRules = function () {
+        return {
+            baseMaxMult: GOLD_BUYER_BASE_MAX_MULT,
+            maxMult: GOLD_BUYER_MAX_MULT,
+            absCap: GOLD_BUYER_ABS_CAP,
+            getShopItemIds: function () { return Array.from(_getShopItemIdSet()); },
+            getGoldItemPool: function () { return _wandererItemPool('gold'); },
+            getDiamondItemPool: function () { return _wandererItemPool('diamond'); },
+            computePriceCap: function (itemId, en) {
+                let d = (typeof DB !== 'undefined' && DB.items) ? DB.items[itemId] : null;
+                return _goldBuyerPriceCap(d, en);
+            },
+            clampBuyerPrice: function (w) { return _goldBuyerPrice(w); }
+        };
+    };
 
     setTimeout(wanderingBuyerSystemTick, 1500);
     setInterval(wanderingBuyerSystemTick, 30000);

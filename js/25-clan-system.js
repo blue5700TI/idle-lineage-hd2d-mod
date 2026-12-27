@@ -26,6 +26,7 @@ const CLAN_CLASS_NAMES = {
 };
 const CLAN_CASTLE_NAMES = { kent:'肯特城', windwood:'風木城', heine:'海音城' };
 const NPC_CLAN_WORLD_COUNT = 20;
+const NPC_CLAN_MEMBERSHIPS_MAX = 1500;
 const NPC_CLAN_MORALE_MAX = 1000;
 const NPC_CLAN_HATRED_MAX = 100;
 const NPC_CLAN_HATRED_DECAY_MS = 60 * 60 * 1000;
@@ -314,6 +315,71 @@ function _npcClanNormalizeMembership(raw) {
     };
 }
 
+function _npcClanPruneMemberships(world, maxCount, protectNames) {
+    if (!world || !world.memberships || typeof world.memberships !== 'object' || Array.isArray(world.memberships)) return false;
+    let limit = Math.max(NPC_CLAN_WORLD_COUNT, Math.floor(Number(maxCount) || NPC_CLAN_MEMBERSHIPS_MAX));
+    let validIds = new Set((Array.isArray(world.clans) ? world.clans : []).filter(c => c && c.id).map(c => c.id));
+    let protectedSet = new Set();
+    if (protectNames && typeof protectNames.forEach === 'function') {
+        protectNames.forEach(n => { if (n) protectedSet.add(String(n).slice(0, 24)); });
+    }
+    (Array.isArray(world.clans) ? world.clans : []).forEach(c => {
+        if (c && c.leader && c.leader.n) protectedSet.add(String(c.leader.n).slice(0, 24));
+    });
+    let changed = false;
+    let keys = Object.keys(world.memberships);
+    // 先清理無效紀錄與已解散血盟殘留成員（無盟路人 clanId == null 屬合法紀錄，進入後續優先淘汰）
+    keys.forEach(name => {
+        let rec = world.memberships[name];
+        if (!rec || typeof rec !== 'object') {
+            delete world.memberships[name];
+            changed = true;
+            return;
+        }
+        if (rec.clanId && !validIds.has(rec.clanId)) {
+            delete world.memberships[name];
+            changed = true;
+            return;
+        }
+        if (rec.leader && rec.clanId && validIds.has(rec.clanId)) {
+            protectedSet.add(name);
+        }
+    });
+    let remainingKeys = Object.keys(world.memberships);
+    if (remainingKeys.length <= limit) return changed;
+
+    let excess = remainingKeys.length - limit;
+    let unaligned = [];
+    let nonLeaderMembers = [];
+    remainingKeys.forEach(name => {
+        if (protectedSet.has(name)) return;
+        let rec = world.memberships[name];
+        if (!rec) return;
+        let ts = Math.max(0, Math.floor(Number(rec.assignedAt) || 0));
+        if (!rec.clanId || !validIds.has(rec.clanId)) {
+            unaligned.push({ name:name, assignedAt:ts });
+        } else {
+            nonLeaderMembers.push({ name:name, assignedAt:ts });
+        }
+    });
+    let byOldest = (a, b) => (a.assignedAt - b.assignedAt) || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0));
+    unaligned.sort(byOldest);
+    for (let i = 0; i < unaligned.length && excess > 0; i++) {
+        delete world.memberships[unaligned[i].name];
+        excess--;
+        changed = true;
+    }
+    if (excess > 0) {
+        nonLeaderMembers.sort(byOldest);
+        for (let i = 0; i < nonLeaderMembers.length && excess > 0; i++) {
+            delete world.memberships[nonLeaderMembers[i].name];
+            excess--;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 function _npcClanNormalizeWorld(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     let out = _npcClanDefaultWorld();
@@ -321,11 +387,13 @@ function _npcClanNormalizeWorld(raw) {
     out.clans = (Array.isArray(raw.clans) ? raw.clans : []).map(clan => _npcClanNormalizeEntry(clan, legacyCombinedWar)).filter(Boolean).slice(0, NPC_CLAN_WORLD_COUNT);
     let validIds = new Set(out.clans.map(c => c.id));
     if (raw.memberships && typeof raw.memberships === 'object' && !Array.isArray(raw.memberships)) {
-        Object.keys(raw.memberships).slice(0, 10000).forEach(name => {
+        // 先讀取全量合法紀錄（上限 50,000 防異常檔），再依 LRU＋優先清無盟路人規則修剪至 NPC_CLAN_MEMBERSHIPS_MAX，避免截斷後方盟主與新紀錄
+        Object.keys(raw.memberships).slice(0, 50000).forEach(name => {
             let rec = _npcClanNormalizeMembership(raw.memberships[name]);
             if (!rec || (rec.clanId && !validIds.has(rec.clanId))) return;
             out.memberships[String(name).slice(0, 24)] = rec;
         });
+        _npcClanPruneMemberships(out, NPC_CLAN_MEMBERSHIPS_MAX);
     }
     out.castleOwners = { kent:null, windwood:null, heine:null };
     Object.keys(out.castleOwners).forEach(city => {
@@ -603,6 +671,7 @@ function _npcClanEnsureWorldData(world, mode) {
         let rec = world.memberships[name];
         if (rec && rec.clanId && !clanIds.has(rec.clanId)) { delete world.memberships[name]; changed = true; }
     });
+    if (_npcClanPruneMemberships(world, NPC_CLAN_MEMBERSHIPS_MAX)) changed = true;
     Object.keys(CLAN_CASTLE_NAMES).forEach(city => {
         let id = world.castleOwners[city];
         if (id && !clanIds.has(id)) { world.castleOwners[city] = null; changed = true; }
@@ -1050,6 +1119,7 @@ function npcClanAssignOpponent(entry, opts) {
                 assignedAt:Date.now()
             };
             world.memberships[name] = rec;
+            _npcClanPruneMemberships(world, NPC_CLAN_MEMBERSHIPS_MAX, new Set([name]));
         }
         let clan = rec.clanId ? _npcClanById(world, rec.clanId) : null;
         return {

@@ -901,8 +901,9 @@
                     return;
                 }
                 var toiLedger = getToiLedger();
+                var toiNowMs = Date.now();
                 var toiRec = toiLedger ? toiLedger.peekState() : { bestFloor: 0, summitClears: 0, totalExtractions: 0, bestSummitSec: 0 };
-                var toiCdLeft = toiLedger ? toiLedger.getCooldownLeftSec(Date.now()) : 0;
+                var toiCdLeft = toiLedger ? toiLedger.getCooldownLeftSec(toiNowMs) : 0;
                 var selToiId = (hallState.selectedToiId && toiApi.TOI_FLOORS[hallState.selectedToiId]) ? hallState.selectedToiId : toiApi.TOI_FLOOR_ORDER[0];
                 hallState.selectedToiId = selToiId;
                 var selFloor = toiApi.TOI_FLOORS[selToiId];
@@ -931,7 +932,9 @@
                     return '<span class="rpg-hall-mech-tag">✦ ' + escapeHtml(mStr) + '</span>';
                 }).join('');
 
-                var toiTicketCost = toiApi.TOI_CONFIG.ticketGold || 150000;
+                var toiTicketCost = (toiLedger && typeof toiLedger.getTicketCost === 'function')
+                    ? toiLedger.getTicketCost(toiNowMs)
+                    : (toiApi.TOI_CONFIG.ticketGold || 150000);
                 var formalBtnHtml = !localHasLiveRole
                     ? '<button type="button" class="rpg-hall-act-primary" disabled>正式攀塔（需先載入角色）</button>'
                     : (toiCdLeft > 0
@@ -941,7 +944,7 @@
                 var toiTopNote = '最高紀錄：<strong>' + (toiRec.bestFloor > 0 ? ('第 ' + toiRec.bestFloor + ' / 7 層') : '尚未登塔') + '</strong>'
                     + '｜100F 鐮刀死神制霸 <strong>' + (toiRec.summitClears || 0) + '</strong> 次'
                     + (toiRec.bestSummitSec > 0 ? ('（最快 ' + toiRec.bestSummitSec.toFixed(1) + 's）') : '')
-                    + '｜規則：每過一層可選【撤離帶走全部戰利品】或【續爬加碼至 3.0×】，中途陣亡僅保 50% 基礎收益';
+                    + '｜規則：每過一層可選【撤離帶走全部戰利品】或【續爬加碼至 3.0×】，中途陣亡僅保 30% 基礎收益';
 
                 bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
                     + modeTabsHtml
@@ -1890,8 +1893,11 @@
                         var cw = saveBridge.canEnterLive();
                         if (!cw || !cw.ok) { showToast(translateSyncError(cw && cw.reason), '#fbbf24'); reshowDefeatReportIfDead(); return cw || { ok: false, reason: 'not_active_writer' }; }
                     }
-                    var cdLeft = toiLedger ? toiLedger.getCooldownLeftSec(Date.now()) : 0;
-                    var ticketCost = toiApi.TOI_CONFIG.ticketGold || 150000;
+                    var toiNow = Date.now();
+                    var cdLeft = toiLedger ? toiLedger.getCooldownLeftSec(toiNow) : 0;
+                    var ticketCost = (toiLedger && typeof toiLedger.getTicketCost === 'function')
+                        ? toiLedger.getTicketCost(toiNow)
+                        : (toiApi.TOI_CONFIG.ticketGold || 150000);
                     if (cdLeft > 0 && !payTicket) {
                         showToast('傲慢之塔遠征冷卻中，可支付急襲門票提前開爬', '#fbbf24');
                         return { ok: false, reason: 'cooldown', cdLeft: cdLeft };
@@ -1917,7 +1923,7 @@
                         }
                     }
                     if (cdLeft > 0 && payTicket) {
-                        var mk = toiLedger ? toiLedger.markFormalEntry(Date.now(), true) : { ok: true };
+                        var mk = toiLedger ? toiLedger.markFormalEntry(toiNow, true) : { ok: true };
                         if (!mk || mk.ok === false) {
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                             showToast('傲慢之塔帳本寫入失敗，未扣金幣', '#f87171');
@@ -1933,7 +1939,7 @@
                             return ded || { ok: false, reason: 'deduct_failed' };
                         }
                     } else if (toiLedger) {
-                        var mkFree = toiLedger.markFormalEntry(Date.now(), false);
+                        var mkFree = toiLedger.markFormalEntry(toiNow, false);
                         if (!mkFree || mkFree.ok === false) {
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                             showToast('傲慢之塔冷卻帳本寫入失敗，無法啟動正式遠征', '#f87171');
@@ -2067,7 +2073,7 @@
             rushBlessingBodyEl.className = 'rpg-toi-choice-body';
             rushBlessingBodyEl.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px;width:100%">'
                 + '<div style="text-align:center;font-size:12px;color:#fde68a;line-height:1.5;background:rgba(120,53,15,0.22);border:1px solid rgba(251,191,36,0.35);border-radius:4px;padding:7px 10px">'
-                + '  下一層【' + escapeHtml(nextFl.displayName) + '】稀有掉率升至 ×' + nextFl.lootRareMult + '（續爬前回復 45% HP / 35% MP；若中途陣亡僅保 50% 基礎收益）'
+                + '  下一層【' + escapeHtml(nextFl.displayName) + '】稀有掉率升至 ×' + nextFl.lootRareMult + '（續爬前回復 45% HP / 35% MP；若中途陣亡僅保 30% 基礎收益）'
                 + '</div>'
                 + '<div style="display:flex;justify-content:center">'
                 + '  <button type="button" id="rpg-toi-extract-now" class="rpg-toi-extract-btn">見好就收・立即撤離帶走全部戰利品</button>'

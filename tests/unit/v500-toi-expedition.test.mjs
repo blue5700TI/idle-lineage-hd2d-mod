@@ -111,7 +111,7 @@ test('v5.0.0: 傲慢之塔 7 座殿堂地圖 A* 連通、頂層鐮刀死神招�
     assert.ok(seenSkills.has('絕望審判'), '應施放絕望審判');
 });
 
-test('v5.0.0: 攀塔遠征風險與報酬生命週期（撤離全額帶走 vs 中途陣亡 50% 保底 vs 100F 全通制霸）', () => {
+test('v5.0.0: 攀塔遠征風險與報酬生命週期（撤離全額帶走 vs 中途陣亡 30% 保底 vs 100F 全通制霸）', () => {
     // 1. 撤離路線：打過 1–2 層選撤離，全額帶走
     const s1 = toi.createToiExpeditionSession({ difficulty: 'authentic', formalMode: true });
     const r1 = s1.recordFloorClear({ gold: 1000, exp: 2000, drops: [{ id: 'a' }, { id: 'b' }], elapsedSec: 12 });
@@ -127,13 +127,13 @@ test('v5.0.0: 攀塔遠征風險與報酬生命週期（撤離全額帶走 vs �
     assert.equal(pay1.drops.length, 3);
     assert.equal(pay1.gold, 1000 + toi.TOI_FLOORS.toi_phantom.clearGoldBonus + 2000 + toi.TOI_FLOORS.toi_vampire.clearGoldBonus);
 
-    // 2. 中途陣亡路線：過 1 層後第 2 層陣亡 → 50% 金幣與經驗＋最多 1 件保底掉落
+    // 2. 中途陣亡路線：過 1 層後第 2 層陣亡 → 30% 金幣與經驗＋最多 1 件保底掉落
     const s2 = toi.createToiExpeditionSession({ difficulty: 'authentic', formalMode: true });
     s2.recordFloorClear({ gold: 1000, exp: 2000, drops: [{ id: 'x1' }, { id: 'x2' }, { id: 'x3' }], elapsedSec: 10 });
     s2.advanceToNextFloor('bless_blade');
     const defPay = s2.buildDefeatGuaranteePayout();
     assert.equal(defPay.mode, 'defeat_guarantee');
-    assert.equal(defPay.gold, Math.floor((1000 + toi.TOI_FLOORS.toi_phantom.clearGoldBonus) * 0.5));
+    assert.equal(defPay.gold, Math.floor((1000 + toi.TOI_FLOORS.toi_phantom.clearGoldBonus) * 0.3));
     assert.equal(defPay.drops.length, 1);
     assert.equal(defPay.lostDropsCount, 2);
 

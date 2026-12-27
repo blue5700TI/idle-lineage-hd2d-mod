@@ -4,7 +4,7 @@
  * - 獨立於既有 10 王單王討伐與 3 路線連戰試煉，零破壞原有基準
  * - 核心特色「風險與報酬：撤離保底 vs. 續爬高層加碼」：
  *   每過一層可選擇「見好就收・帶走全額戰利品」或「續爬下一層（選 1 項傲慢祝福、掉寶稀有度加碼至最高 3.0x）」；
- *   中途陣亡則失去未撤離加碼，僅發放已通關樓層 50% 基礎保底收益。
+ *   中途陣亡則失去未撤離加碼，僅發放已通關樓層 30% 基礎保底收益（仍保留 1 件保底掉落）。
  * - UMD 雙寫 window.MOD_RPG_TOI + module.exports，0 DOM 依賴、0 Emoji、0 禁用詞
  */
 (function (root, factory) {
@@ -24,12 +24,13 @@
 
     var TOI_CONFIG = Object.freeze({
         cooldownSec: 2700, // 45 分鐘獨立遠征冷卻
-        ticketGold: 150000, // 冷卻中金幣急襲門票
+        ticketGold: 150000, // 冷卻中金幣急襲基礎門票（每日 2^n 遞增）
+        ticketMaxExponent: 6, // 每日急襲封頂倍率 2^6 = 64x（9,600,000 金幣）
         maxFloors: 7,
         carryHpPct: 0.45,
         carryMpPct: 0.35,
-        defeatGuaranteeRatio: 0.50,
-        summitClearGoldBonus: 250000,
+        defeatGuaranteeRatio: 0.30,
+        summitClearGoldBonus: 120000,
         summitClearExpBonus: 180000
     });
 
@@ -344,6 +345,20 @@
         };
     }
 
+    function computeToiTicketCost(ledgerState, nowMs) {
+        var base = TOI_CONFIG.ticketGold || 150000;
+        var maxExp = Math.max(0, Math.floor(Number(TOI_CONFIG.ticketMaxExponent) || 6));
+        if (!ledgerState || typeof ledgerState !== 'object') return base;
+        var numNow = Number(nowMs);
+        var ts = (isFinite(numNow) && numNow > 0) ? numNow : Date.now();
+        var today = new Date(ts).toISOString().slice(0, 10);
+        var cnt = (ledgerState.dailyTicketDate === today)
+            ? Math.max(0, Math.floor(Number(ledgerState.dailyTicketCount) || 0))
+            : 0;
+        var exp = Math.min(maxExp, cnt);
+        return Math.floor(base * Math.pow(2, exp));
+    }
+
     function createToiLedger(opts) {
         var o = opts || {};
         var baseKey = o.storageKey || 'mod_toi_expedition_v1';
@@ -403,6 +418,10 @@
             }
         }
 
+        function getTicketCost(nowMs) {
+            return computeToiTicketCost(peekState(), nowMs);
+        }
+
         function getCooldownLeftSec(nowMs) {
             var now = Number(nowMs) || Date.now();
             var st = peekState();
@@ -459,6 +478,7 @@
             setScopeKey: function (k) { scopeKey = k || 'default'; },
             getScopeKey: function () { return scopeKey; },
             peekState: peekState,
+            getTicketCost: getTicketCost,
             getCooldownLeftSec: getCooldownLeftSec,
             recordExpeditionResult: recordExpeditionResult,
             markFormalEntry: markFormalEntry,
@@ -473,6 +493,7 @@
         getToiFloorSpec: getToiFloorSpec,
         isToiBossId: isToiBossId,
         buildToiCombatProfile: buildToiCombatProfile,
+        computeToiTicketCost: computeToiTicketCost,
         createToiExpeditionSession: createToiExpeditionSession,
         createToiLedger: createToiLedger
     };

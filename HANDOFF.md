@@ -4,19 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · v5.0.3 兩路平行平衡模擬與經濟壓力測試完成）
+## 目前狀態（2026-12-28 · v5.0.4 戰鬥平衡成套修正＋存檔／經濟硬傷止血包完成）
 
-- 已完成「八職完整戰鬥平衡模擬」與「全遊戲經濟壓力測試」兩路平行深測（零改動遊戲核心檔，純分析與可重現腳本）：
-  - **八職戰鬥平衡**：見 [八職戰鬥平衡報告](docs/report-v503-class-balance.md) 與 `scripts/sim-class-balance.mjs`（實跑 1,700+ 場全場戰鬥＋7 份 `.testdata/` 真實存檔）。查明三大公式 Bug（`magicDmg` 誤塞進 `itemSp` 膨脹 `1.74×`、戰士雙斧副手直接翻倍主手滿傷使戰士以 `1,299 DPS` 成為真正實戰第一、奧義預掛破綻與光環）與「嚴禁單獨下修法系奧義」陷阱（法師／幻術 2D 普攻未接魔杖遠程與奇古獸魔攻，純自動戰鬥僅 `2.5 / 19.9 DPS`）。
-  - **全遊戲經濟壓測**：見 [全遊戲經濟壓測報告](docs/report-v503-economy-stress.md) 與 `scripts/sim-economy-stress.mjs`（10,000 次蒙地卡羅＋1,626 項道具掃描）。抓出三大高優先風險：① 傲慢之塔門票永遠固定 `150,000` 金無每日 `2^n` 遞增，100F 淨現金 `+951,250`（ROI `+634%`）且四種情境硬拼皆勝中途撤離；② 安全區金幣收購 NPC 與商店重疊 30 件可 25×–100× 套利；③ `clanState.npcWorlds.normal.memberships` 已佔單檔 83%（702 KB），上限 10,000 筆將達 1.46 MB 威脅 5 MB 配額。另已完整歸因前次龍之谷 4 格早停與 Slot 5 虧 `-34,087` 金。
-  - **下一步**：待使用者決定要優先動刀哪些平衡／經濟調校項目（建議分包：`v5.0.4` 戰鬥公式成套修正＋經濟高風險止血包，修正後再統一壓印指紋並跑 `verify-all.mjs --release`）。
-- 前一輪 Codex 三路健檢（`36c3fe6e5`）已修正角色與寵物存檔失敗回滾、遠征領獎與補登、塔王減傷及載入失敗重試，見 [健檢報告與數值抽樣](docs/audit-v502-codex.md)（隔離副本 8/8、484/484 全過，原工作區尚未更新發版指紋或推送）。
-
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前在 `0509dd607`；**本地最新提交 `v5.0.2`（三路 Neon 紅隊審查 8 P0 ＋ 12 P1 ＋ 8 P2 共 28 項全清，經獨立三路終審全拿 🟢 GO），尚未 push，待使用者親口同意再推上線更新**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1936` / `code-189fc1e87d80`）。
+- **本地最新已驗證版本 `v5.0.4`（`1228-0115` / `code-f3adc6c3c681`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0115` / `code-f3adc6c3c681`）。
+- **下一步**：① 視使用者需要推送至遠端；② 開發 **`v5.1` 即時 DPS 統計面板**（隊員傷害占比、技能／普攻／奧義構成與戰報歷史對比）；③ 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.0.4 八職戰鬥平衡成套修正（P0+P1+P2）＋存檔／經濟 3 項高風險硬傷止血（1228-0115 · Antigravity 兩路平行實作，基準 263a7d0e1）**
+  - **2D 八職戰鬥成套平衡（`rpg/rpg-combat.js`、`rpg/rpg-scene-data.js`，0 Emoji）**：
+    - 修復 3 項公式 Bug：① 三處 `magicDamageCoef()` 移除誤併入的 `magicDmg`，改回原版加法基底（消除 `1.74×` 非預期膨脹）；② 戰士雙斧副手揮擊套用 `0.35×` 縮放（不再翻倍整刀主手滿傷）；③ 奧義非斷招時將強制破綻與自光環延後至主角結算後掛上（讓隊友合擊與追擊吃滿，斷招維持即時吃破綻）。
+    - 重構雙軌奧義＋補齊法系平時輸出：魔法奧義調至 `1.15×/1.35×` 與暴傷封頂 `1.45×`，物理奧義解除 `5.2` 封頂至 `11.0`（妖精遠程 `×1.35`、物理 `+35%` 暴擊率），全 8 職 41F/100F 首發奧義差距自 **`13.77×` 收斂至 `1.97×`**；接通法師 4.8 格零耗魔魔杖魔力彈（純自動巴風特 `2.5 → 250.6 DPS`，傷害構成 `35% 普攻 / 42% 技能 / 23% 奧義`）與幻術奇古獸必中魔攻（`0.62×` 殿堂縮放＋`50%` 魔抗穿透）；重整幻術快捷列補齊真實鍵值 `sk_illu_mindbreak`、`sk_illu_avatar`、`sk_illu_ogre` 與圖示；近戰物理普攻每 4 命中回 `2 MP`、王族／騎士降耗魔、妖精三重矢 `0.85× → 0.95×`。Lv.84 帶 3 傭兵 6 王平均 DPS 全 8 職收斂於 `745.6–1,292.8`（最大差距僅 `1.73×`）。
+  - **存檔與經濟 3 項高風險硬傷止血（`js/25-clan-system.js`、`rpg/rpg-toi.js`、`rpg/rpg-scene-hall-modal.js`、`rpg/rpg-scene-report.js`、`js/24-pandora-relic-market.js`；保留席琳×滿隊與賣店詞綴單機爽感）**：
+    - NPC 血盟 `memberships` 上限 `10,000 → 1,500` 並實作安全 LRU 淘汰（優先清最舊無盟路人、100% 保留活躍血盟盟主），7 份真實 `.testdata/` 單格存檔平均體積自 `854.7 KB` 瘦身至 **`377.3 KB`（-55.9%）**，SIG1 往復 100% 相容。
+    - 傲慢之塔新增 `computeToiTicketCost()`／`toiLedger.getTicketCost()` 每日 `150,000 × 2^min(6, n)` 門票遞增（封頂 `960 萬`、跨日歸 0、唯讀 0 寫入），100F 登頂加碼 `25 萬 → 12 萬`、陣亡金幣保底 `50% → 30%`（保留 1 件保底掉落），高壓開荒最佳撤離拐點重回 `81F` 恢復風險博弈。
+    - 安全區金幣收購 NPC（`_wandererItemPool('gold')`）排除全部 `SHOP_LISTS` 常駐商店商品（商店直買套利 `30 → 0` 件）並設倍率上限 `12×/20×` 與單筆封頂 `500 萬`（舊存檔未過期高額單即時夾擠生效）。
+  - **驗證**：新增 `tests/unit/v504-combat-balance.test.mjs`（8 項）與 `tests/unit/v504-economy-safety.test.mjs`（6 項），同步 `v500-toi-expedition.test.mjs` 陣亡 30% 斷言；雙簽章（`1228-0115` / `code-f3adc6c3c681`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（75 支語法、54 支單元測試 498/498、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
+
+- **v5.0.3 兩路平行戰鬥平衡模擬與全遊戲經濟壓測（263a7d0e1）＋ Codex 三路健檢修復（36c3fe6e5）**
+  - 建立可重現腳本與深度報告：[八職戰鬥平衡報告](docs/report-v503-class-balance.md)（`scripts/sim-class-balance.mjs`）、[全遊戲經濟壓測報告](docs/report-v503-economy-stress.md)（`scripts/sim-economy-stress.mjs`）與 [Codex 三路健檢報告](docs/audit-v502-codex.md)（雙存檔回滾、遠征重領、塔王破部位減傷、載入重試與 `tests/unit/v503-audit.test.mjs`）。
 
 - **v5.0.2 三路獨立 Neon 紅隊審查 28 項全清止血包（1227-1936 · Antigravity 純 Gemini Neon，0% Claude / 0% Codex，基準 0509dd607）**
   - **線 A（`v4.11.0` 一鍵裝備方案，8/8 清零 · 終審 🟢 GO）**：`mod/mod-equip-presets.js` `checkWriterGate()` 新增 `MOD_SANDBOX_RULES.isActive()` 沙盒拒寫（`sandbox_readonly`）；單件裝備（尤其 `gw` 詞綴裝）換穿保留原 `uid` 不失配、僅堆疊拆件配新 `uid`；`runSafeTransaction`/`mergeBackToInv`/`callPostEquipHooks` 補齊 `deps` 透傳並支援 `deps.recomputeStats`；換雙手武同步保護受詛咒 `offwpn` 防 `syncDualWield` 強卸；跨槽互換前處理跳過受詛咒目標槽；`scoreItemForFocus` 補算 `dmgBonus` 並以 `isTwoHandedWeapon` 支援戰士雙手鈍器配盾；`mod/mod-workbench.js` 依沙盒／唯讀／陣亡同步置灰按鈕；`rpg/rpg-scene-hall-modal.js` 戰鬥場內／沙盒／陣亡嚴格隱藏並拒點 `#rpg-hall-quick-preset`，未存方案採兩段確認預覽。

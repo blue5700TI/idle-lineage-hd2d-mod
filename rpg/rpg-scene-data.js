@@ -56,6 +56,9 @@
                 var eqWpn = (player.eq && player.eq.wpn) ? player.eq.wpn : null;
                 var wpnDef = (eqWpn && typeof DB !== 'undefined' && DB.items) ? DB.items[eqWpn.id] : null;
                 var isRanged = !!(wpnDef && (wpnDef.ranged || wpnDef.isBow));
+                var isQigu = !!(wpnDef && wpnDef.qigu);
+                var qiguIgnoreMr = !!(player.mastery === 'i_qigu');
+                var isMageWand = !!(player.cls === 'mage' && !isRanged);
                 var arrowDef = (isRanged && player.eq && player.eq.arrow && typeof DB !== 'undefined' && DB.items) ? DB.items[player.eq.arrow.id] : null;
                 var wpnKey = 'sword1';
                 try {
@@ -188,6 +191,9 @@
                     hpRegen: Math.max(3, Math.floor(d.hpR || 3)),
                     mpRegen: Math.max(2, Math.floor(d.mpR || 2)),
                     isRanged: isRanged,
+                    isQigu: isQigu,
+                    qiguIgnoreMr: qiguIgnoreMr,
+                    isMageWand: isMageWand,
                     meleeDmg: d.meleeDmg != null ? Math.floor(d.meleeDmg) : 8,
                     meleeHit: d.meleeHit != null ? Math.floor(d.meleeHit) : 10,
                     meleeCrit: d.meleeCrit != null ? d.meleeCrit : 8,
@@ -224,7 +230,7 @@
                     potHealAmount: potHealAmt,
                     potCdSec: 1.0,
                     autoPotPct: autoPotPct,
-                    attackRange: isRanged ? 5.5 : 1.65,
+                    attackRange: isRanged ? 5.5 : (isMageWand ? 4.8 : 1.65),
                     attackIntervalSec: atkItv
                 };
             }
@@ -512,6 +518,9 @@
         sk_dragon_armor: 'assets/icons/skills/龍之護鎧.png',
         sk_illu_confuse: 'assets/icons/skills/混亂.png',
         sk_illu_mirror: 'assets/icons/skills/鏡像.png',
+        sk_illu_mindbreak: 'assets/icons/skills/心靈破壞.png',
+        sk_illu_avatar: 'assets/icons/skills/幻覺：化身.png',
+        sk_illu_ogre: 'assets/icons/skills/幻覺：歐吉.png',
         sk_warrior_roar: 'assets/icons/skills/咆哮.png',
         sk_warrior_endurance: 'assets/icons/skills/體能強化.png',
         item_red_pot: 'assets/icons/items/紅色藥水.png',

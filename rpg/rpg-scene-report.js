@@ -293,7 +293,7 @@
                     ? ('✦ 傲慢之塔 100F 制霸！【邪惡的鐮刀死神】全 7 層破關（總耗時 ' + Number(ts.totalElapsedSec || 0).toFixed(1) + 's）')
                     : (ts.outcome === 'extracted'
                         ? ('✦ 傲慢之塔安全撤離！成功突破第 ' + ts.clearedFloors + ' / 7 層，戰利品箱全額帶走')
-                        : ('傲慢之塔中途陣亡（已過 ' + ts.clearedFloors + ' 層，失去未撤離加碼、發放 50% 基礎保底）'));
+                        : ('傲慢之塔中途陣亡（已過 ' + ts.clearedFloors + ' 層，失去未撤離加碼、發放 30% 基礎保底）'));
                 toiSumHtml = '<div id="rpg-rep-toi" class="rpg-rep-rush-banner">'
                     + tsTitle
                     + '<br>遠征結算：金幣 +' + Number(ts.gold || 0).toLocaleString()
