@@ -229,6 +229,26 @@
       min-height: 30px !important;
       padding: 3px 10px !important;
       font-size: 12px !important;
+      white-space: nowrap !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-toi-roster {
+      gap: 2px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-toi-roster .rpg-hall-roster-item {
+      padding: 2px 5px !important;
+      min-height: 0 !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-toi-roster .rpg-hall-roster-thumb {
+      width: 34px !important;
+      height: 20px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-toi-roster .rpg-hall-roster-name {
+      font-size: 11px !important;
+      line-height: 1.12 !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-toi-roster .rpg-hall-roster-meta {
+      font-size: 9.5px !important;
+      line-height: 1.08 !important;
     }
   }
 

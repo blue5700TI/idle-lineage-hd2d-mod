@@ -329,6 +329,11 @@
 .rpg-hall-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;align-items:center;}
 .rpg-hall-act-primary,.rpg-hall-act-secondary{min-height:38px;width:100%;max-width:276px;justify-self:center;padding:5px 10px;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:0.8px;color:#fff4d6;text-shadow:0 1px 2px #000;}
 .rpg-hall-act-primary[disabled]{cursor:not-allowed;opacity:0.58;}
+.rpg-toi-extract-btn{min-width:300px;max-width:100%;padding:10px 22px;cursor:pointer;font-size:13.5px;font-weight:800;letter-spacing:0.8px;color:#ecfdf5;text-shadow:0 1px 2px #000;background:linear-gradient(180deg,#1b5e43 0%,#0f3b2a 60%,#0a291d 100%);border:2px solid #d4af37;box-shadow:inset 0 1px 0 rgba(254,240,138,0.45),0 3px 12px rgba(0,0,0,0.65);border-radius:3px;transition:filter 0.14s ease,transform 0.12s ease;}
+.rpg-toi-extract-btn:hover{filter:brightness(1.16);border-color:#fef08a;transform:translateY(-1px);}
+.rpg-toi-extract-btn:active{transform:translateY(0);}
+.rpg-chr-toi-card{margin-top:6px;padding:8px 12px;border:1px solid #6b5328;background:linear-gradient(90deg,rgba(45,26,18,0.85),rgba(20,17,22,0.92));display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.rpg-chr-toi-card.is-conq{border-color:#d4af37;box-shadow:inset 0 0 14px rgba(212,175,55,0.16);}
 .rpg-hall-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #493e2e;}
 /* 2D 討伐殿堂：古典戰功捲軸結算卡（對齊選王大舞台美學，0 現代冷藍灰） */
 .rpg-rep-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 11px;border:1px solid #9e7e42;background:linear-gradient(90deg,rgba(128,92,34,0.38) 0%,rgba(28,22,15,0.92) 60%,rgba(16,13,10,0.96) 100%);box-shadow:inset 0 1px 0 rgba(255,236,178,0.22),0 4px 12px rgba(0,0,0,0.72);}

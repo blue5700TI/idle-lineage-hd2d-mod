@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 三彈連發全數完成：`v4.11.0`＋`v4.12.0`＋`v5.0.0`，0% Claude / 0% Codex，待請示推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 三彈連發＋真人模擬實戰錄影審查收官：`v4.11.0`＋`v4.12.0`＋`v5.0.0`＋`v5.0.1`，0% Claude / 0% Codex，待請示推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地已累積三彈乾淨提交：`v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位）→ `v5.0.0`（傲慢之塔攀塔遠征七巨頭至 100F 鐮刀死神），尚未 push，待使用者親口同意再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1212` / `code-cdb06b7c13a4`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地累積 4 筆乾淨提交：`v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位）→ `v5.0.0`（傲慢之塔攀塔遠征七巨頭至 100F 鐮刀死神）→ `v5.0.1`（真人模擬實戰錄影審查 3 項 UI 精修），尚未 push，待使用者親口同意再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1250` / `code-37c4d97fdb4f`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.0.1 真人模擬實戰逐幀錄影審查與 3 項 UI 精修（1227-1250 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 7cf7ea5b5）**
+  - **翡翠金邊安全撤離主鈕（`styles/rpg-scene.css`、`rpg/rpg-scene-hall-modal.js`）**：首輪逐幀審查影片抓出樓層抉擇彈窗「見好就收・立即撤離帶走全部戰利品」因套用僅限 `#rpg-boss-hall-modal` 的按鈕類名而呈現無框白字；改設專屬 `.rpg-toi-extract-btn`（古典翡翠深綠漸層＋2px 亮金邊框＋hover 提亮），一眼可辨。
+  - **嵌入式 `1280×800` 傲慢之塔 7 層嚴格 `0px` 捲動（`styles/client-shell.css`、`rpg/rpg-scene-hall-modal.js`）**：壓緊 `@media (max-height: 860px)` 下 `#rpg-toi-roster` 列高與縮圖（`34×20`）並精簡雙開戰鈕單行文案，實測 `scrollHeight === clientHeight === 352px`（`overflowY: 0`），41F～100F 鐮刀死神全數一屏露臉。
+  - **《亞丁英靈名冊》補齊傲慢遠征純唯讀榮譽卡（`rpg/rpg-scene-hall-modal.js`、`styles/rpg-scene.css`）**：於名冊「首領與連戰戰績」分頁傳入 `toiLedger` 並渲染 `.rpg-chr-toi-card`（最高登塔層數、安全撤離次數、100F 制霸次數與最快通關秒數，練習場絕不灌水正式紀錄）。
+  - **雙段真人實戰錄影複檢驗證**：載入全部 7 槽 `.testdata/` 真實存檔（槽 4 Lv.84 王族＋6 名滿編分身）於 `1280×800` 真 Chrome 錄製 2 段完整 `.webm` 實戰影片並逐幀親眼審查——**影片 1**（工作台換地抗 `10→35`／換練功／選王快換地抗全程 `cnt` 件數 `10,636,663` 精準 100% 守恆 → 地龍原版真身實打自然蓄滿 `[R]` 100% 釋放【王者號令・天威審判】全隊光束震碎岩甲）；**影片 2**（41F→51F→61F→71F→81F→91F→100F 邪惡的鐮刀死神全程純手打連過 7 層制霸＋再爬 41F 點翡翠金邊鈕安全撤離＋英靈名冊傲慢戰績卡，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）；雙簽章（`1227-1250` / `code-37c4d97fdb4f`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（72 支語法、50 支單元測試 475/475、`FORBIDDEN_HITS=0`）**。**未覆蓋**：實體手機實機觸控。
 
 - **v5.0.0 里程碑大改版：《傲慢之塔：攀塔遠征》7 大高層首領至 100F 邪惡的鐮刀死神（1227-1212 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 a5ac11cf8）**
   - **2 座 `1920×1080` 真 `2:1` 傲慢實景大底圖 ＋ 7 張 `640×360` 原廠雙圖鎖定 HD 立繪（零污染 `assets/`）**：新增 `rpg/arenas/arena_toi_hall.jpg`（紅毯黑曜石八角大廳，供 41F–81F）與 `rpg/arenas/arena_toi_summit.jpg`（100F 星月死神祭壇，供 91F–100F，含四邊 56px 純黑羽化暗角），以及 `rpg/ui/l1_boss_toi_{phantom,vampire,panther,iris,vander,lich,reaper}_hd.jpg`（100% 對照 `assets/anim/<name>/idle_0.png` 鎖定原廠造型，含騎乘黑馬的 100F 邪惡的鐮刀死神）；同步納管 `rpg/rpg-bundle-manifest.js`、`getKeepUrls()` 與 `sw.js`；7 位首領本體動畫直接按需抽幀載入專案既有 `assets/anim/`（全數通過 `count * stride <= 實檔數` 0-404 永久守門）。

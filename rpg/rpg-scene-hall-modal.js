@@ -919,8 +919,8 @@
                 var formalBtnHtml = !localHasLiveRole
                     ? '<button type="button" class="rpg-hall-act-primary" disabled>正式攀塔（需先載入角色）</button>'
                     : (toiCdLeft > 0
-                        ? ('<button type="button" id="rpg-toi-go-ticket" class="rpg-hall-act-primary">付 ' + toiTicketCost.toLocaleString() + ' 金急襲攀塔（冷卻 ' + Math.ceil(toiCdLeft / 60) + ' 分）</button>')
-                        : '<button type="button" id="rpg-toi-go-formal" class="rpg-hall-act-primary">正式攀塔遠征（從 41F 開爬・最高 ×3.0 掉寶）</button>');
+                        ? ('<button type="button" id="rpg-toi-go-ticket" class="rpg-hall-act-primary">付 ' + toiTicketCost.toLocaleString() + ' 金急襲（冷卻 ' + Math.ceil(toiCdLeft / 60) + ' 分）</button>')
+                        : '<button type="button" id="rpg-toi-go-formal" class="rpg-hall-act-primary">正式攀塔遠征（41F 起・×3.0）</button>');
 
                 var toiTopNote = '最高紀錄：<strong>' + (toiRec.bestFloor > 0 ? ('第 ' + toiRec.bestFloor + ' / 7 層') : '尚未登塔') + '</strong>'
                     + '｜100F 鐮刀死神制霸 <strong>' + (toiRec.summitClears || 0) + '</strong> 次'
@@ -949,7 +949,7 @@
                     + '    <div class="rpg-hall-mech-box"><div class="rpg-hall-sec-lbl">首領招牌機制與破綻部位</div><div class="rpg-hall-mech-list">' + mechTagsHtml + '</div></div>'
                     + '    <div class="rpg-hall-drop-box"><div class="rpg-hall-sec-lbl">原版焦點神裝（含樓層稀有度加碼 ×' + selFloor.lootRareMult.toFixed(2).replace(/\.00$/, '.0') + '）</div><div class="rpg-hall-drop-grid">' + focusChipsHtml + '</div></div>'
                     + '    <div class="rpg-hall-actions">'
-                    + '      <button type="button" id="rpg-toi-go-practice" class="rpg-hall-act-secondary">免費攀塔練習（7 層體驗・不耗水）</button>'
+                    + '      <button type="button" id="rpg-toi-go-practice" class="rpg-hall-act-secondary">免費攀塔練習（7 層體驗）</button>'
                     + '      ' + formalBtnHtml
                     + '    </div>'
                     + '  </div>'
@@ -987,6 +987,7 @@
                     var snap = chrApi.buildChronicleSnapshot({
                         bossHallApi: bossHallApi,
                         ledger: bossHallLedger,
+                        toiLedger: getToiLedger(),
                         player: localHasLiveRole ? player : null,
                         warehouseItems: whItems,
                         dbItems: dbItemsRef
@@ -1061,8 +1062,21 @@
                                 + '  </div>'
                                 + '</div>';
                         }).join('');
+                        var toiSnap = snap.toi || { bestFloor: 0, totalFloors: 7, summitClears: 0, bestSummitSec: 0, totalExtractions: 0 };
+                        var toiSecTxt = formatBestSec(toiSnap.bestSummitSec);
+                        var toiCardHtml = '<div class="rpg-chr-toi-card' + (toiSnap.summitClears > 0 ? ' is-conq' : '') + '">'
+                            + '  <div>'
+                            + '    <div style="font-size:12.5px;font-weight:700;color:#ffeab0">傲慢之塔：攀塔遠征（41F–100F 邪惡的鐮刀死神）</div>'
+                            + '    <div style="font-size:10.5px;color:#cfc4ad">最高登塔 <strong>' + (toiSnap.bestFloor > 0 ? ('第 ' + toiSnap.bestFloor + ' / ' + (toiSnap.totalFloors || 7) + ' 層') : '尚未登塔') + '</strong>｜安全撤離 ' + (toiSnap.totalExtractions || 0) + ' 次</div>'
+                            + '  </div>'
+                            + '  <div style="text-align:right;font-size:11px;color:#f5dda0">'
+                            + '    <div>100F 制霸：<strong>' + (toiSnap.summitClears || 0) + ' 次</strong></div>'
+                            + '    <div>100F 最快：<strong>' + toiSecTxt + '</strong></div>'
+                            + '  </div>'
+                            + '</div>';
                         bodyPanelHtml = '<div class="rpg-chr-boss-grid">' + bossCardsHtml + '</div>'
-                            + '<div class="rpg-chr-rush-grid">' + rushCardsHtml + '</div>';
+                            + '<div class="rpg-chr-rush-grid">' + rushCardsHtml + '</div>'
+                            + toiCardHtml;
                     } else if (subTab === 'medals') {
                         bodyPanelHtml = '<div class="rpg-chr-medal-grid">'
                             + (snap.medals || []).map(function (m) {
@@ -1958,7 +1972,7 @@
                 + '  下一層【' + escapeHtml(nextFl.displayName) + '】稀有掉率升至 ×' + nextFl.lootRareMult + '（續爬前回復 45% HP / 35% MP；若中途陣亡僅保 50% 基礎收益）'
                 + '</div>'
                 + '<div style="display:flex;justify-content:center">'
-                + '  <button type="button" id="rpg-toi-extract-now" class="rpg-hall-act-primary" style="min-width:300px;padding:9px 20px">見好就收・立即撤離帶走全部戰利品</button>'
+                + '  <button type="button" id="rpg-toi-extract-now" class="rpg-toi-extract-btn">見好就收・立即撤離帶走全部戰利品</button>'
                 + '</div>'
                 + '<div class="rpg-rush-pick-grid">' + cardsHtml + '</div>'
                 + '</div>';
