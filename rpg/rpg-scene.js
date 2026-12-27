@@ -63,7 +63,7 @@
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=3e70c621cb', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=2ba72513be', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=781adf9627', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=5909fc6fa6', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
