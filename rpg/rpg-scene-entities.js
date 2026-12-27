@@ -67,7 +67,7 @@
                     ? this.add.ellipse(0, 0, isColossal ? 295 : 200, isColossal ? 152 : 104, 0xe11d48, 0.14).setStrokeStyle(3.5, 0xf43f5e, 0.95).setVisible(false)
                     : null;
                 var hoverRing = this.add.ellipse(0, 0, isColossal ? 245 : (isGiantBoss ? 136 : (isBossMob ? 64 : 48)), isColossal ? 122 : (isGiantBoss ? 68 : (isBossMob ? 30 : 23)), 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
-                var ring = this.add.ellipse(0, 0, isColossal ? 232 : (isGiantBoss ? 128 : (isBossMob ? 60 : 44)), isColossal ? 114 : (isGiantBoss ? 64 : (isBossMob ? 28 : 21)), 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
+                var ring = this.add.ellipse(0, 0, isColossal ? 196 : (isGiantBoss ? 116 : (isBossMob ? 56 : 42)), isColossal ? 96 : (isGiantBoss ? 58 : (isBossMob ? 26 : 20)), 0x7f1d1d, isColossal ? 0.06 : 0.10).setStrokeStyle(1.4, 0xb91c1c, isColossal ? 0.38 : 0.60).setVisible(false);
                 var preciseRing = this.add.ellipse(0, 0, isColossal ? 258 : (isGiantBoss ? 146 : (isBossMob ? 68 : 52)), isColossal ? 128 : (isGiantBoss ? 72 : (isBossMob ? 32 : 25)), 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
                 var sprDef = AUTHENTIC_SPR_8DIR_DEFS[m.name];
                 var def8 = ANIM_8DIR_DEFS[m.name];

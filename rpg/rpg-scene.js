@@ -62,8 +62,8 @@
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=3e70c621cb', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=2ba72513be', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=5909fc6fa6', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-entities.js?v=9d873380a5', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-vfx.js?v=7afa64cbec', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -818,6 +818,7 @@
                 this.buildProps();
 
                 this.groundDecalGfx = this.add.graphics().setDepth(-50000);
+                this.groundTelegraphGfx = this.add.graphics().setDepth(-40000);
                 this.atmosphereGfx = this.add.graphics().setDepth(490000);
                 this.overlayGfx = this.add.graphics().setDepth(500000);
                 this.vfxGfx = this.add.graphics().setDepth(505000);
