@@ -864,87 +864,178 @@
 
                 if (isPowerSave || !isHd || !ctx.mapData || !ctx.mapData.isBossHall || !ctx.mapData.atmosphere) {
                     if (this.skyFlashRect) this.skyFlashRect.setAlpha(0);
+                    if (this.setCinemaAtmosVisible) this.setCinemaAtmosVisible(false);
                     return;
                 }
 
                 var atmos = ctx.mapData.atmosphere;
                 var ag = this.atmosphereGfx;
+                var themeId = atmos.theme || '';
+                var deadMobSt = (ctx.combatApi && ctx.combatApi.MOB_STATES) ? ctx.combatApi.MOB_STATES.DEAD : 'DEAD';
 
-                // 3. 靜態環境光源與溫潤火盆動態呼吸光暈（僅 hd2d 啟用，powersave 零開銷）
+                // 3.0 偵測首領即時狀態，驅動全場大氣環境呼吸聯動（蓄力壓暗＋半血狂暴加速）
+                var bossCasting = false;
+                var bossCastProg = 0;
+                var bossCastKind = '';
+                var bossEnraged = false;
+                if (engine && engine.state && Array.isArray(engine.state.mobs)) {
+                    for (var bmi = 0; bmi < engine.state.mobs.length; bmi++) {
+                        var bm = engine.state.mobs[bmi];
+                        if (!bm || bm.role !== 'boss' || bm.state === deadMobSt || !(bm.hp > 0)) continue;
+                        if (bm.hp / Math.max(1, bm.maxHp) <= 0.50) bossEnraged = true;
+                        if (bm.castState) {
+                            bossCasting = true;
+                            bossCastProg = Math.max(bossCastProg, Math.min(1, bm.castState.elapsed / Math.max(0.05, bm.castState.duration)));
+                            bossCastKind = bm.castState.colorKind || '';
+                        }
+                    }
+                }
+                var moodSpeed = bossEnraged ? 1.55 : (bossCasting ? 1.25 : 1.0);
+                var moodIntensity = bossCasting ? (1.0 + 0.34 * bossCastProg) : (bossEnraged ? 1.22 : 1.0);
+                if (this.vignetteImg && this.vignetteImg.visible) {
+                    var targetVigA = bossCasting ? (0.74 + 0.14 * bossCastProg) : (bossEnraged ? 0.78 : 0.68);
+                    this.vignetteImg.setAlpha(targetVigA);
+                }
+
+                // 3.1 靜態環境光源與火盆動態呼吸光暈（隨首領蓄力同步提亮）
                 if (this.arenaLightSprites) {
                     for (var li = 0; li < this.arenaLightSprites.length; li++) {
                         var al = this.arenaLightSprites[li];
-                        var wave = Math.sin(time * 0.0036 + al.phase) * 0.58 + Math.sin(time * 0.0094 + al.phase * 1.9) * 0.42;
-                        al.sprite.setAlpha(Math.max(0.08, al.baseAlpha * (0.80 + wave * 0.24)));
-                        var scM = 0.93 + wave * 0.09;
+                        var wave = Math.sin(time * 0.0036 * moodSpeed + al.phase) * 0.58 + Math.sin(time * 0.0094 * moodSpeed + al.phase * 1.9) * 0.42;
+                        al.sprite.setAlpha(Math.min(0.85, Math.max(0.08, al.baseAlpha * (0.80 + wave * 0.24) * moodIntensity)));
+                        var scM = 0.93 + wave * 0.09 + (bossCasting ? 0.06 * bossCastProg : 0);
                         al.sprite.setScale(al.baseScaleX * scM, al.baseScaleY * scM);
                         if (ag && al.warmHalo) {
-                            var haloA = Math.max(0.04, 0.14 + wave * 0.06);
+                            var haloA = Math.min(0.32, Math.max(0.04, (0.13 + wave * 0.05) * moodIntensity));
                             var haloR = al.haloRadius * (0.94 + wave * 0.10);
                             ag.fillStyle(al.color, haloA);
                             ag.fillEllipse(al.worldX, al.worldY + 4, haloR * 1.5, haloR * 0.85);
-                            ag.fillStyle(0xfef3c7, haloA * 0.65);
-                            ag.fillCircle(al.worldX, al.worldY + 2, 3.2 + wave * 1.1);
                         }
                     }
                 }
 
-                // 4. 黑長者高台遠雷微閃與避雷塔間短電弧
-                if (atmos.skyFlash && this.skyFlashRect) {
-                    this._nextSkyFlashAt -= dtSec;
+                // 3.2 v5.4.0 HD-2D 電影級體積光束（God Rays）、貼地流霧（Layered Fog）與前景散景（Parallax Bokeh）
+                if (this.arenaCinema) {
+                    var cin = this.arenaCinema;
+                    var rayTime = time * 0.00075 * moodSpeed;
+                    for (var ri = 0; ri < cin.rays.length; ri++) {
+                        var ray = cin.rays[ri];
+                        var rWave = 0.5 + 0.5 * Math.sin(rayTime + ray.phase);
+                        ray.sp.setVisible(true);
+                        ray.sp.setAlpha(Math.min(0.34, ray.baseAlpha * (0.72 + 0.48 * rWave) * moodIntensity));
+                        ray.sp.setAngle(ray.baseAngle + Math.sin(rayTime * 0.7 + ray.phase) * 1.8);
+                    }
+                    for (var fi = 0; fi < cin.fogs.length; fi++) {
+                        var fg = cin.fogs[fi];
+                        fg.offsetX += fg.vx * moodSpeed * dtSec;
+                        fg.offsetY += fg.vy * moodSpeed * dtSec;
+                        if (fg.offsetX > fg.spanX) fg.offsetX -= fg.spanX * 2;
+                        if (fg.offsetX < -fg.spanX) fg.offsetX += fg.spanX * 2;
+                        if (fg.offsetY > fg.spanY) fg.offsetY -= fg.spanY * 2;
+                        if (fg.offsetY < -fg.spanY) fg.offsetY += fg.spanY * 2;
+                        var fBreath = 0.78 + 0.22 * Math.sin(time * 0.0011 + fg.phase);
+                        fg.sp.setVisible(true);
+                        fg.sp.setPosition(fg.anchorX + fg.offsetX, fg.anchorY + fg.offsetY);
+                        fg.sp.setAlpha(Math.min(0.28, fg.baseAlpha * fBreath * (bossEnraged ? 1.24 : 1.0)));
+                    }
+                    for (var bki = 0; bki < cin.bokehs.length; bki++) {
+                        var bk = cin.bokehs[bki];
+                        bk.offsetX += bk.vx * moodSpeed * dtSec;
+                        bk.offsetY += bk.vy * moodSpeed * dtSec;
+                        if (bk.offsetY < -bk.spanY) { bk.offsetY = bk.spanY; bk.offsetX = (Math.random() - 0.5) * bk.spanX * 1.6; }
+                        if (bk.offsetY > bk.spanY) { bk.offsetY = -bk.spanY; bk.offsetX = (Math.random() - 0.5) * bk.spanX * 1.6; }
+                        if (bk.offsetX < -bk.spanX) bk.offsetX = bk.spanX;
+                        if (bk.offsetX > bk.spanX) bk.offsetX = -bk.spanX;
+                        var bPulse = 0.65 + 0.35 * Math.sin(time * 0.0018 + bk.phase);
+                        bk.sp.setVisible(true);
+                        bk.sp.setPosition(bk.anchorX + bk.offsetX + Math.sin(time * 0.001 + bk.phase) * 18, bk.anchorY + bk.offsetY);
+                        bk.sp.setAlpha(Math.min(0.18, bk.baseAlpha * bPulse * moodIntensity));
+                    }
+                }
+
+                // 4. 暴風雷閃（黑長者高台、風龍暴風雷崖與雷電系蓄力聯動）＋ 避雷晶碑真實分岔靜電弧
+                var hasStormSky = !!(atmos.skyFlash || themeId === 'wind_lair' || (bossCasting && bossCastKind === 'lightning'));
+                if (hasStormSky && this.skyFlashRect) {
+                    this._nextSkyFlashAt -= dtSec * (bossEnraged ? 1.55 : (bossCasting ? 1.8 : 1.0));
                     if (this._nextSkyFlashAt <= 0) {
-                        this._skyFlashTtl = 0.24;
-                        this._nextSkyFlashAt = 4.2 + Math.random() * 3.8;
+                        this._skyFlashTtl = 0.22;
+                        this._nextSkyFlashAt = (themeId === 'wind_lair' ? 3.4 : 4.2) + Math.random() * 3.4;
                     }
                     if (this._skyFlashTtl > 0) {
                         this._skyFlashTtl = Math.max(0, this._skyFlashTtl - dtSec);
-                        var flP = this._skyFlashTtl / 0.24;
-                        this.skyFlashRect.setAlpha(Math.sin(flP * Math.PI) * 0.13);
+                        var flP = this._skyFlashTtl / 0.22;
+                        if (this.skyFlashRect.setFillStyle) this.skyFlashRect.setFillStyle(0xbae6fd, 1);
+                        this.skyFlashRect.setAlpha(Math.sin(flP * Math.PI) * 0.12);
                     } else {
                         this.skyFlashRect.setAlpha(0);
                     }
-                    this._nextArcAt -= dtSec;
-                    if (this._nextArcAt <= 0 && Array.isArray(ctx.mapData.coverPillars) && ctx.mapData.coverPillars.length >= 2) {
-                        this._nextArcAt = 1.6 + Math.random() * 2.2;
-                        var pA = ctx.mapData.coverPillars[Math.floor(Math.random() * ctx.mapData.coverPillars.length)];
-                        var pB = ctx.mapData.coverPillars[Math.floor(Math.random() * ctx.mapData.coverPillars.length)];
-                        if (pA !== pB && Math.hypot(pA.u - pB.u, pA.v - pB.v) < 12) {
-                            var wa = iso.gridToWorld(pA.u + 0.5, pA.v + 0.5, originX, originY);
-                            var wb = iso.gridToWorld(pB.u + 0.5, pB.v + 0.5, originX, originY);
-                            var midX = (wa.x + wb.x) * 0.5 + (Math.random() - 0.5) * 28;
-                            var midY = (wa.y + wb.y) * 0.5 - 52 + (Math.random() - 0.5) * 18;
-                            ag.lineStyle(1.8, 0x7dd3fc, 0.72);
-                            ag.lineBetween(wa.x, wa.y - 54, midX, midY);
-                            ag.lineBetween(midX, midY, wb.x, wb.y - 54);
+                    this._nextArcAt -= dtSec * moodSpeed;
+                    var arcNodes = (Array.isArray(ctx.mapData.terrainBeacons) && ctx.mapData.terrainBeacons.length)
+                        ? ctx.mapData.terrainBeacons
+                        : (Array.isArray(ctx.mapData.coverPillars) ? ctx.mapData.coverPillars : []);
+                    if (this._nextArcAt <= 0 && arcNodes.length >= 1) {
+                        this._nextArcAt = 1.2 + Math.random() * 1.8;
+                        var pA = arcNodes[Math.floor(Math.random() * arcNodes.length)];
+                        var wa = iso.gridToWorld(pA.u + 0.5, pA.v + 0.5, originX, originY);
+                        if (themeId === 'wind_lair') {
+                            // 避雷晶碑向高空雲層跳躍分岔靜電電弧
+                            var tx = wa.x + (Math.random() - 0.5) * 90;
+                            var ty = wa.y - 115 - Math.random() * 55;
+                            var mx1 = (wa.x + tx) * 0.5 + (Math.random() - 0.5) * 24;
+                            var my1 = (wa.y - 42 + ty) * 0.5;
+                            ag.lineStyle(2.4, 0x38bdf8, 0.36);
+                            ag.lineBetween(wa.x, wa.y - 48, mx1, my1);
+                            ag.lineBetween(mx1, my1, tx, ty);
+                            ag.lineStyle(1.1, 0xe0f2fe, 0.85);
+                            ag.lineBetween(wa.x, wa.y - 48, mx1, my1);
+                            ag.lineBetween(mx1, my1, tx, ty);
+                        } else if (arcNodes.length >= 2) {
+                            var pB = arcNodes[Math.floor(Math.random() * arcNodes.length)];
+                            if (pA !== pB && Math.hypot(pA.u - pB.u, pA.v - pB.v) < 12) {
+                                var wb = iso.gridToWorld(pB.u + 0.5, pB.v + 0.5, originX, originY);
+                                var midX = (wa.x + wb.x) * 0.5 + (Math.random() - 0.5) * 28;
+                                var midY = (wa.y + wb.y) * 0.5 - 52 + (Math.random() - 0.5) * 18;
+                                ag.lineStyle(1.6, 0x7dd3fc, 0.68);
+                                ag.lineBetween(wa.x, wa.y - 54, midX, midY);
+                                ag.lineBetween(midX, midY, wb.x, wb.y - 54);
+                            }
                         }
                     }
                 } else if (this.skyFlashRect) {
-                    this.skyFlashRect.setAlpha(0);
+                    // 火焰／寒冰蓄力邊緣微弱環境反光（壓低 alpha <= 0.06，烘托壓迫感）
+                    if (bossCasting && (bossCastKind === 'fire' || bossCastKind === 'water')) {
+                        if (this.skyFlashRect.setFillStyle) this.skyFlashRect.setFillStyle(bossCastKind === 'water' ? 0x0284c7 : 0xb91c1c, 1);
+                        this.skyFlashRect.setAlpha(0.025 + 0.035 * bossCastProg);
+                    } else {
+                        this.skyFlashRect.setAlpha(0);
+                    }
                 }
 
-                // 5. 全 11 座殿堂主題差異化環境飄浮微粒池（零 GC，上限嚴格 <= 36 顆保 60fps）
+                // 5. v5.4.0 源頭驅動電影微光粒子（徹底淘汰空心氣泡圈與無源圓點，僅從火盆／熔岩／靈泉池／晶柱／避雷碑湧出）
                 if (ag && this.arenaEnvParticles) {
-                    var themeId = atmos.theme || '';
                     var pStyle = 'spirit_mist';
                     if (themeId === 'blood_forge' || themeId === 'volcanic_lair' || themeId === 'toi_hall') pStyle = 'ember';
-                    else if (themeId === 'water_lair') pStyle = 'bubble';
-                    else if (themeId === 'thunder_spire' || themeId === 'wind_lair') pStyle = 'spark';
-                    else if (themeId === 'earth_lair') pStyle = 'crystal';
+                    else if (themeId === 'water_lair') pStyle = 'caustic_ripple';
+                    else if (themeId === 'thunder_spire' || themeId === 'wind_lair') pStyle = 'wind_spark';
+                    else if (themeId === 'earth_lair') pStyle = 'crystal_mote';
                     else if (themeId === 'cursed_sanctuary') pStyle = 'void';
                     else if (themeId === 'toi_summit') pStyle = 'starlight';
                     else if (themeId === 'wind_citadel') pStyle = 'wind_gale';
                     else if (themeId === 'undead_throne') pStyle = 'spirit_mist';
                     else if (atmos.particleKind === 'ember') pStyle = 'ember';
-                    else if (atmos.particleKind === 'lightning_spark' || atmos.particleKind === 'spark') pStyle = 'spark';
-                    else if (atmos.particleKind === 'mist') pStyle = 'bubble';
-                    else if (atmos.particleKind === 'spore') pStyle = 'crystal';
+                    else if (atmos.particleKind === 'lightning_spark' || atmos.particleKind === 'spark') pStyle = 'wind_spark';
+                    else if (atmos.particleKind === 'mist') pStyle = 'caustic_ripple';
+                    else if (atmos.particleKind === 'spore') pStyle = 'crystal_mote';
                     else if (atmos.particleKind === 'wind_gale') pStyle = 'wind_gale';
 
                     var pWPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                     var aCenter = ctx.mapData.altarCenter ? iso.gridToWorld(ctx.mapData.altarCenter.u + 0.5, ctx.mapData.altarCenter.v + 0.5, originX, originY) : pWPos;
                     var focusX = (pWPos.x + aCenter.x) * 0.5;
                     var focusY = (pWPos.y + aCenter.y) * 0.5;
-                    var maxEnvCount = Math.min(36, this.arenaEnvParticles.length);
+                    var srcAnchors = (this.arenaCinema && this.arenaCinema.sourceAnchors && this.arenaCinema.sourceAnchors.length)
+                        ? this.arenaCinema.sourceAnchors
+                        : null;
+                    var maxEnvCount = Math.min(26, this.arenaEnvParticles.length);
                     var isVolcanic = themeId === 'volcanic_lair';
                     var isToiHall = themeId === 'toi_hall';
                     var isWindLair = themeId === 'wind_lair';
@@ -953,126 +1044,343 @@
                         var pt = this.arenaEnvParticles[pi];
                         if (!pt.active || pt.life <= 0) {
                             pt.active = true;
-                            pt.x = focusX + (Math.random() - 0.5) * 760;
-                            pt.y = focusY + (Math.random() - 0.5) * 440;
+                            if (srcAnchors && (pStyle === 'caustic_ripple' || pStyle === 'crystal_mote' || (pi % 3 !== 0))) {
+                                var anc = srcAnchors[pi % srcAnchors.length];
+                                var spread = pStyle === 'caustic_ripple' ? 76 : (pStyle === 'crystal_mote' ? 68 : 140);
+                                pt.x = anc.x + (Math.random() - 0.5) * spread * 2;
+                                pt.y = anc.y + (Math.random() - 0.5) * spread;
+                            } else {
+                                pt.x = focusX + (Math.random() - 0.5) * 760;
+                                pt.y = focusY + (Math.random() - 0.5) * 440;
+                            }
                             if (pStyle === 'ember') {
-                                pt.vx = (Math.random() - 0.5) * (isVolcanic ? 24 : 18);
-                                pt.vy = -(isToiHall ? 14 : 22) - Math.random() * (isVolcanic ? 34 : 26);
-                                pt.maxLife = 1.5 + Math.random() * 1.4;
-                                pt.size = (pi % 4 === 0) ? (1.2 + Math.random() * 1.1) : (1.6 + Math.random() * 1.5);
+                                pt.vx = (Math.random() - 0.5) * (isVolcanic ? 26 : 16);
+                                pt.vy = -(isToiHall ? 18 : 26) - Math.random() * (isVolcanic ? 38 : 28);
+                                pt.maxLife = 1.4 + Math.random() * 1.4;
+                                pt.size = 1.3 + Math.random() * 1.3;
                                 pt.color = isToiHall
-                                    ? ((pi % 3 === 0) ? 0xfef08a : (pi % 3 === 1 ? 0xf59e0b : 0xfb7185))
-                                    : ((pi % 4 === 0) ? 0x7c2d12 : ((pi % 3 === 0) ? 0xfef08a : 0xf97316));
-                            } else if (pStyle === 'bubble') {
+                                    ? ((pi % 3 === 0) ? 0xfef3c7 : 0xf59e0b)
+                                    : ((pi % 3 === 0) ? 0xfef08a : 0xf97316);
+                            } else if (pStyle === 'caustic_ripple') {
+                                // 水龍靈泉池面焦散光紋與微浮冰晶光絲（零空心小圓圈！）
+                                pt.vx = (Math.random() - 0.5) * 6;
+                                pt.vy = -4 - Math.random() * 6;
+                                pt.maxLife = 2.0 + Math.random() * 1.6;
+                                pt.size = 10 + Math.random() * 16;
+                                pt.color = (pi % 2 === 0) ? 0x2dd4bf : 0x7dd3fc;
+                            } else if (pStyle === 'wind_spark') {
+                                // 暴風長橋斜掠風紋＋偶發晶碑細電絲
+                                pt.vx = isWindLair ? (-52 - Math.random() * 38) : ((Math.random() - 0.5) * 32);
+                                pt.vy = isWindLair ? (14 + (Math.random() - 0.5) * 12) : (-14 - Math.random() * 20);
+                                pt.maxLife = 0.75 + Math.random() * 0.75;
+                                pt.size = 1.2 + Math.random() * 1.2;
+                                pt.color = (pi % 2 === 0) ? 0xbae6fd : 0xe0f2fe;
+                            } else if (pStyle === 'crystal_mote') {
                                 pt.vx = (Math.random() - 0.5) * 10;
-                                pt.vy = -12 - Math.random() * 16;
-                                pt.maxLife = 2.2 + Math.random() * 1.8;
-                                pt.size = 2.2 + Math.random() * 2.4;
-                                pt.color = (pi % 3 === 0) ? 0xe0f2fe : 0x7dd3fc;
-                            } else if (pStyle === 'spark') {
-                                pt.vx = isWindLair ? (-26 - Math.random() * 20) : ((Math.random() - 0.5) * 34);
-                                pt.vy = isWindLair ? (6 + (Math.random() - 0.5) * 14) : (-12 - Math.random() * 22);
-                                pt.maxLife = 0.65 + Math.random() * 0.75;
-                                pt.size = 1.3 + Math.random() * 1.1;
-                                pt.color = isWindLair
-                                    ? ((pi % 2 === 0) ? 0xc4b5fd : 0xbae6fd)
-                                    : ((pi % 2 === 0) ? 0x7dd3fc : 0xe0f2fe);
-                            } else if (pStyle === 'crystal') {
+                                pt.vy = -9 - Math.random() * 11;
+                                pt.maxLife = 2.2 + Math.random() * 1.6;
+                                pt.size = 1.5 + Math.random() * 1.4;
+                                pt.color = (pi % 3 === 0) ? 0xa7f3d0 : 0x34d399;
+                            } else if (pStyle === 'void') {
+                                pt.vx = (Math.random() - 0.5) * 14;
+                                pt.vy = -14 - Math.random() * 16;
+                                pt.maxLife = 1.9 + Math.random() * 1.5;
+                                pt.size = 1.6 + Math.random() * 1.6;
+                                pt.color = (pi % 3 === 0) ? 0xf43f5e : 0xa855f7;
+                            } else if (pStyle === 'starlight') {
+                                pt.vx = (Math.random() - 0.5) * 8;
+                                pt.vy = 5 + Math.random() * 9;
+                                pt.maxLife = 2.4 + Math.random() * 1.8;
+                                pt.size = 1.5 + Math.random() * 1.3;
+                                pt.color = (pi % 2 === 0) ? 0xf8fafc : 0xd8b4fe;
+                            } else if (pStyle === 'wind_gale') {
+                                pt.vx = -46 - Math.random() * 28;
+                                pt.vy = 11 + (Math.random() - 0.5) * 8;
+                                pt.maxLife = 1.1 + Math.random() * 0.9;
+                                pt.size = 1.2 + Math.random() * 1.1;
+                                pt.color = 0xcbd5e1;
+                            } else {
                                 pt.vx = (Math.random() - 0.5) * 12;
                                 pt.vy = -8 - Math.random() * 12;
-                                pt.maxLife = 2.2 + Math.random() * 1.6;
-                                pt.size = 2.0 + Math.random() * 1.8;
-                                pt.color = (pi % 3 === 0) ? 0xfacc15 : ((pi % 2 === 0) ? 0x4ade80 : 0x86efac);
-                            } else if (pStyle === 'void') {
-                                pt.vx = (Math.random() - 0.5) * 16;
-                                pt.vy = -14 - Math.random() * 18;
-                                pt.maxLife = 1.9 + Math.random() * 1.5;
-                                pt.size = 1.8 + Math.random() * 2.0;
-                                pt.color = (pi % 3 === 0) ? 0xf43f5e : ((pi % 2 === 0) ? 0xa855f7 : 0x7e22ce);
-                            } else if (pStyle === 'starlight') {
-                                pt.vx = (Math.random() - 0.5) * 10;
-                                pt.vy = 6 + Math.random() * 10;
-                                pt.maxLife = 2.4 + Math.random() * 1.8;
-                                pt.size = 1.8 + Math.random() * 1.6;
-                                pt.color = (pi % 3 === 0) ? 0xf8fafc : ((pi % 2 === 0) ? 0xd8b4fe : 0xcbd5e1);
-                            } else if (pStyle === 'wind_gale') {
-                                pt.vx = -32 - Math.random() * 24;
-                                pt.vy = 8 + (Math.random() - 0.5) * 10;
-                                pt.maxLife = 1.3 + Math.random() * 1.1;
-                                pt.size = 1.3 + Math.random() * 1.3;
-                                pt.color = (pi % 3 === 0) ? 0xe2e8f0 : 0xbae6fd;
-                            } else {
-                                pt.vx = (Math.random() - 0.5) * 14;
-                                pt.vy = -9 - Math.random() * 14;
                                 pt.maxLife = 2.0 + Math.random() * 1.6;
-                                pt.size = 1.8 + Math.random() * 1.8;
-                                pt.color = (pi % 2 === 0) ? 0x2dd4bf : 0x99f6e4;
+                                pt.size = 1.6 + Math.random() * 1.4;
+                                pt.color = 0x5eead4;
                             }
                             pt.life = pt.maxLife * Math.random();
                         }
-                        pt.life -= dtSec;
-                        var swayAmp = (pStyle === 'bubble') ? 14 : ((pStyle === 'void') ? 16 : 9);
-                        pt.x += (pt.vx + Math.sin(time * 0.003 + pt.phase) * swayAmp) * dtSec;
-                        pt.y += pt.vy * dtSec;
+                        pt.life -= dtSec * moodSpeed;
+                        var swayAmp = (pStyle === 'ember') ? 14 : 8;
+                        pt.x += (pt.vx * moodSpeed + Math.sin(time * 0.003 + pt.phase) * swayAmp) * dtSec;
+                        pt.y += pt.vy * moodSpeed * dtSec;
                         var frac = Math.max(0, Math.min(1, pt.life / Math.max(0.1, pt.maxLife)));
-                        var pa = Math.sin(frac * Math.PI) * 0.66;
-                        if (pStyle === 'bubble') {
-                            ag.lineStyle(1, pt.color, pa * 0.85);
-                            ag.strokeCircle(pt.x, pt.y, pt.size);
-                            ag.fillStyle(0xffffff, pa * 0.65);
-                            ag.fillCircle(pt.x - pt.size * 0.3, pt.y - pt.size * 0.3, 0.8);
-                        } else if (pStyle === 'spark') {
-                            var spLen = 5 + pt.size * 2.8;
-                            var spAng = pt.phase + time * 0.015;
-                            var sx1 = pt.x + Math.cos(spAng) * spLen * 0.5;
-                            var sy1 = pt.y + Math.sin(spAng) * spLen * 0.4;
-                            var sx2 = sx1 + Math.cos(spAng + 0.9) * spLen * 0.55;
-                            var sy2 = sy1 + Math.sin(spAng + 0.9) * spLen * 0.45;
-                            ag.lineStyle(1.1, pt.color, pa * 0.9);
-                            ag.lineBetween(pt.x, pt.y, sx1, sy1);
-                            ag.lineBetween(sx1, sy1, sx2, sy2);
-                            ag.fillStyle(0xffffff, pa * 0.75);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 0.75);
-                        } else if (pStyle === 'crystal') {
-                            var cr = pt.size * (0.85 + Math.sin(time * 0.006 + pt.phase) * 0.25);
-                            ag.fillStyle(pt.color, pa * 0.88);
-                            ag.beginPath();
-                            ag.moveTo(pt.x, pt.y - cr);
-                            ag.lineTo(pt.x + cr * 0.72, pt.y);
-                            ag.lineTo(pt.x, pt.y + cr);
-                            ag.lineTo(pt.x - cr * 0.72, pt.y);
-                            ag.closePath();
-                            ag.fillPath();
-                        } else if (pStyle === 'void') {
+                        var pa = Math.sin(frac * Math.PI) * 0.58 * Math.min(1.3, moodIntensity);
+                        if (pStyle === 'caustic_ripple') {
+                            // 靈泉水面柔光擴散波紋（壓扁 2:1 斜角漣漪，無空心小氣泡！）
+                            var ripScale = 0.45 + (1 - frac) * 0.95;
+                            ag.lineStyle(1.2, pt.color, pa * 0.36);
+                            ag.strokeEllipse(pt.x, pt.y, pt.size * 2 * ripScale, pt.size * ripScale);
+                            ag.fillStyle(pt.color, pa * 0.08);
+                            ag.fillEllipse(pt.x, pt.y, pt.size * 1.4 * ripScale, pt.size * 0.7 * ripScale);
+                        } else if (pStyle === 'wind_spark') {
+                            // 高空疾風拖尾流絲＋靜電亮核
+                            ag.lineStyle(1.1, pt.color, pa * 0.52);
+                            ag.lineBetween(pt.x, pt.y, pt.x - pt.vx * 0.24, pt.y - pt.vy * 0.24);
+                            if (!isWindLair || pi % 4 === 0) {
+                                ag.fillStyle(0xffffff, pa * 0.65);
+                                ag.fillCircle(pt.x, pt.y, 1.1);
+                            }
+                        } else if (pStyle === 'ember') {
+                            // 拖尾炙熱餘燼（外暖暈＋動態尾焰＋白熱亮核）
+                            ag.lineStyle(pt.size * 1.1, pt.color, pa * 0.45);
+                            ag.lineBetween(pt.x, pt.y, pt.x - pt.vx * 0.14, pt.y - pt.vy * 0.14);
                             ag.fillStyle(pt.color, pa * 0.26);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 2.1);
-                            ag.fillStyle(pt.color, pa * 0.85);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 0.85);
-                        } else if (pStyle === 'starlight') {
-                            var tw = 0.55 + Math.sin(time * 0.008 + pt.phase * 2.3) * 0.45;
-                            var sr = pt.size * 1.45;
-                            ag.lineStyle(1, pt.color, pa * tw);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 2.2);
+                            ag.fillStyle(0xfffbeb, pa * 0.85);
+                            ag.fillCircle(pt.x, pt.y, Math.max(0.8, pt.size * 0.65));
+                        } else if (pStyle === 'crystal_mote' || pStyle === 'starlight') {
+                            var tw = 0.55 + Math.sin(time * 0.007 + pt.phase * 2.1) * 0.45;
+                            var sr = pt.size * 1.5;
+                            ag.lineStyle(1, pt.color, pa * tw * 0.75);
                             ag.lineBetween(pt.x - sr, pt.y, pt.x + sr, pt.y);
                             ag.lineBetween(pt.x, pt.y - sr, pt.x, pt.y + sr);
-                            ag.fillStyle(0xffffff, pa * tw * 0.9);
-                            ag.fillCircle(pt.x, pt.y, 1.1);
+                            ag.fillStyle(0xffffff, pa * tw * 0.78);
+                            ag.fillCircle(pt.x, pt.y, 0.9);
                         } else if (pStyle === 'wind_gale') {
-                            ag.lineStyle(1, pt.color, pa * 0.65);
-                            ag.lineBetween(pt.x, pt.y, pt.x + 9 + pt.size * 2, pt.y - 2.5);
-                            ag.fillStyle(pt.color, pa * 0.5);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 0.65);
-                        } else if (pStyle === 'ember') {
-                            ag.fillStyle(pt.color, pa * 0.28);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 1.9);
-                            ag.fillStyle(pt.color, pa * 0.9);
-                            ag.fillCircle(pt.x, pt.y, pt.size);
+                            ag.lineStyle(1.1, pt.color, pa * 0.50);
+                            ag.lineBetween(pt.x, pt.y, pt.x + 22 + pt.size * 6, pt.y - 5);
                         } else {
-                            ag.fillStyle(pt.color, pa * 0.22);
-                            ag.fillCircle(pt.x, pt.y, pt.size * 2.0);
-                            ag.fillStyle(pt.color, pa * 0.72);
-                            ag.fillCircle(pt.x, pt.y, pt.size);
+                            ag.fillStyle(pt.color, pa * 0.20);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 2.4);
+                            ag.fillStyle(pt.color, pa * 0.65);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 0.75);
                         }
                     }
+                }
+            },
+
+            // v5.4.0 一次性離線 Canvas 烘焙電影體積光束、有機流霧與前景散景貼圖（0 外部資源）
+            ensureCinemaAtmosTextures: function () {
+                if (this._cinemaAtmosTexReady) return true;
+                if (!this.textures || typeof this.textures.createCanvas !== 'function') return false;
+                var makeTex = function (scene, key, w, h, fn) {
+                    if (scene.textures.exists(key)) return;
+                    var tex = scene.textures.createCanvas(key, w, h);
+                    var c = tex.getContext();
+                    c.clearRect(0, 0, w, h);
+                    fn(c, w, h);
+                    tex.refresh();
+                };
+                // 1. 體積斜射光束（God Ray：上窄下散＋多束空氣光絲＋四邊平滑羽化）
+                makeTex(this, 'fx_cinema_godray', 256, 512, function (c, w, h) {
+                    var drawShaft = function (xTop, xBot, halfWTop, halfWBot, peakA) {
+                        var gY = c.createLinearGradient(0, 0, 0, h);
+                        gY.addColorStop(0.00, 'rgba(255,255,255,0.00)');
+                        gY.addColorStop(0.16, 'rgba(255,255,255,' + peakA.toFixed(3) + ')');
+                        gY.addColorStop(0.62, 'rgba(255,255,255,' + (peakA * 0.55).toFixed(3) + ')');
+                        gY.addColorStop(1.00, 'rgba(255,255,255,0.00)');
+                        c.save();
+                        c.beginPath();
+                        c.moveTo(xTop - halfWTop, 0);
+                        c.lineTo(xTop + halfWTop, 0);
+                        c.lineTo(xBot + halfWBot, h);
+                        c.lineTo(xBot - halfWBot, h);
+                        c.closePath();
+                        c.fillStyle = gY;
+                        c.fill();
+                        c.restore();
+                    };
+                    drawShaft(128, 128, 38, 112, 0.24);
+                    drawShaft(112, 102, 16, 46, 0.20);
+                    drawShaft(148, 158, 14, 42, 0.18);
+                    drawShaft(128, 128, 8, 22, 0.22);
+                    c.globalCompositeOperation = 'destination-in';
+                    var maskX = c.createLinearGradient(0, 0, w, 0);
+                    maskX.addColorStop(0.00, 'rgba(255,255,255,0)');
+                    maskX.addColorStop(0.28, 'rgba(255,255,255,1)');
+                    maskX.addColorStop(0.72, 'rgba(255,255,255,1)');
+                    maskX.addColorStop(1.00, 'rgba(255,255,255,0)');
+                    c.fillStyle = maskX;
+                    c.fillRect(0, 0, w, h);
+                    c.globalCompositeOperation = 'source-over';
+                });
+                // 2. 多層有機貼地流霧雲團（18 團重疊柔霧，零圓硬邊）
+                makeTex(this, 'fx_cinema_fog', 256, 256, function (c, w, h) {
+                    var s = 4219;
+                    var rnd = function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+                    for (var i = 0; i < 18; i++) {
+                        var px = 56 + rnd() * 144;
+                        var py = 64 + rnd() * 128;
+                        var pr = 34 + rnd() * 52;
+                        var g = c.createRadialGradient(px, py, 0, px, py, pr);
+                        g.addColorStop(0.0, 'rgba(255,255,255,0.16)');
+                        g.addColorStop(0.5, 'rgba(255,255,255,0.06)');
+                        g.addColorStop(1.0, 'rgba(255,255,255,0.00)');
+                        c.fillStyle = g;
+                        c.beginPath();
+                        c.arc(px, py, pr, 0, Math.PI * 2);
+                        c.fill();
+                    }
+                    c.globalCompositeOperation = 'destination-in';
+                    var rg = c.createRadialGradient(128, 128, 18, 128, 128, 124);
+                    rg.addColorStop(0.0, 'rgba(255,255,255,1)');
+                    rg.addColorStop(0.65, 'rgba(255,255,255,0.7)');
+                    rg.addColorStop(1.0, 'rgba(255,255,255,0)');
+                    c.fillStyle = rg;
+                    c.fillRect(0, 0, w, h);
+                    c.globalCompositeOperation = 'source-over';
+                });
+                // 3. 前景電影失焦散景光斑（Bokeh）
+                makeTex(this, 'fx_cinema_bokeh', 128, 128, function (c, w, h) {
+                    var g = c.createRadialGradient(64, 64, 4, 64, 64, 60);
+                    g.addColorStop(0.00, 'rgba(255,255,255,0.42)');
+                    g.addColorStop(0.52, 'rgba(255,255,255,0.22)');
+                    g.addColorStop(0.84, 'rgba(255,255,255,0.07)');
+                    g.addColorStop(1.00, 'rgba(255,255,255,0.00)');
+                    c.fillStyle = g;
+                    c.fillRect(0, 0, w, h);
+                });
+                this._cinemaAtmosTexReady = true;
+                return true;
+            },
+
+            setCinemaAtmosVisible: function (vis) {
+                if (!this.arenaCinema) return;
+                var list = [].concat(this.arenaCinema.rays || [], this.arenaCinema.fogs || [], this.arenaCinema.bokehs || []);
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i] && list[i].sp && list[i].sp.setVisible) list[i].sp.setVisible(!!vis);
+                }
+            },
+
+            rebuildArenaCinemaAtmos: function () {
+                if (this.arenaCinema) {
+                    var oldAll = [].concat(this.arenaCinema.rays || [], this.arenaCinema.fogs || [], this.arenaCinema.bokehs || []);
+                    for (var oi = 0; oi < oldAll.length; oi++) {
+                        try { if (oldAll[oi] && oldAll[oi].sp) oldAll[oi].sp.destroy(); } catch (e) {}
+                    }
+                }
+                this.arenaCinema = { rays: [], fogs: [], bokehs: [], sourceAnchors: [] };
+                if (!ctx.mapData || !ctx.mapData.isBossHall || !ctx.mapData.atmosphere) return;
+                if (!this.ensureCinemaAtmosTextures() || !this.add || typeof this.add.image !== 'function') return;
+
+                var atmos = ctx.mapData.atmosphere;
+                var themeId = atmos.theme || '';
+                var ac = ctx.mapData.altarCenter || { u: 15.5, v: 15.5 };
+                var acW = iso.gridToWorld(ac.u + 0.5, ac.v + 0.5, originX, originY);
+
+                // 1. 收集源頭錨點（靈泉池／火盆／避雷晶碑／翠綠晶柱），讓微光粒子真正從場景物件長出來
+                var lps = Array.isArray(atmos.lightPoints) ? atmos.lightPoints : [];
+                for (var si = 0; si < lps.length; si++) {
+                    if (themeId === 'water_lair' && si === 0) continue;
+                    var sw = iso.gridToWorld(lps[si].u, lps[si].v, originX, originY);
+                    this.arenaCinema.sourceAnchors.push({ x: sw.x, y: sw.y });
+                }
+                if (themeId === 'earth_lair' && Array.isArray(ctx.mapData.coverPillars)) {
+                    for (var epi = 0; epi < ctx.mapData.coverPillars.length; epi++) {
+                        var ep = ctx.mapData.coverPillars[epi];
+                        var epw = iso.gridToWorld(ep.u + 0.5, ep.v + 0.5, originX, originY);
+                        this.arenaCinema.sourceAnchors.push({ x: epw.x, y: epw.y - 16 });
+                    }
+                }
+                if (themeId === 'wind_lair' && Array.isArray(ctx.mapData.terrainBeacons)) {
+                    for (var wbi = 0; wbi < ctx.mapData.terrainBeacons.length; wbi++) {
+                        var wb = ctx.mapData.terrainBeacons[wbi];
+                        var wbw = iso.gridToWorld(wb.u + 0.5, wb.v + 0.5, originX, originY);
+                        this.arenaCinema.sourceAnchors.push({ x: wbw.x, y: wbw.y - 24 });
+                    }
+                }
+
+                // 2. 各殿堂專屬體積光束（God Rays）＋ 貼地流霧（Layered Fog）＋ 前景散景（Bokeh）配置
+                var cfg = {
+                    rayCol: 0xfde68a, rayAlpha: 0.16, rayAngle: -24, rayCount: 3,
+                    fogCol: 0x94a3b8, fogAlpha: 0.11, fogVx: 14, fogVy: 4, fogCount: 5,
+                    bokehCol: 0xfef3c7, bokehAlpha: 0.08, bokehVx: 8, bokehVy: -10
+                };
+                if (themeId === 'toi_hall') {
+                    cfg = { rayCol: 0xfbbf24, rayAlpha: 0.22, rayAngle: -28, rayCount: 4, fogCol: 0x7f1d1d, fogAlpha: 0.10, fogVx: 10, fogVy: 3, fogCount: 4, bokehCol: 0xfde68a, bokehAlpha: 0.10, bokehVx: 6, bokehVy: -12 };
+                } else if (themeId === 'water_lair') {
+                    cfg = { rayCol: 0x38bdf8, rayAlpha: 0.21, rayAngle: -20, rayCount: 4, fogCol: 0x2dd4bf, fogAlpha: 0.15, fogVx: 12, fogVy: 5, fogCount: 6, bokehCol: 0xbae6fd, bokehAlpha: 0.09, bokehVx: 5, bokehVy: -8 };
+                } else if (themeId === 'wind_lair' || themeId === 'wind_citadel') {
+                    cfg = { rayCol: 0x93c5fd, rayAlpha: 0.18, rayAngle: -32, rayCount: 3, fogCol: 0xcbd5e1, fogAlpha: 0.18, fogVx: -44, fogVy: 12, fogCount: 6, bokehCol: 0xe0f2fe, bokehAlpha: 0.08, bokehVx: -34, bokehVy: 9 };
+                } else if (themeId === 'volcanic_lair' || themeId === 'blood_forge') {
+                    cfg = { rayCol: 0xea580c, rayAlpha: 0.18, rayAngle: 16, rayCount: 3, fogCol: 0xb91c1c, fogAlpha: 0.16, fogVx: 14, fogVy: -14, fogCount: 6, bokehCol: 0xfb923c, bokehAlpha: 0.11, bokehVx: 10, bokehVy: -20 };
+                } else if (themeId === 'earth_lair') {
+                    cfg = { rayCol: 0x34d399, rayAlpha: 0.19, rayAngle: -22, rayCount: 3, fogCol: 0x065f46, fogAlpha: 0.15, fogVx: 9, fogVy: 3, fogCount: 5, bokehCol: 0x6ee7b7, bokehAlpha: 0.09, bokehVx: 5, bokehVy: -8 };
+                } else if (themeId === 'toi_summit' || themeId === 'cursed_sanctuary') {
+                    cfg = { rayCol: 0xc084fc, rayAlpha: 0.19, rayAngle: -24, rayCount: 3, fogCol: 0x6b21a8, fogAlpha: 0.14, fogVx: 11, fogVy: -5, fogCount: 5, bokehCol: 0xe9d5ff, bokehAlpha: 0.09, bokehVx: 6, bokehVy: 8 };
+                } else if (themeId === 'thunder_spire') {
+                    cfg = { rayCol: 0x7dd3fc, rayAlpha: 0.17, rayAngle: -26, rayCount: 3, fogCol: 0x1e3a8a, fogAlpha: 0.14, fogVx: -20, fogVy: 6, fogCount: 5, bokehCol: 0xbae6fd, bokehAlpha: 0.08, bokehVx: -14, bokehVy: 5 };
+                }
+
+                var addBlend = (PhaserLib && PhaserLib.BlendModes) ? PhaserLib.BlendModes.ADD : 0;
+                var showNow = ui.quality === 'hd2d';
+
+                for (var ri = 0; ri < cfg.rayCount; ri++) {
+                    var rxOff = (ri - (cfg.rayCount - 1) * 0.5) * 260;
+                    var ryOff = -150 + (ri % 2) * 55;
+                    var rsp = this.add.image(acW.x + rxOff, acW.y + ryOff, 'fx_cinema_godray')
+                        .setOrigin(0.5, 0.22)
+                        .setDisplaySize(230 + (ri % 2) * 60, 560 + (ri % 2) * 90)
+                        .setAngle(cfg.rayAngle + (ri - 1) * 3)
+                        .setTint(cfg.rayCol)
+                        .setAlpha(cfg.rayAlpha)
+                        .setDepth(486500)
+                        .setBlendMode(addBlend)
+                        .setVisible(showNow);
+                    this.arenaCinema.rays.push({ sp: rsp, baseAlpha: cfg.rayAlpha, baseAngle: cfg.rayAngle + (ri - 1) * 3, phase: ri * 1.7 });
+                }
+
+                for (var fi = 0; fi < cfg.fogCount; fi++) {
+                    var fAnc = this.arenaCinema.sourceAnchors.length
+                        ? this.arenaCinema.sourceAnchors[fi % this.arenaCinema.sourceAnchors.length]
+                        : { x: acW.x + (fi - 2) * 190, y: acW.y + ((fi % 2 === 0) ? -90 : 100) };
+                    var fw = 340 + (fi % 3) * 110;
+                    var fh = Math.round(fw * 0.52);
+                    var fsp = this.add.image(fAnc.x, fAnc.y, 'fx_cinema_fog')
+                        .setOrigin(0.5, 0.5)
+                        .setDisplaySize(fw, fh)
+                        .setTint(cfg.fogCol)
+                        .setAlpha(cfg.fogAlpha)
+                        .setDepth(-44000)
+                        .setBlendMode(addBlend)
+                        .setVisible(showNow);
+                    this.arenaCinema.fogs.push({
+                        sp: fsp,
+                        anchorX: fAnc.x,
+                        anchorY: fAnc.y,
+                        offsetX: ((fi * 97) % 240) - 120,
+                        offsetY: ((fi * 53) % 120) - 60,
+                        spanX: 260,
+                        spanY: 130,
+                        vx: cfg.fogVx * (0.75 + (fi % 3) * 0.22),
+                        vy: cfg.fogVy * (0.75 + (fi % 3) * 0.22),
+                        baseAlpha: cfg.fogAlpha,
+                        phase: fi * 1.3
+                    });
+                }
+
+                for (var bi = 0; bi < 5; bi++) {
+                    var bSize = 46 + (bi % 3) * 24;
+                    var bsp = this.add.image(acW.x, acW.y, 'fx_cinema_bokeh')
+                        .setOrigin(0.5, 0.5)
+                        .setDisplaySize(bSize, bSize)
+                        .setTint(cfg.bokehCol)
+                        .setAlpha(cfg.bokehAlpha)
+                        .setDepth(492000)
+                        .setBlendMode(addBlend)
+                        .setVisible(showNow);
+                    this.arenaCinema.bokehs.push({
+                        sp: bsp,
+                        anchorX: acW.x,
+                        anchorY: acW.y,
+                        offsetX: (bi - 2) * 190,
+                        offsetY: ((bi * 89) % 360) - 180,
+                        spanX: 460,
+                        spanY: 260,
+                        vx: cfg.bokehVx * (0.8 + (bi % 3) * 0.2),
+                        vy: cfg.bokehVy * (0.8 + (bi % 3) * 0.2),
+                        baseAlpha: cfg.bokehAlpha,
+                        phase: bi * 1.5
+                    });
                 }
             },
 
@@ -1114,6 +1422,7 @@
                         worldY: lw.y - 16
                     });
                 }
+                if (this.rebuildArenaCinemaAtmos) this.rebuildArenaCinemaAtmos();
             },
 
             applyQualityVisuals: function (quality) {
@@ -1188,6 +1497,9 @@
                     for (var li = 0; li < this.arenaLightSprites.length; li++) {
                         this.arenaLightSprites[li].sprite.setVisible(!isPowerSave && useHdEnv);
                     }
+                }
+                if (this.setCinemaAtmosVisible) {
+                    this.setCinemaAtmosVisible(!isPowerSave && useHdEnv);
                 }
                 if (isPowerSave) {
                     if (this.atmosphereGfx) this.atmosphereGfx.clear();

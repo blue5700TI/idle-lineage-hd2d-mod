@@ -61,7 +61,7 @@
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
-        { url: 'rpg/rpg-scene-renderer.js?v=3e70c621cb', globalKey: 'MOD_RPG_SCENE_RENDERER' },
+        { url: 'rpg/rpg-scene-renderer.js?v=95fdd5cb61', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=0b83142eea', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=509564ab4e', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
