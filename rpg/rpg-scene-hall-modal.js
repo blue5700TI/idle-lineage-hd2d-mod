@@ -1064,10 +1064,35 @@
                     + '</span>')
                 : '';
 
+            // v4.11.0 選王頁本尊列：依目前選中首領推薦對應抗性／練功一鍵快換鈕（不撐高高度、零 Emoji）
+            var quickPresetHtml = '';
+            var epHallApi = root.MOD_EQUIP_PRESETS;
+            if (localHasLiveRole && !hallState.trialLabel && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
+                var recPresetId = (typeof epHallApi.getRecommendedPresetIdForBoss === 'function')
+                    ? epHallApi.getRecommendedPresetIdForBoss(curBoss)
+                    : 'farm';
+                var epList = (typeof epHallApi.listPresets === 'function') ? epHallApi.listPresets(player) : [];
+                var epMatch = epList.find(function (x) { return x.id === recPresetId; }) || epList[0];
+                if (epMatch) {
+                    var hasSaved = epMatch.savedCount > 0;
+                    var btnText = hasSaved ? ('換：' + epMatch.name) : ('自動挑' + (epMatch.shortLabel || epMatch.name) + '裝');
+                    var pdH = (player && player.d) ? player.d : {};
+                    var resTip = '目前抗性 地' + Math.floor(Number(pdH.resEarth != null ? pdH.resEarth : player.resEarth) || 0)
+                        + ' / 水' + Math.floor(Number(pdH.resWater != null ? pdH.resWater : player.resWater) || 0)
+                        + ' / 風' + Math.floor(Number(pdH.resWind != null ? pdH.resWind : player.resWind) || 0)
+                        + ' / 火' + Math.floor(Number(pdH.resFire != null ? pdH.resFire : player.resFire) || 0)
+                        + '｜點擊以原版原子交易一鍵換裝';
+                    quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>';
+                }
+            }
+            var powerRightHtml = (quickPresetHtml || mercInlineHtml)
+                ? ('<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">' + quickPresetHtml + mercInlineHtml + '</span>')
+                : '';
+
             var powerHtml = hallState.trialLabel
                 ? '<div class="rpg-hall-power"><span class="rpg-hall-power-lbl" style="color:#ddd6fe">試穿配裝隔離演習中（套用選定配裝能力）</span></div>'
                 : (localHasLiveRole
-                    ? '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊：Lv.' + Math.floor(displaySnap.lv) + ' ' + escapeHtml(displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行 ' + compCount + ' 名</span>' + mercInlineHtml + '</div>'
+                    ? '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#86efac">本尊：Lv.' + Math.floor(displaySnap.lv) + ' ' + escapeHtml(displaySnap.name || '冒險者') + '｜AC ' + Math.floor(displaySnap.ac) + ' · MR ' + Math.floor(displaySnap.mr) + ' · 同行 ' + compCount + ' 名</span>' + powerRightHtml + '</div>'
                     : ('<div class="rpg-hall-power">'
                         + '<span class="rpg-hall-power-lbl">測試戰力</span>'
                         + tierOrder.map(function (tid) {
@@ -1537,6 +1562,35 @@
                     }
                 });
             });
+            var quickPresetBtn = bossHallBodyEl.querySelector('#rpg-hall-quick-preset');
+            if (quickPresetBtn && root.MOD_EQUIP_PRESETS) {
+                quickPresetBtn.addEventListener('click', async function () {
+                    quickPresetBtn.disabled = true;
+                    rpgSfx.playCue('ui_click');
+                    try {
+                        var pid = quickPresetBtn.getAttribute('data-preset-id') || 'farm';
+                        var pfocus = quickPresetBtn.getAttribute('data-preset-focus') || 'farm';
+                        var isSaved = quickPresetBtn.getAttribute('data-preset-saved') === '1';
+                        var res = isSaved
+                            ? await root.MOD_EQUIP_PRESETS.applyPreset(pid)
+                            : await root.MOD_EQUIP_PRESETS.applyRecommendedLoadout(pfocus, true);
+                        if (res && res.ok) {
+                            var sm = res.summary || {};
+                            var eqCnt = Number(res.switchedCount) || (sm.switched && sm.switched.length) || 0;
+                            var curCnt = Number(res.alreadyCount) || (sm.alreadyEquipped && sm.alreadyEquipped.length) || 0;
+                            showToast('一鍵換裝完成（更換 ' + eqCnt + ' 件、維持 ' + curCnt + ' 件）', '#86efac');
+                            appendLog('殿堂備戰快換裝備完成（更換 ' + eqCnt + ' 件）', '#86efac');
+                            renderBossHallModal();
+                        } else {
+                            quickPresetBtn.disabled = false;
+                            showToast(translateSyncError(res && res.reason), '#f87171');
+                        }
+                    } catch (eQp) {
+                        quickPresetBtn.disabled = false;
+                        showToast('換裝時發生例外，已自動回滾保持原穿戴', '#f87171');
+                    }
+                });
+            }
             var recruitMercBtn = bossHallBodyEl.querySelector('#rpg-hall-recruit-merc');
             if (recruitMercBtn) {
                 recruitMercBtn.addEventListener('click', function () {

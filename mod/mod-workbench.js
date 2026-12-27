@@ -145,6 +145,10 @@
         initialized: false,
         roleSig: null,
         picker: null, // { side: 'A'|'B', slotKey: 'wpn', source: 'dex'|'inv'|'wh'|'eq', query: '' }
+        presetSelected: 'farm',
+        presetMsg: '',
+        presetMsgColor: '#86efac',
+        presetPreview: null,
         calc: {
             sourceKey: 'custom_wpn',
             type: 'wpn',
@@ -945,17 +949,120 @@
         ].join('');
     }
 
+    function formatPresetReason(reason) {
+        var map = {
+            disabled: '一鍵裝備方案功能已於外掛開關中停用',
+            no_player: '請先載入正式角色再操作裝備方案',
+            no_loaded_character: '請先載入正式角色再操作裝備方案',
+            live_player_dead: '角色目前陣亡中，請復活後再切換裝備',
+            no_equipped_gear: '目前身上沒有可儲存的裝備',
+            not_active_writer: '目前為唯讀分頁，請切回主分頁再執行換裝',
+            stale_tab_reload: '偵測到其他分頁有更新存檔，請重新整理後再換裝',
+            sandbox_readonly: '獨立魔改沙盒啟用中，已鎖定正式裝備寫入',
+            preset_empty: '此方案尚未儲存任何裝備，請先按「存目前穿戴」或「自動挑最佳」',
+            preset_not_saved: '此方案尚未儲存任何裝備，請先按「存目前穿戴」或「自動挑最佳」',
+            empty_preset: '此方案尚未儲存任何裝備',
+            invalid_preset: '無效的裝備方案代碼',
+            save_failed: '存檔寫入失敗，已自動回滾保持原穿戴不變',
+            item_conservation_violation: '安全守恆檢查未通過，已整筆原子回滾（0 丟裝）',
+            item_count_mismatch: '安全守恆檢查未通過，已整筆原子回滾（0 丟裝）',
+            transaction_failed: '裝備交易異常，已自動回滾保持原穿戴不變'
+        };
+        return map[reason] || ('操作未完成：' + String(reason || '未知原因'));
+    }
+
+    function renderEquipPresetsPanelHtml() {
+        var ep = root.MOD_EQUIP_PRESETS;
+        if (!ep || (typeof ep.isEnabled === 'function' && !ep.isEnabled())) return '';
+        var live = hasLoadedPlayer();
+        var list = ep.listPresets(live ? player : null);
+        var selId = simState.presetSelected || 'farm';
+        var selObj = list.find(function (x) { return x.id === selId; }) || list[0];
+        if (!selObj) return '';
+        simState.presetSelected = selObj.id;
+
+        var pd = (live && player.d) ? player.d : {};
+        var resInfo = live
+            ? ('AC ' + Math.floor(Number(pd.ac != null ? pd.ac : player.ac) || 0)
+                + ' · MR ' + Math.floor(Number(pd.mr != null ? pd.mr : player.mr) || 0)
+                + ' · 地 ' + Math.floor(Number(pd.resEarth != null ? pd.resEarth : player.resEarth) || 0)
+                + ' / 水 ' + Math.floor(Number(pd.resWater != null ? pd.resWater : player.resWater) || 0)
+                + ' / 風 ' + Math.floor(Number(pd.resWind != null ? pd.resWind : player.resWind) || 0)
+                + ' / 火 ' + Math.floor(Number(pd.resFire != null ? pd.resFire : player.resFire) || 0))
+            : '尚未載入角色（載入正式角色後可儲存與原子換裝）';
+
+        var pillsHtml = list.map(function (it) {
+            var isSel = it.id === selObj.id;
+            var border = isSel ? '#d4a84b' : (it.savedCount > 0 ? '#5c4b2b' : '#334155');
+            var bg = isSel ? 'linear-gradient(180deg,#523c18,#2c1e0a)' : '#14110d';
+            var sub = it.savedCount > 0 ? (it.savedCount + '件') : '未存';
+            return '<button type="button" data-ep-sel="' + esc(it.id) + '" style="padding:5px 10px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid ' + border + ';background:' + bg + ';color:' + (isSel ? '#fde68a' : '#d6cbb8') + '">'
+                + esc(it.name) + ' <span style="font-size:10px;opacity:.85">(' + sub + ')</span></button>';
+        }).join('');
+
+        var previewHtml = '';
+        if (simState.presetPreview && simState.presetPreview.presetId === selObj.id) {
+            var pv = simState.presetPreview;
+            var sum = pv.gearResistSum || {};
+            var rows = (pv.changes || []).slice(0, 6).map(function (ch) {
+                return '<div style="font-size:11px;color:#e2d8c5">· ' + esc(ch.slotLabel) + '：' + esc(ch.fromName) + ' → <strong style="color:#fde68a">' + esc(ch.toName) + '</strong></div>';
+            }).join('');
+            if (pv.changes && pv.changes.length > 6) {
+                rows += '<div style="font-size:11px;color:#94a3b8">…其餘尚有 ' + (pv.changes.length - 6) + ' 個槽位變動</div>';
+            }
+            previewHtml = [
+                '<div id="mod-ep-preview" style="margin-top:8px;padding:8px 10px;background:#120f0b;border:1px solid #7c5c22;border-radius:5px;display:flex;flex-direction:column;gap:5px">',
+                '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:#fde68a;font-weight:700">',
+                '    <span>自動配裝預覽【' + esc(selObj.name) + '】：預計更換 ' + (pv.changeCount || 0) + ' 件（純裝備抗性 地' + (sum.resEarth || 0) + ' / 水' + (sum.resWater || 0) + ' / 風' + (sum.resWind || 0) + ' / 火' + (sum.resFire || 0) + ' · MR ' + (sum.mr || 0) + '）</span>',
+                '    <span style="display:flex;gap:6px">',
+                '      <button type="button" id="mod-ep-confirm-rec" style="padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid #4ade80;background:#14532d;color:#dcfce7">確認換裝並存入方案</button>',
+                '      <button type="button" id="mod-ep-cancel-rec" style="padding:4px 8px;border-radius:4px;cursor:pointer;font-size:11px;border:1px solid #475569;background:#1e293b;color:#cbd5e1">取消</button>',
+                '    </span>',
+                '  </div>',
+                rows || '<div style="font-size:11px;color:#86efac">目前穿戴已是目前背包與裝備中的最佳組合，無需更換。</div>',
+                '</div>'
+            ].join('');
+        }
+
+        var msgHtml = simState.presetMsg
+            ? '<div id="mod-ep-msg" style="margin-top:6px;font-size:12px;font-weight:700;color:' + esc(simState.presetMsgColor || '#86efac') + '">' + esc(simState.presetMsg) + '</div>'
+            : '<div id="mod-ep-msg" style="display:none;margin-top:6px;font-size:12px;font-weight:700"></div>';
+
+        var disAttr = live ? '' : ' disabled';
+        var applyDisAttr = (live && selObj.savedCount > 0) ? '' : ' disabled';
+
+        return [
+            '<div id="mod-ep-panel" style="background:linear-gradient(180deg,#1c1610,#130f0b);border:1px solid #6b5328;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">',
+            '    <span style="font-size:13px;font-weight:800;color:#f3d285">一鍵裝備方案（原子交易防丟裝）</span>',
+            '    <span id="mod-ep-stats" style="font-size:11px;color:#cbd5e1">' + esc(resInfo) + '</span>',
+            '  </div>',
+            '  <div style="display:flex;gap:6px;flex-wrap:wrap">' + pillsHtml + '</div>',
+            '  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">',
+            '    <button type="button" id="mod-ep-save"' + disAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #c29b45;background:#3a2b12;color:#fef3c7">存目前穿戴至「' + esc(selObj.name) + '」</button>',
+            '    <button type="button" id="mod-ep-apply"' + applyDisAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #4ade80;background:#14532d;color:#dcfce7">一鍵換穿「' + esc(selObj.name) + '」</button>',
+            '    <button type="button" id="mod-ep-rec"' + disAttr + ' style="padding:5px 11px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #60a5fa;background:#1e3a5f;color:#dbeafe">自動挑最佳「' + esc(selObj.shortLabel || selObj.name) + '」</button>',
+            '    <span style="font-size:11px;color:#9c907b">採原版交易鎖與件數守恆驗證，受詛咒裝備自動跳過</span>',
+            '  </div>',
+            previewHtml,
+            msgHtml,
+            '</div>'
+        ].join('');
+    }
+
     function renderSimTab(simOpts) {
         var api = root.MOD_SIMULATOR;
         if (!api) return '<div style="padding:20px;color:#fca5a5">配裝模擬功能尚未就緒，請稍後再試</div>';
         if (simOpts && simOpts.subTab && (simOpts.subTab === 'ab' || simOpts.subTab === 'calc')) {
             simState.subTab = simOpts.subTab;
         }
+        var presetBlock = simState.subTab === 'ab' ? renderEquipPresetsPanelHtml() : '';
         if (simOpts && simOpts.hideSimSubTabs) {
             return [
                 '<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap">',
                 '  <span style="font-size:11px;color:#94a3b8">🔒 唯讀沙盒試算，對正式角色存檔零影響</span>',
                 '</div>',
+                presetBlock,
                 simState.subTab === 'calc' ? renderSimCalcTab(api) : renderSimAbTab(api)
             ].join('');
         }
@@ -972,6 +1079,7 @@
             '  <div style="display:flex;gap:6px">' + subBtns + '</div>',
             '  <span style="font-size:11px;color:#94a3b8">🔒 唯讀沙盒試算，對正式角色存檔零影響</span>',
             '</div>',
+            presetBlock,
             simState.subTab === 'calc' ? renderSimCalcTab(api) : renderSimAbTab(api)
         ].join('');
     }
@@ -1653,6 +1761,121 @@
             });
 
             if (simState.subTab === 'ab') {
+                // v4.11.0 一鍵裝備方案事件綁定
+                var epApi = root.MOD_EQUIP_PRESETS;
+                if (epApi) {
+                    bodyEl.querySelectorAll('[data-ep-sel]').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            simState.presetSelected = btn.getAttribute('data-ep-sel') || 'farm';
+                            simState.presetPreview = null;
+                            doRerender();
+                        });
+                    });
+                    var epSaveBtn = bodyEl.querySelector('#mod-ep-save');
+                    if (epSaveBtn) {
+                        epSaveBtn.addEventListener('click', async function () {
+                            epSaveBtn.disabled = true;
+                            try {
+                                var r = await epApi.saveCurrentAsPreset(simState.presetSelected);
+                                if (r && r.ok) {
+                                    simState.presetMsg = '已儲存「' + (r.name || simState.presetSelected) + '」（共 ' + (r.slotCount || r.savedCount || 0) + ' 件裝備）';
+                                    simState.presetMsgColor = '#86efac';
+                                } else {
+                                    simState.presetMsg = formatPresetReason(r && r.reason);
+                                    simState.presetMsgColor = '#fca5a5';
+                                }
+                            } catch (eEp) {
+                                simState.presetMsg = '儲存失敗，已保留原資料';
+                                simState.presetMsgColor = '#fca5a5';
+                            }
+                            doRerender();
+                        });
+                    }
+                    var epApplyBtn = bodyEl.querySelector('#mod-ep-apply');
+                    if (epApplyBtn) {
+                        epApplyBtn.addEventListener('click', async function () {
+                            epApplyBtn.disabled = true;
+                            try {
+                                var r = await epApi.applyPreset(simState.presetSelected);
+                                if (r && r.ok) {
+                                    var sm = r.summary || {};
+                                    var swCnt = Number(r.switchedCount) || (sm.switched && sm.switched.length) || 0;
+                                    var alCnt = Number(r.alreadyCount) || (sm.alreadyEquipped && sm.alreadyEquipped.length) || 0;
+                                    var msCnt = Number(r.missingCount) || (sm.missing && sm.missing.length) || 0;
+                                    var cuCnt = Number(r.skippedCursedCount) || (sm.skippedCursed && sm.skippedCursed.length) || 0;
+                                    var parts = ['已換穿 ' + swCnt + ' 件'];
+                                    if (alCnt) parts.push('原本已穿 ' + alCnt + ' 件');
+                                    if (msCnt) parts.push('背包缺少 ' + msCnt + ' 件');
+                                    if (cuCnt) parts.push('詛咒保護略過 ' + cuCnt + ' 件');
+                                    simState.presetMsg = '換裝完成（' + parts.join('、') + '）';
+                                    simState.presetMsgColor = '#86efac';
+                                    simState.presetPreview = null;
+                                    var snapNow = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+                                    simState.eqA = Object.assign({}, snapNow.baseEq);
+                                } else {
+                                    simState.presetMsg = formatPresetReason(r && r.reason);
+                                    simState.presetMsgColor = '#fca5a5';
+                                }
+                            } catch (eAp) {
+                                simState.presetMsg = '換裝發生例外，已自動回滾保持原穿戴';
+                                simState.presetMsgColor = '#fca5a5';
+                            }
+                            doRerender();
+                        });
+                    }
+                    var epRecBtn = bodyEl.querySelector('#mod-ep-rec');
+                    if (epRecBtn) {
+                        epRecBtn.addEventListener('click', function () {
+                            var spec = (epApi.DEFAULT_PRESET_SPECS || []).find(function (s) { return s.id === simState.presetSelected; });
+                            var focus = (spec && spec.focus) || 'farm';
+                            var rec = epApi.recommendPresetLoadout(focus, hasLoadedPlayer() ? player : null);
+                            if (rec && rec.ok) {
+                                simState.presetPreview = Object.assign({ presetId: simState.presetSelected, focus: focus }, rec);
+                                simState.presetMsg = '';
+                            } else {
+                                simState.presetMsg = formatPresetReason(rec && rec.reason);
+                                simState.presetMsgColor = '#fca5a5';
+                            }
+                            doRerender();
+                        });
+                    }
+                    var epCancelRec = bodyEl.querySelector('#mod-ep-cancel-rec');
+                    if (epCancelRec) {
+                        epCancelRec.addEventListener('click', function () {
+                            simState.presetPreview = null;
+                            doRerender();
+                        });
+                    }
+                    var epConfirmRec = bodyEl.querySelector('#mod-ep-confirm-rec');
+                    if (epConfirmRec) {
+                        epConfirmRec.addEventListener('click', async function () {
+                            epConfirmRec.disabled = true;
+                            try {
+                                var pv = simState.presetPreview;
+                                var focus = (pv && pv.focus) || 'farm';
+                                var r = await epApi.applyRecommendedLoadout(focus, true);
+                                if (r && r.ok) {
+                                    var sm = r.summary || {};
+                                    var sw2 = Number(r.switchedCount) || (sm.switched && sm.switched.length) || 0;
+                                    var al2 = Number(r.alreadyCount) || (sm.alreadyEquipped && sm.alreadyEquipped.length) || 0;
+                                    simState.presetMsg = '已自動換穿最佳配裝並存入方案（換裝 ' + sw2 + ' 件，維持 ' + al2 + ' 件）';
+                                    simState.presetMsgColor = '#86efac';
+                                    simState.presetPreview = null;
+                                    var snapNow2 = api.snapshotActorBase(hasLoadedPlayer() ? player : null, itemsDb);
+                                    simState.eqA = Object.assign({}, snapNow2.baseEq);
+                                } else {
+                                    simState.presetMsg = formatPresetReason(r && r.reason);
+                                    simState.presetMsgColor = '#fca5a5';
+                                }
+                            } catch (eCr) {
+                                simState.presetMsg = '自動換裝失敗，已自動回滾';
+                                simState.presetMsgColor = '#fca5a5';
+                            }
+                            doRerender();
+                        });
+                    }
+                }
+
                 bodyEl.querySelectorAll('[data-sim-tgt]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         simState.targetKey = btn.getAttribute('data-sim-tgt') || 'hall:blackelder';

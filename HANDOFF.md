@@ -4,13 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 連發完工 `v4.9.0 → v4.9.1 → v4.10.0 → v4.10.1`，0% Claude / 0% Codex，待使用者點頭推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 推進三彈連發，已完成第一彈 `v4.11.0`，0% Claude / 0% Codex，未推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.8.1` 標籤目前在 `e3adb4103`；**本地已建立 4 筆乾淨提交：`v4.9.0`（亞丁四大龍完整集結）→ `v4.9.1`（全清三視角體檢 P0/P1＋`BOSS_CATALOG` SSOT）→ `v4.10.0`（大架構瘦身重構）→ `v4.10.1`（真人模擬遊玩 5 項體驗打磨），尚未 push，等使用者親口點頭再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1107` / `code-863533651082`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地最新提交 `v4.11.0`（一鍵裝備方案與原子安全換裝），尚未 push，等三彈全部完成後請示使用者親口點頭再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1140` / `code-42b855661d0c`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.11.0 一鍵裝備方案（練功／四屬抗性／高魔防）與原子安全換裝（1227-1140 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 956d79482）**
+  - **原子裝備方案核心（`mod/mod-equip-presets.js`，UMD 雙寫＋`AFK_TOGGLES` 逃生開關 `mod_equip_presets`，0 DOM / 0 Emoji）**：涵蓋 19 戰鬥裝備槽與等級解鎖，內建 6 套方案（練功輸出／地抗打王／水抗打王／風抗打王／火抗打王／高魔防套）與 10 王推薦方案對照；經原版 `runItemTransaction`＋`MOD_WRITER_LOCK.canWriteNow()` 原子執行，強制檢查全身＋背包非虛擬件數前後 100% 守恆（不含沙哈虛擬箭），完整處理雙手武／臂甲／盾牌互斥、詛咒裝備保護、唯一標記、同名耳環與雙戒上限 2，失敗整筆回滾；方案輕量存於 `player.modEquipPresets` 100% 相容 `SIG1`；另提供純唯讀 `recommendPresetLoadout()` 依抗性／魔防／輸出自動挑選最佳配裝。
+  - **工作台與 2D 殿堂雙入口接入（`mod/mod-workbench.js`、`rpg/rpg-scene-hall-modal.js`、`index.html`、`scripts/afk-plugin-block.html`）**：於工作台「配裝／試算」頂部新增古銅一鍵裝備方案面板（顯示即時 `player.d` AC／MR／地水風火抗性、6 方案儲存／套用／自動挑最佳預覽＋一鍵換穿並存入）；於 2D 殿堂選王頁本尊列右側依所選首領動態顯示對應抗性快換鈕（不撐高高度、`1280×800` 嚴格零捲動、零 Emoji）。
+  - **驗證**：新增 `tests/unit/v4110-equip-presets.test.mjs`（8 項全過）；雙簽章（`1227-1140` / `code-42b855661d0c`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（71 支語法、48 支單元測試 464/464、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入真實槽 4 Lv.84 王族存檔（總件數 `10,636,665`）實測儲存練功裝 → 自動挑地抗（地抗 `10→35`、換裝 14 件）→ 一鍵換回練功 → 選王頁選地龍快換地抗 → 重載存檔持久化，全程件數嚴格守恆、`0 console.error`／`0 pageerror`／`0 HTTP>=400` 並親眼審查全部截圖。**未覆蓋**：實體手機實機觸控。
 
 - **v4.10.1 真人模擬遊玩 5 項體驗打磨（1227-1107 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 44ca71333）**
   - **桌機 `1280×800` 嵌入式四大龍選王 `0px` 捲動一屏全露（`styles/client-shell.css`）**：`@media (max-height: 860px)` 精緊選王頁垂直間距與 `.rpg-hall-hero-art`（`84px`＋`overflow: hidden`），確保四大龍 8 件焦點大寶與【免費練習／正式討伐】開戰雙鈕 `0px` 捲動且零疊字。

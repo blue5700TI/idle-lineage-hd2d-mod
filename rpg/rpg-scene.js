@@ -53,7 +53,7 @@
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=d6a80655c7', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=1060bd77f4', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=d8ac0049ef', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=3a502904b2', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-chronicle.js?v=5e96e1fdb4', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=1e1a27cd45', globalKey: 'MOD_RPG_SCENE_ASSETS' },
