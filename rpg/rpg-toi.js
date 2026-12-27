@@ -87,7 +87,7 @@
             clearGoldBonus: 55000, clearExpBonus: 38000,
             breakablePart: Object.freeze({
                 id: 'panther_fangs', name: '煉獄獠牙', actionLabel: '震斷煉獄獠牙',
-                hpPct: 0.09, effectDesc: '猛撲撕裂減弱、全體大招傷害降 15%'
+                hpPct: 0.09, effectDesc: '烈焰猛撲與煉獄咆哮傷害降 15%'
             }),
             mechanics: Object.freeze(['烈焰猛撲（高速鎖定紅圈）', '煉獄咆哮（斷招破綻）', '神話掉落：帕格里奧之怒']),
             focusDropIds: Object.freeze(['wpn_pagrio_wrath', 'wpn_claw_abyss', 'wpn_dual_destroy', 'wpn_claw_destroy', 'blt_body'])

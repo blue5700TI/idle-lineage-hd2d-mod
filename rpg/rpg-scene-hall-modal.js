@@ -1967,26 +1967,34 @@
         }
 
         function settleToiExpeditionPayout(outcome, payObj, sessState, toiLedger, stageReport, showReportCb) {
-            var commitOk = true;
-            if (sessState.formalMode) {
-                if (!saveBridge || typeof saveBridge.commitToiPayout !== 'function') {
-                    commitOk = false;
-                } else {
-                    var cpRes = saveBridge.commitToiPayout(sessState.runId, payObj);
-                    commitOk = !!(cpRes && cpRes.ok);
-                    if (!commitOk) {
-                        stageReport.writeSkipped = true;
-                        appendLog('警告：傲慢遠征結算寫入正式存檔失敗（' + translateSyncError(cpRes && cpRes.reason) + '），本次不計入帳本紀錄。', '#f87171');
+            var scope = resolveLedgerScopeKey();
+            var commitOk = !sessState.formalMode;
+            var settledAt = Date.now();
+            var recorded = false;
+            function attempt() {
+                if (recorded || scope !== resolveLedgerScopeKey()) return false;
+                if (!commitOk) {
+                    if (!saveBridge || typeof saveBridge.commitToiPayout !== 'function') {
+                        commitOk = false;
+                    } else {
+                        var cpRes = saveBridge.commitToiPayout(sessState.runId, payObj);
+                        commitOk = !!(cpRes && cpRes.ok);
+                        if (!commitOk) {
+                            stageReport.writeSkipped = true;
+                            appendLog('警告：傲慢遠征結算寫入正式存檔失敗（' + translateSyncError(cpRes && cpRes.reason) + '），本次不計入帳本紀錄。', '#f87171');
+                        }
                     }
                 }
+                stageReport.writeSkipped = !commitOk;
+                recorded = !sessState.formalMode || (commitOk && toiLedger &&
+                    toiLedger.recordExpeditionResult(Object.assign({}, payObj, { formalMode: true }), settledAt).ok);
+                stageReport.retryToi = recorded ? null : attempt;
+                stageReport.toiSummary = Object.assign({ outcome: outcome, totalFloors: 7, formalCommitOk: commitOk }, payObj);
+                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                return commitOk;
             }
-            if (sessState.formalMode && commitOk && toiLedger) {
-                toiLedger.recordExpeditionResult(Object.assign({}, payObj, { formalMode: true }), Date.now());
-            }
-            stageReport.toiSummary = Object.assign({ outcome: outcome, totalFloors: 7, formalCommitOk: commitOk }, payObj);
             hallState.activeToi = null;
-            if (typeof showReportCb === 'function') showReportCb(stageReport, null);
-            return commitOk;
+            return attempt();
         }
 
         function handleToiStageResult(won, stageReport, showReportCb) {

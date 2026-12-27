@@ -824,6 +824,9 @@
 
             var snapFull = null;
             try { snapFull = JSON.parse(JSON.stringify(lp)); } catch (eS) { snapFull = null; }
+            if (!snapFull) return { ok: false, reason: 'snapshot_failed', runId: rid };
+            var wasDirty = bridgeState.dirty;
+            var grantFailed = false;
             var snapDropsAdded = 0;
             var dbRef = (typeof DB !== 'undefined' && DB && DB.items) ? DB : ((typeof root !== 'undefined' && root.DB && root.DB.items) ? root.DB : null);
 
@@ -833,16 +836,22 @@
 
             for (var i = 0; i < drops.length; i++) {
                 var dr = drops[i];
-                if (!dr || !dr.id) continue;
+                if (!dr || !dr.id) { grantFailed = true; break; }
                 var cntAdd = Math.max(1, Math.floor(Number(dr.count) || 1));
-                if (dbRef && !dbRef.items[dr.id]) continue;
-                callGainItem(dr.id, cntAdd, true, dr.blessed ? 1 : 0);
+                if (dbRef && !dbRef.items[dr.id]) { grantFailed = true; break; }
+                var gained;
+                try { gained = callGainItem(dr.id, cntAdd, true, dr.blessed ? 1 : 0); }
+                catch (err) { grantFailed = true; break; }
+                if (!gained || (gained.cnt != null && Number(gained.cnt) !== cntAdd)) {
+                    grantFailed = true;
+                    break;
+                }
                 bridgeState.totalSyncedDrops += cntAdd;
                 snapDropsAdded += cntAdd;
             }
 
             bridgeState.dirty = true;
-            if (!flushToDisk(true)) {
+            if (grantFailed || !flushToDisk(true)) {
                 if (snapFull && typeof snapFull === 'object') {
                     var curK = Object.keys(lp);
                     for (var rk = 0; rk < curK.length; rk++) {
@@ -856,8 +865,9 @@
                     } catch (eR) {}
                 }
                 bridgeState.totalSyncedDrops = Math.max(0, bridgeState.totalSyncedDrops - snapDropsAdded);
-                bridgeState.dirty = false;
-                return { ok: false, reason: 'save_failed', runId: rid };
+                bridgeState.dirty = wasDirty;
+                callUpdateUI();
+                return { ok: false, reason: grantFailed ? 'grant_failed' : 'save_failed', runId: rid };
             }
 
             settledToiRuns.add(eventKey);

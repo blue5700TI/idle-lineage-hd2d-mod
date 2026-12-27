@@ -1812,9 +1812,22 @@ function saveGame() {
     }   // ← _uiConfigReady 閘（審計#1）
 
     _mercMonotonicExpGuard();   // 🤝 v3.8.2 受僱中經驗只增不減：序列化前吸收磁碟較高的等級/經驗，防舊快照覆蓋待領帳本領取的經驗
-    if(!_lzSet('lineage_idle_save_' + currentSlot, _saveWrap(saveStateJson()))) throw new Error('persistent storage write failed');   // 🔧 寫入成功才回報；並由 saveStateJson 排除戰鬥面向暫存參照
-    if(typeof petRosterSave === 'function' && !petRosterSave()) throw new Error('pet roster write failed');
-    logSys(`遊戲進度已儲存。`);
+    const roleKey = 'lineage_idle_save_' + currentSlot;
+    const previousRaw = _lsGetStrict(roleKey);
+    const nextRole = _saveWrap(saveStateJson());
+    if (!_lzSet(roleKey, nextRole)) throw new Error('persistent storage write failed');
+    try {
+        if (typeof petRosterSave === 'function' && !petRosterSave()) throw new Error('pet roster write failed');
+    } catch (petError) {
+        // 第二筆失敗時還原原始壓縮格式，不覆蓋其他分頁較新的進度。
+        if (_lzGetStrict(roleKey) === nextRole) {
+            if (previousRaw == null) _lzRemoveStored(roleKey);
+            else if (!_lzSetStoredRaw(roleKey, previousRaw)) throw new Error('role rollback failed');
+            if (_lsGetStrict(roleKey) !== previousRaw) throw new Error('role rollback mismatch');
+        }
+        throw petError;
+    }
+    try { logSys(`遊戲進度已儲存。`); } catch (_) {}
     _saveFailureNotified = false;
     return true;
     } catch(e) {

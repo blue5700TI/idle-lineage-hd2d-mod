@@ -1379,6 +1379,7 @@
 
         function partCastDmgMult(mob) {
             if (!isPartBroken(mob)) return 1;
+            if (mob.isToiBoss) return 0.85;
             var spec = (bossHallApi && bossHallApi.BOSS_CATALOG)
                 ? (bossHallApi.BOSS_CATALOG[mob.bossId] || bossHallApi.BOSS_CATALOG[mob.mobId])
                 : null;
@@ -2082,7 +2083,11 @@
             var def = getActiveShield();
             if (dmg <= 0) return dmg;
             if (def && def.immune) return 0;
-            return rushTakenDmg(def ? Math.max(1, Math.floor(dmg * def.dmgMult)) : dmg);
+            dmg = rushTakenDmg(def ? Math.max(1, Math.floor(dmg * def.dmgMult)) : dmg);
+            if (dmg > 0 && state.synergy.auraUntil > state.simTimeSec && state.synergy.auraDrBonus > 0) {
+                dmg = Math.max(1, Math.round(dmg * (1 - state.synergy.auraDrBonus)));
+            }
+            return dmg;
         }
 
         // 反擊屏障：對攻擊者還一次真實武器揮擊（必中）。不算近戰命中，否則會被克特架勢強制反彈，玩家想停手也停不了
@@ -2105,9 +2110,6 @@
             if (player.dead || isInSafeZone(player.u, player.v)) return 0;
             var immune = isAbsBarrierOn();
             dmg = shieldedDmg(dmg);
-            if (!immune && dmg > 0 && state.synergy.auraUntil > state.simTimeSec && state.synergy.auraDrBonus > 0) {
-                dmg = Math.max(1, Math.round(dmg * (1 - state.synergy.auraDrBonus)));
-            }
             player.hp = Math.max(0, player.hp - dmg);
             emit({
                 type: 'damage_number',
@@ -4308,7 +4310,7 @@
                             if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * (HEROIC_CAST_MIN_HP_PCT * (m.castFloorScale || 1)) * partCastDmgMult(m)));
                             var rawCastDmg = castDmg;
                             castDmg = shieldedDmg(castDmg);
-                            totalVampDrain += castDmg;
+                            var hpBeforeCast = player.hp;
                             state.bossPerf.castHitsTaken += 1;
                             emit({
                                 type: 'boss_cast_hit',
@@ -4327,6 +4329,7 @@
                                 enraged: !!cs.enraged
                             });
                             damagePlayer(rawCastDmg, m);
+                            totalVampDrain += Math.max(0, hpBeforeCast - player.hp);
                             if (isHeroicCast && !player.dead) {
                                 player.potFrostUntil = state.simTimeSec + POT_FROST_SEC;
                                 emit({ type: 'player_status_applied', status: 'pot_frost', durSec: POT_FROST_SEC, mobName: m.name, skn: cs.skn, u: player.u, v: player.v });
@@ -4350,8 +4353,9 @@
                                 var compDrFlat = Math.floor(comp.dr || 0);
                                 var cReduce = (comp.dmgReduceMult != null && comp.dmgReduceMult > 0) ? comp.dmgReduceMult : 1;
                                 var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * compCastMult * cReduce));
-                                totalVampDrain += rushTakenDmg(compCastDmg);
+                                var compHpBeforeCast = comp.hp;
                                 damageCompanion(comp, compCastDmg, m);
+                                totalVampDrain += Math.max(0, compHpBeforeCast - comp.hp);
                                 castVictims += 1;
                                 if (cs.stunOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
                                 if (cs.silenceOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) silencePartyMember(comp, cs.silenceOnHit, m, cs.skn);

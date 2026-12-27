@@ -76,9 +76,13 @@
             s.async = true;
             s.onload = function () {
                 if (!globalKey || typeof root[globalKey] !== 'undefined') resolve(globalKey ? root[globalKey] : true);
-                else reject(new Error('Script loaded but global ' + globalKey + ' is undefined: ' + url));
+                else {
+                    s.remove();
+                    reject(new Error('Script loaded but global ' + globalKey + ' is undefined: ' + url));
+                }
             };
             s.onerror = function () {
+                s.remove();
                 reject(new Error('Failed to load ' + url));
             };
             document.head.appendChild(s);
@@ -98,7 +102,7 @@
     function ensureRpgSubmodulesLoaded() {
         var allReady = true;
         for (var i = 0; i < SUBMODULE_DEFS.length; i++) {
-            if (!SUBMODULE_DEFS[i].optional && typeof root[SUBMODULE_DEFS[i].globalKey] === 'undefined') { allReady = false; break; }
+            if (typeof root[SUBMODULE_DEFS[i].globalKey] === 'undefined') { allReady = false; break; }
         }
         if (allReady) return Promise.resolve(true);
         if (submodulesPromise) return submodulesPromise;
@@ -112,6 +116,7 @@
             }
             return p;
         })).then(function () {
+            submodulesPromise = null;
             return true;
         }).catch(function (err) {
             submodulesPromise = null;

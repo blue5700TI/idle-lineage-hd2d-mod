@@ -293,29 +293,32 @@ async function reconcileAnim(folders, client) {
 // cache-first + 連網補存。只存 status 200 或 opaque(跨網域);206(Range 部分回應,如 <audio> 串流音檔)
 //   不能進 Cache(cache.put 對 206 會 reject:Partial response unsupported)→ 必須排除,否則丟出未捕捉的 rejection。
 //   put 一律掛 .catch:任何寫入失敗(配額滿/極端 race)都不該變成頁面端看到的錯誤、也不該影響回傳 res。
-async function cacheFirst(req, cacheName) {
-  const cache = await openNamedCache(cacheName);
-  const hit = await cache.match(req);
-  if (hit) return hit;
-  // 程式桶 miss → 先翻「舊制 code-<hash> 桶」(桶名綁版本的舊設計)懶搬家:同 URL 的檔內容必同
-  //   (?v= 就是內容 sha),搬進固定桶直接回用,免重新下載。舊桶由 reconcileCode 在頁面載完後收尾刪除,
-  //   刪完或確定無舊桶後跳過 caches.keys()，避免每次讀取都掃描全快取桶。
-  if (cacheName === CODE_CACHE && _hasLegacyBuckets) {
-    let foundLegacy = false;
-    for (const k of await caches.keys()) {
-      if (k === CODE_CACHE || !/^code-/.test(k)) continue;
-      foundLegacy = true;
-      const legacy = await (await caches.open(k)).match(req);
-      if (legacy) {
-        cache.put(req, legacy.clone()).catch(() => {});
-        return legacy;
+async function cacheFirst(req, cacheName, e) {
+  let cache;
+  try {
+    cache = await openNamedCache(cacheName);
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    // 程式桶 miss → 先翻「舊制 code-<hash> 桶」(桶名綁版本的舊設計)懶搬家:同 URL 的檔內容必同
+    //   (?v= 就是內容 sha),搬進固定桶直接回用,免重新下載。舊桶由 reconcileCode 在頁面載完後收尾刪除,
+    //   刪完或確定無舊桶後跳過 caches.keys()，避免每次讀取都掃描全快取桶。
+    if (cacheName === CODE_CACHE && _hasLegacyBuckets) {
+      let foundLegacy = false;
+      for (const k of await caches.keys()) {
+        if (k === CODE_CACHE || !/^code-/.test(k)) continue;
+        foundLegacy = true;
+        const legacy = await (await caches.open(k)).match(req);
+        if (legacy) {
+          e.waitUntil(cache.put(req, legacy.clone()).catch(() => {}));
+          return legacy;
+        }
       }
+      if (!foundLegacy) _hasLegacyBuckets = false;
     }
-    if (!foundLegacy) _hasLegacyBuckets = false;
-  }
+  } catch { return fetch(req); }
   try {
     const res = await fetch(req);
-    if (res && (res.status === 200 || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {});
+    if (res && (res.status === 200 || res.type === 'opaque')) e.waitUntil(cache.put(req, res.clone()).catch(() => {}));
     return res;
   } catch (err) {
     const fallback = await cache.match(req);
@@ -330,19 +333,23 @@ async function cacheFirst(req, cacheName) {
 //   ② 沒有快取(第一次載入)→ 只能等網路;離線就如實 throw(瀏覽器顯示無法連線,屬正常)。
 //   ③ 寫快取用「去掉 query 的路徑」當 key → ?__afkfresh / ?cb 等變體不會在桶裡累積,離線退快取也用 ignoreSearch 找得到。
 async function navFirst(e, req) {
-  const cache = await openNamedCache(CODE_CACHE);
+  let cache;
+  try { cache = await openNamedCache(CODE_CACHE); } catch { return fetch(req); }
   const u = new URL(req.url);
   const putKey = u.origin + u.pathname;
   const netP = fetch(req).then((res) => {
-    if (res && res.ok) cache.put(putKey, res.clone()).catch(() => {});
+    if (res && res.ok) e.waitUntil(cache.put(putKey, res.clone()).catch(() => {}));
     return res;
   });
   e.waitUntil(netP.catch(() => {}));   // 背景抓取+寫快取確保跑完,不被 SW 提早回收
 
-  const cached = await cache.match(req, { ignoreSearch: true })
+  let cached;
+  try {
+    cached = await cache.match(req, { ignoreSearch: true })
               || await cache.match(putKey)
               || await cache.match('index.html')
               || await cache.match('./');
+  } catch { return netP; }
   if (!cached) return netP;            // 沒有墊底 → 等網路(離線會 throw,正常)
 
   const winner = await Promise.race([
@@ -366,7 +373,7 @@ self.addEventListener('fetch', (e) => {
 
   // 圖桶:同源 assets 圖
   if (sameOrigin && url.pathname.includes('/assets/')) {
-    e.respondWith(cacheFirst(req, IMG_CACHE));
+    e.respondWith(cacheFirst(req, IMG_CACHE, e));
     return;
   }
 
@@ -392,7 +399,7 @@ self.addEventListener('fetch', (e) => {
     /\/rpg\/hd\/.+\.webp$/.test(url.pathname)
   );
   if (isCodePath || EXTERNAL_HOSTS.includes(url.hostname)) {
-    e.respondWith(cacheFirst(req, CODE_CACHE));
+    e.respondWith(cacheFirst(req, CODE_CACHE, e));
     return;
   }
 

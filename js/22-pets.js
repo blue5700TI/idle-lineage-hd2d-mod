@@ -390,8 +390,19 @@ function petRosterSave() {   // merge-on-write：重讀桶→版本戳合併（�
             // 沒有可回滾的本地新增（超額全來自桶內既有條目·例如舊版遺留）→ 照原樣寫回，絕不刪桶內資料。
         }
         let json = JSON.stringify(_petRoster.map(_petPersist));
-        let old = _lzGet(key); if (old != null && !_lzSet(key + '_bak', old)) return false;
-        if (!_lzSet(key, _saveWrap(json))) return false;
+        let old = _lzGet(key);
+        const backupKey = key + '_bak';
+        const previousBackup = old == null ? null : _lsGetStrict(backupKey);
+        const packed = _saveWrap(json);
+        if (old != null && !_lzSet(backupKey, old)) return false;
+        if (!_lzSet(key, packed)) {
+            // 寫入失敗時釋回這次備份增加的用量，讓角色主檔能回滾。
+            if (old != null && _lzGetStrict(backupKey) === old) {
+                if (previousBackup == null) _lzRemoveStored(backupKey);
+                else _lzSetStoredRaw(backupKey, previousBackup);
+            }
+            return false;
+        }
         _petTombsWrite(key, tombs);
         _petPendingAddUids = {};   // 寫入成功＝本地每一筆都已進桶，待確認清單清空
         _petRosterDirty = false;

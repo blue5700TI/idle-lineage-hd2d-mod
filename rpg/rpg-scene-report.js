@@ -299,7 +299,8 @@
                     + '<br>遠征結算：金幣 +' + Number(ts.gold || 0).toLocaleString()
                     + '｜EXP +' + Number(ts.exp || 0).toLocaleString()
                     + '｜累計戰利品 ' + ((ts.drops && ts.drops.length) || 0) + ' 件'
-                    + (report.writeSkipped ? '<br><span style="color:#fca5a5">（正式存檔寫入未完成，請釋放儲存空間或檢查分頁寫入權）</span>' : (report.formalMode ? '（已原子入帳正式存檔）' : '（免費練習體驗・不計入正式存檔）'))
+                    + (report.writeSkipped ? '<br>獎勵尚未入帳，請在離開戰報前重試。' : (report.retryToi ? '<br>獎勵已入帳，遠征紀錄尚未儲存。' : (report.formalMode ? '（獎勵已入帳）' : '（免費練習體驗・不計入正式存檔）')))
+                    + (report.retryToi ? '<button id="rpg-rep-toi-claim" class="rpg-rep-btn is-primary" type="button">' + (report.writeSkipped ? '重新領獎' : '補登紀錄') + '</button>' : '')
                     + '</div>';
             }
             battleReportBodyEl.innerHTML = toiSumHtml
@@ -315,6 +316,10 @@
                 + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
                 + '</div>';
 
+            var claimToi = battleReportBodyEl.querySelector('#rpg-rep-toi-claim');
+            if (claimToi) claimToi.onclick = function () {
+                if (report.retryToi) report.retryToi();
+            };
             var retryBonusBtn = battleReportBodyEl.querySelector('#rpg-rep-retry-bonus');
             if (retryBonusBtn && report.rushSummary && report.rushSummary.pendingBonusGrants) {
                 retryBonusBtn.addEventListener('click', async function () {

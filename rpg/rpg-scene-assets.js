@@ -92,6 +92,7 @@
                 var selfScene = this;
                 this.load.maxParallelDownloads = 32;
                 this.load.on('loaderror', function (fileObj) {
+                    if (fileObj && selfScene._arenaBackdropQueued) selfScene._arenaBackdropQueued.delete(fileObj.key);
                     try {
                         if (typeof console !== 'undefined' && console.warn && fileObj) {
                             console.warn('[MOD-RPG] 資源載入略過（自動降級回退）:', fileObj.key || '', fileObj.src || '');

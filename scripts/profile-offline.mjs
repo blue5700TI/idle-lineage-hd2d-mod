@@ -168,7 +168,8 @@ if (!full) {
 // 上次關閉時人在村莊 → afk-offline 本來就直接略過(見它的 maybeCatchup)，跑下去只是白等
 const keysOf = (slot) => (full ? fullBackupKeys(raw) : slotKeys);
 for (const slot of slots) {
-  const savedMap = keysOf(slot)['afk_map_' + slot];
+  const mapKey = 'afk_map_' + slot;
+  const savedMap = new Map(SETS).get(mapKey) ?? keysOf(slot)[mapKey];
   if (!savedMap || savedMap.indexOf('town_') === 0) {
     console.log(`\n───── 存檔位 ${slot}：關閉時在${savedMap ? '村莊(' + savedMap + ')' : '無地圖'}，離線本來就不結算，略過`);
     continue;
