@@ -30,24 +30,12 @@
             '  <button type="button" id="rpg-etb-sync" title="切換正式存檔雙模式互通">副本</button>',
             '  <button type="button" id="rpg-etb-exit" class="is-exit" title="結算並切回經典放置模式">返回放置</button>',
             '</div>',
-            '<div id="rpg-boss-bar-wrap" style="display:none;pointer-events:none;background:rgba(15,10,18,0.92);border:1px solid #ef4444;border-radius:4px;padding:6px 10px;color:#fef2f2;box-shadow:0 8px 24px rgba(0,0,0,0.75)">',
+            '<div id="rpg-boss-bar-wrap" style="display:none">',
             '  <div id="rpg-rush-strip"><span id="rpg-rush-stage-txt">連戰 1/3</span><span id="rpg-rush-bless-pills" class="rpg-rush-bless-pills"></span></div>',
-            '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">',
-            '    <span id="rpg-boss-name" style="color:#fde047">巴風特 Lv.28</span>',
-            '    <span id="rpg-boss-tag" style="font-size:10px;background:#7f1d1d;color:#fecaca;border:1px solid #f87171;padding:1px 6px;border-radius:2px">挑戰版</span>',
-            '  </div>',
-            '  <div style="margin-top:4px;background:#1e293b;border-radius:2px;height:11px;position:relative;overflow:hidden">',
-            '    <div id="rpg-boss-hp" style="height:100%;background:linear-gradient(90deg,#b91c1c,#f43f5e);width:100%;transition:width .08s"></div>',
-            '    <span id="rpg-boss-hp-txt" style="position:absolute;inset:0;font-size:9px;line-height:11px;text-align:center;color:#fff;text-shadow:0 1px 2px #000"></span>',
-            '  </div>',
-            '  <div id="rpg-boss-cast-wrap" style="display:none;margin-top:4px">',
-            '    <div id="rpg-boss-cast-label" style="font-size:10px;font-weight:700;color:#fca5a5;margin-bottom:2px">正在蓄力詠唱！請立即跑出紅圈閃避</div>',
-            '    <div style="background:#3f1018;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-cast-bar" style="height:100%;background:linear-gradient(90deg,#f97316,#ef4444);width:0%"></div></div>',
-            '  </div>',
-            '  <div id="rpg-boss-stagger-wrap" style="display:none;margin-top:4px">',
-            '    <div id="rpg-boss-stagger-label" style="font-size:10px;font-weight:700;color:#fde047;margin-bottom:2px">破綻爆發！全隊增傷 ×1.5</div>',
-            '    <div style="background:#3b2b0a;border-radius:2px;height:7px;overflow:hidden"><div id="rpg-boss-stagger-bar" style="height:100%;background:linear-gradient(90deg,#f59e0b,#fef08a);width:100%"></div></div>',
-            '  </div>',
+            '  <div class="rpg-boss-head"><span id="rpg-boss-name">巴風特 Lv.28</span><span id="rpg-boss-tag">挑戰版</span></div>',
+            '  <div class="rpg-boss-hp-track"><div id="rpg-boss-hp"></div><span id="rpg-boss-hp-txt"></span></div>',
+            '  <div id="rpg-boss-cast-wrap"><div id="rpg-boss-cast-label">正在蓄力詠唱！請立即跑出紅圈閃避</div><div class="rpg-boss-cast-track"><div id="rpg-boss-cast-bar"></div></div></div>',
+            '  <div id="rpg-boss-stagger-wrap"><div id="rpg-boss-stagger-label">破綻爆發！全隊增傷 ×1.5</div><div class="rpg-boss-stagger-track"><div id="rpg-boss-stagger-bar"></div></div></div>',
             '  <div id="rpg-part-break-wrap">',
             '    <div id="rpg-part-break-label">破綻部位</div>',
             '    <div id="rpg-part-break-track"><div id="rpg-part-break-bar"></div></div>',
@@ -74,8 +62,8 @@
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">',
             '    <span style="font-size:11px;font-weight:700;color:#edd6a0;white-space:nowrap">同行隊伍</span>',
             '    <div style="display:flex;gap:4px;align-items:center">',
-            '      <button id="rpg-btn-tactic" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">圍攻</button>',
-            '      <button id="rpg-btn-party" style="background:#0f172a;color:#bae6fd;border:1px solid #38bdf8;border-radius:2px;padding:2px 6px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap">換隊</button>',
+            '      <button id="rpg-btn-tactic" class="rpg-l1-mini-btn">圍攻</button>',
+            '      <button id="rpg-btn-party" class="rpg-l1-mini-btn">換隊</button>',
             '    </div>',
             '  </div>',
             '  <div id="rpg-party-list" style="display:grid;gap:4px;font-size:11px"></div>',
@@ -87,7 +75,7 @@
             '    <span id="rpg-mm-coord" style="font-size:12px;color:#d6c08f">5, 5</span>',
             '    <div style="display:flex;gap:3px;align-items:center">',
             '      <button id="rpg-mm-mode" type="button" title="切換半透明雷達／經典古羊皮紙戰術圖">羊皮圖</button>',
-            '      <button id="rpg-mm-toggle" type="button" title="收合／展開地圖" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:2px;padding:0 5px;cursor:pointer;font-size:10px;line-height:16px">—</button>',
+            '      <button id="rpg-mm-toggle" class="rpg-l1-mini-btn" type="button" title="收合／展開地圖">—</button>',
             '    </div>',
             '  </div>',
             '  <div id="rpg-mm-body">',
@@ -126,7 +114,7 @@
             '        <div class="rpg-l1-align-well">',
             '          <span class="rpg-l1-lawful-img">Lawful</span>',
             '          <div id="rpg-hud-role" style="flex:1;min-width:0;text-align:right;font-size:11px;color:#e6f2ff;font-weight:600;text-shadow:0 1px 1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>',
-            '          <button id="rpg-btn-sandbox-lv" title="切換測試副本體驗等級（僅隔離練習有效）" style="display:' + ((options.syncLive || hallState.trialLabel) ? 'none' : 'inline-block') + ';background:#1e3a8a;color:#dbeafe;border:1px solid #93c5fd;border-radius:1px;padding:0 4px;cursor:pointer;font-size:9.5px;font-weight:700;white-space:nowrap;line-height:15px">Lv.55↻</button>',
+            '          <button id="rpg-btn-sandbox-lv" title="切換測試副本體驗等級（僅隔離練習有效）" style="display:' + ((options.syncLive || hallState.trialLabel) ? 'none' : 'inline-block') + ';background:#3c352a;color:#f5ebd4;border:1px solid #b5945c;border-radius:0;padding:0 4px;cursor:pointer;font-size:9.5px;font-weight:700;white-space:nowrap;line-height:15px">Lv.55↻</button>',
             '        </div>',
             '      </div>',
             '      <div class="rpg-l1-day-wrap" title="亞丁晝夜星象">',
@@ -204,27 +192,21 @@
             '    </div>',
             '  </div>',
             '</div>',
-            '<div id="rpg-death-banner" style="display:none;pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,0.95);border:2px solid #ef4444;border-radius:12px;padding:18px 28px;text-align:center;color:#fecaca;box-shadow:0 12px 36px rgba(0,0,0,0.8)">',
-            '  <div style="font-size:18px;font-weight:700;margin-bottom:8px">角色陣亡</div>',
-            '  <div id="rpg-death-msg" style="font-size:12px;color:#cbd5e1;margin-bottom:14px"></div>',
-            '  <button id="rpg-btn-revive" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:8px;padding:8px 18px;cursor:pointer;font-weight:700">返回安全入口復活</button>',
+            '<div id="rpg-death-banner">',
+            '  <div class="rpg-death-title">角色陣亡</div>',
+            '  <div id="rpg-death-msg"></div>',
+            '  <button id="rpg-btn-revive">返回安全入口復活</button>',
             '</div>',
-            '<div id="rpg-boss-hall-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:22;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:12px;box-sizing:border-box">',
-            '  <div style="background:#0f172a;border:1px solid #475569;border-radius:0;width:min(920px,95vw);max-height:calc(100% - 8px);display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 20px 50px rgba(0,0,0,0.8);box-sizing:border-box">',
-            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #1e293b">',
-            '      <strong style="font-size:16px;color:#fde68a;letter-spacing:0.8px">BOSS 討伐殿堂</strong>',
-            '      <button id="rpg-hall-close" class="rpg-l1-close-ear" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:0;padding:4px 10px;cursor:pointer;font-size:12px">Close</button>',
-            '    </div>',
-            '    <div id="rpg-hall-body" style="padding:12px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>',
+            '<div id="rpg-boss-hall-modal" class="rpg-modal-backdrop">',
+            '  <div class="rpg-modal-card is-hall">',
+            '    <div class="rpg-modal-head"><strong class="rpg-modal-title">BOSS 討伐殿堂</strong><button id="rpg-hall-close" class="rpg-l1-close-ear" type="button">Close</button></div>',
+            '    <div id="rpg-hall-body"></div>',
             '  </div>',
             '</div>',
-            '<div id="rpg-battle-report-modal" style="display:none;pointer-events:auto;position:absolute;inset:0;z-index:24;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;box-sizing:border-box">',
-            '  <div style="background:#0f172a;border:1px solid #ca8a04;border-radius:0;width:min(700px,96vw);max-height:calc(100% - 8px);display:flex;flex-direction:column;color:#f1f5f9;box-shadow:0 22px 54px rgba(0,0,0,0.85);box-sizing:border-box">',
-            '    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e293b">',
-            '      <strong id="rpg-report-title" style="font-size:15px;color:#fde047">討伐戰報結算</strong>',
-            '      <button id="rpg-report-close" class="rpg-l1-close-ear" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:0;padding:4px 10px;cursor:pointer;font-size:12px">Close</button>',
-            '    </div>',
-            '    <div id="rpg-report-body" style="padding:14px 16px;overflow-y:auto;display:grid;gap:10px"></div>',
+            '<div id="rpg-battle-report-modal" class="rpg-modal-backdrop">',
+            '  <div class="rpg-modal-card is-report">',
+            '    <div class="rpg-modal-head"><strong id="rpg-report-title" class="rpg-modal-title">討伐戰報結算</strong><button id="rpg-report-close" class="rpg-l1-close-ear" type="button">Close</button></div>',
+            '    <div id="rpg-report-body"></div>',
             '  </div>',
             '</div>',
             '<div id="rpg-rush-blessing-modal">',
@@ -449,8 +431,8 @@
         function showToast(text, color) {
             if (!toastEl) return;
             toastEl.textContent = text;
-            toastEl.style.color = color || '#f8fafc';
-            toastEl.style.borderColor = color || '#475569';
+            toastEl.style.color = color || '#f5ebd4';
+            toastEl.style.borderColor = color || '#8a6a38';
             toastEl.style.opacity = '1';
             if (ui.toastTimer) clearTimeout(ui.toastTimer);
             ui.toastTimer = setTimeout(function () {
@@ -1711,10 +1693,10 @@
             if (badgeModeEl) {
                 if (hallState.trialLabel && !liveOn) {
                     badgeModeEl.textContent = '試穿沙盒';
-                    badgeModeEl.style.background = '#7c3aed';
+                    badgeModeEl.style.background = '#4c265e';
                 } else {
                     badgeModeEl.textContent = 'RPG v2.4.1 HD-2D';
-                    badgeModeEl.style.background = '#0284c7';
+                    badgeModeEl.style.background = '#6e4e20';
                 }
             }
             roleEl.textContent = p.name + (liveOn ? ' · 正式' : (hallState.trialLabel ? (' · 試穿') : (ctx.hasLiveRole ? ' · 練習' : ' · 測試')));
@@ -1843,7 +1825,7 @@
                 if (nextPartySig !== ui._lastPartyListSig) {
                     ui._lastPartyListSig = nextPartySig;
                     if (!compRows.length) {
-                        partyListEl.innerHTML = '<div style="color:#94a3b8;font-size:10px">目前無同行夥伴（點擊右上「單人」切換編隊）</div>';
+                        partyListEl.innerHTML = '<div style="color:#b8ad96;font-size:10px">目前無同行夥伴（點擊右上「單人」切換編隊）</div>';
                     } else {
                         var rowsHtml = [];
                         for (var pci = 0; pci < compRows.length; pci++) {
@@ -1851,15 +1833,15 @@
                             var cRatio = Math.max(0, Math.min(100, (compItem.hp / Math.max(1, compItem.mhp)) * 100));
                             var roleIcon = compItem.kind === 'pet' ? '［寵］' : (compItem.kind === 'summon' ? '［召］' : (compItem.canHeal ? '［醫］' : (compItem.attackKind === 'ranged' ? '［弓］' : '［戰］')));
                             var isDown = compItem.state === 'DOWNED';
-                            var barColor = isDown ? '#64748b' : (compItem.canHeal ? '#38bdf8' : (compItem.kind === 'summon' ? '#c084fc' : '#22c55e'));
+                            var barColor = isDown ? '#6e6456' : (compItem.canHeal ? '#6ea8d6' : (compItem.kind === 'summon' ? '#b496d8' : '#6cb868'));
                             var stTag = isDown ? ('' + Math.ceil(compItem.downedTimer || 0) + 's') : (Math.floor(compItem.hp) + '/' + Math.floor(compItem.mhp));
                             rowsHtml.push(
-                                '<div style="background:rgba(15,23,42,0.78);border:1px solid ' + (isDown ? '#475569' : '#334155') + ';border-radius:6px;padding:3px 6px;opacity:' + (isDown ? '0.68' : '1') + '">'
-                                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px">'
-                                + '<span style="color:' + (isDown ? '#94a3b8' : '#e2e8f0') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + roleIcon + compItem.name + ' <span style="color:#94a3b8;font-size:10px">Lv.' + compItem.lv + '</span></span>'
-                                + '<span style="color:' + (isDown ? '#fca5a5' : '#86efac') + ';font-size:10px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap">' + stTag + '</span>'
+                                '<div class="rpg-party-row' + (isDown ? ' is-down' : '') + '">'
+                                + '<div class="rpg-party-row-head">'
+                                + '<span class="rpg-party-row-name">' + roleIcon + compItem.name + ' <span class="rpg-party-row-lv">Lv.' + compItem.lv + '</span></span>'
+                                + '<span class="rpg-party-row-hp">' + stTag + '</span>'
                                 + '</div>'
-                                + '<div style="margin-top:2px;background:#1e293b;border-radius:3px;height:4px;overflow:hidden"><div style="height:100%;background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
+                                + '<div class="rpg-party-bar-track"><div class="rpg-party-bar-fill" style="background:' + barColor + ';width:' + cRatio.toFixed(1) + '%"></div></div>'
                                 + '</div>'
                             );
                         }

@@ -868,14 +868,22 @@
                 var atmos = ctx.mapData.atmosphere;
                 var ag = this.atmosphereGfx;
 
-                // 3. 靜態環境光源呼吸（火盆暖焰／避雷晶塔電藍脈衝／幽青靈火）
+                // 3. 靜態環境光源與溫潤火盆動態呼吸光暈（僅 hd2d 啟用，powersave 零開銷）
                 if (this.arenaLightSprites) {
                     for (var li = 0; li < this.arenaLightSprites.length; li++) {
                         var al = this.arenaLightSprites[li];
-                        var wave = Math.sin(time * 0.0042 + al.phase) * 0.5 + Math.sin(time * 0.011 + al.phase * 1.7) * 0.5;
-                        al.sprite.setAlpha(Math.max(0.08, al.baseAlpha * (0.82 + wave * 0.22)));
-                        var scM = 0.94 + wave * 0.08;
+                        var wave = Math.sin(time * 0.0036 + al.phase) * 0.58 + Math.sin(time * 0.0094 + al.phase * 1.9) * 0.42;
+                        al.sprite.setAlpha(Math.max(0.08, al.baseAlpha * (0.80 + wave * 0.24)));
+                        var scM = 0.93 + wave * 0.09;
                         al.sprite.setScale(al.baseScaleX * scM, al.baseScaleY * scM);
+                        if (ag && al.warmHalo) {
+                            var haloA = Math.max(0.04, 0.14 + wave * 0.06);
+                            var haloR = al.haloRadius * (0.94 + wave * 0.10);
+                            ag.fillStyle(al.color, haloA);
+                            ag.fillEllipse(al.worldX, al.worldY + 4, haloR * 1.5, haloR * 0.85);
+                            ag.fillStyle(0xfef3c7, haloA * 0.65);
+                            ag.fillCircle(al.worldX, al.worldY + 2, 3.2 + wave * 1.1);
+                        }
                     }
                 }
 
@@ -912,35 +920,84 @@
                     this.skyFlashRect.setAlpha(0);
                 }
 
-                // 5. 48 顆零 GC 環境微粒池（電火花／餘燼火星／冥界冷霧）
+                // 5. 全 11 座殿堂主題差異化環境飄浮微粒池（零 GC，上限嚴格 <= 36 顆保 60fps）
                 if (ag && this.arenaEnvParticles) {
+                    var themeId = atmos.theme || '';
+                    var pStyle = 'spirit_mist';
+                    if (themeId === 'blood_forge' || themeId === 'volcanic_lair' || themeId === 'toi_hall') pStyle = 'ember';
+                    else if (themeId === 'water_lair') pStyle = 'bubble';
+                    else if (themeId === 'thunder_spire' || themeId === 'wind_lair') pStyle = 'spark';
+                    else if (themeId === 'earth_lair') pStyle = 'crystal';
+                    else if (themeId === 'cursed_sanctuary') pStyle = 'void';
+                    else if (themeId === 'toi_summit') pStyle = 'starlight';
+                    else if (themeId === 'wind_citadel') pStyle = 'wind_gale';
+                    else if (themeId === 'undead_throne') pStyle = 'spirit_mist';
+                    else if (atmos.particleKind === 'ember') pStyle = 'ember';
+                    else if (atmos.particleKind === 'lightning_spark' || atmos.particleKind === 'spark') pStyle = 'spark';
+                    else if (atmos.particleKind === 'mist') pStyle = 'bubble';
+                    else if (atmos.particleKind === 'spore') pStyle = 'crystal';
+                    else if (atmos.particleKind === 'wind_gale') pStyle = 'wind_gale';
+
                     var pWPos = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                     var aCenter = ctx.mapData.altarCenter ? iso.gridToWorld(ctx.mapData.altarCenter.u + 0.5, ctx.mapData.altarCenter.v + 0.5, originX, originY) : pWPos;
                     var focusX = (pWPos.x + aCenter.x) * 0.5;
                     var focusY = (pWPos.y + aCenter.y) * 0.5;
-                    for (var pi = 0; pi < this.arenaEnvParticles.length; pi++) {
+                    var maxEnvCount = Math.min(36, this.arenaEnvParticles.length);
+                    var isVolcanic = themeId === 'volcanic_lair';
+                    var isToiHall = themeId === 'toi_hall';
+                    var isWindLair = themeId === 'wind_lair';
+
+                    for (var pi = 0; pi < maxEnvCount; pi++) {
                         var pt = this.arenaEnvParticles[pi];
                         if (!pt.active || pt.life <= 0) {
                             pt.active = true;
                             pt.x = focusX + (Math.random() - 0.5) * 760;
                             pt.y = focusY + (Math.random() - 0.5) * 440;
-                            if (atmos.particleKind === 'ember') {
-                                pt.vx = (Math.random() - 0.5) * 18;
-                                pt.vy = -22 - Math.random() * 28;
-                                pt.maxLife = 1.6 + Math.random() * 1.4;
-                                pt.size = 1.6 + Math.random() * 1.6;
-                                pt.color = (pi % 3 === 0) ? 0xfef08a : 0xf97316;
-                            } else if (atmos.particleKind === 'lightning_spark') {
-                                pt.vx = (Math.random() - 0.5) * 34;
-                                pt.vy = -12 - Math.random() * 24;
-                                pt.maxLife = 0.7 + Math.random() * 0.8;
-                                pt.size = 1.4 + Math.random() * 1.2;
-                                pt.color = (pi % 2 === 0) ? 0x7dd3fc : 0xbae6fd;
-                            } else if (atmos.particleKind === 'wind_gale') {
-                                pt.vx = -28 - Math.random() * 22;
+                            if (pStyle === 'ember') {
+                                pt.vx = (Math.random() - 0.5) * (isVolcanic ? 24 : 18);
+                                pt.vy = -(isToiHall ? 14 : 22) - Math.random() * (isVolcanic ? 34 : 26);
+                                pt.maxLife = 1.5 + Math.random() * 1.4;
+                                pt.size = (pi % 4 === 0) ? (1.2 + Math.random() * 1.1) : (1.6 + Math.random() * 1.5);
+                                pt.color = isToiHall
+                                    ? ((pi % 3 === 0) ? 0xfef08a : (pi % 3 === 1 ? 0xf59e0b : 0xfb7185))
+                                    : ((pi % 4 === 0) ? 0x7c2d12 : ((pi % 3 === 0) ? 0xfef08a : 0xf97316));
+                            } else if (pStyle === 'bubble') {
+                                pt.vx = (Math.random() - 0.5) * 10;
+                                pt.vy = -12 - Math.random() * 16;
+                                pt.maxLife = 2.2 + Math.random() * 1.8;
+                                pt.size = 2.2 + Math.random() * 2.4;
+                                pt.color = (pi % 3 === 0) ? 0xe0f2fe : 0x7dd3fc;
+                            } else if (pStyle === 'spark') {
+                                pt.vx = isWindLair ? (-26 - Math.random() * 20) : ((Math.random() - 0.5) * 34);
+                                pt.vy = isWindLair ? (6 + (Math.random() - 0.5) * 14) : (-12 - Math.random() * 22);
+                                pt.maxLife = 0.65 + Math.random() * 0.75;
+                                pt.size = 1.3 + Math.random() * 1.1;
+                                pt.color = isWindLair
+                                    ? ((pi % 2 === 0) ? 0xc4b5fd : 0xbae6fd)
+                                    : ((pi % 2 === 0) ? 0x7dd3fc : 0xe0f2fe);
+                            } else if (pStyle === 'crystal') {
+                                pt.vx = (Math.random() - 0.5) * 12;
+                                pt.vy = -8 - Math.random() * 12;
+                                pt.maxLife = 2.2 + Math.random() * 1.6;
+                                pt.size = 2.0 + Math.random() * 1.8;
+                                pt.color = (pi % 3 === 0) ? 0xfacc15 : ((pi % 2 === 0) ? 0x4ade80 : 0x86efac);
+                            } else if (pStyle === 'void') {
+                                pt.vx = (Math.random() - 0.5) * 16;
+                                pt.vy = -14 - Math.random() * 18;
+                                pt.maxLife = 1.9 + Math.random() * 1.5;
+                                pt.size = 1.8 + Math.random() * 2.0;
+                                pt.color = (pi % 3 === 0) ? 0xf43f5e : ((pi % 2 === 0) ? 0xa855f7 : 0x7e22ce);
+                            } else if (pStyle === 'starlight') {
+                                pt.vx = (Math.random() - 0.5) * 10;
+                                pt.vy = 6 + Math.random() * 10;
+                                pt.maxLife = 2.4 + Math.random() * 1.8;
+                                pt.size = 1.8 + Math.random() * 1.6;
+                                pt.color = (pi % 3 === 0) ? 0xf8fafc : ((pi % 2 === 0) ? 0xd8b4fe : 0xcbd5e1);
+                            } else if (pStyle === 'wind_gale') {
+                                pt.vx = -32 - Math.random() * 24;
                                 pt.vy = 8 + (Math.random() - 0.5) * 10;
-                                pt.maxLife = 1.5 + Math.random() * 1.2;
-                                pt.size = 1.3 + Math.random() * 1.4;
+                                pt.maxLife = 1.3 + Math.random() * 1.1;
+                                pt.size = 1.3 + Math.random() * 1.3;
                                 pt.color = (pi % 3 === 0) ? 0xe2e8f0 : 0xbae6fd;
                             } else {
                                 pt.vx = (Math.random() - 0.5) * 14;
@@ -952,12 +1009,67 @@
                             pt.life = pt.maxLife * Math.random();
                         }
                         pt.life -= dtSec;
-                        pt.x += (pt.vx + Math.sin(time * 0.003 + pt.phase) * 9) * dtSec;
+                        var swayAmp = (pStyle === 'bubble') ? 14 : ((pStyle === 'void') ? 16 : 9);
+                        pt.x += (pt.vx + Math.sin(time * 0.003 + pt.phase) * swayAmp) * dtSec;
                         pt.y += pt.vy * dtSec;
                         var frac = Math.max(0, Math.min(1, pt.life / Math.max(0.1, pt.maxLife)));
-                        var pa = Math.sin(frac * Math.PI) * 0.68;
-                        ag.fillStyle(pt.color, pa);
-                        ag.fillCircle(pt.x, pt.y, pt.size);
+                        var pa = Math.sin(frac * Math.PI) * 0.66;
+                        if (pStyle === 'bubble') {
+                            ag.lineStyle(1, pt.color, pa * 0.85);
+                            ag.strokeCircle(pt.x, pt.y, pt.size);
+                            ag.fillStyle(0xffffff, pa * 0.65);
+                            ag.fillCircle(pt.x - pt.size * 0.3, pt.y - pt.size * 0.3, 0.8);
+                        } else if (pStyle === 'spark') {
+                            var spLen = 5 + pt.size * 2.8;
+                            var spAng = pt.phase + time * 0.015;
+                            var sx1 = pt.x + Math.cos(spAng) * spLen * 0.5;
+                            var sy1 = pt.y + Math.sin(spAng) * spLen * 0.4;
+                            var sx2 = sx1 + Math.cos(spAng + 0.9) * spLen * 0.55;
+                            var sy2 = sy1 + Math.sin(spAng + 0.9) * spLen * 0.45;
+                            ag.lineStyle(1.1, pt.color, pa * 0.9);
+                            ag.lineBetween(pt.x, pt.y, sx1, sy1);
+                            ag.lineBetween(sx1, sy1, sx2, sy2);
+                            ag.fillStyle(0xffffff, pa * 0.75);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 0.75);
+                        } else if (pStyle === 'crystal') {
+                            var cr = pt.size * (0.85 + Math.sin(time * 0.006 + pt.phase) * 0.25);
+                            ag.fillStyle(pt.color, pa * 0.88);
+                            ag.beginPath();
+                            ag.moveTo(pt.x, pt.y - cr);
+                            ag.lineTo(pt.x + cr * 0.72, pt.y);
+                            ag.lineTo(pt.x, pt.y + cr);
+                            ag.lineTo(pt.x - cr * 0.72, pt.y);
+                            ag.closePath();
+                            ag.fillPath();
+                        } else if (pStyle === 'void') {
+                            ag.fillStyle(pt.color, pa * 0.26);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 2.1);
+                            ag.fillStyle(pt.color, pa * 0.85);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 0.85);
+                        } else if (pStyle === 'starlight') {
+                            var tw = 0.55 + Math.sin(time * 0.008 + pt.phase * 2.3) * 0.45;
+                            var sr = pt.size * 1.45;
+                            ag.lineStyle(1, pt.color, pa * tw);
+                            ag.lineBetween(pt.x - sr, pt.y, pt.x + sr, pt.y);
+                            ag.lineBetween(pt.x, pt.y - sr, pt.x, pt.y + sr);
+                            ag.fillStyle(0xffffff, pa * tw * 0.9);
+                            ag.fillCircle(pt.x, pt.y, 1.1);
+                        } else if (pStyle === 'wind_gale') {
+                            ag.lineStyle(1, pt.color, pa * 0.65);
+                            ag.lineBetween(pt.x, pt.y, pt.x + 9 + pt.size * 2, pt.y - 2.5);
+                            ag.fillStyle(pt.color, pa * 0.5);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 0.65);
+                        } else if (pStyle === 'ember') {
+                            ag.fillStyle(pt.color, pa * 0.28);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 1.9);
+                            ag.fillStyle(pt.color, pa * 0.9);
+                            ag.fillCircle(pt.x, pt.y, pt.size);
+                        } else {
+                            ag.fillStyle(pt.color, pa * 0.22);
+                            ag.fillCircle(pt.x, pt.y, pt.size * 2.0);
+                            ag.fillStyle(pt.color, pa * 0.72);
+                            ag.fillCircle(pt.x, pt.y, pt.size);
+                        }
                     }
                 }
             },
@@ -975,15 +1087,23 @@
                 for (var li = 0; li < lps.length; li++) {
                     var lp = lps[li];
                     var lw = iso.gridToWorld(lp.u, lp.v, originX, originY);
+                    var lpCol = lp.color || 0x38bdf8;
                     var sp = this.add.image(lw.x, lw.y - 16, 'fx_soft_glow')
                         .setBlendMode(PhaserLib.BlendModes.ADD)
-                        .setTint(lp.color || 0x38bdf8)
+                        .setTint(lpCol)
                         .setDepth(488000)
                         .setAlpha(lp.intensity || 0.30);
                     var baseScale = (lp.radius || 120) / 48;
                     sp.setScale(baseScale, baseScale * 0.62);
+                    var rCh = (lpCol >> 16) & 255;
+                    var gCh = (lpCol >> 8) & 255;
+                    var bCh = lpCol & 255;
+                    var isWarmBrazier = (rCh >= 200 && gCh >= 60 && bCh <= 150) || (rCh >= 220 && bCh <= 120);
                     this.arenaLightSprites.push({
                         sprite: sp,
+                        color: lpCol,
+                        warmHalo: isWarmBrazier,
+                        haloRadius: Math.max(14, Math.min(34, (lp.radius || 120) * 0.16)),
                         baseScaleX: baseScale,
                         baseScaleY: baseScale * 0.62,
                         baseAlpha: lp.intensity || 0.30,

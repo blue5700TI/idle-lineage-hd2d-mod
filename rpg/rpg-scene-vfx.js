@@ -1,7 +1,9 @@
 /**
- * rpg/rpg-scene-vfx.js — v4.10.0 2D 斜角 RPG 戰鬥事件消費、浮字與疊層 VFX 渲染混入
+ * rpg/rpg-scene-vfx.js — v5.2.0 2D 斜角 RPG 戰鬥事件消費、浮字與疊層 VFX 渲染混入
  *
- * 由 rpg/rpg-scene-entities.js 抽離（零行為變更），透過 createMethods(ctx) 掛載至 IsoCombatScene。
+ * 由 rpg/rpg-scene-entities.js 抽離，透過 createMethods(ctx) 掛載至 IsoCombatScene。
+ * v5.2.0：法系普攻／高階強化屬性斬擊分流、八職 [R] 終極奧義差異化演出、
+ *         傷害浮字層次彈跳重做、首領半血狂暴地面威壓脈衝。
  */
 (function (root) {
     'use strict';
@@ -26,7 +28,7 @@
         var ui = ctx.ui;
 
         return {
-            spawnFloatingText: function (wx, wy, text, color, fontSize) {
+            spawnFloatingText: function (wx, wy, text, color, fontSize, opts) {
                 if (!this.activeFloatingTexts) this.activeFloatingTexts = [];
                 var MAX_FLOAT_TEXTS = 28;
                 while (this.activeFloatingTexts.length >= MAX_FLOAT_TEXTS) {
@@ -36,13 +38,54 @@
                     }
                 }
                 var selfScene = this;
-                var txt = this.add.text(wx + (Math.random() * 14 - 7), wy, text, {
-                    font: 'bold ' + (fontSize || 15) + 'px system-ui, sans-serif',
-                    color: color || '#ffffff', stroke: '#020617', strokeThickness: 4
-                }).setOrigin(0.5, 1).setDepth(520000);
+                var o = opts || {};
+                var styleKind = o.style ? String(o.style) : 'normal';
+                var isPopStyle = (styleKind === 'crit' || styleKind === 'ult');
+                var isSkillStyle = (styleKind === 'skill');
+                var isHealStyle = (styleKind === 'heal');
+                var fontStack = L1_PIXEL_FONT_STACK || '"L1Pixel", "Microsoft JhengHei", serif';
+                var baseSize = fontSize || (styleKind === 'ult' ? 20 : (styleKind === 'crit' ? 18 : (isSkillStyle ? 16 : 14)));
+                var jitterX = isHealStyle ? (Math.random() * 8 - 4) : (isPopStyle ? (Math.random() * 12 - 6) : (Math.random() * 18 - 9));
+                var strokeW = isPopStyle ? 5 : 4;
+                var txt = this.add.text(wx + jitterX, wy, text, {
+                    font: 'bold ' + baseSize + 'px ' + fontStack,
+                    color: color || '#f8f4e8',
+                    stroke: '#040507',
+                    strokeThickness: strokeW,
+                    shadow: { offsetX: 1, offsetY: 2, color: '#000000', blur: 3, stroke: true, fill: true }
+                }).setOrigin(0.5, 1).setDepth(isPopStyle ? 520200 : 520000);
                 this.activeFloatingTexts.push(txt);
+
+                var riseDist = styleKind === 'ult' ? 62 : (styleKind === 'crit' ? 52 : (isSkillStyle ? 44 : (isHealStyle ? 38 : 34)));
+                var durationMs = styleKind === 'ult' ? 1120 : (styleKind === 'crit' ? 980 : (isSkillStyle ? 900 : (isHealStyle ? 1020 : 840)));
+                var easeName = isHealStyle ? 'Sine.easeOut' : 'Cubic.easeOut';
+
+                if (isPopStyle) {
+                    if (typeof txt.setScale === 'function') txt.setScale(0.62);
+                    this.tweens.add({
+                        targets: txt, scaleX: 1.28, scaleY: 1.28, duration: 110, ease: 'Back.easeOut',
+                        onComplete: function () {
+                            if (!selfScene.tweens || !txt || txt.active === false) return;
+                            selfScene.tweens.add({
+                                targets: txt, scaleX: 1.0, scaleY: 1.0, duration: 140, ease: 'Quad.easeOut'
+                            });
+                        }
+                    });
+                } else if (isSkillStyle) {
+                    if (typeof txt.setScale === 'function') txt.setScale(0.84);
+                    this.tweens.add({
+                        targets: txt, scaleX: 1.12, scaleY: 1.12, duration: 95, ease: 'Back.easeOut',
+                        onComplete: function () {
+                            if (!selfScene.tweens || !txt || txt.active === false) return;
+                            selfScene.tweens.add({
+                                targets: txt, scaleX: 1.0, scaleY: 1.0, duration: 120, ease: 'Quad.easeOut'
+                            });
+                        }
+                    });
+                }
+
                 this.tweens.add({
-                    targets: txt, y: wy - 34, alpha: 0, duration: 850, ease: 'Cubic.easeOut',
+                    targets: txt, y: wy - riseDist, alpha: 0, duration: durationMs, ease: easeName,
                     onComplete: function () {
                         var idxF = selfScene.activeFloatingTexts ? selfScene.activeFloatingTexts.indexOf(txt) : -1;
                         if (idxF >= 0) selfScene.activeFloatingTexts.splice(idxF, 1);
@@ -72,16 +115,102 @@
                             var sp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var tp = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
                             var atkAng = Math.atan2(tp.y - sp.y, tp.x - sp.x);
-                            this.activeVfx.push({
-                                kind: 'slash',
-                                x: tp.x, y: tp.y - 22,
-                                sx: sp.x, sy: sp.y - 20,
-                                ang: atkAng,
-                                crit: !!ev.crit,
-                                heavy: !!ev.heavy,
-                                color: ev.crit ? 0xf59e0b : (ev.heavy ? 0xfacc15 : 0x7dd3fc),
-                                ttl: 0.22, maxTtl: 0.22
-                            });
+                            if (ev.magic && ev.ranged) {
+                                // 法師 4.8 格遠程魔杖魔力彈：優先複用 fx_lightarrow 並輔以青金拖尾／核心奧術光彈
+                                var mbSx = sp.x, mbSy = sp.y - 24;
+                                var mbTx = tp.x, mbTy = tp.y - 22;
+                                var hasLightArrowTex = (typeof this.hasTex === 'function') && this.hasTex('fx_lightarrow_0');
+                                if (hasLightArrowTex && typeof this.spawnSpriteFx === 'function') {
+                                    this.spawnSpriteFx('fx_lightarrow', 4, mbSx, mbSy, {
+                                        sx: mbSx, sy: mbSy, tx: mbTx, ty: mbTy,
+                                        duration: 0.24, fps: 16, scale: ev.crit ? 1.24 : 1.06
+                                    });
+                                }
+                                this.activeVfx.push({
+                                    kind: 'magic_bolt',
+                                    sx: mbSx, sy: mbSy, tx: mbTx, ty: mbTy,
+                                    color: ev.crit ? 0xfde047 : 0x38bdf8,
+                                    outerColor: ev.crit ? 0xf59e0b : 0xfacc15,
+                                    withCore: !hasLightArrowTex,
+                                    crit: !!ev.crit,
+                                    ttl: 0.24, maxTtl: 0.24
+                                });
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(mbSx, mbSy + 14, ev.crit ? 0xfde047 : 0x38bdf8, 96, 0.26, {
+                                        sx: mbSx, sy: mbSy + 14, tx: mbTx, ty: mbTy + 14, intensity: 0.44
+                                    });
+                                }
+                                this.activeVfx.push({
+                                    kind: 'hit_spark',
+                                    x: mbTx, y: mbTy,
+                                    color: ev.crit ? 0xfef08a : 0x7dd3fc,
+                                    crit: !!ev.crit,
+                                    ttl: 0.18, maxTtl: 0.18,
+                                    seed: i * 1.3 + performance.now() * 0.01
+                                });
+                            } else if (ev.magic && ev.melee) {
+                                // 幻術師奇古獸魔攻普攻：紫金靈能震波弧＋紫金點光源＋細碎火星
+                                this.activeVfx.push({
+                                    kind: 'qigu_wave',
+                                    x: tp.x, y: tp.y - 22,
+                                    sx: sp.x, sy: sp.y - 20,
+                                    ang: atkAng,
+                                    color: 0xa855f7,
+                                    accentColor: 0xfde047,
+                                    crit: !!ev.crit,
+                                    ttl: 0.26, maxTtl: 0.26
+                                });
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(tp.x, tp.y - 12, 0xa855f7, 118, 0.28, { intensity: 0.48 });
+                                }
+                                if (typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(tp.x, tp.y - 20, 0xc084fc, 5, {
+                                        baseAng: atkAng, speed: 98, upVel: 72, ttl: 0.26
+                                    });
+                                }
+                            } else {
+                                // 物理普攻：唯讀武器屬性與強化階，賦予專屬劍氣色、高強化殘光弧與物理火星
+                                var plSnap = (engine && engine.player) ? engine.player : null;
+                                var wpnEle = (plSnap && plSnap.wpnEle) ? String(plSnap.wpnEle).toLowerCase() : '';
+                                var wpnEnVal = 0;
+                                if (plSnap && plSnap.wpnEn != null && isFinite(Number(plSnap.wpnEn))) {
+                                    wpnEnVal = Number(plSnap.wpnEn);
+                                } else if (root && root.player && root.player.eq && root.player.eq.wpn && root.player.eq.wpn.en != null) {
+                                    wpnEnVal = Number(root.player.eq.wpn.en) || 0;
+                                }
+                                var wpnEnMultVal = (plSnap && plSnap.wpnEnMult != null) ? Number(plSnap.wpnEnMult) : 1;
+                                var isHighEnchant = (wpnEnVal >= 7) || (wpnEnMultVal >= 1.19);
+                                var eleColorMap = {
+                                    fire: 0xf97316,
+                                    water: 0x38bdf8,
+                                    wind: 0x34d399,
+                                    earth: 0xd97706
+                                };
+                                var eleHex = eleColorMap[wpnEle] || 0;
+                                var slashCol = ev.crit ? 0xf59e0b : (eleHex || (ev.heavy ? 0xfacc15 : 0x7dd3fc));
+                                var outerSlashCol = eleHex || (ev.crit ? 0xfde047 : 0xbae6fd);
+                                this.activeVfx.push({
+                                    kind: 'slash',
+                                    x: tp.x, y: tp.y - 22,
+                                    sx: sp.x, sy: sp.y - 20,
+                                    ang: atkAng,
+                                    crit: !!ev.crit,
+                                    heavy: !!ev.heavy,
+                                    highEnchant: isHighEnchant,
+                                    ele: wpnEle,
+                                    color: slashCol,
+                                    outerColor: outerSlashCol,
+                                    ttl: 0.22, maxTtl: 0.22
+                                });
+                                if (isHighEnchant && typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(tp.x, tp.y - 22, slashCol, ev.crit ? 6 : 4, {
+                                        baseAng: atkAng, speed: 118, upVel: 82, ttl: 0.28
+                                    });
+                                }
+                            }
+                            if (ev.crit && ui.quality === 'hd2d' && this.cameras && this.cameras.main) {
+                                this.cameras.main.shake(45, 0.0014);
+                            }
                         }
                     } else if (ev.type === 'mob_attack') {
                         var mv = this.mobVisuals.get(ev.mobUid);
@@ -249,8 +378,130 @@
                                 var ao = iso.gridToWorld(origins[uoi].u, origins[uoi].v, originX, originY);
                                 this.activeVfx.push({ kind: 'synergy_beam', sx: ao.x, sy: ao.y - 22, tx: uDst.x, ty: uDst.y - 22, color: 0xfef08a, width: 3.0, ttl: 0.40, maxTtl: 0.40 });
                             }
+                            // v5.2.0 八職專屬 [R] 終極奧義差異化演出（全原生 Phaser Graphics，零額外外部素材）
+                            var ultCls = ev.cls || (engine && engine.player ? engine.player.cls : 'royal');
+                            if (ultCls === 'royal') {
+                                this.activeVfx.push({ kind: 'synergy_ring', x: uSrc.x, y: uSrc.y - 10, radiusPx: 158, color: 0xfacc15, ttl: 0.78, maxTtl: 0.78 });
+                                this.activeVfx.push({ kind: 'synergy_ring', x: uDst.x, y: uDst.y - 14, radiusPx: 186, color: 0xfef08a, ttl: 0.84, maxTtl: 0.84 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 112, color: 0xfde047, ttl: 0.54, maxTtl: 0.54 });
+                                if (typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(uDst.x, uDst.y - 24, 0xfde047, 16, { speed: 165, upVel: 135, ttl: 0.54 });
+                                }
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 16, 0xfde047, 215, 0.68, { intensity: 0.66 });
+                                }
+                            } else if (ultCls === 'knight') {
+                                this.activeVfx.push({
+                                    kind: 'cross_slash',
+                                    x: uDst.x, y: uDst.y - 26,
+                                    size: 78, angle: 0.785, dual: true,
+                                    color: 0x93c5fd, coreColor: 0xffffff, width: 6.5,
+                                    ttl: 0.46, maxTtl: 0.46
+                                });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 132, color: 0x60a5fa, ttl: 0.52, maxTtl: 0.52 });
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 16, 0x60a5fa, 200, 0.56, { intensity: 0.62 });
+                                }
+                            } else if (ultCls === 'elf') {
+                                var elfDir = iso.screenVecToDir8(uDst.x - uSrc.x, uDst.y - uSrc.y);
+                                var elfArrowKey = 'fx_arrow_' + elfDir;
+                                var hasElfArrow = (typeof this.hasTex === 'function') && this.hasTex(elfArrowKey);
+                                for (var eai = 0; eai < 5; eai++) {
+                                    var eOffX = (eai - 2) * 11;
+                                    var eOffY = (eai % 2 === 0 ? -5 : 5);
+                                    var eDur = 0.22 + eai * 0.04;
+                                    if (hasElfArrow && typeof this.spawnSpriteFx === 'function') {
+                                        this.spawnSpriteFx('', 1, uSrc.x + eOffX, uSrc.y - 26 + eOffY, {
+                                            fixedKey: elfArrowKey,
+                                            sx: uSrc.x + eOffX, sy: uSrc.y - 26 + eOffY,
+                                            tx: uDst.x + eOffX * 0.25, ty: uDst.y - 22 + eOffY * 0.3,
+                                            ox: 0.5, oy: 0.5, scale: 1.24, duration: eDur, addBlend: false
+                                        });
+                                    }
+                                    this.activeVfx.push({
+                                        kind: 'arrow_trail',
+                                        sx: uSrc.x + eOffX, sy: uSrc.y - 26 + eOffY,
+                                        tx: uDst.x + eOffX * 0.25, ty: uDst.y - 22 + eOffY * 0.3,
+                                        color: 0x34d399, width: 2.6,
+                                        ttl: eDur + 0.04, maxTtl: eDur + 0.04
+                                    });
+                                }
+                                this.activeVfx.push({ kind: 'hit_spark', x: uDst.x, y: uDst.y - 22, color: 0x34d399, crit: true, ttl: 0.28, maxTtl: 0.28, seed: 1.4 });
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 16, 0x34d399, 185, 0.50, { intensity: 0.56 });
+                                }
+                            } else if (ultCls === 'mage') {
+                                this.activeVfx.push({ kind: 'pillar', x: uDst.x, y: uDst.y, color: 0xfef08a, widthScale: 1.85, ttl: 0.78, maxTtl: 0.78 });
+                                this.activeVfx.push({ kind: 'pillar', x: uDst.x, y: uDst.y, color: 0xf97316, widthScale: 2.45, ttl: 0.66, maxTtl: 0.66 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 164, color: 0xf97316, ttl: 0.58, maxTtl: 0.58 });
+                                this.activeVfx.push({ kind: 'lens_flare', x: uDst.x, y: uDst.y - 38, color: 0xfef08a, size: 52, ttl: 0.40, maxTtl: 0.40 });
+                                if (typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(uDst.x, uDst.y - 20, 0xfef08a, 22, { speed: 125, upVel: 215, gravity: 180, ttl: 0.64 });
+                                }
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 18, 0xfef08a, 240, 0.74, { intensity: 0.74 });
+                                }
+                            } else if (ultCls === 'dark') {
+                                var darkAngles = [-0.55, 0.62, 1.38];
+                                var darkCols = [0xa855f7, 0xc084fc, 0xf43f5e];
+                                for (var dsi = 0; dsi < darkAngles.length; dsi++) {
+                                    var dTtl = 0.30 + dsi * 0.08;
+                                    this.activeVfx.push({
+                                        kind: 'cross_slash',
+                                        x: uDst.x + (dsi - 1) * 10,
+                                        y: uDst.y - 26 + (dsi - 1) * 5,
+                                        size: 66 + dsi * 6,
+                                        angle: darkAngles[dsi],
+                                        dual: false,
+                                        color: darkCols[dsi],
+                                        coreColor: 0xf5d0fe,
+                                        width: 5.4,
+                                        ttl: dTtl, maxTtl: dTtl
+                                    });
+                                }
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 14, 0x7e22ce, 198, 0.58, { intensity: 0.64 });
+                                }
+                            } else if (ultCls === 'dragon') {
+                                this.activeVfx.push({ kind: 'pillar', x: uDst.x, y: uDst.y, color: 0xe11d48, widthScale: 1.65, ttl: 0.70, maxTtl: 0.70 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 142, color: 0xf43f5e, ttl: 0.54, maxTtl: 0.54 });
+                                if (typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(uDst.x, uDst.y - 24, 0xf43f5e, 18, { speed: 180, upVel: 145, ttl: 0.54 });
+                                }
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 16, 0xe11d48, 218, 0.64, { intensity: 0.66 });
+                                }
+                            } else if (ultCls === 'illusion') {
+                                this.activeVfx.push({
+                                    kind: 'diamond_pulse',
+                                    x: uDst.x, y: uDst.y - 10,
+                                    radiusPx: 138, color: 0xa855f7, accentColor: 0xf5d0fe,
+                                    ttl: 0.62, maxTtl: 0.62
+                                });
+                                this.activeVfx.push({
+                                    kind: 'diamond_pulse',
+                                    x: uDst.x, y: uDst.y - 10,
+                                    radiusPx: 88, color: 0xe879f9, accentColor: 0xffffff,
+                                    ttl: 0.44, maxTtl: 0.44
+                                });
+                                this.activeVfx.push({ kind: 'lens_flare', x: uDst.x, y: uDst.y - 28, color: 0xe879f9, size: 46, ttl: 0.36, maxTtl: 0.36 });
+                                this.activeVfx.push({ kind: 'hit_spark', x: uDst.x, y: uDst.y - 24, color: 0xf5d0fe, crit: true, ttl: 0.28, maxTtl: 0.28, seed: 2.1 });
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 16, 0xa855f7, 205, 0.60, { intensity: 0.64 });
+                                }
+                            } else if (ultCls === 'warrior') {
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 92, color: 0xfef08a, ttl: 0.38, maxTtl: 0.38 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 136, color: 0xf97316, ttl: 0.52, maxTtl: 0.52 });
+                                this.activeVfx.push({ kind: 'shock_ring', x: uDst.x, y: uDst.y, radiusPx: 182, color: 0xef4444, ttl: 0.66, maxTtl: 0.66 });
+                                if (typeof this.spawnPhysicsSparks === 'function') {
+                                    this.spawnPhysicsSparks(uDst.x, uDst.y - 16, 0xf97316, 24, { speed: 235, upVel: 188, gravity: 380, size: 2.6, ttl: 0.64 });
+                                }
+                                if (typeof this.spawnDynamicLight === 'function') {
+                                    this.spawnDynamicLight(uDst.x, uDst.y - 14, 0xef4444, 228, 0.68, { intensity: 0.68 });
+                                }
+                            }
                         }
-                        this.spawnFloatingText(uDst.x, uDst.y - 86, '【奧義】' + (ev.ultName || '終極奧義'), uCol, 18);
+                        this.spawnFloatingText(uDst.x, uDst.y - 86, '【奧義】' + (ev.ultName || '終極奧義'), uCol, 19, { style: 'ult' });
                         if (ev.allyCount > 0) {
                             this.spawnFloatingText(uSrc.x, uSrc.y - 68, '血盟合擊 ×' + ev.allyCount + '（破部位）', '#fef08a', 14);
                         }
@@ -274,7 +525,7 @@
                             this.spawnSpriteFx('fx_heal', 11, chPos.x, chPos.y - 18, { duration: 0.58, fps: 16, scale: 1.05 });
                         }
                         if (ev.targetType !== 'player') {
-                            this.spawnFloatingText(chPos.x, chPos.y - 50, '+' + ev.amount, '#4ade80', 14);
+                            this.spawnFloatingText(chPos.x, chPos.y - 50, '+' + ev.amount, '#4ade80', 14, { style: 'heal' });
                         }
                         ctx.hud.appendLog('' + ev.compName + ' 對【' + ev.targetName + '】施放治癒術 +' + ev.amount + ' HP', '#86efac');
                     } else if (ev.type === 'companion_downed') {
@@ -528,7 +779,7 @@
                             ctx.hud.rpgSfx.playCue('potion_drink');
                         }
                         var hpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
-                        this.spawnFloatingText(hpPos.x, hpPos.y - 52, '+' + ev.amount, '#4ade80', 16);
+                        this.spawnFloatingText(hpPos.x, hpPos.y - 52, '+' + ev.amount, '#4ade80', 16, { style: 'heal' });
                         if (allowVfx) {
                             this.spawnSpriteFx('fx_heal', 11, hpPos.x, hpPos.y - 20, { duration: 0.65, fps: 16, scale: 1.15 });
                             this.spawnDynamicLight(hpPos.x, hpPos.y - 12, 0x4ade80, 125, 0.46, { intensity: 0.44 });
@@ -538,7 +789,7 @@
                         if (!this._lastLifestealFloatAt || lsNow - this._lastLifestealFloatAt >= 260) {
                             this._lastLifestealFloatAt = lsNow;
                             var lsPos = iso.gridToWorld(ev.u != null ? ev.u : engine.player.u, ev.v != null ? ev.v : engine.player.v, originX, originY);
-                            this.spawnFloatingText(lsPos.x + 14, lsPos.y - 46, '+' + (ev.amount || 0), '#fb7185', 13);
+                            this.spawnFloatingText(lsPos.x + 14, lsPos.y - 46, '+' + (ev.amount || 0), '#fb7185', 13, { style: 'heal' });
                         }
                     } else if (ev.type === 'player_recall') {
                         ctx.hud.rpgSfx.playSpell('傳送術');
@@ -613,9 +864,17 @@
                                     this.spawnDynamicLight(dp.x, dp.y - 10, 0xfacc15, 115, 0.24, { intensity: 0.45 });
                                 }
                             }
-                            var col = ev.crit ? '#ff3b30' : (ev.heavy ? '#fde047' : (ev.ele === 'fire' ? '#fb923c' : (ev.ele === 'magic' ? '#38bdf8' : '#ffffff')));
-                            var prefix = ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : '');
-                            this.spawnFloatingText(dp.x, dp.y - 50, prefix + ev.dmg, col, ev.crit || ev.heavy ? 18 : 14);
+                            var isUltDmg = ev.dmgCat === 'ult';
+                            var isSkillDmg = ev.dmgCat === 'skill';
+                            var floatStyle = isUltDmg ? 'ult' : (ev.crit ? 'crit' : ((isSkillDmg || ev.heavy) ? 'skill' : 'normal'));
+                            var col = isUltDmg ? (ev.crit ? '#ff4d2e' : '#fde047')
+                                : (ev.crit ? '#ff453a'
+                                    : (ev.heavy ? '#fde047'
+                                        : (isSkillDmg ? (ev.ele === 'fire' ? '#fb923c' : (ev.ele === 'magic' ? '#38bdf8' : '#fde68a'))
+                                            : (ev.ele === 'fire' ? '#fdba74' : (ev.ele === 'magic' ? '#7dd3fc' : '#f8f4e8')))));
+                            var prefix = isUltDmg ? (ev.crit ? '奧義爆擊 ' : '奧義 ') : (ev.crit ? '爆擊 ' : (ev.heavy ? '重擊 ' : ''));
+                            var fSize = isUltDmg ? 21 : (ev.crit ? 19 : (ev.heavy ? 17 : (isSkillDmg ? 16 : 14)));
+                            this.spawnFloatingText(dp.x, dp.y - 50, prefix + ev.dmg, col, fSize, { style: floatStyle });
                         }
                     } else if (ev.type === 'player_potion_used') {
                         if (!ev.unlimited && saveBridge && saveBridge.getStats().liveSyncEnabled) {
@@ -858,8 +1117,38 @@
                 var og = this.overlayGfx, vg = this.vfxGfx, dg = this.debugGfx;
                 og.clear(); vg.clear(); dg.clear();
 
-                // 繪製 BOSS 地面預警圈：統一高辨識亮紅外環＋脈衝高光，內圈保留各王主題色（電紫／烈焰橘／血紅）
+                // v5.2.0 首領半血狂暴（<= 50% HP）地面威壓脈衝（繪於紅圈預警底層且透明度嚴格 <= 0.34）
                 var nowMs = performance.now();
+                var allowVfx = ui.quality !== 'powersave';
+                var deadMobState = (combatApi && combatApi.MOB_STATES) ? combatApi.MOB_STATES.DEAD : 'DEAD';
+                if (allowVfx && engine && engine.state && Array.isArray(engine.state.mobs)) {
+                    for (var bi = 0; bi < engine.state.mobs.length; bi++) {
+                        var em = engine.state.mobs[bi];
+                        if (!em || em.role !== 'boss' || em.state === deadMobState || !(em.hp > 0)) continue;
+                        var hpRatio = em.hp / Math.max(1, em.maxHp);
+                        if (hpRatio > 0.50) continue;
+                        var bw = iso.gridToWorld(em.u, em.v, originX, originY);
+                        var isGiantEnrage = !!(MOB_SINGLE_DIR_DEFS[em.name] && MOB_SINGLE_DIR_DEFS[em.name].giantBoss);
+                        var eBaseRx = isGiantEnrage ? 92 : 54;
+                        var eBaseRy = isGiantEnrage ? 46 : 27;
+                        var ePulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0085 + bi * 1.1);
+                        var eScale = 0.94 + 0.14 * ePulse;
+                        var eBossCol = (ctx.mapData && ctx.mapData.atmosphere && ctx.mapData.atmosphere.bossAuraColor != null)
+                            ? ctx.mapData.atmosphere.bossAuraColor
+                            : (em.auraColor != null ? em.auraColor : 0xf97316);
+                        var eFillAlpha = Math.min(0.14, 0.07 + 0.06 * ePulse);
+                        var eOuterAlpha = Math.min(0.32, 0.18 + 0.14 * ePulse);
+                        var eInnerAlpha = Math.min(0.30, 0.16 + 0.14 * (1 - ePulse));
+                        vg.fillStyle(0x991b1b, eFillAlpha);
+                        vg.fillEllipse(bw.x, bw.y, eBaseRx * 2 * eScale, eBaseRy * 2 * eScale);
+                        vg.lineStyle(2.6, 0xdc2626, eOuterAlpha);
+                        vg.strokeEllipse(bw.x, bw.y, eBaseRx * 2 * eScale, eBaseRy * 2 * eScale);
+                        vg.lineStyle(1.8, eBossCol, eInnerAlpha);
+                        vg.strokeEllipse(bw.x, bw.y, eBaseRx * 1.48 * (1.06 - 0.08 * ePulse), eBaseRy * 1.48 * (1.06 - 0.08 * ePulse));
+                    }
+                }
+
+                // 繪製 BOSS 地面預警圈：統一高辨識亮紅外環＋脈衝高光，內圈保留各王主題色（電紫／烈焰橘／血紅）
                 for (var bci = 0; bci < engine.state.mobs.length; bci++) {
                     var bm = engine.state.mobs[bci];
                     if (bm.state === combatApi.MOB_STATES.DEAD || !bm.castState) continue;
@@ -1083,10 +1372,83 @@
                         var slEnd = slBaseAng + 0.95 + p * 0.65;
                         var slX = fx.x != null ? fx.x : fx.tx;
                         var slY = fx.y != null ? fx.y : fx.ty;
+                        if (fx.highEnchant) {
+                            vg.lineStyle(fx.crit ? 8.5 : 6.2, fx.outerColor || fx.color, alpha * 0.28);
+                            vg.beginPath(); vg.arc(slX, slY, slRad + 6, slStart - 0.16, slEnd + 0.16, false); vg.strokePath();
+                        }
                         vg.lineStyle(fx.crit ? 6.5 : 4.5, fx.color, alpha * 0.42);
                         vg.beginPath(); vg.arc(slX, slY, slRad, slStart, slEnd, false); vg.strokePath();
                         vg.lineStyle(fx.crit ? 2.4 : 1.8, 0xffffff, alpha * 0.95);
                         vg.beginPath(); vg.arc(slX, slY, slRad + 1, slStart + 0.12, slEnd - 0.08, false); vg.strokePath();
+                    } else if (fx.kind === 'magic_bolt') {
+                        var mbX = fx.sx + (fx.tx - fx.sx) * p;
+                        var mbY = fx.sy + (fx.ty - fx.sy) * p;
+                        var mbTailP = Math.max(0, p - 0.34);
+                        var mbTailX = fx.sx + (fx.tx - fx.sx) * mbTailP;
+                        var mbTailY = fx.sy + (fx.ty - fx.sy) * mbTailP;
+                        vg.lineStyle(fx.crit ? 7.5 : 5.4, fx.outerColor || 0xfacc15, alpha * 0.32);
+                        vg.lineBetween(mbTailX, mbTailY, mbX, mbY);
+                        vg.lineStyle(fx.crit ? 4.2 : 3.0, fx.color || 0x38bdf8, alpha * 0.82);
+                        vg.lineBetween(mbTailX, mbTailY, mbX, mbY);
+                        vg.lineStyle(1.8, 0xffffff, alpha * 0.95);
+                        vg.lineBetween(mbTailX + (mbX - mbTailX) * 0.35, mbTailY + (mbY - mbTailY) * 0.35, mbX, mbY);
+                        if (fx.withCore !== false) {
+                            vg.fillStyle(fx.outerColor || 0xfacc15, alpha * 0.30);
+                            vg.fillCircle(mbX, mbY, fx.crit ? 11.5 : 8.8);
+                            vg.fillStyle(fx.color || 0x38bdf8, alpha * 0.72);
+                            vg.fillCircle(mbX, mbY, fx.crit ? 6.6 : 5.2);
+                            vg.fillStyle(0xffffff, alpha * 0.96);
+                            vg.fillCircle(mbX, mbY, fx.crit ? 3.2 : 2.5);
+                        }
+                    } else if (fx.kind === 'qigu_wave') {
+                        var qwAng = fx.ang != null ? fx.ang : 0;
+                        var qwRad = 18 + p * 22;
+                        var qwStart = qwAng - 1.05 + p * 0.25;
+                        var qwEnd = qwAng + 1.05 + p * 0.25;
+                        var qwX = fx.x != null ? fx.x : fx.tx;
+                        var qwY = fx.y != null ? fx.y : fx.ty;
+                        vg.lineStyle(7.2, fx.color || 0xa855f7, alpha * 0.36);
+                        vg.beginPath(); vg.arc(qwX, qwY, qwRad + 4, qwStart, qwEnd, false); vg.strokePath();
+                        vg.lineStyle(3.2, fx.accentColor || 0xfde047, alpha * 0.88);
+                        vg.beginPath(); vg.arc(qwX, qwY, qwRad, qwStart + 0.14, qwEnd - 0.14, false); vg.strokePath();
+                        vg.lineStyle(1.6, 0xffffff, alpha * 0.92);
+                        vg.beginPath(); vg.arc(qwX, qwY, qwRad - 4, qwStart + 0.24, qwEnd - 0.24, false); vg.strokePath();
+                    } else if (fx.kind === 'cross_slash') {
+                        var csLen = (fx.size || 68) * (0.55 + p * 0.55);
+                        var csW = (fx.width || 5.5) * (1 - p * 0.45);
+                        var csAngles = fx.dual ? [fx.angle || 0.785, (fx.angle || 0.785) + Math.PI * 0.5] : [fx.angle || 0.785];
+                        for (var csi = 0; csi < csAngles.length; csi++) {
+                            var ca = csAngles[csi];
+                            var cDx = Math.cos(ca) * csLen;
+                            var cDy = Math.sin(ca) * csLen * 0.62;
+                            vg.lineStyle(csW + 4.0, fx.color || 0x93c5fd, alpha * 0.34);
+                            vg.lineBetween(fx.x - cDx, fx.y - cDy, fx.x + cDx, fx.y + cDy);
+                            vg.lineStyle(csW, fx.color || 0x93c5fd, alpha * 0.88);
+                            vg.lineBetween(fx.x - cDx, fx.y - cDy, fx.x + cDx, fx.y + cDy);
+                            vg.lineStyle(Math.max(1.4, csW * 0.38), fx.coreColor || 0xffffff, alpha * 0.96);
+                            vg.lineBetween(fx.x - cDx * 0.88, fx.y - cDy * 0.88, fx.x + cDx * 0.88, fx.y + cDy * 0.88);
+                        }
+                    } else if (fx.kind === 'diamond_pulse') {
+                        var dpRad = (fx.radiusPx || 110) * (0.28 + p * 0.82);
+                        var dpRx = dpRad;
+                        var dpRy = dpRad * 0.50;
+                        var dpPts = [
+                            { x: fx.x, y: fx.y - dpRy },
+                            { x: fx.x + dpRx, y: fx.y },
+                            { x: fx.x, y: fx.y + dpRy },
+                            { x: fx.x - dpRx, y: fx.y }
+                        ];
+                        vg.fillStyle(fx.color || 0xa855f7, alpha * 0.14);
+                        vg.fillPoints(dpPts, true);
+                        vg.lineStyle(4.2, fx.color || 0xa855f7, alpha * 0.88);
+                        vg.strokePoints(dpPts, true);
+                        vg.lineStyle(1.8, fx.accentColor || 0xffffff, alpha * 0.92);
+                        vg.strokePoints([
+                            { x: fx.x, y: fx.y - dpRy * 0.72 },
+                            { x: fx.x + dpRx * 0.72, y: fx.y },
+                            { x: fx.x, y: fx.y + dpRy * 0.72 },
+                            { x: fx.x - dpRx * 0.72, y: fx.y }
+                        ], true);
                     } else if (fx.kind === 'shock_ring') {
                         var srScale = 0.25 + p * 0.85;
                         vg.lineStyle(3.2 * (1 - p * 0.5), fx.color, alpha * 0.85);
@@ -1123,8 +1485,8 @@
                         vg.lineBetween(px - ux * 15, py - uy * 15, px - ux * 19 + nx * 3, py - uy * 19 + ny * 3);
                         vg.lineBetween(px - ux * 15, py - uy * 15, px - ux * 19 - nx * 3, py - uy * 19 - ny * 3);
                     } else if (fx.kind === 'arrow_trail') {
-                        var tStart = Math.max(0, p - 0.22);
-                        vg.lineStyle(1.4, 0xf1f5f9, 0.45 * alpha);
+                        var tStart = Math.max(0, p - 0.24);
+                        vg.lineStyle(fx.width || 1.4, fx.color || 0xf1f5f9, (fx.color ? 0.78 : 0.45) * alpha);
                         vg.lineBetween(
                             fx.sx + (fx.tx - fx.sx) * tStart, fx.sy + (fx.ty - fx.sy) * tStart,
                             fx.sx + (fx.tx - fx.sx) * p, fx.sy + (fx.ty - fx.sy) * p
@@ -1169,11 +1531,14 @@
                         vg.lineStyle(1.6, 0xffffff, alpha * 0.95);
                         vg.lineBetween(fx.sx, fx.sy, fx.tx, fx.ty);
                     } else if (fx.kind === 'pillar') {
-                        var hgt = 126 * (1 - p * 0.25);
-                        vg.fillStyle(fx.color, alpha * 0.38); vg.fillRect(fx.x - 10, fx.y - hgt, 20, hgt);
-                        vg.fillStyle(0xffffff, alpha * 0.72); vg.fillRect(fx.x - 3, fx.y - hgt, 6, hgt);
+                        var pScale = fx.widthScale || 1;
+                        var hgt = 126 * (1 - p * 0.25) * (pScale > 1 ? 1.18 : 1);
+                        var outerW = 20 * pScale;
+                        var innerW = 6 * pScale;
+                        vg.fillStyle(fx.color, alpha * 0.38); vg.fillRect(fx.x - outerW * 0.5, fx.y - hgt, outerW, hgt);
+                        vg.fillStyle(0xffffff, alpha * 0.72); vg.fillRect(fx.x - innerW * 0.5, fx.y - hgt, innerW, hgt);
                         vg.lineStyle(2, fx.color, alpha);
-                        vg.strokeEllipse(fx.x, fx.y, 36 * (0.7 + p * 0.5), 17 * (0.7 + p * 0.5));
+                        vg.strokeEllipse(fx.x, fx.y, 36 * pScale * (0.7 + p * 0.5), 17 * pScale * (0.7 + p * 0.5));
                     }
                 }
 

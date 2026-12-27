@@ -4,14 +4,20 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-28 · v5.1.0 2D 討伐殿堂即時 DPS 統計與歷史對比面板完成）
+## 目前狀態（2026-12-28 · v5.2.0 HD-2D 古典美術統一、八職特效打擊感與殿堂動態氛圍升級完成）
 
-- **本地最新已驗證版本 `v5.1.0`（`1228-0133` / `code-5d16b2e2e98e`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0133` / `code-5d16b2e2e98e`）。
-- **下一步**：① 視使用者需要推送本批 `v5.0.2 ~ v5.1.0` 更新至遠端；② 仍待整夜長掛實機觀測。
+- **本地最新已驗證版本 `v5.2.0`（`1228-0148` / `code-2799c8f0c34c`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0148` / `code-2799c8f0c34c`）。
+- **下一步**：① 視使用者需要推送本批 `v5.0.2 ~ v5.2.0` 更新至遠端；② 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.2.0 HD-2D 古典美術統一、八職打擊特效與 11 座殿堂動態氛圍升級（1228-0148 · Antigravity 兩路平行實作，基準 05babe718）**
+  - **古典美術統一與去藍灰（`styles/rpg-scene.css`、`rpg/rpg-scene-hud.js`，0 Emoji，`hud` 瘦身至 `2,181 <= 2,200` 行）**：`#rpg-boss-bar-wrap` 全面升級為原廠石板底＋古銅 9-Slice 細框（`l1_slate_tile_hd`＋`l1_window_frame_thin_9slice_hd`、`border-radius: 0`、深血鐵槽配熾紅熔金血條），與右側 DPS 面板及底部雙龍 HUD 100% 同源；清除選王難度／戰力按鈕（`#1d4ed8`）、隊伍／雷達按鈕、野外復活窗 `#rpg-death-banner` 與彈窗外框全數殘留現代藍灰，統一收斂為古銅暗金／羊皮暖金（僅保留 MP 與冰霜狀態用深冰青）。
+  - **戰鬥特效、八職奧義差異化與打擊感（`rpg/rpg-scene-vfx.js`，0 Emoji，0 新外部資源）**：接通 v5.0.4 法師 4.8 格遠程魔力彈（`magic_bolt` / `fx_lightarrow`＋動態光點＋命中星芒）與幻術奇古獸紫金靈能震波（`qigu_wave`＋火星）；物理高強化（`wpnEn >= 7`）與四元素武器依屬性渲染專屬劍氣與物理火星，爆擊補輕微震屏；全 8 職 `[R]` 終極奧義各自疊加專屬終結演出（`cross_slash`、五連翡翠光矢、`diamond_pulse`、雙層寬光柱、三層裂地震波等）；重做 `spawnFloatingText()` 採 `L1_PIXEL_FONT_STACK` 與 `normal/skill/crit/ult/heal` 分層彈跳縮放；新增首領半血（`<= 50% HP`）地面雙層呼吸威壓脈衝（透明度 `<= 0.34` 絕不遮紅圈、`powersave` 零開銷停用）。
+  - **近戰名牌避讓與 11 座殿堂動態氛圍（`rpg/rpg-scene-entities.js` `1,422 <= 1,450` 行、`rpg/rpg-scene-renderer.js`）**：實作零 GC 每幀名牌垂直避讓（`boss`/`player` 固定，低優先名牌水平 `< 56px` 且垂直 `< 13px` 自動向上錯開 `13px` 封頂 `26px`）並柔化滿血同伴名牌；11 座殿堂主題補齊差異化飄浮微粒（火星／水泡／細電絲／晶塵／虛空／星月銀塵／疾風／靈霧，總數 `<= 36`）與雙頻火盆動態呼吸暖光（僅 `hd2d` 啟用、`powersave` 停用）。
+  - **驗證**：新增 `tests/unit/v520-vfx-polish.test.mjs`（7 項）；雙簽章（`1228-0148` / `code-2799c8f0c34c`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、56 支單元測試 509/509、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 完成三斷點實機截圖目視驗收（`.scratch/v520-verify/run-v520-live.mjs`：`1280×800` 選王去藍灰 `overflowY=0`＋巴風特石板血條／名牌錯開／火星火盆、`1280×1080` 水龍神殿氣泡微粒＋底座 `22.1%` 零切底、`390×844` 手機 `overflowX=0`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v5.1.0 2D 討伐殿堂即時 DPS 統計、主角構成拆解與歷史戰績對比面板（1228-0133 · Antigravity 獨力實作，基準 59fa9276a）**
   - **按需獨立子模組 `rpg/rpg-scene-dps.js`（`MOD_RPG_DPS`，第 15 支 `optional: true` 子模組，0 Emoji，登入頁 0 KB）**：

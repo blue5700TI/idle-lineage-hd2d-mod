@@ -166,9 +166,9 @@
                     var hpBg = this.add.rectangle(0, 0, 38, 4, 0x080706, 0.9).setStrokeStyle(1, 0x5c4428, 0.92);
                     var hpFill = this.add.rectangle(0, 0, 36, 2.5, hpCol, 1).setOrigin(0, 0.5);
                     var label = this.add.text(0, 0, c.name, {
-                        font: '12px ' + L1_PIXEL_FONT_STACK,
+                        font: '10.5px ' + L1_PIXEL_FONT_STACK,
                         color: c.canHeal ? '#cfe3f5' : (c.kind === 'summon' ? '#dfd0f2' : '#cfe8c7'),
-                        stroke: '#070605', strokeThickness: 3
+                        stroke: '#070605', strokeThickness: 2.5
                     }).setOrigin(0.5, 1);
 
                     this.companionVisuals.set(c.uid, {
@@ -349,7 +349,8 @@
                         cvis._lastLabelColor = nextLabelColor;
                         cvis.label.setColor(nextLabelColor);
                     }
-                    cvis.label.setPosition(pos.x, pos.y - headOff - (isDowned ? 2 : 5)).setDepth(uiDepth + 0.1);
+                    var compLabelAlpha = (isDowned || ratio < 0.9) ? 1.0 : 0.78;
+                    cvis.label.setPosition(pos.x, pos.y - headOff - (isDowned ? 2 : 5)).setDepth(uiDepth + 0.1).setAlpha(compLabelAlpha);
                 }
             },
 
@@ -1141,7 +1142,7 @@
                     var uiDepth = 480000 + Math.round(pos.y);
                     if (vis._lastLocked !== isLocked) {
                         vis._lastLocked = isLocked;
-                        vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x334155, isLocked ? 1 : 0.9);
+                        vis.hpBg.setStrokeStyle(isLocked ? 1.5 : 1, isLocked ? 0xf87171 : 0x6b5031, isLocked ? 1 : 0.95);
                     }
                     vis.hpBg.setVisible(!hideWorldBossPlate).setPosition(pos.x, pos.y - headOffset).setDepth(uiDepth);
                     vis.hpFill.setVisible(!hideWorldBossPlate).setPosition(pos.x - (m.role === 'boss' ? 27 : 20), pos.y - headOffset).setScale(ratio, 1).setDepth(uiDepth + 0.05);
@@ -1157,6 +1158,70 @@
                         this.targetArrow.setPosition(lockedPos.x, lockedPos.y - lockedHeadOff - 22 + bobArr).setVisible(true);
                     } else {
                         this.targetArrow.setVisible(false);
+                    }
+                }
+            },
+
+            resolveNameplateOverlaps: function () {
+                // 每幀零配置名牌避讓：boss(固定) > player(固定) > normal mob > companion
+                var slots = this._plateSlots;
+                if (!slots) { slots = []; this._plateSlots = slots; }
+                var z = (this.cameras && this.cameras.main && this.cameras.main.zoom) ? this.cameras.main.zoom : 1;
+                var invZ = 1 / Math.max(0.25, z);
+                var n = 0;
+                function pushSlot(lbl, fixed) {
+                    if (!lbl || !lbl.visible) return;
+                    var s = slots[n];
+                    if (!s) { s = { label: null, sx: 0, sy: 0, baseY: 0, fixed: false }; slots[n] = s; }
+                    s.label = lbl;
+                    s.sx = lbl.x * z;
+                    s.sy = lbl.y * z;
+                    s.baseY = lbl.y;
+                    s.fixed = fixed;
+                    n++;
+                }
+                var mobs = engine && engine.state ? engine.state.mobs : null;
+                if (mobs && this.mobVisuals) {
+                    for (var bi = 0; bi < mobs.length; bi++) {
+                        if (mobs[bi].role !== 'boss') continue;
+                        var bvis = this.mobVisuals.get(mobs[bi].uid);
+                        if (bvis) pushSlot(bvis.label, true);
+                    }
+                }
+                if (this.playerLabel) pushSlot(this.playerLabel, true);
+                if (mobs && this.mobVisuals) {
+                    for (var mi = 0; mi < mobs.length; mi++) {
+                        if (mobs[mi].role === 'boss') continue;
+                        var mvis = this.mobVisuals.get(mobs[mi].uid);
+                        if (mvis) pushSlot(mvis.label, false);
+                    }
+                }
+                var comps = engine && engine.state ? engine.state.companions : null;
+                if (comps && this.companionVisuals) {
+                    for (var ci = 0; ci < comps.length; ci++) {
+                        var cvis = this.companionVisuals.get(comps[ci].uid);
+                        if (cvis) pushSlot(cvis.label, false);
+                    }
+                }
+                for (var i = 0; i < n; i++) {
+                    var cur = slots[i];
+                    if (cur.fixed) continue;
+                    var shiftPx = 0;
+                    for (var pass = 0; pass < 2; pass++) {
+                        var hit = false;
+                        for (var j = 0; j < i; j++) {
+                            var oth = slots[j];
+                            if (Math.abs(cur.sx - oth.sx) < 56 && Math.abs((cur.sy - shiftPx) - oth.sy) < 13) {
+                                hit = true;
+                                break;
+                            }
+                        }
+                        if (!hit) break;
+                        shiftPx = Math.min(26, shiftPx + 13);
+                    }
+                    if (shiftPx > 0) {
+                        cur.sy -= shiftPx;
+                        cur.label.setY(cur.baseY - shiftPx * invZ);
                     }
                 }
             },
@@ -1297,6 +1362,7 @@
                 }
                 var targetPos = ctx.hud.computeOpeningCamFocus(pgp.u, pgp.v);
                 this.centerCameraSafely(targetPos.x, targetPos.y);
+                if (this.resolveNameplateOverlaps) this.resolveNameplateOverlaps();
 
                 if (this.portalLabels && this.portalLabels.length) {
                     var hideFarPortalLabel = !!(ctx.mapData && ctx.mapData.isBossHall);
