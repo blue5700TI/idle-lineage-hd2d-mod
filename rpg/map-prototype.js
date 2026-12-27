@@ -25,7 +25,9 @@
         SAFE: 2,
         WATER: 3,
         STONE: 4,
-        ALTAR: 5
+        ALTAR: 5,
+        SHALLOW_WATER: 6,
+        LAVA_EDGE: 7
     });
 
     // 障礙/裝飾類型（independent of ground）
@@ -604,6 +606,8 @@
         var altarCenter = { u: 13.5, v: 10.0 };
         var bossSpawn = { u: 13.5, v: 10.0 };
         var coverPillars = [];
+        var terrainBeacons = [];
+        var terrainLabel = '';
         var decorProps = [];
         var atmosphere = null;
         var backdrop = null;
@@ -895,50 +899,52 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 東南側雙火盆石拱橋（1:1 對齊 calib_antaras.png u=24..31, v=14..18）
-            carveRect(23, 14, 27, 18, GROUND.ROAD);
-            carveRect(27, 14, 31, 18, GROUND.SAFE);
-
-            // 中央八角古符文石臺（1:1 對齊 calib_antaras.png，半徑 10.2 格）
-            for (var au = 5; au <= 27; au++) {
-                for (var av = 5; av <= 27; av++) {
-                    var distA = Math.hypot(au - 16.0, av - 16.0);
-                    if (distA <= 10.2) {
-                        carveTile(au, av, distA <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
-                    }
+            // 龍之谷地底天然鐘乳石溶洞（1:1 對齊 calib_antaras.png，不規則岩床＋東南隧道口）
+            for (var au = 7; au <= 27; au++) {
+                for (var av = 7; av <= 26; av++) {
+                    var sumA = au + av;
+                    if (sumA < 19 || sumA > 48) continue;
+                    if (au === 7 && av < 14) continue;
+                    if (av === 7 && au > 22) continue;
+                    if (av === 26 && (au < 15 || au > 22)) continue;
+                    var distA = Math.hypot(au - 16.0, av - 15.5);
+                    carveTile(au, av, distA <= 3.8 ? GROUND.ALTAR : GROUND.STONE);
                 }
             }
+            // 東南天然隧道入口安全區
+            carveRect(25, 14, 29, 19, GROUND.ROAD);
+            carveRect(26, 15, 29, 19, GROUND.SAFE);
 
-            spawnPoint = { u: 28.5, v: 16.5 };
-            portalPoint = { u: 29, v: 17 };
-            altarCenter = { u: 16.0, v: 16.0 };
-            bossSpawn = { u: 16.0, v: 16.0 };
+            spawnPoint = { u: 27.5, v: 16.5 };
+            portalPoint = { u: 28, v: 17 };
+            altarCenter = { u: 16.0, v: 15.5 };
+            bossSpawn = { u: 16.0, v: 15.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
+            // 3 座發光翠綠晶柱實體掩體（1:1 對齊 calib_antaras.png 柱基：9,16 / 19,11 / 18,25）
             coverPillars = [
-                { u: 7, v: 11, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
-                { u: 11, v: 7, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
-                { u: 11, v: 25, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false },
-                { u: 24, v: 11, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false }
+                { u: 9, v: 16, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false, terrainCover: true, coverRadius: 3.8, label: '翠綠晶柱' },
+                { u: 19, v: 11, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false, terrainCover: true, coverRadius: 3.8, label: '翠綠晶柱' },
+                { u: 18, v: 25, kind: 'earth_crystal_pillar', texKey: 'arena_pillar_earth', destructible: false, terrainCover: true, coverRadius: 3.8, label: '翠綠晶柱' }
             ];
+            terrainLabel = '地形機制：躲在 3 座翠綠晶柱後方可抵擋首領範圍技 65% 傷害並免暈眩';
             decorProps = [
-                { kind: 'earth_crystal', u: 7, v: 11 },
-                { kind: 'earth_crystal', u: 11, v: 7 },
-                { kind: 'earth_crystal', u: 11, v: 25 },
-                { kind: 'earth_crystal', u: 24, v: 11 }
+                { kind: 'earth_crystal', u: 9, v: 16 },
+                { kind: 'earth_crystal', u: 19, v: 11 },
+                { kind: 'earth_crystal', u: 18, v: 25 }
             ];
             atmosphere = {
                 theme: 'earth_lair',
                 hazardKind: 'poison',
-                vignetteColor: 'rgba(8, 22, 14, 0.58)',
+                vignetteColor: 'rgba(8, 22, 14, 0.56)',
                 particleKind: 'spore',
                 bossAuraColor: 0x22c55e,
                 lightPoints: [
-                    { u: 16.0, v: 16.0, color: 0x22c55e, radius: 195, intensity: 0.24, phase: 0.3 },
-                    { u: 26.0, v: 14.5, color: 0xf59e0b, radius: 130, intensity: 0.32, phase: 1.1 },
-                    { u: 26.0, v: 18.5, color: 0xf59e0b, radius: 130, intensity: 0.32, phase: 2.0 },
-                    { u: 8.0, v: 8.0, color: 0x10b981, radius: 160, intensity: 0.28, phase: 2.9 },
-                    { u: 22.0, v: 8.0, color: 0x10b981, radius: 160, intensity: 0.28, phase: 3.7 }
+                    { u: 16.0, v: 15.5, color: 0x22c55e, radius: 195, intensity: 0.22, phase: 0.3 },
+                    { u: 9.0, v: 16.0, color: 0x10b981, radius: 155, intensity: 0.32, phase: 1.1 },
+                    { u: 19.0, v: 11.0, color: 0x10b981, radius: 155, intensity: 0.32, phase: 2.0 },
+                    { u: 18.0, v: 25.0, color: 0x10b981, radius: 155, intensity: 0.32, phase: 2.9 },
+                    { u: 28.0, v: 17.0, color: 0xf59e0b, radius: 135, intensity: 0.28, phase: 3.7 }
                 ]
             };
         } else if (bId === 'fafurion') {
@@ -954,50 +960,50 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 東南側沉沒神殿拱橋（1:1 對齊 calib_fafurion.png u=24..31, v=14..18）
-            carveRect(23, 14, 27, 18, GROUND.ROAD);
-            carveRect(27, 14, 31, 18, GROUND.SAFE);
+            // 半淹沒神殿十字大理石長廊（1:1 對齊 calib_fafurion.png：NW-SE 與 SW-NE 兩條寬廊）
+            carveRect(4, 11, 28, 19, GROUND.STONE);
+            carveRect(11, 4, 19, 28, GROUND.STONE);
+            carveRect(13, 13, 17, 17, GROUND.ALTAR);
+            // 四角靈泉浸水池（可涉水通行：消灼燒＋每 2 秒回 4 MP＋移速 -12%）
+            carveRect(5, 5, 10, 10, GROUND.SHALLOW_WATER);
+            carveRect(5, 20, 10, 26, GROUND.SHALLOW_WATER);
+            carveRect(20, 5, 26, 10, GROUND.SHALLOW_WATER);
+            carveRect(20, 20, 26, 26, GROUND.SHALLOW_WATER);
+            // 東南大理石長廊安全整備區
+            carveRect(25, 13, 28, 18, GROUND.SAFE);
 
-            // 中央八角沉沒神殿平臺（1:1 對齊 calib_fafurion.png，半徑 10.4 格）
-            for (var fu = 5; fu <= 27; fu++) {
-                for (var fv = 5; fv <= 27; fv++) {
-                    var distF = Math.hypot(fu - 16.0, fv - 16.0);
-                    if (distF <= 10.4) {
-                        carveTile(fu, fv, distF <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
-                    }
-                }
-            }
-
-            spawnPoint = { u: 28.5, v: 16.5 };
-            portalPoint = { u: 29, v: 17 };
-            altarCenter = { u: 16.0, v: 16.0 };
-            bossSpawn = { u: 16.0, v: 16.0 };
+            spawnPoint = { u: 26.5, v: 15.5 };
+            portalPoint = { u: 27, v: 16 };
+            altarCenter = { u: 15.0, v: 15.0 };
+            bossSpawn = { u: 15.0, v: 15.0 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
+            // 十字內角 4 座破碎珊瑚大理石柱（1:1 對齊 calib_fafurion.png：9,9 / 9,20 / 20,9 / 20,20）
             coverPillars = [
-                { u: 7, v: 10, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
-                { u: 11, v: 6, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
-                { u: 12, v: 25, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false },
-                { u: 25, v: 11, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false }
+                { u: 9, v: 9, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false, terrainCover: true, coverRadius: 3.4, label: '神殿斷柱' },
+                { u: 9, v: 20, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false, terrainCover: true, coverRadius: 3.4, label: '神殿斷柱' },
+                { u: 20, v: 9, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false, terrainCover: true, coverRadius: 3.4, label: '神殿斷柱' },
+                { u: 20, v: 20, kind: 'ice_obelisk_pillar', texKey: 'arena_pillar_ice', destructible: false, terrainCover: true, coverRadius: 3.4, label: '神殿斷柱' }
             ];
+            terrainLabel = '地形機制：四角靈泉池可消灼燒並每 2 秒回魔 +4（移速 -12%）；內角斷柱可擋招';
             decorProps = [
-                { kind: 'ice_obelisk', u: 7, v: 10 },
-                { kind: 'ice_obelisk', u: 11, v: 6 },
-                { kind: 'ice_obelisk', u: 12, v: 25 },
-                { kind: 'ice_obelisk', u: 25, v: 11 }
+                { kind: 'ice_obelisk', u: 9, v: 9 },
+                { kind: 'ice_obelisk', u: 9, v: 20 },
+                { kind: 'ice_obelisk', u: 20, v: 9 },
+                { kind: 'ice_obelisk', u: 20, v: 20 }
             ];
             atmosphere = {
                 theme: 'water_lair',
                 hazardKind: 'frost',
-                vignetteColor: 'rgba(6, 18, 32, 0.58)',
+                vignetteColor: 'rgba(6, 18, 32, 0.56)',
                 particleKind: 'mist',
                 bossAuraColor: 0x38bdf8,
                 lightPoints: [
-                    { u: 16.0, v: 16.0, color: 0x38bdf8, radius: 200, intensity: 0.28, phase: 0.5 },
-                    { u: 7.0, v: 10.0, color: 0x7dd3fc, radius: 150, intensity: 0.30, phase: 1.4 },
-                    { u: 11.0, v: 6.0, color: 0x7dd3fc, radius: 150, intensity: 0.30, phase: 2.3 },
-                    { u: 25.0, v: 11.0, color: 0x38bdf8, radius: 150, intensity: 0.30, phase: 3.1 },
-                    { u: 12.0, v: 25.0, color: 0x38bdf8, radius: 150, intensity: 0.28, phase: 4.0 }
+                    { u: 15.0, v: 15.0, color: 0x38bdf8, radius: 195, intensity: 0.24, phase: 0.5 },
+                    { u: 7.5, v: 7.5, color: 0x2dd4bf, radius: 150, intensity: 0.30, phase: 1.4 },
+                    { u: 7.5, v: 23.0, color: 0x2dd4bf, radius: 150, intensity: 0.30, phase: 2.3 },
+                    { u: 23.0, v: 7.5, color: 0x2dd4bf, radius: 150, intensity: 0.30, phase: 3.1 },
+                    { u: 23.0, v: 23.0, color: 0x2dd4bf, radius: 150, intensity: 0.30, phase: 4.0 }
                 ]
             };
         } else if (bId === 'lindvior') {
@@ -1013,50 +1019,45 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 東南側暴風天空石橋（1:1 對齊 calib_lindvior.png u=25..31, v=14..18）
-            carveRect(24, 14, 27, 18, GROUND.ROAD);
-            carveRect(27, 14, 31, 18, GROUND.SAFE);
+            // 暴風峽谷高空長廊斷橋（1:1 對齊 calib_lindvior.png：u=3..29, v=11..19）
+            carveRect(3, 11, 29, 19, GROUND.STONE);
+            carveRect(13, 13, 18, 17, GROUND.ALTAR);
+            // 中段雙側突出的避雷晶碑平臺
+            carveRect(13, 7, 17, 11, GROUND.STONE);
+            carveRect(14, 19, 18, 23, GROUND.STONE);
+            // 東南橋頭安全整備區
+            carveRect(25, 12, 29, 18, GROUND.SAFE);
 
-            // 中央八角暴風神殿平臺（1:1 對齊 calib_lindvior.png，半徑 10.6 格）
-            for (var lu = 5; lu <= 27; lu++) {
-                for (var lv = 5; lv <= 27; lv++) {
-                    var distL = Math.hypot(lu - 16.0, lv - 16.0);
-                    if (distL <= 10.6) {
-                        carveTile(lu, lv, distL <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
-                    }
-                }
-            }
-
-            spawnPoint = { u: 28.5, v: 16.5 };
-            portalPoint = { u: 29, v: 17 };
-            altarCenter = { u: 16.0, v: 16.0 };
-            bossSpawn = { u: 16.0, v: 16.0 };
+            spawnPoint = { u: 27.0, v: 15.0 };
+            portalPoint = { u: 28, v: 15 };
+            altarCenter = { u: 15.5, v: 15.0 };
+            bossSpawn = { u: 15.5, v: 15.0 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
+            // 雙側避雷晶碑（實體碰撞＋引雷充能 [R] 奧義）
             coverPillars = [
-                { u: 7, v: 10, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
-                { u: 10, v: 24, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
-                { u: 21, v: 25, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false },
-                { u: 22, v: 7, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false }
+                { u: 15, v: 8, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false, label: '北側避雷晶碑' },
+                { u: 16, v: 22, kind: 'storm_spire_pillar', texKey: 'arena_pillar_storm', destructible: false, label: '南側避雷晶碑' }
             ];
+            terrainBeacons = [
+                { u: 15, v: 8, kind: 'lightning_rod', radius: 4.5, energyGain: 12, label: '北側避雷晶碑' },
+                { u: 16, v: 22, kind: 'lightning_rod', radius: 4.5, energyGain: 12, label: '南側避雷晶碑' }
+            ];
+            terrainLabel = '地形機制：引導風龍在雙側避雷晶碑附近落雷，晶碑將吸雷為全隊充能 [R] 奧義 +12%';
             decorProps = [
-                { kind: 'storm_spire', u: 7, v: 10 },
-                { kind: 'storm_spire', u: 10, v: 24 },
-                { kind: 'storm_spire', u: 21, v: 25 },
-                { kind: 'storm_spire', u: 22, v: 7 }
+                { kind: 'storm_spire', u: 15, v: 8 },
+                { kind: 'storm_spire', u: 16, v: 22 }
             ];
             atmosphere = {
                 theme: 'wind_lair',
                 hazardKind: 'storm',
-                vignetteColor: 'rgba(12, 16, 28, 0.58)',
+                vignetteColor: 'rgba(12, 16, 28, 0.56)',
                 particleKind: 'spark',
                 bossAuraColor: 0xa78bfa,
                 lightPoints: [
-                    { u: 16.0, v: 16.0, color: 0xc4b5fd, radius: 195, intensity: 0.25, phase: 0.4 },
-                    { u: 7.0, v: 10.0, color: 0x818cf8, radius: 155, intensity: 0.32, phase: 1.2 },
-                    { u: 22.0, v: 7.0, color: 0x38bdf8, radius: 155, intensity: 0.32, phase: 2.2 },
-                    { u: 10.0, v: 24.0, color: 0xa78bfa, radius: 150, intensity: 0.30, phase: 3.0 },
-                    { u: 21.0, v: 25.0, color: 0x818cf8, radius: 150, intensity: 0.30, phase: 3.9 }
+                    { u: 15.5, v: 15.0, color: 0xc4b5fd, radius: 195, intensity: 0.24, phase: 0.4 },
+                    { u: 15.0, v: 8.0, color: 0x38bdf8, radius: 170, intensity: 0.36, phase: 1.2 },
+                    { u: 16.0, v: 22.0, color: 0x38bdf8, radius: 170, intensity: 0.36, phase: 2.6 }
                 ]
             };
         } else if (meta && meta.toiArena) {
@@ -1073,37 +1074,58 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 東南側石橋安全整備區 (u=24..31, v=14..18)
-            carveRect(24, 14, 27, 18, GROUND.ROAD);
-            carveRect(27, 14, 31, 18, GROUND.SAFE);
-
-            // 中央寬闊八角／圓形傲慢大廳平臺（半徑 10.6 格）
-            for (var tu = 5; tu <= 27; tu++) {
-                for (var tv = 5; tv <= 27; tv++) {
-                    var distT = Math.hypot(tu - 16.0, tv - 16.0);
-                    if (distT <= 10.6) {
-                        carveTile(tu, tv, distT <= 4.4 ? GROUND.ALTAR : GROUND.STONE);
+            if (isSummit) {
+                // 91F–100F 星月死神祭壇保留圓壇特色
+                carveRect(24, 14, 27, 18, GROUND.ROAD);
+                carveRect(27, 14, 31, 18, GROUND.SAFE);
+                for (var tu = 5; tu <= 27; tu++) {
+                    for (var tv = 5; tv <= 27; tv++) {
+                        var distT = Math.hypot(tu - 16.0, tv - 16.0);
+                        if (distT <= 10.6) {
+                            carveTile(tu, tv, distT <= 4.4 ? GROUND.ALTAR : GROUND.STONE);
+                        }
                     }
                 }
+                spawnPoint = { u: 28.5, v: 16.5 };
+                portalPoint = { u: 29, v: 17 };
+                altarCenter = { u: 16.0, v: 16.0 };
+                bossSpawn = { u: 16.0, v: 16.0 };
+                props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+                coverPillars = [
+                    { u: 7, v: 9, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                    { u: 9, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                    { u: 22, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                    { u: 23, v: 8, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false }
+                ];
+            } else {
+                // 41F–81F 傲慢之塔長方形寬闊紅毯哥德大廳（1:1 對齊 calib_toi_hall.png：u=7..27, v=7..23）
+                carveRect(7, 7, 27, 23, GROUND.STONE);
+                carveRect(10, 14, 27, 16, GROUND.ROAD);
+                carveRect(12, 13, 17, 17, GROUND.ALTAR);
+                carveRect(25, 13, 28, 17, GROUND.SAFE);
+
+                spawnPoint = { u: 26.5, v: 15.0 };
+                portalPoint = { u: 27, v: 15 };
+                altarCenter = { u: 14.5, v: 15.0 };
+                bossSpawn = { u: 14.5, v: 15.0 };
+                props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+                // 雙排 6 根高大哥德石柱（1:1 對齊 calib_toi_hall.png，皆為可擋招掩體柱）
+                coverPillars = [
+                    { u: 12, v: 10, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' },
+                    { u: 17, v: 10, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' },
+                    { u: 22, v: 10, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' },
+                    { u: 11, v: 20, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' },
+                    { u: 16, v: 20, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' },
+                    { u: 21, v: 20, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.6, label: '哥德石柱' }
+                ];
+                terrainLabel = '地形機制：長廳雙排 6 座哥德石柱可作為掩體，躲在柱後可抵擋首領範圍技 65% 傷害';
             }
-
-            spawnPoint = { u: 28.5, v: 16.5 };
-            portalPoint = { u: 29, v: 17 };
-            altarCenter = { u: 16.0, v: 16.0 };
-            bossSpawn = { u: 16.0, v: 16.0 };
-            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
-
-            coverPillars = [
-                { u: 7, v: 9, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 9, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 22, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 23, v: 8, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false }
-            ];
             decorProps = [];
             atmosphere = {
                 theme: arenaTheme,
                 hazardKind: 'abyss',
-                vignetteColor: isSummit ? 'rgba(10, 8, 22, 0.62)' : 'rgba(14, 10, 12, 0.58)',
+                vignetteColor: isSummit ? 'rgba(10, 8, 22, 0.62)' : 'rgba(14, 10, 12, 0.56)',
                 particleKind: isSummit ? 'spirit_mist' : 'ember',
                 bossAuraColor: isSummit ? 0xa855f7 : 0xe11d48,
                 lightPoints: isSummit ? [
@@ -1113,11 +1135,11 @@
                     { u: 9.0, v: 24.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 2.9 },
                     { u: 22.0, v: 24.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 3.7 }
                 ] : [
-                    { u: 16.0, v: 16.0, color: 0xf43f5e, radius: 190, intensity: 0.24, phase: 0.4 },
-                    { u: 7.0, v: 9.0, color: 0xf97316, radius: 145, intensity: 0.32, phase: 1.0 },
-                    { u: 23.0, v: 8.0, color: 0xf97316, radius: 145, intensity: 0.32, phase: 1.9 },
-                    { u: 9.0, v: 24.0, color: 0xf59e0b, radius: 145, intensity: 0.32, phase: 2.8 },
-                    { u: 22.0, v: 24.0, color: 0xf59e0b, radius: 145, intensity: 0.32, phase: 3.6 }
+                    { u: 14.5, v: 15.0, color: 0xf43f5e, radius: 190, intensity: 0.22, phase: 0.4 },
+                    { u: 12.0, v: 7.0, color: 0xf97316, radius: 135, intensity: 0.32, phase: 1.0 },
+                    { u: 21.0, v: 7.0, color: 0xf97316, radius: 135, intensity: 0.32, phase: 1.9 },
+                    { u: 9.0, v: 21.0, color: 0xf59e0b, radius: 135, intensity: 0.32, phase: 2.8 },
+                    { u: 26.0, v: 15.0, color: 0xf59e0b, radius: 135, intensity: 0.30, phase: 3.6 }
                 ]
             };
         } else if (bId === 'valakas') {
@@ -1134,54 +1156,50 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 2. 東南側玄武岩拱橋（對齊 calib_valakas.png 右下拱橋 u=24..30, v=16..20）＋橋上安全整備區
-            carveRect(22, 16, 26, 20, GROUND.ROAD);
-            carveRect(26, 16, 30, 20, GROUND.SAFE);
-
-            // 3. 中央寬闊火山玄武岩圓形戰場（1:1 對齊 calib_valakas.png，半徑 10.4 格）
-            for (var vu = 4; vu <= 26; vu++) {
-                for (var vv = 4; vv <= 26; vv++) {
-                    var duV = vu - 15.5;
-                    var dvV = vv - 15.5;
-                    var distV = Math.hypot(duV, dvV);
-                    if (distV <= 10.4) {
-                        carveTile(vu, vv, distV <= 4.2 ? GROUND.ALTAR : GROUND.STONE);
-                    }
+            // 2. 西北至中央不規則玄武岩主島（1:1 對齊 calib_valakas.png：實心岩面 u=5..20, v=5..19，扣除東北／西南／橋下熔岩河口）
+            for (var vu = 5; vu <= 20; vu++) {
+                for (var vv = 5; vv <= 19; vv++) {
+                    if (vu >= 18 && vv <= 11) continue; // 東北熔岩河切口
+                    if (vu <= 10 && vv >= 18) continue; // 西南熔岩瀑布切口
+                    if (vu >= 18 && vv >= 19) continue; // 岩橋南側熔岩峽口
+                    var isEdgeLava = (vu === 5 || vv === 5 || (vu === 20 && vv <= 13) || (vv === 19 && vu <= 17));
+                    var distV = Math.hypot(vu - 13.5, vv - 13.5);
+                    carveTile(vu, vv, isEdgeLava ? GROUND.LAVA_EDGE : (distV <= 3.6 ? GROUND.ALTAR : GROUND.STONE));
                 }
             }
+            // 3. 跨越熔岩河之天然黑曜岩寬橋（u=19..24, v=14..18）＋ 東南進場安全岩臺（u=23..29, v=15..22）
+            carveRect(19, 14, 24, 18, GROUND.ROAD);
+            carveRect(23, 15, 29, 22, GROUND.SAFE);
 
-            spawnPoint = { u: 28.5, v: 18.0 };
-            portalPoint = { u: 29, v: 19 };
-            altarCenter = { u: 16.5, v: 16.5 };
-            bossSpawn = { u: 16.5, v: 16.5 };
+            spawnPoint = { u: 26.5, v: 18.5 };
+            portalPoint = { u: 27, v: 19 };
+            altarCenter = { u: 13.5, v: 13.5 };
+            bossSpawn = { u: 13.5, v: 13.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 外緣 4 座火山玄武岩尖柱（對齊 calib_valakas.png 柱基，位於平臺邊緣不阻擋繞背）
+            // 4. 主島邊緣 2 座黑曜岩尖柱掩體（位於熔岩裂口旁，不阻礙中路繞背）
             coverPillars = [
-                { u: 5, v: 9, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
-                { u: 11, v: 4, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
-                { u: 10, v: 26, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false },
-                { u: 26, v: 12, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false }
+                { u: 8, v: 11, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false, terrainCover: true, coverRadius: 3.4, label: '黑曜岩柱' },
+                { u: 17, v: 9, kind: 'volcanic_spire_pillar', texKey: 'arena_pillar_volcanic', destructible: false, terrainCover: true, coverRadius: 3.4, label: '黑曜岩柱' }
             ];
+            terrainLabel = '地形機制：主島外緣炙熱熔岩帶會造成地熱灼傷（瞬移與散開將自動避開），請善用中路岩臺與岩橋拉扯';
             decorProps = [
-                { kind: 'volcanic_vent', u: 15, v: 15 },
-                { kind: 'volcanic_spire', u: 5, v: 9 },
-                { kind: 'volcanic_spire', u: 11, v: 4 },
-                { kind: 'volcanic_spire', u: 10, v: 26 },
-                { kind: 'volcanic_spire', u: 26, v: 12 }
+                { kind: 'volcanic_vent', u: 13, v: 13 },
+                { kind: 'volcanic_spire', u: 8, v: 11 },
+                { kind: 'volcanic_spire', u: 17, v: 9 }
             ];
             atmosphere = {
                 theme: 'volcanic_lair',
                 hazardKind: 'lava',
-                vignetteColor: 'rgba(26, 6, 4, 0.60)',
+                vignetteColor: 'rgba(26, 6, 4, 0.58)',
                 particleKind: 'ember',
                 bossAuraColor: 0xf97316,
                 lightPoints: [
-                    { u: 15.0, v: 15.0, color: 0xf97316, radius: 210, intensity: 0.30, phase: 0.4 },
-                    { u: 5.5, v: 24.5, color: 0xea580c, radius: 170, intensity: 0.34, phase: 1.2 },
-                    { u: 24.5, v: 6.5, color: 0xdc2626, radius: 165, intensity: 0.32, phase: 2.1 },
-                    { u: 21.5, v: 24.5, color: 0xf97316, radius: 160, intensity: 0.30, phase: 3.0 },
-                    { u: 7.0, v: 6.5, color: 0xdc2626, radius: 145, intensity: 0.25, phase: 3.9 }
+                    { u: 13.5, v: 13.5, color: 0xf97316, radius: 205, intensity: 0.26, phase: 0.4 },
+                    { u: 10.0, v: 24.0, color: 0xea580c, radius: 180, intensity: 0.36, phase: 1.2 },
+                    { u: 21.0, v: 9.0, color: 0xdc2626, radius: 180, intensity: 0.36, phase: 2.1 },
+                    { u: 21.5, v: 19.5, color: 0xf97316, radius: 150, intensity: 0.28, phase: 3.0 },
+                    { u: 7.0, v: 8.0, color: 0xdc2626, radius: 150, intensity: 0.26, phase: 3.9 }
                 ]
             };
         } else {
@@ -1307,6 +1325,8 @@
             portals: portals,
             altarCenter: altarCenter,
             coverPillars: coverPillars,
+            terrainBeacons: terrainBeacons,
+            terrainLabel: terrainLabel,
             decorProps: decorProps,
             atmosphere: atmosphere,
             ground: ground,

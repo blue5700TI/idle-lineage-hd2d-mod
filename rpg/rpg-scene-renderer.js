@@ -231,6 +231,8 @@
                             if (gt === G.ROAD) { fill = isDungeon ? (checker ? '#443e37' : '#3d3730') : (checker ? '#57534e' : '#4e4a46'); stroke = 'rgba(107,101,95,0.45)'; }
                             else if (gt === G.SAFE) { fill = isDungeon ? (checker ? '#3b3328' : '#332b22') : (checker ? '#2d4a3e' : '#264136'); stroke = 'rgba(217,119,6,0.55)'; }
                             else if (gt === G.ALTAR) { fill = checker ? '#3a1219' : '#2b0d13'; stroke = 'rgba(239,68,68,0.42)'; }
+                            else if (gt === G.SHALLOW_WATER) { fill = checker ? '#134e4a' : '#115e59'; stroke = 'rgba(45,212,191,0.52)'; }
+                            else if (gt === G.LAVA_EDGE) { fill = checker ? '#7c2d12' : '#9a3412'; stroke = 'rgba(251,146,60,0.62)'; }
                             else if (gt === G.WATER) { fill = checker ? '#0c4a6e' : '#0a3f5e'; stroke = 'rgba(2,132,199,0.5)'; }
                             else if (gt === G.STONE) { fill = isDungeon ? (checker ? '#2f2b27' : '#292522') : (checker ? '#334155' : '#293548'); stroke = isDungeon ? 'rgba(92,83,74,0.45)' : 'rgba(71,85,105,0.5)'; }
                         }

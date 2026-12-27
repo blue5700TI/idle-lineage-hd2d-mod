@@ -978,7 +978,9 @@
             manualMovePauseUntil: 0, // 手動走位後暫停自動追擊到此時間點
             learnedSkills: null, // 已學技能（陣列或 {id: 真值}），決定可用的限時護盾
             tacticalShieldId: null, // 指定使用哪一招限時護盾
-            teleportScrolls: 0
+            teleportScrolls: 0,
+            terrainLavaAccum: 0,
+            terrainWaterAccum: 0
         };
         applyPlayerProfile(baseP);
 
@@ -1574,9 +1576,174 @@
             return null;
         }
 
+        var GROUND_SHALLOW_WATER = 6;
+        var GROUND_LAVA_EDGE = 7;
+        var TERRAIN_COVER_DMG_MULT = 0.35;
+        var TERRAIN_LAVA_TICK_SEC = 1.5;
+        var TERRAIN_LAVA_HP_PCT = 0.025;
+        var TERRAIN_WATER_TICK_SEC = 2.0;
+        var TERRAIN_WATER_MP_GAIN = 4;
+        var TERRAIN_WATER_SPEED_MULT = 0.88;
+
+        function getGroundAt(u, v) {
+            if (!map || typeof map.getGround !== 'function') return 0;
+            return map.getGround(Math.floor(u), Math.floor(v));
+        }
+
         function isInSafeZone(u, v) {
-            if (!map) return false;
-            return map.getGround(Math.floor(u), Math.floor(v)) === 2; // GROUND.SAFE = 2
+            return getGroundAt(u, v) === 2; // GROUND.SAFE = 2
+        }
+
+        // v5.3.0 機制 1：判斷單位是否位於可擋招掩體柱（terrainCover）後方陰影錐內
+        function findCoveringPillar(casterU, casterV, unitU, unitV) {
+            if (!map || !Array.isArray(map.coverPillars) || !map.coverPillars.length) return null;
+            var best = null;
+            var bestDist = Infinity;
+            for (var i = 0; i < map.coverPillars.length; i++) {
+                var p = map.coverPillars[i];
+                if (!p || !p.terrainCover) continue;
+                var pu = p.u + 0.5;
+                var pv = p.v + 0.5;
+                var coverRad = p.coverRadius || 3.6;
+                var dUnitPillar = dist2D(unitU, unitV, pu, pv);
+                if (dUnitPillar > coverRad) continue;
+                var dCasterUnit = dist2D(casterU, casterV, unitU, unitV);
+                var dCasterPillar = dist2D(casterU, casterV, pu, pv);
+                if (dCasterPillar < 0.35 || dCasterUnit <= dCasterPillar + 0.15) continue;
+                var ux = unitU - casterU;
+                var uy = unitV - casterV;
+                var px = pu - casterU;
+                var py = pv - casterV;
+                var cosAng = (px * ux + py * uy) / (dCasterPillar * dCasterUnit);
+                // 點到施法者→目標線段的垂直距離
+                var tProj = Math.max(0, Math.min(1, (px * ux + py * uy) / (dCasterUnit * dCasterUnit)));
+                var perpDist = Math.hypot(pu - (casterU + ux * tProj), pv - (casterV + uy * tProj));
+                if (cosAng >= 0.86 || perpDist <= 1.15) {
+                    if (dUnitPillar < bestDist) {
+                        bestDist = dUnitPillar;
+                        best = p;
+                    }
+                }
+            }
+            return best;
+        }
+
+        // v5.3.0 機制 4：風龍雙側避雷晶碑吸雷充能（每波施法至多觸發 1 次）
+        function triggerLightningBeacons(mob, cs, zones) {
+            if (!map || !Array.isArray(map.terrainBeacons) || !map.terrainBeacons.length) return false;
+            var isLightningCast = (cs && cs.colorKind === 'lightning')
+                || (mob && mob.mobId === 'lindvior')
+                || (cs && (cs.fxKey === 'fx_lightning_strike' || cs.fxKey === 'fx_thunder_storm'));
+            if (!isLightningCast) return false;
+            for (var bi = 0; bi < map.terrainBeacons.length; bi++) {
+                var b = map.terrainBeacons[bi];
+                if (!b || b.kind !== 'lightning_rod') continue;
+                var bu = b.u + 0.5;
+                var bv = b.v + 0.5;
+                var rad = b.radius || 4.5;
+                var hitSrcU = null;
+                var hitSrcV = null;
+                if (Array.isArray(zones)) {
+                    for (var zi = 0; zi < zones.length; zi++) {
+                        var z = zones[zi];
+                        if (!z) continue;
+                        if (dist2D(z.u, z.v, bu, bv) <= rad + (z.radius || 0) * 0.35) {
+                            hitSrcU = z.u;
+                            hitSrcV = z.v;
+                            break;
+                        }
+                    }
+                }
+                if (hitSrcU == null && mob && dist2D(mob.u, mob.v, bu, bv) <= rad + 1.0) {
+                    hitSrcU = mob.u;
+                    hitSrcV = mob.v;
+                }
+                if (hitSrcU != null) {
+                    var gain = b.energyGain || 12;
+                    addSynergyEnergy(gain);
+                    emit({
+                        type: 'terrain_beacon_charge',
+                        beaconU: bu,
+                        beaconV: bv,
+                        srcU: hitSrcU,
+                        srcV: hitSrcV,
+                        energy: gain,
+                        label: b.label || '避雷晶碑',
+                        mobUid: mob ? mob.uid : '',
+                        skn: cs ? cs.skn : ''
+                    });
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // v5.3.0 機制 2（火山熔岩裂縫灼傷）與機制 3（半淹沒神殿靈泉浸水池消灼燒＋回魔）
+        function stepTerrainEffects(dtSec) {
+            if (!map) return;
+            if (!player.dead && !isInSafeZone(player.u, player.v)) {
+                var pg = getGroundAt(player.u, player.v);
+                if (pg === GROUND_SHALLOW_WATER) {
+                    if (player.burnUntil > state.simTimeSec) {
+                        player.burnUntil = 0;
+                        player.burnNextAt = 0;
+                        emit({ type: 'terrain_water_resonance', amount: 0, cleansedBurn: true, u: player.u, v: player.v });
+                    }
+                    player.terrainWaterAccum = (player.terrainWaterAccum || 0) + dtSec;
+                    if (player.terrainWaterAccum >= TERRAIN_WATER_TICK_SEC) {
+                        player.terrainWaterAccum -= TERRAIN_WATER_TICK_SEC;
+                        var mpBeforeW = player.mp;
+                        player.mp = Math.min(player.mmp, player.mp + TERRAIN_WATER_MP_GAIN);
+                        var actualMpW = Math.floor(player.mp - mpBeforeW);
+                        emit({ type: 'terrain_water_resonance', amount: actualMpW > 0 ? actualMpW : TERRAIN_WATER_MP_GAIN, cleansedBurn: false, u: player.u, v: player.v });
+                    }
+                } else {
+                    player.terrainWaterAccum = 0;
+                }
+                if (pg === GROUND_LAVA_EDGE && !isAbsBarrierOn()) {
+                    player.terrainLavaAccum = (player.terrainLavaAccum || 0) + dtSec;
+                    if (player.terrainLavaAccum >= TERRAIN_LAVA_TICK_SEC) {
+                        player.terrainLavaAccum -= TERRAIN_LAVA_TICK_SEC;
+                        var lavaDmg = Math.max(8, Math.floor((player.mhp || 500) * TERRAIN_LAVA_HP_PCT));
+                        var actualLava = damagePlayer(lavaDmg, { name: '熔岩裂縫' }, 'terrain_lava');
+                        if (actualLava > 0) {
+                            emit({ type: 'terrain_lava_scorch', uid: 'player', targetType: 'player', dmg: actualLava, u: player.u, v: player.v });
+                        }
+                    }
+                } else {
+                    player.terrainLavaAccum = 0;
+                }
+            } else {
+                player.terrainWaterAccum = 0;
+                player.terrainLavaAccum = 0;
+            }
+            for (var ci = 0; ci < state.companions.length; ci++) {
+                var comp = state.companions[ci];
+                if (!comp || comp.state === COMPANION_STATES.DOWNED || isInSafeZone(comp.u, comp.v) || isInSafeZone(player.u, player.v)) {
+                    if (comp) comp.terrainLavaAccum = 0;
+                    continue;
+                }
+                var cg = getGroundAt(comp.u, comp.v);
+                if (cg === GROUND_SHALLOW_WATER && comp.burnUntil > state.simTimeSec) {
+                    comp.burnUntil = 0;
+                    comp.burnNextAt = 0;
+                }
+                if (cg === GROUND_LAVA_EDGE) {
+                    comp.terrainLavaAccum = (comp.terrainLavaAccum || 0) + dtSec;
+                    if (comp.terrainLavaAccum >= TERRAIN_LAVA_TICK_SEC) {
+                        comp.terrainLavaAccum -= TERRAIN_LAVA_TICK_SEC;
+                        var cLavaDmg = Math.max(8, Math.floor((comp.mhp || comp.maxHp || 400) * TERRAIN_LAVA_HP_PCT));
+                        var cHpBefore = comp.hp;
+                        damageCompanion(comp, cLavaDmg, { name: '熔岩裂縫' });
+                        var cActual = Math.max(0, Math.floor(cHpBefore - comp.hp));
+                        if (cActual > 0) {
+                            emit({ type: 'terrain_lava_scorch', uid: comp.uid, targetType: 'companion', dmg: cActual, u: comp.u, v: comp.v });
+                        }
+                    }
+                } else {
+                    comp.terrainLavaAccum = 0;
+                }
+            }
         }
 
         function dist2D(u1, v1, u2, v2) {
@@ -2265,8 +2432,13 @@
                 angles.push(away + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8);
             }
             var best = null;
+            var bestLava = null;
             function consider(p) {
                 if (!isEscapePoint(p.u, p.v, threats)) return false;
+                if (getGroundAt(p.u, p.v) === GROUND_LAVA_EDGE) {
+                    if (!bestLava || (teleport ? p.dist > bestLava.dist : p.dist < bestLava.dist)) bestLava = p;
+                    return false;
+                }
                 if (!best || (teleport ? p.dist > best.dist : p.dist < best.dist)) best = p;
                 return !teleport;
             }
@@ -2275,7 +2447,7 @@
                 marchWalkable(u, v, Math.cos(angles[a]), Math.sin(angles[a]), limit, consider);
                 if (teleport && best && best.dist === maxDist) break;
             }
-            return best || stay;
+            return best || bestLava || stay;
         }
 
         function resolveTeleportDest(cmd) {
@@ -4401,6 +4573,7 @@
                         var zones = (Array.isArray(cs.zones) && cs.zones.length > 0)
                             ? cs.zones
                             : [{ u: cs.castU, v: cs.castV, radius: cs.radius, fxKey: cs.fxKey || 'fx_earthquake', colorKind: cs.colorKind || 'fire' }];
+                        triggerLightningBeacons(m, cs, zones);
                         var baseCastRoll = rollBossCastDmg(m, cs.dmgMult);
                         if (cs.channel) {
                             emit({ type: 'boss_channel_released', mobUid: m.uid, mobName: m.name, skn: cs.skn, u: m.u, v: m.v, radius: cs.radius });
@@ -4433,6 +4606,24 @@
                             var castDmg = Math.max(6, Math.floor((Math.max(8, baseCastRoll * mrMit * attrMit - drFlat)) * pReduce));
                             var isHeroicCast = m.difficultyTag === 'heroic';
                             if (isHeroicCast) castDmg = Math.max(castDmg, Math.floor(player.mhp * (HEROIC_CAST_MIN_HP_PCT * (m.castFloorScale || 1)) * partCastDmgMult(m)));
+                            var playerCover = findCoveringPillar(m.u, m.v, player.u, player.v);
+                            if (playerCover) {
+                                var preCoverDmg = castDmg;
+                                castDmg = Math.max(1, Math.floor(castDmg * TERRAIN_COVER_DMG_MULT));
+                                emit({
+                                    type: 'terrain_cover_block',
+                                    uid: 'player',
+                                    targetType: 'player',
+                                    pillarU: playerCover.u + 0.5,
+                                    pillarV: playerCover.v + 0.5,
+                                    label: playerCover.label || '掩體晶柱',
+                                    savedDmg: Math.max(0, preCoverDmg - castDmg),
+                                    dmgAfter: castDmg,
+                                    skn: cs.skn,
+                                    u: player.u,
+                                    v: player.v
+                                });
+                            }
                             var rawCastDmg = castDmg;
                             castDmg = shieldedDmg(castDmg);
                             var hpBeforeCast = player.hp;
@@ -4451,7 +4642,8 @@
                                 castV: playerZone.v,
                                 radius: playerZone.radius,
                                 dmg: castDmg,
-                                enraged: !!cs.enraged
+                                enraged: !!cs.enraged,
+                                covered: !!playerCover
                             });
                             damagePlayer(rawCastDmg, m);
                             totalVampDrain += Math.max(0, hpBeforeCast - player.hp);
@@ -4459,7 +4651,7 @@
                                 player.potFrostUntil = state.simTimeSec + POT_FROST_SEC;
                                 emit({ type: 'player_status_applied', status: 'pot_frost', durSec: POT_FROST_SEC, mobName: m.name, skn: cs.skn, u: player.u, v: player.v });
                             }
-                            if (cs.stunOnHit > 0) stunPartyMember(player, true, cs.stunOnHit, cs.stunKind, m);
+                            if (cs.stunOnHit > 0 && !playerCover) stunPartyMember(player, true, cs.stunOnHit, cs.stunKind, m);
                             if (cs.silenceOnHit > 0 && !player.dead) silencePartyMember(player, cs.silenceOnHit, m, cs.skn);
                             if (cs.dotOnHit && !player.dead) applyDot(player, cs.dotOnHit, m, cs.skn);
                         }
@@ -4478,11 +4670,29 @@
                                 var compDrFlat = Math.floor(comp.dr || 0);
                                 var cReduce = (comp.dmgReduceMult != null && comp.dmgReduceMult > 0) ? comp.dmgReduceMult : 1;
                                 var compCastDmg = Math.max(4, Math.floor(Math.max(6, baseCastRoll * compMrMit - compDrFlat) * compCastMult * cReduce));
+                                var compCover = findCoveringPillar(m.u, m.v, comp.u, comp.v);
+                                if (compCover) {
+                                    var preCompCover = compCastDmg;
+                                    compCastDmg = Math.max(1, Math.floor(compCastDmg * TERRAIN_COVER_DMG_MULT));
+                                    emit({
+                                        type: 'terrain_cover_block',
+                                        uid: comp.uid,
+                                        targetType: 'companion',
+                                        pillarU: compCover.u + 0.5,
+                                        pillarV: compCover.v + 0.5,
+                                        label: compCover.label || '掩體晶柱',
+                                        savedDmg: Math.max(0, preCompCover - compCastDmg),
+                                        dmgAfter: compCastDmg,
+                                        skn: cs.skn,
+                                        u: comp.u,
+                                        v: comp.v
+                                    });
+                                }
                                 var compHpBeforeCast = comp.hp;
                                 damageCompanion(comp, compCastDmg, m);
                                 totalVampDrain += Math.max(0, compHpBeforeCast - comp.hp);
                                 castVictims += 1;
-                                if (cs.stunOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
+                                if (cs.stunOnHit > 0 && !compCover && comp.state !== COMPANION_STATES.DOWNED) stunPartyMember(comp, false, cs.stunOnHit, cs.stunKind, m);
                                 if (cs.silenceOnHit > 0 && comp.state !== COMPANION_STATES.DOWNED) silencePartyMember(comp, cs.silenceOnHit, m, cs.skn);
                                 if (cs.dotOnHit && comp.state !== COMPANION_STATES.DOWNED) applyDot(comp, cs.dotOnHit, m, cs.skn);
                             } else if (dist2D(comp.u, comp.v, m.u, m.v) <= 13.5) {
@@ -4774,6 +4984,7 @@
             if (state.squadScatter.until && !isScatterActive()) endSquadScatter('expired');
             stepAilments(player);
             state.companions.forEach(stepAilments);
+            stepTerrainEffects(dtSec);
             if (state.repathCooldown > 0) state.repathCooldown = Math.max(0, state.repathCooldown - dtSec);
 
             // 冷卻遞減
@@ -4794,7 +5005,8 @@
                 }
             }
             var bBonusMove = getPlayerBuffBonuses(player);
-            var effWalkSpeed = player.speedTilesPerSec * (bBonusMove.speedMult || 1);
+            var terrainSpeedMult = (getGroundAt(player.u, player.v) === GROUND_SHALLOW_WATER) ? TERRAIN_WATER_SPEED_MULT : 1;
+            var effWalkSpeed = player.speedTilesPerSec * (bBonusMove.speedMult || 1) * terrainSpeedMult;
 
             // 自然回血回魔（每 2 秒，繼承放置版 hpR / mpR；未指定則用安全預設 3 / 2）
             if (!player.dead) {
@@ -5072,8 +5284,10 @@
             var keepSyn = (hallConfig.rush && hallConfig.rush.stageIndex > 0) ? Math.min(50, Math.floor(state.synergy.energy || 0)) : 0;
             state.synergy = { energy: keepSyn, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 };
             player.potFrostUntil = 0;
+            player.terrainLavaAccum = 0;
+            player.terrainWaterAccum = 0;
             clearAilments(player);
-            state.companions.forEach(clearAilments);
+            state.companions.forEach(function (c) { clearAilments(c); c.terrainLavaAccum = 0; });
             player.u = map.spawnPoint.u;
             player.v = map.spawnPoint.v;
             player.prevU = player.u;
@@ -5121,6 +5335,7 @@
             damageMob: damageMob,
             getTacticalState: getTacticalState,
             getSnapshot: getSnapshot,
+            findCoveringPillar: findCoveringPillar,
             getInterpAlpha: function () { return Math.max(0, Math.min(1, state.accumMs / FIXED_DT_MS)); }
         };
     }

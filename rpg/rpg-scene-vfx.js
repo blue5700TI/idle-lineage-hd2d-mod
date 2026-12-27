@@ -797,11 +797,58 @@
                             var rcPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             this.spawnSpriteFx('fx_teleport', 7, rcPos.x, rcPos.y - 18, { scale: 1.15, fps: 16 });
                         }
+                    } else if (ev.type === 'terrain_cover_block') {
+                        var tcbPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var tcbPil = iso.gridToWorld(ev.pillarU, ev.pillarV, originX, originY);
+                        if (ev.targetType === 'player') {
+                            this.spawnFloatingText(tcbPos.x, tcbPos.y - 62, '掩體抵擋 -65%', '#6ee7b7', 15, { style: 'skill' });
+                            ctx.hud.appendLog('【' + (ev.label || '掩體晶柱') + '】為你擋下【' + (ev.skn || '頭目技能') + '】65% 傷害並免除控制（減傷 ' + (ev.savedDmg || 0) + '）！', '#6ee7b7');
+                        } else {
+                            this.spawnFloatingText(tcbPos.x, tcbPos.y - 52, '掩體 -65%', '#6ee7b7', 12);
+                        }
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: tcbPos.x, y: tcbPos.y, radiusPx: 46, color: 0x34d399, ttl: 0.42, maxTtl: 0.42 });
+                            this.activeVfx.push({ kind: 'synergy_beam', sx: tcbPil.x, sy: tcbPil.y - 24, tx: tcbPos.x, ty: tcbPos.y - 20, color: 0x34d399, width: 3, ttl: 0.28, maxTtl: 0.28 });
+                            this.spawnDynamicLight(tcbPil.x, tcbPil.y - 16, 0x34d399, 130, 0.45, { intensity: 0.55 });
+                        }
+                    } else if (ev.type === 'terrain_lava_scorch') {
+                        var tlsPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        this.spawnFloatingText(tlsPos.x, tlsPos.y - 54, '熔岩灼傷 -' + (ev.dmg || 0), '#fb923c', ev.targetType === 'player' ? 14 : 12);
+                        if (allowVfx) {
+                            this.spawnPhysicsSparks(tlsPos.x, tlsPos.y - 4, 0xf97316, ev.targetType === 'player' ? 10 : 6, { speed: 115, upVel: 95, ttl: 0.36 });
+                            this.spawnDynamicLight(tlsPos.x, tlsPos.y - 6, 0xf97316, 95, 0.32, { intensity: 0.45 });
+                        }
+                    } else if (ev.type === 'terrain_water_resonance') {
+                        var twrPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        if (ev.cleansedBurn) {
+                            this.spawnFloatingText(twrPos.x, twrPos.y - 60, '靈泉消灼燒！', '#2dd4bf', 14, { style: 'heal' });
+                            ctx.hud.appendLog('踏入神殿靈泉浸水池，身上的灼燒狀態已立即撲滅！', '#2dd4bf');
+                        } else {
+                            this.spawnFloatingText(twrPos.x, twrPos.y - 54, '靈泉 +' + (ev.amount || 4) + ' MP', '#38bdf8', 13, { style: 'heal' });
+                        }
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: twrPos.x, y: twrPos.y, radiusPx: 38, color: 0x2dd4bf, ttl: 0.45, maxTtl: 0.45 });
+                            this.spawnDynamicLight(twrPos.x, twrPos.y - 8, 0x38bdf8, 105, 0.36, { intensity: 0.38 });
+                        }
+                    } else if (ev.type === 'terrain_beacon_charge') {
+                        var tbcB = iso.gridToWorld(ev.beaconU, ev.beaconV, originX, originY);
+                        var tbcS = iso.gridToWorld(ev.srcU, ev.srcV, originX, originY);
+                        this.spawnFloatingText(tbcB.x, tbcB.y - 64, '避雷吸雷！奧義 +' + (ev.energy || 12) + '%', '#7dd3fc', 16, { style: 'skill' });
+                        ctx.hud.appendLog('【' + (ev.label || '避雷晶碑') + '】吸收落雷能量，全隊 [R] 奧義充能 +' + (ev.energy || 12) + '%！', '#7dd3fc');
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'synergy_beam', sx: tbcS.x, sy: tbcS.y - 18, tx: tbcB.x, ty: tbcB.y - 42, color: 0x38bdf8, width: 4.5, ttl: 0.38, maxTtl: 0.38 });
+                            this.activeVfx.push({ kind: 'shock_ring', x: tbcB.x, y: tbcB.y, radiusPx: 86, color: 0x38bdf8, ttl: 0.52, maxTtl: 0.52 });
+                            this.activeVfx.push({ kind: 'lens_flare', x: tbcB.x, y: tbcB.y - 40, color: 0xbae6fd, size: 36, ttl: 0.32, maxTtl: 0.32 });
+                            this.spawnPhysicsSparks(tbcB.x, tbcB.y - 36, 0x7dd3fc, 16, { speed: 155, upVel: 130, ttl: 0.45 });
+                            this.spawnDynamicLight(tbcB.x, tbcB.y - 24, 0x38bdf8, 210, 0.65, { intensity: 0.72 });
+                        }
                     } else if (ev.type === 'damage_number') {
                         var dp = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         if (!ev.hit) this.spawnFloatingText(dp.x, dp.y - 50, 'MISS', '#94a3b8', 12);
                         else if (ev.target === 'player') {
-                            if (ev.dotKind === 'burn' || ev.dotKind === 'poison') {
+                            if (ev.dotKind === 'terrain_lava') {
+                                // 熔岩裂縫灼傷由 terrain_lava_scorch 專屬呈現，避免重複跳字與誤擊退
+                            } else if (ev.dotKind === 'burn' || ev.dotKind === 'poison') {
                                 var dotCol = ev.dotKind === 'burn' ? '#fb923c' : '#4ade80';
                                 var dotLbl = ev.dotKind === 'burn' ? ('灼燒 -' + ev.dmg) : ('劇毒 -' + ev.dmg);
                                 this.spawnFloatingText(dp.x, dp.y - 54, dotLbl, dotCol, 13);
@@ -1116,6 +1163,34 @@
             renderOverlaysAndVfx: function (dtSec) {
                 var og = this.overlayGfx, vg = this.vfxGfx, dg = this.debugGfx;
                 og.clear(); vg.clear(); dg.clear();
+
+                // v5.3.0 互動地形極淡辨識符文環（alpha <= 0.28，不遮蔽紅圈預警）
+                if (allowVfx && ctx.mapData && ctx.mapData.isBossHall) {
+                    var tPulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0042);
+                    var covList = ctx.mapData.coverPillars;
+                    if (Array.isArray(covList)) {
+                        for (var tci = 0; tci < covList.length; tci++) {
+                            var cpil = covList[tci];
+                            if (!cpil || !cpil.terrainCover) continue;
+                            var cpw = iso.gridToWorld(cpil.u + 0.5, cpil.v + 0.5, originX, originY);
+                            vg.lineStyle(1.4, 0x34d399, 0.14 + 0.10 * tPulse);
+                            vg.strokeEllipse(cpw.x, cpw.y + 4, 72, 36);
+                        }
+                    }
+                    var bcnList = ctx.mapData.terrainBeacons;
+                    if (Array.isArray(bcnList)) {
+                        for (var tbi = 0; tbi < bcnList.length; tbi++) {
+                            var bcn = bcnList[tbi];
+                            if (!bcn || bcn.kind !== 'lightning_rod') continue;
+                            var bpw = iso.gridToWorld(bcn.u + 0.5, bcn.v + 0.5, originX, originY);
+                            var bRadPx = (bcn.radius || 4.5) * W * 0.42;
+                            vg.lineStyle(1.6, 0x38bdf8, 0.16 + 0.11 * tPulse);
+                            vg.strokeEllipse(bpw.x, bpw.y + 2, bRadPx * 2, bRadPx);
+                            vg.lineStyle(1.8, 0xbae6fd, 0.20 + 0.08 * (1 - tPulse));
+                            vg.strokeEllipse(bpw.x, bpw.y + 2, 58, 29);
+                        }
+                    }
+                }
 
                 // v5.2.0 首領半血狂暴（<= 50% HP）地面威壓脈衝（繪於紅圈預警底層且透明度嚴格 <= 0.34）
                 var nowMs = performance.now();

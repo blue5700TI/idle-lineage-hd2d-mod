@@ -49,21 +49,21 @@
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/map-prototype.js?v=dbd27a24e5', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/map-prototype.js?v=a7c84b66ba', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=d1f11f3acc', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=62f9b4177b', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=952faf42ea', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=02066b2483', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=4113440b50', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hud.js?v=9dca587487', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=935fb8f658', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=7ec6be80fe', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
-        { url: 'rpg/rpg-scene-renderer.js?v=2ed25aa366', globalKey: 'MOD_RPG_SCENE_RENDERER' },
+        { url: 'rpg/rpg-scene-renderer.js?v=3e70c621cb', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=2ba72513be', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=76a94019da', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=781adf9627', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

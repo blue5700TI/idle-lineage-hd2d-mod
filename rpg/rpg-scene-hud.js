@@ -1133,6 +1133,8 @@
                     if (isParch) {
                         var pCol = null;
                         if (g === G.WATER) pCol = 'rgba(72,52,32,0.28)';
+                        else if (g === G.SHALLOW_WATER) pCol = 'rgba(28,118,128,0.34)';
+                        else if (g === G.LAVA_EDGE) pCol = 'rgba(176,66,22,0.42)';
                         else if (p === P.PILLAR) pCol = '#4a351c';
                         else if (blocked || p === P.WALL) pCol = 'rgba(62,44,24,0.44)';
                         else if (g === G.SAFE) pCol = 'rgba(130,96,38,0.34)';
@@ -1162,6 +1164,8 @@
                         else if (g === G.STONE) col = palette.stone;
                     } else {
                         if (g === G.WATER) col = '#0c4a6e';
+                        else if (g === G.SHALLOW_WATER) col = '#0f766e';
+                        else if (g === G.LAVA_EDGE) col = '#9a3412';
                         else if (blocked || p === P.WALL || p === P.PILLAR || p === P.TREE) col = p === P.TREE ? '#14331d' : '#475569';
                         else if (g === G.SAFE) col = '#854d0e';
                         else if (g === G.ROAD) col = isDungeon ? '#574f47' : '#78716c';
@@ -1481,6 +1485,7 @@
             rpgSfx.playSpell('傳送術');
             rpgBgm.playForMap(ctx.mapData);
             appendLog('已傳送至【' + ctx.mapData.title + '】', '#c084fc');
+            if (ctx.mapData.terrainLabel) appendLog(ctx.mapData.terrainLabel, '#fcd34d');
             if (ctx.dpsCtrl) ctx.dpsCtrl.resetForMap(ctx.mapData);
             syncHud();
             return true;

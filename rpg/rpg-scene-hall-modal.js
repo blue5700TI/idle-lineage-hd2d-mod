@@ -270,20 +270,6 @@
             var bId = rush.bosses[stageIdx];
             rush.stageIndex = stageIdx;
             rush.stageSettled = false;
-            // 跨層續爬整補：重傷同伴 70% 復歸，存活同伴同步回復 45% HP
-            if (floorIdx > 0 && engine && engine.state && Array.isArray(engine.state.companions)) {
-                var toiHealPct = (toiApi.TOI_CONFIG && toiApi.TOI_CONFIG.carryHpPct) || 0.45;
-                for (var tci = 0; tci < engine.state.companions.length; tci++) {
-                    var tcm = engine.state.companions[tci];
-                    if (!tcm) continue;
-                    if (tcm.state === combatApi.COMPANION_STATES.DOWNED) {
-                        tcm.state = combatApi.COMPANION_STATES.FOLLOW;
-                        tcm.hp = Math.max(1, Math.round((tcm.mhp || 100) * 0.70));
-                    } else {
-                        tcm.hp = Math.min(tcm.mhp || 100, Math.round((tcm.hp || 1) + (tcm.mhp || 100) * toiHealPct));
-                    }
-                }
-            }
             var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
                 ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
                 : 0;
