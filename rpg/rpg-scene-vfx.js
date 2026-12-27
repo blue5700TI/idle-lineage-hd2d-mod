@@ -1160,88 +1160,79 @@
                 ctx.hud.syncHud();
             },
 
-            // v5.3.2 離線 Canvas 一次性烘焙 256×256 有機羽化貼地預警貼圖（零硬邊死線、零外部檔案）
-            ensureTelegraphTextures: function () {
-                if (this._telegraphTexReady) return true;
-                if (!this.textures || typeof this.textures.createCanvas !== 'function' || !this.add || typeof this.add.image !== 'function') return false;
-                var buildCanvasTex = function (scene, key, drawFn) {
-                    if (scene.textures.exists(key)) return;
-                    var tex = scene.textures.createCanvas(key, 256, 256);
-                    var c = tex.getContext();
-                    c.clearRect(0, 0, 256, 256);
-                    drawFn(c, 128, 128, 126);
-                    tex.refresh();
+            // v5.3.3 原廠《天堂》Sprite.pak 法術精靈遮覆式預警（取最飽滿中段影格區間、邊緣連貫清晰、100% 統一 1998 點陣×HD-2D 美術風格）
+            resolveTelegraphFxSpec: function (cKind, fxKey, isDkFire) {
+                var pickFirst = function (scene, candidates) {
+                    for (var i = 0; i < candidates.length; i++) {
+                        if (scene.hasTex(candidates[i].prefix + '_0')) return candidates[i];
+                    }
+                    return { prefix: 'fx_blaze', minF: 1, maxF: 4, scale: 1.05, tint: 0xffffff, yOff: 10 };
                 };
-                // 確定性雜訊，製造有機煙霧／地脈筆觸感
-                var seed = 1337;
-                var rand = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-
-                // 1. 圓形有機貼地能量底盤：中心通透、近外緣凝聚柔亮、最外 7% 柔霧消散
-                buildCanvasTex(this, 'rpg_telegraph_disc_soft', function (c, cx, cy, r) {
-                    var g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
-                    g.addColorStop(0.00, 'rgba(255,255,255,0.06)');
-                    g.addColorStop(0.45, 'rgba(255,255,255,0.13)');
-                    g.addColorStop(0.76, 'rgba(255,255,255,0.28)');
-                    g.addColorStop(0.89, 'rgba(255,255,255,0.72)');
-                    g.addColorStop(0.93, 'rgba(255,255,255,0.92)');
-                    g.addColorStop(0.965, 'rgba(255,255,255,0.34)');
-                    g.addColorStop(1.00, 'rgba(255,255,255,0.00)');
-                    c.fillStyle = g;
-                    c.fillRect(0, 0, 256, 256);
-                    // 疊加有機煙霧雲斑，打破純數學圓均勻感
-                    for (var i = 0; i < 42; i++) {
-                        var ang = rand() * Math.PI * 2;
-                        var dist = (0.35 + rand() * 0.54) * r;
-                        var br = 12 + rand() * 22;
-                        var bx = cx + Math.cos(ang) * dist;
-                        var by = cy + Math.sin(ang) * dist;
-                        var bg = c.createRadialGradient(bx, by, 0, bx, by, br);
-                        bg.addColorStop(0, 'rgba(255,255,255,0.18)');
-                        bg.addColorStop(1, 'rgba(255,255,255,0.00)');
-                        c.fillStyle = bg;
-                        c.beginPath();
-                        c.arc(bx, by, br, 0, Math.PI * 2);
-                        c.fill();
-                    }
-                    // 極淡破碎古老魔法刻度弧（不規則斷裂，而非機械等距虛線）
-                    c.strokeStyle = 'rgba(255,255,255,0.26)';
-                    c.lineWidth = 2.0;
-                    for (var k = 0; k < 18; k++) {
-                        var a0 = (k / 18) * Math.PI * 2 + rand() * 0.08;
-                        var a1 = a0 + 0.12 + rand() * 0.14;
-                        c.beginPath();
-                        c.arc(cx, cy, r * 0.85, a0, a1);
-                        c.stroke();
-                    }
-                });
-
-                // 2. 蓄力擴張柔光能量波霧帶
-                buildCanvasTex(this, 'rpg_telegraph_wave_soft', function (c, cx, cy, r) {
-                    var g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
-                    g.addColorStop(0.00, 'rgba(255,255,255,0.00)');
-                    g.addColorStop(0.55, 'rgba(255,255,255,0.06)');
-                    g.addColorStop(0.78, 'rgba(255,255,255,0.26)');
-                    g.addColorStop(0.91, 'rgba(255,255,255,0.78)');
-                    g.addColorStop(0.96, 'rgba(255,255,255,0.22)');
-                    g.addColorStop(1.00, 'rgba(255,255,255,0.00)');
-                    c.fillStyle = g;
-                    c.fillRect(0, 0, 256, 256);
-                });
-
-                // 3. 溫潤古玉安全內圈柔霧環（地龍大地怒吼貼身安全區）
-                buildCanvasTex(this, 'rpg_telegraph_ring_safe', function (c, cx, cy, r) {
-                    var g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
-                    g.addColorStop(0.00, 'rgba(255,255,255,0.04)');
-                    g.addColorStop(0.72, 'rgba(255,255,255,0.10)');
-                    g.addColorStop(0.88, 'rgba(255,255,255,0.62)');
-                    g.addColorStop(0.94, 'rgba(255,255,255,0.22)');
-                    g.addColorStop(1.00, 'rgba(255,255,255,0.00)');
-                    c.fillStyle = g;
-                    c.fillRect(0, 0, 256, 256);
-                });
-
-                this._telegraphTexReady = true;
-                return true;
+                if (cKind === 'water') {
+                    return {
+                        groundTint: 0x08283e,
+                        core: pickFirst(this, [
+                            { prefix: 'fx_tornado', minF: 1, maxF: 6, scale: 1.02, tint: 0xbae6fd, yOff: 18 },
+                            { prefix: 'fx_shield_buff', minF: 1, maxF: 3, scale: 1.15, tint: 0x7dd3fc, yOff: 8 }
+                        ]),
+                        rim: pickFirst(this, [
+                            { prefix: 'fx_haste', minF: 1, maxF: 4, scale: 1.18, tint: 0x7dd3fc, yOff: 2 },
+                            { prefix: 'fx_shield_buff', minF: 1, maxF: 3, scale: 1.05, tint: 0x93c5fd, yOff: 6 }
+                        ])
+                    };
+                }
+                if (cKind === 'lightning') {
+                    return {
+                        groundTint: 0x0c1a36,
+                        core: pickFirst(this, [
+                            { prefix: 'fx_thunder_storm', minF: 1, maxF: 5, scale: 0.86, tint: 0xe0f2fe, yOff: 22 },
+                            { prefix: 'fx_lightning_strike', minF: 1, maxF: 4, scale: 0.82, tint: 0xbae6fd, yOff: 24 },
+                            { prefix: 'fx_stun', minF: 0, maxF: 3, scale: 1.12, tint: 0x93c5fd, yOff: 10 }
+                        ]),
+                        rim: pickFirst(this, [
+                            { prefix: 'fx_stun', minF: 0, maxF: 3, scale: 0.96, tint: 0x7dd3fc, yOff: 6 },
+                            { prefix: 'fx_haste', minF: 1, maxF: 4, scale: 0.96, tint: 0x7dd3fc, yOff: 2 }
+                        ])
+                    };
+                }
+                if (cKind === 'earth' || cKind === 'poison') {
+                    var isPois = cKind === 'poison';
+                    return {
+                        groundTint: isPois ? 0x0d2b18 : 0x2c1208,
+                        core: pickFirst(this, [
+                            { prefix: 'fx_earthquake', minF: 1, maxF: 4, scale: 1.24, tint: isPois ? 0x4ade80 : 0xffd28c, yOff: 12 },
+                            { prefix: 'fx_blaze', minF: 1, maxF: 3, scale: 1.12, tint: isPois ? 0x4ade80 : 0xf59e0b, yOff: 10 }
+                        ]),
+                        rim: pickFirst(this, [
+                            { prefix: 'fx_flame_quake', minF: 1, maxF: 6, scale: 1.18, tint: isPois ? 0x22c55e : 0xf97316, yOff: 8 },
+                            { prefix: 'fx_hell_fang', minF: 1, maxF: 4, scale: 1.16, tint: isPois ? 0x4ade80 : 0xd97706, yOff: 4 }
+                        ])
+                    };
+                }
+                if (cKind === 'cancel' || cKind === 'blood_wall') {
+                    return {
+                        groundTint: 0x260936,
+                        core: pickFirst(this, [
+                            { prefix: 'fx_call_ally', minF: 1, maxF: 5, scale: 0.96, tint: cKind === 'blood_wall' ? 0xfb7185 : 0xd8b4fe, yOff: 18 },
+                            { prefix: 'fx_haste', minF: 1, maxF: 4, scale: 1.12, tint: 0xc084fc, yOff: 4 }
+                        ]),
+                        rim: pickFirst(this, [
+                            { prefix: 'fx_haste', minF: 1, maxF: 4, scale: 0.98, tint: cKind === 'blood_wall' ? 0xf43f5e : 0xc084fc, yOff: 2 },
+                            { prefix: 'fx_shield_buff', minF: 1, maxF: 3, scale: 0.95, tint: 0xd8b4fe, yOff: 4 }
+                        ])
+                    };
+                }
+                return {
+                    groundTint: 0x320b08,
+                    core: pickFirst(this, [
+                        { prefix: 'fx_blaze', minF: 1, maxF: 3, scale: 1.14, tint: isDkFire ? 0xffe49e : 0xffd29d, yOff: 14 },
+                        { prefix: 'fx_flame_quake', minF: 1, maxF: 6, scale: 1.22, tint: 0xffd6a5, yOff: 10 }
+                    ]),
+                    rim: pickFirst(this, [
+                        { prefix: 'fx_flame_quake', minF: 1, maxF: 6, scale: 1.06, tint: 0xfb923c, yOff: 8 },
+                        { prefix: 'fx_blaze', minF: 1, maxF: 3, scale: 0.98, tint: 0xffb86b, yOff: 10 }
+                    ])
+                };
             },
 
             renderOverlaysAndVfx: function (dtSec) {
@@ -1254,54 +1245,67 @@
                 var allowVfx = ui.quality !== 'powersave';
                 var deadMobState = (combatApi && combatApi.MOB_STATES) ? combatApi.MOB_STATES.DEAD : 'DEAD';
 
-                // 貼地預警柔光貼圖池（depth = -42000，位於大底圖之上、全部角色／石柱／巨龍之下）
-                var hasSoftTex = allowVfx && this.ensureTelegraphTextures();
-                if (!this.telegraphSprites) this.telegraphSprites = [];
-                var tSpriteUsed = 0;
-                var selfScene = this;
-                var acquireTelegraphSprite = function (texKey, x, y, dispW, dispH, tint, alpha, additive, depthVal) {
-                    var sp = selfScene.telegraphSprites[tSpriteUsed];
-                    if (!sp) {
-                        sp = selfScene.add.image(x, y, texKey).setOrigin(0.5, 0.5);
-                        selfScene.telegraphSprites.push(sp);
-                    } else if (sp.texture && sp.texture.key !== texKey) {
-                        sp.setTexture(texKey);
+                // 原廠《天堂》預兆特效精靈池（零 GC、Y-Sort 立體遮覆範圍、100% 畫風統一）
+                if (!this.telegraphFxSprites) this.telegraphFxSprites = [];
+                if (this.telegraphSprites && this.telegraphSprites.length) {
+                    for (var oldi = 0; oldi < this.telegraphSprites.length; oldi++) {
+                        if (this.telegraphSprites[oldi].visible) this.telegraphSprites[oldi].setVisible(false);
                     }
-                    tSpriteUsed += 1;
-                    sp.setPosition(x, y)
-                        .setDisplaySize(dispW, dispH)
-                        .setTint(tint)
-                        .setAlpha(alpha)
-                        .setDepth(depthVal != null ? depthVal : -42000)
-                        .setBlendMode(additive && PhaserLib && PhaserLib.BlendModes ? PhaserLib.BlendModes.ADD : (PhaserLib && PhaserLib.BlendModes ? PhaserLib.BlendModes.NORMAL : 0))
+                }
+                var fxSpriteUsed = 0;
+                var selfScene = this;
+                var canUseSprites = allowVfx && this.add && typeof this.add.image === 'function';
+                var placeTelegraphFx = function (spec, x, y, scaleMult, alpha, frameShift, depthOverride) {
+                    if (!canUseSprites || !spec) return;
+                    var minF = spec.minF != null ? spec.minF : 0;
+                    var maxF = spec.maxF != null ? spec.maxF : Math.max(0, (spec.count || 1) - 1);
+                    var span = Math.max(1, maxF - minF + 1);
+                    var fIdx = minF + ((Math.floor(nowMs * 0.011) + (frameShift || 0)) % span);
+                    var fKey = spec.prefix + '_' + fIdx;
+                    var info = selfScene.getTexFrameInfo ? selfScene.getTexFrameInfo(fKey) : null;
+                    if (!info) return;
+                    var sp = selfScene.telegraphFxSprites[fxSpriteUsed];
+                    if (!sp) {
+                        sp = info.frameKey ? selfScene.add.image(x, y, info.texKey, info.frameKey) : selfScene.add.image(x, y, info.texKey);
+                        sp.setOrigin(0.5, 0.72);
+                        selfScene.telegraphFxSprites.push(sp);
+                    } else {
+                        if (info.frameKey) sp.setTexture(info.texKey, info.frameKey);
+                        else sp.setTexture(info.texKey);
+                    }
+                    fxSpriteUsed += 1;
+                    var sc = (spec.scale || 1.0) * (scaleMult || 1);
+                    var dVal = depthOverride != null ? depthOverride : (iso && iso.depthKey ? iso.depthKey(y, 0, 2) : 100);
+                    sp.setPosition(x, y - (spec.yOff || 0))
+                        .setScale(sc)
+                        .setTint(spec.tint != null ? spec.tint : 0xffffff)
+                        .setAlpha(Math.max(0.12, Math.min(0.96, alpha)))
+                        .setDepth(dVal)
+                        .setBlendMode(PhaserLib && PhaserLib.BlendModes ? PhaserLib.BlendModes.ADD : 0)
                         .setVisible(true);
-                    return sp;
                 };
 
-                // v5.3.0 互動地形極淡貼地微光（depth 位於柱底之下，alpha <= 0.18，完全融景）
-                if (allowVfx && ctx.mapData && ctx.mapData.isBossHall) {
+                // v5.3.0 互動地形微光標記：直接採用原廠 fx_haste／fx_stun 極淡微息，與世界美術同源
+                if (canUseSprites && ctx.mapData && ctx.mapData.isBossHall) {
                     var tPulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0032);
                     var covList = ctx.mapData.coverPillars;
-                    if (Array.isArray(covList)) {
+                    if (Array.isArray(covList) && this.hasTex('fx_haste_0')) {
+                        var covSpec = { prefix: 'fx_haste', minF: 1, maxF: 4, scale: 0.72, tint: 0x34d399, yOff: 0 };
                         for (var tci = 0; tci < covList.length; tci++) {
                             var cpil = covList[tci];
                             if (!cpil || !cpil.terrainCover) continue;
                             var cpw = iso.gridToWorld(cpil.u + 0.5, cpil.v + 0.5, originX, originY);
-                            if (hasSoftTex) {
-                                acquireTelegraphSprite('rpg_telegraph_ring_safe', cpw.x, cpw.y + 4, 78, 39, 0x34d399, 0.12 + 0.06 * tPulse, true, -43000);
-                            }
+                            placeTelegraphFx(covSpec, cpw.x, cpw.y + 8, 1.0, 0.16 + 0.08 * tPulse, tci * 2, -42000);
                         }
                     }
                     var bcnList = ctx.mapData.terrainBeacons;
-                    if (Array.isArray(bcnList)) {
+                    if (Array.isArray(bcnList) && this.hasTex('fx_stun_0')) {
+                        var bcnSpec = { prefix: 'fx_stun', minF: 0, maxF: 3, scale: 0.78, tint: 0x7dd3fc, yOff: 18 };
                         for (var tbi = 0; tbi < bcnList.length; tbi++) {
                             var bcn = bcnList[tbi];
                             if (!bcn || bcn.kind !== 'lightning_rod') continue;
                             var bpw = iso.gridToWorld(bcn.u + 0.5, bcn.v + 0.5, originX, originY);
-                            var bRadPx = (bcn.radius || 4.5) * W * 0.40;
-                            if (hasSoftTex) {
-                                acquireTelegraphSprite('rpg_telegraph_ring_safe', bpw.x, bpw.y + 2, bRadPx * 2, bRadPx, 0x38bdf8, 0.10 + 0.05 * tPulse, true, -43000);
-                            }
+                            placeTelegraphFx(bcnSpec, bpw.x, bpw.y + 2, 1.0, 0.24 + 0.12 * tPulse, tbi * 2, iso.depthKey(bpw.y, 0, 3));
                         }
                     }
                 }
@@ -1334,211 +1338,115 @@
                     }
                 }
 
-                // v5.3.2 有機貼地式 BOSS 招式預警（全部繪於地面層 depth -42000/-40000，角色／石柱／巨龍真實踩立於上方，徹底去除 CAD 向量死線感）
-                var pickTelegraphTheme = function (ck, isDkF) {
-                    if (ck === 'water') {
-                        return { dark: 0x0b2538, glow: 0x22789e, edge: 0x5ec2e6, wave: 0xbae6fd, mote: 0x7dd3fc };
-                    }
-                    if (ck === 'lightning') {
-                        return { dark: 0x111c3a, glow: 0x2e5fb8, edge: 0x6ea8f7, wave: 0xdbeafe, mote: 0x93c5fd };
-                    }
-                    if (ck === 'cancel' || ck === 'blood_wall') {
-                        return { dark: 0x240b38, glow: 0x7e22ce, edge: 0xc084fc, wave: 0xf3e8ff, mote: 0xd8b4fe };
-                    }
-                    if (ck === 'earth' || ck === 'poison') {
-                        return { dark: 0x2e120a, glow: 0x9a3412, edge: 0xd97706, wave: ck === 'poison' ? 0x86efac : 0xfbbf24, mote: ck === 'poison' ? 0x4ade80 : 0xf59e0b };
-                    }
-                    if (ck === 'sand') {
-                        return { dark: 0x2b1b08, glow: 0x92400e, edge: 0xd97706, wave: 0xfef08a, mote: 0xfbbf24 };
-                    }
-                    return { dark: 0x330b0b, glow: isDkF ? 0xb45309 : 0x991b1b, edge: 0xea580c, wave: 0xfde68a, mote: 0xf97316 };
-                };
-
+                // v5.3.3 BOSS 招式範圍預警：僅保留克制焦暗地面陰影，全程以飽滿原廠《天堂》fx_* 實景精靈特效鋪滿並遮覆真實判定範圍
                 for (var bci = 0; bci < engine.state.mobs.length; bci++) {
                     var bm = engine.state.mobs[bci];
                     if (bm.state === combatApi.MOB_STATES.DEAD || !bm.castState) continue;
                     var cs = bm.castState;
                     var cp = Math.max(0.05, Math.min(1, cs.elapsed / Math.max(0.05, cs.duration)));
-                    var warnSurge = cp > 0.72 ? ((cp - 0.72) / 0.28) : 0;
                     var zDrawList = (Array.isArray(cs.zones) && cs.zones.length > 0)
                         ? cs.zones
-                        : [{ u: cs.castU, v: cs.castV, radius: cs.radius, colorKind: cs.colorKind }];
+                        : [{ u: cs.castU, v: cs.castV, radius: cs.radius, colorKind: cs.colorKind, fxKey: cs.fxKey }];
                     for (var zdi = 0; zdi < zDrawList.length; zdi++) {
                         var zd = zDrawList[zdi];
                         var cw = iso.gridToWorld(zd.u, zd.v, originX, originY);
                         var rx = zd.radius * W * 0.52;
                         var ry = zd.radius * H * 0.52;
                         var cKind = zd.colorKind || cs.colorKind;
-                        var pulse = 0.5 + 0.5 * Math.sin(nowMs * (0.007 + warnSurge * 0.011) + zdi);
                         var isDkFire = (bm.mobId === 'dk' && cKind === 'fire');
-                        var isHarmlessChannel = !!(cs.harmless || zd.harmless || cKind === 'blood_wall');
-                        var th = pickTelegraphTheme(cKind, isDkFire);
+                        var fxSpec = this.resolveTelegraphFxSpec(cKind, zd.fxKey || cs.fxKey, isDkFire);
+                        var fxAlpha = 0.62 + 0.34 * cp;
+                        var fxGrow = 0.84 + 0.28 * cp;
 
                         var isCone = zd.shape === 'cone';
                         var isRing = zd.shape === 'ring';
                         if (isRing) {
-                            // 甜甜圈外環（地龍大地怒吼）：貼地暗焦熔岩霧帶＋溫潤古玉安全內圈柔霧（全位於角色與巨龍腳下）
+                            // 地龍【大地怒吼】甜甜圈外環：雙層密集 22 座原廠地裂／岩爆精靈完整圍出危險外環，內圈保持清淨安全
                             var inR = Math.max(0.5, Number(zd.innerRadius) || 3.0);
                             var outR = Math.max(inR + 1.0, Number(zd.radius) || 8.4);
                             var inRx = inR * (W * 0.5);
                             var inRy = inR * (H * 0.5);
-                            var progR = inR + (outR - inR) * cp;
-                            var progRx = progR * (W * 0.5);
-                            var progRy = progR * (H * 0.5);
-                            var ringSegs = 28;
+                            var ringSegs = 24;
                             for (var rsi = 0; rsi < ringSegs; rsi++) {
                                 var ra0 = (rsi / ringSegs) * Math.PI * 2;
                                 var ra1 = ((rsi + 1) / ringSegs) * Math.PI * 2;
-                                var qFull = [
+                                tg.fillStyle(fxSpec.groundTint, 0.28 + 0.16 * cp);
+                                tg.fillPoints([
                                     { x: cw.x + Math.cos(ra0) * inRx, y: cw.y + Math.sin(ra0) * inRy },
                                     { x: cw.x + Math.cos(ra0) * rx,   y: cw.y + Math.sin(ra0) * ry },
                                     { x: cw.x + Math.cos(ra1) * rx,   y: cw.y + Math.sin(ra1) * ry },
                                     { x: cw.x + Math.cos(ra1) * inRx, y: cw.y + Math.sin(ra1) * inRy }
-                                ];
-                                tg.fillStyle(th.dark, 0.20);
-                                tg.fillPoints(qFull, true);
-                                var qProg = [
-                                    { x: cw.x + Math.cos(ra0) * inRx,   y: cw.y + Math.sin(ra0) * inRy },
-                                    { x: cw.x + Math.cos(ra0) * progRx, y: cw.y + Math.sin(ra0) * progRy },
-                                    { x: cw.x + Math.cos(ra1) * progRx, y: cw.y + Math.sin(ra1) * progRy },
-                                    { x: cw.x + Math.cos(ra1) * inRx,   y: cw.y + Math.sin(ra1) * inRy }
-                                ];
-                                tg.fillStyle(th.glow, 0.14 + cp * 0.22);
-                                tg.fillPoints(qProg, true);
+                                ], true);
                             }
-                            if (hasSoftTex) {
-                                // 外緣有機灼裂霧帶＋擴張震波柔霧（無硬線）
-                                acquireTelegraphSprite('rpg_telegraph_wave_soft', cw.x, cw.y, rx * 2.08, ry * 2.08, th.edge, 0.52 + 0.22 * pulse + 0.16 * warnSurge, true, -39500);
-                                acquireTelegraphSprite('rpg_telegraph_wave_soft', cw.x, cw.y, progRx * 2.04, progRy * 2.04, th.wave, 0.44 + 0.22 * cp, true, -39400);
-                                acquireTelegraphSprite('rpg_telegraph_ring_safe', cw.x, cw.y, inRx * 2.06, inRy * 2.06, 0x34d399, 0.42 + 0.14 * pulse, true, -39300);
-                            } else {
-                                tg.lineStyle(6, th.glow, 0.34);
-                                tg.strokeEllipse(cw.x, cw.y, rx * 2, ry * 2);
-                                tg.lineStyle(4, 0x34d399, 0.36);
-                                tg.strokeEllipse(cw.x, cw.y, inRx * 2, inRy * 2);
+                            if (canUseSprites) {
+                                var midR = (inR + outR) * 0.52;
+                                var outerRingR = outR * 0.84;
+                                for (var rfi = 0; rfi < 12; rfi++) {
+                                    var rfa = (rfi / 12) * Math.PI * 2 + 0.14;
+                                    var rfp = iso.gridToWorld(zd.u + Math.cos(rfa) * midR, zd.v + Math.sin(rfa) * midR, originX, originY);
+                                    placeTelegraphFx(rfi % 2 === 0 ? fxSpec.core : fxSpec.rim, rfp.x, rfp.y, fxGrow * 1.04, fxAlpha, rfi);
+                                }
+                                for (var rfo = 0; rfo < 10; rfo++) {
+                                    var rfa2 = (rfo / 10) * Math.PI * 2 + 0.31;
+                                    var rfp2 = iso.gridToWorld(zd.u + Math.cos(rfa2) * outerRingR, zd.v + Math.sin(rfa2) * outerRingR, originX, originY);
+                                    placeTelegraphFx(fxSpec.rim, rfp2.x, rfp2.y, fxGrow * 0.96, fxAlpha * 0.88, rfo + 2);
+                                }
                             }
                         } else if (isCone) {
-                            // 扇形龍息（火龍／水龍）：貼地多層羽化漸層氣流霧帶（完全移除硬邊三角形線框，石柱與角色立於氣霧之上！）
+                            // 火龍【火焰噴吐】／水龍【寒冰噴吐】扇形：零幾何三角形邊線，以密集 3 排 18 座飽滿原廠烈焰／寒冰風暴精靈從第 0.05s 就清晰覆蓋整個扇面！
                             var cAng = Number(zd.coneAngleRad) || 0;
                             var cHalf = Math.max(0.1, Number(zd.coneHalfAngleRad) || 0.75);
                             var cRad = Math.max(1, Number(zd.radius) || 7.5);
-                            var segs = 20;
-                            var buildConePts = function (rScale, anglePad) {
-                                var hA = cHalf + (anglePad || 0);
-                                var pts = [{ x: cw.x, y: cw.y }];
-                                for (var si = 0; si <= segs; si++) {
-                                    var a = (cAng - hA) + (2 * hA) * (si / segs);
-                                    var wp = iso.gridToWorld(zd.u + Math.cos(a) * cRad * rScale, zd.v + Math.sin(a) * cRad * rScale, originX, originY);
-                                    pts.push({ x: wp.x, y: wp.y });
-                                }
-                                return pts;
-                            };
-                            var buildBandQuadStrip = function (rInner, rOuter) {
-                                var strip = [];
-                                for (var bi2 = 0; bi2 <= segs; bi2++) {
-                                    var ba = (cAng - cHalf) + (2 * cHalf) * (bi2 / segs);
-                                    var pOut = iso.gridToWorld(zd.u + Math.cos(ba) * cRad * rOuter, zd.v + Math.sin(ba) * cRad * rOuter, originX, originY);
-                                    strip.push({ x: pOut.x, y: pOut.y });
-                                }
-                                for (var bi3 = segs; bi3 >= 0; bi3--) {
-                                    var ba2 = (cAng - cHalf) + (2 * cHalf) * (bi3 / segs);
-                                    var pIn = iso.gridToWorld(zd.u + Math.cos(ba2) * cRad * rInner, zd.v + Math.sin(ba2) * cRad * rInner, originX, originY);
-                                    strip.push({ x: pIn.x, y: pIn.y });
-                                }
-                                return strip;
-                            };
-                            // 1. 柔和羽化外層暈影（由外而內分層疊加，界定範圍但無尖銳硬線）
-                            tg.fillStyle(th.dark, 0.16);
-                            tg.fillPoints(buildConePts(1.04, 0.03), true);
-                            tg.fillStyle(th.dark, 0.24);
-                            tg.fillPoints(buildConePts(1.00, 0), true);
-                            // 2. 扇緣內斂能量霧帶（讓玩家 0.1s 讀清精準射程邊界，卻是柔和光帶而非畫線）
-                            tg.fillStyle(th.glow, 0.24 + 0.10 * pulse + 0.14 * warnSurge);
-                            tg.fillPoints(buildBandQuadStrip(0.90, 1.00), true);
-                            tg.fillStyle(th.edge, 0.28 + 0.12 * pulse + 0.18 * warnSurge);
-                            tg.fillPoints(buildBandQuadStrip(0.96, 1.00), true);
-                            // 3. 兩側邊緣柔光羽化（寬柔霧取代銳利 1px 線）
-                            var sideL = iso.gridToWorld(zd.u + Math.cos(cAng - cHalf) * cRad, zd.v + Math.sin(cAng - cHalf) * cRad, originX, originY);
-                            var sideR = iso.gridToWorld(zd.u + Math.cos(cAng + cHalf) * cRad, zd.v + Math.sin(cAng + cHalf) * cRad, originX, originY);
-                            tg.lineStyle(12, th.glow, 0.14 + 0.06 * pulse);
-                            tg.lineBetween(cw.x, cw.y, sideL.x, sideL.y);
-                            tg.lineBetween(cw.x, cw.y, sideR.x, sideR.y);
-                            tg.lineStyle(5, th.edge, 0.26 + 0.10 * pulse);
-                            tg.lineBetween(cw.x, cw.y, sideL.x, sideL.y);
-                            tg.lineBetween(cw.x, cw.y, sideR.x, sideR.y);
-                            // 4. 蓄力湧動的漸層熱浪／寒流霧帶（從龍口朝扇緣翻湧）
-                            tg.fillStyle(th.glow, 0.18 + cp * 0.22);
-                            tg.fillPoints(buildConePts(cp, 0), true);
-                            var waveBack = Math.max(0.06, cp - 0.16);
-                            tg.fillStyle(th.edge, 0.26 + cp * 0.18);
-                            tg.fillPoints(buildBandQuadStrip(waveBack, cp), true);
-                            tg.fillStyle(th.wave, 0.34 + 0.18 * pulse);
-                            tg.fillPoints(buildBandQuadStrip(Math.max(0.04, cp - 0.045), cp), true);
-                            // 5. 順著吐息方向於地面飄動的有機餘燼／冰霧微塵
-                            if (allowVfx) {
-                                for (var mti = 0; mti < 12; mti++) {
-                                    var mFrac = ((nowMs * 0.0009 + mti * 0.173) % 1);
-                                    var mAng = (cAng - cHalf * 0.88) + (cHalf * 1.76) * (((mti * 0.6180339) % 1));
-                                    var mDist = cRad * (0.14 + mFrac * 0.84);
-                                    var mp = iso.gridToWorld(zd.u + Math.cos(mAng) * mDist, zd.v + Math.sin(mAng) * mDist, originX, originY);
-                                    var mAlpha = Math.sin(mFrac * Math.PI) * (0.35 + 0.35 * cp);
-                                    tg.fillStyle(th.mote, mAlpha);
-                                    tg.fillCircle(mp.x, mp.y, 1.8 + (mti % 3) * 0.7);
-                                }
+                            var shadowPts = [{ x: cw.x, y: cw.y }];
+                            for (var ssi = 0; ssi <= 16; ssi++) {
+                                var sa = (cAng - cHalf) + (2 * cHalf) * (ssi / 16);
+                                var swp = iso.gridToWorld(zd.u + Math.cos(sa) * cRad, zd.v + Math.sin(sa) * cRad, originX, originY);
+                                shadowPts.push({ x: swp.x, y: swp.y });
                             }
-                        } else if (isHarmlessChannel) {
-                            // 血壁空間蓄力：貼地深緋紫柔霧魔陣
-                            if (hasSoftTex) {
-                                acquireTelegraphSprite('rpg_telegraph_disc_soft', cw.x, cw.y, rx * 2.12, ry * 2.12, th.dark, 0.42, false, -42000);
-                                acquireTelegraphSprite('rpg_telegraph_disc_soft', cw.x, cw.y, rx * 2.12, ry * 2.12, th.edge, 0.44 + 0.20 * pulse, true, -41800);
-                                acquireTelegraphSprite('rpg_telegraph_wave_soft', cw.x, cw.y, rx * 2.10 * cp, ry * 2.10 * cp, th.wave, 0.48, true, -41600);
-                            } else {
-                                tg.fillStyle(th.glow, 0.16 + cp * 0.16);
-                                tg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
+                            tg.fillStyle(fxSpec.groundTint, 0.28 + 0.16 * cp);
+                            tg.fillPoints(shadowPts, true);
+
+                            if (canUseSprites) {
+                                var coneRows = [
+                                    { rFrac: 0.30, count: 3, useCore: true, sc: 0.96, aMult: 0.92 },
+                                    { rFrac: 0.58, count: 6, useCore: true, sc: 1.06, aMult: 0.96 },
+                                    { rFrac: 0.88, count: 9, useCore: false, sc: 1.04, aMult: 0.88 }
+                                ];
+                                for (var cri = 0; cri < coneRows.length; cri++) {
+                                    var row = coneRows[cri];
+                                    for (var cci = 0; cci < row.count; cci++) {
+                                        var tSpread = row.count === 1 ? 0.5 : (cci / (row.count - 1));
+                                        var angC = (cAng - cHalf * 0.94) + (cHalf * 1.88) * tSpread;
+                                        var rJitter = row.rFrac + ((cci % 2 === 0) ? -0.03 : 0.03);
+                                        var cwp = iso.gridToWorld(zd.u + Math.cos(angC) * cRad * rJitter, zd.v + Math.sin(angC) * cRad * rJitter, originX, originY);
+                                        var spDef = (row.useCore && (cci % 2 === 0)) ? fxSpec.core : fxSpec.rim;
+                                        placeTelegraphFx(spDef, cwp.x, cwp.y, row.sc * fxGrow, fxAlpha * row.aMult, cri * 2 + cci);
+                                    }
+                                }
                             }
                         } else {
-                            // 圓形貼地有機能量投影（風龍閃電風暴／巴風特／眼魔等）：雙層有機貼圖混合＋擴張柔光波，0 硬線、全在角色與龍腳下！
-                            if (hasSoftTex) {
-                                // 底層暗化地面焦影（NORMAL 混合，讓石地像真的被魔法力場壓暗灼燒）
-                                acquireTelegraphSprite('rpg_telegraph_disc_soft', cw.x, cw.y, rx * 2.12, ry * 2.12, th.dark, 0.56, false, -42000);
-                                // 中層外緣有機能量輝光（ADD 混合，柔和發光、邊界清晰卻無向量死線）
-                                acquireTelegraphSprite('rpg_telegraph_disc_soft', cw.x, cw.y, rx * 2.10, ry * 2.10, th.edge, 0.46 + 0.20 * pulse + 0.22 * warnSurge, true, -41800);
-                                // 蓄力擴張柔和能量潮汐波
-                                var wScale = Math.max(0.14, cp);
-                                acquireTelegraphSprite('rpg_telegraph_wave_soft', cw.x, cw.y, rx * 2.08 * wScale, ry * 2.08 * wScale, th.wave, 0.50 + 0.26 * cp, true, -41600);
-                            } else {
-                                tg.fillStyle(th.dark, 0.24);
-                                tg.fillEllipse(cw.x, cw.y, rx * 2, ry * 2);
-                                tg.fillStyle(th.glow, 0.18 + cp * 0.20);
-                                tg.fillEllipse(cw.x, cw.y, rx * 2 * cp, ry * 2 * cp);
-                            }
-                            if (allowVfx) {
-                                // 地面飄浮的有機元素火花／電絲微粒
-                                for (var cmi = 0; cmi < 6; cmi++) {
-                                    var cmAng = (nowMs * 0.0012 + zdi * 1.1) + cmi * (Math.PI / 3);
-                                    var cmR = 0.72 + 0.20 * Math.sin(nowMs * 0.003 + cmi * 1.7);
-                                    tg.fillStyle(th.mote, 0.34 + 0.26 * pulse);
-                                    tg.fillCircle(cw.x + Math.cos(cmAng) * rx * cmR, cw.y + Math.sin(cmAng) * ry * cmR, 1.8);
-                                }
-                            }
-                        }
+                            // 圓形多區預警（風龍閃電風暴／眼魔魔眼射線／巴風特／死騎／克特／血壁）：焦暗地面陰影＋中心與外緣飽滿原廠精靈完整遮覆！
+                            tg.fillStyle(fxSpec.groundTint, 0.28 + 0.16 * cp);
+                            tg.fillEllipse(cw.x, cw.y, rx * 1.92, ry * 1.92);
 
-                        if (allowVfx && zdi === 0) {
-                            var bossW = iso.gridToWorld(bm.u, bm.v, originX, originY);
-                            for (var ci = 0; ci < 5; ci++) {
-                                var cFrac = ((nowMs * 0.002 + ci * 0.2) % 1);
-                                var cRad = (1 - cFrac) * 46 + 6;
-                                var ca = nowMs * 0.0022 + ci * 1.256;
-                                vg.fillStyle(th.wave, 0.56 * (1 - cFrac * 0.5));
-                                vg.fillCircle(bossW.x + Math.cos(ca) * cRad, (bossW.y - 24) + Math.sin(ca) * cRad * 0.55, 2.0);
+                            if (canUseSprites) {
+                                var radScale = Math.max(0.76, Math.min(1.38, (zd.radius || 2.5) / 2.5));
+                                placeTelegraphFx(fxSpec.core, cw.x, cw.y, fxGrow * radScale * 1.08, Math.min(0.95, fxAlpha * 1.05), zdi);
+                                var rimCnt = (zd.radius || 2.5) >= 3.0 ? 6 : 5;
+                                var rimRot = nowMs * 0.00055 + zdi * 0.9;
+                                for (var rmi = 0; rmi < rimCnt; rmi++) {
+                                    var rma = rimRot + (rmi / rimCnt) * Math.PI * 2;
+                                    var rmPos = iso.gridToWorld(zd.u + Math.cos(rma) * (zd.radius || 2.5) * 0.68, zd.v + Math.sin(rma) * (zd.radius || 2.5) * 0.68, originX, originY);
+                                    placeTelegraphFx(fxSpec.rim, rmPos.x, rmPos.y, fxGrow * radScale * 0.86, fxAlpha * 0.86, rmi + zdi);
+                                }
                             }
                         }
                     }
                 }
 
-                // 隱藏本幀未使用的貼地預警精靈
-                for (var hti = tSpriteUsed; hti < this.telegraphSprites.length; hti++) {
-                    if (this.telegraphSprites[hti].visible) this.telegraphSprites[hti].setVisible(false);
+                // 隱藏本幀未使用的預兆精靈
+                for (var hti = fxSpriteUsed; hti < this.telegraphFxSprites.length; hti++) {
+                    if (this.telegraphFxSprites[hti].visible) this.telegraphFxSprites[hti].setVisible(false);
                 }
 
                 if (ui.hoverTile && !ui.hoverMobUid) {

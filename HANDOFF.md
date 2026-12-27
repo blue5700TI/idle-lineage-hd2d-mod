@@ -4,14 +4,18 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-28 · v5.3.2 貼地有機羽化招式預警與深度分層重構完成）
+## 目前狀態（2026-12-28 · v5.3.3 原廠《天堂》精靈特效遮覆式招式預警完成）
 
-- **本地最新已驗證版本 `v5.3.2`（`1228-0256` / `code-53bb8eff110c`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0256` / `code-53bb8eff110c`）。
-- **下一步**：① 視使用者需要推送本批 `v5.0.2 ~ v5.3.2` 更新至遠端；② 仍待整夜長掛實機觀測。
+- **本地最新已驗證版本 `v5.3.3`（`1228-0311` / `code-82cf0ee0c349`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0311` / `code-82cf0ee0c349`）。
+- **下一步**：① 視使用者確認推進 HD-2D 體積光束／貼地流霧／源頭特效環境升級；② 視使用者同意推送本批 `v5.0.2 ~ v5.3.3` 更新至遠端；③ 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.3.3 原廠《天堂 1》法術精靈遮覆式招式預警（1228-0311 · Antigravity 獨力實作，基準 bd190d551）**
+  - **100% 美術風格統一（`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`，0 Emoji，0 新增外部檔案）**：徹底移除現代平滑漸層圓盤／幾何三角形預警與王身邊 5 顆程式浮點；改用圖集內既有的 1998 原廠《天堂 1》`Sprite.pak` 法術精靈（鎖定最飽滿中段影格區間、零 GC Y-Sort 精靈池 `telegraphFxSprites`）鋪滿並遮覆真實判定範圍——地龍外環雙層 22 座 `fx_earthquake`/`fx_flame_quake` 地裂岩爆（內圈清淨安全）、水龍扇形 18 座 `fx_tornado`/`fx_haste` 冰霜風暴陣、火龍扇形 18 座 `fx_blaze`/`fx_flame_quake` 烈焰火海、風龍／眼魔圓形 `fx_thunder_storm`/`fx_lightning_strike`/`fx_stun` 狂雷電陣、相消／血壁 `fx_call_ally`/`fx_haste` 紫紅魔陣；互動地形底標亦同步改用原廠 `fx_haste`/`fx_stun` 微光，巨龍腳下目標環進一步收斂至 `alpha 0.24`。
+  - **驗證**：雙簽章（`1228-0311` / `code-82cf0ee0c349`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、57 支單元測試 515/515、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍 5 座殿堂與手機 `390×844` 共 6 張截圖並親眼逐張驗收（`0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v5.3.2 貼地有機羽化招式預警與地面深度分層重構（1228-0256 · Antigravity 獨力實作，基準 fc204f14c）**
   - **根治預警「浮在角色／巨龍／石柱上方」與「向量硬線感」（`rpg/rpg-scene.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`，0 Emoji，維持 `rpg-scene.js` 1,387 <= 1,400 行）**：
