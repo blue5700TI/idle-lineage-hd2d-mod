@@ -47,7 +47,7 @@
             boss.summonedAdds = true;
             var map = getMap();
             var offsets = [
-                { du: -3.2, dv: 2.2 },
+                { du: -2.4, dv: 2.8 },
                 { du: 3.2, dv: -2.2 }
             ];
             var diff = boss.difficultyTag || 'practice';

@@ -949,7 +949,7 @@
           '<div class="l1-rec-note">' + esc(chaNote) + '</div>' +
           '<div class="l1-rec-actions">' +
             '<button type="button" class="l1-rec-main-btn is-fill" id="l1-rec-fill-btn"' + (fillDisabled ? ' disabled' : '') + '>一鍵補滿最強傭兵</button>' +
-            '<button type="button" class="l1-rec-main-btn" id="l1-rec-refresh-btn"' + (refDisabled ? ' disabled' : '') + '>同步刷新裝備</button>' +
+            '<button type="button" class="l1-rec-main-btn" id="l1-rec-refresh-btn"' + (refDisabled ? ' disabled' : '') + '>同步更新裝備</button>' +
           '</div>' +
           (flashMsg ? ('<div class="l1-rec-flash' + (flashIsErr ? ' is-err' : '') + '">' + esc(flashMsg) + '</div>') : '') +
         '</div>' +

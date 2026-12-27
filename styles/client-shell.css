@@ -157,23 +157,79 @@
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-art {
-    height: clamp(102px, 14.5vh, 176px) !important;
-    padding: 8px 14px !important;
+    height: clamp(86px, 12.2vh, 152px) !important;
+    padding: 7px 12px !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-body {
-    padding: 7px 12px 9px !important;
-    gap: 5px !important;
+    padding: 6px 11px 7px !important;
+    gap: 4px !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-primary,
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-secondary {
-    min-height: 36px !important;
-    padding: 6px 10px !important;
+    min-height: 34px !important;
+    padding: 5px 10px !important;
   }
 
   html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-footer {
-    padding-top: 5px !important;
+    padding-top: 4px !important;
+  }
+
+  /* 1280x800 等標準桌機矮螢幕（<=860px）：緊湊選王頁垂直間距，確保四大龍 8 大寶亦 0px 捲動一屏全露開戰雙鈕 */
+  @media (max-height: 860px) {
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded #rpg-hall-body {
+      padding: 6px 10px !important;
+      gap: 4px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-controls {
+      padding: 4px 7px !important;
+      gap: 5px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-diffs > button {
+      padding: 4px 5px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-art {
+      height: 84px !important;
+      padding: 4px 10px !important;
+      overflow: hidden !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-head {
+      gap: 1px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-arena {
+      font-size: 10px !important;
+      line-height: 1.1 !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-title {
+      font-size: 15.5px !important;
+      line-height: 1.08 !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-badges span {
+      padding: 0 6px !important;
+      font-size: 10.5px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-hero-body {
+      padding: 4px 10px 6px !important;
+      gap: 3px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-mech-list {
+      gap: 4px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-mech-chip {
+      padding: 2px 6px !important;
+      font-size: 11px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-drop-chip {
+      padding: 1px 5px !important;
+      font-size: 10px !important;
+    }
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-primary,
+    html.l1-v4-client #l1-rpg-stage #mod-rpg-overlay.is-embedded .rpg-hall-act-secondary {
+      min-height: 30px !important;
+      padding: 3px 10px !important;
+      font-size: 12px !important;
+    }
   }
 
   /* 2D 殿堂頂部精簡古銅控制條（與放置地圖條重合位置） */

@@ -602,7 +602,8 @@
                 if (r.reason === 'no_teleport_scroll') showToast('背包缺少瞬間移動卷軸！', '#fca5a5');
                 else if (r.reason === 'blocked') showToast('前方受阻，瞬移未消耗卷軸', '#fde047');
                 else if (r.reason === 'cooldown') showToast('瞬移卷軸冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
-                else if (r.reason === 'abs_barrier' || r.reason === 'stunned') showToast('目前狀態無法使用瞬移卷軸', '#fca5a5');
+                else if (r.reason === 'abs_barrier') showToast('絕對屏障期間無法使用瞬移卷軸', '#fca5a5');
+                else if (r.reason === 'stunned') showToast('暈眩或麻痺狀態無法使用瞬移卷軸', '#fca5a5');
             }
             syncHud();
             return r;
@@ -1396,6 +1397,11 @@
 
         function resolveOpeningZoom(mData) {
             if (!mData || !mData.isBossHall) return 1.0;
+            var isGiantArena = (mData.bossId === 'giltas' || mData.bossId === 'antaras' || mData.bossId === 'fafurion' || mData.bossId === 'lindvior' || mData.bossId === 'valakas');
+            // 手機直式窄屏（<=520px）：自動放寬視野避免巨龍或首領切出左緣
+            if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 520) {
+                return isGiantArena ? 0.88 : 1.0;
+            }
             // 黑長者雷霆高台跨距較長：在標準桌機矮螢幕（<880px，如 1280x800）採 1.06x 讓頭目全身落於 BOSS 血條下、主角隊伍站穩石橋；高螢幕維持 1.25x
             if ((mData.bossId === 'blackelder' || mData.bossId === 'elder') && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880) {
                 return 1.06;
@@ -1408,8 +1414,10 @@
             if (w > 0.001 && ctx.mapData && ctx.mapData.isBossHall && ctx.mapData.altarCenter) {
                 // 鎖定靜態祭壇圓心（不追蹤會晃動的 BOSS 活體座標），兼顧王的完整身影與石橋主角，並杜絕載入漂移
                 var isThunderSpire = (ctx.mapData.bossId === 'blackelder' || ctx.mapData.bossId === 'elder');
+                var isGiantArena = (ctx.mapData.bossId === 'giltas' || ctx.mapData.bossId === 'antaras' || ctx.mapData.bossId === 'fafurion' || ctx.mapData.bossId === 'lindvior' || ctx.mapData.bossId === 'valakas');
+                var isNarrowMobile = (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 520);
                 var isShortBlackElder = (isThunderSpire && typeof window !== 'undefined' && window.innerHeight > 600 && window.innerHeight < 880);
-                var baseWeight = isShortBlackElder ? 0.65 : (isThunderSpire ? 0.54 : 0.58);
+                var baseWeight = (isNarrowMobile && isGiantArena) ? 0.72 : (isShortBlackElder ? 0.65 : (isThunderSpire ? 0.54 : 0.58));
                 var bw = baseWeight * w;
                 return iso.gridToWorld(
                     pu * (1 - bw) + ctx.mapData.altarCenter.u * bw,

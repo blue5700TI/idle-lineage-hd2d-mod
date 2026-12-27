@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 連發完工 `v4.9.0 → v4.9.1 → v4.10.0`，0% Claude / 0% Codex，待使用者點頭推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 連發完工 `v4.9.0 → v4.9.1 → v4.10.0 → v4.10.1`，0% Claude / 0% Codex，待使用者點頭推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.8.1` 標籤目前在 `e3adb4103`；**本地已建立 3 筆乾淨提交：`v4.9.0`（亞丁四大龍完整集結）→ `v4.9.1`（全清三視角體檢 P0/P1＋`BOSS_CATALOG` 單一真相源）→ `v4.10.0`（大架構瘦身重構），尚未 push，等使用者親口點頭再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1039` / `code-9eecf241a556`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.8.1` 標籤目前在 `e3adb4103`；**本地已建立 4 筆乾淨提交：`v4.9.0`（亞丁四大龍完整集結）→ `v4.9.1`（全清三視角體檢 P0/P1＋`BOSS_CATALOG` SSOT）→ `v4.10.0`（大架構瘦身重構）→ `v4.10.1`（真人模擬遊玩 5 項體驗打磨），尚未 push，等使用者親口點頭再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1107` / `code-863533651082`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.10.1 真人模擬遊玩 5 項體驗打磨（1227-1107 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 44ca71333）**
+  - **桌機 `1280×800` 嵌入式四大龍選王 `0px` 捲動一屏全露（`styles/client-shell.css`）**：`@media (max-height: 860px)` 精緊選王頁垂直間距與 `.rpg-hall-hero-art`（`84px`＋`overflow: hidden`），確保四大龍 8 件焦點大寶與【免費練習／正式討伐】開戰雙鈕 `0px` 捲動且零疊字。
+  - **手機直式 `390×844` 巨龍視野放寬（`rpg/rpg-scene-hud.js`）**：`resolveOpeningZoom()` 對寬度 `<= 520px` 的巨型首領／四大龍殿堂自動改採 `0.88x`（一般殿堂 `1.0x`），並優化 `computeOpeningCamFocus()` 對焦權重（`0.72`），讓巨龍本體與主角同時完整入鏡。
+  - **實戰細微打磨（`rpg/rpg-boss-ai.js`、`rpg/rpg-scene-hud.js`、`ui/l1-window-manager.js`）**：水龍左方「生命之泉水珠」座標微移 `{ du: -2.4, dv: 2.8 }` 避開左上 BOSS 條；絕對屏障與暈眩期間按 `[Q]` 瞬移分別提示「絕對屏障期間無法使用瞬移卷軸」與「暈眩或麻痺狀態無法使用瞬移卷軸」；桌機隊伍招募「同步刷新裝備」統一為台灣用語「同步更新裝備」。
+  - **驗證**：雙簽章（`1227-1107` / `code-863533651082`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（70 支語法、47 支單元測試 456/456、`FORBIDDEN_HITS=0`）**；重跑完整 7 章真人遊玩實測（含完整打通 3 關《三王初試煉》連戰＋選取「白水補給／破甲重擊」祝福＋全通 S 級金色戰報＋傳說出貨《魔法書(狂暴術)》、`overflowY=0`、手機水龍 `0.88x` 完整入鏡、`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼審查全部截圖。**未覆蓋**：實體手機實機觸控。
 
 - **v4.10.0 大架構瘦身重構：拆分 `rpg-boss-ai` 與 `rpg-scene-vfx`、首頁按需載入減重與音訊合成去重（1227-1039 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 4ac7d0d41）**
   - **拆分 10 王表驅動 AI 策略引擎 `rpg/rpg-boss-ai.js`（485 行，0 Emoji）**：從 `rpg/rpg-combat.js`（5,331→4,742 行）抽離全部 10 位首領之召喚物（水珠／黑騎士護衛／長老幻影）、集體相消術、血壁空間、招式輪轉表（表驅動 `BOSS_CAST_HANDLERS`）與大招傷害基準，Node 下自動 `require` 維持 100% 單元測試相容。

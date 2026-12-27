@@ -48,11 +48,11 @@
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=dfc15fc3a1', globalKey: 'MOD_MAPS' },
-        { url: 'rpg/rpg-boss-ai.js?v=f3d602e3d2', globalKey: 'MOD_RPG_BOSS_AI' },
+        { url: 'rpg/rpg-boss-ai.js?v=80113d6bff', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-combat.js?v=c303271374', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=d6a80655c7', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=ec632951b6', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=1060bd77f4', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=d8ac0049ef', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-chronicle.js?v=5e96e1fdb4', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
