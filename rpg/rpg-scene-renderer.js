@@ -106,18 +106,9 @@
                 }
                 added += this.queueAppearanceAssets(ui.appearance, { criticalOnly: false });
                 added += this.queueMapMonsters(ctx.mapData, { criticalOnly: false });
-                if (BUNDLES.arenaBackdrops) {
-                    var abKeys = ['blackelder', 'baphomet', 'dk', 'kurt'];
-                    for (var abi = 0; abi < abKeys.length; abi++) {
-                        var abk = abKeys[abi];
-                        var texKey = 'arena_bg_' + abk;
-                        if (BUNDLES.arenaBackdrops[abk] && (!this._arenaBackdropQueued || !this._arenaBackdropQueued.has(texKey)) && !this.textures.exists(texKey)) {
-                            if (!this._arenaBackdropQueued) this._arenaBackdropQueued = new Set();
-                            this.load.image(texKey, BUNDLES.arenaBackdrops[abk]);
-                            this._arenaBackdropQueued.add(texKey);
-                            added++;
-                        }
-                    }
+                // 僅按需預載當前殿堂場地大底圖，不再背景硬抓固定舊 4 王底圖
+                if (ctx.mapData && ctx.mapData.isBossHall) {
+                    added += this.queueBossHallBackdrop(ctx.mapData);
                 }
                 added += this.queueSpellFxAssets();
                 if (added > 0) this._kickLoader();

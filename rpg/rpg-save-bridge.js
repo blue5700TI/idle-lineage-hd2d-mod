@@ -206,13 +206,6 @@
             if (bridgeState.committedEvents.has(eid)) {
                 return { ok: false, reason: 'already_committed' };
             }
-            if (runtime && typeof runtime.claimEventOnce === 'function') {
-                // 若戰鬥引擎已先登記同 ID，改用 bridge 專屬命名空間再過一道 epoch 檢查
-                if (!runtime.claimEventOnce('bridge:' + eid)) {
-                    return { ok: false, reason: 'duplicate_runtime_bridge' };
-                }
-            }
-
             var lp = gate.player;
             var expGain = Math.max(0, Math.floor(Number(ev.exp) || 0));
             var goldGain = Math.max(0, Math.floor(Number(ev.gold) || 0));
@@ -221,7 +214,18 @@
             var sigilTotal = 0;
 
             // P0-A：頭目／印記強制落盤前做完整角色快照（含升級可能改動之 statPts/hp/mhp/mp/mmp/inv/modBossSigils），失敗即原地 100% 還原
+            // 且 mustPersistNow 情境改為「落盤成功後」才呼叫不可撤銷的 runtime.claimEventOnce，避免存檔失敗後永久無法重試補領
             var mustPersistNow = !!(sigil || ev.boss || ev.isBoss);
+            var runtimeCommitted = runtime ? rushCommittedSet(runtime) : null;
+            if (runtimeCommitted && runtimeCommitted.has('bridge:' + eid)) {
+                return { ok: false, reason: 'duplicate_runtime_bridge' };
+            }
+            if (!mustPersistNow && runtime && typeof runtime.claimEventOnce === 'function') {
+                // 非強制落盤一般怪：維持即時過一道 epoch + 去重檢查
+                if (!runtime.claimEventOnce('bridge:' + eid)) {
+                    return { ok: false, reason: 'duplicate_runtime_bridge' };
+                }
+            }
             var snapPlayerFull = null;
             if (mustPersistNow) {
                 try { snapPlayerFull = JSON.parse(JSON.stringify(lp)); } catch (eSnapP) { snapPlayerFull = null; }
@@ -334,6 +338,10 @@
             }
 
             bridgeState.committedEvents.add(eid);
+            if (runtimeCommitted) runtimeCommitted.add('bridge:' + eid);
+            if (mustPersistNow && runtime && typeof runtime.claimEventOnce === 'function') {
+                runtime.claimEventOnce('bridge:' + eid);
+            }
             if (bridgeState.committedEvents.size > COMMITTED_EVENTS_MAX) {
                 var oldestKey = bridgeState.committedEvents.values().next().value;
                 if (oldestKey !== undefined) bridgeState.committedEvents.delete(oldestKey);
@@ -546,25 +554,25 @@
             var wh = null;
             var quote = null;
 
-            // 回傳不可兌換的原因，可以換就回空字串並更新 quote
-            var check = function () {
+            // 回傳不可兌換的原因，可以換就回空字串並更新 quote（交易鎖內強制重讀最新倉庫快照）
+            var check = function (forceFreshWh) {
                 var g = canWriteRole();
                 if (!g.ok) return g.reason;
                 if (g.player !== lp) return 'no_loaded_character';
                 if (lp.dead) return 'live_player_dead';
-                if (!wh) wh = resolveWarehouseItems(opts.warehouseItems);
+                if (forceFreshWh || !wh) wh = resolveWarehouseItems(opts.warehouseItems);
                 if (!wh.ok) return 'warehouse_unreadable';
                 quote = hall.quoteExchange(bossId, itemId, lp, getDbItems(), wh.items);
                 return quote.ok ? '' : quote.reason;
             };
-            var blocked = check();
+            var blocked = check(false);
             if (blocked) return fail(blocked);
 
             var undo = null;
             var failReason = '';
             // 同步執行扣印記、給物品、存檔；任何一步失敗就地還原並丟錯，讓外層物品交易一起放棄
             var action = function () {
-                failReason = check(); // 等儲存鎖的期間狀態可能已改變
+                failReason = check(true); // 等儲存鎖的期間角色或倉庫狀態可能已改變，強制重讀最新快照
                 if (failReason) throw new Error(failReason);
                 undo = captureExchangeUndo(lp, quote);
                 try {
@@ -650,6 +658,7 @@
         }
 
         function flushToDisk(force) {
+            if (isSandboxActiveNow()) return false;
             if (!bridgeState.liveSyncEnabled) return false;
             var lp = getLivePlayer();
             if (!lp || !lp.cls) return false;

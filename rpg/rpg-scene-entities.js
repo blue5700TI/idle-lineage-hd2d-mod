@@ -50,9 +50,11 @@
                 var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isGiantBoss ? 1.85 : (isBossMob ? 0.84 : 0.56), isGiantBoss ? 1.35 : (isBossMob ? 0.68 : 0.48));
                 var auraRing = null;
                 if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
+                    var bhCat = (root.MOD_BOSS_HALL && root.MOD_BOSS_HALL.BOSS_CATALOG) || null;
+                    var bhSpecAura = bhCat && (bhCat[m.bossId] || bhCat[m.mobId] || (m.mobId === 'sanct_giltas' ? bhCat.giltas : null));
                     var auraCol = (ctx.mapData.isBossHall && ctx.mapData.atmosphere && ctx.mapData.atmosphere.bossAuraColor)
                         ? ctx.mapData.atmosphere.bossAuraColor
-                        : (m.mobId === 'blackelder' ? 0x38bdf8 : (m.mobId === 'baphomet' ? 0xf97316 : (m.mobId === 'sanct_giltas' ? 0xe11d48 : (m.mobId === 'antaras' ? 0x22c55e : (m.mobId === 'fafurion' ? 0x38bdf8 : (m.mobId === 'lindvior' ? 0xa78bfa : (m.mobId === 'valakas' ? 0xea580c : 0x2dd4bf)))))));
+                        : ((bhSpecAura && bhSpecAura.auraColor != null) ? bhSpecAura.auraColor : 0x2dd4bf);
                     auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
                         .setScale(isGiantBoss ? 2.15 : 0.95, isGiantBoss ? 1.65 : 0.95)
                         .setTint(auraCol)

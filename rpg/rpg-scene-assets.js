@@ -318,6 +318,9 @@
                         if (engine.state.mobs[mi] && engine.state.mobs[mi].name) nameSet.add(engine.state.mobs[mi].name);
                     }
                 }
+                var bhSpec = (targetMap && targetMap.isBossHall && root.MOD_BOSS_HALL && root.MOD_BOSS_HALL.BOSS_CATALOG)
+                    ? root.MOD_BOSS_HALL.BOSS_CATALOG[targetMap.bossId]
+                    : null;
                 var bossDefaultMap = {
                     dk: ['死亡騎士', '黑騎士'],
                     blackelder: ['黑長者'],
@@ -330,7 +333,7 @@
                     valakas: ['巴拉卡斯']
                 };
                 var defaults = (targetMap && targetMap.isBossHall)
-                    ? (bossDefaultMap[targetMap.bossId] || ['巴風特'])
+                    ? ((bhSpec && Array.isArray(bhSpec.preloadMobs) && bhSpec.preloadMobs.length) ? bhSpec.preloadMobs : (bossDefaultMap[targetMap.bossId] || ['巴風特']))
                     : ((targetMap && targetMap.mapId === 'talking_island_dungeon_2f')
                         ? ['人形殭屍', '骷髏斧手', '骷髏槍兵', '史巴托', '巴風特']
                         : ((targetMap && targetMap.mapId === 'talking_island_dungeon_1f')

@@ -427,6 +427,12 @@
         if (typeof localStorage === 'undefined') {
             return { ok: false, reason: 'no_storage' };
         }
+        if (root.MOD_RUNTIME && typeof root.MOD_RUNTIME.canWriteNow === 'function') {
+            var gateIn = root.MOD_RUNTIME.canWriteNow();
+            if (!gateIn || !gateIn.ok) {
+                return { ok: false, reason: (gateIn && gateIn.reason) || 'read_only_tab' };
+            }
+        }
         if (root.MOD_SNAPSHOTS && typeof root.MOD_SNAPSHOTS.createSnapshot === 'function') {
             try {
                 var snapRes = await root.MOD_SNAPSHOTS.createSnapshot('魔改沙盒進入前自動備份');
@@ -448,6 +454,12 @@
     function exitSandboxInBrowser() {
         if (typeof localStorage === 'undefined') {
             return { ok: false, reason: 'no_storage' };
+        }
+        if (root.MOD_RUNTIME && typeof root.MOD_RUNTIME.canWriteNow === 'function') {
+            var gateOut = root.MOD_RUNTIME.canWriteNow();
+            if (!gateOut || !gateOut.ok) {
+                return { ok: false, reason: (gateOut && gateOut.reason) || 'read_only_tab' };
+            }
         }
         exiting = true;
         var res = exitSandbox(localStorage);

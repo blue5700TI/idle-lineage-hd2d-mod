@@ -263,7 +263,7 @@
 .rpg-chr-grade.is-s{border-color:#e879f9;color:#f5d0fe;background:rgba(88,28,135,0.75);}
 .rpg-chr-boss-stats{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:#cfc4ad;flex-wrap:wrap;}
 .rpg-chr-boss-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:#a89b84;border-top:1px solid #3a3126;padding-top:3px;}
-.rpg-chr-rush-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.rpg-chr-rush-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
 .rpg-chr-rush-card{padding:7px 10px;background:linear-gradient(90deg,rgba(56,38,16,0.72) 0%,rgba(18,15,12,0.96) 100%);border:1px solid #7c6238;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
 .rpg-chr-rush-card.is-conq{border-color:#facc15;}
 .rpg-chr-medal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:282px;overflow-y:auto;padding-right:2px;}
@@ -385,9 +385,9 @@
   .rpg-hall-stage{grid-template-columns:minmax(0,1fr);}
   .rpg-hall-roster{flex-direction:row;overflow-x:auto;max-width:100%;padding-bottom:4px;}
   .rpg-hall-roster-item{min-width:162px;max-width:190px;flex-shrink:0;}
-  .rpg-hall-roster.is-rush{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));overflow-x:visible;gap:5px;padding-bottom:0;}
-  .rpg-hall-roster.is-rush .rpg-hall-roster-item{min-width:0;max-width:none;padding:4px 5px;gap:5px;}
-  .rpg-hall-roster.is-rush .rpg-hall-thumb{width:32px;height:32px;}
+  .rpg-hall-roster.is-rush{display:grid;grid-template-columns:1fr;overflow-x:visible;gap:5px;padding-bottom:0;}
+  .rpg-hall-roster.is-rush .rpg-hall-roster-item{min-width:0;max-width:none;padding:6px 8px;gap:8px;}
+  .rpg-hall-roster.is-rush .rpg-hall-thumb{width:36px;height:36px;}
   .rpg-hall-hero{min-width:0;max-width:100%;}
   .rpg-hall-hero-art{height:126px;}
   .rpg-hall-hero-head{max-width:92%;}

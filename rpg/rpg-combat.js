@@ -1284,7 +1284,33 @@
         }
 
         function partCastDmgMult(mob) {
-            return isPartBroken(mob) ? (PART_BROKEN_CAST_DMG_MULT[mob.mobId] || 1) : 1;
+            if (!isPartBroken(mob)) return 1;
+            var spec = (bossHallApi && bossHallApi.BOSS_CATALOG)
+                ? (bossHallApi.BOSS_CATALOG[mob.bossId] || bossHallApi.BOSS_CATALOG[mob.mobId])
+                : null;
+            if (spec && typeof spec.partBrokenCastMult === 'number') return spec.partBrokenCastMult;
+            return PART_BROKEN_CAST_DMG_MULT[mob.mobId] || 1;
+        }
+
+        // 清除指定首領（或場上全部）之存活召喚物（水珠／黑騎士護衛／長老幻影），並重置召喚標記
+        function clearSummonedAdds(boss) {
+            if (boss) boss.summonedAdds = false;
+            var kept = [];
+            for (var si = 0; si < state.mobs.length; si++) {
+                var sm = state.mobs[si];
+                var matchAdd = sm && sm.isSummonAdd && (!boss || !sm.orbBossUid || sm.orbBossUid === boss.uid);
+                if (matchAdd) {
+                    if (state.targetMobUid === sm.uid) state.targetMobUid = null;
+                    for (var ci = 0; ci < state.companions.length; ci++) {
+                        if (state.companions[ci].targetMobUid === sm.uid) state.companions[ci].targetMobUid = null;
+                    }
+                    continue;
+                }
+                kept.push(sm);
+            }
+            if (kept.length !== state.mobs.length) {
+                state.mobs = kept;
+            }
         }
 
         function isFormalHall() {
@@ -1841,13 +1867,16 @@
             player.prevV = player.v;
             player.moving = false;
             placeCompanionsNearPlayer(true, true);
-            // 強制所有正在追擊的怪脫戰回位
+            // 強制所有正在追擊的怪脫戰回位；水龍治療水珠不應漂移回血，直接清場並重置召喚狀態
             for (var i = 0; i < state.mobs.length; i++) {
                 var m = state.mobs[i];
+                if (m.role === 'boss' && m.summonedAdds) m.summonedAdds = false;
+                if (m.isHealOrb) continue;
                 if (m.state === MOB_STATES.CHASE || m.state === MOB_STATES.ATTACK) {
                     m.state = MOB_STATES.LEASH;
                 }
             }
+            clearSummonedAdds(null);
             emit({ type: 'player_recall', reason: reason || 'scroll', u: player.u, v: player.v });
         }
 
@@ -2195,7 +2224,7 @@
             var threats = listCastThreats(true);
             var key = threats.map(function (t) {
                 var z = t.zone;
-                return [t.mob.uid, Math.round(z.u * 2), Math.round(z.v * 2), z.radius, z.shape, z.coneAngleRad, z.coneHalfAngleRad].join(':');
+                return [t.mob.uid, Math.round(z.u * 2), Math.round(z.v * 2), z.radius, z.innerRadius || 0, z.shape, z.coneAngleRad, z.coneHalfAngleRad].join(':');
             }).join('|');
             if (!threats.length) {
                 var near = null;
@@ -2714,6 +2743,28 @@
                 }
             }
 
+            // 水龍「生命之泉」治療水珠為全場最優先轉火目標（即使處於 BOSS 討伐專攻亦須立刻轉火打掉）
+            var nearestOrb = null;
+            var nearestOrbDist = 14.0;
+            for (var oi = 0; oi < state.mobs.length; oi++) {
+                var om = state.mobs[oi];
+                if (!om || !om.isHealOrb || om.state === MOB_STATES.DEAD) continue;
+                var dOrb = dist2D(player.u, player.v, om.u, om.v);
+                if (dOrb <= nearestOrbDist) {
+                    nearestOrbDist = dOrb;
+                    nearestOrb = om;
+                }
+            }
+            if (nearestOrb) return nearestOrb;
+
+            // 若隊長手動鎖定特定存活目標，協助模式優先集火隊長目標（不受 BOSS 專攻強覆蓋）
+            var playerTgt = findMob(state.targetMobUid);
+            if ((!intent || intent.order !== 'free') && playerTgt && playerTgt.state !== MOB_STATES.DEAD && playerTgt.state !== MOB_STATES.LEASH) {
+                if (dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= maxFollow) {
+                    if (effMode === TACTIC_MODES.ASSIST) return playerTgt;
+                }
+            }
+
             // BOSS 討伐專攻：在合法範圍內優先鎖定存活首領
             if (!state.manualTacticOverride && (!intent || intent.order === 'template') && state.tacticProfile && state.tacticProfile.active && state.tacticProfile.targetPriority === 'boss') {
                 for (var bi = 0; bi < state.mobs.length; bi++) {
@@ -2722,13 +2773,6 @@
                     if (bm.role === 'boss' && dist2D(player.u, player.v, bm.u, bm.v) <= 12.0) {
                         return bm;
                     }
-                }
-            }
-
-            var playerTgt = findMob(state.targetMobUid);
-            if ((!intent || intent.order !== 'free') && playerTgt && playerTgt.state !== MOB_STATES.DEAD) {
-                if (dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= maxFollow) {
-                    if (effMode === TACTIC_MODES.ASSIST) return playerTgt;
                 }
             }
 
@@ -3662,7 +3706,7 @@
                 orbMob.prevU = ox;
                 orbMob.prevV = oy;
                 orbMob.isHealOrb = true;
-                orbMob.speed = 0;
+                orbMob.moveSpeed = 0;
                 orbMob.difficultyTag = boss.difficultyTag;
                 orbMob.orbHealTimer = FAFURION_ORB_HEAL_INTERVAL_SEC;
                 orbMob.orbBossUid = boss.uid;
@@ -4347,7 +4391,11 @@
         // 紅圈原始傷害：有 DB 招式基準時 ±15% 浮動，否則沿用練習版／召喚物的固定區間
         function rollBossCastDmg(mob, castDmgMult) {
             var isTrueForm = mob.difficultyTag === 'authentic' || mob.difficultyTag === 'heroic';
-            var base = mob.castBaseDmg > 0 ? mob.castBaseDmg : (isTrueForm ? (BOSS_CAST_BASE_DMG[mob.mobId] || 0) : 0);
+            var spec = (bossHallApi && bossHallApi.BOSS_CATALOG)
+                ? (bossHallApi.BOSS_CATALOG[mob.bossId] || bossHallApi.BOSS_CATALOG[mob.mobId])
+                : null;
+            var catalogBase = (spec && Number(spec.castBaseDmg) > 0) ? Number(spec.castBaseDmg) : 0;
+            var base = mob.castBaseDmg > 0 ? mob.castBaseDmg : (isTrueForm ? (catalogBase || BOSS_CAST_BASE_DMG[mob.mobId] || 0) : 0);
             var roll = base > 0
                 ? base * (0.85 + rng() * 0.3)
                 : (isTrueForm ? rollRange(rng, 110, 195) : rollRange(rng, 32, 58));
@@ -4392,7 +4440,10 @@
                         resetPartBreak(m);
                         m.reflectWallReadyAt = 0;
                         m.stateTimer = 1.5;
-                        if (m.role === 'boss') resetBossPerf();
+                        if (m.role === 'boss') {
+                            clearSummonedAdds(m);
+                            resetBossPerf();
+                        }
                         emit({ type: 'mob_respawn', mobUid: m.uid, u: m.u, v: m.v });
                     }
                     continue;
@@ -4419,7 +4470,10 @@
                         m.state = MOB_STATES.IDLE;
                         m.stateTimer = 1.5;
                         resetPartBreak(m);
-                        if (m.role === 'boss') resetBossPerf();
+                        if (m.role === 'boss') {
+                            clearSummonedAdds(m);
+                            resetBossPerf();
+                        }
                     }
                     continue;
                 }
@@ -4477,7 +4531,8 @@
                         var resolveAttrRes = function (ent, ck) {
                             if (ck === 'lightning') return effResistPct(ent.resWind || 0);
                             if (ck === 'fire') return effResistPct(ent.resFire || 0);
-                            if (ck === 'vamp') return effResistPct(ent.resEarth || 0);
+                            if (ck === 'water') return effResistPct(ent.resWater || 0);
+                            if (ck === 'earth' || ck === 'poison' || ck === 'vamp') return effResistPct(ent.resEarth || 0);
                             return effResistPct(ent.resNone || 0);
                         };
                         if (playerZone && !playerAbsorbed) {
@@ -4872,10 +4927,23 @@
             }
             var chasePaused = state.holdChase || (state.autoCombat && state.simTimeSec < player.manualMovePauseUntil);
 
-            // 自動戰鬥（嚴格走同一 dispatchCommand 管線）
+            // 自動戰鬥（嚴格走同一 dispatchCommand 管線；出現水龍治療水珠時自動優先轉火）
             if (!player.dead && state.autoCombat && !chasePaused) {
                 var curTgt = findMob(state.targetMobUid);
-                if (!curTgt || curTgt.state === MOB_STATES.DEAD) {
+                var activeOrb = null;
+                var activeOrbDist = 18;
+                for (var aoi = 0; aoi < state.mobs.length; aoi++) {
+                    var aom = state.mobs[aoi];
+                    if (!aom || !aom.isHealOrb || aom.state === MOB_STATES.DEAD) continue;
+                    var dAom = dist2D(player.u, player.v, aom.u, aom.v);
+                    if (dAom <= activeOrbDist) {
+                        activeOrbDist = dAom;
+                        activeOrb = aom;
+                    }
+                }
+                if (activeOrb && (!curTgt || !curTgt.isHealOrb)) {
+                    dispatchCommand({ type: 'select_mob', mobUid: activeOrb.uid });
+                } else if (!curTgt || curTgt.state === MOB_STATES.DEAD) {
                     var near = findNearestAliveMob(18);
                     if (near) dispatchCommand({ type: 'select_mob', mobUid: near.uid });
                 }

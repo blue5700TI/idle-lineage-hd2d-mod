@@ -935,14 +935,18 @@
             }
         };
 
-        // 2D 討伐殿堂專屬原廠 BGM 管理器（複用 assets/bgm/ 既有曲目，與放置端嚴格互斥防雙重播放）
-        var BOSS_HALL_BGM_MAP = {
+        // 2D 討伐殿堂專屬原廠 BGM 管理器（複用 L1_AUDIO / BOSS_CATALOG 單一真相源，嚴格互斥防雙重播放）
+        var BOSS_HALL_BGM_MAP = (root.L1_AUDIO && root.L1_AUDIO.BOSS_HALL_BGM_MAP) || {
             blackelder: 'music153',
             baphomet: 'boss',
             dk: 'music162',
             elder: 'music153',
             kurt: 'music125',
-            giltas: 'music133'
+            giltas: 'music133',
+            antaras: 'music167',
+            fafurion: 'music161',
+            lindvior: 'music175',
+            valakas: 'music130'
         };
         var rpgBgm = {
             audioEl: null,
@@ -951,7 +955,11 @@
             resolveTrackForMap: function (mData) {
                 if (mData && mData.isBossHall) {
                     var bId = mData.bossId || (hallState && hallState.selectedBossId) || 'blackelder';
-                    return BOSS_HALL_BGM_MAP[bId] || 'boss';
+                    if (root.L1_AUDIO && typeof root.L1_AUDIO.resolveTrackForBoss === 'function') {
+                        return root.L1_AUDIO.resolveTrackForBoss(bId);
+                    }
+                    var spec = (bossHallApi && bossHallApi.BOSS_CATALOG && bossHallApi.BOSS_CATALOG[bId]) || null;
+                    return (spec && spec.bgmTrack) || BOSS_HALL_BGM_MAP[bId] || 'boss';
                 }
                 return 'town_talking';
             },

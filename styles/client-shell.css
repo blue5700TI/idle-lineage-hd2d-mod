@@ -1957,7 +1957,11 @@
     min-height: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
     gap: 4px;
+    padding-right: 2px;
   }
 
   html.l1-v4-client .l1-dash-boss {
@@ -2011,6 +2015,7 @@
   }
 
   html.l1-v4-client .l1-dash-boss-acts {
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;

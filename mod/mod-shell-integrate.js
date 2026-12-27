@@ -278,11 +278,11 @@
 
         var bossOrder = (api && Array.isArray(api.BOSS_ORDER))
             ? api.BOSS_ORDER.slice()
-            : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas'];
+            : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'antaras', 'fafurion', 'lindvior', 'valakas'];
         var bossCatalog = (api && api.BOSS_CATALOG) ? api.BOSS_CATALOG : {};
         var rushOrder = (api && Array.isArray(api.BOSS_RUSH_ORDER))
             ? api.BOSS_RUSH_ORDER.slice()
-            : ['trio', 'hexad'];
+            : ['trio', 'hexad', 'dragons'];
         var rushCatalog = (api && api.BOSS_RUSH_CATALOG) ? api.BOSS_RUSH_CATALOG : {};
 
         // 嚴格純唯讀：一律讀取 peekState()，絕不呼叫會遷移寫檔的 getState()
@@ -1100,12 +1100,12 @@
         var rowsHtml = sum.rushes.map(function (r) {
             var cls = r.ready ? 'is-ready' : 'is-cd';
             return '<div class="mrqp-row"><span>' + esc(r.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(r.statusText) + '</span></div>';
-        }).join('') + sum.bosses.filter(function (b) { return b.intelCount > 0 || !b.ready; }).slice(0, 6).map(function (b) {
+        }).join('') + sum.bosses.filter(function (b) { return b.intelCount > 0 || !b.ready; }).map(function (b) {
             var cls = b.intelCount > 0 ? 'is-intel' : 'is-cd';
             return '<div class="mrqp-row"><span>' + esc(b.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(b.statusText) + '</span></div>';
         }).join('');
         if (!rowsHtml) {
-            rowsHtml = '<div class="mrqp-row"><span>六王與雙連戰全數就緒</span><span class="mrqp-tag is-ready">可立即開戰</span></div>';
+            rowsHtml = '<div class="mrqp-row"><span>全部首領與連戰試煉皆已就緒</span><span class="mrqp-tag is-ready">可立即開戰</span></div>';
         }
         body.innerHTML =
             '<div class="mrqp-kpi">' +
@@ -1122,12 +1122,15 @@
         state.rpgQuickPopoverOpen = true;
         pop.style.display = 'flex';
         var vw = window.innerWidth || 1280;
+        var vh = window.innerHeight || 800;
         var popW = Math.min(316, vw - 16);
         var rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
-        var top = rect ? Math.min((window.innerHeight || 800) - 280, rect.bottom + 6) : 52;
+        var rawTop = rect ? (rect.bottom + 6) : 52;
+        var top = Math.max(8, Math.min(vh - 236, rawTop));
         var left = rect ? Math.max(8, Math.min(vw - popW - 8, rect.right - popW)) : Math.max(8, vw - popW - 12);
-        pop.style.top = Math.max(8, top) + 'px';
+        pop.style.top = top + 'px';
         pop.style.left = left + 'px';
+        pop.style.maxHeight = Math.max(220, vh - top - 8) + 'px';
     }
 
     function closeRpgQuickPopover() {
@@ -1474,7 +1477,7 @@
                     '<span><strong>16 槽分身快召</strong>｜' + scan.activeCount + '/' + scan.cap + '（掉寶 ×' + scan.dropMult + '）</span>' +
                     '<div class="mmr-btns">' +
                         '<button type="button" class="mmr-btn is-fill" data-mmr-fill="1"' + (scan.openSlots <= 0 || scan.availableCount <= 0 ? ' disabled' : '') + '>一鍵補滿最強</button>' +
-                        '<button type="button" class="mmr-btn" data-mmr-refresh="1"' + (scan.activeCount <= 0 ? ' disabled' : '') + '>刷新裝備</button>' +
+                        '<button type="button" class="mmr-btn" data-mmr-refresh="1"' + (scan.activeCount <= 0 ? ' disabled' : '') + '>更新裝備</button>' +
                     '</div>' +
                 '</div>' +
                 '<div class="mmr-msg" style="font-size:11px;color:' + msgColor + ';">' + esc(state.mobileRecruitFlash) + '</div>' +

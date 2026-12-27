@@ -807,6 +807,10 @@
             lindvior: '#a78bfa',
             valakas: '#f97316'
         };
+        function resolveBossAccent(bossId) {
+            var sp = (bossHallApi && bossHallApi.BOSS_CATALOG && bossHallApi.BOSS_CATALOG[bossId]) || null;
+            return (sp && sp.accentColor) || BOSS_ACCENTS[bossId] || '#f59e0b';
+        }
 
         function renderBossHallModal() {
             if (!bossHallBodyEl || !bossHallApi) return;
@@ -825,7 +829,7 @@
 
             var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle') ? hallState.hallMode : 'single';
             var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
-                + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 7) + ' 王）</button>'
+                + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
@@ -912,8 +916,8 @@
                     var subTabsHtml = '<div class="rpg-chr-subbar">'
                         + '  <div class="rpg-chr-subtabs">'
                         + '    <button type="button" data-chr-sub="records" class="rpg-chr-subtab' + (subTab === 'records' ? ' is-on' : '') + '">首領與連戰戰績</button>'
-                        + '    <button type="button" data-chr-sub="medals" class="rpg-chr-subtab' + (subTab === 'medals' ? ' is-on' : '') + '">榮譽勳章（' + (sm.medalsUnlocked || 0) + '/' + (sm.medalsTotal || 10) + '）</button>'
-                        + '    <button type="button" data-chr-sub="collection" class="rpg-chr-subtab' + (subTab === 'collection' ? ' is-on' : '') + '">焦點大寶圖鑑（' + (sm.collectionOwned || 0) + '/' + (sm.collectionTotal || 32) + '）</button>'
+                        + '    <button type="button" data-chr-sub="medals" class="rpg-chr-subtab' + (subTab === 'medals' ? ' is-on' : '') + '">榮譽勳章（' + (sm.medalsUnlocked || 0) + '/' + (sm.medalsTotal || 11) + '）</button>'
+                        + '    <button type="button" data-chr-sub="collection" class="rpg-chr-subtab' + (subTab === 'collection' ? ' is-on' : '') + '">焦點大寶圖鑑（' + (sm.collectionOwned || 0) + '/' + (sm.collectionTotal || 52) + '）</button>'
                         + '  </div>'
                         + '  <span style="font-size:11px;color:#d6c39a">累積印記 <strong>' + (sm.totalSigils || 0) + '</strong> 枚｜持有王蹤情報 <strong>' + (sm.totalIntel || 0) + '</strong> 份</span>'
                         + '</div>';
@@ -1120,7 +1124,7 @@
                 var cdCol = cdLeft > 0 ? (hasIntelB ? '#7dd3fc' : '#fbbf24') : (hasIntelB ? '#7dd3fc' : '#86efac');
                 var isSel = bid === curBoss;
                 var artUrl = 'rpg/ui/l1_boss_' + bid + '_hd.jpg?v=l1boss8';
-                var accent = BOSS_ACCENTS[bid] || '#d9a441';
+                var accent = resolveBossAccent(bid);
                 return '<button type="button" data-hall-select="' + bid + '" class="rpg-hall-roster-item' + (isSel ? ' is-selected' : '') + '" style="--boss-accent:' + accent + '">'
                     + '<div class="rpg-hall-thumb" style="background-image:url(\'' + artUrl + '\')"></div>'
                     + '<div class="rpg-hall-rinfo">'

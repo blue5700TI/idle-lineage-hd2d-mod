@@ -2183,7 +2183,18 @@
     return out;
   }
 
-  function buildLiveBossCooldowns() {
+  function buildLiveBossCooldowns(precomputedSummary) {
+    if (precomputedSummary && Array.isArray(precomputedSummary.bosses) && precomputedSummary.bosses.length) {
+      return precomputedSummary.bosses.map(function (b) {
+        return {
+          id: b.id,
+          name: b.name,
+          cdLeftSec: b.cdLeftSec,
+          intelCount: b.intelCount || 0,
+          statusText: b.statusText
+        };
+      });
+    }
     var shell = (typeof window !== 'undefined' && window.MOD_SHELL_INTEGRATE) ? window.MOD_SHELL_INTEGRATE : null;
     if (shell && typeof shell.computeBossHallBridgeSummary === 'function') {
       try {
@@ -2202,9 +2213,9 @@
       } catch (eSm) {}
     }
     var api = (typeof window !== 'undefined' && window.MOD_BOSS_HALL) ? window.MOD_BOSS_HALL : null;
-    var order = (api && Array.isArray(api.BOSS_ORDER)) ? api.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas'];
+    var order = (api && Array.isArray(api.BOSS_ORDER)) ? api.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'antaras', 'fafurion', 'lindvior', 'valakas'];
     var catalog = (api && api.BOSS_CATALOG) ? api.BOSS_CATALOG : null;
-    var fallbackNames = { blackelder: '黑長者', baphomet: '巴風特', dk: '死騎王', elder: '長老', kurt: '克特', giltas: '吉爾塔斯' };
+    var fallbackNames = { blackelder: '黑長者', baphomet: '巴風特', dk: '死騎王', elder: '長老', kurt: '克特', giltas: '吉爾塔斯', antaras: '安塔瑞斯', fafurion: '法利昂', lindvior: '林德拜爾', valakas: '巴拉卡斯' };
     var p = getLivePlayer();
     var slot = (typeof currentSlot !== 'undefined' && currentSlot != null) ? ('s' + currentSlot) : 's0';
     var scKey = (p && p.cls) ? (slot + '_' + (p.name || p.cls || 'hero')) : '';
@@ -2304,6 +2315,10 @@
       arrowCnt = safeFloor(p.eq.arrow.cnt != null ? p.eq.arrow.cnt : countItemInInv(p, p.eq.arrow.id), 0);
     }
 
+    var shell = (curIdleTab === 'boss' && typeof window !== 'undefined' && window.MOD_SHELL_INTEGRATE) ? window.MOD_SHELL_INTEGRATE : null;
+    var shellOn = !!(shell && (!shell.isEnabled || shell.isEnabled()));
+    var hallBridge = (shell && typeof shell.computeBossHallBridgeSummary === 'function') ? shell.computeBossHallBridgeSummary() : null;
+
     var snap = formatIdleDashboardSnapshot({
       player: p,
       expReq: expReq,
@@ -2318,13 +2333,10 @@
       isRanged: isRanged,
       arrowCount: arrowCnt,
       fallbackDrops: curIdleTab === 'loot' ? extractRecentSysDrops() : [],
-      bossList: curIdleTab === 'boss' ? buildLiveBossCooldowns() : [],
+      bossList: curIdleTab === 'boss' ? buildLiveBossCooldowns(hallBridge) : [],
       nowMs: now,
     });
 
-    var shell = (curIdleTab === 'boss' && typeof window !== 'undefined' && window.MOD_SHELL_INTEGRATE) ? window.MOD_SHELL_INTEGRATE : null;
-    var shellOn = !!(shell && (!shell.isEnabled || shell.isEnabled()));
-    var hallBridge = (shell && typeof shell.computeBossHallBridgeSummary === 'function') ? shell.computeBossHallBridgeSummary() : null;
     var mercScan = (shellOn && typeof shell.scanAccountMercenarySlots === 'function') ? shell.scanAccountMercenarySlots() : null;
     var sig = curIdleTab + '|' + (shellOn ? '1' : '0') + '|' + (mercScan && mercScan.ok ? (mercScan.activeCount + '/' + mercScan.cap) : '') + '|' + (hallBridge ? (hallBridge.totalIntel + ':' + hallBridge.totalSigils + ':' + hallBridge.readyRushCount) : '') + '|' + JSON.stringify(snap);
     if (!force && sig === lastIdleDashSig) return;
@@ -2591,9 +2603,15 @@
     if (window.L1_WIN_MGR.setPartyCount) window.L1_WIN_MGR.setPartyCount(snap.total);
   }
 
-  function syncDragonStatusPill() {
+  var lastDragonPillSyncAt = 0;
+  var lastDragonPillMode = '';
+  function syncDragonStatusPill(force) {
     var dragonBtn = document.getElementById('l1-dragon-center-btn');
     if (!dragonBtn) return;
+    var nowMs = Date.now();
+    if (!force && lastDragonPillMode === dockMode && (nowMs - lastDragonPillSyncAt) < 2500) return;
+    lastDragonPillMode = dockMode;
+    lastDragonPillSyncAt = nowMs;
     var pill = document.getElementById('l1-dragon-status-pill');
     if (dockMode === 'rpg') {
       var rTip = '點擊魔龍頭：切換自動鎖王／強攻（發紅光即啟動）';
@@ -2622,8 +2640,8 @@
   }
 
   function syncHudValues() {
-    syncDragonStatusPill();
     if (typeof document !== 'undefined' && document.hidden) return;
+    syncDragonStatusPill();
     if (!dockEl || !window.L1_WIN_MGR || !window.L1_WIN_MGR.isDesktopActive()) return;
     if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.getSnapshot === 'function') {
       applyRpgSnapToDock(rpgAdapter.getSnapshot());

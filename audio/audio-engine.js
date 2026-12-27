@@ -31,6 +31,26 @@
     dk: 'music162',
     elder: 'music153',
     kurt: 'music125',
+    giltas: 'music133',
+    antaras: 'music167',
+    fafurion: 'music161',
+    lindvior: 'music175',
+    valakas: 'music130',
+  });
+
+  // 與 assets/bgm/*.mp3 實體檔案嚴格 1:1 對齊，防止未來新增王時拼出 404 音檔
+  var VALID_BGM_TRACKS = Object.freeze({
+    battle: true, boss: true, create: true, title: true, town: true,
+    music1: true, music2: true, music3: true, music4: true, music10: true,
+    music96: true, music97: true, music98: true, music99: true,
+    music122: true, music123: true, music125: true, music128: true,
+    music130: true, music133: true, music153: true, music161: true,
+    music162: true, music167: true, music175: true,
+    town_aden: true, town_elf: true, town_giran: true, town_gludio: true,
+    town_heine: true, town_ivory_tower: true, town_kent_castle: true,
+    town_oren: true, town_pride: true, town_silent: true,
+    town_silver_knight: true, town_talking: true,
+    town_windwood_castle: true, town_witon: true,
   });
 
   var CUE_SPECS = Object.freeze({
@@ -56,10 +76,21 @@
   function resolveTrackForBoss(bossIdOrTrack) {
     if (!bossIdOrTrack) return 'town_talking';
     var key = String(bossIdOrTrack);
+    // 優先讀取 BOSS_CATALOG 單一真相源（SSOT）
+    try {
+      var bh = root && root.MOD_BOSS_HALL;
+      var spec = bh && bh.BOSS_CATALOG && bh.BOSS_CATALOG[key];
+      if (spec && spec.bgmTrack && Object.prototype.hasOwnProperty.call(VALID_BGM_TRACKS, spec.bgmTrack)) {
+        return spec.bgmTrack;
+      }
+    } catch (e) {}
     if (Object.prototype.hasOwnProperty.call(BOSS_HALL_BGM_MAP, key)) {
       return BOSS_HALL_BGM_MAP[key];
     }
-    return key;
+    if (Object.prototype.hasOwnProperty.call(VALID_BGM_TRACKS, key)) {
+      return key;
+    }
+    return 'boss';
   }
 
   function createAudioEngine(deps) {
