@@ -63,17 +63,28 @@
         defeat_toll:     { throttle: 500, gain: 0.46 }
     };
 
-    var ctx = null;
-    var noiseBuffer = null;
-    var lastPlayedAt = {};
     var installed = false;
     var origFns = {};
     var clickDelegator = null;
     var settingListeners = [];
     var quickSyncTimer = null;
+    var sharedAudioEngine = null;
 
-    function nowMs() {
-        return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    function getSharedAudioEngine() {
+        if (root && root.L1_AUDIO && typeof root.L1_AUDIO.playCue === 'function') {
+            return root.L1_AUDIO;
+        }
+        if (sharedAudioEngine) return sharedAudioEngine;
+        if (typeof require === 'function') {
+            try {
+                var mod = require('../audio/audio-engine.js');
+                if (mod && typeof mod.playCue === 'function') {
+                    sharedAudioEngine = mod;
+                    return sharedAudioEngine;
+                }
+            } catch (e) {}
+        }
+        return null;
     }
 
     function readStoredAudio(key, defOn, defVol) {
@@ -126,200 +137,15 @@
         return false;
     }
 
-    function ensureContext() {
-        if (ctx) {
-            try { if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume(); } catch (e) {}
-            return ctx;
-        }
-        var Ctor = (typeof AudioContext !== 'undefined' && AudioContext)
-            || (typeof webkitAudioContext !== 'undefined' && webkitAudioContext)
-            || (root && (root.AudioContext || root.webkitAudioContext));
-        if (typeof Ctor !== 'function') return null;
-        try {
-            ctx = new Ctor();
-            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
-        } catch (e) {
-            ctx = null;
-        }
-        return ctx;
-    }
-
-    function getNoiseBuffer(ac) {
-        if (noiseBuffer && noiseBuffer.sampleRate === ac.sampleRate) return noiseBuffer;
-        var len = Math.max(1, Math.floor(ac.sampleRate * 0.4));
-        var buf = ac.createBuffer(1, len, ac.sampleRate);
-        var data = buf.getChannelData(0);
-        for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-        noiseBuffer = buf;
-        return buf;
-    }
-
-    function tone(ac, opts) {
-        var t0 = ac.currentTime + (opts.delay || 0);
-        var dur = Math.max(0.015, opts.dur || 0.12);
-        var osc = ac.createOscillator();
-        var gain = ac.createGain();
-        var outNode = gain;
-
-        osc.type = opts.type || 'triangle';
-        osc.frequency.setValueAtTime(opts.freq || 440, t0);
-        if (opts.freqEnd && opts.freqEnd > 0) {
-            osc.frequency.exponentialRampToValueAtTime(opts.freqEnd, t0 + dur);
-        }
-
-        if (opts.filterFreq) {
-            var flt = ac.createBiquadFilter();
-            flt.type = opts.filterType || 'lowpass';
-            flt.frequency.setValueAtTime(opts.filterFreq, t0);
-            if (opts.filterQ) flt.Q.setValueAtTime(opts.filterQ, t0);
-            osc.connect(flt);
-            flt.connect(gain);
-        } else {
-            osc.connect(gain);
-        }
-
-        var atk = Math.min(dur * 0.45, opts.attack != null ? opts.attack : 0.008);
-        var peak = Math.max(0.0002, opts.vol || 0.2);
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(peak, t0 + atk);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-        outNode.connect(ac.destination);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.02);
-    }
-
-    function burstNoise(ac, opts) {
-        var t0 = ac.currentTime + (opts.delay || 0);
-        var dur = Math.max(0.015, opts.dur || 0.08);
-        var src = ac.createBufferSource();
-        src.buffer = getNoiseBuffer(ac);
-        var flt = ac.createBiquadFilter();
-        flt.type = opts.filterType || 'bandpass';
-        flt.frequency.setValueAtTime(opts.freq || 1200, t0);
-        if (opts.freqEnd && opts.freqEnd > 0) {
-            flt.frequency.exponentialRampToValueAtTime(opts.freqEnd, t0 + dur);
-        }
-        flt.Q.setValueAtTime(opts.q || 1.8, t0);
-        var gain = ac.createGain();
-        var peak = Math.max(0.0002, opts.vol || 0.14);
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(peak, t0 + Math.min(0.006, dur * 0.3));
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(flt);
-        flt.connect(gain);
-        gain.connect(ac.destination);
-        src.start(t0);
-        src.stop(t0 + dur + 0.02);
-    }
-
-    function synthCue(ac, cue, v) {
-        switch (cue) {
-            case 'ui_click':
-                burstNoise(ac, { dur: 0.024, freq: 1850, freqEnd: 950, q: 2.2, vol: v * 0.55 });
-                tone(ac, { type: 'triangle', freq: 760, freqEnd: 460, dur: 0.032, attack: 0.003, vol: v * 0.65, filterFreq: 1900 });
-                break;
-            case 'ui_open':
-                burstNoise(ac, { dur: 0.09, freq: 650, freqEnd: 1550, q: 1.4, vol: v * 0.45 });
-                tone(ac, { type: 'sine', freq: 310, freqEnd: 465, dur: 0.10, attack: 0.012, vol: v * 0.55 });
-                break;
-            case 'ui_close':
-                burstNoise(ac, { dur: 0.07, freq: 1250, freqEnd: 520, q: 1.5, vol: v * 0.40 });
-                tone(ac, { type: 'sine', freq: 410, freqEnd: 260, dur: 0.08, attack: 0.008, vol: v * 0.50 });
-                break;
-            case 'enhance_ok':
-                // 鐵砧金屬泛音＋升階聖光四音
-                tone(ac, { type: 'triangle', freq: 1175, freqEnd: 1120, dur: 0.14, attack: 0.004, vol: v * 0.55, filterFreq: 3200 });
-                tone(ac, { type: 'triangle', freq: 587.3, dur: 0.24, delay: 0.02, vol: v * 0.65, filterFreq: 2400 });
-                tone(ac, { type: 'triangle', freq: 740.0, dur: 0.26, delay: 0.08, vol: v * 0.65, filterFreq: 2600 });
-                tone(ac, { type: 'sine',     freq: 880.0, dur: 0.34, delay: 0.14, vol: v * 0.72 });
-                tone(ac, { type: 'sine',     freq: 1174.7, dur: 0.44, delay: 0.20, vol: v * 0.62 });
-                break;
-            case 'enhance_stay':
-                tone(ac, { type: 'triangle', freq: 260, freqEnd: 190, dur: 0.16, attack: 0.006, vol: v * 0.75, filterFreq: 900 });
-                tone(ac, { type: 'sine',     freq: 195, freqEnd: 155, dur: 0.18, delay: 0.05, vol: v * 0.55 });
-                break;
-            case 'enhance_break':
-                burstNoise(ac, { dur: 0.18, freq: 2400, freqEnd: 420, q: 1.1, vol: v * 0.78 });
-                tone(ac, { type: 'sawtooth', freq: 340, freqEnd: 92, dur: 0.34, attack: 0.005, vol: v * 0.65, filterFreq: 1100 });
-                tone(ac, { type: 'triangle', freq: 215, freqEnd: 74, dur: 0.42, delay: 0.06, vol: v * 0.55, filterFreq: 750 });
-                break;
-            case 'loot_rare':
-                tone(ac, { type: 'sine',     freq: 1046.5, dur: 0.22, attack: 0.005, vol: v * 0.65 });
-                tone(ac, { type: 'triangle', freq: 1568.0, dur: 0.32, delay: 0.065, attack: 0.005, vol: v * 0.62, filterFreq: 3800 });
-                tone(ac, { type: 'sine',     freq: 2093.0, dur: 0.38, delay: 0.13, attack: 0.006, vol: v * 0.48 });
-                break;
-            case 'coin_trade':
-                tone(ac, { type: 'sine', freq: 2180, freqEnd: 2320, dur: 0.09, attack: 0.003, vol: v * 0.50 });
-                tone(ac, { type: 'sine', freq: 2740, freqEnd: 2640, dur: 0.13, delay: 0.055, attack: 0.003, vol: v * 0.55 });
-                burstNoise(ac, { dur: 0.03, delay: 0.05, freq: 3600, q: 3.0, vol: v * 0.25 });
-                break;
-            case 'potion_drink':
-                tone(ac, { type: 'sine', freq: 280, freqEnd: 520, dur: 0.085, attack: 0.008, vol: v * 0.65 });
-                tone(ac, { type: 'sine', freq: 360, freqEnd: 660, dur: 0.095, delay: 0.075, attack: 0.008, vol: v * 0.62 });
-                break;
-            case 'boss_warn':
-                tone(ac, { type: 'sawtooth', freq: 110, freqEnd: 98, dur: 0.46, attack: 0.055, vol: v * 0.62, filterFreq: 420 });
-                tone(ac, { type: 'triangle', freq: 164.8, freqEnd: 146.8, dur: 0.44, delay: 0.03, attack: 0.05, vol: v * 0.52, filterFreq: 680 });
-                break;
-            case 'boss_break':
-                burstNoise(ac, { dur: 0.11, freq: 2600, freqEnd: 900, q: 1.6, vol: v * 0.65 });
-                tone(ac, { type: 'triangle', freq: 880, freqEnd: 1320, dur: 0.16, attack: 0.004, vol: v * 0.72, filterFreq: 3200 });
-                tone(ac, { type: 'sine',     freq: 1760, dur: 0.26, delay: 0.06, vol: v * 0.52 });
-                break;
-            case 'boss_stance':
-                burstNoise(ac, { dur: 0.07, freq: 1400, freqEnd: 650, q: 2.0, vol: v * 0.55 });
-                tone(ac, { type: 'triangle', freq: 310, freqEnd: 245, dur: 0.28, attack: 0.004, vol: v * 0.75, filterFreq: 1350 });
-                tone(ac, { type: 'sine',     freq: 785, freqEnd: 740, dur: 0.24, delay: 0.01, vol: v * 0.42 });
-                break;
-            case 'boss_stun':
-                tone(ac, { type: 'sine',     freq: 108, freqEnd: 46, dur: 0.26, attack: 0.004, vol: v * 0.85 });
-                tone(ac, { type: 'sine',     freq: 1840, freqEnd: 1720, dur: 0.34, delay: 0.03, attack: 0.02, vol: v * 0.22 });
-                break;
-            case 'boss_dodge':
-                burstNoise(ac, { dur: 0.12, filterType: 'highpass', freq: 900, freqEnd: 2600, q: 1.2, vol: v * 0.45 });
-                tone(ac, { type: 'sine', freq: 520, freqEnd: 780, dur: 0.09, attack: 0.01, vol: v * 0.42 });
-                break;
-            case 'companion_down':
-                tone(ac, { type: 'triangle', freq: 277, freqEnd: 196, dur: 0.28, attack: 0.01, vol: v * 0.62, filterFreq: 950 });
-                break;
-            case 'victory_fanfare':
-                tone(ac, { type: 'triangle', freq: 261.6, dur: 0.36, delay: 0.00, attack: 0.02, vol: v * 0.55, filterFreq: 1600 });
-                tone(ac, { type: 'triangle', freq: 392.0, dur: 0.38, delay: 0.11, attack: 0.02, vol: v * 0.60, filterFreq: 1900 });
-                tone(ac, { type: 'triangle', freq: 523.3, dur: 0.56, delay: 0.22, attack: 0.02, vol: v * 0.68, filterFreq: 2200 });
-                tone(ac, { type: 'sine',     freq: 659.3, dur: 0.62, delay: 0.28, attack: 0.03, vol: v * 0.52 });
-                break;
-            case 'defeat_toll':
-                tone(ac, { type: 'triangle', freq: 130.8, freqEnd: 123.5, dur: 0.72, attack: 0.012, vol: v * 0.72, filterFreq: 640 });
-                tone(ac, { type: 'sine',     freq: 196.0, freqEnd: 185.0, dur: 0.68, delay: 0.04, attack: 0.015, vol: v * 0.48 });
-                break;
-            default:
-                break;
-        }
-    }
-
+    // 統一委託給 audio/audio-engine.js（單一 Web Audio 合成引擎，消除重複 17 種合成器實作）
     function playCue(name, opts) {
         if (!isEnabled()) return false;
         if (isCatchupRunning()) return false;
-        var spec = CUE_SPECS[name];
-        if (!spec) return false;
-        var force = opts && opts.force === true;
-        var st = getSfxState();
-        if (!force && !st.on) return false;
-        var volMul = Math.max(0, Math.min(1, (st.vol || 50) / 100));
-        if (volMul <= 0) return false;
-
-        var now = nowMs();
-        if (spec.throttle && lastPlayedAt[name] && (now - lastPlayedAt[name]) < spec.throttle) {
-            return false;
-        }
-        lastPlayedAt[name] = now;
-
-        var ac = ensureContext();
-        if (!ac) return false;
+        if (!CUE_SPECS[name]) return false;
+        var eng = getSharedAudioEngine();
+        if (!eng || typeof eng.playCue !== 'function') return false;
         try {
-            synthCue(ac, name, spec.gain * volMul);
-            return true;
+            return !!eng.playCue(name, opts);
         } catch (e) {
             return false;
         }

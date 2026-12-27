@@ -4,13 +4,26 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 全力完工 `v4.9.0`《亞丁四大龍完整集結》，0% Claude / 0% Codex，待使用者點頭推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 連發完工 `v4.9.0 → v4.9.1 → v4.10.0`，0% Claude / 0% Codex，待使用者點頭推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.8.1` 標籤目前在 `e3adb4103`；**本地已新增 `v4.9.0`《亞丁四大龍完整集結＋亞丁四大龍終極連戰》獨立提交（尚未 push，等使用者親口點頭再推）**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1000` / `code-ae9ba4a6b182`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.8.1` 標籤目前在 `e3adb4103`；**本地已建立 3 筆乾淨提交：`v4.9.0`（亞丁四大龍完整集結）→ `v4.9.1`（全清三視角體檢 P0/P1＋`BOSS_CATALOG` 單一真相源）→ `v4.10.0`（大架構瘦身重構），尚未 push，等使用者親口點頭再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1039` / `code-9eecf241a556`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v4.10.0 大架構瘦身重構：拆分 `rpg-boss-ai` 與 `rpg-scene-vfx`、首頁按需載入減重與音訊合成去重（1227-1039 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 4ac7d0d41）**
+  - **拆分 10 王表驅動 AI 策略引擎 `rpg/rpg-boss-ai.js`（485 行，0 Emoji）**：從 `rpg/rpg-combat.js`（5,331→4,742 行）抽離全部 10 位首領之召喚物（水珠／黑騎士護衛／長老幻影）、集體相消術、血壁空間、招式輪轉表（表驅動 `BOSS_CAST_HANDLERS`）與大招傷害基準，Node 下自動 `require` 維持 100% 單元測試相容。
+  - **拆分事件消費與疊層渲染模組 `rpg/rpg-scene-vfx.js`（1,207 行，0 Emoji）**：從 `rpg/rpg-scene-entities.js`（2,524→1,356 行，直接砍半）抽出 `spawnFloatingText`、`consumeCombatEvents` 與 `renderOverlaysAndVfx`，同步新增靜態防漏解構守門（`v412-rpg-scene-modular.test.mjs`）。
+  - **首頁載入減重（-350 KB JS）與停抓閒置 9 張大底圖（-3.07 MB 閒置流量）**：將 `rpg/map-prototype.js`、`rpg/rpg-boss-ai.js`、`rpg/rpg-combat.js`、`rpg/dev-console.js` 併入 `rpg/rpg-scene.js` `SUBMODULE_DEFS`（13 支按需並聯載入），同步更新 `index.html`、`scripts/afk-plugin-block.html`、`scripts/stamp-code-versions.mjs` 與 `sw.js` `hasRpgSubmodulesInKeep` 快取保護；`warmupRpgAssets()` 不再於放置閒置背景預抓全 9 張殿堂大底圖。
+  - **音訊合成器去重（`mod/mod-audio-fx.js`）**：移除重複 17 種 Web Audio 古典合成器（減重 ~200 行），統一委託 `audio/audio-engine.js`（`L1_AUDIO.playCue`）單一引擎。
+  - **驗證**：更新 `tests/unit/_rpg-scene-source.mjs`、`v412-rpg-scene-modular.test.mjs`、`audit-v241.test.mjs`；雙簽章（`1227-1039` / `code-9eecf241a556`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（70 支語法、47 支單元測試 456/456、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入真實存檔實機驗證 5 張畫面並親眼審查（登入頁 `0` 筆 RPG 核心／子模組／底圖請求、桌機 `1280×800` 放置端 10 王殿堂底座捲動不裁切、2D 殿堂按需載入＋3 欄英靈名冊＋吉爾塔斯與四大龍 87 筆 BGM 請求 `0` 筆 404、手機 `390×844` 連戰 3 路線全寬 `overflowX=0` 與 `#mod-rpg-quick-pop` 顯示全 13 列不溢底、`0 pageerror`／`0 console.error`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控。
+
+- **v4.9.1 三視角架構體檢止血包與 `BOSS_CATALOG` 單一真相源 SSOT（1227-1025 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 58527b1fb）**
+  - **P0-1 根治 5/10 王 BGM 404 靜音＋`BOSS_CATALOG` SSOT（`rpg/rpg-boss-hall.js`、`audio/audio-engine.js`、`rpg/rpg-scene-{hud,renderer,assets,entities,hall-modal}.js`）**：為全部 10 王統一補齊 `arenaTitle`、`bgmTrack`（100% 核對 `assets/bgm/` 實體檔案）、`accentColor`、`auraColor`、`castBaseDmg`、`massCancel`、`partBrokenCastMult`、`preloadMobs`；`L1_AUDIO.resolveTrackForBoss()` 改優先讀 `BOSS_CATALOG` 並附 `VALID_BGM_TRACKS` 白名單，未知 ID 安全回退 `'boss'` 杜絕 404；移除 `rpg-scene-renderer.js` 硬編碼舊 4 王預載循環。
+  - **P0-2/3、P1-7/8、P2 介面與輪詢修正（`styles/rpg-scene.css`、`styles/client-shell.css`、`ui/l1-dock.js`、`mod/mod-shell-integrate.js`）**：手機連戰 3 路線改全寬 `1fr` 消截字、桌機名冊連戰改 3 欄消孤張；放置底座 `.l1-dash-boss-grid` 補 `overflow-y: auto`＋動作條 `flex-shrink: 0`；`syncDragonStatusPill()` 移至 `document.hidden` 後並節流 2.5s；`#mod-rpg-quick-pop` 移除 `.slice(0, 6)` 並動態夾緊 `maxHeight`；清理「六王與雙連戰」等舊文案與 6/7 王 fallback。
+  - **P1-1～P1-6 實戰與存檔安全（`rpg/rpg-combat.js`、`mod/mod-sandbox-rules.js`、`rpg/rpg-save-bridge.js`）**：水龍水珠改設 `moveSpeed = 0`、回村／主王脫戰與重生自動清召喚物並重置 `summonedAdds`；BOSS 討伐專攻傭兵與自動戰鬥優先轉火水珠；地龍／水龍大招補吃 `resEarth`／`resWater` 抗性；`threatKey` 補 `innerRadius`；沙盒進出補 `MOD_RUNTIME.canWriteNow()` 唯讀守門；`commitKillEvent` 頭目強制落盤改於存檔成功後才 `claimEventOnce`（失敗可重試）、印記兌換鎖內重讀倉庫、`flushToDisk` 補沙盒縱深守衛。
+  - **驗證**：新增 `tests/unit/v491-audit-fixes.test.mjs`（5 項），雙簽章（`1227-1025` / `code-7c0e0ddeca40`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（456/456、`FORBIDDEN_HITS=0`）**。
 
 - **v4.9.0 亞丁四大龍完整集結：地龍《安塔瑞斯》＋水龍《法利昂》＋風龍《林德拜爾》＋《亞丁四大龍終極連戰》（1227-1000 · Antigravity 獨力實作，基準 e3adb4103）**
   - **3 座 `1920×1080` 真 `2:1` 龍巢大底圖＋3 張 `640×360` 原廠雙圖鎖定 HD 立繪（零污染 `assets/`）**：新增 `rpg/arenas/arena_{antaras,fafurion,lindvior}.jpg`（結晶地龍穴／沉沒海龍神殿／暴風雷龍絕壁，經 1:1 格網校準 `spawnPoint (28.5, 16.5)`、`altarCenter (16.0, 16.0)`、東南石橋安全整備區與 56px 邊緣暗角）與 `rpg/ui/l1_boss_{antaras,fafurion,lindvior}_hd.jpg`（100% 鎖定原廠外觀：無翼橄欖綠背骨棘安塔瑞斯、無翼銀藍針鰭珊瑚尾法利昂、銀白巨蝠翼林德拜爾），同步納管 `rpg-bundle-manifest.js`、`getKeepUrls()` 與 `sw.js`；三龍本體動畫按需抽幀載入專案既有 `assets/anim/{安塔瑞斯,法利昂,林德拜爾}/`（`hurt: 0` 杜絕 404）。

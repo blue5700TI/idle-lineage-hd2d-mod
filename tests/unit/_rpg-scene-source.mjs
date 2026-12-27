@@ -13,7 +13,8 @@ export const RPG_SCENE_JS_FILES = [
     'rpg/rpg-scene-chronicle.js',
     'rpg/rpg-scene-assets.js',
     'rpg/rpg-scene-renderer.js',
-    'rpg/rpg-scene-entities.js'
+    'rpg/rpg-scene-entities.js',
+    'rpg/rpg-scene-vfx.js'
 ];
 
 export const RPG_SCENE_ALL_FILES = [

@@ -28,11 +28,11 @@ const hashOf = (rel) => hashText(readFileSync(join(ROOT, rel), 'utf8'));
 
 const stale = [];
 
-// 1. 先對 rpg/rpg-scene.js 內動態載入之子模組（rpg/rpg-scene-*.js?v=...）對齊內容雜湊
+// 1. 先對 rpg/rpg-scene.js 內動態載入之 RPG 子模組（rpg/*.js?v=...）對齊內容雜湊
 let rpgSceneSrc = readFileSync(RPG_SCENE, 'utf8');
 let rpgSceneChanged = false;
 const missingSubs = [];
-rpgSceneSrc = rpgSceneSrc.replace(/(rpg\/rpg-scene-[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, path, cur) => {
+rpgSceneSrc = rpgSceneSrc.replace(/(rpg\/[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, path, cur) => {
   let want;
   try { want = hashOf(path); } catch {
     missingSubs.push(path);

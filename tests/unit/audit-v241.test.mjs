@@ -136,7 +136,7 @@ test('v2.4.1 P0: scripts/afk-plugin-block.html includes all mod/ and rpg/ extens
     const idxHtml = readFileSync('index.html', 'utf8');
     const blkHtml = readFileSync('scripts/afk-plugin-block.html', 'utf8');
     const modRpgScripts = [...idxHtml.matchAll(/<script src="((?:mod|rpg)\/[^"?]+\.js)(?:\?v=[^"]*)?"><\/script>/g)].map(m => m[1]);
-    assert.ok(modRpgScripts.length >= 23, `Expected >= 23 mod/rpg scripts, got ${modRpgScripts.length}`);
+    assert.ok(modRpgScripts.length >= 20, `Expected >= 20 mod/rpg scripts, got ${modRpgScripts.length}`);
     for (const rel of modRpgScripts) {
         assert.ok(blkHtml.includes(`<script src="${rel}"></script>`), `scripts/afk-plugin-block.html missing ${rel}`);
     }

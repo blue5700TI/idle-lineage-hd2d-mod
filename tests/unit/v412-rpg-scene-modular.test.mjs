@@ -22,21 +22,31 @@ test('v4.5.1 模組化邊界：協調器與 HUD 行數守門，index.html 腳本
     assert.match(html, /href="styles\/rpg-scene\.css\?v=[0-9a-f]{10}"/, 'index.html 須掛載版本化 styles/rpg-scene.css');
 });
 
-test('v4.6.0 模組化版本與快取守門：8 支子模組皆帶 10 碼 SHA-1、納入 getKeepUrls 且受 sw.js 保護', () => {
+test('v4.10.0 模組化版本與快取守門：13 支按需子模組皆帶 10 碼 SHA-1、納入 getKeepUrls 且受 sw.js 保護', () => {
     const mainSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
-    const expectedSubs = RPG_SCENE_JS_FILES.slice(1);
+    const expectedSubs = [
+        'rpg/map-prototype.js',
+        'rpg/rpg-boss-ai.js',
+        'rpg/rpg-combat.js',
+        'rpg/dev-console.js',
+        ...RPG_SCENE_JS_FILES.slice(1)
+    ];
     for (const sub of expectedSubs) {
         const re = new RegExp(sub.replace(/\./g, '\\.') + '\\?v=[0-9a-f]{10}');
         assert.match(mainSrc, re, `rpg/rpg-scene.js 內的 ${sub} 須具 10 碼 SHA-1 ?v=`);
     }
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+    assert.equal(html.includes('rpg/rpg-combat.js'), false, 'index.html 首頁不應預先載入 rpg-combat.js（改由 SUBMODULE_DEFS 按需載入）');
+    assert.equal(html.includes('rpg/map-prototype.js'), false, 'index.html 首頁不應預先載入 map-prototype.js');
+    assert.equal(html.includes('rpg/dev-console.js'), false, 'index.html 首頁不應預先載入 dev-console.js');
     const swSrc = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swSrc, /hasRpgSubmodulesInKeep/, 'sw.js reconcileCode 須保護動態載入的 rpg-scene-* 子模組');
+    assert.match(swSrc, /hasRpgSubmodulesInKeep/, 'sw.js reconcileCode 須保護動態載入的 RPG 子模組');
 
     // 執行協調器，核對實際載入與快取保留清單。
     require('../../rpg/rpg-scene.js');
     const keepUrls = globalThis.MOD_RPG.getKeepUrls();
     const subUrls = globalThis.MOD_RPG.getSubmoduleUrls();
-    assert.equal(subUrls.length, 8);
+    assert.equal(subUrls.length, 13);
     assert.deepEqual(subUrls.map(url => url.split('?')[0]), expectedSubs);
     for (const u of subUrls) {
         assert.ok(keepUrls.includes(u), `getKeepUrls 缺少子模組 ${u}`);
@@ -80,11 +90,15 @@ test('v4.6.0 全 9 支 JS ＋ 1 支 CSS 維持零 Emoji 且各子模組皆具正
     const assetsMod = require('../../rpg/rpg-scene-assets.js');
     const rendererMod = require('../../rpg/rpg-scene-renderer.js');
     const entitiesMod = require('../../rpg/rpg-scene-entities.js');
+    const vfxMod = require('../../rpg/rpg-scene-vfx.js');
+    const bossAiMod = require('../../rpg/rpg-boss-ai.js');
     assert.equal(typeof assetsMod.createMethods, 'function');
     assert.equal(typeof rendererMod.createMethods, 'function');
     assert.equal(typeof entitiesMod.createMethods, 'function');
+    assert.equal(typeof vfxMod.createMethods, 'function');
+    assert.equal(typeof bossAiMod.createBossAi, 'function');
 
-    // 確認三個混入工廠於最小 stub ctx 下可乾淨產出完整方法表
+    // 確認四個混入工廠於最小 stub ctx 下可乾淨產出完整方法表
     const stubCtx = {
         D: dataMod, BUNDLES: {}, iso: {}, maps: {}, combatApi: {},
         originX: 0, originY: 120, W: 64, H: 32,
@@ -94,14 +108,34 @@ test('v4.6.0 全 9 支 JS ＋ 1 支 CSS 維持零 Emoji 且各子模組皆具正
     const aMethods = assetsMod.createMethods(stubCtx);
     const rMethods = rendererMod.createMethods(stubCtx);
     const eMethods = entitiesMod.createMethods(stubCtx);
+    const vMethods = vfxMod.createMethods(stubCtx);
     assert.equal(typeof aMethods.preload, 'function');
     assert.equal(typeof aMethods.getWalkSeqOriginFast, 'function');
     assert.equal(typeof rMethods.centerCameraSafely, 'function');
     assert.equal(typeof rMethods.bakeHdGroundLayer, 'function');
-    assert.equal(typeof eMethods.consumeCombatEvents, 'function');
     assert.equal(typeof eMethods.syncCompanionVisuals, 'function');
     assert.equal(typeof eMethods.update, 'function');
-    assert.equal(RPG_SCENE_JS_FILES.length, 9);
+    assert.equal(typeof vMethods.consumeCombatEvents, 'function');
+    assert.equal(typeof vMethods.renderOverlaysAndVfx, 'function');
+    assert.equal(typeof vMethods.spawnFloatingText, 'function');
+    assert.equal(RPG_SCENE_JS_FILES.length, 10);
+    const entLines = readFileSync(join(ROOT, 'rpg/rpg-scene-entities.js'), 'utf8').split(/\r?\n/).length;
+    assert.ok(entLines <= 1450, `rpg/rpg-scene-entities.js 抽離 VFX 後應瘦身至 <= 1450 行（目前 ${entLines} 行）`);
+    assert.equal(/\p{Extended_Pictographic}/u.test(readFileSync(join(ROOT, 'rpg/rpg-boss-ai.js'), 'utf8')), false, 'rpg/rpg-boss-ai.js 不可包含 Emoji');
+    // 靜態防漏解構守門：確保 entities / vfx 引用的每一個 D.* 常數都有在 createMethods 檔頭宣告
+    const dKeys = Object.keys(dataMod).filter((k) => /^[A-Z][A-Z0-9_]{3,}$/.test(k));
+    for (const rel of ['rpg/rpg-scene-entities.js', 'rpg/rpg-scene-vfx.js']) {
+        const raw = readFileSync(join(ROOT, rel), 'utf8');
+        const splitAt = raw.indexOf('return {');
+        const hdr = raw.slice(0, splitAt);
+        const body = raw.slice(splitAt);
+        for (const k of dKeys) {
+            const re = new RegExp('\\b' + k + '\\b');
+            if (re.test(body)) {
+                assert.ok(re.test(hdr), `${rel} 使用了 ${k} 但未在 createMethods 檔頭解構`);
+            }
+        }
+    }
 });
 
 test('v4.5.1 HUD 保留原有介面，選王、戰報與敗退守衛共用即時狀態', async () => {

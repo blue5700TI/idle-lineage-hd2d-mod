@@ -3664,744 +3664,157 @@
             return false;
         }
 
-        // 水龍法利昂半血「生命之泉」：召喚 2 顆治療水珠（無掉落、原地不動、每 4s 為水龍回復 3.5% MaxHP，逼迫轉火擊碎）
-        function spawnFafurionHealOrbs(boss) {
-            if (!boss || boss.summonedAdds) return [];
-            boss.summonedAdds = true;
-            var offsets = [
-                { du: -3.2, dv: 2.2 },
-                { du: 3.2, dv: -2.2 }
-            ];
-            var diff = boss.difficultyTag || 'practice';
-            var orbHp = diff === 'heroic' ? 2400 : (diff === 'authentic' ? 1600 : 480);
-            var orbLv = diff === 'heroic' ? 78 : (diff === 'authentic' ? 72 : 55);
-            var spawned = [];
-            for (var oi = 0; oi < offsets.length; oi++) {
-                var ox = boss.u + offsets[oi].du;
-                var oy = boss.v + offsets[oi].dv;
-                if (map && !canWalkPoint(ox, oy)) {
-                    ox = boss.u + (oi === 0 ? -2.0 : 2.0);
-                    oy = boss.v;
-                }
-                var orbMob = createMobInstance({
-                    uid: 'add_forb_' + (state.mobs.length + 1) + '_' + oi,
-                    mobId: 'fafurion_orb',
-                    name: FAFURION_ORB_NAME,
-                    role: 'normal',
-                    isSummonAdd: true,
-                    isHealOrb: true,
-                    noLoot: true,
-                    u: Math.floor(ox),
-                    v: Math.floor(oy),
-                    hpOverride: orbHp,
-                    lvOverride: orbLv,
-                    acOverride: diff === 'practice' ? 0 : -15,
-                    dmgOverride: [1, 2],
-                    dbOverride: 0,
-                    hitOverride: 1,
-                    respawnSec: 999999
-                }, state.mobs.length);
-                orbMob.u = ox;
-                orbMob.v = oy;
-                orbMob.prevU = ox;
-                orbMob.prevV = oy;
-                orbMob.isHealOrb = true;
-                orbMob.moveSpeed = 0;
-                orbMob.difficultyTag = boss.difficultyTag;
-                orbMob.orbHealTimer = FAFURION_ORB_HEAL_INTERVAL_SEC;
-                orbMob.orbBossUid = boss.uid;
-                state.mobs.push(orbMob);
-                spawned.push(orbMob);
+        // v4.10.0 10 王表驅動 AI、召喚物、相消術與血壁策略委託給 rpg/rpg-boss-ai.js（Node 下自動 require 保 100% 測試相容）
+        var bossAiApi = (root && root.MOD_RPG_BOSS_AI)
+            || (typeof require === 'function' ? require('./rpg-boss-ai.js') : null);
+        if (!bossAiApi || typeof bossAiApi.createBossAi !== 'function') {
+            throw new Error('[rpg-combat] MOD_RPG_BOSS_AI (rpg/rpg-boss-ai.js) is required');
+        }
+        var bossAi = bossAiApi.createBossAi({
+            state: state,
+            player: player,
+            getMap: function () { return map; },
+            iso: iso,
+            rng: function () { return rng(); },
+            emit: emit,
+            createMobInstance: createMobInstance,
+            canWalkPoint: canWalkPoint,
+            dist2D: dist2D,
+            rollRange: rollRange,
+            isInSafeZone: isInSafeZone,
+            isPartBroken: isPartBroken,
+            partCastDmgMult: partCastDmgMult,
+            pickRandomPartyTarget: pickRandomPartyTarget,
+            isAbsBarrierOn: isAbsBarrierOn,
+            getActiveShield: getActiveShield,
+            endTacticalShield: endTacticalShield,
+            wallReflectRatio: wallReflectRatio,
+            getBossHallApi: function () { return bossHallApi; },
+            CONSTS: {
+                MOB_STATES: MOB_STATES,
+                COMPANION_STATES: COMPANION_STATES,
+                TACTICAL_SHIELDS: TACTICAL_SHIELDS,
+                BOSS_CAST_BASE_DMG: BOSS_CAST_BASE_DMG,
+                HEROIC_CAST_MULT: HEROIC_CAST_MULT,
+                OATH_MIN_CAST_SEC: OATH_MIN_CAST_SEC,
+                MASS_CANCEL_BOSSES: MASS_CANCEL_BOSSES,
+                MASS_CANCEL_NAME: MASS_CANCEL_NAME,
+                MASS_CANCEL_HP_PCT: MASS_CANCEL_HP_PCT,
+                MASS_CANCEL_CAST_SEC: MASS_CANCEL_CAST_SEC,
+                MASS_CANCEL_RADIUS: MASS_CANCEL_RADIUS,
+                MASS_CANCEL_CD_MIN: MASS_CANCEL_CD_MIN,
+                MASS_CANCEL_CD_MAX: MASS_CANCEL_CD_MAX,
+                ROYAL_AURA_IDS: ROYAL_AURA_IDS,
+                ELDER_CHANNEL_RADIUS: ELDER_CHANNEL_RADIUS,
+                ELDER_CHANNEL_DMG_MULT: ELDER_CHANNEL_DMG_MULT,
+                ELDER_PHANTOM_CAST_CD: ELDER_PHANTOM_CAST_CD,
+                ELDER_PHANTOM_NAME: ELDER_PHANTOM_NAME,
+                ELDER_BROKEN_CHANNEL_EXTRA_SEC: ELDER_BROKEN_CHANNEL_EXTRA_SEC,
+                KURT_BASH_RANGE: KURT_BASH_RANGE,
+                KURT_BASH_RADIUS: KURT_BASH_RADIUS,
+                KURT_BASH_STUN_SEC: KURT_BASH_STUN_SEC,
+                KURT_BASH_DMG_MULT: KURT_BASH_DMG_MULT,
+                KURT_STANCE_SEC: KURT_STANCE_SEC,
+                KURT_JUDGMENT_RADIUS: KURT_JUDGMENT_RADIUS,
+                KURT_JUDGMENT_FOLLOW_SEC: KURT_JUDGMENT_FOLLOW_SEC,
+                KURT_JUDGMENT_DUR: KURT_JUDGMENT_DUR,
+                KURT_JUDGMENT_DMG_MULT: KURT_JUDGMENT_DMG_MULT,
+                KURT_JUDGMENT_PARALYZE_SEC: KURT_JUDGMENT_PARALYZE_SEC,
+                DK_BROKEN_QUAKE_RADIUS_MULT: DK_BROKEN_QUAKE_RADIUS_MULT,
+                BAPHOMET_BROKEN_RADIUS_MULT: BAPHOMET_BROKEN_RADIUS_MULT,
+                GILTAS_MOB_ID: GILTAS_MOB_ID,
+                GILTAS_MASS_CANCEL_HP_PCT: GILTAS_MASS_CANCEL_HP_PCT,
+                GILTAS_WALL_CAST_SEC: GILTAS_WALL_CAST_SEC,
+                GILTAS_WALL_SEC: GILTAS_WALL_SEC,
+                GILTAS_BROKEN_WALL_SEC: GILTAS_BROKEN_WALL_SEC,
+                GILTAS_WALL_MIN_GAP_SEC: GILTAS_WALL_MIN_GAP_SEC,
+                GILTAS_WALL_RADIUS: GILTAS_WALL_RADIUS,
+                GILTAS_WALL_KINDS: GILTAS_WALL_KINDS,
+                GILTAS_WALL_LABELS: GILTAS_WALL_LABELS,
+                GILTAS_METEOR_RADIUS: GILTAS_METEOR_RADIUS,
+                GILTAS_METEOR_CAST_SEC: GILTAS_METEOR_CAST_SEC,
+                GILTAS_SAND_RADIUS: GILTAS_SAND_RADIUS,
+                GILTAS_SAND_CAST_SEC: GILTAS_SAND_CAST_SEC,
+                GILTAS_SAND_DMG_MULT: GILTAS_SAND_DMG_MULT,
+                GILTAS_SILENCE_SEC: GILTAS_SILENCE_SEC,
+                GILTAS_POISON_RADIUS: GILTAS_POISON_RADIUS,
+                GILTAS_POISON_CAST_SEC: GILTAS_POISON_CAST_SEC,
+                GILTAS_POISON_DMG_MULT: GILTAS_POISON_DMG_MULT,
+                GILTAS_CYCLE: GILTAS_CYCLE,
+                GILTAS_CYCLE_ENRAGED: GILTAS_CYCLE_ENRAGED,
+                ANTARAS_MOB_ID: ANTARAS_MOB_ID,
+                ANTARAS_RING_INNER_RADIUS: ANTARAS_RING_INNER_RADIUS,
+                ANTARAS_RING_OUTER_RADIUS: ANTARAS_RING_OUTER_RADIUS,
+                ANTARAS_RING_BROKEN_OUTER_RADIUS: ANTARAS_RING_BROKEN_OUTER_RADIUS,
+                ANTARAS_RING_CAST_SEC: ANTARAS_RING_CAST_SEC,
+                ANTARAS_RING_DMG_MULT: ANTARAS_RING_DMG_MULT,
+                ANTARAS_QUAKE_RADIUS: ANTARAS_QUAKE_RADIUS,
+                ANTARAS_QUAKE_CAST_SEC: ANTARAS_QUAKE_CAST_SEC,
+                ANTARAS_TOXIC_RADIUS: ANTARAS_TOXIC_RADIUS,
+                ANTARAS_TOXIC_CAST_SEC: ANTARAS_TOXIC_CAST_SEC,
+                ANTARAS_TOXIC_HEROIC_CAST_SEC: ANTARAS_TOXIC_HEROIC_CAST_SEC,
+                ANTARAS_CYCLE: ANTARAS_CYCLE,
+                ANTARAS_CYCLE_ENRAGED: ANTARAS_CYCLE_ENRAGED,
+                FAFURION_MOB_ID: FAFURION_MOB_ID,
+                FAFURION_ORB_NAME: FAFURION_ORB_NAME,
+                FAFURION_ORB_HEAL_INTERVAL_SEC: FAFURION_ORB_HEAL_INTERVAL_SEC,
+                FAFURION_BREATH_RADIUS: FAFURION_BREATH_RADIUS,
+                FAFURION_BREATH_HALF_ANGLE_RAD: FAFURION_BREATH_HALF_ANGLE_RAD,
+                FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD: FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD,
+                FAFURION_BREATH_CAST_SEC: FAFURION_BREATH_CAST_SEC,
+                FAFURION_BREATH_DMG_MULT: FAFURION_BREATH_DMG_MULT,
+                FAFURION_CANNON_RADIUS: FAFURION_CANNON_RADIUS,
+                FAFURION_CANNON_CAST_SEC: FAFURION_CANNON_CAST_SEC,
+                FAFURION_FISSURE_RADIUS: FAFURION_FISSURE_RADIUS,
+                FAFURION_FISSURE_CAST_SEC: FAFURION_FISSURE_CAST_SEC,
+                FAFURION_FISSURE_HEROIC_CAST_SEC: FAFURION_FISSURE_HEROIC_CAST_SEC,
+                FAFURION_FISSURE_STUN_SEC: FAFURION_FISSURE_STUN_SEC,
+                FAFURION_CYCLE: FAFURION_CYCLE,
+                FAFURION_CYCLE_ENRAGED: FAFURION_CYCLE_ENRAGED,
+                LINDVIOR_MOB_ID: LINDVIOR_MOB_ID,
+                LINDVIOR_STORM_RADIUS: LINDVIOR_STORM_RADIUS,
+                LINDVIOR_STORM_CAST_SEC: LINDVIOR_STORM_CAST_SEC,
+                LINDVIOR_DIVE_RADIUS: LINDVIOR_DIVE_RADIUS,
+                LINDVIOR_DIVE_CAST_SEC: LINDVIOR_DIVE_CAST_SEC,
+                LINDVIOR_DIVE_FOLLOW_SEC: LINDVIOR_DIVE_FOLLOW_SEC,
+                LINDVIOR_DIVE_STUN_SEC: LINDVIOR_DIVE_STUN_SEC,
+                LINDVIOR_SEAL_RADIUS: LINDVIOR_SEAL_RADIUS,
+                LINDVIOR_SEAL_CAST_SEC: LINDVIOR_SEAL_CAST_SEC,
+                LINDVIOR_SEAL_HEROIC_CAST_SEC: LINDVIOR_SEAL_HEROIC_CAST_SEC,
+                LINDVIOR_SEAL_SILENCE_SEC: LINDVIOR_SEAL_SILENCE_SEC,
+                LINDVIOR_CYCLE: LINDVIOR_CYCLE,
+                LINDVIOR_CYCLE_ENRAGED: LINDVIOR_CYCLE_ENRAGED,
+                VALAKAS_MOB_ID: VALAKAS_MOB_ID,
+                VALAKAS_BREATH_RADIUS: VALAKAS_BREATH_RADIUS,
+                VALAKAS_BREATH_HALF_ANGLE_RAD: VALAKAS_BREATH_HALF_ANGLE_RAD,
+                VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD: VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD,
+                VALAKAS_BREATH_CAST_SEC: VALAKAS_BREATH_CAST_SEC,
+                VALAKAS_BREATH_DMG_MULT: VALAKAS_BREATH_DMG_MULT,
+                VALAKAS_METEOR_RADIUS: VALAKAS_METEOR_RADIUS,
+                VALAKAS_METEOR_CAST_SEC: VALAKAS_METEOR_CAST_SEC,
+                VALAKAS_FIRE_PRISON_RADIUS: VALAKAS_FIRE_PRISON_RADIUS,
+                VALAKAS_FIRE_PRISON_CAST_SEC: VALAKAS_FIRE_PRISON_CAST_SEC,
+                VALAKAS_FIRE_PRISON_DMG_MULT: VALAKAS_FIRE_PRISON_DMG_MULT,
+                VALAKAS_ROAR_RADIUS: VALAKAS_ROAR_RADIUS,
+                VALAKAS_ROAR_CAST_SEC: VALAKAS_ROAR_CAST_SEC,
+                VALAKAS_ROAR_HEROIC_CAST_SEC: VALAKAS_ROAR_HEROIC_CAST_SEC,
+                VALAKAS_ROAR_DMG_MULT: VALAKAS_ROAR_DMG_MULT,
+                VALAKAS_ROAR_STUN_SEC: VALAKAS_ROAR_STUN_SEC,
+                VALAKAS_CYCLE: VALAKAS_CYCLE,
+                VALAKAS_CYCLE_ENRAGED: VALAKAS_CYCLE_ENRAGED
             }
-            emit({
-                type: 'boss_summon_adds',
-                mobUid: boss.uid,
-                mobName: boss.name,
-                addName: FAFURION_ORB_NAME,
-                count: spawned.length,
-                addUids: spawned.map(function (a) { return a.uid; }),
-                u: boss.u,
-                v: boss.v
-            });
-            return spawned;
-        }
-
-        // 長老半血「長老議會」：召喚 2 名長老幻影（無掉落、遠距、每 6s 對隨機隊員放小落雷）
-        function spawnElderPhantoms(boss) {
-            if (!boss || boss.summonedAdds) return [];
-            boss.summonedAdds = true;
-            var offsets = [
-                { du: -1.8, dv: 1.0 },
-                { du: 1.8, dv: -1.0 }
-            ];
-            var diff = boss.difficultyTag || 'practice';
-            var addHp = diff === 'heroic' ? 700 : (diff === 'authentic' ? 400 : 120);
-            var addLv = diff === 'heroic' ? 24 : (diff === 'authentic' ? 21 : 18);
-            var addDmg = diff === 'heroic' ? [2, 14] : (diff === 'authentic' ? [2, 10] : [1, 6]);
-            var addDb = diff === 'heroic' ? 6 : (diff === 'authentic' ? 4 : 2);
-            var spawned = [];
-            for (var gi = 0; gi < offsets.length; gi++) {
-                var gx = boss.u + offsets[gi].du;
-                var gy = boss.v + offsets[gi].dv;
-                if (map && !canWalkPoint(gx, gy)) {
-                    gx = boss.u;
-                    gy = boss.v;
-                }
-                var addMob = createMobInstance({
-                    uid: 'add_ep_' + (state.mobs.length + 1) + '_' + gi,
-                    mobId: 'elder_phantom',
-                    name: ELDER_PHANTOM_NAME,
-                    role: 'ranged',
-                    isSummonAdd: true,
-                    isPhantom: true,
-                    noLoot: true,
-                    u: Math.floor(gx),
-                    v: Math.floor(gy),
-                    hpOverride: addHp,
-                    lvOverride: addLv,
-                    acOverride: diff === 'practice' ? 0 : -10,
-                    dmgOverride: addDmg,
-                    dbOverride: addDb,
-                    hitOverride: diff === 'practice' ? 6 : 14,
-                    respawnSec: 999999
-                }, state.mobs.length);
-                addMob.u = gx;
-                addMob.v = gy;
-                addMob.prevU = gx;
-                addMob.prevV = gy;
-                addMob.difficultyTag = boss.difficultyTag;
-                addMob.castDmgScale = (boss.castDmgScale || 1) * 0.5;
-                addMob.cdMult = boss.cdMult || 1;
-                addMob.castCd = 2.5 + gi * 1.5;
-                state.mobs.push(addMob);
-                spawned.push(addMob);
-            }
-            emit({
-                type: 'boss_summon_adds',
-                mobUid: boss.uid,
-                mobName: boss.name,
-                addName: ELDER_PHANTOM_NAME,
-                count: spawned.length,
-                addUids: spawned.map(function (a) { return a.uid; }),
-                u: boss.u,
-                v: boss.v
-            });
-            return spawned;
-        }
-
-        function startPhantomCast(mob, targetEnt) {
-            if (!mob || !targetEnt) return false;
-            var dur = 1.2;
-            var zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 1.5, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
-            mob.castCd = ELDER_PHANTOM_CAST_CD * (mob.cdMult || 1);
-            mob.castState = {
-                skn: '極道落雷', castU: targetEnt.u, castV: targetEnt.v, radius: 1.5,
-                fxKey: 'fx_lightning_strike', colorKind: 'lightning', vampHeal: false,
-                zones: zones, elapsed: 0, duration: dur, enraged: false, isAdd: true
-            };
-            if (iso && iso.gridVecToDir8) mob.dir8 = iso.gridVecToDir8(targetEnt.u - mob.u, targetEnt.v - mob.v);
-            emit({
-                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name, skn: '極道落雷',
-                u: mob.u, v: mob.v, castU: targetEnt.u, castV: targetEnt.v, radius: 1.5,
-                zones: zones, colorKind: 'lightning', duration: dur, enraged: false, isAdd: true
-            });
-            return true;
-        }
-
-        function spawnBossAddGuards(boss) {
-            if (!boss || boss.summonedAdds) return [];
-            boss.summonedAdds = true;
-            var offsets = [
-                { du: -1.6, dv: 0.9 },
-                { du: 1.6, dv: -0.9 }
-            ];
-            var diff = boss.difficultyTag || 'practice';
-            var addHp = diff === 'heroic' ? 720 : (diff === 'authentic' ? 480 : 160);
-            var addLv = diff === 'heroic' ? 48 : (diff === 'authentic' ? 35 : 18);
-            var addDmg = diff === 'heroic' ? [2, 32] : (diff === 'authentic' ? [2, 22] : [2, 9]);
-            var addDb = diff === 'heroic' ? 12 : (diff === 'authentic' ? 8 : 4);
-            var spawned = [];
-            for (var gi = 0; gi < offsets.length; gi++) {
-                var gx = boss.u + offsets[gi].du;
-                var gy = boss.v + offsets[gi].dv;
-                if (map && !canWalkPoint(gx, gy)) {
-                    gx = boss.u;
-                    gy = boss.v;
-                }
-                var addMob = createMobInstance({
-                    uid: 'add_bk_' + (state.mobs.length + 1) + '_' + gi,
-                    mobId: 'b_knight',
-                    name: '黑騎士',
-                    role: 'melee',
-                    isSummonAdd: true,
-                    noLoot: true,
-                    u: Math.floor(gx),
-                    v: Math.floor(gy),
-                    hpOverride: addHp,
-                    lvOverride: addLv,
-                    acOverride: diff === 'practice' ? 0 : -24,
-                    dmgOverride: addDmg,
-                    dbOverride: addDb,
-                    hitOverride: diff === 'practice' ? 10 : 28,
-                    respawnSec: 999999
-                }, state.mobs.length);
-                addMob.u = gx;
-                addMob.v = gy;
-                addMob.prevU = gx;
-                addMob.prevV = gy;
-                state.mobs.push(addMob);
-                spawned.push(addMob);
-            }
-            emit({
-                type: 'boss_summon_adds',
-                mobUid: boss.uid,
-                mobName: boss.name,
-                addName: '黑騎士',
-                count: spawned.length,
-                addUids: spawned.map(function (a) { return a.uid; }),
-                u: boss.u,
-                v: boss.v
-            });
-            return spawned;
-        }
-
-        function buildStormZones(centerEnt, count, radius, fxKey, colorKind) {
-            var list = [{ u: centerEnt.u, v: centerEnt.v, radius: radius, fxKey: fxKey, colorKind: colorKind }];
-            var ringOffsets = [
-                { du: -2.6, dv: 0.4 },
-                { du: 2.5, dv: -0.5 },
-                { du: 0.3, dv: -2.4 },
-                { du: -0.4, dv: 2.5 }
-            ];
-            for (var i = 0; i < ringOffsets.length && list.length < count; i++) {
-                var zu = centerEnt.u + ringOffsets[i].du + (rng() - 0.5) * 0.8;
-                var zv = centerEnt.v + ringOffsets[i].dv + (rng() - 0.5) * 0.8;
-                if (map && !canWalkPoint(zu, zv)) {
-                    zu = centerEnt.u + ringOffsets[i].du * 0.55;
-                    zv = centerEnt.v + ringOffsets[i].dv * 0.55;
-                }
-                list.push({ u: zu, v: zv, radius: radius, fxKey: fxKey, colorKind: colorKind });
-            }
-            return list;
-        }
-
-        function canMassCancel(mob) {
-            var hpPct = (mob.mobId === GILTAS_MOB_ID || mob.mobId === VALAKAS_MOB_ID || mob.mobId === ANTARAS_MOB_ID || mob.mobId === FAFURION_MOB_ID || mob.mobId === LINDVIOR_MOB_ID)
-                ? GILTAS_MASS_CANCEL_HP_PCT : MASS_CANCEL_HP_PCT;
-            return mob.role === 'boss' && mob.difficultyTag === 'heroic' && MASS_CANCEL_BOSSES[mob.mobId] === true
-                && mob.hp <= mob.maxHp * hpPct && state.simTimeSec >= (mob.massCancelReadyAt || 0);
-        }
-
-        // 疾詠誓約縮短詠唱；本來就短於下限的招式（盾擊 0.8s）維持原速，不會反而被拉長
-        function scaleCastSec(mob, sec) {
-            var scale = mob.oathCastTimeScale || 1;
-            return scale < 1 ? Math.min(sec, Math.max(OATH_MIN_CAST_SEC, sec * scale)) : sec;
-        }
-
-        // 集體相消術：以王為中心的大圈，不造成傷害；可斷招
-        function startMassCancel(mob) {
-            var castSec = scaleCastSec(mob, MASS_CANCEL_CAST_SEC);
-            var enraged = mob.hp <= mob.maxHp * 0.5;
-            var zones = [{ u: mob.u, v: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel' }];
-            mob.massCancelReadyAt = state.simTimeSec + MASS_CANCEL_CD_MIN + rng() * (MASS_CANCEL_CD_MAX - MASS_CANCEL_CD_MIN);
-            mob.castCd = 4.0 * (mob.cdMult || 1);
-            mob.castState = {
-                skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
-                castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'cancel',
-                zones: zones, elapsed: 0, duration: castSec, enraged: enraged
-            };
-            emit({
-                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
-                skn: MASS_CANCEL_NAME, castName: MASS_CANCEL_NAME, castKind: 'mass_cancel',
-                u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: MASS_CANCEL_RADIUS,
-                zones: zones, colorKind: 'cancel', duration: castSec, enraged: enraged
-            });
-            return true;
-        }
-
-        // 血壁空間：可斷招的自我增益，詠唱完成才展開
-        function startReflectWall(mob) {
-            var castSec = scaleCastSec(mob, GILTAS_WALL_CAST_SEC);
-            var enraged = mob.hp <= mob.maxHp * 0.5;
-            var zones = [{ u: mob.u, v: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall' }];
-            mob.reflectWallReadyAt = state.simTimeSec + GILTAS_WALL_MIN_GAP_SEC * (mob.cdMult || 1);
-            mob.castCd = 5.6 * (mob.cdMult || 1);
-            mob.castState = {
-                skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
-                castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS, fxKey: 'fx_shield_buff', colorKind: 'blood_wall',
-                zones: zones, elapsed: 0, duration: castSec, enraged: enraged
-            };
-            emit({
-                type: 'boss_cast_start', mobUid: mob.uid, mobName: mob.name,
-                skn: '血壁空間', castName: '血壁空間', castKind: 'reflect_wall', harmless: true,
-                u: mob.u, v: mob.v, castU: mob.u, castV: mob.v, radius: GILTAS_WALL_RADIUS,
-                zones: zones, colorKind: 'blood_wall', duration: castSec, enraged: enraged
-            });
-            return true;
-        }
-
-        function resolveReflectWall(mob) {
-            var pool = GILTAS_WALL_KINDS.filter(function (k) { return k !== mob.lastReflectKind; });
-            var kind = pool[Math.floor(rng() * pool.length)];
-            mob.lastReflectKind = kind;
-            var wallSec = isPartBroken(mob) ? GILTAS_BROKEN_WALL_SEC : GILTAS_WALL_SEC;
-            mob.reflectWall = { kind: kind, until: state.simTimeSec + wallSec, duration: wallSec, ratio: wallReflectRatio(mob) };
-            emit({ type: 'boss_reflect_wall_start', mobUid: mob.uid, mobName: mob.name, kind: kind, kindLabel: GILTAS_WALL_LABELS[kind], duration: wallSec, u: mob.u, v: mob.v });
-        }
-
-        function getBossReflectWall() {
-            for (var i = 0; i < state.mobs.length; i++) {
-                var m = state.mobs[i];
-                var rw = m.reflectWall;
-                if (!rw || m.state === MOB_STATES.DEAD || rw.until <= state.simTimeSec) continue;
-                return { mobUid: m.uid, kind: rw.kind, kindLabel: GILTAS_WALL_LABELS[rw.kind], remainingSec: rw.until - state.simTimeSec, duration: rw.duration };
-            }
-            return null;
-        }
-
-        function getAilmentSecs() {
-            var left = function (until) { return Math.max(0, (until || 0) - state.simTimeSec); };
-            return { silenceSec: left(player.silenceUntil), burnSec: left(player.burnUntil), poisonSec: left(player.poisonUntil) };
-        }
-
-        function resolveMassCancel(mob, cs) {
-            if (player.dead || isInSafeZone(player.u, player.v)) return;
-            if (dist2D(player.u, player.v, cs.castU, cs.castV) > cs.radius) {
-                state.bossPerf.dodges += 1;
-                emit({
-                    type: 'boss_cast_dodged', mobUid: mob.uid, mobName: mob.name, skn: cs.skn, castKind: cs.castKind,
-                    fxKey: cs.fxKey, colorKind: cs.colorKind, zones: cs.zones, dodgedUids: ['player'], targetedPlayer: true,
-                    u: mob.u, v: mob.v, castU: cs.castU, castV: cs.castV, radius: cs.radius, enraged: !!cs.enraged
-                });
-                return;
-            }
-            if (isAbsBarrierOn()) {
-                emitShieldAbsorb(mob, cs.skn);
-                return;
-            }
-            var names = [];
-            var ids = [];
-            Object.keys(player.buffs).forEach(function (id) {
-                var b = player.buffs[id];
-                var isHaste = b && (b.speedMult > 1 || (b.atkIntervalMult > 0 && b.atkIntervalMult < 1));
-                if (!b || (!isHaste && ROYAL_AURA_IDS.indexOf(id) < 0)) return;
-                delete player.buffs[id];
-                names.push(b.name);
-                ids.push(id);
-                emit({ type: 'buff_expired', skillId: id, dispelled: true });
-            });
-            var shield = getActiveShield();
-            if (shield) {
-                names.push(shield.name);
-                ids.push(shield.id);
-                endTacticalShield('dispelled');
-            }
-            emit({ type: 'boss_mass_cancel', mobUid: mob.uid, mobName: mob.name, dispelled: names, dispelledIds: ids, message: '你全身上下感到涼意。', u: mob.u, v: mob.v, radius: cs.radius });
-        }
-
-        function emitShieldAbsorb(mob, skn) {
-            emit({ type: 'player_shield_absorb', id: state.tacticalShield.id, name: TACTICAL_SHIELDS[state.tacticalShield.id].name, mobUid: mob.uid, mobName: mob.name, skn: skn, u: player.u, v: player.v });
-        }
-
-        function startBossCast(mob, targetEnt, forcedStormWave) {
-            if (!mob || !targetEnt) return false;
-            if (!forcedStormWave && canMassCancel(mob)) return startMassCancel(mob);
-            var enraged = mob.hp <= mob.maxHp * 0.5;
-            var cdMult = mob.cdMult || 1;
-            var skn = enraged ? '震裂術' : '地裂術';
-            var dur = 1.35;
-            var zones = [];
-            var colorKind = 'fire';
-            var vampHeal = false;
-            var channel = false;
-            var castDmgMult = 1;
-            var stunOnHit = 0;
-            var stunKind = 'stun';
-            var followEnt = null;
-            var followLockAt = 0;
-            var castKind = null;
-            var dotOnHit = null;
-            var silenceOnHit = 0;
-            var partBroken = isPartBroken(mob);
-            var extraCastSec = 0;
-
-            if (mob.mobId === ANTARAS_MOB_ID) {
-                var aCycle = enraged ? ANTARAS_CYCLE_ENRAGED : ANTARAS_CYCLE;
-                castKind = aCycle[mob.castCycle % aCycle.length];
-                mob.castCycle += 1;
-                mob.castCd = (enraged ? 4.5 : 5.3) * cdMult;
-                if (castKind === 'earth_ring') {
-                    skn = '大地怒吼';
-                    dur = ANTARAS_RING_CAST_SEC;
-                    colorKind = 'earth';
-                    castDmgMult = ANTARAS_RING_DMG_MULT;
-                    dotOnHit = 'poison';
-                    var outerR = partBroken ? ANTARAS_RING_BROKEN_OUTER_RADIUS : ANTARAS_RING_OUTER_RADIUS;
-                    zones = [{
-                        u: mob.u, v: mob.v, radius: outerR,
-                        shape: 'ring', innerRadius: ANTARAS_RING_INNER_RADIUS,
-                        fxKey: 'mob_安塔瑞斯_skfx', colorKind: 'earth'
-                    }];
-                } else if (castKind === 'toxic_storm') {
-                    skn = '毒氣風暴';
-                    dur = mob.difficultyTag === 'heroic' ? ANTARAS_TOXIC_HEROIC_CAST_SEC : ANTARAS_TOXIC_CAST_SEC;
-                    channel = true;
-                    colorKind = 'poison';
-                    castDmgMult = 1.05;
-                    dotOnHit = 'poison';
-                    zones = [{ u: mob.u, v: mob.v, radius: ANTARAS_TOXIC_RADIUS, fxKey: 'fx_poison_storm', colorKind: 'poison' }];
-                } else {
-                    skn = '地裂術';
-                    dur = ANTARAS_QUAKE_CAST_SEC;
-                    colorKind = 'earth';
-                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, ANTARAS_QUAKE_RADIUS, 'fx_earthquake', 'earth');
-                }
-            } else if (mob.mobId === FAFURION_MOB_ID) {
-                var fCycle = enraged ? FAFURION_CYCLE_ENRAGED : FAFURION_CYCLE;
-                castKind = fCycle[mob.castCycle % fCycle.length];
-                mob.castCycle += 1;
-                mob.castCd = (enraged ? 4.4 : 5.2) * cdMult;
-                if (castKind === 'frost_breath') {
-                    skn = '寒冰噴吐';
-                    dur = FAFURION_BREATH_CAST_SEC;
-                    colorKind = 'water';
-                    castDmgMult = FAFURION_BREATH_DMG_MULT;
-                    var fAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
-                    var fHalf = partBroken ? FAFURION_BREATH_BROKEN_HALF_ANGLE_RAD : FAFURION_BREATH_HALF_ANGLE_RAD;
-                    zones = [{
-                        u: mob.u, v: mob.v, radius: FAFURION_BREATH_RADIUS,
-                        shape: 'cone', coneAngleRad: fAng, coneHalfAngleRad: fHalf,
-                        fxKey: 'mob_法利昂_skfx', colorKind: 'water'
-                    }];
-                } else if (castKind === 'ice_fissure') {
-                    skn = '冰裂術';
-                    dur = mob.difficultyTag === 'heroic' ? FAFURION_FISSURE_HEROIC_CAST_SEC : FAFURION_FISSURE_CAST_SEC;
-                    channel = true;
-                    colorKind = 'water';
-                    castDmgMult = 1.1;
-                    stunOnHit = FAFURION_FISSURE_STUN_SEC;
-                    stunKind = 'stun';
-                    zones = [{ u: mob.u, v: mob.v, radius: FAFURION_FISSURE_RADIUS, fxKey: 'mob_法利昂_skfx', colorKind: 'water' }];
-                } else {
-                    skn = '巨水炮';
-                    dur = FAFURION_CANNON_CAST_SEC;
-                    colorKind = 'water';
-                    zones = buildStormZones(targetEnt, enraged ? 4 : 3, FAFURION_CANNON_RADIUS, 'mob_法利昂_skfx', 'water');
-                }
-            } else if (mob.mobId === LINDVIOR_MOB_ID) {
-                var lCycle = enraged ? LINDVIOR_CYCLE_ENRAGED : LINDVIOR_CYCLE;
-                castKind = lCycle[mob.castCycle % lCycle.length];
-                mob.castCycle += 1;
-                mob.castCd = (enraged ? 4.2 : 5.0) * cdMult;
-                if (castKind === 'seal_domain') {
-                    skn = '封印禁地';
-                    dur = mob.difficultyTag === 'heroic' ? LINDVIOR_SEAL_HEROIC_CAST_SEC : LINDVIOR_SEAL_CAST_SEC;
-                    channel = true;
-                    colorKind = 'lightning';
-                    castDmgMult = 0.95;
-                    silenceOnHit = LINDVIOR_SEAL_SILENCE_SEC;
-                    zones = [{ u: mob.u, v: mob.v, radius: LINDVIOR_SEAL_RADIUS, fxKey: 'fx_thunder_storm', colorKind: 'lightning' }];
-                } else if (castKind === 'thunder_dive') {
-                    skn = '電擊俯衝';
-                    dur = LINDVIOR_DIVE_CAST_SEC;
-                    colorKind = 'lightning';
-                    castDmgMult = 1.2;
-                    stunOnHit = LINDVIOR_DIVE_STUN_SEC;
-                    stunKind = 'stun';
-                    followEnt = targetEnt;
-                    followLockAt = LINDVIOR_DIVE_FOLLOW_SEC;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: LINDVIOR_DIVE_RADIUS, fxKey: 'fx_judgment', colorKind: 'lightning' }];
-                } else {
-                    skn = '閃電風暴';
-                    dur = LINDVIOR_STORM_CAST_SEC;
-                    colorKind = 'lightning';
-                    var stormCnt = partBroken ? 3 : (enraged ? 5 : 4);
-                    zones = buildStormZones(targetEnt, stormCnt, LINDVIOR_STORM_RADIUS, 'fx_lightning_strike', 'lightning');
-                }
-            } else if (mob.mobId === VALAKAS_MOB_ID) {
-                var vCycle = enraged ? VALAKAS_CYCLE_ENRAGED : VALAKAS_CYCLE;
-                castKind = vCycle[mob.castCycle % vCycle.length];
-                mob.castCycle += 1;
-                mob.castCd = (enraged ? 4.4 : 5.2) * cdMult;
-                if (castKind === 'flame_breath') {
-                    skn = '火焰噴吐';
-                    dur = VALAKAS_BREATH_CAST_SEC;
-                    colorKind = 'fire';
-                    castDmgMult = VALAKAS_BREATH_DMG_MULT;
-                    dotOnHit = 'burn';
-                    var breathAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
-                    var halfAng = partBroken ? VALAKAS_BREATH_BROKEN_HALF_ANGLE_RAD : VALAKAS_BREATH_HALF_ANGLE_RAD;
-                    zones = [{
-                        u: mob.u, v: mob.v, radius: VALAKAS_BREATH_RADIUS,
-                        shape: 'cone', coneAngleRad: breathAng, coneHalfAngleRad: halfAng,
-                        fxKey: 'mob_巴拉卡斯_skfx', colorKind: 'fire'
-                    }];
-                } else if (castKind === 'dragon_roar') {
-                    skn = '炎龍咆哮';
-                    dur = mob.difficultyTag === 'heroic' ? VALAKAS_ROAR_HEROIC_CAST_SEC : VALAKAS_ROAR_CAST_SEC;
-                    channel = true;
-                    colorKind = 'fire';
-                    castDmgMult = VALAKAS_ROAR_DMG_MULT;
-                    stunOnHit = VALAKAS_ROAR_STUN_SEC;
-                    stunKind = 'stun';
-                    zones = [{ u: mob.u, v: mob.v, radius: VALAKAS_ROAR_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' }];
-                } else if (castKind === 'fire_prison') {
-                    skn = '火牢';
-                    dur = VALAKAS_FIRE_PRISON_CAST_SEC;
-                    colorKind = 'fire';
-                    castDmgMult = VALAKAS_FIRE_PRISON_DMG_MULT;
-                    dotOnHit = 'burn';
-                    var fpPick = pickRandomPartyTarget(mob, 11) || targetEnt;
-                    var fpu = fpPick.u, fpv = fpPick.v;
-                    if (dist2D(fpu, fpv, targetEnt.u, targetEnt.v) < 1.5) {
-                        var fpAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u) + Math.PI * 0.5;
-                        fpu = targetEnt.u + Math.cos(fpAng) * 2.5;
-                        fpv = targetEnt.v + Math.sin(fpAng) * 2.5;
-                    }
-                    zones = [
-                        { u: targetEnt.u, v: targetEnt.v, radius: VALAKAS_FIRE_PRISON_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' },
-                        { u: fpu, v: fpv, radius: VALAKAS_FIRE_PRISON_RADIUS, fxKey: 'fx_flame_quake', colorKind: 'fire' }
-                    ];
-                } else {
-                    skn = '流星雨';
-                    dur = VALAKAS_METEOR_CAST_SEC;
-                    colorKind = 'fire';
-                    dotOnHit = 'burn';
-                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, VALAKAS_METEOR_RADIUS, 'fx_meteor', 'fire');
-                }
-            } else if (mob.mobId === GILTAS_MOB_ID) {
-                var gCycle = enraged ? GILTAS_CYCLE_ENRAGED : GILTAS_CYCLE;
-                castKind = gCycle[mob.castCycle % gCycle.length];
-                mob.castCycle += 1;
-                if (castKind === 'reflect_wall') {
-                    if (!mob.reflectWall && state.simTimeSec >= mob.reflectWallReadyAt) return startReflectWall(mob);
-                    castKind = 'meteor'; // 上一道血壁還沒過冷卻，改放流星雨
-                }
-                mob.castCd = (enraged ? 4.6 : 5.4) * cdMult;
-                if (castKind === 'sandstorm') {
-                    skn = '沙塵暴';
-                    dur = GILTAS_SAND_CAST_SEC;
-                    colorKind = 'sand';
-                    castDmgMult = GILTAS_SAND_DMG_MULT;
-                    silenceOnHit = GILTAS_SILENCE_SEC;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: GILTAS_SAND_RADIUS, fxKey: 'fx_tornado', colorKind: colorKind }];
-                } else if (castKind === 'poison_storm') {
-                    skn = '毒氣風暴';
-                    dur = GILTAS_POISON_CAST_SEC;
-                    colorKind = 'poison';
-                    castDmgMult = GILTAS_POISON_DMG_MULT;
-                    dotOnHit = 'poison';
-                    // 雙環：一環罩主目標，另一環罩隨機隊員；單人時改落在主目標身後，封住直線後退
-                    var pPick = pickRandomPartyTarget(mob, 11) || targetEnt;
-                    var pu = pPick.u, pv = pPick.v;
-                    if (dist2D(pu, pv, targetEnt.u, targetEnt.v) < 1.5) {
-                        var pAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
-                        pu = targetEnt.u + Math.cos(pAng) * 2.6;
-                        pv = targetEnt.v + Math.sin(pAng) * 2.6;
-                    }
-                    zones = [
-                        { u: targetEnt.u, v: targetEnt.v, radius: GILTAS_POISON_RADIUS, fxKey: 'fx_poison_storm', colorKind: colorKind },
-                        { u: pu, v: pv, radius: GILTAS_POISON_RADIUS, fxKey: 'fx_poison_storm', colorKind: colorKind }
-                    ];
-                } else {
-                    skn = '岩漿流星雨';
-                    dur = GILTAS_METEOR_CAST_SEC;
-                    dotOnHit = 'burn';
-                    zones = buildStormZones(targetEnt, enraged ? 5 : 3, GILTAS_METEOR_RADIUS, 'fx_meteor', 'fire');
-                }
-            } else if (mob.mobId === 'dk') {
-                if (enraged && !mob.summonedAdds) {
-                    spawnBossAddGuards(mob);
-                }
-                var dkCycle = mob.castCycle % 2;
-                mob.castCycle += 1;
-                if (dkCycle === 1) {
-                    skn = '吸血鬼之吻';
-                    dur = 1.15;
-                    vampHeal = true;
-                    colorKind = 'vamp';
-                    mob.castCd = 6.2 * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 2.2, fxKey: 'fx_hell_fang', colorKind: colorKind }];
-                } else {
-                    skn = '熾焰地裂斬';
-                    dur = 1.35;
-                    colorKind = 'fire';
-                    mob.castCd = (enraged ? 4.2 : 5.8) * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.0 * (partBroken ? DK_BROKEN_QUAKE_RADIUS_MULT : 1), fxKey: 'fx_flame_quake', colorKind: colorKind }];
-                }
-            } else if (mob.mobId === 'kurt') {
-                var kCycle = mob.castCycle % 3;
-                mob.castCycle += 1;
-                if (kCycle === 2) {
-                    // 克特之盾・架勢：不是蓄力技，直接舉盾 3 秒
-                    mob.guardUntil = state.simTimeSec + KURT_STANCE_SEC;
-                    mob.castCd = 5.0 * cdMult;
-                    emit({ type: 'boss_stance_start', mobUid: mob.uid, mobName: mob.name, duration: KURT_STANCE_SEC, u: mob.u, v: mob.v });
-                    return true;
-                }
-                var dToTgt = dist2D(mob.u, mob.v, targetEnt.u, targetEnt.v);
-                if (kCycle === 0 && dToTgt <= KURT_BASH_RANGE) {
-                    // 盾碎了就只剩同範圍、同傷害的重擊，不再暈眩
-                    skn = partBroken ? '重擊' : '盾擊';
-                    dur = 0.8;
-                    colorKind = 'shield';
-                    stunOnHit = partBroken ? 0 : KURT_BASH_STUN_SEC;
-                    stunKind = 'stun';
-                    castDmgMult = KURT_BASH_DMG_MULT;
-                    mob.castCd = 4.5 * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: KURT_BASH_RADIUS, fxKey: partBroken ? 'fx_earthquake' : 'fx_stun', colorKind: 'shield' }];
-                } else if (enraged && (mob.judgmentToggle = !mob.judgmentToggle)) {
-                    var jPick = pickRandomPartyTarget(mob, 11) || targetEnt;
-                    skn = '審判落雷';
-                    dur = KURT_JUDGMENT_DUR;
-                    colorKind = 'lightning';
-                    stunOnHit = KURT_JUDGMENT_PARALYZE_SEC;
-                    stunKind = 'paralyze';
-                    castDmgMult = KURT_JUDGMENT_DMG_MULT;
-                    followEnt = jPick;
-                    followLockAt = KURT_JUDGMENT_FOLLOW_SEC;
-                    mob.castCd = 4.0 * cdMult;
-                    zones = [{ u: jPick.u, v: jPick.v, radius: KURT_JUDGMENT_RADIUS, fxKey: 'fx_judgment', colorKind: 'lightning' }];
-                } else {
-                    var lPick = pickRandomPartyTarget(mob, 11) || targetEnt;
-                    skn = '極道落雷';
-                    dur = 1.2;
-                    colorKind = 'lightning';
-                    mob.castCd = (enraged ? 4.0 : 5.0) * cdMult;
-                    zones = [{ u: lPick.u, v: lPick.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
-                }
-            } else if (mob.mobId === 'elder') {
-                colorKind = 'lightning';
-                if (enraged && !mob.summonedAdds) {
-                    spawnElderPhantoms(mob);
-                }
-                var elCycle = mob.castCycle % 3;
-                mob.castCycle += 1;
-                if (elCycle === 2) {
-                    skn = '雷電能量';
-                    dur = mob.difficultyTag === 'heroic' ? 2.0 : 2.4;
-                    channel = true;
-                    if (partBroken) extraCastSec = ELDER_BROKEN_CHANNEL_EXTRA_SEC;
-                    castDmgMult = ELDER_CHANNEL_DMG_MULT;
-                    mob.castCd = 5.6 * cdMult;
-                    zones = [{ u: mob.u, v: mob.v, radius: ELDER_CHANNEL_RADIUS, fxKey: 'fx_thunder_storm', colorKind: 'lightning' }];
-                } else {
-                    skn = '極道落雷';
-                    dur = 1.2;
-                    mob.castCd = (enraged ? 4.2 : 5.0) * cdMult;
-                    zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
-                }
-            } else if (mob.mobId === 'blackelder') {
-                colorKind = 'lightning';
-                if (forcedStormWave || (enraged && mob.castCycle % 2 === 0)) {
-                    skn = '雷霆風暴';
-                    dur = 1.4;
-                    if (!forcedStormWave) {
-                        mob.castCycle += 1;
-                        mob.waveQueue = partBroken ? 1 : 2; // 首波之外的追加波數
-                        mob.waveDelayTimer = 1.9;
-                        mob.castCd = 6.4 * cdMult;
-                    }
-                    zones = buildStormZones(targetEnt, 4, 2.0, 'fx_thunder_storm', 'lightning');
-                } else {
-                    var beCycle = mob.castCycle % 2;
-                    mob.castCycle += 1;
-                    if (beCycle === 0) {
-                        skn = '極道落雷';
-                        dur = 1.25;
-                        mob.castCd = (enraged ? 4.4 : 5.6) * cdMult;
-                        zones = [{ u: player.u, v: player.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' }];
-                        var aliveComps = state.companions.filter(function (c) {
-                            return c.state !== COMPANION_STATES.DOWNED && !isInSafeZone(c.u, c.v) && dist2D(c.u, c.v, mob.u, mob.v) <= 10.5;
-                        });
-                        if (aliveComps.length > 0) {
-                            var picked = aliveComps[Math.floor(rng() * aliveComps.length)];
-                            zones.push({ u: picked.u, v: picked.v, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' });
-                        } else {
-                            var altU = targetEnt.u + 2.2, altV = targetEnt.v + 0.6;
-                            if (map && !canWalkPoint(altU, altV)) { altU = mob.u; altV = mob.v; }
-                            zones.push({ u: altU, v: altV, radius: 1.85, fxKey: 'fx_lightning_strike', colorKind: 'lightning' });
-                        }
-                    } else {
-                        skn = '龍捲風';
-                        dur = 1.25;
-                        mob.castCd = 5.4 * cdMult;
-                        zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 2.3, fxKey: 'fx_tornado', colorKind: 'lightning' }];
-                    }
-                }
-            } else {
-                skn = enraged ? '震裂術' : '地裂術';
-                var radB = (enraged ? 3.4 : 2.4) * (partBroken ? BAPHOMET_BROKEN_RADIUS_MULT : 1);
-                var fxB = enraged ? 'fx_quake_burst' : 'fx_earthquake';
-                mob.castCd = (enraged ? 3.8 : 6.0) * cdMult;
-                zones = [{ u: targetEnt.u, v: targetEnt.v, radius: radB, fxKey: fxB, colorKind: 'fire' }];
-            }
-
-            var baseDur = dur;
-            dur = scaleCastSec(mob, dur) + extraCastSec;
-            if (followLockAt > 0) followLockAt -= baseDur - dur; // 審判落雷定住後的逃生時間（0.5 秒）不跟著縮短
-
-            var mainZ = zones[0] || { u: targetEnt.u, v: targetEnt.v, radius: 2.4, fxKey: 'fx_earthquake', colorKind: colorKind };
-            mob.castState = {
-                skn: skn,
-                castU: mainZ.u,
-                castV: mainZ.v,
-                radius: mainZ.radius,
-                fxKey: mainZ.fxKey,
-                colorKind: colorKind,
-                vampHeal: vampHeal,
-                channel: channel,
-                dmgMult: castDmgMult,
-                stunOnHit: stunOnHit,
-                stunKind: stunKind,
-                castKind: castKind,
-                dotOnHit: dotOnHit,
-                silenceOnHit: silenceOnHit,
-                followEnt: followEnt,
-                followLockAt: followLockAt,
-                targetedPlayer: targetEnt === player,
-                zones: zones,
-                elapsed: 0,
-                duration: dur,
-                enraged: enraged
-            };
-            if (iso && iso.gridVecToDir8) mob.dir8 = iso.gridVecToDir8(mainZ.u - mob.u, mainZ.v - mob.v);
-            emit({
-                type: 'boss_cast_start',
-                mobUid: mob.uid,
-                mobName: mob.name,
-                skn: skn,
-                u: mob.u,
-                v: mob.v,
-                castU: mainZ.u,
-                castV: mainZ.v,
-                radius: mainZ.radius,
-                zones: zones,
-                colorKind: colorKind,
-                duration: dur,
-                castKind: castKind,
-                channel: channel,
-                followUid: followEnt ? (followEnt === player ? 'player' : followEnt.uid) : null,
-                followName: followEnt ? (followEnt === player ? (player.name || '主角') : followEnt.name) : null,
-                enraged: enraged
-            });
-            return true;
-        }
-
-        // 紅圈原始傷害：有 DB 招式基準時 ±15% 浮動，否則沿用練習版／召喚物的固定區間
-        function rollBossCastDmg(mob, castDmgMult) {
-            var isTrueForm = mob.difficultyTag === 'authentic' || mob.difficultyTag === 'heroic';
-            var spec = (bossHallApi && bossHallApi.BOSS_CATALOG)
-                ? (bossHallApi.BOSS_CATALOG[mob.bossId] || bossHallApi.BOSS_CATALOG[mob.mobId])
-                : null;
-            var catalogBase = (spec && Number(spec.castBaseDmg) > 0) ? Number(spec.castBaseDmg) : 0;
-            var base = mob.castBaseDmg > 0 ? mob.castBaseDmg : (isTrueForm ? (catalogBase || BOSS_CAST_BASE_DMG[mob.mobId] || 0) : 0);
-            var roll = base > 0
-                ? base * (0.85 + rng() * 0.3)
-                : (isTrueForm ? rollRange(rng, 110, 195) : rollRange(rng, 32, 58));
-            if (mob.difficultyTag === 'heroic') roll *= HEROIC_CAST_MULT;
-            return Math.max(1, Math.round(roll * (mob.castDmgScale || 1) * (castDmgMult || 1) * partCastDmgMult(mob)));
-        }
+        });
+        var spawnFafurionHealOrbs = bossAi.spawnFafurionHealOrbs;
+        var spawnElderPhantoms = bossAi.spawnElderPhantoms;
+        var spawnBossAddGuards = bossAi.spawnBossAddGuards;
+        var startPhantomCast = bossAi.startPhantomCast;
+        var resolveReflectWall = bossAi.resolveReflectWall;
+        var getBossReflectWall = bossAi.getBossReflectWall;
+        var getAilmentSecs = bossAi.getAilmentSecs;
+        var emitShieldAbsorb = bossAi.emitShieldAbsorb;
+        var resolveMassCancel = bossAi.resolveMassCancel;
+        var startBossCast = bossAi.startBossCast;
+        var rollBossCastDmg = bossAi.rollBossCastDmg;
 
         function stepMobs(dtSec) {
             var playerSafe = player.dead || isInSafeZone(player.u, player.v);

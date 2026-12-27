@@ -1,15 +1,21 @@
 /**
  * rpg/rpg-scene.js — 2D 斜角 RPG／BOSS 討伐殿堂主入口與模組協調器
  *
- * v4.5.1 模組化架構（零行為變更）：
+ * v4.10.0 模組化按需載入架構（零行為變更）：
  * - styles/rpg-scene.css        ：雙龍 HUD、選王與戰報樣式表
+ * - rpg/map-prototype.js        ：2D 斜角地圖與殿堂格網定義（MOD_MAPS，按需載入）
+ * - rpg/rpg-boss-ai.js          ：10 王表驅動首領 AI、召喚與血壁策略（MOD_RPG_BOSS_AI，按需載入）
+ * - rpg/rpg-combat.js           ：2D 斜角戰鬥、掉寶與小隊引擎（MOD_COMBAT，按需載入）
+ * - rpg/dev-console.js          ：開發除錯面板（MOD_DEV_CONSOLE，選配按需載入）
  * - rpg/rpg-scene-data.js       ：純資料表、角色／同伴預設與精靈規格工具（MOD_RPG_DATA）
  * - rpg/rpg-scene-hud.js        ：DOM 模板、快捷列、小地圖與介面整合（MOD_RPG_SCENE_HUD）
  * - rpg/rpg-scene-hall-modal.js ：選王殿堂、連戰、進場與印記商店（MOD_RPG_SCENE_HALL_MODAL）
  * - rpg/rpg-scene-report.js     ：戰報結算與敗退復活守衛（MOD_RPG_SCENE_REPORT）
+ * - rpg/rpg-scene-chronicle.js  ：亞丁英靈名冊純唯讀聚合核心（MOD_RPG_CHRONICLE）
  * - rpg/rpg-scene-assets.js     ：資產預載、圖集度量與精靈錨點混入（MOD_RPG_SCENE_ASSETS）
  * - rpg/rpg-scene-renderer.js   ：地表烘焙、物件、氛圍光影與三段畫質混入（MOD_RPG_SCENE_RENDERER）
- * - rpg/rpg-scene-entities.js   ：實體視覺同步、戰鬥事件消費與疊層 VFX 混入（MOD_RPG_SCENE_ENTITIES）
+ * - rpg/rpg-scene-entities.js   ：實體視覺同步與主迴圈更新混入（MOD_RPG_SCENE_ENTITIES）
+ * - rpg/rpg-scene-vfx.js        ：戰鬥事件消費、浮字與疊層 VFX 渲染混入（MOD_RPG_SCENE_VFX）
  */
 (function (root) {
     'use strict';
@@ -41,6 +47,10 @@
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
+        { url: 'rpg/map-prototype.js?v=dfc15fc3a1', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/rpg-boss-ai.js?v=f3d602e3d2', globalKey: 'MOD_RPG_BOSS_AI' },
+        { url: 'rpg/rpg-combat.js?v=c303271374', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=d6a80655c7', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=ec632951b6', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=d8ac0049ef', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
@@ -48,7 +58,8 @@
         { url: 'rpg/rpg-scene-chronicle.js?v=5e96e1fdb4', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=1e1a27cd45', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=170ad14c14', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=cf419c420a', globalKey: 'MOD_RPG_SCENE_ENTITIES' }
+        { url: 'rpg/rpg-scene-entities.js?v=3b1104de98', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-vfx.js?v=cac161f8bd', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -143,17 +154,13 @@
                 if (activeSession) return;
                 setTimeout(function () {
                     if (activeSession || root.L1_GAME_SETTINGS?.getQualityMode() === 'eco') return;
+                    // 僅預熱共用擴充圖集與地監底磚；各王 1920x1080 大底圖（共 3+ MB）改於進場按需載入，避免放置閒置浪費流量
                     var extraPrefetch = [
                         BUNDLES.extraJson,
                         BUNDLES.extraPng,
                         'rpg/hd/tiles/dungeon_floor_hd.webp',
                         'rpg/hd/tiles/dungeon_pillar_hd.webp'
                     ];
-                    if (BUNDLES.arenaBackdrops) {
-                        Object.keys(BUNDLES.arenaBackdrops).forEach(function (bk) {
-                            if (BUNDLES.arenaBackdrops[bk]) extraPrefetch.push(BUNDLES.arenaBackdrops[bk]);
-                        });
-                    }
                     Promise.all(extraPrefetch.map(drainFetch));
                 }, 1200);
             });
@@ -321,9 +328,7 @@
         var modeCtrl = root.L1_MODE_CTRL || null;
         var embeddedClient = !!(modeCtrl && typeof modeCtrl.isEmbeddedClientReady === 'function' && modeCtrl.isEmbeddedClientReady() && root.L1_DOCK);
         var iso = root.MOD_ISO;
-        var maps = root.MOD_MAPS;
-        var combatApi = root.MOD_COMBAT;
-        if (!iso || !maps || !combatApi) {
+        if (!iso) {
             return { ok: false, reason: 'missing_rpg_modules' };
         }
 
@@ -344,9 +349,9 @@
         var shouldAutoOpenBossHall = options.autoOpenBossHall !== undefined
             ? !!options.autoOpenBossHall
             : (!trialSpec && !options.mapId);
-        var mapData = maps.createMapById
-            ? maps.createMapById(options.mapId || 'talking_island_outskirts', options.seed || 20261128, options.mapOpts)
-            : maps.createTalkingIslandOutskirts(options.seed || 20261128);
+        var initBgmBossId = (options.mapId === 'boss_hall')
+            ? ((options.mapOpts && options.mapOpts.bossId) || options.selectedBossId || 'blackelder')
+            : 'town_talking';
 
         var stageMountEl = null;
         if (embeddedClient) {
@@ -410,7 +415,7 @@
         if (modeCtrl && typeof modeCtrl.enterRpg === 'function') {
             var mcRes = await modeCtrl.enterRpg({
                 embedded: embeddedClient,
-                bossId: mapData && mapData.isBossHall ? (mapData.bossId || 'blackelder') : 'town_talking'
+                bossId: initBgmBossId
             });
             if (mcRes && !mcRes.ok) {
                 if (host && host.parentNode) host.parentNode.removeChild(host);
@@ -480,6 +485,8 @@
             await root.MOD_RPG_DATA.ensureL1PixelFont();
         }
 
+        var maps = root.MOD_MAPS;
+        var combatApi = root.MOD_COMBAT;
         var D = root.MOD_RPG_DATA;
         var HUD_MOD = root.MOD_RPG_SCENE_HUD;
         var HALL_MODAL_MOD = root.MOD_RPG_SCENE_HALL_MODAL;
@@ -487,16 +494,22 @@
         var ASSETS_MOD = root.MOD_RPG_SCENE_ASSETS;
         var RENDERER_MOD = root.MOD_RPG_SCENE_RENDERER;
         var ENTITIES_MOD = root.MOD_RPG_SCENE_ENTITIES;
-        if (!D || typeof D.readSandboxPlayerPreset !== 'function'
+        var VFX_MOD = root.MOD_RPG_SCENE_VFX;
+        if (!maps || !combatApi || !root.MOD_RPG_BOSS_AI
+            || !D || typeof D.readSandboxPlayerPreset !== 'function'
             || !HUD_MOD || typeof HUD_MOD.buildHudHtml !== 'function' || typeof HUD_MOD.createHudController !== 'function'
             || !HALL_MODAL_MOD || typeof HALL_MODAL_MOD.createHallModalController !== 'function'
             || !REPORT_MOD || typeof REPORT_MOD.createReportController !== 'function'
             || !ASSETS_MOD || typeof ASSETS_MOD.createMethods !== 'function'
             || !RENDERER_MOD || typeof RENDERER_MOD.createMethods !== 'function'
-            || !ENTITIES_MOD || typeof ENTITIES_MOD.createMethods !== 'function') {
+            || !ENTITIES_MOD || typeof ENTITIES_MOD.createMethods !== 'function'
+            || !VFX_MOD || typeof VFX_MOD.createMethods !== 'function') {
             await rollbackOpen();
             return { ok: false, reason: 'missing_rpg_submodules', message: '2D 討伐殿堂模組版本不符或載入不完整，請重新整理頁面後再試' };
         }
+        var mapData = maps.createMapById
+            ? maps.createMapById(options.mapId || 'talking_island_outskirts', options.seed || 20261128, options.mapOpts)
+            : maps.createTalkingIslandOutskirts(options.seed || 20261128);
 
         var preset = (trialSpec && trialSpec.hero)
             ? Object.assign({}, trialSpec.hero, { hasLivePlayer: false, isTrialLoadout: true })
@@ -1026,7 +1039,8 @@
             }
             },
             RENDERER_MOD.createMethods(ctx),
-            ENTITIES_MOD.createMethods(ctx)
+            ENTITIES_MOD.createMethods(ctx),
+            VFX_MOD.createMethods(ctx)
         );
         var IsoCombatScene = new PhaserLib.Class(sceneDef);
 
