@@ -684,11 +684,11 @@
         '石頭高崙': { idle: 3, atk: 8, hurt: 2, death: 4 },
         '骷髏弓箭手': { idle: 8, atk: 6, hurt: 2, death: 7 },
         '夏洛伯': { idle: 3, atk: 4, hurt: 1, death: 4 },
-        '吉爾塔斯': { idle: 7, atk: 8, sk: 7, skFx: 6, hurt: 4, death: 10, stride: 2, deathStride: 3, giantBoss: true, scaleHd: 0.62, scaleClassic: 0.54, anchorOx: 0.54, anchorOy: 0.78 },
-        '安塔瑞斯': { idle: 8, atk: 6, sk: 8, skFx: 9, hurt: 0, death: 8, stride: 2, skFxStride: 1, deathStride: 2, giantBoss: true, scaleHd: 0.78, scaleClassic: 0.68, anchorOx: 0.50, anchorOy: 0.74 },
-        '法利昂':   { idle: 8, atk: 6, sk: 9, skFx: 11, hurt: 0, death: 9, stride: 2, skFxStride: 1, deathStride: 3, giantBoss: true, scaleHd: 0.86, scaleClassic: 0.75, anchorOx: 0.50, anchorOy: 0.74 },
-        '林德拜爾': { idle: 8, atk: 5, sk: 9, skFx: 3, hurt: 0, death: 10, stride: 2, skFxStride: 1, deathStride: 3, giantBoss: true, scaleHd: 0.72, scaleClassic: 0.62, anchorOx: 0.50, anchorOy: 0.78 },
-        '巴拉卡斯': { idle: 10, atk: 6, sk: 7, skFx: 8, hurt: 0, death: 9, stride: 2, skFxStride: 1, deathStride: 2, giantBoss: true, scaleHd: 0.68, scaleClassic: 0.58, anchorOx: 0.50, anchorOy: 0.72 },
+        '吉爾塔斯': { idle: 7, atk: 8, sk: 7, skFx: 6, hurt: 4, death: 10, stride: 2, deathStride: 3, giantBoss: true, colossal: true, scaleHd: 0.88, scaleClassic: 0.76, anchorOx: 0.54, anchorOy: 0.78 },
+        '安塔瑞斯': { idle: 8, atk: 6, sk: 8, skFx: 9, hurt: 0, death: 8, stride: 2, skFxStride: 1, deathStride: 2, giantBoss: true, colossal: true, scaleHd: 1.32, scaleClassic: 1.15, anchorOx: 0.50, anchorOy: 0.74 },
+        '法利昂':   { idle: 8, atk: 6, sk: 9, skFx: 11, hurt: 0, death: 9, stride: 2, skFxStride: 1, deathStride: 3, giantBoss: true, colossal: true, scaleHd: 1.38, scaleClassic: 1.20, anchorOx: 0.50, anchorOy: 0.74 },
+        '林德拜爾': { idle: 8, atk: 5, sk: 9, skFx: 3, hurt: 0, death: 10, stride: 2, skFxStride: 1, deathStride: 3, giantBoss: true, colossal: true, scaleHd: 1.24, scaleClassic: 1.08, anchorOx: 0.50, anchorOy: 0.78 },
+        '巴拉卡斯': { idle: 10, atk: 6, sk: 7, skFx: 8, hurt: 0, death: 9, stride: 2, skFxStride: 1, deathStride: 2, giantBoss: true, colossal: true, scaleHd: 1.12, scaleClassic: 0.98, anchorOx: 0.50, anchorOy: 0.72 },
         // v5.0.0 傲慢之塔七巨頭（全數嚴格驗證 count*stride <= assets/anim/<name>/ 實檔張數，零 404）
         '不幸的幻象眼魔': { idle: 8, atk: 7, sk: 8, skFx: 6, hurt: 2, death: 6, stride: 1, skFxStride: 1, deathStride: 2, scaleHd: 0.92, scaleClassic: 0.80, anchorOx: 0.50, anchorOy: 0.78 },
         '恐怖的吸血鬼':   { idle: 8, atk: 8, sk: 8, skFx: 8, hurt: 2, death: 7, stride: 1, skFxStride: 1, deathStride: 2, scaleHd: 1.08, scaleClassic: 0.95, anchorOx: 0.50, anchorOy: 0.86 },
@@ -696,7 +696,7 @@
         '冷酷的艾莉絲':   { idle: 8, atk: 8, sk: 8, skFx: 0, hurt: 2, death: 5, stride: 1, deathStride: 2, scaleHd: 1.08, scaleClassic: 0.95, anchorOx: 0.50, anchorOy: 0.84 },
         '闇黑的騎士范德': { idle: 8, atk: 8, sk: 7, skFx: 0, hurt: 2, death: 5, stride: 1, deathStride: 2, scaleHd: 1.05, scaleClassic: 0.92, anchorOx: 0.50, anchorOy: 0.84 },
         '不滅的巫妖':     { idle: 8, atk: 8, sk: 8, skFx: 8, hurt: 2, death: 6, stride: 1, skFxStride: 1, deathStride: 2, scaleHd: 0.98, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.82 },
-        '邪惡的鐮刀死神': { idle: 8, atk: 8, sk: 8, skFx: 0, hurt: 2, death: 8, stride: 1, deathStride: 3, giantBoss: true, scaleHd: 1.05, scaleClassic: 0.92, anchorOx: 0.50, anchorOy: 0.80 }
+        '邪惡的鐮刀死神': { idle: 8, atk: 8, sk: 8, skFx: 0, hurt: 2, death: 8, stride: 1, deathStride: 3, giantBoss: true, scaleHd: 1.48, scaleClassic: 1.28, anchorOx: 0.50, anchorOy: 0.80 }
     };
     var MORPHS_WITH_WEAPON_LAYER = {
         '死亡騎士': true, '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,

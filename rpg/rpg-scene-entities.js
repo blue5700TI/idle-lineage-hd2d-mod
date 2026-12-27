@@ -46,8 +46,10 @@
                 if (!m || !this.mobVisuals) return null;
                 if (this.mobVisuals.has(m.uid)) return this.mobVisuals.get(m.uid);
                 var isBossMob = m.role === 'boss';
-                var isGiantBoss = !!(MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
-                var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isGiantBoss ? 1.85 : (isBossMob ? 0.84 : 0.56), isGiantBoss ? 1.35 : (isBossMob ? 0.68 : 0.48));
+                var singleMobDef = MOB_SINGLE_DIR_DEFS[m.name] || null;
+                var isGiantBoss = !!(singleMobDef && singleMobDef.giantBoss);
+                var isColossal = !!(singleMobDef && singleMobDef.colossal);
+                var shadow = this.add.image(0, 0, 'soft_ground_shadow').setScale(isColossal ? 2.65 : (isGiantBoss ? 1.55 : (isBossMob ? 0.84 : 0.56)), isColossal ? 1.92 : (isGiantBoss ? 1.15 : (isBossMob ? 0.68 : 0.48)));
                 var auraRing = null;
                 if (isBossMob && this.textures && this.textures.exists('fx_boss_aura_ring')) {
                     var bhCat = (root.MOD_BOSS_HALL && root.MOD_BOSS_HALL.BOSS_CATALOG) || null;
@@ -56,17 +58,17 @@
                         ? ctx.mapData.atmosphere.bossAuraColor
                         : ((bhSpecAura && bhSpecAura.auraColor != null) ? bhSpecAura.auraColor : 0x2dd4bf);
                     auraRing = this.add.image(0, 0, 'fx_boss_aura_ring')
-                        .setScale(isGiantBoss ? 2.15 : 0.95, isGiantBoss ? 1.65 : 0.95)
+                        .setScale(isColossal ? 2.80 : (isGiantBoss ? 1.65 : 0.95), isColossal ? 2.10 : (isGiantBoss ? 1.28 : 0.95))
                         .setTint(auraCol)
                         .setBlendMode(PhaserLib.BlendModes.ADD)
                         .setAlpha(0.42);
                 }
                 var reflectWallRing = isGiantBoss
-                    ? this.add.ellipse(0, 0, 230, 118, 0xe11d48, 0.14).setStrokeStyle(3.5, 0xf43f5e, 0.95).setVisible(false)
+                    ? this.add.ellipse(0, 0, isColossal ? 295 : 200, isColossal ? 152 : 104, 0xe11d48, 0.14).setStrokeStyle(3.5, 0xf43f5e, 0.95).setVisible(false)
                     : null;
-                var hoverRing = this.add.ellipse(0, 0, isGiantBoss ? 185 : (isBossMob ? 64 : 48), isGiantBoss ? 92 : (isBossMob ? 30 : 23), 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
-                var ring = this.add.ellipse(0, 0, isGiantBoss ? 175 : (isBossMob ? 60 : 44), isGiantBoss ? 86 : (isBossMob ? 28 : 21), 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
-                var preciseRing = this.add.ellipse(0, 0, isGiantBoss ? 196 : (isBossMob ? 68 : 52), isGiantBoss ? 98 : (isBossMob ? 32 : 25), 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
+                var hoverRing = this.add.ellipse(0, 0, isColossal ? 245 : (isGiantBoss ? 136 : (isBossMob ? 64 : 48)), isColossal ? 122 : (isGiantBoss ? 68 : (isBossMob ? 30 : 23)), 0xfde047, 0.08).setStrokeStyle(1.5, 0xfde047, 0.78).setVisible(false);
+                var ring = this.add.ellipse(0, 0, isColossal ? 232 : (isGiantBoss ? 128 : (isBossMob ? 60 : 44)), isColossal ? 114 : (isGiantBoss ? 64 : (isBossMob ? 28 : 21)), 0xef4444, 0.16).setStrokeStyle(2, 0xef4444, 0.95).setVisible(false);
+                var preciseRing = this.add.ellipse(0, 0, isColossal ? 258 : (isGiantBoss ? 146 : (isBossMob ? 68 : 52)), isColossal ? 128 : (isGiantBoss ? 72 : (isBossMob ? 32 : 25)), 0xfacc15, 0.08).setStrokeStyle(2, 0xfacc15, 0.95).setVisible(false);
                 var sprDef = AUTHENTIC_SPR_8DIR_DEFS[m.name];
                 var def8 = ANIM_8DIR_DEFS[m.name];
                 var initMobKey = 'mob_' + m.name + '_idle_0';
@@ -888,10 +890,12 @@
                     vis.shadow.setPosition(pos.x, pos.y + 2).setDepth(depth - 0.5);
                     if (vis.auraRing && !isPowerSave) {
                         var auWave = Math.sin(time * 0.0032);
-                        var isGiantAu = !!(MOB_SINGLE_DIR_DEFS[m.name] && MOB_SINGLE_DIR_DEFS[m.name].giantBoss);
+                        var auDef = MOB_SINGLE_DIR_DEFS[m.name] || null;
+                        var isColossalAu = !!(auDef && auDef.colossal);
+                        var isGiantAu = !!(auDef && auDef.giantBoss);
                         vis.auraRing.setPosition(pos.x, pos.y + 2)
                             .setDepth(depth - 0.55)
-                            .setScale((isGiantAu ? 2.15 : 0.92) + auWave * 0.06, (isGiantAu ? 1.65 : 0.92) + auWave * 0.06)
+                            .setScale((isColossalAu ? 2.80 : (isGiantAu ? 1.65 : 0.92)) + auWave * 0.06, (isColossalAu ? 2.10 : (isGiantAu ? 1.28 : 0.92)) + auWave * 0.06)
                             .setAlpha(0.36 + auWave * 0.08);
                     }
                     if (vis.reflectWallRing) {
@@ -1149,7 +1153,7 @@
                     vis.label.setVisible(!hideWorldBossPlate).setPosition(pos.x, pos.y - headOffset - 6).setDepth(uiDepth + 0.1);
                     if (isLocked) {
                         lockedPos = pos;
-                        lockedHeadOff = hideWorldBossPlate ? Math.max(84, headOffset - 46) : headOffset;
+                        lockedHeadOff = hideWorldBossPlate ? Math.max(110, headOffset - 26) : headOffset;
                     }
                 }
                 if (this.targetArrow) {

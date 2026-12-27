@@ -53,7 +53,7 @@
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-combat.js?v=d1f11f3acc', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=f3fb4096d0', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-data.js?v=952faf42ea', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=02066b2483', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=4113440b50', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=7ec6be80fe', globalKey: 'MOD_RPG_SCENE_REPORT' },
@@ -62,7 +62,7 @@
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=2ed25aa366', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=fdd7c8e5c6', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-entities.js?v=2ba72513be', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=76a94019da', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
