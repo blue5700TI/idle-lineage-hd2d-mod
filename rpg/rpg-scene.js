@@ -51,18 +51,19 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=dbd27a24e5', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=6d1b7cc0d9', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=d1f11f3acc', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=f3fb4096d0', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=c35662cdac', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=a45fd3646e', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=4113440b50', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=544d744952', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-report.js?v=7ec6be80fe', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=170ad14c14', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=3b1104de98', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=e7a918e495', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=eaf300633e', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -679,6 +680,7 @@
 
         hud = HUD_MOD.createHudController(ctx);
         ctx.hud = hud;
+        ctx.dpsCtrl = (root.MOD_RPG_DPS && typeof root.MOD_RPG_DPS.createDpsPanelController === 'function') ? root.MOD_RPG_DPS.createDpsPanelController(ctx) : null;
         var ui = hud.ui;
 
         var sceneDef = Object.assign(
@@ -999,6 +1001,8 @@
                         hud.triggerSquadScatterAction();
                     } else if (k === 'r' || k === 'R') {
                         hud.triggerSynergyUltimateAction();
+                    } else if (k === 'y' || k === 'Y') {
+                        if (ctx.dpsCtrl) ctx.dpsCtrl.toggleOpen();
                     }
                 };
                 window.addEventListener('keydown', this._onWindowKeyDown);

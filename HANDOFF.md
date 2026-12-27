@@ -4,14 +4,20 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-28 · v5.0.4 戰鬥平衡成套修正＋存檔／經濟硬傷止血包完成）
+## 目前狀態（2026-12-28 · v5.1.0 2D 討伐殿堂即時 DPS 統計與歷史對比面板完成）
 
-- **本地最新已驗證版本 `v5.0.4`（`1228-0115` / `code-f3adc6c3c681`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0115` / `code-f3adc6c3c681`）。
-- **下一步**：① 視使用者需要推送至遠端；② 開發 **`v5.1` 即時 DPS 統計面板**（隊員傷害占比、技能／普攻／奧義構成與戰報歷史對比）；③ 仍待整夜長掛實機觀測。
+- **本地最新已驗證版本 `v5.1.0`（`1228-0133` / `code-5d16b2e2e98e`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1228-0133` / `code-5d16b2e2e98e`）。
+- **下一步**：① 視使用者需要推送本批 `v5.0.2 ~ v5.1.0` 更新至遠端；② 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.1.0 2D 討伐殿堂即時 DPS 統計、主角構成拆解與歷史戰績對比面板（1228-0133 · Antigravity 獨力實作，基準 59fa9276a）**
+  - **按需獨立子模組 `rpg/rpg-scene-dps.js`（`MOD_RPG_DPS`，第 15 支 `optional: true` 子模組，0 Emoji，登入頁 0 KB）**：
+    - 純邏輯計量核心 `createDpsMeter()`：優先採用 `ev.actualDmg` 防尾刀溢傷灌水，同步計算全場平均 DPS、5 秒滑動瞬時 DPS、本場峰值 DPS、主角普攻／技能／奧義三色構成條（整數總和嚴格等於 `100%`）與暴擊率，以及主角＋全體同行傭兵／寵物／召喚獸實傷排行與占比；近期 10 場歷史戰績僅存於記憶體與 `sessionStorage`（依角色 `scopeKey` 隔離、嚴格 0 寫入 `localStorage` 核心存檔），並自動比對上一場同目標王的 DPS 漲幅百分比。
+    - 戰鬥事件與介面整合（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-report.js`、`styles/rpg-scene.css`）：`damageMob()` 與奧義補齊 `actualDmg` 與 `dmgCat`（`basic`/`skill`/`ult`）；預設右上暗金精簡膠囊（`DPS / 峰值`），點擊或按 `[Y]`（或嵌入式頂部「輸出」鈕）展開原廠石板暗金統計窗，支援 `即時`／`紀錄(N)` 雙分頁與手動重置歸檔，250ms 節流＋Diff Guard 零 60fps 卡頓；`rpg-scene-hud.js` 維持 `2,198 <= 2,200` 行、`rpg-scene.js` 維持 `1,386 <= 1,400` 行；結算戰報新增 `#rpg-rep-dps-strip` 呈現主角構成、峰值 DPS 與同王對比。
+  - **驗證**：新增 `tests/unit/v510-dps-meter.test.mjs`（4 項）並更新 `_rpg-scene-source.mjs` 與 `v412-rpg-scene-modular.test.mjs`（15 支按需子模組）；雙簽章（`1228-0133` / `code-5d16b2e2e98e`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、55 支單元測試 502/502、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實機驗證 `.scratch/v510-verify/run-v510-live.mjs` 全過並親眼審查全部 4 張截圖（登入頁 0 請求、桌機 `1280×800` 巴風特實戰即時輸出與 3 人排行不重疊血條、戰報主角構成條、歷史紀錄分頁、手機 `390×844` `overflowX=0`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控。
 
 - **v5.0.4 八職戰鬥平衡成套修正（P0+P1+P2）＋存檔／經濟 3 項高風險硬傷止血（1228-0115 · Antigravity 兩路平行實作，基準 263a7d0e1）**
   - **2D 八職戰鬥成套平衡（`rpg/rpg-combat.js`、`rpg/rpg-scene-data.js`，0 Emoji）**：

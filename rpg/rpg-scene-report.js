@@ -14,7 +14,16 @@
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         } = deps.hall;
 
+        function attachDpsSummary(report) {
+            if (!report || !scene.dpsCtrl || typeof scene.dpsCtrl.onBattleFinished !== 'function') return;
+            try {
+                var dpsEntry = scene.dpsCtrl.onBattleFinished(report);
+                if (dpsEntry) report.dpsSummary = dpsEntry;
+            } catch (e) {}
+        }
+
         function handleBossHallCleared(report) {
+            attachDpsSummary(report);
             if (hallState.activeToi && typeof handleToiStageResult === 'function') {
                 if (handleToiStageResult(true, report, showBattleReportModal)) return;
             }
@@ -107,6 +116,7 @@
         }
 
         function handleBossHallFailed(report) {
+            attachDpsSummary(report);
             if (hallState.activeToi && typeof handleToiStageResult === 'function') {
                 if (handleToiStageResult(false, report, showBattleReportModal)) return;
             }
@@ -303,10 +313,34 @@
                     + (report.retryToi ? '<button id="rpg-rep-toi-claim" class="rpg-rep-btn is-primary" type="button">' + (report.writeSkipped ? '重新領獎' : '補登紀錄') + '</button>' : '')
                     + '</div>';
             }
+            var dpsStripHtml = '';
+            if (report.dpsSummary) {
+                var ds = report.dpsSummary;
+                var rb = Math.round(ds.basicPct || 0);
+                var rs = Math.round(ds.skillPct || 0);
+                var ru = Math.round(ds.ultPct || 0);
+                if (rb + rs + ru > 0 && (rb + rs + ru) !== 100) {
+                    var rDiff = 100 - (rb + rs + ru);
+                    if (rb >= rs && rb >= ru) rb = Math.max(0, rb + rDiff);
+                    else if (rs >= rb && rs >= ru) rs = Math.max(0, rs + rDiff);
+                    else ru = Math.max(0, ru + rDiff);
+                }
+                var deltaTxt = '';
+                if (ds.dpsDeltaPct != null) {
+                    var up = ds.dpsDeltaPct >= 0;
+                    deltaTxt = ' ｜ 較上次同王 <strong style="color:' + (up ? '#4ade80' : '#f87171') + '">' + (up ? '+' : '') + ds.dpsDeltaPct.toFixed(1) + '%</strong>';
+                }
+                dpsStripHtml = '<div id="rpg-rep-dps-strip" class="rpg-rep-dps-strip">'
+                    + '主角構成：普攻 <strong>' + rb + '%</strong> · 技能 <strong>' + rs + '%</strong> · 奧義 <strong>' + ru + '%</strong>'
+                    + ' ｜ 峰值 DPS <strong>' + Number(ds.peakDps || 0).toFixed(1) + '</strong>'
+                    + deltaTxt
+                    + '</div>';
+            }
             battleReportBodyEl.innerHTML = toiSumHtml
                 + rushSumHtml
                 + jackpotHtml
                 + mvpHtml
+                + dpsStripHtml
                 + mechHtml
                 + '<div class="rpg-rep-list">' + rows + '</div>'
                 + (report.toiSummary ? '' : lootHtml)

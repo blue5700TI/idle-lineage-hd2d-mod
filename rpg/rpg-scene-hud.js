@@ -23,6 +23,7 @@
             '  <button type="button" id="rpg-etb-recall" title="使用回城卷軸返回安全入口 [H]">回村</button>',
             '  <button type="button" id="rpg-etb-morph" title="切換變身外觀">變身</button>',
             '  <button type="button" id="rpg-etb-party" title="顯示／隱藏同行隊伍面板">隊伍</button>',
+            '  <button type="button" id="rpg-etb-dps" title="顯示／隱藏即時 DPS 統計面板 [Y]">輸出</button>',
             '  <button type="button" id="rpg-etb-mm" title="切換雷達與古羊皮紙戰術圖">雷達</button>',
             '  <button type="button" id="rpg-etb-quality" title="切換畫質模式">HD-2D</button>',
             '  <button type="button" id="rpg-etb-zoom" title="切換鏡頭倍率">1.25x</button>',
@@ -1498,6 +1499,7 @@
             rpgSfx.playSpell('傳送術');
             rpgBgm.playForMap(ctx.mapData);
             appendLog('已傳送至【' + ctx.mapData.title + '】', '#c084fc');
+            if (ctx.dpsCtrl) ctx.dpsCtrl.resetForMap(ctx.mapData);
             syncHud();
             return true;
         }
@@ -1703,6 +1705,7 @@
 
         function syncHud() {
             try { if (ctx.mapData && ctx.mapData.isBossHall) syncBossHallTactics(false); } catch (eTacSync) {}
+            if (ctx.dpsCtrl) ctx.dpsCtrl.sync();
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
             if (badgeModeEl) {
@@ -2165,10 +2168,8 @@
         }
 
         function cleanupHud() {
-            if (typeof unsubAudio === 'function') {
-                try { unsubAudio(); } catch (e) {}
-                unsubAudio = null;
-            }
+            if (ctx.dpsCtrl) { try { ctx.dpsCtrl.destroy(); } catch (eDps) {} }
+            if (typeof unsubAudio === 'function') { try { unsubAudio(); } catch (e) {} unsubAudio = null; }
             rpgBgm.stop();
         }
 

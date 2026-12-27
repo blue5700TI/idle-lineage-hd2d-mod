@@ -29,9 +29,9 @@ test('v4.10.0 模組化版本與快取守門：14 支按需子模組皆帶 10 �
         'rpg/rpg-boss-ai.js',
         'rpg/rpg-combat.js',
         'rpg/dev-console.js',
-        ...RPG_SCENE_JS_FILES.slice(1, 6),
+        ...RPG_SCENE_JS_FILES.slice(1, 7),
         'rpg/rpg-toi.js',
-        ...RPG_SCENE_JS_FILES.slice(6)
+        ...RPG_SCENE_JS_FILES.slice(7)
     ];
     for (const sub of expectedSubs) {
         const re = new RegExp(sub.replace(/\./g, '\\.') + '\\?v=[0-9a-f]{10}');
@@ -48,7 +48,7 @@ test('v4.10.0 模組化版本與快取守門：14 支按需子模組皆帶 10 �
     require('../../rpg/rpg-scene.js');
     const keepUrls = globalThis.MOD_RPG.getKeepUrls();
     const subUrls = globalThis.MOD_RPG.getSubmoduleUrls();
-    assert.equal(subUrls.length, 14);
+    assert.equal(subUrls.length, 15);
     assert.deepEqual(subUrls.map(url => url.split('?')[0]), expectedSubs);
     for (const u of subUrls) {
         assert.ok(keepUrls.includes(u), `getKeepUrls 缺少子模組 ${u}`);
@@ -120,7 +120,7 @@ test('v4.6.0 全 9 支 JS ＋ 1 支 CSS 維持零 Emoji 且各子模組皆具正
     assert.equal(typeof vMethods.consumeCombatEvents, 'function');
     assert.equal(typeof vMethods.renderOverlaysAndVfx, 'function');
     assert.equal(typeof vMethods.spawnFloatingText, 'function');
-    assert.equal(RPG_SCENE_JS_FILES.length, 10);
+    assert.equal(RPG_SCENE_JS_FILES.length, 11);
     const entLines = readFileSync(join(ROOT, 'rpg/rpg-scene-entities.js'), 'utf8').split(/\r?\n/).length;
     assert.ok(entLines <= 1450, `rpg/rpg-scene-entities.js 抽離 VFX 後應瘦身至 <= 1450 行（目前 ${entLines} 行）`);
     assert.equal(/\p{Extended_Pictographic}/u.test(readFileSync(join(ROOT, 'rpg/rpg-boss-ai.js'), 'utf8')), false, 'rpg/rpg-boss-ai.js 不可包含 Emoji');

@@ -64,6 +64,7 @@
                 };
                 for (var i = 0; i < events.length; i++) {
                     var ev = events[i];
+                    if (ctx.dpsCtrl) ctx.dpsCtrl.ingestEvent(ev);
                     if (ev.type === 'player_attack') {
                         ui.playerAttackAnimTtl = 0.26;
                         ctx.hud.rpgSfx.playAttack(!!ev.crit);

@@ -1961,6 +1961,8 @@
                 u: mob.u,
                 v: mob.v,
                 dmg: dmg,
+                actualDmg: actualDmg,
+                dmgCat: meta.dmgCat || (meta.skillId ? 'skill' : 'basic'),
                 hit: meta.hit !== false,
                 heavy: !!meta.heavy,
                 crit: !!meta.crit,
@@ -3587,6 +3589,7 @@
                         noReflect: uhi > 0,
                         ele: ult.ele,
                         skillId: ult.id,
+                        dmgCat: 'ult',
                         hits: uHits,
                         hitIndex: uhi,
                         partDmgMult: ult.partMult,
@@ -3643,6 +3646,7 @@
                         magic: isCompMagic,
                         noReflect: false,
                         ele: ult.ele,
+                        dmgCat: 'ult',
                         partDmgMult: ult.partMult,
                         noSynergyGain: true
                     });
@@ -3986,7 +3990,7 @@
                     var magS = rollPlayerMagic(tgt);
                     emit({ type: 'skill_cast', skillId: sk.id, skillName: sk.name, fxId: sk.fxId, u: player.u, v: player.v, tu: tgt.u, tv: tgt.v, ele: sk.ele || 'magic' });
                     var intMagic = tryInterruptMob(tgt);
-                    damageMob(tgt, magS.dmg, { hit: true, crit: magS.crit, ele: sk.ele || 'magic', magic: true });
+                    damageMob(tgt, magS.dmg, { hit: true, crit: magS.crit, ele: sk.ele || 'magic', magic: true, dmgCat: 'skill' });
                     return { ok: true, dmg: magS.dmg, target: tgt.uid, interrupted: intMagic };
                 }
 
@@ -3999,7 +4003,7 @@
                         if (m2.state === MOB_STATES.DEAD) continue;
                         if (dist2D(tgt.u, tgt.v, m2.u, m2.v) <= sk.radius) {
                             var magA = rollPlayerMagic(m2);
-                            damageMob(m2, magA.dmg, { hit: true, crit: magA.crit, ele: 'fire', magic: true });
+                            damageMob(m2, magA.dmg, { hit: true, crit: magA.crit, ele: 'fire', magic: true, dmgCat: 'skill' });
                             hits++;
                         }
                     }
