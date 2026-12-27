@@ -374,6 +374,16 @@
         var title = resolveTitle(medalsUnlocked);
         var hasLiveRole = !!(pl && pl.cls);
 
+        var toiRec = null;
+        try {
+            var toiApi = opts.toiApi || (root && root.MOD_RPG_TOI);
+            if (toiApi && typeof toiApi.createToiLedger === 'function') {
+                var tScope = (opts.ledger && typeof opts.ledger.getScopeKey === 'function') ? opts.ledger.getScopeKey() : 'default';
+                var tLed = toiApi.createToiLedger({ scopeKey: tScope });
+                toiRec = tLed.peekState();
+            }
+        } catch (eToi) {}
+
         return {
             summary: {
                 title: title.name,
@@ -400,7 +410,8 @@
             bosses: bosses,
             rushes: rushes,
             collection: collection,
-            medals: medals
+            medals: medals,
+            toi: toiRec
         };
     }
 

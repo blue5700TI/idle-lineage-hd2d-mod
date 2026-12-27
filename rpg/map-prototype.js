@@ -567,7 +567,14 @@
             antaras: { mobId: 'antaras', name: '安塔瑞斯', title: '討伐殿堂：安塔瑞斯結晶龍穴', shortTitle: '殿堂：地龍 安塔瑞斯', stationaryBoss: true },
             fafurion: { mobId: 'fafurion', name: '法利昂', title: '討伐殿堂：法利昂沉沒神殿', shortTitle: '殿堂：水龍 法利昂', stationaryBoss: true },
             lindvior: { mobId: 'lindvior', name: '林德拜爾', title: '討伐殿堂：林德拜爾暴風雷崖', shortTitle: '殿堂：風龍 林德拜爾', stationaryBoss: true },
-            valakas: { mobId: 'valakas', name: '巴拉卡斯', title: '討伐殿堂：巴拉卡斯熔岩龍巢', shortTitle: '殿堂：火龍 巴拉卡斯', stationaryBoss: true }
+            valakas: { mobId: 'valakas', name: '巴拉卡斯', title: '討伐殿堂：巴拉卡斯熔岩龍巢', shortTitle: '殿堂：火龍 巴拉卡斯', stationaryBoss: true },
+            toi_phantom: { mobId: 'pride_phantom_boss', name: '不幸的幻象眼魔', title: '傲慢之塔 41F：監視者紅毯大廳', shortTitle: '傲慢 41F：幻象眼魔', toiArena: 'toi_hall' },
+            toi_vampire: { mobId: 'pride_vampire_boss', name: '恐怖的吸血鬼', title: '傲慢之塔 51F：血紅伯爵迴廊', shortTitle: '傲慢 51F：吸血鬼', toiArena: 'toi_hall' },
+            toi_panther: { mobId: 'pride_panther_boss', name: '地獄的黑豹', title: '傲慢之塔 61F：煉獄狂獸殿堂', shortTitle: '傲慢 61F：地獄黑豹', toiArena: 'toi_hall' },
+            toi_iris: { mobId: 'pride_iris_boss', name: '冷酷的艾莉絲', title: '傲慢之塔 71F：極寒女王石殿', shortTitle: '傲慢 71F：艾莉絲', toiArena: 'toi_hall' },
+            toi_vander: { mobId: 'pride_vander_boss', name: '闇黑的騎士范德', title: '傲慢之塔 81F：闇黑王座迴廊', shortTitle: '傲慢 81F：騎士范德', toiArena: 'toi_hall' },
+            toi_lich: { mobId: 'pride_lich_boss', name: '不滅的巫妖', title: '傲慢之塔 91F：不滅死靈禁域', shortTitle: '傲慢 91F：不滅巫妖', toiArena: 'toi_summit' },
+            toi_reaper: { mobId: 'pride_reaper_boss', name: '邪惡的鐮刀死神', title: '傲慢之塔 100F：死神暗影星月祭壇', shortTitle: '傲慢 100F：鐮刀死神', toiArena: 'toi_summit' }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -1050,6 +1057,67 @@
                     { u: 22.0, v: 7.0, color: 0x38bdf8, radius: 155, intensity: 0.32, phase: 2.2 },
                     { u: 10.0, v: 24.0, color: 0xa78bfa, radius: 150, intensity: 0.30, phase: 3.0 },
                     { u: 21.0, v: 25.0, color: 0x818cf8, radius: 150, intensity: 0.30, phase: 3.9 }
+                ]
+            };
+        } else if (meta && meta.toiArena) {
+            var isSummit = meta.toiArena === 'toi_summit';
+            arenaTheme = isSummit ? 'toi_summit' : 'toi_hall';
+            backdrop = {
+                key: isSummit ? 'arena_bg_toi_summit' : 'arena_bg_toi_hall',
+                urlKey: isSummit ? 'toi_summit' : 'toi_hall',
+                anchorU: 16.0,
+                anchorV: 16.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 東南側石橋安全整備區 (u=24..31, v=14..18)
+            carveRect(24, 14, 27, 18, GROUND.ROAD);
+            carveRect(27, 14, 31, 18, GROUND.SAFE);
+
+            // 中央寬闊八角／圓形傲慢大廳平臺（半徑 10.6 格）
+            for (var tu = 5; tu <= 27; tu++) {
+                for (var tv = 5; tv <= 27; tv++) {
+                    var distT = Math.hypot(tu - 16.0, tv - 16.0);
+                    if (distT <= 10.6) {
+                        carveTile(tu, tv, distT <= 4.4 ? GROUND.ALTAR : GROUND.STONE);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 28.5, v: 16.5 };
+            portalPoint = { u: 29, v: 17 };
+            altarCenter = { u: 16.0, v: 16.0 };
+            bossSpawn = { u: 16.0, v: 16.0 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            coverPillars = [
+                { u: 7, v: 9, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 9, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 22, v: 24, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false },
+                { u: 23, v: 8, kind: 'toi_pillar', texKey: 'arena_pillar_undead', destructible: false }
+            ];
+            decorProps = [];
+            atmosphere = {
+                theme: arenaTheme,
+                hazardKind: 'abyss',
+                vignetteColor: isSummit ? 'rgba(10, 8, 22, 0.62)' : 'rgba(14, 10, 12, 0.58)',
+                particleKind: isSummit ? 'spirit_mist' : 'ember',
+                bossAuraColor: isSummit ? 0xa855f7 : 0xe11d48,
+                lightPoints: isSummit ? [
+                    { u: 16.0, v: 16.0, color: 0xa855f7, radius: 200, intensity: 0.28, phase: 0.2 },
+                    { u: 7.0, v: 9.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 1.1 },
+                    { u: 23.0, v: 8.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 2.0 },
+                    { u: 9.0, v: 24.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 2.9 },
+                    { u: 22.0, v: 24.0, color: 0x38bdf8, radius: 145, intensity: 0.30, phase: 3.7 }
+                ] : [
+                    { u: 16.0, v: 16.0, color: 0xf43f5e, radius: 190, intensity: 0.24, phase: 0.4 },
+                    { u: 7.0, v: 9.0, color: 0xf97316, radius: 145, intensity: 0.32, phase: 1.0 },
+                    { u: 23.0, v: 8.0, color: 0xf97316, radius: 145, intensity: 0.32, phase: 1.9 },
+                    { u: 9.0, v: 24.0, color: 0xf59e0b, radius: 145, intensity: 0.32, phase: 2.8 },
+                    { u: 22.0, v: 24.0, color: 0xf59e0b, radius: 145, intensity: 0.32, phase: 3.6 }
                 ]
             };
         } else if (bId === 'valakas') {

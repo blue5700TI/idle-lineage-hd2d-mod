@@ -83,6 +83,11 @@
       if (spec && spec.bgmTrack && Object.prototype.hasOwnProperty.call(VALID_BGM_TRACKS, spec.bgmTrack)) {
         return spec.bgmTrack;
       }
+      var toi = root && root.MOD_RPG_TOI;
+      var tSpec = toi && typeof toi.getToiFloorSpec === 'function' ? toi.getToiFloorSpec(key) : null;
+      if (tSpec && tSpec.bgmTrack && Object.prototype.hasOwnProperty.call(VALID_BGM_TRACKS, tSpec.bgmTrack)) {
+        return tSpec.bgmTrack;
+      }
     } catch (e) {}
     if (Object.prototype.hasOwnProperty.call(BOSS_HALL_BGM_MAP, key)) {
       return BOSS_HALL_BGM_MAP[key];

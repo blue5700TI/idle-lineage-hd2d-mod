@@ -542,6 +542,109 @@
             }
         };
 
+        // ── v5.0.0 傲慢之塔七巨頭表驅動招式策略 ──
+        BOSS_CAST_HANDLERS['pride_phantom_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'eye_beam' : 'illusion_mist';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.2 : 5.0) * p.cdMult;
+            if (k === 'eye_beam') {
+                p.skn = '魔眼射線'; p.dur = 1.6; p.colorKind = 'lightning'; p.castDmgMult = 1.1;
+                var rE = p.partBroken ? 2.4 : 3.1;
+                p.zones = buildStormZones(targetEnt, 2, rE, 'fx_lightning_strike', 'lightning');
+            } else {
+                p.skn = '幻象迷霧'; p.dur = 2.3; p.channel = true; p.colorKind = 'cancel'; p.silenceOnHit = 3.0;
+                p.zones = [{ u: mob.u, v: mob.v, radius: 5.5, fxKey: 'fx_thunder_storm', colorKind: 'cancel' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_vampire_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'blood_mist' : 'shadow_bind';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.1 : 4.9) * p.cdMult;
+            if (k === 'blood_mist') {
+                p.skn = '血霧吸血'; p.dur = 1.65; p.colorKind = 'blood'; p.castDmgMult = p.partBroken ? 0.95 : 1.18; p.dotOnHit = 'poison';
+                p.zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.4, fxKey: 'fx_earthquake', colorKind: 'blood' }];
+            } else {
+                p.skn = '暗影禁錮'; p.dur = 2.2; p.channel = true; p.colorKind = 'blood'; p.stunOnHit = 1.6; p.stunKind = 'stun';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 5.6, fxKey: 'fx_earthquake', colorKind: 'blood' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_panther_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'hell_pounce' : 'hell_roar';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 3.9 : 4.7) * p.cdMult;
+            if (k === 'hell_pounce') {
+                p.skn = '烈焰猛撲'; p.dur = 1.45; p.colorKind = 'fire'; p.castDmgMult = 1.22; p.dotOnHit = 'burn';
+                p.followEnt = targetEnt; p.followLockAt = 0.85;
+                p.zones = [{ u: targetEnt.u, v: targetEnt.v, radius: 3.2, fxKey: 'fx_meteor', colorKind: 'fire' }];
+            } else {
+                p.skn = '煉獄咆哮'; p.dur = 2.2; p.channel = true; p.colorKind = 'fire'; p.stunOnHit = 1.5; p.stunKind = 'stun';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 5.8, fxKey: 'fx_meteor', colorKind: 'fire' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_iris_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'frost_storm' : 'cold_whip';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.0 : 4.8) * p.cdMult;
+            if (k === 'frost_storm') {
+                p.skn = '冰晶風暴'; p.dur = 1.7; p.colorKind = 'water'; p.castDmgMult = 1.12;
+                p.zones = buildStormZones(targetEnt, p.partBroken ? 2 : 3, 3.0, 'fx_lightning_strike', 'water');
+            } else {
+                p.skn = '冷酷鞭笞'; p.dur = 1.55; p.colorKind = 'water'; p.castDmgMult = 1.2; p.stunOnHit = 1.2; p.stunKind = 'stun';
+                var iAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                p.zones = [{ u: mob.u, v: mob.v, radius: 6.4, shape: 'cone', coneAngleRad: iAng, coneHalfAngleRad: 0.68, fxKey: 'fx_thunder_storm', colorKind: 'water' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_vander_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'dark_cleave' : 'death_roar';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.0 : 4.8) * p.cdMult;
+            if (k === 'dark_cleave') {
+                p.skn = '闇黑十字斬'; p.dur = 1.65; p.colorKind = 'fire'; p.castDmgMult = 1.28;
+                var vAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                var vHalf = p.partBroken ? 0.52 : 0.72;
+                p.zones = [{ u: mob.u, v: mob.v, radius: 6.8, shape: 'cone', coneAngleRad: vAng, coneHalfAngleRad: vHalf, fxKey: 'fx_earthquake', colorKind: 'fire' }];
+            } else {
+                p.skn = '死亡咆哮'; p.dur = 2.15; p.channel = true; p.colorKind = 'blood'; p.stunOnHit = 1.8; p.stunKind = 'stun';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 6.2, fxKey: 'fx_earthquake', colorKind: 'blood' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_lich_boss'] = function (mob, targetEnt, p) {
+            var k = mob.castCycle % 2 === 0 ? 'soul_storm' : 'death_wither';
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.1 : 4.9) * p.cdMult;
+            if (k === 'soul_storm') {
+                p.skn = '靈魂風暴'; p.dur = 1.75; p.colorKind = 'lightning'; p.castDmgMult = 1.15;
+                p.zones = buildStormZones(targetEnt, p.partBroken ? 3 : 4, 3.0, 'fx_thunder_storm', 'lightning');
+            } else {
+                p.skn = '死亡凋零'; p.dur = 2.0; p.colorKind = 'poison'; p.castDmgMult = 1.25; p.dotOnHit = 'poison';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 7.8, shape: 'ring', innerRadius: 2.9, fxKey: 'fx_poison_storm', colorKind: 'poison' }];
+            }
+        };
+
+        BOSS_CAST_HANDLERS['pride_reaper_boss'] = function (mob, targetEnt, p) {
+            var cyc = ['reaper_scythe', 'soul_harvest', 'despair_judgment'];
+            var k = cyc[mob.castCycle % cyc.length];
+            mob.castCycle += 1;
+            mob.castCd = (p.enraged ? 4.0 : 4.8) * p.cdMult;
+            if (k === 'reaper_scythe') {
+                p.skn = '死神鐮斬'; p.dur = 1.65; p.colorKind = 'blood'; p.castDmgMult = 1.32; p.dotOnHit = 'burn';
+                var rAng = Math.atan2(targetEnt.v - mob.v, targetEnt.u - mob.u);
+                var rHalf = p.partBroken ? 0.49 : 0.73;
+                p.zones = [{ u: mob.u, v: mob.v, radius: 7.4, shape: 'cone', coneAngleRad: rAng, coneHalfAngleRad: rHalf, fxKey: 'fx_earthquake', colorKind: 'blood' }];
+            } else if (k === 'soul_harvest') {
+                p.skn = '靈魂收割'; p.dur = 1.95; p.colorKind = 'blood'; p.castDmgMult = 1.28; p.dotOnHit = 'poison';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 8.2, shape: 'ring', innerRadius: 3.0, fxKey: 'fx_thunder_storm', colorKind: 'blood' }];
+            } else {
+                p.skn = '絕望審判'; p.dur = 2.3; p.channel = true; p.colorKind = 'cancel'; p.castDmgMult = 1.35; p.stunOnHit = 1.8; p.stunKind = 'stun';
+                p.zones = [{ u: mob.u, v: mob.v, radius: 6.8, fxKey: 'fx_judgment', colorKind: 'cancel' }];
+            }
+        };
+
         BOSS_CAST_HANDLERS[C.GILTAS_MOB_ID] = function (mob, targetEnt, p) {
             var gCycle = p.enraged ? C.GILTAS_CYCLE_ENRAGED : C.GILTAS_CYCLE;
             p.castKind = gCycle[mob.castCycle % gCycle.length];

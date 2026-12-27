@@ -525,6 +525,7 @@
             var healSubTxt = hpHealPctShow > 35
                 ? ('全隊整補 ' + hpHealPctShow + '% 血量／35% 魔力')
                 : '全隊整補 35% 血魔';
+            if (rushBlessingBodyEl) rushBlessingBodyEl.className = 'rpg-rush-pick-grid';
             if (rushBlessingTitleEl) {
                 rushBlessingTitleEl.textContent = '第 ' + (rush.stageIndex + 1) + ' / ' + rush.stageTotal + ' 關通關！選擇一項天堂祝福';
             }
@@ -827,10 +828,11 @@
                 }
             } catch (eWh0) {}
 
-            var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle') ? hallState.hallMode : 'single';
+            var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle' || hallState.hallMode === 'toi') ? hallState.hallMode : 'single';
             var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
                 + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
+                + '<button type="button" id="rpg-hall-mode-toi" class="rpg-hall-mode-tab' + (hallMode === 'toi' ? ' is-on' : '') + '">傲慢之塔（7 層遠征）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
 
@@ -856,6 +858,8 @@
                 if (modeSingleBtn) modeSingleBtn.addEventListener('click', function () { hallState.hallMode = 'single'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var modeRushBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-rush');
                 if (modeRushBtn) modeRushBtn.addEventListener('click', function () { hallState.hallMode = 'rush'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
+                var modeToiBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-toi');
+                if (modeToiBtn) modeToiBtn.addEventListener('click', function () { hallState.hallMode = 'toi'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var modeChronicleBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-chronicle');
                 if (modeChronicleBtn) modeChronicleBtn.addEventListener('click', function () { hallState.hallMode = 'chronicle'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var freeRoamBtn = bossHallBodyEl.querySelector('#rpg-hall-free-roam');
@@ -870,6 +874,106 @@
                         }
                     });
                 }
+            }
+
+            // v5.0.0：傲慢之塔 7 層攀塔遠征專屬頁籤（獨立於既有單王與連戰）
+            if (hallMode === 'toi') {
+                var toiApi = root.MOD_RPG_TOI;
+                if (!toiApi || !Array.isArray(toiApi.TOI_FLOOR_ORDER)) {
+                    bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">' + modeTabsHtml + '</div><div class="rpg-rush-bonus-box">傲慢之塔遠征模組載入中，請稍候再開啟。</div>';
+                    bindPendingAndCommonHallEvents();
+                    return;
+                }
+                var toiLedger = getToiLedger();
+                var toiRec = toiLedger ? toiLedger.peekState() : { bestFloor: 0, summitClears: 0, totalExtractions: 0, bestSummitSec: 0 };
+                var toiCdLeft = toiLedger ? toiLedger.getCooldownLeftSec(Date.now()) : 0;
+                var selToiId = (hallState.selectedToiId && toiApi.TOI_FLOORS[hallState.selectedToiId]) ? hallState.selectedToiId : toiApi.TOI_FLOOR_ORDER[0];
+                hallState.selectedToiId = selToiId;
+                var selFloor = toiApi.TOI_FLOORS[selToiId];
+                var dbItemsRefT = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : (root.DB && root.DB.items ? root.DB.items : {});
+
+                var floorListHtml = toiApi.TOI_FLOOR_ORDER.map(function (fid) {
+                    var fl = toiApi.TOI_FLOORS[fid];
+                    var isSelF = fid === selToiId;
+                    var clearedMark = toiRec.bestFloor >= fl.floor ? '✓ ' : '';
+                    return '<button type="button" data-toi-select="' + escapeHtml(fid) + '" class="rpg-hall-roster-item' + (isSelF ? ' is-selected' : '') + '" style="--boss-accent:' + escapeHtml(fl.accentColor || '#a855f7') + '">'
+                        + '<img src="' + escapeHtml(fl.portraitPath) + '" alt="" class="rpg-hall-roster-thumb" />'
+                        + '<span class="rpg-hall-roster-info">'
+                        + '  <span class="rpg-hall-roster-name">' + clearedMark + escapeHtml(fl.displayName) + '</span>'
+                        + '  <span class="rpg-hall-roster-meta">Lv.' + fl.lv + ' · 掉寶 ×' + fl.lootRareMult.toFixed(2).replace(/\.00$/, '.0') + '</span>'
+                        + '</span>'
+                        + '</button>';
+                }).join('');
+
+                var focusChipsHtml = (selFloor.focusDropIds || []).map(function (itemId) {
+                    var itDef = dbItemsRefT[itemId];
+                    var label = (itDef && itDef.n) || itemId;
+                    return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml(label) + '</span>';
+                }).join('');
+
+                var mechTagsHtml = (selFloor.mechanics || []).map(function (mStr) {
+                    return '<span class="rpg-hall-mech-tag">✦ ' + escapeHtml(mStr) + '</span>';
+                }).join('');
+
+                var toiTicketCost = toiApi.TOI_CONFIG.ticketGold || 150000;
+                var formalBtnHtml = !localHasLiveRole
+                    ? '<button type="button" class="rpg-hall-act-primary" disabled>正式攀塔（需先載入角色）</button>'
+                    : (toiCdLeft > 0
+                        ? ('<button type="button" id="rpg-toi-go-ticket" class="rpg-hall-act-primary">付 ' + toiTicketCost.toLocaleString() + ' 金急襲攀塔（冷卻 ' + Math.ceil(toiCdLeft / 60) + ' 分）</button>')
+                        : '<button type="button" id="rpg-toi-go-formal" class="rpg-hall-act-primary">正式攀塔遠征（從 41F 開爬・最高 ×3.0 掉寶）</button>');
+
+                var toiTopNote = '最高紀錄：<strong>' + (toiRec.bestFloor > 0 ? ('第 ' + toiRec.bestFloor + ' / 7 層') : '尚未登塔') + '</strong>'
+                    + '｜100F 鐮刀死神制霸 <strong>' + (toiRec.summitClears || 0) + '</strong> 次'
+                    + (toiRec.bestSummitSec > 0 ? ('（最快 ' + toiRec.bestSummitSec.toFixed(1) + 's）') : '')
+                    + '｜規則：每過一層可選【撤離帶走全部戰利品】或【續爬加碼至 3.0×】，中途陣亡僅保 50% 基礎收益';
+
+                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
+                    + modeTabsHtml
+                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
+                    + '</div>'
+                    + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#e9d5ff">' + toiTopNote + '</span></div>'
+                    + '<div class="rpg-hall-stage" id="rpg-toi-stage">'
+                    + '  <div class="rpg-hall-roster" id="rpg-toi-roster">' + floorListHtml + '</div>'
+                    + '  <div class="rpg-hall-detail">'
+                    + '    <div class="rpg-hall-hero-art" style="background-image:url(\'' + escapeHtml(selFloor.portraitPath) + '\')">'
+                    + '      <div class="rpg-hall-hero-head">'
+                    + '        <div class="rpg-hall-hero-sub">' + escapeHtml(selFloor.arenaTitle) + '</div>'
+                    + '        <div class="rpg-hall-hero-name">' + escapeHtml(selFloor.displayName) + '</div>'
+                    + '        <div class="rpg-hall-hero-badges">'
+                    + '          <span>第 ' + selFloor.floor + ' / 7 層</span>'
+                    + '          <span>Lv.' + selFloor.lv + ' · HP ' + selFloor.authenticHp.toLocaleString() + '</span>'
+                    + '          <span>稀有掉率 ×' + selFloor.lootRareMult.toFixed(2).replace(/\.00$/, '.0') + '</span>'
+                    + '        </div>'
+                    + '      </div>'
+                    + '    </div>'
+                    + '    <div class="rpg-hall-mech-box"><div class="rpg-hall-sec-lbl">首領招牌機制與破綻部位</div><div class="rpg-hall-mech-list">' + mechTagsHtml + '</div></div>'
+                    + '    <div class="rpg-hall-drop-box"><div class="rpg-hall-sec-lbl">原版焦點神裝（含樓層稀有度加碼 ×' + selFloor.lootRareMult.toFixed(2).replace(/\.00$/, '.0') + '）</div><div class="rpg-hall-drop-grid">' + focusChipsHtml + '</div></div>'
+                    + '    <div class="rpg-hall-actions">'
+                    + '      <button type="button" id="rpg-toi-go-practice" class="rpg-hall-act-secondary">免費攀塔練習（7 層體驗・不耗水）</button>'
+                    + '      ' + formalBtnHtml
+                    + '    </div>'
+                    + '  </div>'
+                    + '</div>'
+                    + '<div class="rpg-hall-footer">'
+                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
+                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+                    + '</div>';
+
+                bindPendingAndCommonHallEvents();
+                bossHallBodyEl.querySelectorAll('[data-toi-select]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        hallState.selectedToiId = btn.getAttribute('data-toi-select') || toiApi.TOI_FLOOR_ORDER[0];
+                        rpgSfx.playCue('ui_click');
+                        renderBossHallModal();
+                    });
+                });
+                var toiPracBtn = bossHallBodyEl.querySelector('#rpg-toi-go-practice');
+                if (toiPracBtn) toiPracBtn.addEventListener('click', function () { startToiExpedition('practice', false, false); });
+                var toiFormBtn = bossHallBodyEl.querySelector('#rpg-toi-go-formal');
+                if (toiFormBtn) toiFormBtn.addEventListener('click', function () { startToiExpedition('authentic', true, false); });
+                var toiTickBtn = bossHallBodyEl.querySelector('#rpg-toi-go-ticket');
+                if (toiTickBtn) toiTickBtn.addEventListener('click', function () { startToiExpedition('authentic', true, true); });
+                return;
             }
 
             // P0-1：亞丁英靈名冊純唯讀早退，完全不觸碰單王帳本查詢／遷移／損毀紀錄格式化
@@ -1639,9 +1743,274 @@
             syncModalOpenClass();
         }
 
+        function getToiLedger() {
+            var toiApi = root.MOD_RPG_TOI;
+            if (!toiApi || typeof toiApi.createToiLedger !== 'function') return null;
+            if (!scene._toiLedger) scene._toiLedger = toiApi.createToiLedger({ scopeKey: resolveLedgerScopeKey() });
+            if (typeof scene._toiLedger.setScopeKey === 'function') scene._toiLedger.setScopeKey(resolveLedgerScopeKey());
+            return scene._toiLedger;
+        }
+
+        function enterToiFloorStage(floorIdx, carryVitals) {
+            var toiApi = root.MOD_RPG_TOI;
+            var sess = hallState.activeToi;
+            if (!toiApi || !sess) return { ok: false, reason: 'no_active_toi' };
+            var st = sess.getState();
+            var fl = toiApi.getToiFloorSpec(floorIdx);
+            if (!fl) return { ok: false, reason: 'invalid_floor' };
+            var activeMercCnt = (engine && engine.state && Array.isArray(engine.state.companions))
+                ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc' && c.state !== combatApi.COMPANION_STATES.DOWNED; }).length
+                : 0;
+            var rushPayload = {
+                rushId: 'toi_expedition',
+                runId: st.runId,
+                stageIndex: floorIdx,
+                stageTotal: toiApi.TOI_FLOOR_ORDER.length,
+                blessings: st.pickedBlessings.slice(),
+                carryVitals: carryVitals || null
+            };
+            var lootOpts = {
+                difficulty: st.difficulty,
+                heroicBonusRoll: false,
+                pityTriggered: false,
+                partyDropMult: Math.min(8, 1 + activeMercCnt),
+                relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
+            };
+            switchMap('boss_hall', 1, null, null, {
+                bossId: fl.id,
+                difficulty: st.difficulty,
+                formalMode: st.formalMode,
+                oaths: [],
+                rush: rushPayload,
+                lootOpts: lootOpts
+            });
+            if (engine.setAutoCombat) engine.setAutoCombat(true);
+            var bossSp = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
+            if (bossSp) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSp.uid });
+            try { resetHallTactics(); syncBossHallTactics(true); } catch (eT) {}
+            appendLog('攀登傲慢之塔第 ' + fl.floor + ' / 7 層：【' + fl.displayName + '】（稀有掉率 ×' + fl.lootRareMult + '）！', fl.accentColor || '#e879f9');
+            syncHud();
+            return { ok: true, floor: fl.floor, bossId: fl.id };
+        }
+
+        async function startToiExpedition(difficulty, formalMode, payTicket) {
+            if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
+            var toiApi = root.MOD_RPG_TOI;
+            if (!toiApi) return { ok: false, reason: 'toi_unavailable' };
+            hallEntering = true;
+            var enabledLiveHere = false;
+            try {
+                var diff = difficulty === 'authentic' ? 'authentic' : 'practice';
+                var wantFormal = !!formalMode;
+                if (wantFormal && hallState.trialLabel) {
+                    showToast('試穿沙盒僅限隔離練習，不可正式領獎', '#fbbf24');
+                    return { ok: false, reason: 'trial_mode_isolated' };
+                }
+                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+                var toiLedger = getToiLedger();
+                if (wantFormal) {
+                    if (!localHasLiveRole || !saveBridge) {
+                        showToast('請先載入正式角色再啟動正式攀塔遠征', '#fbbf24');
+                        return { ok: false, reason: 'no_live_role' };
+                    }
+                    if (typeof saveBridge.canEnterLive === 'function') {
+                        var cw = saveBridge.canEnterLive();
+                        if (!cw || !cw.ok) { showToast(translateSyncError(cw && cw.reason), '#fbbf24'); return cw || { ok: false, reason: 'not_active_writer' }; }
+                    }
+                    var cdLeft = toiLedger ? toiLedger.getCooldownLeftSec(Date.now()) : 0;
+                    var ticketCost = toiApi.TOI_CONFIG.ticketGold || 150000;
+                    if (cdLeft > 0 && !payTicket) {
+                        showToast('傲慢之塔遠征冷卻中，可支付急襲門票提前開爬', '#fbbf24');
+                        return { ok: false, reason: 'cooldown', cdLeft: cdLeft };
+                    }
+                    if (cdLeft > 0 && payTicket && (Number(player.gold) || 0) < ticketCost) {
+                        showToast(translateSyncError('insufficient_gold', ticketCost), '#f87171');
+                        return { ok: false, reason: 'insufficient_gold', needGold: ticketCost };
+                    }
+                    if (!saveBridge.getStats().liveSyncEnabled) {
+                        var enR = await saveBridge.enableLiveSync();
+                        if (!enR || !enR.ok) { showToast(translateSyncError(enR && enR.reason), '#fbbf24'); return enR || { ok: false, reason: 'live_sync_failed' }; }
+                        enabledLiveHere = true;
+                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
+                    }
+                    if (typeof saveBridge.canWriteLive === 'function') {
+                        var cw2 = saveBridge.canWriteLive();
+                        if (!cw2 || !cw2.ok) {
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast(translateSyncError(cw2 && cw2.reason), '#fbbf24');
+                            return cw2 || { ok: false, reason: 'not_active_writer' };
+                        }
+                    }
+                    if (cdLeft > 0 && payTicket) {
+                        var mk = toiLedger ? toiLedger.markFormalEntry(Date.now(), true) : { ok: true };
+                        if (!mk || mk.ok === false) {
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast('傲慢之塔帳本寫入失敗，未扣金幣', '#f87171');
+                            return { ok: false, reason: 'ledger_save_failed' };
+                        }
+                        var ded = saveBridge.deductGoldForTicket(ticketCost, 'toi_expedition_ticket');
+                        if (!ded || !ded.ok) {
+                            if (toiLedger && mk.prevSnapshot) toiLedger.restoreSnapshot(mk.prevSnapshot);
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast(translateSyncError(ded && ded.reason, ticketCost), '#f87171');
+                            return ded || { ok: false, reason: 'deduct_failed' };
+                        }
+                    } else if (toiLedger) {
+                        toiLedger.markFormalEntry(Date.now(), false);
+                    }
+                } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
+                    saveBridge.disableLiveSync();
+                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+                }
+
+                if (localHasLiveRole) {
+                    var syncedT = readSandboxPlayerPreset();
+                    applyPlayerStatsObj(syncedT);
+                }
+                engine.player.dead = false;
+                engine.player.hp = engine.player.mhp;
+                engine.player.mp = engine.player.mmp;
+                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
+
+                hallState.activeRush = null;
+                hallState.activeToi = toiApi.createToiExpeditionSession({ difficulty: diff, formalMode: wantFormal });
+                hallState.formalEntry = wantFormal;
+                if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                syncModalOpenClass();
+                return enterToiFloorStage(0, null);
+            } finally {
+                hallEntering = false;
+            }
+        }
+
+        function handleToiStageResult(won, stageReport, showReportCb) {
+            var toiApi = root.MOD_RPG_TOI;
+            var sess = hallState.activeToi;
+            if (!toiApi || !sess) return false;
+            var st = sess.getState();
+            var toiLedger = getToiLedger();
+
+            if (!won) {
+                var defPay = sess.buildDefeatGuaranteePayout();
+                if (toiLedger) toiLedger.recordExpeditionResult(defPay, Date.now());
+                stageReport.toiSummary = Object.assign({ outcome: 'defeat_guarantee', totalFloors: 7 }, defPay);
+                hallState.activeToi = null;
+                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                return true;
+            }
+
+            var loot = (stageReport && stageReport.loot) || { gold: 0, exp: 0, drops: [] };
+            var rec = sess.recordFloorClear({
+                gold: loot.gold || 0,
+                exp: loot.exp || 0,
+                drops: loot.drops || [],
+                elapsedSec: stageReport.elapsedSec || 1
+            });
+            if (!rec || !rec.ok) return false;
+
+            // 7 層全通（擊敗 100F 邪惡的鐮刀死神）：立即全額結算＋制霸加碼
+            if (rec.isSummitClear) {
+                var sumPay = sess.buildExtractionPayout();
+                if (toiLedger) toiLedger.recordExpeditionResult(sumPay, Date.now());
+                stageReport.toiSummary = Object.assign({ outcome: 'summit_clear', totalFloors: 7 }, sumPay);
+                hallState.activeToi = null;
+                rpgSfx.playCue('victory_fanfare');
+                appendLog('✦ 恭喜制霸傲慢之塔 100F【邪惡的鐮刀死神】！全 7 層遠征戰利品全額入袋！', '#fde047');
+                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                return true;
+            }
+
+            // 1–6 層通關：彈出《風險與報酬：撤離保底 vs 選 1 項傲慢祝福續爬加碼》抉擇視窗
+            if (!rushBlessingModalEl || !rushBlessingBodyEl) {
+                var fallbackPay = sess.buildExtractionPayout();
+                if (toiLedger) toiLedger.recordExpeditionResult(fallbackPay, Date.now());
+                stageReport.toiSummary = Object.assign({ outcome: 'extracted', totalFloors: 7 }, fallbackPay);
+                hallState.activeToi = null;
+                if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                return true;
+            }
+
+            var nextFl = rec.nextFloorSpec;
+            var bag = rec.bagSummary;
+            var seedNum = Date.now() ^ (rec.clearedFloor * 7919);
+            var choices = (bossHallApi && typeof bossHallApi.rollRushBlessingChoices === 'function')
+                ? bossHallApi.rollRushBlessingChoices(st.pickedBlessings, seedNum, 3)
+                : [];
+            var pickedOrExtracted = false;
+
+            var cardsHtml = choices.map(function (c) {
+                return '<button type="button" class="rpg-rush-card" data-toi-climb="' + escapeHtml(c.id) + '" style="--bl-col:' + escapeHtml(c.color || '#fde047') + '">'
+                    + '<div class="rpg-rush-card-name">' + escapeHtml(c.name) + '</div>'
+                    + '<div class="rpg-rush-card-desc">' + escapeHtml(c.shortDesc) + '</div>'
+                    + '<div class="rpg-rush-card-go">領取並續爬 ' + escapeHtml(nextFl.floorLabel) + '（掉寶 ×' + nextFl.lootRareMult + '）</div>'
+                    + '</button>';
+            }).join('');
+
+            if (rushBlessingTitleEl) {
+                rushBlessingTitleEl.textContent = '傲慢之塔・第 ' + rec.clearedFloor + ' / 7 層突破（撤離保底 vs 續爬加碼）';
+            }
+            if (rushBlessingSubEl) {
+                rushBlessingSubEl.textContent = '戰利品箱：金幣 +' + bag.gold.toLocaleString() + '｜EXP +' + bag.exp.toLocaleString() + '｜掉落 ' + bag.dropCount + ' 件';
+            }
+            rushBlessingBodyEl.className = 'rpg-toi-choice-body';
+            rushBlessingBodyEl.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px;width:100%">'
+                + '<div style="text-align:center;font-size:12px;color:#fde68a;line-height:1.5;background:rgba(120,53,15,0.22);border:1px solid rgba(251,191,36,0.35);border-radius:4px;padding:7px 10px">'
+                + '  下一層【' + escapeHtml(nextFl.displayName) + '】稀有掉率升至 ×' + nextFl.lootRareMult + '（續爬前回復 45% HP / 35% MP；若中途陣亡僅保 50% 基礎收益）'
+                + '</div>'
+                + '<div style="display:flex;justify-content:center">'
+                + '  <button type="button" id="rpg-toi-extract-now" class="rpg-hall-act-primary" style="min-width:300px;padding:9px 20px">見好就收・立即撤離帶走全部戰利品</button>'
+                + '</div>'
+                + '<div class="rpg-rush-pick-grid">' + cardsHtml + '</div>'
+                + '</div>';
+
+            var extBtn = rushBlessingBodyEl.querySelector('#rpg-toi-extract-now');
+            if (extBtn) {
+                extBtn.addEventListener('click', function () {
+                    if (pickedOrExtracted || !ui.rushModalOpen) return;
+                    pickedOrExtracted = true;
+                    rushBlessingBodyEl.innerHTML = '';
+                    rushBlessingModalEl.style.display = 'none';
+                    ui.rushModalOpen = false;
+                    syncModalOpenClass();
+                    var extPay = sess.buildExtractionPayout();
+                    if (toiLedger) toiLedger.recordExpeditionResult(extPay, Date.now());
+                    stageReport.toiSummary = Object.assign({ outcome: 'extracted', totalFloors: 7 }, extPay);
+                    hallState.activeToi = null;
+                    rpgSfx.playCue('victory_fanfare');
+                    appendLog('成功從傲慢之塔第 ' + extPay.clearedFloors + ' 層撤離，帶走全額遠征戰利品！', '#86efac');
+                    if (typeof showReportCb === 'function') showReportCb(stageReport, null);
+                });
+            }
+
+            rushBlessingBodyEl.querySelectorAll('[data-toi-climb]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (pickedOrExtracted || !ui.rushModalOpen) return;
+                    pickedOrExtracted = true;
+                    var pickId = btn.getAttribute('data-toi-climb');
+                    rushBlessingBodyEl.innerHTML = '';
+                    rushBlessingModalEl.style.display = 'none';
+                    ui.rushModalOpen = false;
+                    syncModalOpenClass();
+                    var adv = sess.advanceToNextFloor(pickId);
+                    if (!adv || !adv.ok) return;
+                    var p = engine.player;
+                    var carryHp = Math.min(p.mhp || 100, Math.round((p.hp || 1) + (p.mhp || 100) * toiApi.TOI_CONFIG.carryHpPct));
+                    var carryMp = Math.min(p.mmp || 100, Math.round((p.mp || 0) + (p.mmp || 100) * toiApi.TOI_CONFIG.carryMpPct));
+                    rpgSfx.playCue('victory_fanfare');
+                    enterToiFloorStage(adv.stageIndex, { hp: carryHp, mp: carryMp, potions: p.potions });
+                });
+            });
+
+            ui.rushModalOpen = true;
+            rushBlessingModalEl.style.display = 'flex';
+            syncModalOpenClass();
+            return true;
+        }
+
         return {
             bindEntryControls, applyPlayerStatsObj, applySandboxPowerTier,
-            enterBossHall, startBossRush, openBossHallModal, openRushBlessingModal,
+            enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
+            openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         };
     }

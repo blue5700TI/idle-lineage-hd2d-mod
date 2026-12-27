@@ -9,11 +9,15 @@
         } = deps;
         var { engine, saveBridge, hallState, bossHallApi, bossHallLedger, hudLayer } = scene;
         var {
-            enterBossHall, startBossRush, openBossHallModal, openRushBlessingModal,
+            enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
+            openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         } = deps.hall;
 
         function handleBossHallCleared(report) {
+            if (hallState.activeToi && typeof handleToiStageResult === 'function') {
+                if (handleToiStageResult(true, report, showBattleReportModal)) return;
+            }
             var rush = hallState.activeRush;
             var isRushEvent = !!(report && report.rush && report.rush.rushId);
             if (isRushEvent) {
@@ -103,6 +107,9 @@
         }
 
         function handleBossHallFailed(report) {
+            if (hallState.activeToi && typeof handleToiStageResult === 'function') {
+                if (handleToiStageResult(false, report, showBattleReportModal)) return;
+            }
             var rush = hallState.activeRush;
             var isRushEvent = !!(report && report.rush && report.rush.rushId);
             if (isRushEvent) {
@@ -279,14 +286,30 @@
                     + bonusStr
                     + '</div>';
             }
-            battleReportBodyEl.innerHTML = rushSumHtml
+            var toiSumHtml = '';
+            if (report.toiSummary) {
+                var ts = report.toiSummary;
+                var tsTitle = ts.outcome === 'summit_clear'
+                    ? ('✦ 傲慢之塔 100F 制霸！【邪惡的鐮刀死神】全 7 層破關（總耗時 ' + Number(ts.totalElapsedSec || 0).toFixed(1) + 's）')
+                    : (ts.outcome === 'extracted'
+                        ? ('✦ 傲慢之塔安全撤離！成功突破第 ' + ts.clearedFloors + ' / 7 層，戰利品箱全額帶走')
+                        : ('傲慢之塔中途陣亡（已過 ' + ts.clearedFloors + ' 層，失去未撤離加碼、發放 50% 基礎保底）'));
+                toiSumHtml = '<div id="rpg-rep-toi" class="rpg-rep-rush-banner">'
+                    + tsTitle
+                    + '<br>遠征結算：金幣 +' + Number(ts.gold || 0).toLocaleString()
+                    + '｜EXP +' + Number(ts.exp || 0).toLocaleString()
+                    + '｜累計戰利品 ' + ((ts.drops && ts.drops.length) || 0) + ' 件'
+                    + '</div>';
+            }
+            battleReportBodyEl.innerHTML = toiSumHtml
+                + rushSumHtml
                 + jackpotHtml
                 + mvpHtml
                 + mechHtml
                 + '<div class="rpg-rep-list">' + rows + '</div>'
                 + lootHtml
                 + '<div class="rpg-rep-actions">'
-                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.rushSummary ? '重啟連戰' : '再戰一場') + '</button>'
+                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')) + '</button>'
                 + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
                 + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
                 + '</div>';
@@ -322,7 +345,13 @@
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
-                if (report.rushSummary) {
+                if (report.toiSummary && typeof startToiExpedition === 'function') {
+                    var toiRes = await startToiExpedition(report.difficulty, report.formalMode, false);
+                    if (toiRes && !toiRes.ok && toiRes.reason === 'cooldown') {
+                        hallState.hallMode = 'toi';
+                        openBossHallModal();
+                    }
+                } else if (report.rushSummary) {
                     var retryOaths = (Array.isArray(report.oaths) && report.oaths.length)
                         ? report.oaths
                         : (Array.isArray(report.rushSummary.oaths) ? report.rushSummary.oaths : []);

@@ -22,14 +22,16 @@ test('v4.5.1 模組化邊界：協調器與 HUD 行數守門，index.html 腳本
     assert.match(html, /href="styles\/rpg-scene\.css\?v=[0-9a-f]{10}"/, 'index.html 須掛載版本化 styles/rpg-scene.css');
 });
 
-test('v4.10.0 模組化版本與快取守門：13 支按需子模組皆帶 10 碼 SHA-1、納入 getKeepUrls 且受 sw.js 保護', () => {
+test('v4.10.0 模組化版本與快取守門：14 支按需子模組皆帶 10 碼 SHA-1、納入 getKeepUrls 且受 sw.js 保護', () => {
     const mainSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
     const expectedSubs = [
         'rpg/map-prototype.js',
         'rpg/rpg-boss-ai.js',
         'rpg/rpg-combat.js',
         'rpg/dev-console.js',
-        ...RPG_SCENE_JS_FILES.slice(1)
+        ...RPG_SCENE_JS_FILES.slice(1, 6),
+        'rpg/rpg-toi.js',
+        ...RPG_SCENE_JS_FILES.slice(6)
     ];
     for (const sub of expectedSubs) {
         const re = new RegExp(sub.replace(/\./g, '\\.') + '\\?v=[0-9a-f]{10}');
@@ -46,7 +48,7 @@ test('v4.10.0 模組化版本與快取守門：13 支按需子模組皆帶 10 �
     require('../../rpg/rpg-scene.js');
     const keepUrls = globalThis.MOD_RPG.getKeepUrls();
     const subUrls = globalThis.MOD_RPG.getSubmoduleUrls();
-    assert.equal(subUrls.length, 13);
+    assert.equal(subUrls.length, 14);
     assert.deepEqual(subUrls.map(url => url.split('?')[0]), expectedSubs);
     for (const u of subUrls) {
         assert.ok(keepUrls.includes(u), `getKeepUrls 缺少子模組 ${u}`);

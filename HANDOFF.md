@@ -4,13 +4,19 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-27 · Antigravity 純 Gemini 推進三彈連發，已完成第一彈 `v4.11.0`＋第二彈 `v4.12.0`，0% Claude / 0% Codex，未推送）
+## 目前狀態（2026-12-27 · Antigravity 純 Gemini 三彈連發全數完成：`v4.11.0`＋`v4.12.0`＋`v5.0.0`，0% Claude / 0% Codex，待請示推送）
 
-- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地累積 `v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位），尚未 push，等三彈全部完成後請示使用者親口點頭再推**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1151` / `code-71f1bcf8bc7c`）。
+- 遠端 `mod/v4-unified`、`mod/private-mod` 與 `v4.10.1` 標籤目前在 `956d79482`；**本地已累積三彈乾淨提交：`v4.11.0`（一鍵裝備方案）→ `v4.12.0`（全 8 職終極奧義＋小隊合擊連攜破部位）→ `v5.0.0`（傲慢之塔攀塔遠征七巨頭至 100F 鐮刀死神），尚未 push，待使用者親口同意再推**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1227-1212` / `code-cdb06b7c13a4`）。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.0.0 里程碑大改版：《傲慢之塔：攀塔遠征》7 大高層首領至 100F 邪惡的鐮刀死神（1227-1212 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 a5ac11cf8）**
+  - **2 座 `1920×1080` 真 `2:1` 傲慢實景大底圖 ＋ 7 張 `640×360` 原廠雙圖鎖定 HD 立繪（零污染 `assets/`）**：新增 `rpg/arenas/arena_toi_hall.jpg`（紅毯黑曜石八角大廳，供 41F–81F）與 `rpg/arenas/arena_toi_summit.jpg`（100F 星月死神祭壇，供 91F–100F，含四邊 56px 純黑羽化暗角），以及 `rpg/ui/l1_boss_toi_{phantom,vampire,panther,iris,vander,lich,reaper}_hd.jpg`（100% 對照 `assets/anim/<name>/idle_0.png` 鎖定原廠造型，含騎乘黑馬的 100F 邪惡的鐮刀死神）；同步納管 `rpg/rpg-bundle-manifest.js`、`getKeepUrls()` 與 `sw.js`；7 位首領本體動畫直接按需抽幀載入專案既有 `assets/anim/`（全數通過 `count * stride <= 實檔數` 0-404 永久守門）。
+  - **攀塔遠征核心引擎與風險報酬機制（`rpg/rpg-toi.js`，0 Emoji，納入 `SUBMODULE_DEFS` 第 14 支按需載入）**：實裝 7 層遠征目錄（**41F 不幸的幻象眼魔 → 51F 恐怖的吸血鬼 → 61F 地獄的黑豹 → 71F 冷酷的艾莉絲 → 81F 闇黑的騎士范德 → 91F 不滅的巫妖 → 100F 邪惡的鐮刀死神**），每過一層皆可抉擇 **【見好就收・立即撤離帶走全部戰利品】** 或 **【領取 3 選 1 傲慢祝福・續爬加碼（掉寶倍率 1.0× → 3.0×、跨關回復 45% HP / 35% MP）】**；中途陣亡僅保留 50% 基礎收益＋最多 1 件保底掉落，100F 制霸另發全通加碼金幣；`createToiLedger` 提供純唯讀 `peekState()` 零寫入、獨立 45 分鐘冷卻／150,000 金急襲門票與快照回滾。
+  - **7 位高層首領獨特機制、破綻部位與戰報介面整合（`rpg/rpg-boss-ai.js`、`rpg/rpg-combat.js`、`rpg/map-prototype.js`、`rpg/rpg-scene-hall-modal.js`、`rpg/rpg-scene-report.js`、`rpg/rpg-scene-chronicle.js`、`audio/audio-engine.js`、`styles/rpg-scene.css`）**：7 王各自配對專屬表驅動招式輪轉與可破部位（100F 死神具 84° 扇形【死神鐮斬】＋甜甜圈【靈魂收割】＋可斷招【絕望審判】＋【斬斷死神魔鐮】縮角）；選王彈窗新增第 4 分頁「傲慢之塔（7 層遠征）」、突破抉擇視窗與戰報遠征結算橫幅；英靈名冊純唯讀附加傲慢遠征最高層與 100F 制霸紀錄（不改原 10 王／52 件大寶／11 勳章基準）；修正傲慢戰報 `bossId`/`bossName` 不回退巴風特且不誤發一般單王印記。
+  - **驗證**：新增 `tests/unit/v500-toi-expedition.test.mjs`（6/6 全綠，含 7 巨頭 `MOB_SINGLE_DIR_DEFS` 0-404 守門、100F 死神招式輪轉、撤離／陣亡保底／100F 全通生命週期、帳本唯讀零寫入與戰報名稱不回退）並更新 `v412-rpg-scene-modular.test.mjs`（14 支按需子模組）；雙簽章（`1227-1212` / `code-cdb06b7c13a4`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（72 支語法、50 支單元測試 475/475、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實機驗證完整爬塔路徑（選王第 4 分頁 7 層縮圖＋100F 鐮刀死神立繪 → 41F 監視者紅毯大廳開戰 → `[R]` 奧義擊殺顯示 `討伐成功！【41F 不幸的幻象眼魔】` → 樓層抉擇彈窗撤離鈕＋3 張並排卷軸祝福卡 → 續爬 51F 血紅伯爵迴廊並保留 `[R] 奧義 50%` → 手機 `390×844` 雙欄清單零溢位，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼審查全部截圖。**未覆蓋**：實體手機實機觸控、真 Chrome 一口氣連打 7 層至 100F 全通錄影（100F 死神招式輪轉、7 層地圖 A* 與 7 層撤離／陣亡／制霸邏輯皆已由單元測試覆蓋）。
 
 - **v4.12.0 全 8 大職業終極奧義與小隊合擊連攜破部位系統（1227-1148 · Antigravity 獨力實作，0% Claude / 0% Codex，基準 12173ae26）**
   - **全 8 職專屬終極奧義表與連攜充能引擎（`rpg/rpg-combat.js`，0 Emoji）**：嚴格對齊 `js/00-data.js` 真實技能鍵值（王族 `sk_royal_kingguard` 王者號令・天威審判、騎士 `sk_counter_barrier` 反擊屏障・霸王破陣、妖精 `sk_elf_preciseshot` 精準射擊・神風五連矢、法師 `sk_disintegrate` 究極光裂術、黑妖 `sk_dark_armorbreak` 破壞盔甲・影襲三斬、龍騎 `sk_dragon_deathlightning` 奪命之雷・龍血屠戮、幻術 `sk_illu_avatar` 幻覺：化身・心靈粉碎、戰士 `sk_warrior_outlaw` 亡命之徒・泰坦裂地）；透過普攻（+3.5/+5）、技能（+7）、傭兵攻擊（+1.2）、手動斷招（+25）、閃避紅圈（+14）與擊碎召喚物（+18）累積連攜氣槽至 100%，連戰關間保留最多 50%，`grant_synergy_energy` 於 `liveSyncMode` 嚴格拒絕防作弊。
@@ -146,10 +152,10 @@
 - `PROJECT_STATUS.md` 留到發版時才寫；`MOD_PLAN.md` 做完一項就標。
 - 一個功能一個 commit；**push 一定要使用者親口同意**。
 
-## 下一步候選（v4.9+ 路線圖）
+## 下一步候選（v5.0+ 路線圖）
 
-- **立即待決定**：是否同意將 `v4.9.0`《亞丁四大龍完整集結＋亞丁四大龍終極連戰》推送上線（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v4.9.0` 標籤），或先安排新一輪紅隊審查再推？
-- **後續內容方向**：《傲慢之塔頂層三巨頭》（80F 騎士范德 → 90F 不滅的巫妖 → 100F 邪惡的鐮刀死神）＋《傲慢頂層連戰》、或 2D 實戰即時 DPS 側邊計量條。
+- **立即待決定**：是否同意將本地累積的 **三彈大改版**（`v4.11.0` 一鍵裝備方案 → `v4.12.0` 全 8 職終極奧義＋小隊合擊連攜破部位 → `v5.0.0`《傲慢之塔：攀塔遠征》7 大高層首領至 100F 鐮刀死神）一併推送上線（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v5.0.0` 標籤）？
+- **後續內容方向**：2D 實戰即時 DPS 側邊計量條、或由 Codex / Claude 針對 `v4.11.0–v5.0.0` 執行一輪三彈獨立紅隊審查。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 

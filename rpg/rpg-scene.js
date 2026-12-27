@@ -40,22 +40,25 @@
             antaras: 'rpg/arenas/arena_antaras.jpg',
             fafurion: 'rpg/arenas/arena_fafurion.jpg',
             lindvior: 'rpg/arenas/arena_lindvior.jpg',
-            valakas: 'rpg/arenas/arena_valakas.jpg'
+            valakas: 'rpg/arenas/arena_valakas.jpg',
+            toi_hall: 'rpg/arenas/arena_toi_hall.jpg',
+            toi_summit: 'rpg/arenas/arena_toi_summit.jpg'
         },
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/map-prototype.js?v=dfc15fc3a1', globalKey: 'MOD_MAPS' },
-        { url: 'rpg/rpg-boss-ai.js?v=80113d6bff', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=33240023f7', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/map-prototype.js?v=dbd27a24e5', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/rpg-boss-ai.js?v=b9f3bbff0e', globalKey: 'MOD_RPG_BOSS_AI' },
+        { url: 'rpg/rpg-combat.js?v=ed62570712', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=d6a80655c7', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-data.js?v=d2690a5e39', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=a2b9d46943', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=3a502904b2', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=2b52382ba5', globalKey: 'MOD_RPG_SCENE_REPORT' },
-        { url: 'rpg/rpg-scene-chronicle.js?v=5e96e1fdb4', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=0eba831ed8', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=86a8a4b64b', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-chronicle.js?v=b21c94e790', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
+        { url: 'rpg/rpg-toi.js?v=e00987df0f', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=1e1a27cd45', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=170ad14c14', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=3b1104de98', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
@@ -190,6 +193,9 @@
                 if (BUNDLES.arenaBackdrops[bk]) urls.push(BUNDLES.arenaBackdrops[bk]);
             });
         }
+        ['phantom', 'vampire', 'panther', 'iris', 'vander', 'lich', 'reaper'].forEach(function (tk) {
+            urls.push('rpg/ui/l1_boss_toi_' + tk + '_hd.jpg');
+        });
         var hdAssets = [
             'rpg/ui/l1_dragon_bar_frame.png?v=l1pak1998b',
             'rpg/ui/l1_dragon_bar_hd.png?v=l1hd1',

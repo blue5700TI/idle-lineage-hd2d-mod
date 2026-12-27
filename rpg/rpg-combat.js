@@ -239,7 +239,7 @@
     var CLASS_ATK_MAX_MULT = 4.2;
 
     // 紅圈招式傷害基準（DB.mobs 主招 dmg/db 期望值）；殿堂由 profile.castBaseDmg 傳入，此表供野外真身兜底
-    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520, antaras: 515, fafurion: 505, lindvior: 495, valakas: 545 });
+    var BOSS_CAST_BASE_DMG = Object.freeze({ blackelder: 285, baphomet: 461, dk: 418, elder: 180, kurt: 421, sanct_giltas: 520, giltas: 520, antaras: 515, fafurion: 505, lindvior: 495, valakas: 545, pride_phantom_boss: 310, pride_vampire_boss: 340, pride_panther_boss: 385, pride_iris_boss: 410, pride_vander_boss: 455, pride_lich_boss: 495, pride_reaper_boss: 540 });
     var HEROIC_CAST_MULT = 1.25;
     var HEROIC_CAST_MIN_HP_PCT = 0.16;
     var POT_FROST_SEC = 8.0;
@@ -852,6 +852,10 @@
         if (!bossHallApi && typeof require === 'function') {
             try { bossHallApi = require('./rpg-boss-hall.js'); } catch (e) {}
         }
+        var toiApi = config.toiApi || root.MOD_RPG_TOI || null;
+        if (!toiApi && typeof require === 'function') {
+            try { toiApi = require('./rpg-toi.js'); } catch (e) {}
+        }
         var seed = config.seed || 20261128;
         var rng = createRng(seed);
         var saveId = config.saveId || 'rpg_sandbox_v03';
@@ -1196,6 +1200,9 @@
             if (useBossHallProfile) {
                 var diff = difficultyOverride || hallConfig.difficulty || ((liveSyncMode && player.lv >= 45) ? 'authentic' : 'practice');
                 var bid = bossIdOrMobId || (map && map.bossId) || 'baphomet';
+                if (toiApi && typeof toiApi.isToiBossId === 'function' && toiApi.isToiBossId(bid)) {
+                    return toiApi.buildToiCombatProfile(bid, diff);
+                }
                 if (bossHallApi && typeof bossHallApi.resolveBossCombatProfile === 'function') {
                     var profile = bossHallApi.resolveBossCombatProfile(bid, diff, dbMob);
                     return state.bossHall.oaths.length ? bossHallApi.applyOathsToBossProfile(profile, state.bossHall.oaths) : profile;
@@ -1279,6 +1286,7 @@
                 cdMult: bossStats ? (bossStats.cdMult || 1) : 1,
                 castDmgScale: bossStats ? (bossStats.castDmgScale || 1) : 1,
                 castBaseDmg: bossStats ? (Number(bossStats.castBaseDmg) || 0) : 0,
+                toiRareMult: bossStats ? (Number(bossStats.lootRareMult) || 1) : 1,
                 atkDmgScale: bossStats ? (Number(bossStats.atkDmgScale) || 1) : 1,
                 castFloorScale: bossStats ? (Number(bossStats.castFloorScale) || 1) : 1,
                 oathCastTimeScale: bossStats ? (Number(bossStats.oathCastTimeScale) || 1) : 1,
@@ -1328,11 +1336,22 @@
         }
 
         // 可破壞部位只有殿堂主王有；野外頭目與召喚物都是 null
+        function resolvePartSpecForBoss(bidOrMobId, mobId) {
+            if (toiApi && typeof toiApi.getToiFloorSpec === 'function') {
+                var tSp = toiApi.getToiFloorSpec(bidOrMobId) || toiApi.getToiFloorSpec(mobId);
+                if (tSp && tSp.breakablePart) return { id: tSp.id, part: Object.assign({ thresholdRatio: tSp.breakablePart.hpPct || 0.09 }, tSp.breakablePart) };
+            }
+            if (bossHallApi && typeof bossHallApi.getBossSpec === 'function') {
+                var spec = bossHallApi.getBossSpec(bidOrMobId);
+                if (spec && (!mobId || spec.mobId === mobId) && spec.breakablePart) return { id: spec.id, part: spec.breakablePart };
+            }
+            return null;
+        }
         function createPartBreak(sp, bossMaxHp) {
-            if (!map || !map.isBossHall || !bossHallApi || typeof bossHallApi.getBossSpec !== 'function') return null;
-            var spec = bossHallApi.getBossSpec(sp.bossId || sp.mobId);
-            var part = spec && spec.mobId === sp.mobId ? spec.breakablePart : null;
-            if (!part) return null;
+            if (!map || !map.isBossHall) return null;
+            var hit = resolvePartSpecForBoss(sp.bossId || sp.mobId, sp.mobId);
+            if (!hit) return null;
+            var part = hit.part;
             return {
                 id: part.id, name: part.name, actionLabel: part.actionLabel, effectDesc: part.effectDesc,
                 maxHp: partBreakMaxHp(part, bossMaxHp), dmg: 0, broken: false
@@ -1346,7 +1365,8 @@
         // 王補滿血重新開打（脫戰歸位、重生）：部位一併復原，門檻依目前血池重算
         function resetPartBreak(mob) {
             if (!mob.partBreak) return;
-            mob.partBreak.maxHp = partBreakMaxHp(bossHallApi.getBossSpec(mob.bossId).breakablePart, mob.maxHp);
+            var hit = resolvePartSpecForBoss(mob.bossId, mob.mobId);
+            if (hit) mob.partBreak.maxHp = partBreakMaxHp(hit.part, mob.maxHp);
             mob.partBreak.dmg = 0;
             mob.partBreak.broken = false;
         }
@@ -1405,8 +1425,9 @@
             if (mob.reflectWall && mob.reflectWall.until > state.simTimeSec) mob.reflectWall.ratio = GILTAS_BROKEN_WALL_REFLECT;
             if (mob.mobId === 'kurt' && mob.castState && mob.castState.stunKind === 'stun') mob.castState.stunOnHit = 0;
             if (mob.mobId === 'blackelder' && mob.waveQueue > 0) mob.waveQueue -= 1;
+            var pbSpecHit = resolvePartSpecForBoss(mob.bossId, mob.mobId);
             emit({
-                type: 'boss_part_broken', mobUid: mob.uid, mobName: mob.name, bossId: bossHallApi.getBossSpec(mob.bossId).id,
+                type: 'boss_part_broken', mobUid: mob.uid, mobName: mob.name, bossId: (pbSpecHit && pbSpecHit.id) || (bossHallApi ? bossHallApi.getBossSpec(mob.bossId).id : mob.bossId),
                 partId: pb.id, partName: pb.name, actionLabel: pb.actionLabel, effectDesc: pb.effectDesc,
                 u: mob.u, v: mob.v, bonusSigil: isFormalHall() && mob.difficultyTag !== 'practice' ? 1 : 0
             });
@@ -1418,8 +1439,9 @@
                 var m = state.mobs[i];
                 var pb = m.partBreak;
                 if (!pb || m.state === MOB_STATES.DEAD) continue;
+                var gbHit = resolvePartSpecForBoss(m.bossId, m.mobId);
                 return {
-                    mobUid: m.uid, bossId: bossHallApi.getBossSpec(m.bossId).id,
+                    mobUid: m.uid, bossId: (gbHit && gbHit.id) || (bossHallApi ? bossHallApi.getBossSpec(m.bossId).id : m.bossId),
                     id: pb.id, name: pb.name, actionLabel: pb.actionLabel, effectDesc: pb.effectDesc,
                     dmg: pb.dmg, maxHp: pb.maxHp, pct: Math.floor(pb.dmg / pb.maxHp * 100), broken: pb.broken
                 };
@@ -1659,7 +1681,8 @@
             var isBoss = mob.role === 'boss';
             var table = buildLootTable(mob);
             var partyMult = resolvePartyDropMult(mob);
-            var drops = rollLootTable(mob, table, partyMult, 1, null);
+            var toiMult = (mob && mob.toiRareMult > 1) ? mob.toiRareMult : 1;
+            var drops = rollLootTable(mob, table, partyMult, toiMult, null);
 
             // 頭目 1% 萬能藥（6 種擇一）；野外沿用原版 Lv.40 以上限制
             if (isBoss && ((map && map.isBossHall) || mob.lv >= 40) && rng() < BOSS_PANACEA_RATE * partyMult) {
@@ -1755,9 +1778,19 @@
                 hallReport = hallTracker
                     ? hallTracker.finalizeReport('victory', state.simTimeSec, { exp: expGain, gold: goldGain, drops: drops })
                     : { outcome: 'victory', bossId: mob.bossId || mob.mobId, bossName: mob.name, difficulty: mob.difficultyTag, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: expGain, gold: goldGain, drops: drops } };
+                var toiWinSpec = (toiApi && typeof toiApi.getToiFloorSpec === 'function')
+                    ? (toiApi.getToiFloorSpec(mob.bossId) || toiApi.getToiFloorSpec(mob.mobId))
+                    : null;
+                if (toiWinSpec) {
+                    hallReport.bossId = toiWinSpec.id;
+                    hallReport.bossName = toiWinSpec.displayName;
+                    hallReport.isToi = true;
+                    hallReport.toiFloorNum = toiWinSpec.floorNum;
+                    hallReport.toiFloorLabel = toiWinSpec.floorLabel;
+                }
                 hallReport.oaths = state.bossHall.oaths.slice();
                 hallReport.rush = getRushReport();
-                if (bossHallApi && typeof bossHallApi.computeSigilReward === 'function') {
+                if (!toiWinSpec && bossHallApi && typeof bossHallApi.computeSigilReward === 'function') {
                     hallReport.sigilReward = bossHallApi.computeSigilReward({
                         bossId: mob.bossId || mob.mobId,
                         difficulty: mob.difficultyTag,
@@ -1766,6 +1799,8 @@
                         oathIds: state.bossHall.oaths,
                         partBroken: isPartBroken(mob)
                     });
+                } else if (toiWinSpec) {
+                    hallReport.sigilReward = null;
                 }
                 var pb = mob.partBreak;
                 hallReport.partBreak = pb ? {
@@ -2093,6 +2128,16 @@
                     var failReport = hallTracker
                         ? hallTracker.finalizeReport('defeat', state.simTimeSec, { exp: 0, gold: 0, drops: [] })
                         : { outcome: 'defeat', bossId: map.bossId || 'baphomet', elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: 0, gold: 0, drops: [] } };
+                    var toiFailSpec = (toiApi && typeof toiApi.getToiFloorSpec === 'function')
+                        ? toiApi.getToiFloorSpec(map && map.bossId)
+                        : null;
+                    if (toiFailSpec) {
+                        failReport.bossId = toiFailSpec.id;
+                        failReport.bossName = toiFailSpec.displayName;
+                        failReport.isToi = true;
+                        failReport.toiFloorNum = toiFailSpec.floorNum;
+                        failReport.toiFloorLabel = toiFailSpec.floorLabel;
+                    }
                     failReport.oaths = state.bossHall.oaths.slice();
                     failReport.rush = getRushReport();
                     emit({ type: 'boss_hall_failed', report: failReport });
