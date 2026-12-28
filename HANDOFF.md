@@ -6,22 +6,22 @@
 
 ## 目前狀態（2026-12-29 · v5.5.1 手機選角／創角純 Flex/Grid 流式原生重構完成）
 
-- **本地最新已驗證版本 `v5.5.1`（`1229-0131` / `code-07a4005fe568`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1229-0131` / `code-07a4005fe568`）。
+- **本地最新已驗證版本 `v5.5.1`（`1229-0146` / `code-31cdd2928df0`），尚未 push，待使用者親口同意再推上線更新**。遠端 `mod/v4-unified`、`mod/private-mod` 與 `v5.0.1` 標籤目前仍在 `0509dd607`。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1229-0146` / `code-31cdd2928df0`）。
 - **使用者拍板決策**：
   - ① **完整保留原版地圖怪物生態不動**（`silver_knight` 照原作保留龍龜／黑騎士），以新手引導與預設出發 `新兵修練場`（`training`）解決新手動線；
   - ② **以電腦遊玩為主、手機偶爾檢視**，故僅將手機直式選角／創角重構為純 Flex/Grid 流式版面，不額外重寫一套手機遊戲主畫面以控管維護成本；
-  - ③ **手機創角保留原版《天堂》燙金 Georgia 襯線體英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），維持原味並於 2×3 Grid 軌道內零互撞。
+  - ③ **手機創角保留原版《天堂》燙金 Georgia 襯線體英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），並**隱藏手機直式創角人像**以換取 `390×844` 整頁一屏全覽無需捲動。
 - **下一步**：① 視使用者需要推送本批 `v5.0.2 ~ v5.5.1` 更新至遠端；② 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
 
-- **v5.5.1 手機直式選角／創角純 Flex/Grid 流式重構（1229-0131 · Antigravity 獨力實作，基準 8290e6c4b）**
+- **v5.5.1 手機直式選角／創角純 Flex/Grid 流式重構（1229-0146 · Antigravity 獨力實作，基準 8290e6c4b）**
   - **拔除手機版絕對像素座標（`css/style.css`、`styles/login-shrine.css`、`core/codex-service.js`、`ui/mobile-compact.js`，桌機版零變動）**：
     - 選角 `#load-art-stage` 改為 `display: flex; flex-direction: column` 純文流，`#load-page-tabs`／`#load-info-panel`／`#load-action-panel` 依序自然排版（`fitLoadStage()` 偵測為 Flex 時自動放手不再寫 `minHeight`）；
-    - 創角 `#creation-panel` 改為全螢幕覆蓋層內純 Flex/Grid 文流，6 項能力配點改為 `2×3` Grid 格並**完整保留原版燙金發光 Georgia 英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），以精準 Grid 軌道與自適應字級徹底消除 `Charisma`/`Intelligence` 左撞 `+` 按鈕問題，且將「開始遊戲」排於「返回」上方。
-  - **驗證**：擴充 `tests/unit/v550-newbie-ux.test.mjs`；雙簽章（`1229-0131` / `code-07a4005fe568`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（524/524、`FORBIDDEN_HITS=0`）**；真 Chrome 實測 `360×740`、`390×844`、`430×932` 三尺寸手機（`.scratch/newbie-playtest/verify-v551-mobile-flow.mjs`）皆 `overflowX=0`、`statOverlap=0`、`clsOverlap=0`、`allBtnInside=true`、`0 console.error`，並逐張高解析度目視審查截圖確認原味與零互撞。**未覆蓋**：實體手機觸控手感。
+    - 創角 `#creation-panel` 改為全螢幕覆蓋層內純 Flex/Grid 文流，**隱藏手機直式人像（`#creation-avatar-stage`）**讓 `390×844`（總高 `751px`）整頁從簡介到「返回」一屏到底無需捲動；6 項能力配點改為 `2×3` Grid 格並**完整保留原版燙金發光 Georgia 英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），徹底消除按鈕互撞。
+  - **驗證**：擴充 `tests/unit/v550-newbie-ux.test.mjs`；雙簽章（`1229-0146` / `code-31cdd2928df0`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（524/524、`FORBIDDEN_HITS=0`）**；真 Chrome 實測 `360×740`、`390×844`、`430×932` 三尺寸手機（`.scratch/newbie-playtest/verify-v551-mobile-flow.mjs`）皆 `overflowX=0`、`statOverlap=0`、`clsOverlap=0`、`allBtnInside=true`、`avatarHidden=true`、`0 console.error`，`390×844`／`430×932` 全頁一屏直達（`backBtnBottom=751`），並高解析目視確認零互撞。**未覆蓋**：實體手機觸控手感。
 
 - **v5.5.0 新手首玩體驗大體檢修復包（1229-0103 · 獨立新手子代理實玩 22 截圖體檢 → Antigravity 全套修復，基準 275cb13c6）**
   - **2D 討伐殿堂 P0 修復與新手防送死（`rpg/rpg-scene-report.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-entities.js`、`mod/mod-shell-integrate.js`、`ui/l1-dock.js`）**：

@@ -2260,19 +2260,8 @@ button.classic-skill-cell { cursor:pointer; }
         flex: 0 0 auto;
     }
     #creation-class-title { margin-bottom: 6px; font-size: 19px; flex: 0 0 auto; }
-    #class-desc { flex: 0 0 auto; height: 100px; max-height: 100px; overflow-y: auto; padding-right: 4px; font-size: 13px; line-height: 20px; }
-    #creation-avatar-stage {
-        position: relative;
-        z-index: 2;
-        flex: 0 0 auto;
-        left: auto;
-        top: auto;
-        width: 100%;
-        height: 150px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
+    #class-desc { flex: 0 0 auto; height: 120px; max-height: 120px; overflow-y: auto; padding-right: 4px; font-size: 13px; line-height: 20px; }
+    #creation-avatar-stage { display: none; }
     #creation-class-list {
         position: relative;
         z-index: 2;
