@@ -134,10 +134,10 @@
   background: var(--l1-active-btn) !important; border-color: var(--l1-gold-bright) !important;
   color: #fff4d6 !important; box-shadow: inset 0 0 6px rgba(242,229,198,0.22), 0 0 6px rgba(203,194,179,0.25) !important;
 }
-@media (max-width: 768px), (max-height: 520px) and (pointer: coarse) {
-  #load-art-stage { height: auto !important; min-height: 760px !important; padding-bottom: 20px !important; }
+@media (max-width: 600px) and (orientation: portrait) {
+  #load-art-stage { height: auto !important; min-height: 100dvh !important; padding-bottom: 24px !important; }
   #load-select-bg { opacity: 0.10 !important; }
-  #load-action-panel { left: 12px !important; top: 652px !important; width: calc(100% - 24px) !important; gap: 8px !important; }
+  #load-action-panel { position: relative !important; left: auto !important; top: auto !important; width: 100% !important; gap: 8px !important; }
   #load-action-panel > button { height: 44px !important; font-size: 14px !important; }
   #mod-load-slot-meta { grid-column: 1 / -1; margin-top: 2px; padding: 8px 10px; font-size: 12px; }
   #mod-load-trad-btn { height: 38px !important; font-size: 13px !important; }
@@ -199,14 +199,21 @@
 }
 @media (max-width: 600px) and (orientation: portrait) {
   .creation-class-btn .creation-class-label {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
     font-size: 11px;
-    padding: 1px 5px;
+    padding: 1px 4px;
+    margin-top: 1px;
   }
   #creation-pts {
-    left: 50% !important;
-    top: 636px !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
     font-size: 13px !important;
-    height: 30px !important;
+    height: 28px !important;
   }
 }
 #game-screen .panel {

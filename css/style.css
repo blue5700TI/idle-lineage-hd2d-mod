@@ -2089,38 +2089,51 @@ button.classic-skill-cell { cursor:pointer; }
     #login-version { margin-bottom: 6px; font-size: 14px !important; }
     #login-disclaimer { font-size: 9px !important; line-height: 1.45; }
 
-    /* Character select: two portrait rows, readable details, then compact actions. */
+    /* Character select: pure Flex/Grid flow on mobile portrait (no fixed pixel coordinates). */
     #load-select-panel:not(.hidden) {
         position: absolute;
         inset: 0;
         height: auto;
         min-height: 100dvh;
         display: block;
-        overflow: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
     }
     #load-art-stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
         width: 100%;
-        height: 780px;
+        height: auto;
+        min-height: 100dvh;
         max-height: none;
         aspect-ratio: auto;
-        overflow: hidden;
+        padding: 44px 12px 24px;
+        box-sizing: border-box;
+        overflow: visible;
         background: #090807;
     }
-    #load-select-bg { object-fit: cover; object-position: center top; opacity: .10; }
+    #load-select-bg { position: fixed; inset: 0; object-fit: cover; object-position: center top; opacity: .10; pointer-events: none; z-index: 0; }
     #load-select-overlay { display: none; }
     #load-slot-grid {
-        left: 12px;
-        top: 42px;
-        width: calc(100% - 24px);
-        height: 320px;
+        position: relative;
+        z-index: 2;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: auto;
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
         gap: 8px;
     }
     .load-slot-card {
         min-width: 0;
+        aspect-ratio: 4 / 3.35;
+        min-height: 136px;
         border: 1px solid rgba(124, 94, 57, .72);
-        background: rgba(0, 0, 0, .46);
+        background: rgba(0, 0, 0, .52);
         box-shadow: inset 0 0 20px rgba(0,0,0,.72);
     }
     .load-slot-card img { transform: scale(1.02); }
@@ -2129,11 +2142,18 @@ button.classic-skill-cell { cursor:pointer; }
     .load-slot-card[data-key="m_warrior"] img,
     .load-slot-card[data-key="f_warrior"] img { transform: scale(1.16); }
     #load-page-tabs {
-        left: 50%;
-        top: 370px;
-        width: 126px;
-        height: 40px;
-        transform: translateX(-50%);
+        position: relative;
+        z-index: 2;
+        left: auto;
+        top: auto;
+        width: auto;
+        height: auto;
+        transform: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        margin: 0 auto;
     }
     #load-page-tabs button {
         position: relative;
@@ -2145,50 +2165,50 @@ button.classic-skill-cell { cursor:pointer; }
         transform: none;
         border: 1px solid rgba(180, 139, 65, .62);
         color: #e6d4a4;
-        background: rgba(12, 10, 8, .8);
+        background: rgba(12, 10, 8, .85);
         font: 700 16px Georgia, serif;
         text-shadow: 0 1px 2px #000;
     }
     #load-page-1::after { content: "1"; }
     #load-page-2::after { content: "2"; }
     #load-info-panel {
-        left: 12px;
-        top: 418px;
-        width: calc(100% - 24px);
-        height: 222px;
+        position: relative;
+        z-index: 2;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: auto;
         padding: 10px 12px;
         border: 1px solid rgba(139, 104, 70, .72);
         background: rgba(20, 18, 17, .94);
         box-sizing: border-box;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px 12px;
     }
     .load-info-row {
-        width: 47% !important;
-        height: 30px;
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        width: auto !important;
+        height: auto;
+        min-height: 26px;
+        display: flex;
+        align-items: center;
         justify-content: space-between;
         gap: 6px;
+        padding: 3px 0;
         border-bottom: 1px solid rgba(103, 83, 65, .35);
         font-size: 11px;
     }
-    .load-info-row span { display: block; color: #c8b996; font-size: 10px; }
-    .load-info-row strong { width: 48%; padding: 0 3px; justify-content: flex-start; font-size: 11px; }
-    .load-info-row.name { left: 3%; top: 4%; }
-    .load-info-row.pledge { left: 3%; top: 18%; }
-    .load-info-row.class { left: 3%; top: 32%; }
-    .load-info-row.alignment { left: 3%; top: 46%; }
-    .load-info-row.hp { left: 3%; top: 60%; }
-    .load-info-row.mp { left: 3%; top: 74%; }
-    .load-info-row.ac { left: 3%; top: 88%; }
-    .load-info-row.lv { left: 51%; top: 4%; }
-    .load-info-row.str { left: 51%; top: 18%; }
-    .load-info-row.dex { left: 51%; top: 32%; }
-    .load-info-row.con { left: 51%; top: 46%; }
-    .load-info-row.wis { left: 51%; top: 60%; }
-    .load-info-row.cha { left: 51%; top: 74%; }
-    .load-info-row.int { left: 51%; top: 88%; }
+    .load-info-row span { display: block; color: #c8b996; font-size: 10.5px; white-space: nowrap; }
+    .load-info-row strong { width: auto; flex: 0 1 auto; min-width: 0; padding: 0 2px; justify-content: flex-end; text-align: right; font-size: 11.5px; }
     #load-action-panel {
-        left: 12px;
-        top: 652px;
-        width: calc(100% - 24px);
+        position: relative;
+        z-index: 2;
+        left: auto;
+        top: auto;
+        width: 100%;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
@@ -2199,46 +2219,72 @@ button.classic-skill-cell { cursor:pointer; }
     #load-btn-delete { grid-column: 1 / -1; }
     #load-btn-back { grid-column: 1 / -1; }
 
-    /* Character creation: a scrollable portrait composition with no overlapping controls. */
+    /* Character creation: pure Flex/Grid mobile flow inside full-screen overlay (zero overlap on 360px-430px). */
     #creation-panel:not(.hidden) {
-        position: absolute;
+        position: fixed;
+        inset: 0;
         left: 0;
         top: 0;
+        right: 0;
+        bottom: 0;
         transform: none;
+        display: flex !important;
+        flex-direction: column;
+        gap: 10px;
         width: 100%;
-        height: 928px;
-        min-height: 928px;
+        height: 100dvh;
+        min-height: 100dvh;
         max-height: none;
         aspect-ratio: auto;
         flex: 0 0 auto;
-        overflow: hidden;
+        padding: calc(44px + var(--orig-bar-h, 0px)) 12px 24px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overflow-x: hidden;
         background: #090807;
     }
-    #creation-bg-image { object-fit: cover; object-position: 62% top; opacity: .24; }
+    #creation-bg-image { position: fixed; inset: 0; object-fit: cover; object-position: 62% top; opacity: .16; pointer-events: none; z-index: 0; }
     #creation-class-desc-frame {
-        left: 12px;
-        top: 44px;
-        width: calc(100% - 24px);
-        height: 174px;
+        position: relative;
+        z-index: 2;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: auto;
         padding: 10px 14px;
         display: flex;
         flex-direction: column;
         box-sizing: border-box;
         border: 1px solid rgba(163, 124, 60, .68);
-        background: rgba(16, 13, 10, .88);
+        background: rgba(16, 13, 10, .90);
+        flex: 0 0 auto;
     }
-    #creation-class-title { margin-bottom: 6px; font-size: 20px; flex: 0 0 auto; }
-    #class-desc { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; font-size: 13.5px; line-height: 1.52; }
-    #creation-avatar-stage { left: 26%; top: 224px; width: 48%; height: 184px; }
+    #creation-class-title { margin-bottom: 6px; font-size: 19px; flex: 0 0 auto; }
+    #class-desc { flex: 0 0 auto; height: 100px; max-height: 100px; overflow-y: auto; padding-right: 4px; font-size: 13px; line-height: 20px; }
+    #creation-avatar-stage {
+        position: relative;
+        z-index: 2;
+        flex: 0 0 auto;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: 150px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
     #creation-class-list {
-        left: 12px;
-        top: 414px;
-        width: calc(100% - 24px);
-        height: 162px;
+        position: relative;
+        z-index: 2;
+        flex: 0 0 auto;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: auto;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        grid-template-rows: repeat(2, 76px);
-        gap: 6px 4px;
+        grid-template-rows: auto;
+        gap: 6px;
         pointer-events: auto;
     }
     .creation-class-btn,
@@ -2252,62 +2298,131 @@ button.classic-skill-cell { cursor:pointer; }
         left: auto;
         right: auto;
         top: auto;
-        width: 54px;
-        height: 54px;
-        justify-self: center;
+        width: 100%;
+        height: auto;
+        padding: 5px 2px 4px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        justify-self: stretch;
+    }
+    .creation-class-btn img {
+        width: 42px;
+        height: 42px;
+        object-fit: contain;
     }
     #creation-gender-panel {
-        left: 50%;
-        top: 582px;
-        width: 196px;
-        height: 46px;
-        padding: 0;
-        transform: translateX(-50%);
+        position: relative;
+        z-index: 2;
+        flex: 0 0 auto;
+        left: auto;
+        top: auto;
+        transform: none;
+        width: 100%;
+        height: auto;
+        padding: 2px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
     }
-    .creation-gender-btn { width: 44px; height: 44px; font-size: 30px; }
-    #creation-pts { left: 50%; top: 636px; width: auto; height: 30px; font-size: 13px; }
+    .creation-gender-btn { width: 44px; height: 44px; font-size: 28px; }
+    #stat-allocation {
+        position: relative;
+        inset: auto;
+        z-index: 2;
+        flex: 0 0 auto;
+        width: 100%;
+        height: auto;
+        padding: 10px;
+        box-sizing: border-box;
+        border: 1px solid rgba(163, 124, 60, .55);
+        background: rgba(16, 13, 10, .88);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        pointer-events: auto;
+    }
+    #creation-pts {
+        grid-column: 1 / -1;
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
+        justify-self: center;
+        width: auto;
+        height: 28px;
+        font-size: 13px;
+    }
     .creation-stat-control {
-        grid-template-columns: 30px 28px 28px;
-        gap: 6px;
-        width: 100px;
-        height: 32px;
+        position: relative;
+        left: auto !important;
+        top: auto !important;
+        width: 100%;
+        height: auto;
+        padding: 5px 7px;
+        box-sizing: border-box;
+        background: rgba(10, 9, 8, .75);
+        border: 1px solid rgba(126, 98, 56, .42);
+        display: grid;
+        grid-template-columns: minmax(2.4em, 1fr) 24px 28px 28px;
+        align-items: center;
+        gap: 5px;
     }
-    .creation-stat-control::before { right: calc(100% + 6px) !important; left: auto !important; font-size: 14px; text-align: right !important; }
-    .creation-stat-control.stat-str,
-    .creation-stat-control.stat-dex,
-    .creation-stat-control.stat-con { left: 30%; }
-    .creation-stat-control.stat-wis,
-    .creation-stat-control.stat-cha,
-    .creation-stat-control.stat-int { left: 74%; }
-    .creation-stat-control.stat-str,
-    .creation-stat-control.stat-wis { top: 676px; }
-    .creation-stat-control.stat-dex,
-    .creation-stat-control.stat-cha { top: 716px; }
-    .creation-stat-control.stat-con,
-    .creation-stat-control.stat-int { top: 756px; }
-    .creation-stat-value { min-width: 30px; font-size: 14px; }
+    .creation-stat-control::before {
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        top: auto !important;
+        transform: none !important;
+        font-family: 'Microsoft JhengHei', '微軟正黑體', sans-serif !important;
+        font-size: 13px !important;
+        text-align: left !important;
+        text-shadow: 0 1px 2px #000 !important;
+    }
+    .creation-stat-control.stat-str::before { content: "力量"; }
+    .creation-stat-control.stat-dex::before { content: "敏捷"; }
+    .creation-stat-control.stat-con::before { content: "體質"; }
+    .creation-stat-control.stat-wis::before { content: "精神"; }
+    .creation-stat-control.stat-cha::before { content: "魅力"; }
+    .creation-stat-control.stat-int::before { content: "智力"; }
+    .creation-stat-value { min-width: 0; font-size: 14px; text-align: center; }
     .creation-stat-btn { width: 28px; height: 28px; font-size: 14px; }
     #classic-mode-control {
-        left: 16px;
-        top: 804px;
-        width: 112px;
-        height: 44px;
+        position: relative;
+        z-index: 2;
+        left: auto !important;
+        top: auto !important;
+        width: 100%;
+        height: auto;
+        padding: 2px 2px;
         justify-content: flex-start;
         font-size: 13px;
     }
     #classic-mode-control input { width: 18px; height: 18px; }
     #btn-start.creation-start-button {
-        left: 136px;
-        top: 804px;
-        width: calc(100% - 150px);
+        position: relative;
+        z-index: 2;
+        order: 8;
+        left: auto !important;
+        top: auto !important;
+        width: 100%;
         height: 44px;
-        font-size: 14px;
+        flex: 0 0 auto;
+        font-size: 15px;
     }
     #creation-back-button {
-        left: 136px;
-        top: 856px;
-        width: calc(100% - 150px);
+        position: relative;
+        z-index: 2;
+        order: 9;
+        left: auto !important;
+        top: auto !important;
+        width: 100%;
         height: 40px;
+        flex: 0 0 auto;
         font-size: 14px;
     }
 }

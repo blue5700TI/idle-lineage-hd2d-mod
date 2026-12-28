@@ -14,13 +14,13 @@
     <title>放置天堂 - 單機完整版</title>
     <link rel="icon" type="image/png" href="assets/favicon.png">   <!-- 🖼️ 瀏覽器分頁圖示(favicon)：把你的圖放到 assets/favicon.png 即生效；可改 href 路徑或副檔名(.ico/.svg) -->
 
-    <link rel="stylesheet" href="css/style.css?v=a857e52836.9-login-layout">
+    <link rel="stylesheet" href="css/style.css?v=93c8da6e1b.9-login-layout">
     <link rel="stylesheet" href="css/floating-ui.css?v=f9232e9e67.5.100-audit-tail">
     <link rel="stylesheet" href="css/tailwind-built.css?v=c0926cfba4"><!-- 🔧 預編譯 Tailwind（取代執行期 JIT tailwind.js）：只含實際用到的 class，省 407KB runtime + 移除持續掃描 DOM 的成本。置於 style.css 之後以保留原 cascade（utility 平手時勝過自訂 class，與舊 JIT 注入順序一致） -->
     <!-- v4.0 全螢幕經典《天堂》客戶端原生樣式 -->
     <link rel="stylesheet" href="styles/tokens.css?v=a76c34ab4a">
     <link rel="stylesheet" href="styles/classic-theme.css?v=3bb387b183">
-    <link rel="stylesheet" href="styles/login-shrine.css?v=429c6c31a2">
+    <link rel="stylesheet" href="styles/login-shrine.css?v=6471587e6f">
     <link rel="stylesheet" href="styles/client-shell.css?v=4fb349950d">
     <link rel="stylesheet" href="styles/l1-field-stage.css?v=fae88a8cac">
     <link rel="stylesheet" href="styles/windows.css?v=758a24d1ff">
@@ -638,8 +638,8 @@
     <script src="core/offline-engine.js?v=b393121660"></script>
     <script src="core/world-systems.js?v=278f05ed68"></script>
     <script src="core/items-economy.js?v=544365cbe4"></script>
-    <script src="ui/mobile-compact.js?v=56d0ec9b25"></script>
-    <script src="core/codex-service.js?v=bf1678a8e3"></script>
+    <script src="ui/mobile-compact.js?v=410f44c0ed"></script>
+    <script src="core/codex-service.js?v=5b53ddbdd0"></script>
     <script src="core/wiki-codex.js?v=75154bbad4"></script>
     <!-- 存檔解壓快取：必須排在所有會讀 localStorage 的外掛之前（核心每殺一隻怪都重解壓一次血盟狀態） -->
     <!-- afk-synccompress：存檔即時壓縮（預設關）——開啟後把 _lzSet 換回同步壓縮，根治登出/多開後存檔未壓縮爆滿。緊接 lzcache、在任何會存檔的外掛之前 -->

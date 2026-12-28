@@ -239,7 +239,8 @@
         var panel = document.getElementById('load-action-panel');
         if (!stage || !panel) return;
         if (!_loadMQ) { try { _loadMQ = matchMedia(LOAD_MOBILE_MQ); } catch (e) { return; } }
-        if (!_loadMQ.matches) { stage.style.minHeight = ''; return; }   // 桌機是 aspect-ratio 版面，不可干預
+        // v5.5.1 起手機直式選角已改為純 Flex 文流（display:flex），由內容自然撐開高度，不再以絕對座標 offsetTop 覆寫 minHeight
+        if (!_loadMQ.matches || getComputedStyle(stage).display === 'flex') { stage.style.minHeight = ''; return; }
         stage.style.minHeight = (panel.offsetTop + panel.offsetHeight + LOAD_STAGE_PAD) + 'px';
     }
     function watchLoadStage() {
