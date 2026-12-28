@@ -110,8 +110,8 @@ test('v5.5.0: 登入頁清理上游口語、創角 8 職含中文職稱、倉庫
     assert.match(mobileJs, /justEntered\s*&&\s*window\.__afk\s*&&\s*window\.__afk\.last/, '手機進村僅於有離線結算摘要時自動展開日誌');
 
     const styleCss = fs.readFileSync('css/style.css', 'utf8');
-    for (const zhStat of ['力量', '敏捷', '體質', '精神', '魅力', '智力']) {
-        assert.ok(styleCss.includes(`content: "${zhStat}"`), `手機直式創角應使用中文短屬性名避免互撞：${zhStat}`);
+    for (const enStat of ['Strength', 'Dexterity', 'Constitution', 'Wisdom', 'Charisma', 'Intelligence']) {
+        assert.ok(styleCss.includes(`content: "${enStat}"`), `手機直式創角應保留原版燙金英文屬性名：${enStat}`);
     }
     assert.match(styleCss, /#stat-allocation\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/, '手機創角配點應採 2 欄 Grid 正常文流');
 });
