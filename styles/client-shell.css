@@ -1623,11 +1623,11 @@
   html.l1-v4-client #l1-chat-side-viewport #world-log {
     flex: 1 1 auto;
     height: 100%;
-    padding: 4px 10px 6px 10px;
+    padding: 5px 10px 6px 10px !important;
     margin: 0;
     font-family: var(--v4-font-ui);
-    font-size: 13px;
-    line-height: 1.42;
+    font-size: 12.5px !important;
+    line-height: 1.44 !important;
     color: #f2efe8;
     background: transparent;
     border: 0;
@@ -1635,6 +1635,18 @@
     box-shadow: none;
     overflow-y: auto;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.92);
+  }
+  html.l1-v4-client #l1-chat-viewport .log-entry,
+  html.l1-v4-client #l1-chat-side-viewport .log-entry {
+    font-size: 12.5px !important;
+    line-height: 1.44 !important;
+    padding: 1px 0 !important;
+  }
+  html.l1-v4-client #l1-chat-shell.is-dual-chat .l1-chat-left-pane {
+    padding-right: 4px;
+  }
+  html.l1-v4-client #l1-chat-shell.is-dual-chat #l1-chat-side {
+    border-left: 2px solid rgba(150, 119, 70, 0.55);
   }
 
   html.l1-v4-client #l1-chat-viewport #combat-log::-webkit-scrollbar,
@@ -2187,7 +2199,7 @@
     min-height: 0 !important;
     padding: 2px !important;
     gap: 0 !important;
-    background: rgba(10, 8, 7, 0.72) !important;
+    background: rgba(12, 10, 9, 0.94) !important;
     border: 1px solid rgba(140, 110, 64, 0.45) !important;
     border-radius: 0 !important;
     color: #efe2c4;
@@ -2196,6 +2208,9 @@
     overflow: hidden;
     box-shadow: none !important;
     transition: border-color 0.08s, background 0.08s;
+  }
+  html.l1-v4-client #l1-hotbar .rpg-slot-btn .rpg-slot-fmark {
+    display: none !important;
   }
 
   html.l1-v4-client .l1-quick-btn:hover,

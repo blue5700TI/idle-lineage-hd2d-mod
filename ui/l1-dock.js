@@ -682,13 +682,16 @@
       });
     }
 
+    var a15TotalSec = Number((a15 && a15.totalSec) || 0);
+    var goldPendingSample = (sessKills === 0 && killsPerMin <= 0 && a15TotalSec < 30);
+
     return {
       eff: {
         expPerHour: expHr,
         expPerHourText: expHr > 0 ? (formatCompactGold(expHr) + '/時') : '統計中',
         etaText: etaText,
-        goldPerHour: goldHr,
-        goldPerHourText: (goldHr < 0 ? '-' : '') + formatCompactGold(Math.abs(goldHr)) + '/時',
+        goldPerHour: goldPendingSample ? 0 : goldHr,
+        goldPerHourText: goldPendingSample ? '統計中' : ((goldHr < 0 ? '-' : '') + formatCompactGold(Math.abs(goldHr)) + '/時'),
         killsPerMinText: killsPerMin.toFixed(1) + '/分',
         bagUsed: bagUsed,
         bagDisposable: bagDisp,
@@ -2985,6 +2988,9 @@
       }
       var sbtn = target.closest('[data-sys]');
       if (sbtn) {
+        if (dockMode === 'rpg' && document.documentElement.classList.contains('l1-rpg-modal-open')) {
+          return;
+        }
         var sid = sbtn.getAttribute('data-sys');
         for (var k = 0; k < SYS_BUTTONS.length; k++) {
           if (SYS_BUTTONS[k].id === sid) {

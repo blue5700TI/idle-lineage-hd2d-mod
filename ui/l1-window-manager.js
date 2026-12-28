@@ -309,26 +309,65 @@
    */
   function placeBesideOpenWindows(def, viewport, occupied) {
     var base = computeDefaultRect(def, viewport);
+    var minY = 52;
+    if (base.y < minY) base = clampWindowRect({ x: base.x, y: minY, width: base.width, height: base.height }, viewport);
     if (!occupied || !occupied.length) return base;
-    var GAP = 8;
+    var GAP = 10;
     var cands = [base];
     for (var i = 0; i < occupied.length; i++) {
       var o = occupied[i];
-      cands.push({ x: o.x - base.width - GAP, y: base.y, width: base.width, height: base.height });
-      cands.push({ x: o.x + o.width + GAP, y: base.y, width: base.width, height: base.height });
+      cands.push({ x: o.x - base.width - GAP, y: Math.max(minY, base.y), width: base.width, height: base.height });
+      cands.push({ x: o.x + o.width + GAP, y: Math.max(minY, base.y), width: base.width, height: base.height });
     }
-    for (var k = 1; k <= 4; k++) {
-      cands.push({ x: base.x - 36 * k, y: base.y + 30 * k, width: base.width, height: base.height });
+    for (var k = 1; k <= 5; k++) {
+      cands.push({ x: 16 + 44 * k, y: Math.max(minY, 54 + 34 * k), width: base.width, height: base.height });
+      cands.push({ x: base.x - 44 * k, y: Math.max(minY, base.y + 34 * k), width: base.width, height: base.height });
     }
     var best = base;
     var bestCost = Infinity;
     for (var c = 0; c < cands.length; c++) {
       var r = clampWindowRect(cands[c], viewport);
+      if (r.y < minY && viewport && viewport.height > base.height + minY + 12) {
+        r = clampWindowRect({ x: r.x, y: minY, width: r.width, height: r.height }, viewport);
+      }
       var cost = 0;
-      for (var j = 0; j < occupied.length; j++) cost += overlapArea(r, occupied[j]);
+      for (var j = 0; j < occupied.length; j++) {
+        cost += overlapArea(r, occupied[j]);
+        // 若標題列幾乎完全重疊（dx < 26 且 dy < 26），加重懲罰避免後開視窗把前視窗整塊壓死
+        if (Math.abs(r.x - occupied[j].x) < 28 && Math.abs(r.y - occupied[j].y) < 28) {
+          cost += 45000;
+        }
+      }
       if (cost < bestCost) { best = r; bestCost = cost; }
     }
     return best;
+  }
+
+  /**
+   * 純函式：判斷常駐視窗是否應於進村時自動開啟
+   * - 單人新手（無同行夥伴且帳號存檔角數 <= 1）首次進村不自動強開左上角「組隊（單人）」浮窗，避免白遮畫面。
+   */
+  function shouldAutoOpenPinnedWindow(winId, ctx) {
+    ctx = ctx || {};
+    if (winId === 'community') {
+      var pCount = Number(ctx.partyCount || 0);
+      var roleCount = Number(ctx.savedRoleCount != null ? ctx.savedRoleCount : 2);
+      if (pCount <= 0 && roleCount <= 1) return false;
+    }
+    return true;
+  }
+
+  function countSavedRoles() {
+    var count = 0;
+    try {
+      if (typeof window !== 'undefined' && typeof window.slotSummary === 'function') {
+        for (var s = 1; s <= 16; s++) {
+          if (window.slotSummary(s)) count++;
+        }
+        return count;
+      }
+    } catch (e) {}
+    return 2;
   }
 
   /**
@@ -2312,12 +2351,14 @@
     var p = getLivePlayer();
     var ready = isGameScreenVisible() && !isRpg && !!(p && p.cls);
     var changed = false;
+    var savedRoles = ready ? countSavedRoles() : 0;
     for (var i = 0; i < WINDOW_DEFS.length; i++) {
       var d = WINDOW_DEFS[i];
       if (!d.defaultPinned) continue;
       var st = store.getState(d.id);
       if (!st) continue;
-      if (ready && st.pinned && !st.open && !st.minimized) {
+      if (ready && st.pinned && !st.open && !st.minimized &&
+          shouldAutoOpenPinnedWindow(d.id, { partyCount: partyCount, savedRoleCount: savedRoles })) {
         var hadOther = store.getOpenIds().length > 0;
         var prevTop = store.getTopId();
         prepareAutoPos(d.id);
@@ -2329,6 +2370,7 @@
       }
     }
     if (changed) syncAllWindows();
+    syncNewbieAndDeathOverlays();
   }
 
   function openWindow(id, subTab) {
@@ -2564,6 +2606,129 @@
     }
   }
 
+  var lastGuideVisible = null;
+  var lastDeathVisible = null;
+  var lastDeathHasInPlace = null;
+
+  function isNewbieGuideDismissed() {
+    try { return !!(typeof sessionStorage !== 'undefined' && sessionStorage.getItem('l1_newbie_guide_dismissed') === '1'); } catch (e) { return false; }
+  }
+
+  function dismissNewbieGuide() {
+    try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('l1_newbie_guide_dismissed', '1'); } catch (e) {}
+    var el = document.getElementById('l1-newbie-guide-card');
+    if (el) el.classList.add('hidden');
+    lastGuideVisible = false;
+  }
+
+  function ensureNewbieGuideEl() {
+    var el = document.getElementById('l1-newbie-guide-card');
+    if (el) return el;
+    el = document.createElement('aside');
+    el.id = 'l1-newbie-guide-card';
+    el.className = 'l1-newbie-guide-card hidden';
+    el.setAttribute('aria-label', '新手冒險指引');
+    el.innerHTML =
+      '<div class="l1-ng-head">' +
+        '<span>冒險啟程指引</span>' +
+        '<button type="button" id="l1-ng-close" class="l1-ng-x" title="關閉指引">關閉</button>' +
+      '</div>' +
+      '<ol class="l1-ng-steps">' +
+        '<li>點上方 <b>出發</b> 前往 <b>新兵修練場</b> 安心練功（銀騎士村周邊有高等龍龜，建議 Lv.15 後再前往）。</li>' +
+        '<li>村內可找雜貨商 <b>格林</b> 買紅水；點右下角圖示開啟 <b>能力／裝備／背包</b>。</li>' +
+        '<li>角色 <b>Lv.15</b> 裝備成形後，再點上方 <b>討伐殿堂</b> 挑戰 2D 實戰頭目。</li>' +
+      '</ol>' +
+      '<div class="l1-ng-actions">' +
+        '<button type="button" id="l1-ng-go-train" class="l1-ng-btn is-primary">前往新兵修練場</button>' +
+        '<button type="button" id="l1-ng-dismiss" class="l1-ng-btn">我知道了</button>' +
+      '</div>';
+    el.addEventListener('click', function (e) {
+      if (e.target && (e.target.id === 'l1-ng-close' || e.target.id === 'l1-ng-dismiss')) {
+        dismissNewbieGuide();
+        return;
+      }
+      if (e.target && e.target.id === 'l1-ng-go-train') {
+        dismissNewbieGuide();
+        try {
+          if (typeof window.departToLastBattle === 'function') window.departToLastBattle();
+          else if (typeof window.setMapSelectors === 'function' && typeof window.changeMap === 'function') {
+            window.setMapSelectors('training');
+            window.changeMap();
+          }
+        } catch (err) {}
+      }
+    });
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function ensureIdleDeathOverlayEl() {
+    var el = document.getElementById('l1-idle-death-overlay');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'l1-idle-death-overlay';
+    el.className = 'l1-idle-death-overlay hidden';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', '角色已陣亡');
+    el.innerHTML =
+      '<div class="l1-ido-card">' +
+        '<div class="l1-ido-title">角色已陣亡</div>' +
+        '<div class="l1-ido-desc">戰鬥已暫停，請祈求復活返回安全村莊整備，再重新出發。</div>' +
+        '<div class="l1-ido-actions">' +
+          '<button type="button" id="l1-ido-revive" class="l1-ido-btn is-primary">祈求復活回村</button>' +
+          '<button type="button" id="l1-ido-revive-inplace" class="l1-ido-btn hidden">原地復活</button>' +
+        '</div>' +
+      '</div>';
+    el.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'l1-ido-revive') {
+        try { if (typeof window.revive === 'function') window.revive(); } catch (err) {}
+        syncNewbieAndDeathOverlays();
+      } else if (e.target && e.target.id === 'l1-ido-revive-inplace') {
+        try { if (typeof window.reviveInPlace === 'function') window.reviveInPlace(); } catch (err) {}
+        syncNewbieAndDeathOverlays();
+      }
+    });
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function syncNewbieAndDeathOverlays() {
+    if (typeof document === 'undefined') return;
+    var isRpg = document.documentElement.classList.contains('l1-mode-rpg');
+    var p = getLivePlayer();
+    var ready = isGameScreenVisible() && !isRpg && !!(p && p.cls);
+    var ms = (typeof mapState !== 'undefined' && mapState) ? mapState : (typeof window !== 'undefined' ? window.mapState : null);
+    var selEl = document.getElementById('map-select');
+    var curMap = (ms && ms.current) ? String(ms.current) : (selEl && selEl.value ? String(selEl.value) : '');
+    var inTown = curMap.indexOf('town_') === 0;
+    var wantGuide = !!(ready && activeDesktop && inTown && !p.dead && Number(p.lv || 1) <= 5 && !isNewbieGuideDismissed());
+    if (wantGuide !== lastGuideVisible) {
+      lastGuideVisible = wantGuide;
+      if (wantGuide) {
+        ensureNewbieGuideEl().classList.remove('hidden');
+      } else {
+        var gEl = document.getElementById('l1-newbie-guide-card');
+        if (gEl) gEl.classList.add('hidden');
+      }
+    }
+    var wantDeath = !!(ready && p.dead);
+    var inPlaceBtnOrig = document.getElementById('btn-revive-inplace');
+    var hasInPlace = !!(wantDeath && inPlaceBtnOrig && !inPlaceBtnOrig.classList.contains('hidden'));
+    if (wantDeath !== lastDeathVisible || hasInPlace !== lastDeathHasInPlace) {
+      lastDeathVisible = wantDeath;
+      lastDeathHasInPlace = hasInPlace;
+      if (wantDeath) {
+        var dEl = ensureIdleDeathOverlayEl();
+        dEl.classList.remove('hidden');
+        var ipBtn = dEl.querySelector('#l1-ido-revive-inplace');
+        if (ipBtn) ipBtn.classList.toggle('hidden', !hasInPlace);
+      } else {
+        var dHide = document.getElementById('l1-idle-death-overlay');
+        if (dHide) dHide.classList.add('hidden');
+      }
+    }
+  }
+
   function init() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (store) return;
@@ -2591,6 +2756,7 @@
       tacticLiveTimer = window.setInterval(function () {
         if (typeof document !== 'undefined' && document.hidden) return;
         refreshVisibleTacticContainers();
+        syncNewbieAndDeathOverlays();
         var curRecOn = isShellRecruitEnabled();
         if (curRecOn !== lastShellRecruitOn) {
           lastShellRecruitOn = curRecOn;
@@ -2618,6 +2784,7 @@
     setPartyCount: setPartyCount,
     computeDefaultRect: computeDefaultRect,
     placeBesideOpenWindows: placeBesideOpenWindows,
+    shouldAutoOpenPinnedWindow: shouldAutoOpenPinnedWindow,
     shouldUseDesktopClient: shouldUseDesktopClient,
     createWindowStateStore: createWindowStateStore,
     resolveWindowTarget: resolveWindowTarget,

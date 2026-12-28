@@ -348,6 +348,7 @@
                 + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')) + '</button>'
                 + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
                 + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
+                + '  <button id="rpg-rep-exit-idle" class="rpg-rep-btn" type="button" style="border-color:#9e3c34;color:#f7c5be">返回放置</button>'
                 + '</div>';
 
             var claimToi = battleReportBodyEl.querySelector('#rpg-rep-toi-claim');
@@ -424,6 +425,15 @@
                 if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
                 switchMap('talking_island_outskirts');
             });
+            var exitIdleBtn = battleReportBodyEl.querySelector('#rpg-rep-exit-idle');
+            if (exitIdleBtn) {
+                exitIdleBtn.addEventListener('click', function () {
+                    rpgSfx.playCue('ui_click');
+                    battleReportModalEl.style.display = 'none';
+                    syncModalOpenClass();
+                    if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene();
+                });
+            }
 
             battleReportModalEl.style.display = 'flex';
             syncModalOpenClass();

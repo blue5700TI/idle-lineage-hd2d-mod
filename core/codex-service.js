@@ -205,9 +205,9 @@
         + '#load-page-tabs button.active{background:radial-gradient(circle, rgba(255,241,178,.24) 0%, rgba(232,185,75,.14) 42%, rgba(255,220,105,.045) 68%, transparent 82%);}'
         // ── 手機直式版（<=600px 且 portrait）：隱藏雕花圖，維持 4 顆 44×44 橫排清晰按鈕 ──
         + '@media (max-width:600px) and (orientation:portrait){'
-        + '#load-page-tabs{left:50% !important;top:524px !important;width:max-content !important;height:48px !important;transform:translateX(-50%) !important;display:flex !important;justify-content:center !important;align-items:center !important;gap:10px !important;flex-wrap:nowrap !important;}'
+        + '#load-page-tabs{left:50% !important;top:370px !important;width:max-content !important;height:40px !important;transform:translateX(-50%) !important;display:flex !important;justify-content:center !important;align-items:center !important;gap:10px !important;flex-wrap:nowrap !important;}'
         + '#load-page-tabs #load-page-bar-art{display:none !important;}'
-        + '#load-page-tabs button,#load-page-tabs #load-page-1,#load-page-tabs #load-page-2,#load-page-tabs #load-page-3,#load-page-tabs #load-page-4{position:relative !important;left:auto !important;right:auto !important;top:auto !important;bottom:auto !important;transform:none !important;width:44px !important;height:44px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;border-radius:50% !important;border:1px solid rgba(180,139,65,.62) !important;background:rgba(12,10,8,.82);color:#e6d4a4 !important;font:italic 400 18px "Times New Roman",Georgia,serif !important;text-shadow:0 1px 2px #000 !important;}'
+        + '#load-page-tabs button,#load-page-tabs #load-page-1,#load-page-tabs #load-page-2,#load-page-tabs #load-page-3,#load-page-tabs #load-page-4{position:relative !important;left:auto !important;right:auto !important;top:auto !important;bottom:auto !important;transform:none !important;width:38px !important;height:38px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;border-radius:50% !important;border:1px solid rgba(180,139,65,.62) !important;background:rgba(12,10,8,.82);color:#e6d4a4 !important;font:italic 400 16px "Times New Roman",Georgia,serif !important;text-shadow:0 1px 2px #000 !important;}'
         + '#load-page-tabs button.active{color:#f4e2b4 !important;background:radial-gradient(circle, rgba(255,241,178,.24) 0%, rgba(232,185,75,.14) 48%, rgba(12,10,8,.86) 82%) !important;}'
         + '}';
 
@@ -2746,13 +2746,12 @@
 
     function injectCSS() {
       var css = [
-        /* 浮在畫面最頂端,刻意不讓開官方版指引橫幅——直接蓋在它上面(使用者要求),把遊戲畫面完整留給遊戲。
-           z-index 用 int 上限與橫幅打平,再靠 DOM 順序壓過它(見 ensureContainer)。toast 是點擊回饋、3.5 秒自動消失。 */
-        '#m-toast-wrap{position:fixed;left:50%;transform:translateX(-50%);top:14px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;width:min(92vw,420px);pointer-events:none;}',
-        '#m-toast-wrap .m-toast{pointer-events:auto;background:rgba(15,23,42,.96);border:1px solid #334155;border-left:3px solid #38bdf8;border-radius:10px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.5);color:#e2e8f0;font-size:14px;line-height:1.5;word-break:break-word;opacity:0;transform:translateY(-10px);transition:opacity .22s ease,transform .22s ease;}',
+        /* 浮在手機狀態列正下方，避開頂部 HP/MP 血條不遮擋，並採暗金古典石板風格。toast 是點擊回饋、3.5 秒自動消失。 */
+        '#m-toast-wrap{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--orig-bar-h, 0px) + 76px);z-index:2147483647;display:flex;flex-direction:column;gap:8px;width:min(92vw,420px);pointer-events:none;}',
+        '#m-toast-wrap .m-toast{pointer-events:auto;background:rgba(24,21,18,.96);border:1px solid #7d6239;border-left:3px solid #d4af63;border-radius:3px;padding:9px 13px;box-shadow:0 6px 20px rgba(0,0,0,.72);color:#f2e7ce;font-size:13.5px;line-height:1.48;word-break:break-word;opacity:0;transform:translateY(-10px);transition:opacity .22s ease,transform .22s ease;}',
         '#m-toast-wrap .m-toast.m-toast-in{opacity:1;transform:translateY(0);}',
         '#m-toast-wrap .m-toast-line + .m-toast-line{margin-top:4px;}',
-        '#m-toast-wrap .m-toast-more{color:#94a3b8;font-size:12px;margin-bottom:4px;}'
+        '#m-toast-wrap .m-toast-more{color:#b8a789;font-size:12px;margin-bottom:4px;}'
       ].join('\n');
       var st = document.createElement('style');
       st.id = 'm-toast-style';

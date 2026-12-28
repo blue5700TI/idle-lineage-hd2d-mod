@@ -1139,3 +1139,83 @@ body.m-mobile[data-afk-mobname="locked"] #battle-view .mob-target.active .mob-na
 }
 #map-lock-hint.hidden { display: none; }
 #map-lock-hint:hover { border-color: #f2cf84; color: #fff2cc; }
+
+/* === v5.5.0 全視口共用倉庫去藍灰與放置野外陣亡中央復活覆層 === */
+#warehouse-window-content button[class*="bg-sky-"],
+#warehouse-window-content button[class*="bg-blue-"],
+#warehouse-window-content button[class*="bg-cyan-"],
+#warehouse-window-content button[style*="#0c4a5e"],
+#warehouse-window-content button[style*="#1e3a5f"],
+#warehouse-window-content button[style*="#0e7490"],
+#warehouse-window-content button[style*="#2563eb"] {
+  background: linear-gradient(180deg, #4c3921 0%, #261b0e 100%) !important;
+  border: 1px solid #b59254 !important;
+  color: #fff2cf !important;
+  border-radius: 2px !important;
+}
+#warehouse-window-content button[class*="bg-sky-"]:hover,
+#warehouse-window-content button[class*="bg-blue-"]:hover,
+#warehouse-window-content button[class*="bg-cyan-"]:hover,
+#warehouse-window-content button[style*="#0c4a5e"]:hover,
+#warehouse-window-content button[style*="#1e3a5f"]:hover,
+#warehouse-window-content button[style*="#0e7490"]:hover,
+#warehouse-window-content button[style*="#2563eb"]:hover {
+  border-color: #f0cf82 !important;
+  filter: brightness(1.14);
+}
+.l1-idle-death-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9550;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 16px;
+}
+.l1-idle-death-overlay.hidden { display: none; }
+.l1-idle-death-overlay .l1-ido-card {
+  pointer-events: auto;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 18px;
+  background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat rgba(20, 14, 14, 0.96);
+  border: 7px solid #964438;
+  border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 9px repeat;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.92), 0 0 24px rgba(156, 36, 28, 0.35);
+  text-align: center;
+  color: #f2e5cc;
+}
+.l1-idle-death-overlay .l1-ido-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f4a498;
+  margin-bottom: 6px;
+  text-shadow: 0 1px 3px #000;
+}
+.l1-idle-death-overlay .l1-ido-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d9cbb2;
+  margin-bottom: 14px;
+}
+.l1-idle-death-overlay .l1-ido-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.l1-idle-death-overlay .l1-ido-btn {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(180deg, #3c342c 0%, #201b17 100%);
+  border: 1px solid #8c744c;
+  color: #efe2c6;
+}
+.l1-idle-death-overlay .l1-ido-btn.is-primary {
+  background: linear-gradient(180deg, #6e2820 0%, #3d1410 100%);
+  border-color: #d48c78;
+  color: #fff2e8;
+}
+.l1-idle-death-overlay .l1-ido-btn:hover { filter: brightness(1.15); }

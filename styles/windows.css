@@ -665,15 +665,15 @@
     filter: brightness(1.15);
   }
 
-  /* ── NPC 互動視窗：在滿版城鎮上方呈現居中古典 9-Slice 浮窗，不擠掉城鎮風景 ── */
+  /* ── NPC 互動視窗：在滿版城鎮上方呈現居中古典 9-Slice 浮窗，不擠掉城鎮風景與右下分頁 ── */
   html.l1-v4-client #town-interaction-container:not(.hidden) {
     position: fixed;
-    top: calc(52px + var(--orig-bar-h, 0px));
+    top: calc(50px + var(--orig-bar-h, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 40;
     width: min(760px, calc(100vw - 48px));
-    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 72px);
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 96px);
     margin: 0;
     background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat #1c1a1c;
     border: 10px solid #8a7e6e;
@@ -681,10 +681,153 @@
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(226, 194, 126, 0.25);
   }
 
-  /* 共用倉庫與物品操作彈窗置頂於領域視窗之上 */
+  /* 共用倉庫與物品操作彈窗置頂於領域視窗之上，並限制在安全舞台區不壓地圖列與底部 HUD */
   html.l1-v4-client #warehouse-window:not(.hidden) {
     z-index: 38;
   }
+  html.l1-v4-client #warehouse-window:not(.hidden) #warehouse-window-frame {
+    top: calc(50px + var(--orig-bar-h, 0px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 74px) !important;
+    height: min(520px, calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 74px)) !important;
+  }
+  #warehouse-window-content button[class*="bg-sky-"],
+  #warehouse-window-content button[class*="bg-blue-"],
+  #warehouse-window-content button[class*="bg-cyan-"] {
+    background: linear-gradient(180deg, #4c3921 0%, #261b0e 100%) !important;
+    border: 1px solid #b59254 !important;
+    color: #fff2cf !important;
+    border-radius: 2px !important;
+  }
+  #warehouse-window-content button[class*="bg-sky-"]:hover,
+  #warehouse-window-content button[class*="bg-blue-"]:hover,
+  #warehouse-window-content button[class*="bg-cyan-"]:hover {
+    border-color: #f0cf82 !important;
+    filter: brightness(1.14);
+  }
+
+  /* ── v5.5.0 新手首次進村啟程指引卡與放置野外陣亡中央復活提示 ── */
+  .l1-newbie-guide-card {
+    position: fixed;
+    top: calc(56px + var(--orig-bar-h, 0px));
+    left: 16px;
+    z-index: 30;
+    width: min(332px, calc(100vw - 32px));
+    padding: 10px 12px 11px;
+    background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat rgba(22, 19, 16, 0.96);
+    border: 6px solid #8a734a;
+    border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 8px repeat;
+    color: #eee2c6;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86);
+    font-family: "Microsoft JhengHei", sans-serif;
+  }
+  .l1-newbie-guide-card .l1-ng-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+    border-bottom: 1px solid rgba(182, 142, 76, 0.45);
+    color: #f6dc9c;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .l1-newbie-guide-card .l1-ng-x {
+    background: linear-gradient(180deg, #3c3228 0%, #201a14 100%);
+    border: 1px solid #8a6a38;
+    color: #e6d5b2;
+    font-size: 11px;
+    padding: 1px 7px;
+    cursor: pointer;
+  }
+  .l1-newbie-guide-card .l1-ng-steps {
+    margin: 0 0 9px;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #dfd4bc;
+  }
+  .l1-newbie-guide-card .l1-ng-steps li { margin-bottom: 4px; }
+  .l1-newbie-guide-card .l1-ng-steps b { color: #f6d585; }
+  .l1-newbie-guide-card .l1-ng-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .l1-newbie-guide-card .l1-ng-btn {
+    flex: 1;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    background: linear-gradient(180deg, #342f2a 0%, #1d1a18 100%);
+    border: 1px solid #7d6847;
+    color: #e6dac0;
+    cursor: pointer;
+  }
+  .l1-newbie-guide-card .l1-ng-btn.is-primary {
+    background: linear-gradient(180deg, #5c431f 0%, #30200d 100%);
+    border-color: #d4ae60;
+    color: #fff3cf;
+  }
+  .l1-newbie-guide-card .l1-ng-btn:hover { filter: brightness(1.14); }
+
+  .l1-idle-death-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    padding-bottom: 120px;
+  }
+  .l1-idle-death-overlay.hidden { display: none !important; }
+  .l1-idle-death-overlay .l1-ido-card {
+    pointer-events: auto;
+    width: min(360px, calc(100vw - 32px));
+    padding: 16px 18px;
+    background: url("../rpg/ui/l1_slate_tile_hd.png?v=l1hd3") repeat rgba(20, 14, 14, 0.96);
+    border: 7px solid #964438;
+    border-image: url("../rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2") 64 / 9px repeat;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.92), 0 0 24px rgba(156, 36, 28, 0.35);
+    text-align: center;
+    color: #f2e5cc;
+  }
+  .l1-idle-death-overlay .l1-ido-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f4a498;
+    margin-bottom: 6px;
+    text-shadow: 0 1px 3px #000;
+  }
+  .l1-idle-death-overlay .l1-ido-desc {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d9cbb2;
+    margin-bottom: 14px;
+  }
+  .l1-idle-death-overlay .l1-ido-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .l1-idle-death-overlay .l1-ido-btn {
+    flex: 1;
+    padding: 8px 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    background: linear-gradient(180deg, #3c342c 0%, #201b17 100%);
+    border: 1px solid #8c744c;
+    color: #efe2c6;
+  }
+  .l1-idle-death-overlay .l1-ido-btn.is-primary {
+    background: linear-gradient(180deg, #6e2820 0%, #3d1410 100%);
+    border-color: #d48c78;
+    color: #fff2e8;
+  }
+  .l1-idle-death-overlay .l1-ido-btn:hover { filter: brightness(1.15); }
 
   html.l1-v4-client #item-modal:not(.hidden) {
     z-index: 44;

@@ -87,7 +87,7 @@ const MAP_CATEGORIES = {
 //  ⚠️新增地圖時：除了加進 MAP_CATEGORIES，也要在此對應地區補一筆，否則該圖不會出現在下拉。
 const MAP_REGIONS = [
     { key: 'silverknight', label: '銀騎士村', maps: [
-        {v:'town_silver_knight', t:'銀騎士村莊'}, {v:'silver_knight', t:'銀騎士村周邊'}, {v:'training', t:'新兵修練場'}
+        {v:'town_silver_knight', t:'銀騎士村莊'}, {v:'training', t:'新兵修練場'}, {v:'silver_knight', t:'銀騎士村周邊'}
     ]},
     { key: 'fairyforest', label: '妖精森林', maps: [
         {v:'town_elf', t:'妖精森林村莊'}, {v:'zone_01', t:'妖精森林周邊'},
@@ -904,6 +904,11 @@ function departToLastBattle() {
         logSys('<span class="text-slate-400">沒有可出發地圖，請至海音找依斯巴搭船前往遺忘之島。</span>');
         return;
     }
+    if (!tgt && DB.maps && DB.maps.training) {
+        tgt = 'training';
+        player.lastBattleMap = 'training';
+        logSys('<span class="text-amber-300">新手首次出發：已為你導往【新兵修練場】練功！</span>');
+    }
     if (!tgt || (!DB.maps[tgt] && !KING_ROOMS[tgt])) { logSys('<span class="text-slate-400">尚無上一張戰鬥地圖，請從地圖選單選擇前往。</span>'); return; }
     if (KING_ROOMS[tgt]) {   // 🔧 鑰匙閘改用「該房自己的鑰匙」(_kr.key)——底比斯歐西里斯祭壇需 item_thebes_altar_key，不再誤用 item_king_key（修：持軍王鑰匙竟能直接「出發」回祭壇）
         let _kk = KING_ROOMS[tgt].key || 'item_king_key';
@@ -1539,6 +1544,7 @@ function changeMap(force) {
         renderMobs();
     }
     syncMapSelectors();   // 切換完成後，同步分類選單與地圖選單為目前所在地圖
+    if (typeof updateUI === 'function') updateUI();   // 立即同步頂部「出發／回村」按鈕與區域狀態
 }
 
 // ===== 🔮 席琳神殿：祈禱（席琳的世界 開關介面）=====

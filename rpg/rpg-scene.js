@@ -54,15 +54,15 @@
         { url: 'rpg/rpg-combat.js?v=62f9b4177b', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=952faf42ea', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=9dca587487', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=f285946532', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=935fb8f658', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=7ec6be80fe', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-report.js?v=e9a5345f8a', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=95fdd5cb61', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=0b83142eea', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=509564ab4e', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
@@ -545,13 +545,14 @@
         var bossHallLedger = (bossHallApi && typeof bossHallApi.createBossHallLedger === 'function')
             ? bossHallApi.createBossHallLedger(undefined, resolveLedgerScopeKey())
             : null;
-        var initHallMode = (options.initialHallMode === 'rush' || options.initialHallMode === 'chronicle' || options.initialHallMode === 'single')
+        var isLowLvNewbie = !!(hasLiveRole && !trialSpec && Number(preset.lv || 1) < 15);
+        var initHallMode = (!isLowLvNewbie && (options.initialHallMode === 'rush' || options.initialHallMode === 'chronicle' || options.initialHallMode === 'single'))
             ? options.initialHallMode
             : 'single';
         var hallState = {
             hallMode: initHallMode,
             selectedBossId: (trialSpec && trialSpec.bossId) || options.selectedBossId || (options.mapOpts && options.mapOpts.bossId) || 'blackelder',
-            selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || (hasLiveRole && !trialSpec ? 'authentic' : 'practice'),
+            selectedDifficulty: (trialSpec && trialSpec.difficulty) || options.difficulty || (hasLiveRole && !trialSpec && !isLowLvNewbie ? 'authentic' : 'practice'),
             formalEntry: false,
             trialLabel: trialSpec ? (trialSpec.label || '試穿配裝') : null,
             sandboxPowerTier: preset.powerTier || 'lv55',

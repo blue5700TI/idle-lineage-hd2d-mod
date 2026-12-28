@@ -1321,7 +1321,7 @@
                     }
                 }
 
-                if (!ui.rushModalOpen) {
+                if (!ui.rushModalOpen && !(ctx.hud && ctx.hud.isAnyModalOpen && ctx.hud.isAnyModalOpen())) {
                     engine.advance(realDtMs);
                     this.consumeCombatEvents();
                 }

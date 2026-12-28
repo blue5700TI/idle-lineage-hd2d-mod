@@ -151,7 +151,7 @@
         var st = document.createElement('style');
         st.id = BASE_STYLE_ID;
         st.textContent = [
-            'html.l1-integrated #mod-inline-rpg-btn{background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:5px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;}',
+            'html.l1-integrated #mod-inline-rpg-btn{background:linear-gradient(180deg,#4c3820 0%,#261b0e 100%);color:#fff0c8;border:1px solid #b59254;border-radius:2px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;text-shadow:0 1px 2px #000;}',
             'html.l1-integrated #mod-inline-rpg-btn .mod-rpg-lbl-short{display:none;}',
             'html.l1-integrated #mod-rpg-status-badge{display:none;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:800;line-height:1.25;letter-spacing:0.2px;}',
             'html.l1-integrated #mod-rpg-status-badge[data-kind="intel"]{display:inline-block;background:#0e7490;color:#ecfeff;border:1px solid #22d3ee;}',
@@ -375,6 +375,8 @@
         }
         if (!isFinite(minRushCdSec)) minRushCdSec = 0;
 
+        var hasExplicitLv = !!(p && p.cls && p.lv != null && Number.isFinite(Number(p.lv)) && Number(p.lv) > 0);
+        var isNewbieLowLv = hasExplicitLv && Math.floor(Number(p.lv)) < 15;
         var totalIntel = Math.max(totalIntelCalc, Math.floor(Number(intelState.total) || 0));
         var badge = { kind: 'cd', text: '', shortText: '', focusHallMode: 'single', focusBossId: firstReadyBossId || bossOrder[0] || 'blackelder' };
         if (totalIntel > 0) {
@@ -385,7 +387,7 @@
                 focusHallMode: 'single',
                 focusBossId: firstIntelBossId || bossOrder[0] || 'blackelder'
             };
-        } else if (readyRushCount > 0) {
+        } else if (readyRushCount > 0 && !isNewbieLowLv) {
             badge = {
                 kind: 'rush',
                 text: '連戰就緒',
@@ -393,7 +395,7 @@
                 focusHallMode: 'rush',
                 focusBossId: firstReadyBossId || bossOrder[0] || 'blackelder'
             };
-        } else if (readyBossCount > 0) {
+        } else if (readyBossCount > 0 && !isNewbieLowLv) {
             badge = {
                 kind: 'ready',
                 text: '單王 ' + readyBossCount,

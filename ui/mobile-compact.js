@@ -575,7 +575,8 @@
         }
         if (!currentView()) setView('center');   // 預設戰鬥
         else updateNavActive();
-        if (justEntered) autoOpenSysLog();   // 必須在 setView 之後:setView 會 closeLog,先開會被關掉
+        // 僅於剛進遊戲且確實有離線結算摘要時自動展開日誌抽屜；新手首次進村維持收合，不遮蔽城鎮與 NPC 畫面。
+        if (justEntered && window.__afk && window.__afk.last) autoOpenSysLog();
     }
     // 登入即開日誌並切到「系統日誌」分頁:離線掛機結算摘要印在系統日誌,一進遊戲就看得到(使用者要求)。
     // ⚠ 系統日誌在 #combat-log-panel 內、由核心 switchLogTab('sys') 切;不是 #syslog-panel(那是世界頻道)。
@@ -1194,8 +1195,8 @@
          下拉會被塞進第一排的空隙裡,反而跟按鈕混在一起。3 顆按鈕剛好吃滿一排 → 下拉必定換行。
          實測最長地圖名「拉斯塔巴德地下洞穴1樓」137px,併排後可用 180px,不會被截斷。 */
       HDR + ' > div > button:not(#map-lock-hint){flex:1 1 calc(33.333% - 4px) !important;min-width:0 !important;padding:4px 6px !important;}',
-      HDR + ' #map-category{flex:0 1 calc(34% - 4px) !important;min-width:86px !important;}',
-      HDR + ' #map-select{flex:1 1 0 !important;min-width:110px !important;}',
+      HDR + ' #map-category{flex:0 1 calc(36% - 4px) !important;min-width:84px !important;padding:4px 5px !important;font-size:13px !important;}',
+      HDR + ' #map-select{flex:1 1 calc(62% - 4px) !important;min-width:130px !important;padding:4px 6px !important;font-size:13px !important;}',
       'body.m-mobile ' + HDR + ' #map-lock-hint,' + HDR + ' #map-lock-hint{flex:0 0 auto !important;width:auto !important;min-width:0 !important;padding:4px 8px !important;white-space:nowrap !important;}',
       /* 復活鈕要緊急點且標籤長 → 不參與擠壓,獨佔整排 */
       HDR + ' #btn-revive,' + HDR + ' #btn-revive-inplace{flex:1 0 100% !important;}',

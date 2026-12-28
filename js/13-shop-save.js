@@ -1356,26 +1356,39 @@ function adjStat(s, v) {
     let spent = curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha;
     let left = b.pts - spent;
     let capN = 20;   // 創角階段各屬性最高點到 20（含魅力，與其他屬性一致；之後靠升級點數突破至上限 60）
+    let hitCap = false;
     if (v > 0 && left > 0 && (b[s] + curCreate[s]) < capN) curCreate[s]++;
+    else if (v > 0 && left > 0 && (b[s] + curCreate[s]) >= capN) hitCap = true;
     else if (v < 0 && curCreate[s] > 0) curCreate[s]--;
-    updateCreateUI();
+    updateCreateUI(hitCap);
 }
 
-function updateCreateUI() {
+function updateCreateUI(hitCap) {
+    let ptsEl = document.getElementById('creation-pts');
+    let startBtn = document.getElementById('btn-start');
     if(!curCreate.cls || !createBase[curCreate.cls]){
         ['str','dex','con','int','wis','cha'].forEach(s => {
             let el = document.getElementById(`c-${s}`);
             if(el) el.innerText = '';
         });
-        document.getElementById('creation-pts').innerText = '';
-        document.getElementById('btn-start').disabled = true;
+        if (ptsEl) ptsEl.innerText = '';
+        if (startBtn) { startBtn.disabled = true; startBtn.innerText = '開始遊戲'; }
         return;
     }
     let b = createBase[curCreate.cls];
     ['str','dex','con','int','wis','cha'].forEach(s => document.getElementById(`c-${s}`).innerText = b[s] + curCreate[s]);
     let left = b.pts - (curCreate.str + curCreate.dex + curCreate.con + curCreate.int + curCreate.wis + curCreate.cha);
-    document.getElementById('creation-pts').innerText = left;
-    document.getElementById('btn-start').disabled = left <= 0 ? false : true;
+    if (ptsEl) {
+        ptsEl.innerText = hitCap
+            ? `剩餘 ${left} 點（單項上限 20）`
+            : (left > 0 ? `剩餘 ${left} 點（上限 20）` : '配點完成');
+        ptsEl.title = '創角階段單項能力上限 20，需將剩餘點數全數分配後才能開始遊戲';
+        ptsEl.classList.toggle('is-cap-warn', !!hitCap);
+    }
+    if (startBtn) {
+        startBtn.disabled = left > 0;
+        startBtn.innerText = left > 0 ? `尚餘 ${left} 點未分配` : '開始遊戲';
+    }
 }
 
 function onToggleClassic(el) {

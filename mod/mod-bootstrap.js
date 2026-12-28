@@ -237,11 +237,11 @@
                 '    <strong style="font-size:15px;color:#fde68a">🎛️ 魔改總控台</strong>',
                 '    <button id="mod-console-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">關閉</button>',
                 '  </div>',
-                '  <div id="mod-console-status" style="padding:8px 16px;font-size:12px;color:#93c5fd;background:#0b1220;border-bottom:1px solid #1e293b"></div>',
+                '  <div id="mod-console-status" style="padding:8px 16px;font-size:12px;color:#e6d5b2;background:#1a1612;border-bottom:1px solid #4a3b28"></div>',
                 '  <div id="mod-console-body" style="padding:12px 16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px">載入中...</div>',
-                '  <div style="padding:10px 16px;border-top:1px solid #1e293b;background:#0b1220;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">',
-                '    <button id="mod-console-vault" style="background:#0284c7;color:#fff;border:none;border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">💾 存檔保險箱</button>',
-                '    <button id="mod-console-diag" style="background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px">📊 空間診斷</button>',
+                '  <div style="padding:10px 16px;border-top:1px solid #4a3b28;background:#1a1612;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">',
+                '    <button id="mod-console-vault" style="background:linear-gradient(180deg,#543e21,#2b1e0f);color:#fff2cf;border:1px solid #b59254;border-radius:2px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">💾 存檔保險箱</button>',
+                '    <button id="mod-console-diag" style="background:linear-gradient(180deg,#332d28,#1c1917);color:#ebe0c8;border:1px solid #75634b;border-radius:2px;padding:6px 12px;cursor:pointer;font-size:12px">📊 空間診斷</button>',
                 '  </div>',
                 '</div>'
             ].join('');
@@ -272,10 +272,10 @@
             }
             var topAdvice = adviceList.slice(0, 5);
             var adviceHtml = topAdvice.length ? topAdvice.map(function (a) {
-                var col = a.level === 'high' ? '#ef4444' : (a.level === 'medium' ? '#f59e0b' : '#38bdf8');
-                return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #1e293b;border-left:3px solid ' + col + ';border-radius:8px;background:#0b1220">'
-                    + '<div><div style="font-size:12px;font-weight:700;color:#f8fafc">' + escHtml(a.title) + '</div><div style="font-size:11px;color:#94a3b8;margin-top:2px">' + escHtml(a.detail) + '</div></div>'
-                    + '<button data-assist-go="' + escHtml(a.actionTarget) + '" style="background:#1e40af;color:#fff;border:1px solid #60a5fa;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0">' + escHtml(a.actionLabel) + '</button>'
+                var col = a.level === 'high' ? '#c95346' : (a.level === 'medium' ? '#d4a24a' : '#a88c5c');
+                return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #4a3b28;border-left:3px solid ' + col + ';border-radius:2px;background:#1a1714">'
+                    + '<div><div style="font-size:12px;font-weight:700;color:#f2e5ca">' + escHtml(a.title) + '</div><div style="font-size:11px;color:#b8aa90;margin-top:2px">' + escHtml(a.detail) + '</div></div>'
+                    + '<button data-assist-go="' + escHtml(a.actionTarget) + '" style="background:linear-gradient(180deg,#543e21,#2b1e0f);color:#fff2cf;border:1px solid #b59254;border-radius:2px;padding:4px 9px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0">' + escHtml(a.actionLabel) + '</button>'
                     + '</div>';
             }).join('') : '<div style="padding:10px;border-radius:8px;background:#0b1220;color:#94a3b8;font-size:12px">目前沒有急需處理的提醒事項。</div>';
 
