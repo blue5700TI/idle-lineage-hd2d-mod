@@ -176,7 +176,7 @@
             '#mod-rpg-quick-pop .mrqp-tag.is-cd{background:#241c13;border-color:#785c32;color:#fbbf24;}',
             '#mod-rpg-quick-pop .mrqp-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 10px;border-top:1px solid #4a3a24;background:#16110c;}',
             '#mod-rpg-quick-pop .mrqp-act{padding:6px 7px;font-size:11.5px;font-weight:700;cursor:pointer;background:linear-gradient(180deg,#4b3921,#241a0d);color:#f3e4bf;border:1px solid #a8864c;}',
-            '#mod-rpg-quick-pop .mrqp-act.is-primary{background:linear-gradient(180deg,#155e75,#0c3847);border-color:#38bdf8;color:#e0f2fe;}',
+            '#mod-rpg-quick-pop .mrqp-act.is-primary{background:linear-gradient(180deg,#6e4e22,#3a270f);border-color:#e8c474;color:#fff6dd;}',
             '#mod-rpg-quick-pop .mrqp-act:hover{filter:brightness(1.12);}',
             '#mod-mobile-recruit-box{display:flex;flex-direction:column;gap:6px;padding:7px;background:rgba(18,15,11,0.92);border:1px solid #7d6239;color:#efe2c4;font-size:11.5px;}',
             '#mod-mobile-recruit-box .mmr-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}',
@@ -1130,6 +1130,13 @@
         var rawTop = rect ? (rect.bottom + 6) : 52;
         var top = Math.max(8, Math.min(vh - 236, rawTop));
         var left = rect ? Math.max(8, Math.min(vw - popW - 8, rect.right - popW)) : Math.max(8, vw - popW - 12);
+        var commWin = document.getElementById('l1-win-community');
+        if (commWin && commWin.offsetParent && commWin.getBoundingClientRect) {
+            var cr = commWin.getBoundingClientRect();
+            if (cr.width > 0 && cr.height > 0 && left < cr.right + 8 && (cr.right + 8 + popW) <= (vw - 8)) {
+                left = Math.round(cr.right + 8);
+            }
+        }
         pop.style.top = top + 'px';
         pop.style.left = left + 'px';
         pop.style.maxHeight = Math.max(220, vh - top - 8) + 'px';

@@ -4,17 +4,30 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.6.0 已本地驗證通過，待後續版本彙整後再由使用者同意推送）
+## 目前狀態（2026-12-30 · v5.6.1 已本地驗證通過，待後續版本彙整後再由使用者同意推送）
 
-- **最新已驗證版本 `v5.6.0`（`1230-0501` / `code-8c0f267f033e`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.5.1`（`ca5cfaa56`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-0501` / `code-8c0f267f033e`）。
+- **最新已驗證版本 `v5.6.1`（`1230-0742` / `code-d6989f08d22a`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.5.1`（`ca5cfaa56`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-0742` / `code-d6989f08d22a`）。
 - **使用者拍板決策**：
-  - ① **第一波採「路線 1（經典六王非圓壇地貌＋互動地形）＋路線 5（滿等老手 7 存檔真機唯讀體檢）」兩路平行**（已完成）；
-  - ② **第二波預定路線 3**：八職分身傭兵 AI 深度特化＋一鍵戰術指令（`v5.7.0`，待使用者確認是否先打包修完路線 5 抓出的 7 項 P1 老手痛點 `v5.6.1` 再進路線 3）。
-- **下一步**：① 優先排程 `v5.6.1` 修復路線 5 滿等老手體檢抓出的高影響項目（水龍法利昂近戰本尊 0% 輸出、2D 右側放置 Buff 列壓蓋 DPS 面板、進 2D 後左下 MR 顯示歸零、背包可清件數口徑衝突與千分位、共用倉庫高度／折行、組隊頁籤壓地名與技能截字、窄窗冷藍灰清理；截圖與遙測位於 `.scratch/veteran-playtest/`）；② 推進第二波 `v5.7.0` 八職分身傭兵 AI 深度特化；③ 仍待整夜長掛實機觀測。
+  - ① **第一波「路線 1（`v5.6.0` 經典六王非圓壇地貌＋互動地形）＋路線 5（滿等老手 7 存檔體檢）」與滿等老手止血包 `v5.6.1` 皆已完成並全數實機驗證通過**；
+  - ② **下一階段（第二波預定路線 3）**：`v5.7.0` 八職分身傭兵 AI 深度特化＋一鍵戰術指令。
+- **下一步**：① 待使用者確認後推進第二波 **`v5.7.0` 八職分身傭兵 AI 深度特化＋一鍵戰術指令**（或視需要推送 `v5.6.0～v5.6.1`）；② 仍待整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.6.1 滿等老手（Lv.84–85・7 存檔）深度實玩體檢全套修復包（1230-0742 · Antigravity 獨力實作，基準 3b84e840c）**
+  - **2D 討伐殿堂實戰與 HUD 修復（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-hall-modal.js`、`styles/rpg-scene.css`，維持 `rpg-scene.js` `1,394<=1,400` 與 `rpg-scene-hud.js` `2,189<=2,200` 行，0 Emoji）**：
+    - 修復水龍法利昂實戰本尊輸出 `0%` 雙根因：① `computePhysicalHit()` 補齊 `mob.role === 'boss'` 套用原版頭目物理命中軟下限（對齊 `js/03-combat-core.js` `physicalHitSoftFloor`）；② 熱鍵 `1`／`F5`（`toggle_attack`）改為鎖定目標並持續普攻、立即嘗試出刀，杜絕誤關 `autoAttack` 導致角色站在王前發呆；
+    - 2D 嵌入式模式在右側放置端 Buff 列顯示時（`html.l1-buff-bar-visible`），`#rpg-dps-dock` 自動左移讓位 `calc(var(--l1-buff-size, 32px) + 26px)` 並提權 `z-index: 22`，與 Buff 列清晰並排零遮擋；
+    - 進 2D 殿堂後左下角圓章維持顯示角色真實 `MR`（不再被擊殺數覆寫為 `0`）；載入進度條去現代藍改暗金，且自動彈出選王窗前即刻移除零壓字；頂欄變身縮寫精修（「變身:烈焰死騎」不截字）；連戰試煉隱藏前一張單王抗性快換鈕；傲慢之塔離開彈窗改顯示「重新挑戰本層」。
+  - **放置端共用倉庫、組隊、裝備工作台、系統選單與備份壓縮強化（`ui/l1-dock.js`、`ui/l1-window-manager.js`、`js/12-npc-quests.js`、`core/items-economy.js`、`mod/mod-workbench.js`、`mod/mod-shell-integrate.js`、`mod/mod-assistant.js`、`styles/windows.css`、`core/save-engine.js`）**：
+    - 共用倉庫金幣加千分位、「數量：全部」單行不折行、全存／全取補清晰中文標籤並全面去藍紅改古銅暗金、雙欄清單撐滿可視區一次顯示 7+ 列；
+    - 雙龍 HUD 背包清倉評估補傳完整 `deps`（`DB.items`）並套用 `.toLocaleString()`，與清倉試跑／遊戲助手口徑 100% 一致；「殿堂」頁籤提示更新為「10 大 BOSS」；
+    - 組隊視窗展開高改 `472` 並夾緊留白（永遠不壓蓋左下地名條）、`.l1-ally-skill-card` 設 `flex: 0 0 auto !important` 徹底解決技能手風琴展開截字、空狀態修正為「其餘 15 個存檔槽」且零孤字折行；
+    - 系統選單加高至 `478px` 讓 7 項目免捲動直見「返回角色選擇神龕」；配裝比較補齊全部 10 王（含吉爾塔斯與四大龍）並微寬裝備／背包浮動窗（`504/512px`）讓第一屏直見 DPS 結果卡；清倉試跑卡、魔改沙盒按鈕、快速戰況彈窗「單王討伐」鈕（同步避開組隊窗右緣）與設定頁殘留 Tailwind 冷藍灰（`settings_auto`／`settings_sandbox` `modernBlueCount` 全歸 `0`）全面收斂為古典暗金；
+    - 整包備份還原 `applyPack()`（`core/save-engine.js`）新增 `_compressIfNeededForRestore()`，對超過 4KB 之未壓縮主存檔鍵自動以 `LZ1:` 壓縮寫入，杜絕 7 槽以上滿等老手還原撞破 5MB 配額。
+  - **驗證**：新增 `tests/unit/v561-veteran-fixes.test.mjs`（3 項）；雙簽章（`1230-0742` / `code-d6989f08d22a`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、61 支單元測試 531/531、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；重跑滿等 7 存檔真 Chrome 實機驗收（`.scratch/veteran-playtest/run-veteran-playtest.mjs`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼逐張覆核修後截圖（水龍本尊出刀爆擊 `44.3 DPS`、右側 Buff 零壓蓋 DPS 面板、左下 `MR 70`、倉庫滿高千分位、組隊零壓地名零截字、系統選單一屏 7 項）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v5.6.0 經典六王非圓壇地貌重製＋全 11 座 2D 討伐殿堂互動地形大一統（1230-0501 · Antigravity 獨力實作，基準 ca5cfaa56）**
   - **3 座全新非圓壇 `1920×1080` 真 `2:1` 斜角實景大底圖與 1:1 格網校準（`rpg/arenas/arena_{blackelder,baphomet,giltas}.jpg`、`rpg/rpg-bundle-manifest.js`，零污染 `assets/`）**：

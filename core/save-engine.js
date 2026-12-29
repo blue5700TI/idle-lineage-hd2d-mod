@@ -1044,14 +1044,29 @@
     return { ok: true, pack: d };
   }
 
-  // 實際寫入:整個清空再原樣寫回。中途失敗立刻停手,回報寫到第幾個。
+  // 實際寫入:整個清空再原樣寫回。若明文大存檔撞配額或未壓縮(>4KB 遊戲主存檔鍵),自動以 LZ1 壓縮寫入避免多槽老手爆 5MB 配額。
+  function _compressIfNeededForRestore(k, v) {
+    if (typeof v !== 'string' || v.length <= 4096 || v.indexOf('LZ1:') === 0) return null;
+    if (typeof LZString === 'undefined' || !LZString || typeof LZString.compressToUTF16 !== 'function') return null;
+    if (/^(lineage_idle_save_|lineage_idle_pets|lineage_idle_wh|lineage_idle_clan)/.test(k)) {
+      try {
+        var packed = 'LZ1:' + LZString.compressToUTF16(v);
+        if (packed.length < v.length) return packed;
+      } catch (e) {}
+    }
+    return null;
+  }
   function applyPack(pack) {
     var names = Object.keys(pack.keys);
     try { localStorage.clear(); }
     catch (e) { return { ok: false, done: 0, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
     for (var i = 0; i < names.length; i++) {
-      var k = names[i], okw = false;
-      try { okw = _lzSetStoredRaw(k, pack.keys[k]) !== false; } catch (e) { okw = false; }
+      var k = names[i], val = pack.keys[k], okw = false;
+      var packedVal = _compressIfNeededForRestore(k, val);
+      try { okw = _lzSetStoredRaw(k, packedVal || val) !== false; } catch (e) { okw = false; }
+      if (!okw && !packedVal && typeof val === 'string' && val.length > 512 && typeof LZString !== 'undefined' && LZString && typeof LZString.compressToUTF16 === 'function') {
+        try { okw = _lzSetStoredRaw(k, 'LZ1:' + LZString.compressToUTF16(val)) !== false; } catch (e2) { okw = false; }
+      }
       if (!okw) return { ok: false, err: '儲存空間不足' };
     }
     return { ok: true, done: names.length };

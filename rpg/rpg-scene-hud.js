@@ -641,7 +641,7 @@
                     showToast(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                     appendLog(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                 } else if (r.type === 'toggle_attack') {
-                    showToast(r.autoAttack ? '已開啟自動普攻' : '已暫停自動普攻', '#7dd3fc');
+                    showToast('已鎖定目標並持續普攻', '#f5d57a');
                 } else if (r.buffName) {
                     showToast('啟動【' + r.buffName + '】（' + r.durSec + 's）', '#fde047');
                     appendLog('啟動增益【' + r.buffName + '】（' + r.durSec + ' 秒）', '#fde047');
@@ -1791,7 +1791,10 @@
             if (embeddedClient) {
                 if (etbTitleEl && ctx.mapData) etbTitleEl.textContent = ctx.mapData.title + (liveOn ? ' [正式]' : (hallState.trialLabel ? ' [試穿]' : ''));
                 if (etbMorphBtnEl) {
-                    etbMorphBtnEl.textContent = ui.appearance.morph ? ('變身:' + String(ui.appearance.morph).slice(0, 4)) : '變身';
+                    var mRaw = ui.appearance.morph ? String(ui.appearance.morph) : '';
+                    var mShort = mRaw ? mRaw.replace('烈焰的死亡騎士', '烈焰死騎').replace('真死亡騎士 ', '').replace('死亡騎士', '死騎') : '';
+                    etbMorphBtnEl.textContent = mShort ? ('變身:' + (mShort.length > 6 ? mShort.slice(0, 6) : mShort)) : '變身';
+                    etbMorphBtnEl.title = mRaw ? ('變身外觀：' + mRaw) : '切換角色變身外觀';
                     etbMorphBtnEl.classList.toggle('is-on', !!ui.appearance.morph);
                 }
                 if (etbPartyBtnEl && partyPanelEl) etbPartyBtnEl.classList.toggle('is-on', partyPanelEl.style.display !== 'none');
@@ -2079,7 +2082,8 @@
             if (!exitModalEl) { ctx.closeRpgScene(); return; }
             if (exitRetryBtnEl) {
                 var retryLbl = exitRetryBtnEl.querySelector('span');
-                var retryTxt = (ctx.mapData && ctx.mapData.isBossHall) ? '重新挑戰本王' : '前往 BOSS 討伐殿堂';
+                var isToiFloor = !!(ctx.mapData && ctx.mapData.bossId && String(ctx.mapData.bossId).indexOf('toi_') === 0);
+                var retryTxt = (ctx.mapData && ctx.mapData.isBossHall) ? (isToiFloor ? '重新挑戰本層' : '重新挑戰本王') : '前往 BOSS 討伐殿堂';
                 if (retryLbl) retryLbl.textContent = retryTxt;
                 else exitRetryBtnEl.textContent = retryTxt;
             }

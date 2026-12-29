@@ -57,7 +57,7 @@
     {
       id: 'equip',
       title: '角色裝備',
-      width: 448,
+      width: 504,
       height: 560,
       anchor: 'right',
       offsetX: 16,
@@ -75,7 +75,7 @@
     {
       id: 'bag',
       title: '背包與鍛造',
-      width: 468,
+      width: 512,
       height: 566,
       anchor: 'right',
       offsetX: 16,
@@ -114,7 +114,7 @@
       width: 288,
       height: 430,
       wideWidth: 392,
-      wideHeight: 520,
+      wideHeight: 472,
       minWidth: 236,
       minHeight: 180,
       defaultPinned: true,
@@ -191,10 +191,10 @@
       id: 'system',
       title: '系統選單與存檔',
       width: 360,
-      height: 416,
+      height: 478,
       anchor: 'center',
       offsetX: 0,
-      offsetY: 64,
+      offsetY: 48,
       customKind: 'system',
     },
   ];
@@ -894,7 +894,7 @@
       hint.className = 'l1-squad-empty-hint hidden';
       hint.innerHTML =
         '<div class="l1-squad-empty-title">目前隊伍尚無同行夥伴</div>' +
-        '<div class="l1-squad-empty-desc">可直接從帳號其餘 16 個存檔槽一鍵招募分身傭兵，<br>提升練功效率與 2D 討伐殿堂掉寶倍率。</div>' +
+        '<div class="l1-squad-empty-desc">可從其餘 15 個存檔槽一鍵招募分身傭兵，<br>提升練功效率與 2D 討伐殿堂掉寶倍率。</div>' +
         '<div class="l1-squad-empty-actions">' +
           '<button type="button" class="l1-win-tool-btn is-accent" data-sq-act="recruit">一鍵招募分身傭兵</button>' +
           '<button type="button" class="l1-win-tool-btn" data-sq-act="tactic">戰術指令</button>' +
@@ -2292,6 +2292,11 @@
     var preferWide = !!(activeSpec && activeSpec.preferWide && def.wideWidth);
     var w = st.size ? st.size.w : (preferWide ? def.wideWidth : def.width);
     var h = st.size ? st.size.h : (preferWide ? def.wideHeight : def.height);
+    if (id === 'community' && !st.size) {
+      // 保留左下角地名條（y≈vp.height-264）上方至少 10px 呼吸空間，避免招募／技能頁籤壓字
+      var commMaxH = Math.max(240, vp.height - def.offsetY - 268);
+      if (h > commMaxH) h = commMaxH;
+    }
     var autoTeam = id === 'community' && !st.size && st.subTab === 'squad';
     if (autoTeam) h = Math.min(partyHeight(partyCount), vp.height - def.offsetY - 6);
     var isShaded = !!(def.allowShade && st.shaded);

@@ -127,7 +127,7 @@
                 items.push({
                     id: 'bag_cleanup',
                     level: 'medium',
-                    title: '背包可清理多餘白裝（' + dispCnt + ' 件）',
+                    title: '背包可清理多餘白裝（' + dispCnt.toLocaleString() + ' 件）',
                     detail: cap > 0
                         ? ('目前格數佔用 ' + fullPct + '%，建議執行安全清倉試跑。')
                         : ('可安全處置超過 ' + c.junkThreshold + ' 件重複裝備，建議打開工作台試跑。'),

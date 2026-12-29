@@ -697,7 +697,8 @@
         var hv = stretchedHitExpectedValue(rawHit);
         var lo = Math.floor(hv);
         var hitValue = Math.max(1, Math.min(20, lo + (rng() < (hv - lo) ? 1 : 0)));
-        if (mob.hard) {
+        // 對齊 js/03-combat-core.js physicalHitSoftFloor：頭目與困難怪共用物理命中軟下限（最高判定值 5）
+        if (mob.hard || mob.role === 'boss') {
             hitValue = Math.max(hitValue, Math.min(5, 1 + Math.floor(Math.max(0, effMeleeHit) / 20)));
         }
         if (lbf.outlawFloor) hitValue = Math.max(hitValue, 10);
@@ -3908,7 +3909,27 @@
                 if (!sk) return { ok: false, reason: 'unknown_skill' };
 
                 if (sk.type === 'toggle_attack') {
-                    state.autoAttack = !state.autoAttack;
+                    // 按 1 / F5 一律確保鎖定目標並持續普攻（避免玩家以為是攻擊鍵卻誤關自動普攻站著發呆）
+                    state.autoAttack = true;
+                    resumeEngage();
+                    var atkTgt = findMob(state.targetMobUid);
+                    if (!atkTgt || atkTgt.state === MOB_STATES.DEAD) {
+                        var bestNear = null;
+                        var bestNearD = Infinity;
+                        for (var ai = 0; ai < state.mobs.length; ai++) {
+                            var am = state.mobs[ai];
+                            if (!am || am.state === MOB_STATES.DEAD) continue;
+                            var ad = dist2D(player.u, player.v, am.u, am.v);
+                            if (ad < bestNearD) { bestNearD = ad; bestNear = am; }
+                        }
+                        if (bestNear) {
+                            state.targetMobUid = bestNear.uid;
+                            atkTgt = bestNear;
+                        }
+                    }
+                    if (atkTgt && dist2D(player.u, player.v, atkTgt.u, atkTgt.v) <= reachTo(atkTgt, player.attackRange)) {
+                        executePlayerBasicAttack(atkTgt);
+                    }
                     return { ok: true, type: sk.type, autoAttack: state.autoAttack };
                 }
                 if (sk.type === 'toggle_auto') {

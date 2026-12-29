@@ -686,11 +686,51 @@
     z-index: 38;
   }
   html.l1-v4-client #warehouse-window:not(.hidden) #warehouse-window-frame {
-    top: calc(50px + var(--orig-bar-h, 0px)) !important;
+    top: calc(44px + var(--orig-bar-h, 0px)) !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
-    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 74px) !important;
-    height: min(520px, calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 74px)) !important;
+    max-height: calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 54px) !important;
+    height: min(560px, calc(100vh - var(--orig-bar-h, 0px) - var(--v4-dock-stage-clear) - 54px)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  html.l1-v4-client #warehouse-window-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 8px 10px !important;
+  }
+  html.l1-v4-client #warehouse-window-content > div {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+  }
+  html.l1-v4-client #warehouse-window-content #wh-inv-list,
+  html.l1-v4-client #warehouse-window-content #wh-store-list {
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    min-height: 180px !important;
+  }
+  /* 裝備／背包／設定浮動視窗徹底清除殘留 Tailwind 冷藍灰（bg-slate-800 / border-slate-700 / text-blue-400 / m-bav-entry） */
+  html.l1-v4-client :is(#l1-win-equip, #l1-win-bag, #l1-win-settings, #warehouse-window-content) [class*="bg-slate-800"],
+  html.l1-v4-client :is(#l1-win-equip, #l1-win-bag, #l1-win-settings, #warehouse-window-content) [class*="bg-slate-900"],
+  html.l1-v4-client #m-bav-entry {
+    background-color: rgba(24, 19, 14, 0.88) !important;
+  }
+  html.l1-v4-client :is(#l1-win-equip, #l1-win-bag, #l1-win-settings, #warehouse-window-content) [class*="border-slate-700"],
+  html.l1-v4-client :is(#l1-win-equip, #l1-win-bag, #l1-win-settings, #warehouse-window-content) [class*="border-slate-600"],
+  html.l1-v4-client #m-bav-entry,
+  html.l1-v4-client #auto-buff-skills {
+    border-color: #5b4932 !important;
+  }
+  html.l1-v4-client :is(#l1-win-equip, #l1-win-bag) [class*="text-blue-400"] {
+    color: #f0c975 !important;
+  }
+  /* 窄浮動窗下壓緊連衝強化裝備清單高度，讓裝備清單與開衝按鈕同屏可見 */
+  html.l1-v4-client #l1-win-bag .mod-wb-embedded [data-enh-pick] {
+    padding: 4px 7px !important;
   }
   #warehouse-window-content button[class*="bg-sky-"],
   #warehouse-window-content button[class*="bg-blue-"],
@@ -1377,6 +1417,7 @@
   html.l1-v4-client #l1-win-community #squad-panel #squad-tab-skill > .l1-ally-skill-card {
     padding: 0 !important;
     overflow: hidden;
+    flex: 0 0 auto !important;
   }
 
   html.l1-v4-client #squad-panel .l1-ally-skill-head {

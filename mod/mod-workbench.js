@@ -340,15 +340,15 @@
             var listStr = dr.dispose.slice(0, 8).map(function (d) {
                 return esc(safeFullName(d.item)) + '×' + d.disposeQty;
             }).join('、') + (dr.dispose.length > 8 ? ('…共 ' + dr.dispose.length + ' 疊') : '');
-            dryHtml = '<div style="background:#172554;border:1px solid #60a5fa;border-radius:8px;padding:8px 10px;display:grid;gap:6px;font-size:12px">'
+            dryHtml = '<div style="background:#241b11;border:1px solid #c8a464;border-radius:6px;padding:8px 10px;display:grid;gap:6px;font-size:12px">'
                 + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'
-                + '  <span>🧹 試跑結果：待售 <strong style="color:#fde047">' + sum.totalDisposeItems + '</strong> 件（預估 +' + sum.estGold.toLocaleString() + ' 金）｜已保護 <strong style="color:#86efac">' + (sum.protectedCounts.equipped + sum.protectedCounts.lockedOrSpecial + sum.protectedCounts.value + sum.protectedCounts.keepCap) + '</strong> 項</span>'
+                + '  <span>🧹 試跑結果：待售 <strong style="color:#fde047">' + sum.totalDisposeItems.toLocaleString() + '</strong> 件（' + dr.dispose.length.toLocaleString() + ' 項，預估 +' + sum.estGold.toLocaleString() + ' 金）｜已保護 <strong style="color:#86efac">' + (sum.protectedCounts.equipped + sum.protectedCounts.lockedOrSpecial + sum.protectedCounts.value + sum.protectedCounts.keepCap).toLocaleString() + '</strong> 項</span>'
                 + '  <div style="display:flex;gap:6px">'
-                + '    <button id="mod-wb-cancel-sell" style="background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">取消</button>'
-                + '    <button id="mod-wb-confirm-sell" ' + (!loaded || sum.totalDisposeItems <= 0 ? 'disabled ' : '') + 'style="background:' + (!loaded || sum.totalDisposeItems <= 0 ? '#1e293b' : '#b91c1c') + ';color:#fff;border:1px solid #ef4444;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:12px;font-weight:700">確認販賣</button>'
+                + '    <button id="mod-wb-cancel-sell" style="background:#2c241b;color:#e7dcc4;border:1px solid #755e3c;border-radius:4px;padding:4px 10px;cursor:pointer;font-size:12px">取消</button>'
+                + '    <button id="mod-wb-confirm-sell" ' + (!loaded || sum.totalDisposeItems <= 0 ? 'disabled ' : '') + 'style="background:' + (!loaded || sum.totalDisposeItems <= 0 ? '#231d16' : '#8b1e1e') + ';color:#fff;border:1px solid #d9534f;border-radius:4px;padding:4px 12px;cursor:pointer;font-size:12px;font-weight:700">確認販賣</button>'
                 + '  </div>'
                 + '</div>'
-                + (listStr ? '<div style="color:#bfdbfe;font-size:11px">' + listStr + '</div>' : '<div style="color:#86efac;font-size:11px">沒有符合條件的待清裝備。</div>')
+                + (listStr ? '<div style="color:#e5d3ae;font-size:11px">' + listStr + '</div>' : '<div style="color:#86efac;font-size:11px">沒有符合條件的待清裝備。</div>')
                 + '</div>';
         }
 
@@ -436,15 +436,15 @@
                 { id: 'acc', label: '飾品' }
             ].map(function (f) {
                 var act = enhState.filter === f.id;
-                return '<button data-enh-flt="' + f.id + '" style="padding:3px 8px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0369a1' : '#0f172a') + ';color:#fff">' + f.label + '</button>';
+                return '<button data-enh-flt="' + f.id + '" style="padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid ' + (act ? '#e6c273' : '#5e4b32') + ';background:' + (act ? '#5c421c' : '#1b150e') + ';color:#f7ebd0">' + f.label + '</button>';
             }).join('')
             + '</div>';
 
         var gearListHtml = gear.map(function (g) {
             var active = selected && selected.item.uid === g.item.uid && selected.isEq === g.isEq;
-            return '<button data-enh-pick="' + esc(g.item.uid) + '" data-enh-eq="' + (g.isEq ? '1' : '0') + '" style="width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid ' + (active ? '#facc15' : '#1e293b') + ';background:' + (active ? '#1e3a8a' : '#0f172a') + ';color:#e2e8f0;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;gap:6px">'
+            return '<button data-enh-pick="' + esc(g.item.uid) + '" data-enh-eq="' + (g.isEq ? '1' : '0') + '" style="width:100%;text-align:left;padding:5px 8px;border-radius:4px;border:1px solid ' + (active ? '#e6c273' : '#4a3b27') + ';background:' + (active ? '#3c2c16' : '#17120c') + ';color:#efe2c4;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;gap:6px">'
                 + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (g.isEq ? '[裝] ' : '[包] ') + esc(safeFullName(g.item)) + ((g.item.cnt || 1) > 1 ? (' ×' + g.item.cnt) : '') + '</span>'
-                + '<span style="color:#93c5fd;flex-shrink:0">+' + (Number(g.item.en) || 0) + '/' + g.cap + '</span>'
+                + '<span style="color:#f5d57a;flex-shrink:0">+' + (Number(g.item.en) || 0) + '/' + g.cap + '</span>'
                 + '</button>';
         }).join('');
 
@@ -725,6 +725,11 @@
         if (tk === 'hall:dk') return '死亡騎士王';
         if (tk === 'hall:elder') return '長老';
         if (tk === 'hall:kurt') return '克特';
+        if (tk === 'hall:giltas') return '吉爾塔斯';
+        if (tk === 'hall:antaras') return '安塔瑞斯';
+        if (tk === 'hall:fafurion') return '法利昂';
+        if (tk === 'hall:lindvior') return '林德拜爾';
+        if (tk === 'hall:valakas') return '巴拉卡斯';
         return '黑長者';
     }
 
@@ -783,14 +788,19 @@
         var cmp = api.compareLoadouts(evalA, evalB);
 
         var bossBtns = [
-            { k: 'hall:blackelder', label: '⚡ 黑長者' },
-            { k: 'hall:baphomet', label: '🐐 巴風特' },
-            { k: 'hall:dk', label: '💀 死亡騎士王' },
-            { k: 'hall:elder', label: '🧙 長老' },
-            { k: 'hall:kurt', label: '🛡️ 克特' }
+            { k: 'hall:blackelder', label: '黑長者' },
+            { k: 'hall:baphomet', label: '巴風特' },
+            { k: 'hall:dk', label: '死騎王' },
+            { k: 'hall:elder', label: '長老' },
+            { k: 'hall:kurt', label: '克特' },
+            { k: 'hall:giltas', label: '吉爾塔斯' },
+            { k: 'hall:antaras', label: '地龍' },
+            { k: 'hall:fafurion', label: '水龍' },
+            { k: 'hall:lindvior', label: '風龍' },
+            { k: 'hall:valakas', label: '火龍' }
         ].map(function (b) {
             var act = simState.targetKey === b.k;
-            return '<button data-sim-tgt="' + b.k + '" style="padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (act ? '#facc15' : '#334155') + ';background:' + (act ? '#713f12' : '#0f172a') + ';color:#fff">' + b.label + '</button>';
+            return '<button data-sim-tgt="' + b.k + '" style="padding:3px 7px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ' + (act ? '#f0c869' : '#5b482f') + ';background:' + (act ? '#63461d' : '#1b150e') + ';color:#f7ebd0">' + b.label + '</button>';
         }).join('');
 
         var diffBtns = [
@@ -799,7 +809,7 @@
             { id: 'heroic', label: '英雄強化' }
         ].map(function (d) {
             var act = simState.difficulty === d.id;
-            return '<button data-sim-diff="' + d.id + '" style="padding:3px 8px;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid ' + (act ? '#38bdf8' : '#334155') + ';background:' + (act ? '#0369a1' : '#0f172a') + ';color:#fff">' + d.label + '</button>';
+            return '<button data-sim-diff="' + d.id + '" style="padding:2px 7px;border-radius:4px;font-size:11px;cursor:pointer;border:1px solid ' + (act ? '#e6c273' : '#5b482f') + ';background:' + (act ? '#523a18' : '#17120c') + ';color:#f7ebd0">' + d.label + '</button>';
         }).join('');
 
         var mobOptions = Object.keys(mobsDb)
@@ -1290,12 +1300,12 @@
         }).join('');
 
         var actionBtn = active
-            ? '<button id="mod-sb-exit" style="background:#be123c;color:#fff;border:1px solid #fda4af;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🚪 退出沙盒</button>'
-            : '<button id="mod-sb-enter" style="background:#7e22ce;color:#fff;border:1px solid #c084fc;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700">🚀 複製目前進度進入獨立沙盒</button>';
+            ? '<button id="mod-sb-exit" style="background:linear-gradient(180deg,#8b2323,#4f1212);color:#ffecec;border:1px solid #d97777;border-radius:4px;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">退出沙盒</button>'
+            : '<button id="mod-sb-enter" style="background:linear-gradient(180deg,#6e4e22,#3a270f);color:#fff6dd;border:1px solid #e6c273;border-radius:4px;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">複製目前進度進入獨立沙盒</button>';
 
         return [
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:' + (active ? 'rgba(88,28,135,0.45)' : '#0b1220') + ';border:1px solid ' + (active ? '#c084fc' : '#1e293b') + '">',
-            '  <span style="font-size:12px;font-weight:700;color:' + (active ? '#e9d5ff' : '#94a3b8') + '">' + (active ? '🧪 目前狀態：獨立魔改沙盒運行中（正式存檔已隔離保護）' : '🔒 目前狀態：正式模式（1× 原版倍率，未啟用沙盒）') + '</span>',
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:6px;background:' + (active ? 'rgba(92,58,24,0.45)' : '#1a140e') + ';border:1px solid ' + (active ? '#e6c273' : '#5e4b32') + '">',
+            '  <span style="font-size:12px;font-weight:700;color:' + (active ? '#fde68a' : '#cbbca0') + '">' + (active ? '目前狀態：獨立魔改沙盒運行中（正式存檔已隔離保護）' : '目前狀態：正式模式（1× 原版倍率，未啟用沙盒）') + '</span>',
             actionBtn,
             '</div>',
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
@@ -1303,11 +1313,11 @@
             '    <input id="mod-sb-enabled" type="checkbox"' + (rules.enabled ? ' checked' : '') + ' /> 啟用倍率（僅在沙盒中生效）',
             '  </label>',
             '  <div style="display:flex;gap:8px">',
-            '    <button id="mod-sb-reset" style="background:#334155;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:12px">1× 重設</button>',
-            '    <button id="mod-sb-apply" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700">套用倍率</button>',
+            '    <button id="mod-sb-reset" style="background:#2b2218;color:#e7dcc4;border:1px solid #755e3c;border-radius:4px;padding:5px 11px;cursor:pointer;font-size:12px">1× 重設</button>',
+            '    <button id="mod-sb-apply" style="background:linear-gradient(180deg,#5c4526,#2c2010);color:#fff2cf;border:1px solid #c8a464;border-radius:4px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700">套用倍率</button>',
             '  </div>',
             '</div>',
-            '<div style="background:#0b1220;border:1px solid #1e293b;border-radius:8px;overflow:hidden">' + slidersHtml + '</div>',
+            '<div style="background:#17120c;border:1px solid #4d3d27;border-radius:6px;overflow:hidden">' + slidersHtml + '</div>',
             '<div id="mod-sb-msg" style="font-size:12px;color:#86efac"></div>'
         ].join('');
     }

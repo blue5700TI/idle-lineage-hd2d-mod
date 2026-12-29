@@ -1310,6 +1310,9 @@
     var isHidden = !!(prefs.buffs && prefs.buffs.hidden);
     buffWinEl.classList.toggle('is-empty', !hasIcons);
     buffWinEl.classList.toggle('is-user-hidden', isHidden);
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.toggle('l1-buff-bar-visible', !!(hasIcons && !isHidden));
+    }
     if (hasIcons && !isHidden) syncBuffCountdownBadges();
     var visKey = (hasIcons ? '1' : '0') + '|' + (isHidden ? '1' : '0') + '|' + cnt + '|' + (prefs.buffs && prefs.buffs.vertical ? 'v' : 'h') + '|' + (prefs.buffs && prefs.buffs.size || '');
     if (visKey !== lastBuffVisKey) {
@@ -2097,7 +2100,7 @@
   var IDLE_TAB_META = {
     1: { id: 'eff', label: '效率', tip: '掛機效率、背包容量與主力藥水監控' },
     2: { id: 'loot', label: '戰利', tip: '本次掛機累計收益與近期掉落清單' },
-    3: { id: 'boss', label: '殿堂', tip: '5 大 BOSS 冷卻狀態與一鍵進王房' },
+    3: { id: 'boss', label: '殿堂', tip: '10 大 BOSS 冷卻狀態與一鍵進王房' },
   };
   var RPG_TAB_META = {
     1: { label: 'F1', tip: '快捷列 F1（主力戰鬥）' },
@@ -2286,7 +2289,13 @@
         var bagKey = (p.cls || '') + '|' + invArr.length + '|' + (p.gold || 0);
         if (force || bagKey !== lastBagEvalKey || (now - lastBagEvalAt) >= 2000 || !lastBagEvalVal) {
           if (typeof window !== 'undefined' && window.MOD_BAG_CORE && typeof window.MOD_BAG_CORE.evaluateDisposition === 'function') {
-            bagEval = window.MOD_BAG_CORE.evaluateDisposition(invArr, p.eq || {}, {}, {});
+            var bagDeps = {
+              itemsDb: (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : {},
+              checkCanEquip: typeof checkCanEquip === 'function' ? checkCanEquip : null,
+              getSellPrice: typeof getSellPrice === 'function' ? function (item) { return getSellPrice(item); } : null,
+              isCollected: typeof isEquipObtained === 'function' ? isEquipObtained : null
+            };
+            bagEval = window.MOD_BAG_CORE.evaluateDisposition(invArr, p.eq || {}, {}, bagDeps);
             lastBagEvalVal = bagEval;
             lastBagEvalKey = bagKey;
             lastBagEvalAt = now;
@@ -2362,7 +2371,7 @@
           '<div class="l1-dash-card" data-open-win="bag" data-open-sub="clean" data-tip="點擊開啟背包清倉分頁">' +
             '<div class="l1-dash-lbl">背包清倉</div>' +
             '<div class="l1-dash-val">' + ef.bagUsed + ' 件</div>' +
-            '<div class="l1-dash-sub' + (ef.bagDisposable > 0 ? ' is-warn' : '') + '">建議處理：' + ef.bagDisposable + ' 件</div>' +
+            '<div class="l1-dash-sub' + (ef.bagDisposable > 0 ? ' is-warn' : '') + '">建議處理：' + Number(ef.bagDisposable || 0).toLocaleString() + ' 件</div>' +
           '</div>' +
           '<div class="l1-dash-card" data-open-win="settings" data-tip="點擊調整自動喝水與練功設定">' +
             '<div class="l1-dash-lbl">主力補給</div>' +
@@ -2545,13 +2554,16 @@
     var hpPct = Math.max(0, Math.min(100, (hp / mhp) * 100));
     var mpPct = Math.max(0, Math.min(100, (mp / mmp) * 100));
 
+    var liveP = getLivePlayer();
+    var fallbackMr = (liveP && liveP.d && liveP.d.mr != null) ? liveP.d.mr : (liveP && liveP.mr != null ? liveP.mr : 0);
+    var mrVal = Math.max(0, safeFloor(rs.mr != null ? rs.mr : fallbackMr, 0));
     var potsText = (rs.potsText != null && rs.potsText !== '') ? String(rs.potsText) : String(pots);
     setTextIfChanged('l1-dock-map-name', rs.mapTitle || '討伐殿堂');
     setTextIfChanged('l1-dock-lv', 'LEV: ' + lv);
     setTextIfChanged('l1-dock-exp-txt', expPct.toFixed(4) + '%');
     setTextIfChanged('l1-dock-ac', String(ac));
     setTextIfChanged('l1-dock-pots', potsText);
-    setTextIfChanged('l1-dock-mr', String(kills));
+    setTextIfChanged('l1-dock-mr', String(mrVal));
     syncGoldDisplay(formatCompactGold(gold), formatGold(gold));
     setTextIfChanged('l1-dock-role', rs.roleText || '冒險者');
     setTextIfChanged('l1-txt-hp', 'HP: ' + hp + ' / ' + mhp);
@@ -2739,7 +2751,7 @@
       dockEl.setAttribute('data-mode', dockMode);
       var statCell3 = document.getElementById('l1-dock-stat-cell-3');
       var statMed3 = document.getElementById('l1-dock-stat-med-3');
-      if (statCell3) statCell3.setAttribute('data-tip', dockMode === 'rpg' ? '本場討伐擊殺數' : '魔法防禦 MR');
+      if (statCell3) statCell3.setAttribute('data-tip', '魔法防禦 MR');
       if (statMed3) statMed3.className = 'l1-med ' + (dockMode === 'rpg' ? 'm-mr' : 'm-mr');
 
       syncDragonStatusPill();

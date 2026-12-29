@@ -1192,7 +1192,7 @@
             var epHallApi = root.MOD_EQUIP_PRESETS;
             var inActiveArena = !!(scene.mapData && scene.mapData.isBossHall);
             var sandboxActiveNow = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
-            if (localHasLiveRole && !hallState.trialLabel && !inActiveArena && !sandboxActiveNow && !player.dead && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
+            if (hallState.hallMode === 'single' && localHasLiveRole && !hallState.trialLabel && !inActiveArena && !sandboxActiveNow && !player.dead && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
                 var recPresetId = (typeof epHallApi.getRecommendedPresetIdForBoss === 'function')
                     ? epHallApi.getRecommendedPresetIdForBoss(curBoss)
                     : 'farm';

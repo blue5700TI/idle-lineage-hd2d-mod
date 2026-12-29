@@ -51,11 +51,11 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=93fa70c370', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=0ab3835756', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=a346cc33b4', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=952faf42ea', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=f285946532', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=935fb8f658', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hud.js?v=7f36b0d82b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=d1e0da420c', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=e9a5345f8a', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
@@ -401,13 +401,13 @@
 
         var bootLoaderEl = document.createElement('div');
         bootLoaderEl.id = 'rpg-boot-loader';
-        bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(7,11,20,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f8fafc;transition:opacity .18s;pointer-events:auto;';
+        bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(10,8,6,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f5ebd4;transition:opacity .18s;pointer-events:auto;';
         bootLoaderEl.innerHTML = [
-            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#fde68a">正在準備 2D 討伐殿堂…</div>',
-            '<div style="width:240px;height:10px;background:#1e293b;border:1px solid #334155;border-radius:999px;overflow:hidden">',
-            '  <div id="rpg-boot-bar" style="width:8%;height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8,#facc15);transition:width .08s linear"></div>',
+            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#f5d57a">正在準備 2D 討伐殿堂…</div>',
+            '<div style="width:240px;height:10px;background:#1c1610;border:1px solid #785c32;border-radius:2px;overflow:hidden">',
+            '  <div id="rpg-boot-bar" style="width:8%;height:100%;background:linear-gradient(90deg,#8b5a1e,#d9a441,#fde68a);transition:width .08s linear"></div>',
             '</div>',
-            '<div id="rpg-boot-pct" style="font-size:12px;color:#93c5fd;font-family:ui-monospace,Consolas,monospace">0%</div>'
+            '<div id="rpg-boot-pct" style="font-size:12px;color:#e2c383;font-family:ui-monospace,Consolas,monospace">0%</div>'
         ].join('');
         host.appendChild(bootLoaderEl);
         var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
@@ -1042,11 +1042,16 @@
                 if (bootLoaderEl && bootLoaderEl.parentNode) {
                     if (bootBarEl) bootBarEl.style.width = '100%';
                     if (bootPctEl) bootPctEl.textContent = '100%';
-                    bootLoaderEl.style.opacity = '0';
-                    bootLoaderEl.style.pointerEvents = 'none';
-                    setTimeout(function () {
-                        if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl);
-                    }, 180);
+                    if (shouldAutoOpenBossHall) {
+                        bootLoaderEl.style.display = 'none';
+                        bootLoaderEl.parentNode.removeChild(bootLoaderEl);
+                    } else {
+                        bootLoaderEl.style.opacity = '0';
+                        bootLoaderEl.style.pointerEvents = 'none';
+                        setTimeout(function () {
+                            if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl);
+                        }, 180);
+                    }
                 }
                 if (shouldAutoOpenBossHall) {
                     hud.openBossHallModal();
@@ -1100,6 +1105,7 @@
                     lv: Math.max(1, Math.floor(Number(p.lv) || 1)),
                     expPct: expPct,
                     ac: Math.floor(Number(p.ac != null ? p.ac : -10)),
+                    mr: Math.floor(Number(p.mr != null ? p.mr : 0)),
                     pots: Math.max(0, Math.floor(Number(p.potions) || 0)),
                     potsText: (p.unlimitedPracticePot && !(p.potions > 0)) ? '∞' : null,
                     kills: Math.max(0, Math.floor(Number(p.kills) || 0)),
