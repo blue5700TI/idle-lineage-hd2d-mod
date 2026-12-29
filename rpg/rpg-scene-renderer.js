@@ -1281,7 +1281,7 @@
                         this.arenaCinema.sourceAnchors.push({ x: epw.x, y: epw.y - 16 });
                     }
                 }
-                if (themeId === 'wind_lair' && Array.isArray(ctx.mapData.terrainBeacons)) {
+                if ((themeId === 'wind_lair' || themeId === 'thunder_spire' || themeId === 'wind_citadel') && Array.isArray(ctx.mapData.terrainBeacons)) {
                     for (var wbi = 0; wbi < ctx.mapData.terrainBeacons.length; wbi++) {
                         var wb = ctx.mapData.terrainBeacons[wbi];
                         var wbw = iso.gridToWorld(wb.u + 0.5, wb.v + 0.5, originX, originY);

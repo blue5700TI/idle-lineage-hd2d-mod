@@ -1628,12 +1628,14 @@
             return best;
         }
 
-        // v5.3.0 機制 4：風龍雙側避雷晶碑吸雷充能（每波施法至多觸發 1 次）
+        // v5.3.0 / v5.6.0 機制 4：避雷晶碑／雷紋碑／銀焰柱吸雷充能（每波施法至多觸發 1 次）
         function triggerLightningBeacons(mob, cs, zones) {
             if (!map || !Array.isArray(map.terrainBeacons) || !map.terrainBeacons.length) return false;
+            var skName = (cs && cs.skn) ? String(cs.skn) : '';
             var isLightningCast = (cs && cs.colorKind === 'lightning')
-                || (mob && mob.mobId === 'lindvior')
-                || (cs && (cs.fxKey === 'fx_lightning_strike' || cs.fxKey === 'fx_thunder_storm'));
+                || (mob && (mob.mobId === 'lindvior' || mob.mobId === 'blackelder' || mob.mobId === 'elder' || mob.mobId === 'kurt'))
+                || (cs && (cs.fxKey === 'fx_lightning_strike' || cs.fxKey === 'fx_thunder_storm'))
+                || skName.indexOf('雷') >= 0;
             if (!isLightningCast) return false;
             for (var bi = 0; bi < map.terrainBeacons.length; bi++) {
                 var b = map.terrainBeacons[bi];

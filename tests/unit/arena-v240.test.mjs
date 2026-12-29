@@ -43,8 +43,8 @@ test('v2.4.1 Boss Hall arenas have distinct themes, 1:1 calibrated backdrops, sp
     assert.equal(dk.arenaTheme, 'undead_throne');
     assert.equal(kurt.arenaTheme, 'wind_citadel');
 
-    // 四張殿堂實景進場方位各自獨立（黑長者正南石橋／巴風特西南石階／死騎王右側古墓拱門／克特東南石橋）
-    assert.ok(elder.spawnPoint.u >= 24 && elder.spawnPoint.v >= 23, `blackelder spawn should be on south bridge: ${JSON.stringify(elder.spawnPoint)}`);
+    // 四張殿堂實景進場方位各自獨立（黑長者東南雷峽石橋／巴風特西南石階／死騎王右側古墓拱門／克特東南石橋）
+    assert.ok(elder.spawnPoint.u >= 24 && elder.spawnPoint.v >= 10 && elder.spawnPoint.v <= 24, `blackelder spawn should be on east-south bridge: ${JSON.stringify(elder.spawnPoint)}`);
     assert.ok(bapho.spawnPoint.u <= 15 && bapho.spawnPoint.v >= 25, `baphomet spawn should be on south-west steps: ${JSON.stringify(bapho.spawnPoint)}`);
     assert.ok(dk.spawnPoint.u >= 24 && dk.spawnPoint.v >= 14 && dk.spawnPoint.v < 23, `dk spawn should be on tomb arch steps: ${JSON.stringify(dk.spawnPoint)}`);
     assert.ok(kurt.spawnPoint.u >= 25 && kurt.spawnPoint.v >= 19 && kurt.spawnPoint.v <= 22, `kurt spawn should be on south-east wind bridge: ${JSON.stringify(kurt.spawnPoint)}`);

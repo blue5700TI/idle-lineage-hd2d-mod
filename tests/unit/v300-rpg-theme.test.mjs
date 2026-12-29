@@ -64,9 +64,9 @@ test('v3.0: boss halls align spawn/boss coordinates to arena altars with 1.25x c
     const ISO = require('../../rpg/iso-math.js');
     const MAPS = require('../../rpg/map-prototype.js');
     const expected = {
-        baphomet: { bossU: 13.5, bossV: 11.0, spawnU: 13.5, spawnV: 25.5 },
+        baphomet: { bossU: 14.5, bossV: 12.5, spawnU: 14.5, spawnV: 26.0 },
         dk: { bossU: 14.5, bossV: 15.5, spawnU: 24.5, spawnV: 18.5 },
-        blackelder: { bossU: 13.5, bossV: 10.0, spawnU: 24.5, spawnV: 23.5 }
+        blackelder: { bossU: 11.5, bossV: 10.5, spawnU: 26.5, spawnV: 12.5 }
     };
     for (const [bid, exp] of Object.entries(expected)) {
         const arena = MAPS.createBossHallArena(bid, 20261205);

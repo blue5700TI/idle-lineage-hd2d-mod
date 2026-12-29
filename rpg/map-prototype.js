@@ -626,65 +626,64 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 2. 中央玄武岩圓形血祭壇孤島（1:1 對齊 calib_baphomet.png 中央島）
-            for (var iu = 6; iu <= 22; iu++) {
-                for (var iv = 4; iv <= 20; iv++) {
-                    var dxB = Math.abs(iu - 14.2);
-                    var dyB = Math.abs(iv - 11.8);
-                    if (dxB <= 7.6 && dyB <= 7.6 && (dxB + dyB) <= 11.8) {
-                        var isInnerAltar = (dxB <= 4.8 && dyB <= 4.8 && (dxB + dyB) <= 7.2);
-                        carveTile(iu, iv, isInnerAltar ? GROUND.ALTAR : GROUND.STONE);
-                    }
+            // 2. 不對稱崩毀玄武岩血獄長廳（v5.6.0 1:1 對齊 calib_baphomet_v560.png，告別八角圓壇）
+            for (var iu = 6; iu <= 23; iu++) {
+                for (var iv = 3; iv <= 22; iv++) {
+                    // 西北牢房石牆阻擋區與東南懸崖熔岩峽口
+                    if (iu <= 8 && iv <= 8) continue;
+                    if (iu >= 22 && iv >= 15) continue;
+                    if (iu >= 20 && iv >= 19) continue;
+                    if (iu <= 7 && iv >= 21) continue;
+                    var isNorthLavaEdge = (iv <= 5 && iu >= 7 && iu <= 13);
+                    var isEastLavaEdge = (iu >= 22 && iv >= 6 && iv <= 13);
+                    var isInnerAltar = (iu >= 11 && iu <= 18 && iv >= 9 && iv <= 16);
+                    carveTile(iu, iv, (isNorthLavaEdge || isEastLavaEdge) ? GROUND.LAVA_EDGE : (isInnerAltar ? GROUND.ALTAR : GROUND.STONE));
                 }
             }
             // 確保測試相容點 (16, 20) 與 (16, 12) 可走
             carveTile(16, 20, GROUND.STONE);
             carveTile(16, 12, GROUND.ALTAR);
 
-            // 3. 西南石橋（u=10..15 往左下延伸至 v=27）＋ 橋面正中安全石階平台（u:11..15, v:24..27）
-            for (var bv = 18; bv <= 27; bv++) {
-                var centerBu = 15.0 - (bv - 19) * 0.5;
-                for (var bu = Math.floor(centerBu - 1.5); bu <= Math.ceil(centerBu + 1.5); bu++) {
-                    carveTile(bu, bv, GROUND.ROAD);
-                }
-            }
-            carveRect(11, 24, 15, 27, GROUND.SAFE);
-            // 右上方對岸小石橋 (u:14..16, v:2..5)
-            carveRect(14, 2, 16, 5, GROUND.ROAD);
+            // 3. 西南寬闊地監石階橋（u=11..17, v=21..28）＋ 安全石階整備區（u:12..16, v:24..28）
+            carveRect(11, 21, 17, 24, GROUND.ROAD);
+            carveRect(12, 24, 16, 28, GROUND.SAFE);
+            // 右上方對岸拱橋延伸 (u:12..15, v:1..4)
+            carveRect(12, 1, 15, 4, GROUND.ROAD);
 
-            spawnPoint = { u: 13.5, v: 25.5 };
-            portalPoint = { u: 13, v: 26 };
-            altarCenter = { u: 13.5, v: 11.0 };
-            bossSpawn = { u: 13.5, v: 11.0 };
+            spawnPoint = { u: 14.5, v: 26.0 };
+            portalPoint = { u: 14, v: 27 };
+            altarCenter = { u: 14.5, v: 12.5 };
+            bossSpawn = { u: 14.5, v: 12.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 原圖 4 座惡魔炭火火盆石柱（精準對應 calib_baphomet.png 底座座標）
+            // 4. 新版地穴 4 座重型惡魔炭火火盆掩體柱（1:1 精準對齊 calib_baphomet_v560.png 底座，北側火焰格保留 blocked）
             coverPillars = [
-                { u: 6, v: 5, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
-                { u: 8, v: 14, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
-                { u: 19, v: 6, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true },
-                { u: 19, v: 16, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true }
+                { u: 10, v: 2, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true, terrainCover: true, coverRadius: 3.6, label: '惡魔火盆柱' },
+                { u: 17, v: 2, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true, terrainCover: true, coverRadius: 3.6, label: '惡魔火盆柱' },
+                { u: 10, v: 19, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true, terrainCover: true, coverRadius: 3.6, label: '惡魔火盆柱' },
+                { u: 17, v: 19, kind: 'blood_brazier_pillar', texKey: 'arena_pillar_blood', destructible: true, terrainCover: true, coverRadius: 3.6, label: '惡魔火盆柱' }
             ];
+            terrainLabel = '地形機制：4 座惡魔火盆柱可掩體擋招 65%（免暈眩）；北側與東側熔岩裂縫會造成地熱灼傷';
             decorProps = [
-                { kind: 'blood_brazier', u: 6, v: 5 },
-                { kind: 'blood_brazier', u: 8, v: 14 },
-                { kind: 'blood_brazier', u: 19, v: 6 },
-                { kind: 'blood_brazier', u: 19, v: 16 }
+                { kind: 'blood_brazier', u: 10, v: 2 },
+                { kind: 'blood_brazier', u: 17, v: 2 },
+                { kind: 'blood_brazier', u: 10, v: 19 },
+                { kind: 'blood_brazier', u: 17, v: 19 }
             ];
             atmosphere = {
                 theme: 'blood_forge',
                 hazardKind: 'lava',
-                vignetteColor: 'rgba(20, 7, 4, 0.62)',
+                vignetteColor: 'rgba(20, 7, 4, 0.60)',
                 particleKind: 'ember',
                 bossAuraColor: 0xf97316,
                 lightPoints: [
-                    { u: 6.2, v: 4.5, color: 0xf97316, radius: 135, intensity: 0.34, phase: 0.2 },
-                    { u: 8.2, v: 14.0, color: 0xf97316, radius: 135, intensity: 0.34, phase: 1.4 },
-                    { u: 19.2, v: 6.0, color: 0xfb923c, radius: 135, intensity: 0.34, phase: 2.6 },
-                    { u: 19.2, v: 16.2, color: 0xfb923c, radius: 135, intensity: 0.34, phase: 3.8 },
-                    { u: 15.0, v: 22.0, color: 0xdc2626, radius: 150, intensity: 0.22, phase: 0.9 },
-                    { u: 22.5, v: 14.0, color: 0xdc2626, radius: 150, intensity: 0.20, phase: 2.3 },
-                    { u: 14.5, v: 12.0, color: 0xef4444, radius: 170, intensity: 0.18, phase: 4.5 }
+                    { u: 9.5, v: 1.5, color: 0xf97316, radius: 145, intensity: 0.36, phase: 0.2 },
+                    { u: 16.5, v: 1.5, color: 0xfb923c, radius: 145, intensity: 0.36, phase: 1.4 },
+                    { u: 9.5, v: 18.5, color: 0xf97316, radius: 145, intensity: 0.36, phase: 2.6 },
+                    { u: 16.5, v: 18.5, color: 0xfb923c, radius: 145, intensity: 0.36, phase: 3.8 },
+                    { u: 8.5, v: 5.5, color: 0xdc2626, radius: 155, intensity: 0.26, phase: 0.9 },
+                    { u: 24.0, v: 6.5, color: 0xdc2626, radius: 155, intensity: 0.24, phase: 2.3 },
+                    { u: 14.5, v: 12.5, color: 0xef4444, radius: 170, intensity: 0.18, phase: 4.5 }
                 ]
             };
         } else if (bId === 'dk') {
@@ -705,6 +704,9 @@
             carveRect(6, 8, 22, 22, GROUND.STONE);
             // 中央古石刻羅盤圓環區 (u: 11..18, v: 11..18)
             carveRect(11, 11, 18, 18, GROUND.ALTAR);
+            // v5.6.0 古墓雙側淨化聖水淺池（撲滅地獄火灼燒＋每 2 秒回魔 +4）
+            carveRect(7, 19, 9, 21, GROUND.SHALLOW_WATER);
+            carveRect(19, 9, 21, 11, GROUND.SHALLOW_WATER);
             // 王座前階梯廣場延伸區 (u: 9..17, v: 7..9，王座本體在北側保留高台)
             carveRect(9, 7, 17, 8, GROUND.STONE);
             // 右下角（東南側）古墓拱門走廊與安全整備入口 (u: 21..26, v: 16..20)
@@ -717,15 +719,16 @@
             bossSpawn = { u: 14.5, v: 15.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 2. 原圖大殿四周古石柱（精準對應 calib_dk.png 柱基位置）
+            // 2. 原圖大殿四周古石柱（精準對應 calib_dk.png 柱基位置，v5.6.0 全面升級為可擋招掩體柱）
             coverPillars = [
-                { u: 6, v: 18, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 6, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 6, v: 9, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 16, v: 21, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 19, v: 17, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false },
-                { u: 22, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false }
+                { u: 6, v: 18, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' },
+                { u: 6, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' },
+                { u: 6, v: 9, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' },
+                { u: 16, v: 21, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' },
+                { u: 19, v: 17, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' },
+                { u: 22, v: 13, kind: 'undead_pillar', texKey: 'arena_pillar_undead', destructible: false, terrainCover: true, coverRadius: 3.5, label: '古墓石柱' }
             ];
+            terrainLabel = '地形機制：大殿 6 座古墓石柱可掩體擋招 65%；東北與西南聖水池可撲滅地獄火灼燒並回魔';
             decorProps = [
                 { kind: 'undead_throne', u: 13, v: 5 },
                 { kind: 'undead_banner', u: 6, v: 13 },
@@ -781,15 +784,20 @@
             bossSpawn = { u: 14.2, v: 15.8 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 2. 周邊 6 座八角銀石冷焰火盆石柱（精準對應 calib_kurt.png 柱基座標）
+            // 2. 周邊 6 座八角銀石冷焰火盆石柱（精準對應 calib_kurt.png，v5.6.0 前排 4 座掩體擋招＋北側 2 座銀藍避雷火盆）
             coverPillars = [
-                { u: 4, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
-                { u: 4, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
-                { u: 7, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
-                { u: 15, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
-                { u: 21, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false },
-                { u: 21, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false }
+                { u: 4, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, label: '北西銀焰柱' },
+                { u: 4, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, terrainCover: true, coverRadius: 3.5, label: '審判銀柱' },
+                { u: 7, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, terrainCover: true, coverRadius: 3.5, label: '審判銀柱' },
+                { u: 15, v: 23, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, terrainCover: true, coverRadius: 3.5, label: '審判銀柱' },
+                { u: 21, v: 18, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, terrainCover: true, coverRadius: 3.5, label: '審判銀柱' },
+                { u: 21, v: 10, kind: 'wind_knight_pillar', texKey: 'arena_pillar_wind', destructible: false, label: '北東銀焰柱' }
             ];
+            terrainBeacons = [
+                { u: 4, v: 10, kind: 'lightning_rod', radius: 4.5, energyGain: 12, label: '北西銀焰避雷柱' },
+                { u: 21, v: 10, kind: 'lightning_rod', radius: 4.5, energyGain: 12, label: '北東銀焰避雷柱' }
+            ];
+            terrainLabel = '地形機制：南側 4 座審判銀柱可擋招 65%；北側 2 座銀焰柱可吸納落雷為全隊充能 [R] 奧義 +12%';
             decorProps = [
                 { kind: 'wind_throne', u: 14, v: 5 },
                 { kind: 'wind_banner', u: 11, v: 4 },
@@ -829,61 +837,63 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 2. 東南側黑曜石斷橋（對齊 calib_giltas.png 右下石橋 u=24..30, v=13..17）＋橋上安全整備區
-            carveRect(21, 13, 27, 16, GROUND.ROAD);
-            carveRect(27, 13, 30, 16, GROUND.SAFE);
+            // 2. 東南側崩壞黑曜石斷橋（v5.6.0 1:1 對齊 calib_giltas_v560.png 右下石橋 u=22..30, v=12..17）＋橋上安全整備區
+            carveRect(21, 12, 27, 17, GROUND.ROAD);
+            carveRect(27, 13, 30, 17, GROUND.SAFE);
 
-            // 3. 中央八角黑曜石召喚法陣廣場 (u: 5..23, v: 5..22)
-            for (var gu = 5; gu <= 23; gu++) {
-                for (var gv = 5; gv <= 22; gv++) {
+            // 3. 不規則撕裂黑曜岩主聖地（v5.6.0 1:1 對齊 calib_giltas_v560.png，告別對稱八角盤；外緣緊貼岩漿裂口處設地熱帶）
+            for (var gu = 4; gu <= 23; gu++) {
+                for (var gv = 3; gv <= 23; gv++) {
                     var dxG = Math.abs(gu - 14.0);
                     var dyG = Math.abs(gv - 13.5);
-                    if (dxG + dyG <= 13.0) {
-                        var isRune = dxG <= 5.0 && dyG <= 5.0 && (dxG + dyG) <= 7.5;
-                        carveTile(gu, gv, isRune ? GROUND.ALTAR : GROUND.STONE);
+                    if (dxG + dyG <= 13.2) {
+                        var isRune = dxG <= 4.6 && dyG <= 4.6 && (dxG + dyG) <= 7.0;
+                        var isRiftRim = (dxG + dyG >= 12.2) && !(gu >= 21 && gv >= 12 && gv <= 17);
+                        carveTile(gu, gv, isRiftRim ? GROUND.LAVA_EDGE : (isRune ? GROUND.ALTAR : GROUND.STONE));
                     }
                 }
             }
 
-            spawnPoint = { u: 28.0, v: 14.5 };
+            spawnPoint = { u: 28.0, v: 15.0 };
             portalPoint = { u: 29, v: 15 };
             altarCenter = { u: 14.0, v: 13.5 };
             bossSpawn = { u: 14.0, v: 13.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 外緣 6 座黑曜石裂紋方尖碑（對應 calib_giltas.png 柱基座標，都在可走廣場之外）
+            // 4. 外緣 6 座暗紫魔能黑曜方尖碑（1:1 精準對齊 calib_giltas_v560.png 柱基，內側 4 座為可擋招掩體柱）
             coverPillars = [
-                { u: 3, v: 10, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
-                { u: 10, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
-                { u: 18, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
-                { u: 25, v: 10, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
-                { u: 10, v: 24, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false },
-                { u: 3, v: 17, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false }
+                { u: 2, v: 14, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
+                { u: 3, v: 5, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
+                { u: 8, v: 1, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '黑曜方尖碑' },
+                { u: 16, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
+                { u: 24, v: 6, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '黑曜方尖碑' },
+                { u: 15, v: 24, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' }
             ];
+            terrainLabel = '地形機制：周圍黑曜方尖碑可掩體擋招 65%；最外緣裂隙熔岩帶會造成地熱灼傷';
             decorProps = [
                 { kind: 'cursed_rift', u: 14, v: 13 },
-                { kind: 'cursed_obelisk', u: 3, v: 10 },
-                { kind: 'cursed_obelisk', u: 10, v: 2 },
-                { kind: 'cursed_obelisk', u: 18, v: 2 },
-                { kind: 'cursed_obelisk', u: 25, v: 10 },
-                { kind: 'cursed_obelisk', u: 10, v: 24 },
-                { kind: 'cursed_obelisk', u: 3, v: 17 }
+                { kind: 'cursed_obelisk', u: 2, v: 14 },
+                { kind: 'cursed_obelisk', u: 3, v: 5 },
+                { kind: 'cursed_obelisk', u: 8, v: 1 },
+                { kind: 'cursed_obelisk', u: 16, v: 2 },
+                { kind: 'cursed_obelisk', u: 24, v: 6 },
+                { kind: 'cursed_obelisk', u: 15, v: 24 }
             ];
             atmosphere = {
                 theme: 'cursed_sanctuary',
                 hazardKind: 'lava',
-                vignetteColor: 'rgba(18, 4, 14, 0.64)',
+                vignetteColor: 'rgba(18, 4, 14, 0.62)',
                 particleKind: 'ember',
                 bossAuraColor: 0xe11d48,
                 lightPoints: [
-                    // 6 座方尖碑頂端暗紫／猩紅火光（座標為底圖火焰位置）＋中央裂隙暗紅熔岩光
-                    { u: -1.0, v: 5.8, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 0.2 },
-                    { u: 6.3, v: -1.5, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 1.1 },
-                    { u: 13.7, v: -1.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 2.0 },
-                    { u: 21.0, v: 5.9, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 2.9 },
-                    { u: 6.4, v: 20.5, color: 0xa21caf, radius: 135, intensity: 0.32, phase: 3.8 },
-                    { u: -1.0, v: 13.2, color: 0xe11d48, radius: 135, intensity: 0.32, phase: 4.7 },
-                    { u: 14.0, v: 13.5, color: 0xdc2626, radius: 185, intensity: 0.26, phase: 0.6 }
+                    // 6 座暗紫黑曜方尖碑頂端魔光（1:1 對齊 calib_giltas_v560.png）＋中央異界熔岩魔坑
+                    { u: 1.5, v: 12.5, color: 0xa21caf, radius: 140, intensity: 0.34, phase: 0.2 },
+                    { u: 2.5, v: 3.5, color: 0xe11d48, radius: 140, intensity: 0.34, phase: 1.1 },
+                    { u: 7.5, v: 0.5, color: 0xa21caf, radius: 140, intensity: 0.34, phase: 2.0 },
+                    { u: 15.5, v: 1.0, color: 0xe11d48, radius: 140, intensity: 0.34, phase: 2.9 },
+                    { u: 23.5, v: 5.0, color: 0xa21caf, radius: 140, intensity: 0.34, phase: 3.8 },
+                    { u: 14.5, v: 22.5, color: 0xe11d48, radius: 140, intensity: 0.34, phase: 4.7 },
+                    { u: 14.0, v: 13.5, color: 0xf97316, radius: 195, intensity: 0.30, phase: 0.6 }
                 ]
             };
         } else if (bId === 'antaras') {
@@ -1216,61 +1226,64 @@
             blocked.fill(1);
             props.fill(PROP.NONE);
 
-            // 2. 中央圓形荒原石板廣場（1:1 對齊 calib_blackelder.png，半徑 ~9.2 格）
-            for (var tu = 5; tu <= 24; tu++) {
-                for (var tv = 2; tv <= 21; tv++) {
-                    var dxT = tu - 14.3;
-                    var dyT = tv - 11.5;
-                    var distT = Math.hypot(dxT, dyT);
-                    if (distT <= 9.2) {
-                        carveTile(tu, tv, distT <= 5.8 ? GROUND.ALTAR : GROUND.STONE);
-                    }
+            // 2. 不規則斜角雷霆峽谷裂脊石板崖台（v5.6.0 1:1 對齊 calib_blackelder_v560.png，告別圓壇）
+            for (var tu = 3; tu <= 20; tu++) {
+                for (var tv = 3; tv <= 21; tv++) {
+                    if (tu <= 4 && tv <= 5) continue;
+                    if (tu >= 18 && tv <= 4) continue;
+                    if (tu <= 9 && tv >= 20) continue;
+                    var isCenterAltar = (tu >= 9 && tu <= 16 && tv >= 8 && tv <= 15);
+                    carveTile(tu, tv, isCenterAltar ? GROUND.ALTAR : GROUND.STONE);
                 }
             }
-            // 確保 (16, 20) 測試相容點可走
+            // 確保測試相容點 (16, 20) 與 (16, 12) 可走
             carveTile(16, 20, GROUND.STONE);
+            carveTile(16, 12, GROUND.ALTAR);
 
-            // 3. 正下方（南側）天然寬石橋 (u:19..26, v:18..25) ＋ 橋面中段入口安全石台 (u:23..26, v:22..25)
-            for (var sb = 19; sb <= 25; sb++) {
-                carveRect(sb, sb - 2, sb + 1, sb, GROUND.ROAD);
-            }
-            carveRect(23, 22, 26, 25, GROUND.SAFE);
+            // 3. 東南側寬闊古石橋 (u:19..30, v:10..15) ＋ 橋頭入口安全整備台 (u:25..29, v:10..14)
+            carveRect(19, 10, 26, 15, GROUND.ROAD);
+            carveRect(25, 10, 29, 14, GROUND.SAFE);
 
-            spawnPoint = { u: 24.5, v: 23.5 };
-            portalPoint = { u: 25, v: 24 };
-            altarCenter = { u: 13.5, v: 10.0 };
-            bossSpawn = { u: 13.5, v: 10.0 };
+            spawnPoint = { u: 26.5, v: 12.5 };
+            portalPoint = { u: 28, v: 12 };
+            altarCenter = { u: 11.5, v: 10.5 };
+            bossSpawn = { u: 11.5, v: 10.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 外圍風化古石柱與雷紋石碑（1:1 對應 calib_blackelder.png 柱基）
+            // 4. 外圍 6 座遠古雷紋引雷碑與風化斷柱（1:1 精準對齊 calib_blackelder_v560.png 柱基）
             coverPillars = [
-                { u: 5, v: 12, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
-                { u: 5, v: 7, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
-                { u: 11, v: 3, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
-                { u: 15, v: 4, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
-                { u: 20, v: 7, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false },
-                { u: 21, v: 13, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false }
+                { u: 1, v: 4, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, label: '北側雷紋引雷碑' },
+                { u: 4, v: 19, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, label: '西側雷紋引雷碑' },
+                { u: 7, v: 1, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' },
+                { u: 10, v: 22, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' },
+                { u: 18, v: 17, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.8, label: '風化斷柱' },
+                { u: 18, v: 9, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' }
             ];
+            terrainBeacons = [
+                { u: 1, v: 4, kind: 'lightning_rod', radius: 5.0, energyGain: 12, label: '北側雷紋引雷碑' },
+                { u: 4, v: 19, kind: 'lightning_rod', radius: 5.0, energyGain: 12, label: '西側雷紋引雷碑' }
+            ];
+            terrainLabel = '地形機制：2 座冰藍雷紋引雷碑可吸雷充能 [R] 奧義 +12%；4 座風化斷柱可掩體擋招 65%';
             decorProps = [
-                { kind: 'thunder_obelisk', u: 11, v: 3 },
-                { kind: 'thunder_obelisk', u: 20, v: 7 },
-                { kind: 'thunder_coil', u: 5, v: 12 },
-                { kind: 'thunder_coil', u: 13, v: 19 }
+                { kind: 'thunder_obelisk', u: 1, v: 4 },
+                { kind: 'thunder_obelisk', u: 4, v: 19 },
+                { kind: 'thunder_coil', u: 18, v: 17 },
+                { kind: 'thunder_coil', u: 18, v: 9 }
             ];
             atmosphere = {
                 theme: 'thunder_spire',
                 hazardKind: 'abyss',
-                vignetteColor: 'rgba(10, 10, 12, 0.58)',
+                vignetteColor: 'rgba(10, 10, 14, 0.56)',
                 particleKind: 'lightning_spark',
                 bossAuraColor: 0x38bdf8,
                 skyFlash: true,
                 lightPoints: [
-                    { u: 11.0, v: 3.0, color: 0x38bdf8, radius: 125, intensity: 0.24, phase: 0.0 },
-                    { u: 20.0, v: 7.0, color: 0x38bdf8, radius: 125, intensity: 0.24, phase: 1.5 },
-                    { u: 5.0, v: 12.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 2.7 },
-                    { u: 13.0, v: 19.0, color: 0x60a5fa, radius: 115, intensity: 0.22, phase: 3.6 },
-                    { u: 13.5, v: 10.0, color: 0x38bdf8, radius: 170, intensity: 0.16, phase: 1.0 },
-                    { u: 24.5, v: 23.5, color: 0xfbbf24, radius: 115, intensity: 0.18, phase: 2.2 }
+                    { u: 1.0, v: 4.0, color: 0x38bdf8, radius: 155, intensity: 0.36, phase: 0.0 },
+                    { u: 4.0, v: 19.0, color: 0x38bdf8, radius: 155, intensity: 0.36, phase: 1.5 },
+                    { u: 18.0, v: 17.0, color: 0x60a5fa, radius: 115, intensity: 0.20, phase: 2.7 },
+                    { u: 18.0, v: 9.0, color: 0x60a5fa, radius: 115, intensity: 0.20, phase: 3.6 },
+                    { u: 11.5, v: 10.5, color: 0x38bdf8, radius: 175, intensity: 0.18, phase: 1.0 },
+                    { u: 26.5, v: 12.5, color: 0xfbbf24, radius: 120, intensity: 0.20, phase: 2.2 }
                 ]
             };
         }
@@ -1293,6 +1306,13 @@
             // 巴風特惡魔火盆柱正北緊鄰格易與前景火焰產生視覺遮擋，一併標為不可站立
             if (bId === 'baphomet' && inB(cp.u - 1, cp.v - 1)) {
                 blocked[idx(cp.u - 1, cp.v - 1)] = 1;
+            }
+            // 黑長者／長老峽谷前景風化高柱柱身向正北延伸，封鎖柱身與柱頂投影格杜絕角色視覺踩上柱頭
+            if ((bId === 'blackelder' || bId === 'elder') && cp.terrainCover && inB(cp.u - 1, cp.v - 1)) {
+                blocked[idx(cp.u - 1, cp.v - 1)] = 1;
+                if (cp.u === 18 && cp.v === 17 && inB(16, 15)) {
+                    blocked[idx(16, 15)] = 1;
+                }
             }
         }
 
