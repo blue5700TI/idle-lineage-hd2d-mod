@@ -318,8 +318,19 @@
         return null;
     }
 
+    function isSafeCoverPoint(map, canWalkPoint, u, v) {
+        if (map) {
+            if (!canWalkPoint(u, v)) return false;
+            if (typeof map.getGround === 'function') {
+                // GROUND.LAVA_EDGE === 7，嚴禁把隊員送進熔岩裂縫帶
+                if (map.getGround(Math.floor(u), Math.floor(v)) === 7) return false;
+            }
+        }
+        return true;
+    }
+
     /**
-     * 計算 [C] 掩體保命指令之安全躲柱目標點（躲在 terrainCover 掩體柱背對首領側）
+     * 計算 [C] 掩體保命指令之安全躲柱目標點（躲在 terrainCover 掩體柱背對首領側，並排除熔岩危險格）
      */
     function resolveCoverHoldSpot(comp, boss, map, canWalkPoint, player) {
         var ref = boss || player;
@@ -329,34 +340,46 @@
             : [];
         var best = null;
         var bestScore = Infinity;
+        var sideOff = ((comp.slotIdx || 0) % 3 - 1) * 0.36;
+        var candSpecs = [
+            { r: 1.55, a: sideOff },
+            { r: 1.75, a: 0 },
+            { r: 1.85, a: sideOff },
+            { r: 1.65, a: sideOff ? -sideOff : 0.32 },
+            { r: 2.15, a: 0 },
+            { r: 1.45, a: 0.28 },
+            { r: 1.45, a: -0.28 }
+        ];
         for (var i = 0; i < pillars.length; i++) {
             var pl = pillars[i];
             var ang = Math.atan2(pl.v - ref.v, pl.u - ref.u);
-            var sideOff = ((comp.slotIdx || 0) % 3 - 1) * 0.42;
-            var r = 1.65;
-            var su = pl.u + Math.cos(ang + sideOff) * r;
-            var sv = pl.v + Math.sin(ang + sideOff) * r;
-            if (map && !canWalkPoint(su, sv)) {
-                su = pl.u + Math.cos(ang) * 1.85;
-                sv = pl.v + Math.sin(ang) * 1.85;
-                if (!canWalkPoint(su, sv)) continue;
+            var picked = null;
+            for (var ci = 0; ci < candSpecs.length; ci++) {
+                var cs = candSpecs[ci];
+                var su = pl.u + Math.cos(ang + cs.a) * cs.r;
+                var sv = pl.v + Math.sin(ang + cs.a) * cs.r;
+                if (isSafeCoverPoint(map, canWalkPoint, su, sv)) {
+                    picked = { u: su, v: sv };
+                    break;
+                }
             }
-            var score = Math.hypot(su - comp.u, sv - comp.v);
+            if (!picked) continue;
+            var score = Math.hypot(picked.u - comp.u, picked.v - comp.v);
             if (score < bestScore) {
                 bestScore = score;
-                best = { u: su, v: sv, pillarLabel: pl.label || '掩體柱' };
+                best = { u: picked.u, v: picked.v, pillarLabel: pl.label || '掩體柱' };
             }
         }
         if (best) return best;
 
-        // 場地無掩體柱時：拉開至首領外緣 7.2 格安全距離
+        // 場地無可用掩體柱時：拉開至首領外緣安全距離，同時嚴格排除熔岩格
         var safeD = SQUAD_ORDER_DEFS.hold_cover.safeDist;
         var baseAng = Math.atan2(comp.v - ref.v, comp.u - ref.u) + ((comp.slotIdx || 0) % 2 ? 0.25 : -0.25);
-        for (var k = 0; k < 6; k++) {
-            var a = baseAng + (k % 2 ? 1 : -1) * Math.floor(k / 2) * 0.55;
+        for (var k = 0; k < 10; k++) {
+            var a = baseAng + (k % 2 ? 1 : -1) * Math.floor(k / 2) * 0.45;
             var eu = ref.u + Math.cos(a) * safeD;
             var ev = ref.v + Math.sin(a) * safeD;
-            if (!map || canWalkPoint(eu, ev)) return { u: eu, v: ev, pillarLabel: '' };
+            if (isSafeCoverPoint(map, canWalkPoint, eu, ev)) return { u: eu, v: ev, pillarLabel: '' };
         }
         return { u: comp.u, v: comp.v, pillarLabel: '' };
     }
@@ -380,12 +403,14 @@
         var orderActive = hooks.activeOrderId || '';
         var cdScale = (orderActive === 'focus_burst') ? 0.65 : 1.0;
 
-        // 1. 騎士：正面挑釁＋堅固防護＋首領蓄力時主動嘗試衝擊之暈斷招（血量健康且非緊急時優先留給首領蓄力）
+        // 1. 騎士：正面挑釁＋堅固防護＋首領蓄力時主動嘗試衝擊之暈斷招
+        // 非蓄力期間只要騎士與主角血量皆安全（且非集火／護主指令），優先保留冷卻等待首領蓄力搶斷
         if (spec.cls === 'knight') {
             if (dist > reach + 0.8) return false;
             var kHpPct = comp.mhp > 0 ? (comp.hp / comp.mhp) : 1;
+            var pHpPctK = (hooks.player && hooks.player.mhp > 0) ? (hooks.player.hp / hooks.player.mhp) : 1;
             var bossNoCast = tgt.role === 'boss' && !tgt.castState;
-            if (bossNoCast && kHpPct > 0.65 && (comp.tauntUntil || 0) > nowSec && orderActive !== 'focus_burst') {
+            if (bossNoCast && kHpPct > 0.55 && pHpPctK > 0.70 && orderActive !== 'focus_burst' && orderActive !== 'guard_leader') {
                 return false;
             }
             comp.tauntUntil = nowSec + spec.tauntDurSec;
@@ -434,19 +459,22 @@
             return true;
         }
 
-        // 3. 妖精：遠程三重矢 3 連射
+        // 3. 妖精：遠程三重矢 3 連射（被反傷擊倒立即停止後續箭矢）
         if (spec.cls === 'elf') {
             if (dist > reach + 0.6) return false;
             comp.classSkillCd = spec.cdSec * cdScale;
             var totalElf = 0;
+            var elfHits = 0;
             for (var ei = 0; ei < spec.hits; ei++) {
                 if (tgt.state === 'dead' || tgt.hp <= 0) break;
+                if (comp.state === 'DOWNED' || comp.hp <= 0) break;
                 totalElf += hooks.computeScaledStrike(comp, tgt, spec.hitMult, { ranged: true, heavy: ei === 2 });
+                elfHits++;
             }
             hooks.emitSkill({
                 comp: comp, tgt: tgt, cls: spec.cls,
                 skillId: spec.skillId, skillName: spec.skillName,
-                fxId: spec.fxId, color: spec.color, dmg: totalElf, hits: spec.hits,
+                fxId: spec.fxId, color: spec.color, dmg: totalElf, hits: elfHits,
                 note: '遠程三連矢壓制'
             });
             return true;
@@ -483,15 +511,17 @@
             return true;
         }
 
-        // 6. 龍騎士：三連屠宰者＋吸血續航（被反傷擊倒立即停手且不回血）
+        // 6. 龍騎士：三連屠宰者＋吸血續航（被反傷擊倒立即停手且不回血，hits 回報實際出手數）
         if (spec.cls === 'dragon') {
             if (dist > reach + 0.8) return false;
             comp.classSkillCd = spec.cdSec * cdScale;
             var totalDrag = 0;
+            var dragHits = 0;
             for (var di = 0; di < spec.hits; di++) {
                 if (tgt.state === 'dead' || tgt.hp <= 0) break;
                 if (comp.state === 'DOWNED' || comp.hp <= 0) break;
                 totalDrag += hooks.computeScaledStrike(comp, tgt, spec.hitMult, { melee: true, heavy: di === 2 });
+                dragHits++;
             }
             var leech = 0;
             if (comp.state !== 'DOWNED' && comp.hp > 0) {
@@ -501,7 +531,7 @@
             hooks.emitSkill({
                 comp: comp, tgt: tgt, cls: spec.cls,
                 skillId: spec.skillId, skillName: spec.skillName,
-                fxId: spec.fxId, color: spec.color, dmg: totalDrag, hits: spec.hits,
+                fxId: spec.fxId, color: spec.color, dmg: totalDrag, hits: dragHits,
                 note: leech > 0 ? ('三連斬擊並汲取 +' + leech + ' HP') : '三連屠宰者斬擊'
             });
             return true;

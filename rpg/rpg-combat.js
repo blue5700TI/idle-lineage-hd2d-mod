@@ -1180,10 +1180,19 @@
             if (pots != null) player.potions = Math.max(0, pots);
         }
 
+        // 統一查詢王族戰歌（灼熱武器）即時加成，供主角與同伴物理／法術／奇古獸共用
+        function getActiveRoyalBannerBonus() {
+            if (state.royalBanner && state.royalBanner.until > state.simTimeSec) {
+                return { dmg: state.royalBanner.extraDmg || 0, hit: state.royalBanner.hitBonus || 0 };
+            }
+            return { dmg: 0, hit: 0 };
+        }
+
         // 主角攻擊用的數值：祝福與奧義暴擊加成只在計算當下疊加，不寫回角色
         function getPlayerAttacker(extraCritBonus) {
             var bonus = (state.bossHall.rushMods.critBonus || 0) + (extraCritBonus || 0);
-            var rbOn = !!(state.royalBanner && state.royalBanner.until > state.simTimeSec);
+            var rb = getActiveRoyalBannerBonus();
+            var rbOn = rb.dmg > 0 || rb.hit > 0;
             if (!(bonus > 0) && !rbOn) return player;
             var out = Object.assign({}, player);
             if (bonus > 0) {
@@ -1191,8 +1200,8 @@
                 out.rangedCrit = player.rangedCrit != null ? player.rangedCrit + bonus : null;
             }
             if (rbOn) {
-                out.extraDmg = (player.extraDmg || 0) + (state.royalBanner.extraDmg || 0);
-                out.extraHit = (player.extraHit || 0) + (state.royalBanner.hitBonus || 0);
+                out.extraDmg = (player.extraDmg || 0) + rb.dmg;
+                out.extraHit = (player.extraHit || 0) + rb.hit;
             }
             return out;
         }
@@ -2201,6 +2210,9 @@
                 rc.tauntUntil = 0;
                 rc.guardReduceUntil = 0;
                 rc.guardReduceMult = 1;
+                rc._coverPath = null;
+                rc._coverTarget = null;
+                rc._coverRepathAt = 0;
             }
             for (var mi = 0; mi < state.mobs.length; mi++) {
                 var rm = state.mobs[mi];
@@ -2209,6 +2221,8 @@
                 rm.mercArmorBreakAmp = 0;
                 rm.mindWeakUntil = 0;
                 rm.mindWeakMult = 1;
+                rm.preciseUntil = 0;
+                rm.preciseAmp = 0;
             }
         }
 
@@ -2217,6 +2231,7 @@
             state.targetMobUid = null;
             state.pendingSkillSlot = null;
             state.manualMoveVec = null;
+            state.autoAttack = true;
             resumeEngage();
             clearAilments(player);
             state.companions.forEach(clearAilments);
@@ -3070,10 +3085,11 @@
             var effComp = buildCompanionWithAura(comp);
             var res;
             if (comp.attackKind === 'mage') {
+                var rbCompM = getActiveRoyalBannerBonus();
                 var coefC = magicDamageCoef(comp.int || 16, comp.itemSp || 0, 0, 2);
                 var critC = rng() * 100 < (comp.magicCrit || 6);
                 var critMultC = critC ? (1 + (comp.magicCritDmg || 50) / 100) : 1;
-                var mBase = (rollDice(rng, 2, 8) + 8 + Math.max(0, Number(comp.magicDmg) || 0)) * coefC * critMultC;
+                var mBase = (rollDice(rng, 2, 8) + 8 + Math.max(0, Number(comp.magicDmg) || 0) + rbCompM.dmg) * coefC * critMultC;
                 var mDmg = Math.max(4, Math.floor(mBase * mrMult(tgt.mr || 0) * (comp.wpnEnMult || 1) * (comp.finalDmgMult || 1)));
                 res = { hit: true, dmg: mDmg, heavy: false, crit: critC, graze: false, brave: false };
             } else {
@@ -3392,6 +3408,7 @@
                     targetMob.castCd = Math.max(targetMob.castCd || 0, 2.2);
                     state.bossPerf.interrupts += 1;
                     addSynergyEnergy(15);
+                    // 同伴斷招定位為輔助搶斷（破綻 2.5s / 連攜 +15，略低於主角手動斷招 3.0s / +25 以保留手操價值）
                     emit({
                         type: 'boss_cast_interrupted',
                         sourceUid: comp.uid,
@@ -3403,8 +3420,8 @@
                         stunSec: stunDur,
                         staggerSec: stgDur,
                         staggerMult: stgMult,
-                        castU: targetMob.u,
-                        castV: targetMob.v,
+                        castU: cast.castU != null ? cast.castU : targetMob.u,
+                        castV: cast.castV != null ? cast.castV : targetMob.v,
                         u: targetMob.u,
                         v: targetMob.v
                     });
@@ -3455,11 +3472,12 @@
                 },
                 computeScaledMagic: function (comp, tgt, mult, opts) {
                     opts = opts || {};
+                    var rbSkM = getActiveRoyalBannerBonus();
                     var coefC = magicDamageCoef(comp.int || 18, comp.itemSp || 0, 0, 4);
                     var critC = rng() * 100 < (comp.magicCrit || 8);
                     var critMultC = critC ? (1 + (comp.magicCritDmg || 50) / 100) : 1;
                     var mrEff = opts.ignoreHalfMr ? ((tgt.mr || 0) * 0.5) : (tgt.mr || 0);
-                    var baseM = (rollDice(rng, 3, 8) + 12 + Math.max(0, Number(comp.magicDmg) || 0)) * coefC * critMultC * (mult || 1);
+                    var baseM = (rollDice(rng, 3, 8) + 12 + Math.max(0, Number(comp.magicDmg) || 0) + rbSkM.dmg) * coefC * critMultC * (mult || 1);
                     var dmg = Math.max(10, Math.floor(baseM * mrMult(mrEff) * (comp.wpnEnMult || 1) * (comp.finalDmgMult || 1)));
                     var allyM = state.bossHall.rushMods.allyDmgMult;
                     if (allyM !== 1) dmg = Math.max(1, Math.round(dmg * allyM));
@@ -3642,22 +3660,50 @@
                 }
 
                 if (holdCoverOn && compAiApi && typeof compAiApi.resolveCoverHoldSpot === 'function') {
-                    var cSpot = compAiApi.resolveCoverHoldSpot(c, bossForOrder, map, canWalkPoint, player);
+                    var cSpot = c._coverTarget;
+                    if (!cSpot || !canWalkPoint(cSpot.u, cSpot.v)) {
+                        cSpot = compAiApi.resolveCoverHoldSpot(c, bossForOrder, map, canWalkPoint, player);
+                        c._coverTarget = cSpot;
+                        c._coverPath = null;
+                        c._coverRepathAt = 0;
+                    }
                     var dCov = dist2D(c.u, c.v, cSpot.u, cSpot.v);
                     if (dCov > 0.32) {
-                        var beforeCovU = c.u, beforeCovV = c.v;
-                        moveEntityToward(c, cSpot.u, cSpot.v, c.speed * 1.25, dtSec);
-                        var movedDirect = Math.hypot(c.u - beforeCovU, c.v - beforeCovV);
-                        if (movedDirect < 0.01 && map && iso && typeof iso.findPath === 'function') {
-                            var covPath = iso.findPath(map, c.u, c.v, Math.floor(cSpot.u), Math.floor(cSpot.v));
-                            if (covPath && covPath.path && covPath.path.length > 0) {
-                                var nxt = covPath.path[0];
-                                moveEntityToward(c, nxt.u + 0.5, nxt.v + 0.5, c.speed * 1.25, dtSec);
+                        var covSpeed = c.speed * 1.32;
+                        if (c._coverPath && c._coverPath.length > 0) {
+                            while (c._coverPath.length > 0 && dist2D(c.u, c.v, c._coverPath[0].u, c._coverPath[0].v) <= 0.28) {
+                                c._coverPath.shift();
+                            }
+                        }
+                        if (c._coverPath && c._coverPath.length > 0) {
+                            var wp = c._coverPath[0];
+                            var beforeWpU = c.u, beforeWpV = c.v;
+                            moveEntityToward(c, wp.u, wp.v, covSpeed, dtSec);
+                            if (Math.hypot(c.u - beforeWpU, c.v - beforeWpV) < 0.008 && state.simTimeSec >= (c._coverRepathAt || 0)) {
+                                c._coverPath = null;
+                            }
+                        } else {
+                            var beforeCovU = c.u, beforeCovV = c.v;
+                            moveEntityToward(c, cSpot.u, cSpot.v, covSpeed, dtSec);
+                            var movedDirect = Math.hypot(c.u - beforeCovU, c.v - beforeCovV);
+                            if (movedDirect < 0.015 && map && iso && typeof iso.findPath === 'function' && state.simTimeSec >= (c._coverRepathAt || 0)) {
+                                var covRes = iso.findPath(map, c.u, c.v, Math.floor(cSpot.u), Math.floor(cSpot.v));
+                                c._coverRepathAt = state.simTimeSec + 0.65;
+                                if (covRes && covRes.path && covRes.path.length > 0) {
+                                    var wps = [];
+                                    for (var cpi = 0; cpi < covRes.path.length; cpi++) {
+                                        wps.push({ u: covRes.path[cpi].u + 0.5, v: covRes.path[cpi].v + 0.5 });
+                                    }
+                                    wps.push({ u: cSpot.u, v: cSpot.v });
+                                    c._coverPath = wps;
+                                    moveEntityToward(c, wps[0].u, wps[0].v, covSpeed, dtSec);
+                                }
                             }
                         }
                         c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
                         c.state = COMPANION_STATES.FOLLOW;
                     } else {
+                        c._coverPath = null;
                         c.moving = false;
                         // 遠程／法師躲在掩體後若首領在射程內仍可安全續攻
                         var covTgt = bossForOrder || selectCompanionTarget(c);
@@ -3673,6 +3719,9 @@
                     var movedCov = Math.hypot(c.u - c.prevU, c.v - c.prevV);
                     if (movedCov > 1e-4) c.walkDistAccum += movedCov;
                     continue;
+                } else if (c._coverTarget || c._coverPath) {
+                    c._coverTarget = null;
+                    c._coverPath = null;
                 }
 
                 var compIntent = !state.manualTacticOverride ? getCompanionIntent(c) : null;
@@ -3803,13 +3852,14 @@
             }
             player.attackCd = getPlayerAttackIntervalSec();
 
-            // 法師非弓持魔杖：零耗魔遠程魔力彈（比照法師同伴射程 4.8，對齊原版加法 magicDmg 公式）
+            // 法師非弓持魔杖：零耗魔遠程魔力彈（比照法師同伴射程 4.8，對齊原版加法 magicDmg 公式並吃王族戰歌）
             if (player.cls === 'mage' && !player.isRanged) {
+                var rbMageB = getActiveRoyalBannerBonus();
                 var mCoef = magicDamageCoef(player.int, player.itemSp || 0, 0, 1);
                 var mCritRate = (player.magicCrit || 0) + (state.bossHall.rushMods.critBonus || 0);
                 var mCrit = rng() * 100 < mCritRate;
                 var mCritMult = mCrit ? (1 + (player.magicCritDmg || 50) / 100) : 1;
-                var mBase = rollDice(rng, 2, 6) + 6 + Math.max(0, Number(player.magicDmg) || 0);
+                var mBase = rollDice(rng, 2, 6) + 6 + Math.max(0, Number(player.magicDmg) || 0) + rbMageB.dmg;
                 var mDmg = Math.max(1, Math.floor(mBase * mCoef * mCritMult * mrMult(mob.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)));
                 if (mob.preciseUntil > 0) {
                     mDmg = Math.max(1, Math.floor(mDmg * (1 + (mob.preciseAmp || 0.25))));
@@ -3842,11 +3892,12 @@
                 return true;
             }
 
-            // 幻術師持奇古獸：對齊原版 js/03-combat-core.js qiguPlayerAttack 必中魔攻普攻（2D 殿堂採 0.62x 節奏縮放與 50% 魔抗穿透）
+            // 幻術師持奇古獸：對齊原版 js/03-combat-core.js qiguPlayerAttack 必中魔攻普攻（2D 殿堂採 0.62x 節奏縮放與 50% 魔抗穿透，並吃王族戰歌）
             if (player.cls === 'illusion' && player.isQigu) {
+                var rbQigu = getActiveRoyalBannerBonus();
                 var qBonus = getPlayerBuffBonuses(player);
                 var qDie = Math.max(1, Number(player.wpnDmgL) || 20);
-                var qBase = (1 + Math.floor(rng() * qDie)) + (player.extraDmg || 0) + (qBonus.extraDmg || 0) + Math.max(0, Number(player.magicDmg) || 0);
+                var qBase = (1 + Math.floor(rng() * qDie)) + (player.extraDmg || 0) + (qBonus.extraDmg || 0) + Math.max(0, Number(player.magicDmg) || 0) + rbQigu.dmg;
                 var qCoef = magicDamageCoef(player.int, player.itemSp || 0, 0, 0);
                 var qMrMult = player.qiguIgnoreMr ? mrMult((mob.mr || 0) * 0.5) : mrMult(mob.mr || 0);
                 var qEleMult = (player.wpnEle && mob.ele) ? elementCounterMult(player.wpnEle, mob.ele) : 1;
@@ -4313,6 +4364,8 @@
                     var targetReflecting = !!(atkTgt && atkTgt.state !== MOB_STATES.DEAD && ((atkTgt.guardUntil > state.simTimeSec) || !!atkTgt.reflectWall));
                     if (cmd.stop === true || (state.autoAttack && targetReflecting)) {
                         state.autoAttack = false;
+                        state.pendingSkillSlot = null;
+                        state.path = [];
                         return { ok: true, type: sk.type, autoAttack: false, stoppedForReflect: targetReflecting };
                     }
                     state.autoAttack = true;
@@ -4482,12 +4535,13 @@
                     return true;
                 }
 
-                // 玩家法術：與法師同伴同一套公式（對齊原版：magicDmg 加一次進基底骰值，不併入 itemSp）
+                // 玩家法術：與法師同伴同一套公式（對齊原版：magicDmg 加一次進基底骰值，不併入 itemSp，並吃王族戰歌）
                 function rollPlayerMagic(targetMob) {
+                    var rbPM = getActiveRoyalBannerBonus();
                     var coef = magicDamageCoef(player.int, player.itemSp || 0, 0, sk.tier);
                     var crit = rng() * 100 < (player.magicCrit || 0) + state.bossHall.rushMods.critBonus;
                     var critMult = crit ? (1 + (player.magicCritDmg || 50) / 100) : 1;
-                    var raw = (rollDice(rng, sk.baseDice[0], sk.baseDice[1]) + (sk.dmgBase || 0) + Math.max(0, Number(player.magicDmg) || 0)) * coef * critMult;
+                    var raw = (rollDice(rng, sk.baseDice[0], sk.baseDice[1]) + (sk.dmgBase || 0) + Math.max(0, Number(player.magicDmg) || 0) + rbPM.dmg) * coef * critMult;
                     return {
                         crit: crit,
                         dmg: Math.max(1, Math.floor(raw * mrMult(targetMob.mr || 0) * (player.wpnEnMult || 1) * (player.finalDmgMult || 1)))
@@ -5706,6 +5760,7 @@
             state.targetMobUid = null;
             state.pendingSkillSlot = null;
             state.manualMoveVec = null;
+            state.autoAttack = true;
             resumeEngage();
             endTacticalShield('map');
             endSquadScatter('map');

@@ -699,8 +699,18 @@
                             }
                         } else if (prop === P.PILLAR) {
                             var imgP = this.add.image(c.x, c.y + H / 2 + 2, 'tex_prop_pillar').setOrigin(0.5, 1).setDepth(dKey);
+                            var pMeta = Array.isArray(ctx.mapData.coverPillars)
+                                ? ctx.mapData.coverPillars.find(function (cp) { return cp && cp.u === u && cp.v === v; })
+                                : null;
                             this.propObjs.push(imgP);
-                            this.propInstances.push({ kind: 'pillar', obj: imgP, baseX: c.x, baseY: c.y });
+                            this.propInstances.push({
+                                kind: 'pillar',
+                                obj: imgP,
+                                baseX: c.x,
+                                baseY: c.y,
+                                standaloneVisual: !!(pMeta && pMeta.standaloneVisual),
+                                visualTint: pMeta && pMeta.visualTint ? pMeta.visualTint : null
+                            });
                             this.occluders.push({ u: u + 0.5, v: v + 0.5, footY: c.y, obj: imgP });
                         } else if (prop === P.TREE) {
                             var imgT = this.add.image(c.x, c.y + 14, 'tex_prop_tree').setOrigin(0.5, 1).setDepth(dKey);
@@ -1474,14 +1484,18 @@
                             pr.obj.setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2).setVisible(true);
                         }
                     } else if (pr.kind === 'pillar') {
-                        if (hasBackdrop) {
+                        if (hasBackdrop && !pr.standaloneVisual) {
                             pr.obj.setVisible(false);
                         } else if (hasHdPillar) {
                             this.setSpriteTex(pr.obj, pillarHdKey);
                             var pScale = (pillarHdKey === 'hd_prop_dungeon_pillar' ? 0.50 : 0.52);
+                            if (pr.visualTint && pr.obj.setTint) pr.obj.setTint(pr.visualTint);
+                            else if (pr.obj.clearTint) pr.obj.clearTint();
                             pr.obj.setOrigin(0.5, 0.89).setScale(pScale).setPosition(pr.baseX, pr.baseY + 6).setVisible(true);
                         } else {
                             this.setSpriteTex(pr.obj, 'tex_prop_pillar');
+                            if (pr.visualTint && pr.obj.setTint) pr.obj.setTint(pr.visualTint);
+                            else if (pr.obj.clearTint) pr.obj.clearTint();
                             pr.obj.setOrigin(0.5, 1).setScale(1).setPosition(pr.baseX, pr.baseY + H / 2 + 2).setVisible(true);
                         }
                     }
