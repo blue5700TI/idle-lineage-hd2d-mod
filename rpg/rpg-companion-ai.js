@@ -226,7 +226,8 @@
         var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
         if (!spec) return defaultSpot;
         var baseAng = Math.atan2(player.v - tgt.v, player.u - tgt.u);
-        var reachBase = tgt.hitboxRadius > 0 ? Math.max(2.6, tgt.hitboxRadius - 0.6) : 1.35;
+        // P0-1 修正：對齊 GILTAS_SIEGE_RADIUS (2.5)，確保巨型王 (hitboxRadius=3.6) 站位半徑明顯小於 holdDist (3.0) 不卡 CHASE
+        var reachBase = tgt.hitboxRadius > 0 ? Math.max(2.4, tgt.hitboxRadius - 1.1) : 1.35;
 
         if (spec.role === 'front_tank') {
             // 騎士主動卡在主角與首領之間偏向正面角度，搶先吃刀扛傷
@@ -260,6 +261,38 @@
         }
 
         return defaultSpot;
+    }
+
+    /**
+     * P1-5 黑暗妖精進入射程後若仍在首領正面（與主角夾角小於 105°），主動沿圓弧繞至背側
+     */
+    function computeDarkFlankStep(comp, tgt, player, map, canWalkPoint) {
+        if (!comp || !tgt || !player || comp.kind !== 'merc') return null;
+        var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
+        if (!spec || spec.role !== 'flank_back') return null;
+        var px = player.u - tgt.u;
+        var py = player.v - tgt.v;
+        var pLen = Math.hypot(px, py);
+        var cx = comp.u - tgt.u;
+        var cy = comp.v - tgt.v;
+        var cLen = Math.hypot(cx, cy);
+        if (pLen < 0.05 || cLen < 0.05) return null;
+        var cosAng = (px * cx + py * cy) / (pLen * cLen);
+        // cosAng <= -0.25 表示已在王背後超過 105° 安全側翼
+        if (cosAng <= -0.25) return null;
+        var targetSpot = resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, null);
+        if (!targetSpot) return null;
+        var reachR = tgt.hitboxRadius > 0 ? Math.max(2.55, tgt.hitboxRadius - 0.95) : 1.45;
+        var curAng = Math.atan2(cy, cx);
+        var dstAng = Math.atan2(targetSpot.v - tgt.v, targetSpot.u - tgt.u);
+        var diff = dstAng - curAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        var stepAng = curAng + (diff >= 0 ? 1 : -1) * Math.min(Math.abs(diff), 0.72);
+        var su = tgt.u + Math.cos(stepAng) * reachR;
+        var sv = tgt.v + Math.sin(stepAng) * reachR;
+        if (!map || canWalkPoint(su, sv)) return { u: su, v: sv };
+        return (!map || canWalkPoint(targetSpot.u, targetSpot.v)) ? targetSpot : null;
     }
 
     /**
@@ -347,9 +380,14 @@
         var orderActive = hooks.activeOrderId || '';
         var cdScale = (orderActive === 'focus_burst') ? 0.65 : 1.0;
 
-        // 1. 騎士：正面挑釁＋堅固防護＋首領蓄力時主動嘗試衝擊之暈斷招
+        // 1. 騎士：正面挑釁＋堅固防護＋首領蓄力時主動嘗試衝擊之暈斷招（血量健康且非緊急時優先留給首領蓄力）
         if (spec.cls === 'knight') {
             if (dist > reach + 0.8) return false;
+            var kHpPct = comp.mhp > 0 ? (comp.hp / comp.mhp) : 1;
+            var bossNoCast = tgt.role === 'boss' && !tgt.castState;
+            if (bossNoCast && kHpPct > 0.65 && (comp.tauntUntil || 0) > nowSec && orderActive !== 'focus_burst') {
+                return false;
+            }
             comp.tauntUntil = nowSec + spec.tauntDurSec;
             comp.guardReduceUntil = nowSec + spec.dmgReduceDurSec;
             comp.guardReduceMult = spec.dmgReduceMult;
@@ -363,7 +401,7 @@
                 comp: comp, tgt: tgt, cls: spec.cls,
                 skillId: spec.skillId, skillName: interrupted ? '衝擊之暈・斷招' : '衝擊之暈・堅固防護',
                 fxId: spec.fxId, color: spec.color, dmg: kDmg,
-                note: interrupted ? '成功中斷首領詠唱並拉穩仇恨' : '嘲諷扛線並減傷 28%'
+                note: interrupted ? '成功中斷首領詠唱並暈眩拉穩仇恨' : '嘲諷扛線並減傷 28%'
             });
             return true;
         }
@@ -372,7 +410,7 @@
         if (spec.cls === 'mage') {
             var bossCasting = !!(tgt.castState && tgt.role === 'boss');
             var pHpPct = hooks.player.mhp > 0 ? (hooks.player.hp / hooks.player.mhp) : 1;
-            if ((bossCasting || pHpPct < 0.68 || orderActive === 'guard_leader') && hooks.player.mercBarrierUntil <= nowSec + 0.5) {
+            if ((bossCasting || pHpPct < 0.68 || orderActive === 'guard_leader') && (hooks.player.mercBarrierUntil || 0) <= nowSec + 0.5) {
                 hooks.player.mercBarrierUntil = nowSec + spec.barrierDurSec;
                 hooks.player.mercBarrierMult = spec.barrierReduceMult;
                 comp.classSkillCd = spec.cdSec * cdScale;
@@ -445,17 +483,21 @@
             return true;
         }
 
-        // 6. 龍騎士：三連屠宰者＋吸血續航
+        // 6. 龍騎士：三連屠宰者＋吸血續航（被反傷擊倒立即停手且不回血）
         if (spec.cls === 'dragon') {
             if (dist > reach + 0.8) return false;
             comp.classSkillCd = spec.cdSec * cdScale;
             var totalDrag = 0;
             for (var di = 0; di < spec.hits; di++) {
                 if (tgt.state === 'dead' || tgt.hp <= 0) break;
+                if (comp.state === 'DOWNED' || comp.hp <= 0) break;
                 totalDrag += hooks.computeScaledStrike(comp, tgt, spec.hitMult, { melee: true, heavy: di === 2 });
             }
-            var leech = Math.min(comp.mhp - comp.hp, Math.max(0, Math.floor(totalDrag * spec.leechRatio)));
-            if (leech > 0) comp.hp += leech;
+            var leech = 0;
+            if (comp.state !== 'DOWNED' && comp.hp > 0) {
+                leech = Math.min(comp.mhp - comp.hp, Math.max(0, Math.floor(totalDrag * spec.leechRatio)));
+                if (leech > 0) comp.hp += leech;
+            }
             hooks.emitSkill({
                 comp: comp, tgt: tgt, cls: spec.cls,
                 skillId: spec.skillId, skillName: spec.skillName,
@@ -534,6 +576,7 @@
         normalizeClassKey: normalizeClassKey,
         getClassSpec: getClassSpec,
         resolveClassSiegeSpot: resolveClassSiegeSpot,
+        computeDarkFlankStep: computeDarkFlankStep,
         computeElfKiteStep: computeElfKiteStep,
         resolveCoverHoldSpot: resolveCoverHoldSpot,
         tryCastClassTacticSkill: tryCastClassTacticSkill,

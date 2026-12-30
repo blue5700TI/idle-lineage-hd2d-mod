@@ -329,7 +329,7 @@
                             atkCvis.atkAnimDur = 0.28;
                             atkCvis.atkAnimTtl = 0.28;
                         }
-                        if (allowVfx) {
+                        if (allowVfx && !ev.classSkill) {
                             var cs0 = iso.gridToWorld(ev.u, ev.v, originX, originY);
                             var ct0 = iso.gridToWorld(ev.tu, ev.tv, originX, originY);
                             if (ev.attackKind === 'ranged') {

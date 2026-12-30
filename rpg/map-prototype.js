@@ -860,16 +860,16 @@
             bossSpawn = { u: 14.0, v: 13.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 外緣 6 座暗紫魔能黑曜方尖碑（1:1 精準對齊 calib_giltas_v560.png 柱基，內側 4 座為可擋招掩體柱）
+            // 4. 6 座暗紫魔能黑曜方尖碑（內側 4 座位於裂隙聖地內緣岩台，背後皆保留可躲掩體格；外側 2 座為裝飾柱）
             coverPillars = [
-                { u: 2, v: 14, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
-                { u: 3, v: 5, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
-                { u: 8, v: 1, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '黑曜方尖碑' },
-                { u: 16, v: 2, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' },
-                { u: 24, v: 6, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '黑曜方尖碑' },
-                { u: 15, v: 24, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '黑曜方尖碑' }
+                { u: 8, v: 13, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '西側黑曜方尖碑' },
+                { u: 10, v: 8, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '北西黑曜方尖碑' },
+                { u: 8, v: 1, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '外緣黑曜方尖碑' },
+                { u: 16, v: 8, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '北東黑曜方尖碑' },
+                { u: 24, v: 6, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, label: '外緣黑曜方尖碑' },
+                { u: 11, v: 19, kind: 'cursed_obelisk_pillar', texKey: 'arena_pillar_cursed', destructible: false, terrainCover: true, coverRadius: 3.8, label: '南西黑曜方尖碑' }
             ];
-            terrainLabel = '地形機制：周圍黑曜方尖碑可掩體擋招 65%；最外緣裂隙熔岩帶會造成地熱灼傷';
+            terrainLabel = '地形機制：4 座內側黑曜方尖碑可掩體擋招 65%；最外緣裂隙熔岩帶會造成地熱灼傷';
             decorProps = [
                 { kind: 'cursed_rift', u: 14, v: 13 },
                 { kind: 'cursed_obelisk', u: 2, v: 14 },
@@ -1250,12 +1250,12 @@
             bossSpawn = { u: 11.5, v: 10.5 };
             props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
 
-            // 4. 外圍 6 座遠古雷紋引雷碑與風化斷柱（1:1 精準對齊 calib_blackelder_v560.png 柱基）
+            // 4. 6 座遠古雷紋引雷碑與風化斷柱（4 座風化斷柱皆位於平台內側保留真實柱後掩體格）
             coverPillars = [
                 { u: 1, v: 4, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, label: '北側雷紋引雷碑' },
                 { u: 4, v: 19, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, label: '西側雷紋引雷碑' },
-                { u: 7, v: 1, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' },
-                { u: 10, v: 22, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' },
+                { u: 8, v: 5, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '北側風化斷柱' },
+                { u: 11, v: 18, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '南側風化斷柱' },
                 { u: 18, v: 17, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.8, label: '風化斷柱' },
                 { u: 18, v: 9, kind: 'thunder_crystal_pillar', texKey: 'arena_pillar_thunder', destructible: false, terrainCover: true, coverRadius: 3.6, label: '風化斷柱' }
             ];

@@ -1044,30 +1044,56 @@
     return { ok: true, pack: d };
   }
 
-  // 實際寫入:整個清空再原樣寫回。若明文大存檔撞配額或未壓縮(>4KB 遊戲主存檔鍵),自動以 LZ1 壓縮寫入避免多槽老手爆 5MB 配額。
-  function _compressIfNeededForRestore(k, v) {
-    if (typeof v !== 'string' || v.length <= 4096 || v.indexOf('LZ1:') === 0) return null;
+  // 實際寫入:整個清空再原樣寫回。僅允許對確定走 _lzGet() 解壓之四類大型主存檔鍵白名單壓縮為 LZ1:，嚴禁壓縮明文設定鍵。
+  var RESTORE_LZ_WHITELIST = /^(lineage_idle_save_|fb5_pet_roster|lineage_idle_warehouse|fb5_clan_state_v1)/;
+  function _isRestoreLzWhitelisted(k) {
+    return typeof k === 'string' && RESTORE_LZ_WHITELIST.test(k);
+  }
+  function _compressIfNeededForRestore(k, v, minLen) {
+    var floorLen = minLen != null ? minLen : 4096;
+    if (!_isRestoreLzWhitelisted(k)) return null;
+    if (typeof v !== 'string' || v.length <= floorLen || v.indexOf('LZ1:') === 0) return null;
     if (typeof LZString === 'undefined' || !LZString || typeof LZString.compressToUTF16 !== 'function') return null;
-    if (/^(lineage_idle_save_|lineage_idle_pets|lineage_idle_wh|lineage_idle_clan)/.test(k)) {
-      try {
-        var packed = 'LZ1:' + LZString.compressToUTF16(v);
-        if (packed.length < v.length) return packed;
-      } catch (e) {}
-    }
+    try {
+      var packed = 'LZ1:' + LZString.compressToUTF16(v);
+      if (packed.length < v.length) return packed;
+    } catch (e) {}
     return null;
   }
   function applyPack(pack) {
     var names = Object.keys(pack.keys);
     try { localStorage.clear(); }
     catch (e) { return { ok: false, done: 0, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
+    var writtenPlainWhitelist = [];
     for (var i = 0; i < names.length; i++) {
       var k = names[i], val = pack.keys[k], okw = false;
-      var packedVal = _compressIfNeededForRestore(k, val);
+      var packedVal = _compressIfNeededForRestore(k, val, 4096);
       try { okw = _lzSetStoredRaw(k, packedVal || val) !== false; } catch (e) { okw = false; }
-      if (!okw && !packedVal && typeof val === 'string' && val.length > 512 && typeof LZString !== 'undefined' && LZString && typeof LZString.compressToUTF16 === 'function') {
-        try { okw = _lzSetStoredRaw(k, 'LZ1:' + LZString.compressToUTF16(val)) !== false; } catch (e2) { okw = false; }
+      if (!okw && !packedVal && _isRestoreLzWhitelisted(k)) {
+        var forcedPack = _compressIfNeededForRestore(k, val, 256);
+        if (forcedPack) {
+          try { okw = _lzSetStoredRaw(k, forcedPack) !== false; } catch (e2) { okw = false; }
+          if (okw) packedVal = forcedPack;
+        }
+      }
+      if (!okw && writtenPlainWhitelist.length) {
+        // 小明文鍵撞配額時，絕不壓縮該明文鍵，改回頭壓縮已寫入的白名單大型存檔鍵騰出空間後重試
+        var freed = false;
+        for (var wi = writtenPlainWhitelist.length - 1; wi >= 0; wi--) {
+          var wk = writtenPlainWhitelist[wi];
+          var wPack = _compressIfNeededForRestore(wk, pack.keys[wk], 256);
+          if (wPack) {
+            try { if (_lzSetStoredRaw(wk, wPack) !== false) { writtenPlainWhitelist.splice(wi, 1); freed = true; } } catch (e3) {}
+          }
+        }
+        if (freed) {
+          try { okw = _lzSetStoredRaw(k, val) !== false; } catch (e4) { okw = false; }
+        }
       }
       if (!okw) return { ok: false, err: '儲存空間不足' };
+      if (!packedVal && _isRestoreLzWhitelisted(k) && typeof val === 'string' && val.indexOf('LZ1:') !== 0 && val.length > 256) {
+        writtenPlainWhitelist.push(k);
+      }
     }
     return { ok: true, done: names.length };
   }

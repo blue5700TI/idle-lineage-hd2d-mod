@@ -646,7 +646,7 @@
                     showToast(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                     appendLog(r.autoCombat ? '已開啟自動戰鬥' : '已關閉自動戰鬥', r.autoCombat ? '#4ade80' : '#fbbf24');
                 } else if (r.type === 'toggle_attack') {
-                    showToast('已鎖定目標並持續普攻', '#f5d57a');
+                    showToast(r.autoAttack ? '已鎖定目標並持續普攻' : '已暫停普攻（避開反傷）', r.autoAttack ? '#f5d57a' : '#fca5a5');
                 } else if (r.buffName) {
                     showToast('啟動【' + r.buffName + '】（' + r.durSec + 's）', '#fde047');
                     appendLog('啟動增益【' + r.buffName + '】（' + r.durSec + ' 秒）', '#fde047');
