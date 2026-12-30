@@ -1049,6 +1049,221 @@
         }
     }
 
+    /**
+     * v6.0.0 唯讀軍團補給缺口表：掃描全帳號角色之藥水、箭矢與適用卷軸存量、缺口與預估金幣
+     * 四態：'low'（不足）| 'ok'（充足）| 'na'（不適用）| 'unknown'（無法取得資料）
+     * 嚴格純唯讀，絕不修改任何存檔、背包或商店狀態。
+     */
+    function computeLegionSupplyGaps(opts) {
+        opts = opts || {};
+        if (!isEnabled(opts)) return { ok: false, reason: 'disabled', rows: [], totalEstGold: 0 };
+        var liveP = getLivePlayer(opts);
+        var curSlot = getCurrentSlot(opts);
+        var curClassic = opts.classicMode != null ? !!opts.classicMode : !!(liveP && liveP.classicMode);
+        var dbItems = getDbItems(opts);
+        var potTargetBase = Math.max(10, Math.floor(Number(opts.potTarget) || 100));
+        var arrowTargetBase = Math.max(100, Math.floor(Number(opts.arrowTarget) || 1000));
+        var polyTargetBase = Math.max(1, Math.floor(Number(opts.polyTarget) || 10));
+        var teleTargetBase = Math.max(5, Math.floor(Number(opts.teleTarget) || 20));
+
+        // 若目前裝置已有智慧掛機 minPotions 設定，優先作為藥水參考下限
+        try {
+            if (!opts.potTarget && root && root.MOD_SMART_AFK && typeof root.MOD_SMART_AFK.loadConfig === 'function') {
+                var sCfg = root.MOD_SMART_AFK.loadConfig();
+                if (sCfg && Number(sCfg.minPotions) > potTargetBase) potTargetBase = Math.floor(Number(sCfg.minPotions));
+            }
+        } catch (eCfg) {}
+
+        function readLiveConfigDom() {
+            if (typeof document === 'undefined' || !document.getElementById) return null;
+            var potEl = document.getElementById('set-pot');
+            var polyEl = document.getElementById('set-poly');
+            var teleEl = document.getElementById('set-teleport');
+            var abPotEl = document.getElementById('set-auto-buy-pot');
+            var abArrEl = document.getElementById('set-auto-buy-arrow');
+            if (!potEl && !polyEl && !teleEl) return null;
+            return {
+                setPot: potEl ? potEl.value : 'potion_heal',
+                setPoly: !!(polyEl && polyEl.checked),
+                setTeleport: !!(teleEl && teleEl.checked),
+                setAutoBuyPot: !!(abPotEl && abPotEl.checked),
+                setAutoBuyArrow: !!(abArrEl && abArrEl.checked)
+            };
+        }
+
+        function countInvById(invArr, itemId) {
+            var sum = 0;
+            for (var i = 0; i < invArr.length; i++) {
+                var it = invArr[i];
+                if (it && it.id === itemId) sum += itemQty(it);
+            }
+            return sum;
+        }
+
+        function countAllArrows(invArr, eqObj) {
+            var sum = 0;
+            for (var i = 0; i < invArr.length; i++) {
+                var it = invArr[i];
+                if (!it) continue;
+                var d = dbItems[it.id];
+                if (d && d.isArrow) sum += itemQty(it);
+            }
+            if (eqObj && eqObj.arrow) {
+                var eqADef = dbItems[eqObj.arrow.id];
+                if (eqADef && eqADef.isArrow) sum += itemQty(eqObj.arrow);
+            }
+            return sum;
+        }
+
+        var rows = [];
+        var totalEstGold = 0;
+        var lowRoleCount = 0;
+
+        for (var s = 1; s <= MAX_SLOTS; s++) {
+            var isCur = (curSlot === s && liveP && liveP.cls);
+            var payload = isCur
+                ? { p: liveP, c: opts.liveConfig || readLiveConfigDom() }
+                : readRawSlotPayload(s, opts);
+            if (!payload || !payload.p || !payload.p.cls) continue;
+            var rp = payload.p;
+            if (!!rp.classicMode !== curClassic) continue;
+            var cfg = (rp.config && typeof rp.config === 'object')
+                ? rp.config
+                : ((payload.c && typeof payload.c === 'object') ? payload.c : null);
+            var invOk = Array.isArray(rp.inv);
+            var invArr = invOk ? rp.inv : [];
+            var eqObj = (rp.eq && typeof rp.eq === 'object') ? rp.eq : {};
+
+            // 1. 藥水缺口
+            var potCell;
+            if (!invOk) {
+                potCell = { status: 'unknown', label: '無法取得資料', itemName: '', current: 0, target: potTargetBase, gap: 0, estGold: 0 };
+            } else {
+                var potId = (cfg && cfg.setPot && dbItems[cfg.setPot]) ? cfg.setPot : 'potion_heal';
+                var potDef = dbItems[potId] || dbItems.potion_heal || { n: '紅色藥水', p: 37 };
+                var potCur = countInvById(invArr, potId);
+                var potGap = Math.max(0, potTargetBase - potCur);
+                var potPrice = Math.max(0, Number(potDef.p) || 0);
+                var potGold = potGap * potPrice;
+                potCell = {
+                    status: potGap > 0 ? 'low' : 'ok',
+                    label: potGap > 0 ? '不足' : '充足',
+                    itemId: potId,
+                    itemName: potDef.n || potId,
+                    current: potCur,
+                    target: potTargetBase,
+                    gap: potGap,
+                    estGold: potGold,
+                    autoBuyOn: !!(cfg && cfg.setAutoBuyPot)
+                };
+            }
+
+            // 2. 箭矢缺口（僅裝備弓且非無限箭矢者適用）
+            var arrowCell;
+            if (!invOk) {
+                arrowCell = { status: 'unknown', label: '無法取得資料', itemName: '', current: 0, target: arrowTargetBase, gap: 0, estGold: 0 };
+            } else {
+                var wpnIt = eqObj.wpn;
+                var wpnDef = wpnIt ? dbItems[wpnIt.id] : null;
+                var usesBow = !!(wpnDef && (wpnDef.isBow || wpnDef.ranged));
+                var eqArrowDef = (eqObj.arrow && dbItems[eqObj.arrow.id]) || null;
+                var infiniteArrow = !!(eqArrowDef && (eqArrowDef.shahaArrow || eqArrowDef.relic || eqArrowDef.infiniteArrow))
+                    || !!(wpnDef && wpnDef.shahaArrow);
+                if (!usesBow) {
+                    arrowCell = { status: 'na', label: '不適用', itemName: '非弓類武器', current: 0, target: 0, gap: 0, estGold: 0 };
+                } else if (infiniteArrow) {
+                    arrowCell = { status: 'ok', label: '充足', itemName: (eqArrowDef && eqArrowDef.n) || '無限箭矢', current: arrowTargetBase, target: arrowTargetBase, gap: 0, estGold: 0 };
+                } else {
+                    var arrCur = countAllArrows(invArr, eqObj);
+                    var arrGap = Math.max(0, arrowTargetBase - arrCur);
+                    var arrDef = (eqArrowDef && eqArrowDef.isArrow && !eqArrowDef.relic ? eqArrowDef : null) || dbItems.wpn_30 || { n: '米索莉箭', p: 1 };
+                    var rawArrP = Number(arrDef.p);
+                    var arrPrice = (Number.isFinite(rawArrP) && rawArrP > 0 && rawArrP <= 50) ? rawArrP : 1;
+                    var arrGold = arrGap * arrPrice;
+                    arrowCell = {
+                        status: arrGap > 0 ? 'low' : 'ok',
+                        label: arrGap > 0 ? '不足' : '充足',
+                        itemName: arrDef.n || '箭矢',
+                        current: arrCur,
+                        target: arrowTargetBase,
+                        gap: arrGap,
+                        estGold: arrGold,
+                        autoBuyOn: !!(cfg && cfg.setAutoBuyArrow)
+                    };
+                }
+            }
+
+            // 3. 適用卷軸缺口（變形卷軸／瞬間移動卷軸，依現行自動設定計算）
+            var scrollCell;
+            if (!invOk) {
+                scrollCell = { status: 'unknown', label: '無法取得資料', detail: '', gap: 0, estGold: 0 };
+            } else if (!cfg) {
+                scrollCell = { status: 'unknown', label: '無法取得資料', detail: '未讀到角色自動設定', gap: 0, estGold: 0 };
+            } else {
+                var wantPoly = !!cfg.setPoly;
+                var wantTele = !!cfg.setTeleport;
+                if (!wantPoly && !wantTele) {
+                    scrollCell = { status: 'na', label: '不適用', detail: '未啟用自動變身／瞬移', gap: 0, estGold: 0 };
+                } else {
+                    var sParts = [];
+                    var sGapTotal = 0;
+                    var sGoldTotal = 0;
+                    if (wantPoly) {
+                        var polyDef = dbItems.scroll_poly || { n: '變形卷軸', p: 1300 };
+                        var polyCur = countInvById(invArr, 'scroll_poly');
+                        var polyGap = Math.max(0, polyTargetBase - polyCur);
+                        sGapTotal += polyGap;
+                        sGoldTotal += polyGap * Math.max(0, Number(polyDef.p) || 1300);
+                        sParts.push('變形 ' + polyCur + '/' + polyTargetBase);
+                    }
+                    if (wantTele) {
+                        var teleDef = dbItems.scroll_teleport || { n: '瞬間移動卷軸', p: 82 };
+                        var teleCur = countInvById(invArr, 'scroll_teleport');
+                        var teleGap = Math.max(0, teleTargetBase - teleCur);
+                        sGapTotal += teleGap;
+                        sGoldTotal += teleGap * Math.max(0, Number(teleDef.p) || 82);
+                        sParts.push('瞬移 ' + teleCur + '/' + teleTargetBase);
+                    }
+                    scrollCell = {
+                        status: sGapTotal > 0 ? 'low' : 'ok',
+                        label: sGapTotal > 0 ? '不足' : '充足',
+                        detail: sParts.join(' · '),
+                        gap: sGapTotal,
+                        estGold: sGoldTotal
+                    };
+                }
+            }
+
+            var rowEstGold = (potCell.estGold || 0) + (arrowCell.estGold || 0) + (scrollCell.estGold || 0);
+            var hasLow = (potCell.status === 'low' || arrowCell.status === 'low' || scrollCell.status === 'low');
+            if (hasLow) lowRoleCount++;
+            totalEstGold += rowEstGold;
+
+            rows.push({
+                slot: s,
+                name: String(rp.name || CLASS_LABELS[rp.cls] || ('角色 ' + s)),
+                cls: String(rp.cls),
+                clsLabel: CLASS_LABELS[rp.cls] || String(rp.cls),
+                lv: Math.max(1, Math.floor(Number(rp.lv) || 1)),
+                gold: Math.max(0, Math.floor(Number(rp.gold) || 0)),
+                isCurrent: isCur,
+                potion: potCell,
+                arrow: arrowCell,
+                scroll: scrollCell,
+                estGold: rowEstGold,
+                hasLow: hasLow
+            });
+        }
+
+        return {
+            ok: true,
+            rows: rows,
+            lowRoleCount: lowRoleCount,
+            totalEstGold: totalEstGold,
+            targets: { potion: potTargetBase, arrow: arrowTargetBase, poly: polyTargetBase, teleport: teleTargetBase }
+        };
+    }
+
     return {
         TOGGLE_ID: TOGGLE_ID,
         CLASS_LABELS: CLASS_LABELS,
@@ -1057,6 +1272,7 @@
         isEnabled: isEnabled,
         invalidateCache: invalidateCache,
         scanLegionOverview: scanLegionOverview,
+        computeLegionSupplyGaps: computeLegionSupplyGaps,
         computeCrossRoleUpgrades: computeCrossRoleUpgrades,
         depositItemsToWarehouse: depositItemsToWarehouse,
         withdrawAndEquipFromWarehouse: withdrawAndEquipFromWarehouse,

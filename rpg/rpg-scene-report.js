@@ -26,15 +26,17 @@
         function settleKentSiegeResult(won, report) {
             var sgLedger = (typeof getSiegeLedger === 'function') ? getSiegeLedger() : null;
             var sSum = report.siegeSummary || {};
+            var isEndless = !!(sSum.isEndless || report.isEndlessSiege);
             var payout = report.siegePayout || null;
             var settledAt = Date.now();
-            var commitOk = !won || !report.formalMode;
+            var hasFormalPayout = !!(report.formalMode && payout && payout.runId && (won || (isEndless && (sSum.wavesCleared || 0) >= 5)));
+            var commitOk = !hasFormalPayout;
             var recorded = false;
             var scope = (typeof scene.resolveLedgerScopeKey === 'function') ? scene.resolveLedgerScopeKey() : 'default';
 
             function attemptSiegeCommit() {
                 if (recorded || (typeof scene.resolveLedgerScopeKey === 'function' && scope !== scene.resolveLedgerScopeKey())) return false;
-                if (won && report.formalMode && !commitOk) {
+                if (hasFormalPayout && !commitOk) {
                     if (saveBridge && typeof saveBridge.commitSiegePayout === 'function' && payout && payout.runId) {
                         var cp = saveBridge.commitSiegePayout(payout.runId, payout);
                         commitOk = !!(cp && cp.ok);
@@ -50,16 +52,23 @@
                     }
                 }
                 var rec = null;
-                if (!report.formalMode || commitOk) {
+                if (!hasFormalPayout || commitOk) {
                     rec = sgLedger ? sgLedger.recordDefenseResult({
                         won: won,
+                        isEndless: isEndless,
+                        wavesCleared: sSum.wavesCleared || 0,
+                        lineupLabel: sSum.lineupLabel || '',
                         formalMode: !!report.formalMode,
                         towerHpPct: sSum.towerHpPct || 0,
                         elapsedSec: report.elapsedSec || 0
                     }, settledAt) : { ok: true };
                     recorded = !!(rec && rec.ok !== false);
+                    if (rec && rec.state && isEndless) {
+                        sSum.bestEndlessWave = rec.state.endlessBestWave || sSum.wavesCleared || 0;
+                        sSum.isNewEndlessRecord = !!rec.isNewRecord;
+                    }
                 }
-                report.retrySiege = (won && report.formalMode && !recorded) ? attemptSiegeCommit : null;
+                report.retrySiege = (hasFormalPayout && !recorded) ? attemptSiegeCommit : null;
                 try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
                 showBattleReportModal(report, rec);
                 return commitOk;
@@ -356,15 +365,32 @@
             var siegeSumHtml = '';
             if (report.isSiegeDefense && report.siegeSummary) {
                 var sg = report.siegeSummary;
-                var sgHead = sg.won
-                    ? ('✦ 肯特守護塔防禦成功！擊退全部 ' + sg.totalWaves + ' 波敵軍（總擊殺 ' + sg.kills + ' 敵｜守護塔殘血 ' + sg.towerHpPct + '%）')
-                    : ((sg.failReason === 'tower_destroyed' ? '守護塔已遭摧毀' : '指揮官陣亡撤退') + '（已抵擋 ' + sg.wavesCleared + ' / ' + sg.totalWaves + ' 波｜肯特城主權不受影響、絕不丟城）');
-                siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
-                    + sgHead
-                    + '<br>守護塔耐久：' + Number(sg.towerHp || 0).toLocaleString() + ' / ' + Number(sg.towerMaxHp || 0).toLocaleString() + '（' + (sg.towerHpPct || 0) + '%）'
-                    + (sg.won && report.writeSkipped ? '<br>守城獎勵尚未入帳，請在離開戰報前重試。' : (sg.won && report.retrySiege ? '<br>獎勵已入帳，守城戰績尚未儲存。' : ''))
-                    + (report.retrySiege ? '<button id="rpg-rep-siege-claim" class="rpg-rep-btn is-primary" type="button" style="margin-left:8px">' + (report.writeSkipped ? '重新領獎' : '補登戰績') + '</button>' : '')
-                    + '</div>';
+                if (sg.isEndless) {
+                    var ls = sg.laneStats || { nw: {}, ne: {}, tower: {} };
+                    var bestW = sg.bestEndlessWave || sg.wavesCleared || 0;
+                    var laneGrid = '<div id="rpg-rep-endless-lanes" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;font-size:11px">'
+                        + '<div style="padding:5px 6px;background:rgba(24,18,12,0.85);border:1px solid rgba(245,158,11,0.45)"><div style="color:#fbbf24;font-weight:700">西北城門防線</div><div>擊殺 ' + (ls.nw.kills || 0) + '・攔截攻城手 ' + (ls.nw.artilleryKills || 0) + '</div><div>砲擊受創 ' + (ls.nw.artilleryHits || 0) + ' 次（' + Number(ls.nw.artilleryTowerDmg || 0).toLocaleString() + '）</div></div>'
+                        + '<div style="padding:5px 6px;background:rgba(24,18,12,0.85);border:1px solid rgba(56,189,248,0.45)"><div style="color:#38bdf8;font-weight:700">東北城門防線</div><div>擊殺 ' + (ls.ne.kills || 0) + '・攔截攻城手 ' + (ls.ne.artilleryKills || 0) + '</div><div>砲擊受創 ' + (ls.ne.artilleryHits || 0) + ' 次（' + Number(ls.ne.artilleryTowerDmg || 0).toLocaleString() + '）</div></div>'
+                        + '<div style="padding:5px 6px;background:rgba(24,18,12,0.85);border:1px solid rgba(253,224,71,0.45)"><div style="color:#fde047;font-weight:700">中央守護塔防線</div><div>擊殺 ' + (ls.tower.kills || 0) + '・成功阻爆 ' + (ls.tower.sappersDefused || 0) + '</div><div>漏爆 ' + (ls.tower.sappersExploded || 0) + ' 次（' + Number(ls.tower.sapperTowerDmg || 0).toLocaleString() + '）</div></div>'
+                        + '</div>';
+                    siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
+                        + '✦ 無盡守城止步第 ' + (sg.wavesCleared + 1) + ' 波｜成功通關 <strong>' + sg.wavesCleared + ' 波</strong>（歷史最高：第 ' + bestW + ' 波' + (sg.isNewEndlessRecord ? '・新紀錄' : '') + '）'
+                        + '<br>出戰陣容：' + (sg.lineupLabel || '單人防禦') + '｜總擊殺 ' + (sg.kills || 0) + ' 敵｜達成里程碑 ' + (sg.milestonesHit || 0) + ' 階' + (sg.capped ? '（已達 20 波獎勵封頂）' : '')
+                        + laneGrid
+                        + (report.writeSkipped ? '<br>無盡里程碑獎勵尚未入帳，請在離開戰報前重試。' : (report.retrySiege ? '<br>獎勵已入帳，守城紀錄尚未儲存。' : ''))
+                        + (report.retrySiege ? '<button id="rpg-rep-siege-claim" class="rpg-rep-btn is-primary" type="button" style="margin-left:8px">' + (report.writeSkipped ? '重新領獎' : '補登紀錄') + '</button>' : '')
+                        + '</div>';
+                } else {
+                    var sgHead = sg.won
+                        ? ('✦ 肯特守護塔防禦成功！擊退全部 ' + sg.totalWaves + ' 波敵軍（總擊殺 ' + sg.kills + ' 敵｜守護塔殘血 ' + sg.towerHpPct + '%）')
+                        : ((sg.failReason === 'tower_destroyed' ? '守護塔已遭摧毀' : '指揮官陣亡撤退') + '（已抵擋 ' + sg.wavesCleared + ' / ' + sg.totalWaves + ' 波｜肯特城主權不受影響、絕不丟城）');
+                    siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
+                        + sgHead
+                        + '<br>守護塔耐久：' + Number(sg.towerHp || 0).toLocaleString() + ' / ' + Number(sg.towerMaxHp || 0).toLocaleString() + '（' + (sg.towerHpPct || 0) + '%）'
+                        + (sg.won && report.writeSkipped ? '<br>守城獎勵尚未入帳，請在離開戰報前重試。' : (sg.won && report.retrySiege ? '<br>獎勵已入帳，守城戰績尚未儲存。' : ''))
+                        + (report.retrySiege ? '<button id="rpg-rep-siege-claim" class="rpg-rep-btn is-primary" type="button" style="margin-left:8px">' + (report.writeSkipped ? '重新領獎' : '補登戰績') + '</button>' : '')
+                        + '</div>';
+                }
             }
             var toiSumHtml = '';
             if (report.toiSummary) {
@@ -462,7 +488,12 @@
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
                 if (report.isSiegeDefense && typeof startKentSiegeDefense === 'function') {
-                    var sgRes = await startKentSiegeDefense(report.difficulty, report.formalMode);
+                    var sgVariantR = (report.siegeSummary && report.siegeSummary.isEndless) ? 'endless' : 'standard';
+                    var sgRes = await startKentSiegeDefense(report.difficulty, report.formalMode, {
+                        siegeVariant: sgVariantR,
+                        siegeDeployment: hallState.siegePreDeployment || null,
+                        siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced'
+                    });
                     if (sgRes && !sgRes.ok && sgRes.reason === 'cooldown') {
                         hallState.hallMode = 'siege';
                         openBossHallModal();

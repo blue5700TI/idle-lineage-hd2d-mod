@@ -1447,7 +1447,8 @@
                 formalMode: !!mapOpts.formalMode,
                 oaths: Array.isArray(mapOpts.oaths) ? mapOpts.oaths.slice() : [],
                 rush: mapOpts.rush || null,
-                lootOpts: mapOpts.lootOpts || null
+                lootOpts: mapOpts.lootOpts || null,
+                siegeVariant: mapOpts.siegeVariant, siegeDeployment: mapOpts.siegeDeployment, siegeDeploymentPreset: mapOpts.siegeDeploymentPreset
             } : null;
             engine.setMap(ctx.mapData, mobCountOverride || 12, bhCfg);
             if (spawnU != null && spawnV != null) {
@@ -1690,6 +1691,7 @@
         function syncHud() {
             try { if (ctx.mapData && ctx.mapData.isBossHall) syncBossHallTactics(false); } catch (eTacSync) {}
             if (ctx.dpsCtrl) ctx.dpsCtrl.sync();
+            if (ctx.siegeHudCtrl) ctx.siegeHudCtrl.sync();
             var p = engine.player;
             var liveOn = !!(saveBridge && saveBridge.getStats().liveSyncEnabled);
             if (badgeModeEl) {
@@ -1888,8 +1890,10 @@
                     }
                     if (siegeStH && siegeStH.tower) {
                         var twH = siegeStH.tower;
-                        bossNameEl.textContent = '肯特守護塔・第 ' + siegeStH.waveNumber + '/' + siegeStH.totalWaves + ' 波（' + siegeStH.aliveEnemies + ' 敵）';
-                        bossTagEl.textContent = siegeStH.formalMode ? '正式守城' : '守城演練';
+                        bossNameEl.textContent = siegeStH.isEndless
+                            ? ('無盡守城・第 ' + siegeStH.waveNumber + ' 波（第 ' + siegeStH.cycleNumber + ' 輪・' + siegeStH.aliveEnemies + ' 敵）')
+                            : ('肯特守護塔・第 ' + siegeStH.waveNumber + '/' + siegeStH.totalWaves + ' 波（' + siegeStH.aliveEnemies + ' 敵）');
+                        bossTagEl.textContent = siegeStH.isEndless ? (siegeStH.formalMode ? '無盡正式' : '無盡演練') : (siegeStH.formalMode ? '正式守城' : '守城演練');
                         bossTagEl.style.background = siegeStH.formalMode ? '#92400e' : '#0369a1';
                         bossHpEl.style.width = Math.max(0, Math.min(100, (twH.hp / Math.max(1, twH.maxHp)) * 100)).toFixed(1) + '%';
                         bossHpTxtEl.textContent = '守護塔 ' + twH.hp + ' / ' + twH.maxHp + '（' + twH.hpPct + '%）';

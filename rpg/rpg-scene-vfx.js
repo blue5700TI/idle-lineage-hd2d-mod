@@ -1240,6 +1240,44 @@
                             this.activeVfx.push({ kind: 'shock_ring', x: tdPos.x, y: tdPos.y, radiusPx: 140, color: 0xef4444, ttl: 0.72, maxTtl: 0.72 });
                         }
                         ctx.hud.appendLog('肯特守護塔遭 ' + (ev.killer || '敵軍') + ' 摧毀！（演練／守城敗退絕不丟城）', '#f87171');
+                    } else if (ev.type === 'siege_artillery_charge') {
+                        var acPos = iso.gridToWorld(ev.u || 10, ev.v || 10, originX, originY);
+                        var gLbl = ev.gate === 'ne' ? '東北門' : '西北門';
+                        this.spawnFloatingText(acPos.x, acPos.y - 76, gLbl + '攻城砲蓄力！', '#fb923c', 13, { style: 'skill' });
+                    } else if (ev.type === 'siege_artillery_fire') {
+                        var afFrom = iso.gridToWorld(ev.u || 10, ev.v || 10, originX, originY);
+                        var afTo = iso.gridToWorld(ev.tu || 16.8, ev.tv || 16.8, originX, originY);
+                        if (allowVfx) {
+                            this.activeVfx.push({
+                                kind: 'projectile',
+                                x0: afFrom.x, y0: afFrom.y - 26,
+                                x1: afTo.x, y1: afTo.y - 48,
+                                color: 0xf97316, radius: 7, ttl: 0.34, maxTtl: 0.34
+                            });
+                            this.activeVfx.push({ kind: 'shock_ring', x: afTo.x, y: afTo.y - 16, radiusPx: 92, color: 0xf97316, ttl: 0.45, maxTtl: 0.45 });
+                        }
+                        ctx.hud.appendLog((ev.gate === 'ne' ? '東北門' : '西北門') + '遠程攻城手轟擊守護塔（-' + Math.floor(ev.dmg || 0) + '）！', '#fb923c');
+                    } else if (ev.type === 'siege_sapper_arm') {
+                        var saPos = iso.gridToWorld(ev.u || 16.8, ev.v || 16.8, originX, originY);
+                        this.spawnFloatingText(saPos.x, saPos.y - 84, '爆破倒數！急火擊殺！', '#f87171', 15, { style: 'ult' });
+                        ctx.hud.appendLog('警報：爆破兵已接近守護塔啟動自爆引信！', '#f87171');
+                    } else if (ev.type === 'siege_sapper_explode') {
+                        var sePos = iso.gridToWorld(ev.tu || 16.8, ev.tv || 16.8, originX, originY);
+                        this.spawnFloatingText(sePos.x, sePos.y - 108, '爆破重創 -' + Math.floor(ev.dmg || 0), '#ef4444', 18, { style: 'ult' });
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: sePos.x, y: sePos.y, radiusPx: 135, color: 0xef4444, ttl: 0.62, maxTtl: 0.62 });
+                        }
+                        ctx.hud.appendLog('爆破兵於守護塔下引爆（-' + Math.floor(ev.dmg || 0) + '）！', '#ef4444');
+                    } else if (ev.type === 'siege_sapper_defused') {
+                        var sdPos = iso.gridToWorld(ev.u || 16.8, ev.v || 16.8, originX, originY);
+                        this.spawnFloatingText(sdPos.x, sdPos.y - 74, '成功攔截爆破兵！', '#86efac', 13, { style: 'skill' });
+                    } else if (ev.type === 'siege_intermission_open') {
+                        ctx.hud.appendLog('第 ' + ev.cycleCompleted + ' 輪突破（已通關 ' + ev.wavesCleared + ' 波）！請選擇城防策略。', '#fde047');
+                    } else if (ev.type === 'siege_intermission_chosen') {
+                        ctx.hud.appendLog(ev.choice === 'escalate'
+                            ? ('已迎擊狂潮！下輪敵軍強化，獎勵倍率提升至 ×' + Number(ev.escalateRewardMult || 1).toFixed(2))
+                            : ('城防修復完成：守護塔回復 +' + Math.floor(ev.healed || 0) + ' 耐久！'),
+                        ev.choice === 'escalate' ? '#fca5a5' : '#86efac');
                     }
                 }
                 ctx.hud.syncHud();
@@ -1454,6 +1492,46 @@
                         }
                         if (this.siegeTowerLabel.text !== twLabelTxt) this.siegeTowerLabel.setText(twLabelTxt);
                         this.siegeTowerLabel.setPosition(twPos.x, barY - 12).setVisible(true);
+                    }
+                    // v6.0.0 無盡雙線守城：三守點地面低調暗金防區錨環＋攻城手蓄力連線預警＋爆破兵自爆倒數波紋
+                    if (siegeSt.isEndless) {
+                        var sgApiV = root.MOD_RPG_SIEGE_DEFENSE;
+                        var postDefs = sgApiV && sgApiV.DEFENSE_POSTS;
+                        if (postDefs) {
+                            var pKeys = ['nw', 'ne', 'tower'];
+                            for (var pki = 0; pki < pKeys.length; pki++) {
+                                var pd = postDefs[pKeys[pki]];
+                                if (!pd) continue;
+                                var ppw = iso.gridToWorld(pd.u, pd.v, originX, originY);
+                                var pCol = pKeys[pki] === 'nw' ? 0xf59e0b : (pKeys[pki] === 'ne' ? 0x38bdf8 : 0xfde047);
+                                og.lineStyle(1.4, pCol, 0.34);
+                                og.strokeEllipse(ppw.x, ppw.y, 76, 36);
+                            }
+                        }
+                        if (engine && engine.state && Array.isArray(engine.state.mobs)) {
+                            for (var emi = 0; emi < engine.state.mobs.length; emi++) {
+                                var sm = engine.state.mobs[emi];
+                                if (!sm || sm.state === deadMobState) continue;
+                                if (sm.artilleryCast) {
+                                    var smPos = iso.gridToWorld(sm.u, sm.v, originX, originY);
+                                    var aProg = Math.max(0.05, Math.min(1, (sm.artilleryCast.elapsed || 0) / Math.max(0.2, sm.artilleryCast.duration || 2.3)));
+                                    // 攻城手與守護塔間高辨識赤橙蓄力能量預警線
+                                    vg.lineStyle(1.6 + aProg * 2.4, aProg > 0.72 ? 0xef4444 : 0xf97316, 0.32 + aProg * 0.55);
+                                    vg.lineBetween(smPos.x, smPos.y - 24, twPos.x, twPos.y - 44);
+                                    og.lineStyle(2.2, 0xf97316, 0.55 + aProg * 0.4);
+                                    og.strokeEllipse(smPos.x, smPos.y, 44 + aProg * 22, 22 + aProg * 11);
+                                }
+                                if (sm.sapperFuse) {
+                                    var spPos = iso.gridToWorld(sm.u, sm.v, originX, originY);
+                                    var fProg = Math.max(0.05, Math.min(1, (sm.sapperFuse.elapsed || 0) / Math.max(0.2, sm.sapperFuse.duration || 2.0)));
+                                    var fPulse = 0.55 + 0.45 * Math.sin(nowMs * 0.025);
+                                    og.fillStyle(0xef4444, 0.14 + fProg * 0.22);
+                                    og.fillEllipse(spPos.x, spPos.y, 88, 44);
+                                    og.lineStyle(2.6, 0xef4444, Math.min(1, 0.45 + fPulse * 0.55));
+                                    og.strokeEllipse(spPos.x, spPos.y, 40 + fProg * 52, 20 + fProg * 26);
+                                }
+                            }
+                        }
                     }
                 } else {
                     if (this.siegeTowerSprite && this.siegeTowerSprite.visible) this.siegeTowerSprite.setVisible(false);

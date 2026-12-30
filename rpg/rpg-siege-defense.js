@@ -54,6 +54,39 @@
         ne: Object.freeze({ id: 'ne_gate', label: '東北城門', u: 21.5, v: 8.5 })
     });
 
+    // v6.0.0 無盡守城三守點規格（皆經 map-prototype.js 肯特內城可走區域核實）
+    var DEFENSE_POSTS = Object.freeze({
+        nw: Object.freeze({ id: 'nw', label: '西北城門', shortLabel: '西北門', u: 9.4, v: 11.0, roleDesc: '攔截西北攻城手與突擊隊' }),
+        ne: Object.freeze({ id: 'ne', label: '東北城門', shortLabel: '東北門', u: 20.6, v: 10.2, roleDesc: '攔截東北攻城手與突擊隊' }),
+        tower: Object.freeze({ id: 'tower', label: '中央守護塔', shortLabel: '守護塔', u: 16.8, v: 17.8, roleDesc: '阻截爆破兵與漏網敵軍' })
+    });
+    var DEFENSE_POST_ORDER = Object.freeze(['nw', 'ne', 'tower']);
+
+    var ENDLESS_CONFIG = Object.freeze({
+        id: 'kent_siege_endless',
+        title: '無盡守城：雙線軍團',
+        shortTitle: '無盡守城',
+        waveDelaySec: 2.2,
+        cycleLength: 5,
+        maxAliveEnemies: 12,
+        practiceTowerHp: 12000,
+        authenticTowerHp: 18000,
+        repairTowerPct: 0.20,
+        escalateEnemyMultStep: 0.18,
+        escalateRewardMultStep: 0.25,
+        maxEscalateRewardMult: 2.0,
+        milestoneWaves: Object.freeze([5, 10, 15, 20]),
+        capWave: 20
+    });
+
+    var ENDLESS_PHASE_META = Object.freeze([
+        Object.freeze({ phase: 1, tag: '雙門先鋒', name: '雙門先鋒突擊', banner: '雙門同步湧入血盟先鋒與重甲護衛，穩住各線防區！' }),
+        Object.freeze({ phase: 2, tag: '遠程壓制', name: '單側遠程攻城壓制', banner: '遠程攻城手於城門外圍架砲蓄力！立即派兵貼近打斷攻城砲！' }),
+        Object.freeze({ phase: 3, tag: '雙側攻城', name: '雙側同步攻城砲擊', banner: '警報！西北與東北城門同時架設遠程攻城砲，雙線分兵同步壓制！' }),
+        Object.freeze({ phase: 4, tag: '爆破突襲', name: '爆破兵與護衛混編', banner: '警報！高速爆破兵直衝中央守護塔，中路防線務必在引爆前擊殺！' }),
+        Object.freeze({ phase: 5, tag: '主將總攻', name: '敵軍主將總攻', banner: '敵軍主將【暗殺軍王史雷佛】親率總攻，對側城門同步發動攻城砲擊！' })
+    ]);
+
     var RALLY_POINT = Object.freeze({ u: 21.5, v: 21.5 });
 
     // 全數經 js/anim-manifest.js 核實存在之原廠《天堂 1》精靈名稱
@@ -216,6 +249,304 @@
         return pool[pool.length - 1];
     }
 
+    // 依出戰傭兵（0~7 名，不含寵物／召喚獸）產出標準三守點配置
+    function isMercCompanion(c) {
+        return !!(c && c.kind === 'merc');
+    }
+
+    function isSupportOrCasterClass(cls) {
+        var k = String(cls || '').toLowerCase();
+        return k === 'mage' || k === '法師' || k === 'illusionist' || k === '幻術士';
+    }
+
+    function getBalancedSplitQuota(mercCount) {
+        var n = Math.max(0, Math.min(7, Math.floor(Number(mercCount) || 0)));
+        if (n === 0) return { nw: 0, ne: 0, tower: 0 };
+        if (n === 1) return { nw: 0, ne: 0, tower: 1 };
+        if (n === 2) return { nw: 1, ne: 1, tower: 0 };
+        if (n === 3) return { nw: 1, ne: 1, tower: 1 };
+        if (n === 4) return { nw: 2, ne: 1, tower: 1 };
+        if (n === 5) return { nw: 2, ne: 2, tower: 1 };
+        if (n === 6) return { nw: 2, ne: 2, tower: 2 };
+        return { nw: 3, ne: 3, tower: 1 };
+    }
+
+    function buildDefaultAssignments(companions, strategy) {
+        var list = Array.isArray(companions) ? companions.filter(isMercCompanion).slice(0, 7) : [];
+        var map = Object.create(null);
+        if (list.length === 0) return map;
+        if (strategy === 'concentrated') {
+            for (var ci = 0; ci < list.length; ci++) {
+                map[list[ci].uid] = 'tower';
+            }
+            return map;
+        }
+        var quota = getBalancedSplitQuota(list.length);
+        var rem = list.slice();
+        var towerList = [];
+        // 優先安排補師／法師駐守中央守護塔兼顧阻爆與支援，其餘分配至西北／東北城門
+        for (var ti = rem.length - 1; ti >= 0 && towerList.length < quota.tower; ti--) {
+            if (isSupportOrCasterClass(rem[ti].cls)) {
+                towerList.push(rem.splice(ti, 1)[0]);
+            }
+        }
+        while (towerList.length < quota.tower && rem.length > 0) {
+            towerList.push(rem.pop());
+        }
+        for (var k = 0; k < towerList.length; k++) {
+            map[towerList[k].uid] = 'tower';
+        }
+        var nwCnt = 0;
+        var neCnt = 0;
+        for (var ri = 0; ri < rem.length; ri++) {
+            if (nwCnt < quota.nw && (nwCnt <= neCnt || neCnt >= quota.ne)) {
+                map[rem[ri].uid] = 'nw';
+                nwCnt++;
+            } else if (neCnt < quota.ne) {
+                map[rem[ri].uid] = 'ne';
+                neCnt++;
+            } else {
+                map[rem[ri].uid] = 'tower';
+            }
+        }
+        return map;
+    }
+
+    // 建構無盡守城單波敵軍規格（每 5 波一輪，單場嚴守 <= 12 隻）
+    function buildEndlessWaveSpec(waveNum, difficulty, partyScaleMult, escalateStacks) {
+        var w = Math.max(1, Math.floor(Number(waveNum) || 1));
+        var cycle = Math.floor((w - 1) / ENDLESS_CONFIG.cycleLength); // 0, 1, 2...
+        var phaseIdx = (w - 1) % ENDLESS_CONFIG.cycleLength;          // 0..4
+        var phaseMeta = ENDLESS_PHASE_META[phaseIdx];
+        var isPractice = difficulty !== 'authentic';
+        var escMult = 1 + Math.max(0, Number(escalateStacks) || 0) * ENDLESS_CONFIG.escalateEnemyMultStep;
+        var cycleHpMult = Math.pow(1.18, cycle) * (1 + phaseIdx * 0.05) * escMult;
+        var cycleDmgMult = Math.pow(1.13, cycle) * (1 + phaseIdx * 0.03) * Math.sqrt(escMult);
+        var pScale = Math.max(0.75, Math.min(2.1, Number(partyScaleMult) || 1));
+        var hpBaseMult = (isPractice ? 0.56 : 1.0) * pScale * cycleHpMult;
+        var dmgBaseMult = (isPractice ? 0.68 : 1.0) * cycleDmgMult;
+        var artilleryCastSec = Math.max(1.50, +(2.05 - cycle * 0.12).toFixed(2));
+        var artilleryCdSec = Math.max(1.25, +(1.85 - cycle * 0.10).toFixed(2));
+        var primaryGate = (cycle % 2 === 0) ? 'nw' : 'ne';
+        var otherGate = primaryGate === 'nw' ? 'ne' : 'nw';
+
+        var templates = {
+            raider: {
+                mobId: 'endless_raider', name: '暴風之刃', role: 'melee', siegeRole: 'raider', siegeRoleLabel: '先鋒',
+                lv: 54 + cycle * 4, baseHp: 1150, ac: -36 - cycle * 3, mr: 38, dr: 4 + cycle,
+                dmg: [14, 24], db: 9, hit: 48 + cycle * 3, atkSpd: 1.32, moveSpeed: 2.85, towerDmgMult: 1.0
+            },
+            vanguard: {
+                mobId: 'endless_vanguard', name: '暗黑黑騎士', role: 'melee', siegeRole: 'vanguard', siegeRoleLabel: '重甲護衛',
+                lv: 58 + cycle * 4, baseHp: 2050, ac: -48 - cycle * 4, mr: 48, dr: 9 + cycle * 2,
+                dmg: [16, 28], db: 10, hit: 52 + cycle * 3, atkSpd: 1.45, moveSpeed: 2.55, towerDmgMult: 1.1
+            },
+            artillery: {
+                mobId: 'endless_artillery', name: '受詛咒的黑暗妖精騎士', role: 'melee', siegeRole: 'artillery', siegeRoleLabel: '遠程攻城手',
+                lv: 60 + cycle * 4, baseHp: 1380, ac: -42 - cycle * 3, mr: 56, dr: 6 + cycle,
+                dmg: [18, 30], db: 12, hit: 54 + cycle * 3, atkSpd: 1.38, moveSpeed: 2.65,
+                towerDmgMult: 1.0, artilleryBaseDmg: Math.round(1120 * dmgBaseMult),
+                artilleryCastSec: artilleryCastSec, artilleryCdSec: artilleryCdSec
+            },
+            sapper: {
+                mobId: 'endless_sapper', name: '毒蛇之牙', role: 'melee', siegeRole: 'sapper', siegeRoleLabel: '爆破兵',
+                lv: 59 + cycle * 4, baseHp: 1120, ac: -38 - cycle * 3, mr: 44, dr: 4 + cycle,
+                dmg: [16, 26], db: 10, hit: 52 + cycle * 3, atkSpd: 1.25, moveSpeed: 3.35,
+                towerDmgMult: 1.0, sapperBlastDmg: Math.round(1020 * dmgBaseMult), sapperFuseSec: Math.max(1.5, +(2.0 - cycle * 0.08).toFixed(2))
+            },
+            commander: {
+                mobId: 'siege_slayer_king', name: '暗殺軍王史雷佛', role: 'boss', siegeRole: 'commander', siegeRoleLabel: '敵軍主將',
+                isSiegeBoss: true, lv: 70 + cycle * 5, baseHp: 5400, ac: -58 - cycle * 4, mr: 70, dr: 11 + cycle * 2,
+                dmg: [24, 42], db: 15, hit: 62 + cycle * 4, atkSpd: 1.32, moveSpeed: 2.70,
+                castBaseDmg: Math.round(290 * dmgBaseMult), towerDmgMult: 1.4
+            }
+        };
+
+        var roster = [];
+        function addUnit(kind, gate, du, dv) {
+            if (roster.length >= ENDLESS_CONFIG.maxAliveEnemies) return;
+            var t = templates[kind];
+            if (!t) return;
+            var g = GATE_SPAWNS[gate] || GATE_SPAWNS.nw;
+            var hp = Math.max(180, Math.round(t.baseHp * hpBaseMult));
+            var d0 = Math.max(6, Math.round(t.dmg[0] * dmgBaseMult));
+            var d1 = Math.max(d0 + 4, Math.round(t.dmg[1] * dmgBaseMult));
+            // 遠程攻城手於城門內側就位架砲（西北 ~7.9,10.0；東北 ~21.2,9.1），開局即就射擊位不浪費空走時間
+            var holdU = gate === 'nw' ? +(7.9 + (du || 0) * 0.5).toFixed(2) : +(21.2 + (du || 0) * 0.5).toFixed(2);
+            var holdV = gate === 'nw' ? +(10.0 + (dv || 0) * 0.5).toFixed(2) : +(9.1 + (dv || 0) * 0.5).toFixed(2);
+            roster.push({
+                mobId: t.mobId,
+                name: t.name,
+                role: t.role,
+                siegeRole: t.siegeRole,
+                siegeRoleLabel: t.siegeRoleLabel,
+                siegeGate: gate,
+                isSiegeEnemy: true,
+                isSiegeBoss: !!t.isSiegeBoss,
+                siegeWave: w,
+                u: +(g.u + (du || 0)).toFixed(2),
+                v: +(g.v + (dv || 0)).toFixed(2),
+                siegeHoldU: holdU,
+                siegeHoldV: holdV,
+                lv: Math.min(95, t.lv),
+                hp: hp,
+                maxHp: hp,
+                ac: t.ac,
+                mr: t.mr,
+                dr: t.dr,
+                dmg: [d0, d1],
+                db: Math.max(4, Math.round(t.db * dmgBaseMult)),
+                hit: t.hit,
+                atkSpd: t.atkSpd,
+                moveSpeed: t.moveSpeed,
+                castBaseDmg: t.castBaseDmg || 0,
+                towerDmgMult: t.towerDmgMult || 1.0,
+                artilleryBaseDmg: t.artilleryBaseDmg || 0,
+                artilleryCastSec: t.artilleryCastSec || 0,
+                artilleryCdSec: t.artilleryCdSec || 0,
+                sapperBlastDmg: t.sapperBlastDmg || 0,
+                sapperFuseSec: t.sapperFuseSec || 0,
+                respawnSec: 999999,
+                noLoot: true
+            });
+        }
+
+        if (phaseIdx === 0) {
+            // 第 1 波：雙門一般進攻（先鋒＋重甲護衛，第 2 輪起追加 1 名攻城手探線）
+            addUnit('vanguard', 'nw', 0.2, 1.0);
+            addUnit('raider', 'nw', -0.6, 0.5);
+            addUnit('raider', 'nw', 0.8, 0.8);
+            addUnit('vanguard', 'ne', 0.2, 1.0);
+            addUnit('raider', 'ne', -0.6, 0.5);
+            addUnit('raider', 'ne', 0.7, 0.9);
+            if (cycle >= 1) addUnit('artillery', primaryGate, -0.2, 0.2);
+            if (cycle >= 2) addUnit('artillery', otherGate, 0.2, 0.2);
+        } else if (phaseIdx === 1) {
+            // 第 2 波：單側遠程攻城壓制＋對側牽制
+            addUnit('artillery', primaryGate, -0.5, 0.4);
+            addUnit('artillery', primaryGate, 0.6, 0.6);
+            addUnit('vanguard', primaryGate, 0.0, 1.4);
+            addUnit('vanguard', primaryGate, 0.8, 1.2);
+            addUnit('raider', otherGate, -0.4, 0.6);
+            addUnit('vanguard', otherGate, 0.4, 1.1);
+            if (cycle >= 1) addUnit('artillery', otherGate, 0.0, 0.3);
+            if (cycle >= 2) addUnit('sapper', otherGate, -0.3, 1.3);
+        } else if (phaseIdx === 2) {
+            // 第 3 波：雙側同步攻城（西北與東北同時架設遠程攻城手＋重甲護衛！）
+            addUnit('artillery', 'nw', -0.5, 0.4);
+            addUnit('artillery', 'nw', 0.5, 0.6);
+            addUnit('vanguard', 'nw', 0.1, 1.4);
+            addUnit('artillery', 'ne', -0.5, 0.4);
+            addUnit('artillery', 'ne', 0.5, 0.6);
+            addUnit('vanguard', 'ne', 0.1, 1.4);
+            if (cycle >= 1) {
+                addUnit('vanguard', 'nw', -0.4, 1.5);
+                addUnit('vanguard', 'ne', -0.4, 1.5);
+            }
+            if (cycle >= 2) {
+                addUnit('artillery', 'nw', 0.0, 0.1);
+                addUnit('artillery', 'ne', 0.0, 0.1);
+            }
+        } else if (phaseIdx === 3) {
+            // 第 4 波：爆破兵與護衛混編＋雙門攻城支援
+            addUnit('sapper', 'nw', -0.3, 1.1);
+            addUnit('sapper', 'ne', 0.3, 1.1);
+            addUnit('artillery', 'nw', 0.4, 0.3);
+            addUnit('artillery', 'ne', -0.4, 0.3);
+            addUnit('vanguard', 'nw', -0.5, 1.3);
+            addUnit('vanguard', 'ne', 0.5, 1.3);
+            addUnit('sapper', primaryGate, 0.1, 1.4);
+            if (cycle >= 1) addUnit('sapper', otherGate, -0.1, 1.4);
+            if (cycle >= 2) {
+                addUnit('artillery', primaryGate, -0.2, 0.2);
+                addUnit('artillery', otherGate, 0.2, 0.2);
+            }
+        } else {
+            // 第 5 波：敵軍主將總攻＋對側雙攻城手與爆破兵夾擊
+            addUnit('commander', primaryGate, 0.4, 1.0);
+            addUnit('vanguard', primaryGate, -0.6, 1.2);
+            addUnit('artillery', primaryGate, 0.0, 0.2);
+            addUnit('artillery', otherGate, -0.5, 0.4);
+            addUnit('artillery', otherGate, 0.5, 0.5);
+            addUnit('vanguard', otherGate, 0.1, 1.3);
+            addUnit('sapper', otherGate, -0.3, 1.4);
+            if (cycle >= 2) addUnit('sapper', primaryGate, 0.7, 1.4);
+            if (cycle >= 1) addUnit('vanguard', primaryGate, 0.9, 1.3);
+        }
+
+        return {
+            wave: w,
+            cycle: cycle + 1,
+            phase: phaseIdx + 1,
+            tag: phaseMeta.tag,
+            name: '第 ' + w + ' 波（第 ' + (cycle + 1) + ' 輪）：' + phaseMeta.name,
+            shortName: phaseMeta.tag,
+            banner: phaseMeta.banner,
+            spawns: roster
+        };
+    }
+
+    // 無盡模式里程碑封頂獎勵試算（僅依里程碑波次發放並封頂於第 20 波，不設無限成長與獨占裝備）
+    function computeEndlessMilestoneReward(opts) {
+        var o = opts || {};
+        var wavesCleared = Math.max(0, Math.floor(Number(o.wavesCleared) || 0));
+        var formalMode = !!o.formalMode;
+        var isPractice = o.difficulty !== 'authentic' || !formalMode;
+        var escRewardMult = Math.max(1, Math.min(ENDLESS_CONFIG.maxEscalateRewardMult, Number(o.escalateRewardMult) || 1));
+        var rngFn = typeof o.rng === 'function' ? o.rng : Math.random;
+
+        var milestonesHit = 0;
+        for (var mi = 0; mi < ENDLESS_CONFIG.milestoneWaves.length; mi++) {
+            if (wavesCleared >= ENDLESS_CONFIG.milestoneWaves[mi]) milestonesHit++;
+        }
+        var cappedWave = Math.min(ENDLESS_CONFIG.capWave, wavesCleared);
+        var baseGold = isPractice ? (6000 + cappedWave * 1600) : (25000 + cappedWave * 9500);
+        var baseExp = isPractice ? (4000 + cappedWave * 1100) : (18000 + cappedWave * 6800);
+        var gold = Math.round(baseGold * escRewardMult);
+        var exp = Math.round(baseExp * escRewardMult);
+
+        var drops = [];
+        var gRolls = milestonesHit > 0 ? Math.min(3, milestonesHit) : (wavesCleared >= 2 ? 1 : 0);
+        var eRolls = isPractice ? (milestonesHit >= 1 ? 1 : 0) : Math.min(3, milestonesHit);
+        for (var gi = 0; gi < gRolls; gi++) {
+            var gItem = pickWeighted(SIEGE_REWARD_POOL.guaranteed, rngFn);
+            drops.push({ id: gItem.id, name: gItem.name, count: 1, rarity: gItem.rarity || 'rare', blessed: !!gItem.blessed });
+        }
+        for (var ei = 0; ei < eRolls; ei++) {
+            var eItem = pickWeighted(SIEGE_REWARD_POOL.elite, rngFn);
+            drops.push({ id: eItem.id, name: eItem.name, count: 1, rarity: eItem.rarity || 'epic', blessed: !!eItem.blessed });
+        }
+
+        var mergedMap = Object.create(null);
+        var merged = [];
+        for (var di = 0; di < drops.length; di++) {
+            var d = drops[di];
+            var k = d.id + (d.blessed ? ':b' : '');
+            if (mergedMap[k]) mergedMap[k].count += d.count;
+            else { var cp = Object.assign({}, d); mergedMap[k] = cp; merged.push(cp); }
+        }
+
+        var grade = wavesCleared >= 15
+            ? { rank: 'SSS', label: 'SSS 雙線傳奇', color: '#fde047', mult: 1.5, eliteRolls: 3 }
+            : (wavesCleared >= 10
+                ? { rank: 'S', label: 'S 鋼鐵防線', color: '#fb923c', mult: 1.25, eliteRolls: 2 }
+                : (wavesCleared >= 5
+                    ? { rank: 'A', label: 'A 堅守初成', color: '#38bdf8', mult: 1.05, eliteRolls: 1 }
+                    : { rank: 'B', label: 'B 前哨奮戰', color: '#a3e635', mult: 0.9, eliteRolls: 0 }));
+
+        return {
+            wavesCleared: wavesCleared,
+            milestonesHit: milestonesHit,
+            capped: wavesCleared >= ENDLESS_CONFIG.capWave,
+            escalateRewardMult: +escRewardMult.toFixed(2),
+            grade: grade,
+            gold: gold,
+            exp: exp,
+            drops: merged,
+            formalMode: formalMode
+        };
+    }
+
     function computeSiegeReward(opts) {
         var o = opts || {};
         var towerHp = Math.max(0, Math.floor(Number(o.towerHp) || 0));
@@ -294,6 +625,11 @@
                 practiceBestSec: 0,
                 bestTowerPct: 0,
                 bestSec: 0,
+                endlessBestWave: 0,
+                endlessFormalBestWave: 0,
+                endlessPracticeBestWave: 0,
+                endlessBestLineup: '',
+                endlessTotalRuns: 0,
                 lastOutcome: null,
                 lastUpdatedAt: 0
             };
@@ -383,6 +719,23 @@
                 if (pct > (prev.bestTowerPct || 0)) next.bestTowerPct = pct;
                 if (sec > 0 && (!(prev.bestSec > 0) || sec < prev.bestSec)) next.bestSec = +sec.toFixed(1);
             }
+            if (r.isEndless) {
+                var ew = Math.max(0, Math.floor(Number(r.wavesCleared) || 0));
+                next.endlessTotalRuns = (prev.endlessTotalRuns || 0) + 1;
+                if (ew > (prev.endlessBestWave || 0)) {
+                    next.endlessBestWave = ew;
+                    if (r.lineupLabel) next.endlessBestLineup = String(r.lineupLabel);
+                    isNewRec = true;
+                }
+                if (formal && ew > (prev.endlessFormalBestWave || 0)) {
+                    next.endlessFormalBestWave = ew;
+                    isNewRec = true;
+                }
+                if (!formal && ew > (prev.endlessPracticeBestWave || 0)) {
+                    next.endlessPracticeBestWave = ew;
+                    isNewRec = true;
+                }
+            }
             var w = writeState(next);
             return { ok: w.ok, reason: w.reason || null, state: next, isNewRecord: isNewRec };
         }
@@ -397,7 +750,7 @@
         };
     }
 
-    // v5.9.3 可插拔守城勝負控制器：從 rpg-combat.js 完整抽離波次、塔傷、結算、敵軍仇恨與傭兵自主防衛索敵
+    // v5.9.3 + v6.0.0 可插拔守城勝負控制器：同時支援 standard（3 波）與 endless（無盡雙線軍團）
     function createSiegeObjectiveController(ctx) {
         var c = ctx || {};
         var state = c.state;
@@ -413,6 +766,10 @@
             return typeof c.isLiveSyncMode === 'function' ? !!c.isLiveSyncMode() : !!c.liveSyncMode;
         }
 
+        function isEndlessMode() {
+            return !!(obj && obj.variant === 'endless');
+        }
+
         function countAliveEnemies() {
             if (!state || !Array.isArray(state.mobs)) return 0;
             var n = 0;
@@ -423,48 +780,232 @@
             return n;
         }
 
+        function createEmptyLaneStats() {
+            return {
+                nw: { kills: 0, artilleryKills: 0, artilleryHits: 0, artilleryTowerDmg: 0 },
+                ne: { kills: 0, artilleryKills: 0, artilleryHits: 0, artilleryTowerDmg: 0 },
+                tower: { kills: 0, sappersDefused: 0, sappersExploded: 0, sapperTowerDmg: 0 }
+            };
+        }
+
+        function formatDeploymentSummary() {
+            if (!obj || !obj.deployment) return '';
+            var cnt = { nw: 0, ne: 0, tower: 0 };
+            var mercs = (state && Array.isArray(state.companions)) ? state.companions.filter(isMercCompanion) : [];
+            for (var i = 0; i < mercs.length; i++) {
+                var p = obj.deployment[mercs[i].uid] || 'tower';
+                if (cnt[p] != null) cnt[p]++;
+            }
+            return '西北門 ' + cnt.nw + ' / 東北門 ' + cnt.ne + ' / 守護塔 ' + cnt.tower;
+        }
+
+        function syncAssignmentsToCompanions() {
+            if (!obj || !isEndlessMode() || !state || !Array.isArray(state.companions)) return;
+            var mercs = state.companions.filter(isMercCompanion);
+            var existing = obj.deployment || Object.create(null);
+            var hasAny = false;
+            for (var ei = 0; ei < mercs.length; ei++) {
+                if (existing[mercs[ei].uid] && DEFENSE_POSTS[existing[mercs[ei].uid]]) {
+                    hasAny = true;
+                    break;
+                }
+            }
+            var fallback = buildDefaultAssignments(mercs, obj.deploymentPreset || 'balanced');
+            var nextMap = Object.create(null);
+            for (var i = 0; i < mercs.length; i++) {
+                var m = mercs[i];
+                var assigned = (hasAny && existing[m.uid] && DEFENSE_POSTS[existing[m.uid]])
+                    ? existing[m.uid]
+                    : (fallback[m.uid] || 'tower');
+                nextMap[m.uid] = assigned;
+                m.siegePost = assigned;
+            }
+            // 寵物／召喚獸維持原跟隨主角規則，不綁守點
+            for (var j = 0; j < state.companions.length; j++) {
+                if (!isMercCompanion(state.companions[j])) state.companions[j].siegePost = null;
+            }
+            obj.deployment = nextMap;
+        }
+
+        function computePostAnchorSpot(comp) {
+            if (!obj || !isEndlessMode() || !comp || !isMercCompanion(comp)) return null;
+            var postId = (obj.deployment && obj.deployment[comp.uid]) || comp.siegePost || 'tower';
+            var post = DEFENSE_POSTS[postId] || DEFENSE_POSTS.tower;
+            // 同守點多名傭兵依序扇形展開 0.75~1.3 格避免重疊
+            var peers = [];
+            for (var i = 0; i < state.companions.length; i++) {
+                var sc = state.companions[i];
+                if (!isMercCompanion(sc)) continue;
+                var sp = (obj.deployment && obj.deployment[sc.uid]) || sc.siegePost || 'tower';
+                if (sp === postId) peers.push(sc.uid);
+            }
+            var idx = Math.max(0, peers.indexOf(comp.uid));
+            var offsets = [
+                { du: 0, dv: 0 },
+                { du: -0.85, dv: 0.55 },
+                { du: 0.85, dv: 0.55 },
+                { du: -0.75, dv: -0.65 },
+                { du: 0.75, dv: -0.65 },
+                { du: 0, dv: 1.15 },
+                { du: 0, dv: -1.1 }
+            ];
+            var off = offsets[idx % offsets.length];
+            var u = +(post.u + off.du).toFixed(2);
+            var v = +(post.v + off.dv).toFixed(2);
+            if (c.map && typeof c.map.isWalkable === 'function' && !c.map.isWalkable(Math.floor(u), Math.floor(v))) {
+                return { u: post.u, v: post.v, postId: postId };
+            }
+            return { u: u, v: v, postId: postId };
+        }
+
+        function placeInitialDefenders() {
+            if (!active || !isEndlessMode() || !state || !Array.isArray(state.companions)) return false;
+            syncAssignmentsToCompanions();
+            for (var i = 0; i < state.companions.length; i++) {
+                var comp = state.companions[i];
+                if (!isMercCompanion(comp)) continue;
+                var spot = computePostAnchorSpot(comp);
+                if (!spot) continue;
+                comp.u = spot.u;
+                comp.v = spot.v;
+                comp.prevU = spot.u;
+                comp.prevV = spot.v;
+                comp.moving = false;
+                comp.targetMobUid = null;
+            }
+            return true;
+        }
+
+        function setDeployment(assignments, presetName) {
+            if (!active || !isEndlessMode()) return { ok: false, reason: 'not_endless' };
+            var next = Object.create(null);
+            if (assignments && typeof assignments === 'object') {
+                var keys = Object.keys(assignments);
+                for (var i = 0; i < keys.length; i++) {
+                    var pid = assignments[keys[i]];
+                    if (DEFENSE_POSTS[pid]) next[keys[i]] = pid;
+                }
+            }
+            obj.deployment = next;
+            if (presetName) obj.deploymentPreset = presetName;
+            syncAssignmentsToCompanions();
+            c.emit({
+                type: 'siege_deployment_updated',
+                deployment: Object.assign({}, obj.deployment),
+                summary: formatDeploymentSummary()
+            });
+            return { ok: true, deployment: Object.assign({}, obj.deployment) };
+        }
+
+        function setMemberPost(compUid, postId) {
+            if (!active || !isEndlessMode()) return { ok: false, reason: 'not_endless' };
+            if (!DEFENSE_POSTS[postId]) return { ok: false, reason: 'invalid_post' };
+            syncAssignmentsToCompanions();
+            obj.deployment[compUid] = postId;
+            obj.deploymentPreset = 'custom';
+            syncAssignmentsToCompanions();
+            c.emit({
+                type: 'siege_deployment_updated',
+                compUid: compUid,
+                postId: postId,
+                deployment: Object.assign({}, obj.deployment),
+                summary: formatDeploymentSummary()
+            });
+            return { ok: true, compUid: compUid, postId: postId };
+        }
+
+        function applyDeploymentPreset(preset) {
+            if (!active || !isEndlessMode()) return { ok: false, reason: 'not_endless' };
+            var strat = preset === 'concentrated' ? 'concentrated' : 'balanced';
+            var mercs = (state && Array.isArray(state.companions)) ? state.companions.filter(isMercCompanion) : [];
+            obj.deploymentPreset = strat;
+            obj.deployment = buildDefaultAssignments(mercs, strat);
+            syncAssignmentsToCompanions();
+            c.emit({
+                type: 'siege_deployment_updated',
+                preset: strat,
+                deployment: Object.assign({}, obj.deployment),
+                summary: formatDeploymentSummary()
+            });
+            return { ok: true, preset: strat, deployment: Object.assign({}, obj.deployment) };
+        }
+
         function buildSummary(won, failReason, rewardObj) {
             var tw = obj && obj.tower;
             var twHp = tw ? Math.max(0, Math.floor(tw.hp)) : 0;
             var twMax = tw ? Math.max(1, Math.floor(tw.maxHp)) : 1;
             var twPct = Math.max(0, Math.min(100, Math.round((twHp / twMax) * 100)));
+            var endless = isEndlessMode();
+            var wavesCleared = endless
+                ? (obj ? obj.wavesCleared : 0)
+                : (won ? (obj ? obj.totalWaves : SIEGE_CONFIG.totalWaves) : (obj ? obj.waveIndex : 0));
             var grade = (rewardObj && rewardObj.grade) || computeDefenseGrade(twPct);
-            return {
+            var out = {
                 won: !!won,
+                isEndless: endless,
+                variant: obj ? obj.variant : 'standard',
                 runId: obj ? obj.runId : '',
                 castleId: obj ? obj.castleId : SIEGE_CONFIG.castleId,
                 castleName: obj ? obj.castleName : SIEGE_CONFIG.castleName,
                 difficulty: obj ? obj.difficulty : 'practice',
                 formalMode: !!(obj && obj.formalMode),
                 failReason: failReason || null,
-                wavesCleared: won ? (obj ? obj.totalWaves : SIEGE_CONFIG.totalWaves) : (obj ? obj.waveIndex : 0),
-                totalWaves: obj ? obj.totalWaves : SIEGE_CONFIG.totalWaves,
+                wavesCleared: wavesCleared,
+                totalWaves: endless ? 0 : (obj ? obj.totalWaves : SIEGE_CONFIG.totalWaves),
+                cycleReached: endless ? (Math.floor(wavesCleared / ENDLESS_CONFIG.cycleLength) + 1) : 1,
+                escalateStacks: obj ? (obj.escalateStacks || 0) : 0,
                 kills: obj ? obj.kills : 0,
-                totalEnemies: obj ? obj.totalEnemies : 0,
+                totalEnemies: endless ? (obj ? obj.kills : 0) : (obj ? obj.totalEnemies : 0),
                 towerHp: twHp,
                 towerMaxHp: twMax,
                 towerHpPct: twPct,
                 grade: grade,
                 castleLost: false
             };
+            if (endless && obj) {
+                out.laneStats = {
+                    nw: Object.assign({}, obj.laneStats.nw),
+                    ne: Object.assign({}, obj.laneStats.ne),
+                    tower: Object.assign({}, obj.laneStats.tower)
+                };
+                out.artilleryTowerDmg = obj.artilleryTowerDmg || 0;
+                out.first5ArtilleryTowerDmg = obj.first5ArtilleryTowerDmg || 0;
+                out.sapperTowerDmg = obj.sapperTowerDmg || 0;
+                out.lineupLabel = formatDeploymentSummary();
+                out.milestonesHit = rewardObj ? (rewardObj.milestonesHit || 0) : 0;
+                out.capped = !!(rewardObj && rewardObj.capped);
+            }
+            return out;
         }
 
         function spawnWave(waveIdx) {
             if (!active || !obj) return 0;
-            var wSpec = getWaveSpec(waveIdx);
-            if (!wSpec) return 0;
+            var endless = isEndlessMode();
+            var wSpec = null;
+            var spawns = null;
             var mercCnt = typeof c.countMercs === 'function' ? c.countMercs(true) : 0;
-            var partyScale = obj.difficulty === 'authentic' ? (1 + Math.min(0.65, mercCnt * 0.12)) : 1;
-            var spawns = buildWaveSpawnList(waveIdx, obj.difficulty, partyScale);
+            if (endless) {
+                var waveNum = waveIdx + 1;
+                var partyScaleE = 0.85 + Math.min(0.85, mercCnt * 0.11);
+                wSpec = buildEndlessWaveSpec(waveNum, obj.difficulty, partyScaleE, obj.escalateStacks);
+                spawns = wSpec.spawns;
+            } else {
+                wSpec = getWaveSpec(waveIdx);
+                if (!wSpec) return 0;
+                var partyScale = obj.difficulty === 'authentic' ? (1 + Math.min(0.65, mercCnt * 0.12)) : 1;
+                spawns = buildWaveSpawnList(waveIdx, obj.difficulty, partyScale);
+            }
             obj.waveIndex = waveIdx;
             obj.waveName = wSpec.name;
             obj.waveBanner = wSpec.banner;
+            obj.waveTag = wSpec.tag || '';
             obj.waveCooldown = 0;
             obj.waveSpawned = true;
             state.mobs = state.mobs.filter(function (m) { return m && m.state !== MOB_STATES.DEAD; });
             var baseSeq = (state.eventSeq || 0) + 1;
             var spawnedUids = [];
             for (var i = 0; i < spawns.length; i++) {
+                if (endless && state.mobs.length >= ENDLESS_CONFIG.maxAliveEnemies) break;
                 var sp = spawns[i];
                 var mob = c.createMobInstance({
                     uid: 'siege_w' + wSpec.wave + '_' + (i + 1) + '_' + baseSeq,
@@ -497,6 +1038,19 @@
                 mob.isSiegeEnemy = true;
                 mob.isSiegeBoss = !!sp.isSiegeBoss;
                 mob.siegeWave = wSpec.wave;
+                mob.siegeGate = sp.siegeGate || 'nw';
+                mob.siegeRole = sp.siegeRole || (sp.isSiegeBoss ? 'commander' : 'raider');
+                mob.siegeRoleLabel = sp.siegeRoleLabel || '';
+                mob.siegeHoldU = sp.siegeHoldU || sp.u;
+                mob.siegeHoldV = sp.siegeHoldV || sp.v;
+                mob.artilleryBaseDmg = sp.artilleryBaseDmg || 0;
+                mob.artilleryCastSec = sp.artilleryCastSec || 0;
+                mob.artilleryCdSec = sp.artilleryCdSec || 0;
+                mob.artilleryCd = sp.siegeRole === 'artillery' ? 0.15 : 0;
+                mob.artilleryCast = null;
+                mob.sapperBlastDmg = sp.sapperBlastDmg || 0;
+                mob.sapperFuseSec = sp.sapperFuseSec || 0;
+                mob.sapperFuse = null;
                 mob.towerDmgMult = sp.towerDmgMult || 1.0;
                 mob.difficultyTag = obj.difficulty;
                 mob.state = MOB_STATES.CHASE;
@@ -508,14 +1062,15 @@
                 state.mobs.push(mob);
                 spawnedUids.push(mob.uid);
             }
-            // 僅在主角開啟自動戰鬥時預設鎖定新波次首位敵軍，嚴禁在手動模式偷偷替主角選敵
             if (state.autoCombat && !state.targetMobUid && state.mobs.length > 0) {
                 state.targetMobUid = state.mobs[0].uid;
             }
             c.emit({
                 type: 'siege_wave_spawned',
+                isEndless: endless,
                 wave: wSpec.wave,
-                totalWaves: obj.totalWaves,
+                totalWaves: endless ? 0 : obj.totalWaves,
+                cycle: wSpec.cycle || 1,
                 waveName: wSpec.name,
                 banner: wSpec.banner,
                 count: spawnedUids.length,
@@ -529,26 +1084,44 @@
         function init() {
             var diff = hallConfig.difficulty === 'authentic' ? 'authentic' : 'practice';
             var formal = !!(isLiveSync() && hallConfig.formalMode);
-            var twMaxHp = diff === 'authentic' ? TOWER_SPEC.authenticHp : TOWER_SPEC.practiceHp;
+            var variant = hallConfig.siegeVariant === 'endless' ? 'endless' : 'standard';
+            var endless = variant === 'endless';
+            var twMaxHp = endless
+                ? (diff === 'authentic' ? ENDLESS_CONFIG.authenticTowerHp : ENDLESS_CONFIG.practiceTowerHp)
+                : (diff === 'authentic' ? TOWER_SPEC.authenticHp : TOWER_SPEC.practiceHp);
             var runSeq = typeof c.getMapRunSeq === 'function' ? c.getMapRunSeq() : 1;
             var tag = c.sessionTag || 's';
             obj = {
                 mode: 'siege_defense',
-                runId: 'siege_' + tag + '_' + runSeq + '_' + Math.floor(rng() * 1e6).toString(36),
-                bossId: SIEGE_CONFIG.id,
-                bossName: SIEGE_CONFIG.shortTitle + '戰',
+                variant: variant,
+                runId: 'siege_' + (endless ? 'endless_' : '') + tag + '_' + runSeq + '_' + Math.floor(rng() * 1e6).toString(36),
+                bossId: endless ? ENDLESS_CONFIG.id : SIEGE_CONFIG.id,
+                bossName: endless ? ENDLESS_CONFIG.title : (SIEGE_CONFIG.shortTitle + '戰'),
                 castleId: SIEGE_CONFIG.castleId,
                 castleName: SIEGE_CONFIG.castleName,
                 difficulty: diff,
                 formalMode: formal,
                 waveIndex: 0,
-                totalWaves: SIEGE_CONFIG.totalWaves,
+                wavesCleared: 0,
+                totalWaves: endless ? 0 : SIEGE_CONFIG.totalWaves,
                 waveName: '',
                 waveBanner: '',
+                waveTag: '',
                 waveCooldown: 0,
                 waveSpawned: false,
-                totalEnemies: getTotalEnemyCount(),
+                totalEnemies: endless ? 0 : getTotalEnemyCount(),
                 kills: 0,
+                escalateStacks: 0,
+                escalateRewardMult: 1.0,
+                intermission: null,
+                deploymentPreset: hallConfig.siegeDeploymentPreset || 'balanced',
+                deployment: (hallConfig.siegeDeployment && typeof hallConfig.siegeDeployment === 'object')
+                    ? Object.assign(Object.create(null), hallConfig.siegeDeployment)
+                    : Object.create(null),
+                laneStats: createEmptyLaneStats(),
+                artilleryTowerDmg: 0,
+                first5ArtilleryTowerDmg: 0,
+                sapperTowerDmg: 0,
                 tower: {
                     uid: TOWER_SPEC.uid,
                     name: TOWER_SPEC.name,
@@ -566,12 +1139,175 @@
             };
             active = true;
             state.objective = obj;
+            if (endless) syncAssignmentsToCompanions();
             return obj;
         }
 
         function start() {
             if (!active || !obj) return 0;
+            if (isEndlessMode()) placeInitialDefenders();
             return spawnWave(0);
+        }
+
+        function findNearestDefenderTo(u, v, maxDist) {
+            var best = null;
+            var bestD = maxDist;
+            if (player && !player.dead && !c.isInSafeZone(player.u, player.v)) {
+                var dp = c.dist2D(u, v, player.u, player.v);
+                if (dp <= bestD) { bestD = dp; best = player; }
+            }
+            for (var i = 0; i < state.companions.length; i++) {
+                var sc = state.companions[i];
+                if (!sc || sc.state === COMPANION_STATES.DOWNED || c.isInSafeZone(sc.u, sc.v)) continue;
+                var dc = c.dist2D(u, v, sc.u, sc.v);
+                if (dc <= bestD) { bestD = dc; best = sc; }
+            }
+            return best;
+        }
+
+        function finalizeEndlessReport(failReason) {
+            var rewardObj = computeEndlessMilestoneReward({
+                wavesCleared: obj.wavesCleared,
+                difficulty: obj.difficulty,
+                formalMode: obj.formalMode,
+                escalateRewardMult: obj.escalateRewardMult,
+                rng: rng
+            });
+            var loot = { exp: rewardObj.exp || 0, gold: rewardObj.gold || 0, drops: rewardObj.drops || [] };
+            var ht = typeof c.getHallTracker === 'function' ? c.getHallTracker() : null;
+            var rep = ht
+                ? ht.finalizeReport(obj.wavesCleared >= 5 ? 'victory' : 'defeat', state.simTimeSec, loot)
+                : { outcome: obj.wavesCleared >= 5 ? 'victory' : 'defeat', bossId: obj.bossId, bossName: obj.bossName, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: loot };
+            rep.bossId = obj.bossId;
+            rep.bossName = obj.bossName;
+            rep.difficulty = obj.difficulty;
+            rep.difficultyLabel = obj.difficulty === 'authentic' ? '無盡正式' : '無盡演練';
+            rep.formalMode = obj.formalMode;
+            rep.isSiegeDefense = true;
+            rep.isEndlessSiege = true;
+            if (rewardObj.grade) rep.grade = rewardObj.grade;
+            rep.siegeSummary = buildSummary(obj.wavesCleared >= 5, failReason, rewardObj);
+            if (obj.wavesCleared >= 5 || loot.gold > 0) {
+                rep.siegePayout = {
+                    runId: obj.runId,
+                    gold: loot.gold,
+                    exp: loot.exp,
+                    drops: loot.drops
+                };
+            }
+            return rep;
+        }
+
+        function stepEndlessSpecialEnemies(dtSec) {
+            if (!active || !isEndlessMode() || !obj || (state.bossHall && state.bossHall.settled)) return;
+            var tw = obj.tower;
+            if (!tw || tw.destroyed) return;
+            for (var i = 0; i < state.mobs.length; i++) {
+                var m = state.mobs[i];
+                if (!m || !m.isSiegeEnemy || m.state === MOB_STATES.DEAD) continue;
+                if (m.stunUntil > state.simTimeSec) {
+                    if (m.artilleryCast) m.artilleryCast = null;
+                    continue;
+                }
+                // 1. 遠程攻城手：於城門射擊陣位架砲蓄力轟擊守護塔；遭近身攔截即被迫停火應戰
+                if (m.siegeRole === 'artillery') {
+                    var dHold = c.dist2D(m.u, m.v, m.siegeHoldU, m.siegeHoldV);
+                    var interceptor = findNearestDefenderTo(m.u, m.v, 3.6);
+                    if (interceptor || dHold > 1.55) {
+                        m.artilleryCast = null;
+                        if (m.artilleryCd > 0) m.artilleryCd = Math.max(0, m.artilleryCd - dtSec * 0.35);
+                        continue;
+                    }
+                    if (m.artilleryCd > 0) {
+                        m.artilleryCd = Math.max(0, m.artilleryCd - dtSec);
+                        continue;
+                    }
+                    if (!m.artilleryCast) {
+                        m.artilleryCast = {
+                            elapsed: 0,
+                            duration: m.artilleryCastSec || 2.3,
+                            gate: m.siegeGate || 'nw'
+                        };
+                        c.emit({
+                            type: 'siege_artillery_charge',
+                            mobUid: m.uid,
+                            mobName: m.name,
+                            gate: m.siegeGate || 'nw',
+                            duration: m.artilleryCast.duration,
+                            u: m.u,
+                            v: m.v,
+                            tu: tw.u,
+                            tv: tw.v
+                        });
+                    } else {
+                        m.artilleryCast.elapsed += dtSec;
+                        if (m.artilleryCast.elapsed >= m.artilleryCast.duration) {
+                            m.artilleryCast = null;
+                            m.artilleryCd = m.artilleryCdSec || 2.0;
+                            var dealt = damageTower(m.artilleryBaseDmg || 480, m, 'artillery');
+                            var gKey = m.siegeGate === 'ne' ? 'ne' : 'nw';
+                            obj.laneStats[gKey].artilleryHits += 1;
+                            obj.laneStats[gKey].artilleryTowerDmg += dealt;
+                            obj.artilleryTowerDmg += dealt;
+                            if ((obj.waveIndex + 1) <= 5) obj.first5ArtilleryTowerDmg += dealt;
+                            c.emit({
+                                type: 'siege_artillery_fire',
+                                mobUid: m.uid,
+                                mobName: m.name,
+                                gate: gKey,
+                                dmg: dealt,
+                                u: m.u,
+                                v: m.v,
+                                tu: tw.u,
+                                tv: tw.v
+                            });
+                            if (state.bossHall && state.bossHall.settled) return;
+                        }
+                    }
+                } else if (m.siegeRole === 'sapper') {
+                    // 2. 爆破兵：抵達中央守護塔附近啟動自爆引信，倒數前未擊殺即重創守護塔並自毀
+                    var dTw = c.dist2D(m.u, m.v, tw.u, tw.v);
+                    if (dTw <= 2.65) {
+                        if (!m.sapperFuse) {
+                            m.sapperFuse = { elapsed: 0, duration: m.sapperFuseSec || 2.0 };
+                            c.emit({
+                                type: 'siege_sapper_arm',
+                                mobUid: m.uid,
+                                mobName: m.name,
+                                duration: m.sapperFuse.duration,
+                                u: m.u,
+                                v: m.v
+                            });
+                        } else {
+                            m.sapperFuse.elapsed += dtSec;
+                            if (m.sapperFuse.elapsed >= m.sapperFuse.duration) {
+                                m.sapperFuse = null;
+                                m._sapperExploded = true;
+                                var blast = damageTower(m.sapperBlastDmg || 1200, m, 'sapper');
+                                obj.laneStats.tower.sappersExploded += 1;
+                                obj.laneStats.tower.sapperTowerDmg += blast;
+                                obj.sapperTowerDmg += blast;
+                                c.emit({
+                                    type: 'siege_sapper_explode',
+                                    mobUid: m.uid,
+                                    mobName: m.name,
+                                    dmg: blast,
+                                    u: m.u,
+                                    v: m.v,
+                                    tu: tw.u,
+                                    tv: tw.v
+                                });
+                                m.hp = 0;
+                                if (typeof c.settleMobKill === 'function') c.settleMobKill(m);
+                                else { m.state = MOB_STATES.DEAD; onMobKilled(m); }
+                                if (state.bossHall && state.bossHall.settled) return;
+                            }
+                        }
+                    } else if (m.sapperFuse && dTw > 3.6) {
+                        m.sapperFuse = null;
+                    }
+                }
+            }
         }
 
         function step(dtSec) {
@@ -580,6 +1316,12 @@
                 obj.tower.hurtFlash = Math.max(0, obj.tower.hurtFlash - dtSec);
             }
             if (state.bossHall && state.bossHall.settled) return;
+            if (isEndlessMode()) {
+                syncAssignmentsToCompanions();
+                if (obj.intermission && obj.intermission.active) return; // 波間二選一期間暫停刷波
+                stepEndlessSpecialEnemies(dtSec);
+                if (state.bossHall && state.bossHall.settled) return;
+            }
             if (obj.waveCooldown > 0) {
                 obj.waveCooldown = Math.max(0, obj.waveCooldown - dtSec);
                 if (obj.waveCooldown <= 0) {
@@ -588,11 +1330,48 @@
             }
         }
 
-        function damageTower(rawDmg, mob) {
+        function chooseIntermission(choice) {
+            if (!active || !isEndlessMode() || !obj || !obj.intermission || !obj.intermission.active) {
+                return { ok: false, reason: 'no_intermission' };
+            }
+            var pick = choice === 'escalate' ? 'escalate' : 'repair';
+            var healed = 0;
+            if (pick === 'repair') {
+                var tw = obj.tower;
+                var gain = Math.round(tw.maxHp * ENDLESS_CONFIG.repairTowerPct);
+                var prevHp = tw.hp;
+                tw.hp = Math.min(tw.maxHp, tw.hp + gain);
+                healed = Math.max(0, Math.floor(tw.hp - prevHp));
+            } else {
+                obj.escalateStacks += 1;
+                obj.escalateRewardMult = Math.min(
+                    ENDLESS_CONFIG.maxEscalateRewardMult,
+                    +(1 + obj.escalateStacks * ENDLESS_CONFIG.escalateRewardMultStep).toFixed(2)
+                );
+            }
+            var nextWave = obj.intermission.nextWave;
+            obj.intermission = null;
+            obj.waveCooldown = 1.2;
+            c.emit({
+                type: 'siege_intermission_chosen',
+                choice: pick,
+                healed: healed,
+                escalateStacks: obj.escalateStacks,
+                escalateRewardMult: obj.escalateRewardMult,
+                nextWave: nextWave,
+                towerHp: Math.floor(obj.tower.hp),
+                towerMaxHp: Math.floor(obj.tower.maxHp)
+            });
+            return { ok: true, choice: pick, healed: healed, escalateStacks: obj.escalateStacks, escalateRewardMult: obj.escalateRewardMult };
+        }
+
+        function damageTower(rawDmg, mob, sourceKind) {
             if (!active || !obj || (state.bossHall && state.bossHall.settled)) return 0;
             var tw = obj.tower;
             if (!tw || tw.destroyed || tw.hp <= 0) return 0;
-            var mult = (mob && mob.towerDmgMult > 0) ? mob.towerDmgMult : 1.0;
+            var mult = (sourceKind === 'artillery' || sourceKind === 'sapper')
+                ? 1.0
+                : ((mob && mob.towerDmgMult > 0) ? mob.towerDmgMult : 1.0);
             var dmg = Math.max(8, Math.floor((Math.max(10, Number(rawDmg) || 10) * mult) - (tw.dr || 0)));
             tw.hp = Math.max(0, tw.hp - dmg);
             tw.hurtFlash = 0.28;
@@ -600,6 +1379,7 @@
                 type: 'siege_tower_hit',
                 mobUid: mob ? mob.uid : null,
                 mobName: mob ? mob.name : '',
+                sourceKind: sourceKind || 'melee',
                 dmg: dmg,
                 hp: Math.floor(tw.hp),
                 maxHp: Math.floor(tw.maxHp),
@@ -611,21 +1391,40 @@
                 tw.destroyed = true;
                 c.emit({ type: 'siege_tower_destroyed', killer: mob ? mob.name : '', u: tw.u, v: tw.v });
                 if (c.claimHallSettlement(true)) {
-                    var ht = typeof c.getHallTracker === 'function' ? c.getHallTracker() : null;
-                    var failReport = ht
-                        ? ht.finalizeReport('defeat', state.simTimeSec, { exp: 0, gold: 0, drops: [] })
-                        : { outcome: 'defeat', bossId: obj.bossId, bossName: obj.bossName, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: 0, gold: 0, drops: [] } };
-                    failReport.bossId = obj.bossId;
-                    failReport.bossName = obj.bossName;
-                    failReport.difficulty = obj.difficulty;
-                    failReport.difficultyLabel = obj.difficulty === 'authentic' ? '正式守城' : '守城演練';
-                    failReport.formalMode = obj.formalMode;
-                    failReport.isSiegeDefense = true;
-                    failReport.siegeSummary = buildSummary(false, 'tower_destroyed', null);
-                    c.emit({ type: 'boss_hall_failed', report: failReport });
+                    if (isEndlessMode()) {
+                        var endRep = finalizeEndlessReport('tower_destroyed');
+                        c.emit({ type: 'boss_hall_failed', report: endRep });
+                    } else {
+                        var ht = typeof c.getHallTracker === 'function' ? c.getHallTracker() : null;
+                        var failReport = ht
+                            ? ht.finalizeReport('defeat', state.simTimeSec, { exp: 0, gold: 0, drops: [] })
+                            : { outcome: 'defeat', bossId: obj.bossId, bossName: obj.bossName, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: 0, gold: 0, drops: [] } };
+                        failReport.bossId = obj.bossId;
+                        failReport.bossName = obj.bossName;
+                        failReport.difficulty = obj.difficulty;
+                        failReport.difficultyLabel = obj.difficulty === 'authentic' ? '正式守城' : '守城演練';
+                        failReport.formalMode = obj.formalMode;
+                        failReport.isSiegeDefense = true;
+                        failReport.siegeSummary = buildSummary(false, 'tower_destroyed', null);
+                        c.emit({ type: 'boss_hall_failed', report: failReport });
+                    }
                 }
             }
             return dmg;
+        }
+
+        function onMobDamaged(mob, dmg, meta) {
+            if (!active || !isEndlessMode() || !mob || !mob.isSiegeEnemy || !(dmg > 0)) return;
+            // 遠程攻城手遭直接攻擊時，蓄力受壓制倒退或打斷，迫使攻城手無法安穩遠距轟塔
+            if (mob.siegeRole === 'artillery' && mob.artilleryCast) {
+                var isHeavy = !!(meta && (meta.crit || meta.skillId || meta.heavy));
+                if (isHeavy) {
+                    mob.artilleryCast = null;
+                    mob.artilleryCd = Math.max(mob.artilleryCd || 0, 1.35);
+                } else {
+                    mob.artilleryCast.elapsed = Math.max(0, mob.artilleryCast.elapsed - 0.75);
+                }
+            }
         }
 
         function onBossZoneCast(hitZoneFor, baseCastRoll, mob) {
@@ -633,18 +1432,86 @@
             if (typeof hitZoneFor !== 'function') return 0;
             var hitZ = hitZoneFor(obj.tower.u, obj.tower.v);
             if (!hitZ) return 0;
-            return damageTower(Math.max(45, Math.round(baseCastRoll * 0.75)), mob);
+            return damageTower(Math.max(45, Math.round(baseCastRoll * 0.75)), mob, 'boss_cast');
         }
 
         function onMobKilled(mob) {
             if (!active || !obj || !mob || !mob.isSiegeEnemy || (state.bossHall && state.bossHall.settled)) return false;
             obj.kills += 1;
+            if (isEndlessMode()) {
+                var tw = obj.tower;
+                var dTwK = tw ? c.dist2D(mob.u, mob.v, tw.u, tw.v) : 99;
+                if (mob.siegeRole === 'sapper' && !mob._sapperExploded) {
+                    obj.laneStats.tower.kills += 1;
+                    obj.laneStats.tower.sappersDefused += 1;
+                    c.emit({ type: 'siege_sapper_defused', mobUid: mob.uid, mobName: mob.name, u: mob.u, v: mob.v });
+                } else if (dTwK <= 6.2) {
+                    obj.laneStats.tower.kills += 1;
+                } else {
+                    var laneK = mob.siegeGate === 'ne' ? 'ne' : 'nw';
+                    obj.laneStats[laneK].kills += 1;
+                    if (mob.siegeRole === 'artillery') obj.laneStats[laneK].artilleryKills += 1;
+                }
+            }
             var aliveLeft = 0;
             for (var i = 0; i < state.mobs.length; i++) {
                 var sm = state.mobs[i];
                 if (sm && sm.isSiegeEnemy && sm.state !== MOB_STATES.DEAD) aliveLeft++;
             }
             if (aliveLeft > 0) return true;
+
+            if (isEndlessMode()) {
+                var clearedW = obj.waveIndex + 1;
+                obj.wavesCleared = clearedW;
+                obj.waveIndex = clearedW;
+                if (clearedW % ENDLESS_CONFIG.cycleLength === 0) {
+                    var cycDone = Math.floor(clearedW / ENDLESS_CONFIG.cycleLength);
+                    obj.intermission = {
+                        active: true,
+                        cycleCompleted: cycDone,
+                        wavesCleared: clearedW,
+                        nextWave: clearedW + 1,
+                        repairPct: Math.round(ENDLESS_CONFIG.repairTowerPct * 100),
+                        escalateEnemyPct: Math.round(ENDLESS_CONFIG.escalateEnemyMultStep * 100),
+                        escalateRewardPct: Math.round(ENDLESS_CONFIG.escalateRewardMultStep * 100)
+                    };
+                    c.emit({
+                        type: 'siege_wave_cleared',
+                        isEndless: true,
+                        clearedWave: clearedW,
+                        nextWave: clearedW + 1,
+                        totalWaves: 0,
+                        intermission: true,
+                        u: obj.tower.u,
+                        v: obj.tower.v
+                    });
+                    c.emit({
+                        type: 'siege_intermission_open',
+                        cycleCompleted: cycDone,
+                        wavesCleared: clearedW,
+                        nextWave: clearedW + 1,
+                        towerHp: Math.floor(obj.tower.hp),
+                        towerMaxHp: Math.floor(obj.tower.maxHp),
+                        towerHpPct: Math.max(0, Math.min(100, Math.round((obj.tower.hp / Math.max(1, obj.tower.maxHp)) * 100))),
+                        escalateStacks: obj.escalateStacks,
+                        escalateRewardMult: obj.escalateRewardMult
+                    });
+                } else {
+                    obj.waveCooldown = ENDLESS_CONFIG.waveDelaySec;
+                    c.emit({
+                        type: 'siege_wave_cleared',
+                        isEndless: true,
+                        clearedWave: clearedW,
+                        nextWave: clearedW + 1,
+                        totalWaves: 0,
+                        cooldownSec: obj.waveCooldown,
+                        u: obj.tower.u,
+                        v: obj.tower.v
+                    });
+                }
+                return true;
+            }
+
             if (obj.waveIndex + 1 < obj.totalWaves) {
                 var clearedWave = obj.waveIndex + 1;
                 obj.waveIndex += 1;
@@ -693,6 +1560,11 @@
 
         function onPlayerDeath(failReport) {
             if (!active || !obj || !failReport) return false;
+            if (isEndlessMode()) {
+                var endRep = finalizeEndlessReport('player_dead');
+                Object.assign(failReport, endRep);
+                return true;
+            }
             failReport.bossId = obj.bossId;
             failReport.bossName = obj.bossName;
             failReport.difficulty = obj.difficulty;
@@ -706,13 +1578,18 @@
         function pickEnemyTarget(mob) {
             if (!active || !obj || !mob || !mob.isSiegeEnemy) return null;
             var tw = obj.tower;
+            var isArt = isEndlessMode() && mob.siegeRole === 'artillery';
+            var isSap = isEndlessMode() && mob.siegeRole === 'sapper';
+            var nearRange = isSap ? 1.7 : (isArt ? 3.6 : 4.2);
+            var tauntRange = isSap ? 5.5 : 8.0;
+
             var bestTaunt = null;
             var bestTauntDist = Infinity;
             var bestNear = null;
             var bestNearScore = -1;
             if (!player.dead && !c.isInSafeZone(player.u, player.v)) {
                 var dpS = c.dist2D(mob.u, mob.v, player.u, player.v);
-                if (dpS <= 4.2) {
+                if (dpS <= nearRange) {
                     bestNearScore = 3.2 / (dpS + 1.0);
                     bestNear = { isPlayer: true, isCompanion: false, isTower: false, ent: player, dist: dpS };
                 }
@@ -721,11 +1598,11 @@
                 var sc = state.companions[si];
                 if (sc.state === COMPANION_STATES.DOWNED || c.isInSafeZone(sc.u, sc.v)) continue;
                 var dcS = c.dist2D(mob.u, mob.v, sc.u, sc.v);
-                if (sc.tauntUntil > state.simTimeSec && dcS <= 8.0 && dcS < bestTauntDist) {
+                if (sc.tauntUntil > state.simTimeSec && dcS <= tauntRange && dcS < bestTauntDist) {
                     bestTauntDist = dcS;
                     bestTaunt = { isPlayer: false, isCompanion: true, isTower: false, ent: sc, dist: dcS };
                 }
-                if (dcS <= 4.2) {
+                if (dcS <= nearRange) {
                     var scScore = (sc.aggroWeight || 4) / (dcS + 1.0);
                     if (scScore > bestNearScore) {
                         bestNearScore = scScore;
@@ -735,6 +1612,18 @@
             }
             if (bestTaunt) return bestTaunt;
             if (bestNear) return bestNear;
+            // 遠程攻城手無人近身壓制時，固定停在城門射擊陣位架砲轟塔，絕不往前送頭
+            if (isArt && tw && !tw.destroyed) {
+                var dHold = c.dist2D(mob.u, mob.v, mob.siegeHoldU, mob.siegeHoldV);
+                return {
+                    isPlayer: false,
+                    isCompanion: false,
+                    isTower: false,
+                    isHoldPosition: true,
+                    ent: { u: mob.siegeHoldU, v: mob.siegeHoldV },
+                    dist: dHold
+                };
+            }
             if (tw && !tw.destroyed) {
                 var dTw = c.dist2D(mob.u, mob.v, tw.u, tw.v);
                 return { isPlayer: false, isCompanion: false, isTower: true, ent: tw, dist: dTw };
@@ -742,11 +1631,61 @@
             return null;
         }
 
-        // v5.9.3 P0：守城傭兵自主防衛索敵——不以主角距離為限，優先攔截正在拆塔或最靠近守護塔之敵軍
+        // v5.9.3 + v6.0.0：守城傭兵自主防衛索敵（無盡模式下嚴格依三守點轄區優先攔截，清完本防區自動跨線支援）
         function pickDefenseTarget(comp) {
             if (!active || !obj || (state.bossHall && state.bossHall.settled)) return null;
             var tw = obj.tower;
             if (!tw || !Array.isArray(state.mobs) || state.mobs.length === 0) return null;
+
+            // 無盡模式三守點索敵（僅套用於實際出戰傭兵；集中組與分兵組走同一套公平 AI 邏輯）
+            if (isEndlessMode() && isMercCompanion(comp)) {
+                // 玩家主動按 [Z] 集火強攻且有選敵時，暫時支援隊長目標，集火結束自動回原守點
+                if (state.squadOrder && state.squadOrder.activeId === 'focus_burst' && state.squadOrder.until > state.simTimeSec && state.targetMobUid) {
+                    for (var fi = 0; fi < state.mobs.length; fi++) {
+                        var fm = state.mobs[fi];
+                        if (fm && fm.uid === state.targetMobUid && fm.state !== MOB_STATES.DEAD && fm.state !== MOB_STATES.LEASH) {
+                            return fm;
+                        }
+                    }
+                }
+                var postId = (obj.deployment && obj.deployment[comp.uid]) || comp.siegePost || 'tower';
+                var post = DEFENSE_POSTS[postId] || DEFENSE_POSTS.tower;
+                var bestMobE = null;
+                var bestScoreE = Infinity;
+                for (var ei = 0; ei < state.mobs.length; ei++) {
+                    var em = state.mobs[ei];
+                    if (!em || em.state === MOB_STATES.DEAD || em.state === MOB_STATES.LEASH) continue;
+                    var dTowerE = c.dist2D(tw.u, tw.v, em.u, em.v);
+                    var dPostE = c.dist2D(post.u, post.v, em.u, em.v);
+                    var dCompE = c.dist2D(comp.u, comp.v, em.u, em.v);
+                    var inMySector = false;
+                    if (postId === 'tower') {
+                        inMySector = (dTowerE <= 7.5 || em.siegeRole === 'sapper' && dTowerE <= 9.0 || em.lastTargetType === 'tower');
+                    } else {
+                        inMySector = (em.siegeGate === postId && dPostE <= 9.2);
+                    }
+                    var sc = 0;
+                    if (inMySector) {
+                        sc = -200 + dCompE * 0.7 + dPostE * 0.4;
+                        if (em.siegeRole === 'artillery') sc -= (em.artilleryCast ? 55 : 38);
+                        if (em.siegeRole === 'sapper') sc -= (em.sapperFuse ? 70 : (postId === 'tower' ? 45 : 22));
+                        if (em.isSiegeBoss && em.castState) sc -= 32;
+                    } else {
+                        // 本守點已清光：跨線支援場上剩餘敵軍（絕不發呆）
+                        sc = dCompE * 0.9 + dTowerE * 0.75;
+                        if (em.sapperFuse) sc -= 45;
+                        else if (em.siegeRole === 'artillery' && em.artilleryCast) sc -= 26;
+                        else if (em.lastTargetType === 'tower' && dTowerE <= 4.5) sc -= 24;
+                    }
+                    if (comp.targetMobUid && comp.targetMobUid === em.uid) sc -= 2.2;
+                    if (sc < bestScoreE) {
+                        bestScoreE = sc;
+                        bestMobE = em;
+                    }
+                }
+                return bestMobE;
+            }
+
             var bestMob = null;
             var bestScore = Infinity;
             for (var i = 0; i < state.mobs.length; i++) {
@@ -768,24 +1707,66 @@
             return bestMob;
         }
 
+        function getDefenseAnchor(comp) {
+            if (!active || !isEndlessMode() || !isMercCompanion(comp)) return null;
+            return computePostAnchorSpot(comp);
+        }
+
+        function hasSectorAssignment(comp) {
+            return !!(active && isEndlessMode() && isMercCompanion(comp) && !(state.bossHall && state.bossHall.settled));
+        }
+
         function isAutonomousDefenseActive() {
             return !!(active && obj && !(state.bossHall && state.bossHall.settled));
+        }
+
+        function computeLaneThreats() {
+            var th = {
+                nw: { enemies: 0, artilleryCharging: 0, sappers: 0, boss: false, defenders: 0 },
+                ne: { enemies: 0, artilleryCharging: 0, sappers: 0, boss: false, defenders: 0 },
+                tower: { enemies: 0, artilleryCharging: 0, sappers: 0, boss: false, defenders: 0 }
+            };
+            if (!obj || !state) return th;
+            var tw = obj.tower;
+            for (var ci = 0; ci < state.companions.length; ci++) {
+                var sc = state.companions[ci];
+                if (!isMercCompanion(sc) || sc.state === COMPANION_STATES.DOWNED) continue;
+                var pid = (obj.deployment && obj.deployment[sc.uid]) || sc.siegePost || 'tower';
+                if (th[pid]) th[pid].defenders++;
+            }
+            for (var mi = 0; mi < state.mobs.length; mi++) {
+                var m = state.mobs[mi];
+                if (!m || !m.isSiegeEnemy || m.state === MOB_STATES.DEAD) continue;
+                var dTw = tw ? c.dist2D(m.u, m.v, tw.u, tw.v) : 99;
+                var key = (dTw <= 6.2 || m.sapperFuse) ? 'tower' : (m.siegeGate === 'ne' ? 'ne' : 'nw');
+                th[key].enemies++;
+                if (m.siegeRole === 'artillery' && m.artilleryCast) th[key].artilleryCharging++;
+                if (m.siegeRole === 'sapper') th[key].sappers++;
+                if (m.isSiegeBoss) th[key].boss = true;
+            }
+            return th;
         }
 
         function getState() {
             if (!active || !obj || !obj.tower) return null;
             var tw = obj.tower;
-            return {
+            var endless = isEndlessMode();
+            var stOut = {
                 mode: 'siege_defense',
+                variant: obj.variant,
+                isEndless: endless,
                 runId: obj.runId,
                 castleId: obj.castleId,
                 castleName: obj.castleName,
                 difficulty: obj.difficulty,
                 formalMode: obj.formalMode,
                 waveIndex: obj.waveIndex,
-                waveNumber: Math.min(obj.totalWaves, obj.waveIndex + 1),
+                waveNumber: endless ? (obj.waveIndex + 1) : Math.min(obj.totalWaves, obj.waveIndex + 1),
+                wavesCleared: obj.wavesCleared || 0,
+                cycleNumber: endless ? (Math.floor(obj.waveIndex / ENDLESS_CONFIG.cycleLength) + 1) : 1,
                 totalWaves: obj.totalWaves,
                 waveName: obj.waveName,
+                waveTag: obj.waveTag || '',
                 waveCooldown: +Math.max(0, obj.waveCooldown || 0).toFixed(2),
                 aliveEnemies: countAliveEnemies(),
                 kills: obj.kills,
@@ -805,6 +1786,24 @@
                     hurtFlash: +(tw.hurtFlash || 0)
                 }
             };
+            if (endless) {
+                stOut.escalateStacks = obj.escalateStacks || 0;
+                stOut.escalateRewardMult = obj.escalateRewardMult || 1;
+                stOut.intermission = obj.intermission ? Object.assign({}, obj.intermission) : null;
+                stOut.deployment = Object.assign({}, obj.deployment);
+                stOut.deploymentPreset = obj.deploymentPreset || 'balanced';
+                stOut.deploymentSummary = formatDeploymentSummary();
+                stOut.laneThreats = computeLaneThreats();
+                stOut.laneStats = {
+                    nw: Object.assign({}, obj.laneStats.nw),
+                    ne: Object.assign({}, obj.laneStats.ne),
+                    tower: Object.assign({}, obj.laneStats.tower)
+                };
+                stOut.artilleryTowerDmg = obj.artilleryTowerDmg || 0;
+                stOut.first5ArtilleryTowerDmg = obj.first5ArtilleryTowerDmg || 0;
+                stOut.sapperTowerDmg = obj.sapperTowerDmg || 0;
+            }
+            return stOut;
         }
 
         function cleanup() {
@@ -819,11 +1818,19 @@
             start: start,
             step: step,
             damageTower: damageTower,
+            onMobDamaged: onMobDamaged,
             onBossZoneCast: onBossZoneCast,
             onMobKilled: onMobKilled,
             onPlayerDeath: onPlayerDeath,
             pickEnemyTarget: pickEnemyTarget,
             pickDefenseTarget: pickDefenseTarget,
+            hasSectorAssignment: hasSectorAssignment,
+            getDefenseAnchor: getDefenseAnchor,
+            placeInitialDefenders: placeInitialDefenders,
+            setDeployment: setDeployment,
+            setMemberPost: setMemberPost,
+            applyDeploymentPreset: applyDeploymentPreset,
+            chooseIntermission: chooseIntermission,
             isAutonomousDefenseActive: isAutonomousDefenseActive,
             getState: getState,
             cleanup: cleanup
@@ -834,6 +1841,10 @@
         SIEGE_CONFIG: SIEGE_CONFIG,
         TOWER_SPEC: TOWER_SPEC,
         GATE_SPAWNS: GATE_SPAWNS,
+        DEFENSE_POSTS: DEFENSE_POSTS,
+        DEFENSE_POST_ORDER: DEFENSE_POST_ORDER,
+        ENDLESS_CONFIG: ENDLESS_CONFIG,
+        ENDLESS_PHASE_META: ENDLESS_PHASE_META,
         RALLY_POINT: RALLY_POINT,
         PRELOAD_MOBS: PRELOAD_MOBS,
         WAVES: WAVES,
@@ -842,8 +1853,13 @@
         getTotalEnemyCount: getTotalEnemyCount,
         getWaveSpec: getWaveSpec,
         buildWaveSpawnList: buildWaveSpawnList,
+        isMercCompanion: isMercCompanion,
+        getBalancedSplitQuota: getBalancedSplitQuota,
+        buildDefaultAssignments: buildDefaultAssignments,
+        buildEndlessWaveSpec: buildEndlessWaveSpec,
         computeDefenseGrade: computeDefenseGrade,
         computeSiegeReward: computeSiegeReward,
+        computeEndlessMilestoneReward: computeEndlessMilestoneReward,
         createSiegeLedger: createSiegeLedger,
         createSiegeObjectiveController: createSiegeObjectiveController
     };

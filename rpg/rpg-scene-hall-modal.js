@@ -847,7 +847,7 @@
                 + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
                 + '<button type="button" id="rpg-hall-mode-toi" class="rpg-hall-mode-tab' + (hallMode === 'toi' ? ' is-on' : '') + '">傲慢之塔（7 層遠征）</button>'
-                + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">肯特守城（3 波攻防）</button>'
+                + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">肯特守城（無盡雙線／3 波）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
 
@@ -893,7 +893,7 @@
                 }
             }
 
-            // v5.9.0：肯特守城戰 3 波守護塔保衛戰（落敗絕不丟城、無每日次數限制）
+            // v5.9.0 + v6.0.0：肯特守城戰（無盡守城：雙線軍團 ⇄ 經典 3 波攻防）
             if (hallMode === 'siege') {
                 var siegeApi = root.MOD_RPG_SIEGE_DEFENSE;
                 if (!siegeApi || !siegeApi.SIEGE_CONFIG) {
@@ -901,11 +901,169 @@
                     bindPendingAndCommonHallEvents();
                     return;
                 }
+                var siegeSubMode = hallState.siegeSubMode === 'standard' ? 'standard' : 'endless';
+                hallState.siegeSubMode = siegeSubMode;
                 var sgLedger = getSiegeLedger();
                 var sgNow = Date.now();
-                var sgRec = sgLedger ? sgLedger.peekState() : { totalWins: 0, formalWins: 0, bestTowerPct: 0, bestSec: 0 };
+                var sgRec = sgLedger ? sgLedger.peekState() : { totalWins: 0, formalWins: 0, bestTowerPct: 0, bestSec: 0, endlessBestWave: 0 };
                 var sgCdLeft = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
                 var dbItemsRefS = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : (root.DB && root.DB.items ? root.DB.items : {});
+                var siegeDropChips = (siegeApi.FOCUS_DROP_IDS || []).map(function (itemId) {
+                    var itDef = dbItemsRefS[itemId];
+                    return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>';
+                }).join('');
+                var subModeSwitchHtml = '<div style="display:flex;gap:6px;margin-bottom:6px">'
+                    + '<button type="button" id="rpg-siege-mode-endless" class="rpg-hall-mode-tab' + (siegeSubMode === 'endless' ? ' is-on' : '') + '">無盡守城：雙線軍團（v6.0）</button>'
+                    + '<button type="button" id="rpg-siege-mode-standard" class="rpg-hall-mode-tab' + (siegeSubMode === 'standard' ? ' is-on' : '') + '">經典 3 波守城戰</button>'
+                    + '</div>';
+
+                if (siegeSubMode === 'endless') {
+                    var activeMercs = (engine && engine.state && Array.isArray(engine.state.companions))
+                        ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).slice(0, 7)
+                        : [];
+                    var prePreset = hallState.siegeDeployPreset || 'balanced';
+                    if (!hallState.siegePreDeployment || typeof hallState.siegePreDeployment !== 'object') {
+                        hallState.siegePreDeployment = siegeApi.buildDefaultAssignments(activeMercs, prePreset);
+                    }
+                    var fallbackAssign = siegeApi.buildDefaultAssignments(activeMercs, prePreset);
+                    for (var ami = 0; ami < activeMercs.length; ami++) {
+                        var amu = activeMercs[ami].uid;
+                        if (!hallState.siegePreDeployment[amu] || !siegeApi.DEFENSE_POSTS[hallState.siegePreDeployment[amu]]) {
+                            hallState.siegePreDeployment[amu] = fallbackAssign[amu] || 'tower';
+                        }
+                    }
+                    var postCounts = { nw: 0, ne: 0, tower: 0 };
+                    for (var pci = 0; pci < activeMercs.length; pci++) {
+                        var pidC = hallState.siegePreDeployment[activeMercs[pci].uid] || 'tower';
+                        if (postCounts[pidC] != null) postCounts[pidC]++;
+                    }
+                    var deployRowsHtml = activeMercs.length > 0
+                        ? activeMercs.map(function (mc) {
+                            var curP = hallState.siegePreDeployment[mc.uid] || 'tower';
+                            var mkBtn = function (pid, lbl) {
+                                var on = curP === pid;
+                                return '<button type="button" data-pre-uid="' + escapeHtml(mc.uid) + '" data-pre-post="' + pid + '" style="padding:3px 6px;cursor:pointer;font-size:11px;font-weight:700;white-space:nowrap;'
+                                    + (on ? 'background:#78350f;color:#fef08a;border:1px solid #fde047' : 'background:#1a140e;color:#bfb093;border:1px solid #57452a') + '">' + lbl + '</button>';
+                            };
+                            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 7px;background:rgba(24,18,12,0.85);border:1px solid rgba(138,108,58,0.4)">'
+                                + '<span style="font-size:12px;color:#f5e6c8;font-weight:700;white-space:nowrap">' + escapeHtml(mc.name) + ' <span style="font-size:10px;color:#a8987b">Lv.' + (mc.lv || 1) + '</span></span>'
+                                + '<span style="display:flex;gap:3px">' + mkBtn('nw', '西北') + mkBtn('ne', '東北') + mkBtn('tower', '守塔') + '</span>'
+                                + '</div>';
+                        }).join('')
+                        : '<div style="padding:8px;color:#b8a789;font-size:11px;background:rgba(24,18,12,0.7);border:1px solid rgba(138,108,58,0.35)">目前隊伍尚未配置傭兵（主角可單人迎戰，或先切換「血盟小隊」體驗雙線分兵）。</div>';
+
+                    var endlessRosterHtml = '<div style="display:flex;flex-direction:column;gap:6px">'
+                        + '<div style="padding:8px;background:rgba(28,21,14,0.92);border:1px solid #8a6c3a">'
+                        + '  <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:4px">戰前雙門三守點部署（出戰 ' + activeMercs.length + ' 名傭兵）</div>'
+                        + '  <div style="font-size:11px;color:#cbbba0;margin-bottom:6px">目前配置：西北門 <strong>' + postCounts.nw + '</strong> ／ 東北門 <strong>' + postCounts.ne + '</strong> ／ 守護塔 <strong>' + postCounts.tower + '</strong></div>'
+                        + '  <div style="display:flex;gap:6px;margin-bottom:6px">'
+                        + '    <button type="button" id="rpg-siege-pre-balanced" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">一鍵平均分兵（推薦）</button>'
+                        + '    <button type="button" id="rpg-siege-pre-conc" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">全員集中守護塔</button>'
+                        + '  </div>'
+                        + '  <div style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto">' + deployRowsHtml + '</div>'
+                        + '</div>'
+                        + '<div style="padding:8px;background:rgba(22,17,12,0.9);border:1px solid rgba(138,108,58,0.45);font-size:11px;color:#d6c6a8;line-height:1.55">'
+                        + '  <div style="font-weight:700;color:#fde68a;margin-bottom:3px">每 5 波一輪・四種攻城兵種</div>'
+                        + '  <div>• <strong>遠程攻城手</strong>：停駐雙門架砲轟塔，須派兵貼近打斷。</div>'
+                        + '  <div>• <strong>爆破兵</strong>：高速直衝守護塔倒數自爆，考驗中路攔截。</div>'
+                        + '  <div>• <strong>護衛重甲兵</strong>：高防牽制前線，拖慢單線大部隊跑圖。</div>'
+                        + '  <div>• <strong>敵軍主將</strong>：每 5 波總攻，通關後二選一「修復城防／迎擊狂潮」。</div>'
+                        + '</div>'
+                        + '</div>';
+
+                    var formalEndlessBtn = !localHasLiveRole
+                        ? '<button type="button" class="rpg-hall-act-primary" disabled>無盡正式防禦（需先載入角色）</button>'
+                        : (sgCdLeft > 0
+                            ? '<button type="button" class="rpg-hall-act-primary" disabled>正式守城冷卻中（餘 ' + Math.ceil(sgCdLeft / 60) + ' 分・可免費演練）</button>'
+                            : '<button type="button" id="rpg-siege-endless-formal" class="rpg-hall-act-primary">無盡正式防禦（里程碑領獎・計 30 分冷卻）</button>');
+                    var endTopNote = '無盡最高紀錄 <strong>第 ' + (sgRec.endlessBestWave || 0) + ' 波</strong>'
+                        + (sgRec.endlessBestLineup ? ('（陣容：' + escapeHtml(sgRec.endlessBestLineup) + '）') : '')
+                        + '｜正式最高 第 ' + (sgRec.endlessFormalBestWave || 0) + ' 波・演練最高 第 ' + (sgRec.endlessPracticeBestWave || 0) + ' 波'
+                        + '｜獎勵依第 5/10/15/20 波里程碑封頂發放，落敗絕不丟城';
+
+                    bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
+                        + modeTabsHtml
+                        + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
+                        + '</div>'
+                        + subModeSwitchHtml
+                        + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#fde68a">' + endTopNote + '</span></div>'
+                        + '<div class="rpg-hall-stage" id="rpg-siege-stage">'
+                        + '  <div class="rpg-hall-roster" id="rpg-siege-deploy-panel" style="max-height:none">' + endlessRosterHtml + '</div>'
+                        + '  <div class="rpg-hall-detail">'
+                        + '    <div class="rpg-hall-hero-art" style="background-image:url(\'' + escapeHtml(siegeApi.SIEGE_CONFIG.portraitPath) + '\')">'
+                        + '      <div class="rpg-hall-hero-head">'
+                        + '        <div class="rpg-hall-hero-sub">肯特城內城雙門防線 · 每 5 波一輪無限挑戰</div>'
+                        + '        <div class="rpg-hall-hero-name">' + escapeHtml(siegeApi.ENDLESS_CONFIG.title) + '</div>'
+                        + '        <div class="rpg-hall-hero-badges" style="flex-wrap:nowrap;white-space:nowrap">'
+                        + '          <span>三守點分兵</span>'
+                        + '          <span>塔血不回滿</span>'
+                        + '          <span>20 波封頂獎勵</span>'
+                        + '        </div>'
+                        + '      </div>'
+                        + '    </div>'
+                        + '    <div class="rpg-hall-mech-box"><div class="rpg-hall-sec-lbl">雙線守城戰術重點</div><div class="rpg-hall-mech-list">'
+                        + '      <span class="rpg-hall-mech-tag">✦ 第 3 波起西北與東北城門同步架砲，分兵貼防可大幅壓低塔傷</span>'
+                        + '      <span class="rpg-hall-mech-tag">✦ 戰中隨時可點擊右側防區卡即時調派兵力，或按 [Z] 臨時集火</span>'
+                        + '      <span class="rpg-hall-mech-tag">✦ 每 5 波後選擇「修復城防 +20%」或「迎擊狂潮 +25% 獎勵」</span>'
+                        + '    </div></div>'
+                        + '    <div class="rpg-hall-drop-box"><div class="rpg-hall-sec-lbl">無盡守城里程碑戰利品（最高 20 波封頂）</div><div class="rpg-hall-drop-grid">' + siegeDropChips + '</div></div>'
+                        + '    <div class="rpg-hall-actions">'
+                        + '      <button type="button" id="rpg-siege-endless-practice" class="rpg-hall-act-secondary">免費無盡演練（無限次）</button>'
+                        + '      ' + formalEndlessBtn
+                        + '    </div>'
+                        + '  </div>'
+                        + '</div>'
+                        + '<div class="rpg-hall-footer">'
+                        + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
+                        + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+                        + '</div>';
+                    bindPendingAndCommonHallEvents();
+                    var swStd = bossHallBodyEl.querySelector('#rpg-siege-mode-standard');
+                    if (swStd) swStd.addEventListener('click', function () { hallState.siegeSubMode = 'standard'; renderBossHallModal(); });
+                    var swEnd = bossHallBodyEl.querySelector('#rpg-siege-mode-endless');
+                    if (swEnd) swEnd.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
+                    var preBal = bossHallBodyEl.querySelector('#rpg-siege-pre-balanced');
+                    if (preBal) preBal.addEventListener('click', function () {
+                        hallState.siegeDeployPreset = 'balanced';
+                        hallState.siegePreDeployment = siegeApi.buildDefaultAssignments(activeMercs, 'balanced');
+                        renderBossHallModal();
+                    });
+                    var preConc = bossHallBodyEl.querySelector('#rpg-siege-pre-conc');
+                    if (preConc) preConc.addEventListener('click', function () {
+                        hallState.siegeDeployPreset = 'concentrated';
+                        hallState.siegePreDeployment = siegeApi.buildDefaultAssignments(activeMercs, 'concentrated');
+                        renderBossHallModal();
+                    });
+                    var preBtns = bossHallBodyEl.querySelectorAll('[data-pre-uid]');
+                    for (var pbi = 0; pbi < preBtns.length; pbi++) {
+                        preBtns[pbi].addEventListener('click', function () {
+                            var u = this.getAttribute('data-pre-uid');
+                            var p = this.getAttribute('data-pre-post');
+                            hallState.siegeDeployPreset = 'custom';
+                            hallState.siegePreDeployment = Object.assign({}, hallState.siegePreDeployment);
+                            hallState.siegePreDeployment[u] = p;
+                            renderBossHallModal();
+                        });
+                    }
+                    var endPracBtn = bossHallBodyEl.querySelector('#rpg-siege-endless-practice');
+                    if (endPracBtn) endPracBtn.addEventListener('click', function () {
+                        startKentSiegeDefense('practice', false, {
+                            siegeVariant: 'endless',
+                            siegeDeployment: Object.assign({}, hallState.siegePreDeployment),
+                            siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced'
+                        });
+                    });
+                    var endFormBtn = bossHallBodyEl.querySelector('#rpg-siege-endless-formal');
+                    if (endFormBtn) endFormBtn.addEventListener('click', function () {
+                        startKentSiegeDefense('authentic', true, {
+                            siegeVariant: 'endless',
+                            siegeDeployment: Object.assign({}, hallState.siegePreDeployment),
+                            siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced'
+                        });
+                    });
+                    return;
+                }
+
                 var waveCardsHtml = (siegeApi.WAVES || []).map(function (w) {
                     var cntMap = Object.create(null);
                     (w.spawns || []).forEach(function (sp) { cntMap[sp.name] = (cntMap[sp.name] || 0) + 1; });
@@ -916,10 +1074,6 @@
                         + '  <span class="rpg-hall-roster-meta" style="display:block;white-space:normal;line-height:1.4">' + escapeHtml(rosterTxt) + '</span>'
                         + '</span>'
                         + '</div>';
-                }).join('');
-                var siegeDropChips = (siegeApi.FOCUS_DROP_IDS || []).map(function (itemId) {
-                    var itDef = dbItemsRefS[itemId];
-                    return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>';
                 }).join('');
                 var formalSiegeBtn = !localHasLiveRole
                     ? '<button type="button" class="rpg-hall-act-primary" disabled>正式守城防禦（需先載入角色）</button>'
@@ -935,6 +1089,7 @@
                     + modeTabsHtml
                     + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
                     + '</div>'
+                    + subModeSwitchHtml
                     + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#fde68a">' + sgTopNote + '</span></div>'
                     + '<div class="rpg-hall-stage" id="rpg-siege-stage">'
                     + '  <div class="rpg-hall-roster" id="rpg-siege-waves">' + waveCardsHtml + '</div>'
@@ -967,10 +1122,12 @@
                     + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
                     + '</div>';
                 bindPendingAndCommonHallEvents();
+                var swEndS = bossHallBodyEl.querySelector('#rpg-siege-mode-endless');
+                if (swEndS) swEndS.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
                 var sgPracBtn = bossHallBodyEl.querySelector('#rpg-siege-go-practice');
-                if (sgPracBtn) sgPracBtn.addEventListener('click', function () { startKentSiegeDefense('practice', false); });
+                if (sgPracBtn) sgPracBtn.addEventListener('click', function () { startKentSiegeDefense('practice', false, { siegeVariant: 'standard' }); });
                 var sgFormBtn = bossHallBodyEl.querySelector('#rpg-siege-go-formal');
-                if (sgFormBtn) sgFormBtn.addEventListener('click', function () { startKentSiegeDefense('authentic', true); });
+                if (sgFormBtn) sgFormBtn.addEventListener('click', function () { startKentSiegeDefense('authentic', true, { siegeVariant: 'standard' }); });
                 return;
             }
 
@@ -1920,10 +2077,14 @@
             return scene._siegeLedger;
         }
 
-        async function startKentSiegeDefense(difficulty, formalMode) {
+        async function startKentSiegeDefense(difficulty, formalMode, extraOpts) {
             if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
             var sgApi = root.MOD_RPG_SIEGE_DEFENSE;
             if (!sgApi) return { ok: false, reason: 'siege_unavailable' };
+            var ext = extraOpts || {};
+            var siegeVariant = ext.siegeVariant === 'endless' ? 'endless' : 'standard';
+            var siegeDeployment = ext.siegeDeployment || null;
+            var siegeDeploymentPreset = ext.siegeDeploymentPreset || 'balanced';
             hallEntering = true;
             var enabledLiveHere = false;
             try {
@@ -2005,7 +2166,10 @@
                         difficulty: diff,
                         formalMode: wantFormal,
                         oaths: [],
-                        rush: null
+                        rush: null,
+                        siegeVariant: siegeVariant,
+                        siegeDeployment: siegeDeployment,
+                        siegeDeploymentPreset: siegeDeploymentPreset
                     });
                 } catch (eEnterSiege) {
                     // P2-5：進場例外時立即退還正式守城冷卻、互通狀態與 hallState.formalEntry，絕不白扣冷卻
@@ -2022,9 +2186,11 @@
                 }
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 try { resetHallTactics(); syncBossHallTactics(true); } catch (eSgT) {}
-                appendLog('【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！', '#fde047');
+                appendLog(siegeVariant === 'endless'
+                    ? '【無盡守城：雙線軍團】開戰！三守點雙線迎敵，每 5 波可選擇修復城防或迎擊狂潮！'
+                    : '【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！', '#fde047');
                 syncHud();
-                return { ok: true, bossId: 'kent_siege', difficulty: diff, formalMode: wantFormal };
+                return { ok: true, bossId: 'kent_siege', siegeVariant: siegeVariant, difficulty: diff, formalMode: wantFormal };
             } finally {
                 hallEntering = false;
             }

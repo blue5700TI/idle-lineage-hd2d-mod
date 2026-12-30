@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=a00f07e7cb' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=9716cb6567' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2315,6 +2315,21 @@
                     }
                 });
             });
+            bodyEl.querySelectorAll('[data-lg-goto-supply]').forEach(function (gBtn) {
+                gBtn.addEventListener('click', function () {
+                    var dest = gBtn.getAttribute('data-lg-goto-supply');
+                    if (dest === 'smartafk') {
+                        open('smartafk');
+                    } else {
+                        close();
+                        try {
+                            var shopTab = document.querySelector('[data-tab="shop"], #tab-shop, #btn-shop');
+                            if (shopTab && typeof shopTab.click === 'function') shopTab.click();
+                            else if (typeof switchTab === 'function') switchTab('shop');
+                        } catch (eSh) {}
+                    }
+                });
+            });
             var depBtn = bodyEl.querySelector('#mod-lg-deposit-btn');
             if (depBtn) {
                 depBtn.addEventListener('click', function () {
@@ -2487,6 +2502,44 @@
         }
         var spInfo = (up && up.skippedProtected) ? ('安全保護已略過：鎖定 ' + up.skippedProtected.locked + ' · 遺物 ' + up.skippedProtected.relic + ' · 超強化 ' + up.skippedProtected.overCap + ' · 詛咒 ' + up.skippedProtected.cursed) : '';
 
+        // v6.0.0 唯讀軍團補給缺口表（僅檢視與導向既有補給功能，不新增第二套買賣流程）
+        var supplyRes = (typeof lg.computeLegionSupplyGaps === 'function') ? lg.computeLegionSupplyGaps({}) : null;
+        var supplyHtml = '';
+        if (supplyRes && supplyRes.ok && supplyRes.rows.length > 0) {
+            var fmtBadge = function (st, lbl) {
+                var bgC = st === 'low' ? 'rgba(153,27,27,0.75)' : (st === 'ok' ? 'rgba(20,83,45,0.65)' : (st === 'na' ? 'rgba(42,35,26,0.7)' : 'rgba(120,53,15,0.65)'));
+                var fgC = st === 'low' ? '#fecaca' : (st === 'ok' ? '#86efac' : (st === 'na' ? '#a89a82' : '#fde68a'));
+                var bdC = st === 'low' ? '#dc2626' : (st === 'ok' ? '#22c55e' : (st === 'na' ? '#57452a' : '#d97706'));
+                return '<span style="display:inline-block;padding:1px 5px;font-size:10px;font-weight:700;background:' + bgC + ';color:' + fgC + ';border:1px solid ' + bdC + ';border-radius:2px">' + esc(lbl) + '</span>';
+            };
+            var sRowsHtml = supplyRes.rows.map(function (sr) {
+                var potTxt = sr.potion.status === 'unknown' ? '' : (sr.potion.itemName + ' ' + sr.potion.current + '/' + sr.potion.target);
+                var arrTxt = sr.arrow.status === 'na' ? '非弓類' : (sr.arrow.status === 'unknown' ? '' : (sr.arrow.itemName === '無限箭矢' ? '無限箭矢' : (sr.arrow.current + '/' + sr.arrow.target)));
+                var scrTxt = sr.scroll.detail || '';
+                return '<tr style="border-bottom:1px solid rgba(107,82,44,0.35)">'
+                    + '<td style="padding:5px 6px;color:#f5e6c8;font-weight:700">槽 ' + sr.slot + ' · ' + esc(sr.name) + ' <span style="color:#b8a586;font-size:10px">' + esc(sr.clsLabel) + '</span></td>'
+                    + '<td style="padding:5px 6px">' + fmtBadge(sr.potion.status, sr.potion.label) + (potTxt ? (' <span style="font-size:11px;color:#d6c7a8">' + esc(potTxt) + '</span>') : '') + '</td>'
+                    + '<td style="padding:5px 6px">' + fmtBadge(sr.arrow.status, sr.arrow.label) + (arrTxt ? (' <span style="font-size:11px;color:#d6c7a8">' + esc(arrTxt) + '</span>') : '') + '</td>'
+                    + '<td style="padding:5px 6px">' + fmtBadge(sr.scroll.status, sr.scroll.label) + (scrTxt ? (' <span style="font-size:11px;color:#d6c7a8">' + esc(scrTxt) + '</span>') : '') + '</td>'
+                    + '<td style="padding:5px 6px;text-align:right;color:' + (sr.estGold > 0 ? '#fde68a' : '#86efac') + ';font-weight:700">' + (sr.estGold > 0 ? Number(sr.estGold).toLocaleString() : '0') + '</td>'
+                    + '</tr>';
+            }).join('');
+            supplyHtml = '<div id="mod-lg-supply-box" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(22,17,12,0.94);border:1px solid #6b522c;border-radius:4px">'
+                + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+                + '    <div><strong style="color:#fde68a;font-size:13px">軍團補給缺口表（唯讀）</strong>'
+                + '      <span style="font-size:11px;color:#cbb895;margin-left:8px">待補角色 <strong>' + supplyRes.lowRoleCount + '</strong> 名｜預估總補給費 <strong style="color:#fde68a">' + Number(supplyRes.totalEstGold || 0).toLocaleString() + '</strong> 金幣</span></div>'
+                + '    <div style="display:flex;gap:6px">'
+                + '      <button type="button" data-lg-goto-supply="smartafk" style="padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;background:#2a2117;color:#fde68a;border:1px solid #8a6a38;border-radius:3px">前往智慧掛機設定</button>'
+                + '      <button type="button" data-lg-goto-supply="shop" style="padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;background:#2a2117;color:#e5d3b3;border:1px solid #6b522c;border-radius:3px">前往商店補給</button>'
+                + '    </div>'
+                + '  </div>'
+                + '  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">'
+                + '    <thead><tr style="border-bottom:1px solid #6b522c;color:#e2c68c;text-align:left">'
+                + '      <th style="padding:5px 6px">角色</th><th style="padding:5px 6px">治癒藥水</th><th style="padding:5px 6px">箭矢</th><th style="padding:5px 6px">適用卷軸</th><th style="padding:5px 6px;text-align:right">預估金幣</th>'
+                + '    </tr></thead><tbody>' + sRowsHtml + '</tbody></table></div>'
+                + '</div>';
+        }
+
         return [
             '<div style="display:flex;flex-direction:column;gap:10px;color:#efe2c6">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:rgba(32,24,16,0.92);border:1px solid #785b30;border-radius:4px">',
@@ -2509,6 +2562,7 @@
             '      <div style="font-size:11px;color:#9d8b6f">' + esc(spInfo) + '</div>',
             '    </div>',
             '  </div>',
+            supplyHtml,
             '</div>'
         ].join('');
     }

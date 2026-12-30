@@ -878,6 +878,9 @@
             formalMode: !!(config.bossHallConfig && config.bossHallConfig.formalMode),
             partyHpScale: !(config.bossHallConfig && config.bossHallConfig.partyHpScale === false),
             oaths: (config.bossHallConfig && config.bossHallConfig.oaths) || [],
+            siegeVariant: (config.bossHallConfig && config.bossHallConfig.siegeVariant) || 'standard',
+            siegeDeployment: (config.bossHallConfig && config.bossHallConfig.siegeDeployment) || null,
+            siegeDeploymentPreset: (config.bossHallConfig && config.bossHallConfig.siegeDeploymentPreset) || 'balanced',
             rush: null // 連戰資訊只由 setMap 帶入，每次換場都重設
         };
         var hallTracker = null;
@@ -1603,6 +1606,7 @@
                     createMobInstance: createMobInstance,
                     emit: emit,
                     claimHallSettlement: claimHallSettlement,
+                    settleMobKill: settleMobKill,
                     getHallTracker: function () { return hallTracker; },
                     clearAilments: clearAilments,
                     isInSafeZone: isInSafeZone,
@@ -2239,6 +2243,9 @@
             }
             emit(dmgEv);
             applyPartBreakDamage(mob, actualDmg, meta.partDmgMult || 1);
+            if (objectiveController && typeof objectiveController.onMobDamaged === 'function') {
+                objectiveController.onMobDamaged(mob, actualDmg, meta);
+            }
             if (byPlayer) applyLifesteal(actualDmg);
             if (!meta.noSynergyGain && actualDmg > 0) {
                 if (byPlayer) {
@@ -2884,6 +2891,15 @@
             comp.downedTimer = 0;
             comp.hp = Math.max(1, Math.floor((comp.mhp || 100) * 0.7));
             comp.hurtFlash = 0;
+            if (objectiveController && typeof objectiveController.getDefenseAnchor === 'function') {
+                var revAnchor = objectiveController.getDefenseAnchor(comp);
+                if (revAnchor) {
+                    comp.u = revAnchor.u;
+                    comp.v = revAnchor.v;
+                    comp.prevU = revAnchor.u;
+                    comp.prevV = revAnchor.v;
+                }
+            }
             emit({
                 type: 'companion_revive',
                 compUid: comp.uid,
@@ -3239,6 +3255,10 @@
                 ? intent.effectiveActionMode
                 : state.tacticMode;
             var canObjDefend = !!(objectiveController && typeof objectiveController.pickDefenseTarget === 'function' && objectiveController.isAutonomousDefenseActive && objectiveController.isAutonomousDefenseActive());
+            // 無盡雙線守城：已指派三守點之傭兵優先堅守各自防區（僅於玩家按 [Z] 集火強攻時轉火隊長目標）
+            if (canObjDefend && typeof objectiveController.hasSectorAssignment === 'function' && objectiveController.hasSectorAssignment(comp)) {
+                return objectiveController.pickDefenseTarget(comp, { effMode: effMode, intent: intent });
+            }
 
             var maxFollow = effMode === TACTIC_MODES.GUARD ? 5.5 : 12.0;
 
@@ -3894,7 +3914,10 @@
                     }
                 } else {
                     c.state = COMPANION_STATES.FOLLOW;
-                    var followSpot = resolveCompanionSpot(i);
+                    var anchorSpot = (objAutoDefend && objectiveController && typeof objectiveController.getDefenseAnchor === 'function')
+                        ? objectiveController.getDefenseAnchor(c)
+                        : null;
+                    var followSpot = anchorSpot || resolveCompanionSpot(i);
                     var dSpot = dist2D(c.u, c.v, followSpot.u, followSpot.v);
                     if (dSpot > 0.28) {
                         var followSpeed = dSpot > 3.5 ? c.speed * 1.25 : c.speed;
@@ -5447,6 +5470,10 @@
                         startBossCast(m, cEnt, false);
                         continue;
                     }
+                    if (chaseTgt.isHoldPosition) {
+                        if (dToChase > 0.65) moveEntityToward(m, cEnt.u, cEnt.v, m.moveSpeed, dtSec);
+                        continue;
+                    }
                     var chaseReach = chaseTgt.isTower ? (m.attackRange + (cEnt.radius || 1.5) * 0.65) : m.attackRange;
                     if (dToChase <= chaseReach) {
                         m.state = MOB_STATES.ATTACK;
@@ -5468,6 +5495,10 @@
                     var castTrigRangeA = m.stationaryBoss ? GILTAS_CAST_RANGE : ((m.mobId === 'blackelder') ? 7.8 : 6.5);
                     if (m.role === 'boss' && m.castCd <= 0 && dToAtk <= castTrigRangeA) {
                         startBossCast(m, aEnt, false);
+                        continue;
+                    }
+                    if (atkTgt.isHoldPosition) {
+                        m.state = MOB_STATES.CHASE;
                         continue;
                     }
                     var atkReach = atkTgt.isTower ? (m.attackRange + (aEnt.radius || 1.5) * 0.65) : m.attackRange;
@@ -5891,13 +5922,20 @@
                 if (bossHallOpts.difficulty !== undefined) hallConfig.difficulty = bossHallOpts.difficulty;
                 if (bossHallOpts.formalMode !== undefined) hallConfig.formalMode = !!bossHallOpts.formalMode;
                 if (bossHallOpts.partyHpScale !== undefined) hallConfig.partyHpScale = bossHallOpts.partyHpScale !== false;
-                hallConfig.oaths = bossHallOpts.oaths || []; // 沒帶就是沒立誓，不沿用上一場
+                if (bossHallOpts.oaths !== undefined) hallConfig.oaths = bossHallOpts.oaths || [];
+                else hallConfig.oaths = [];
+                hallConfig.siegeVariant = bossHallOpts.siegeVariant || 'standard';
+                hallConfig.siegeDeployment = bossHallOpts.siegeDeployment || null;
+                hallConfig.siegeDeploymentPreset = bossHallOpts.siegeDeploymentPreset || 'balanced';
                 if (pickLootOpts(bossHallOpts) !== undefined) setBossLootOpts(pickLootOpts(bossHallOpts));
             } else if (!map.isBossHall) {
                 hallConfig.difficulty = null;
                 hallConfig.formalMode = false;
                 hallConfig.partyHpScale = true;
                 hallConfig.oaths = [];
+                hallConfig.siegeVariant = 'standard';
+                hallConfig.siegeDeployment = null;
+                hallConfig.siegeDeploymentPreset = 'balanced';
                 setBossLootOpts(null);
             }
             hallConfig.rush = (bossHallOpts && bossHallOpts.rush) || null; // 沒帶就是一般場，祝福不沿用
@@ -5966,6 +6004,10 @@
             damageMob: damageMob,
             damageSiegeTower: damageSiegeTower,
             getSiegeState: getSiegeState,
+            setSiegeDeployment: function (a, p) { return (objectiveController && objectiveController.setDeployment) ? objectiveController.setDeployment(a, p) : { ok: false, reason: 'not_siege' }; },
+            setSiegeMemberPost: function (u, p) { return (objectiveController && objectiveController.setMemberPost) ? objectiveController.setMemberPost(u, p) : { ok: false, reason: 'not_siege' }; },
+            applySiegeDeploymentPreset: function (p) { return (objectiveController && objectiveController.applyDeploymentPreset) ? objectiveController.applyDeploymentPreset(p) : { ok: false, reason: 'not_siege' }; },
+            chooseSiegeIntermission: function (c) { return (objectiveController && objectiveController.chooseIntermission) ? objectiveController.chooseIntermission(c) : { ok: false, reason: 'not_siege' }; },
             getTacticalState: getTacticalState,
             getSnapshot: getSnapshot,
             findCoveringPillar: findCoveringPillar,
