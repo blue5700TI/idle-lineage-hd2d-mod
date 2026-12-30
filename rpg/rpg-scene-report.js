@@ -373,8 +373,11 @@
                         + '<div style="padding:5px 6px;background:rgba(24,18,12,0.85);border:1px solid rgba(56,189,248,0.45)"><div style="color:#38bdf8;font-weight:700">東北城門防線</div><div>擊殺 ' + (ls.ne.kills || 0) + '・攔截攻城手 ' + (ls.ne.artilleryKills || 0) + '</div><div>砲擊受創 ' + (ls.ne.artilleryHits || 0) + ' 次（' + Number(ls.ne.artilleryTowerDmg || 0).toLocaleString() + '）</div></div>'
                         + '<div style="padding:5px 6px;background:rgba(24,18,12,0.85);border:1px solid rgba(253,224,71,0.45)"><div style="color:#fde047;font-weight:700">中央守護塔防線</div><div>擊殺 ' + (ls.tower.kills || 0) + '・成功阻爆 ' + (ls.tower.sappersDefused || 0) + '</div><div>漏爆 ' + (ls.tower.sappersExploded || 0) + ' 次（' + Number(ls.tower.sapperTowerDmg || 0).toLocaleString() + '）</div></div>'
                         + '</div>';
+                    var endHeadline = sg.failReason === 'extracted'
+                        ? ('✦ 無盡守城結算撤離！成功突破 <strong>' + sg.wavesCleared + ' 波</strong>（歷史最高：第 ' + bestW + ' 波' + (sg.isNewEndlessRecord ? '・新紀錄' : '') + '）')
+                        : ('✦ 無盡守城止步第 ' + (sg.wavesCleared + 1) + ' 波｜成功通關 <strong>' + sg.wavesCleared + ' 波</strong>（歷史最高：第 ' + bestW + ' 波' + (sg.isNewEndlessRecord ? '・新紀錄' : '') + '）');
                     siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
-                        + '✦ 無盡守城止步第 ' + (sg.wavesCleared + 1) + ' 波｜成功通關 <strong>' + sg.wavesCleared + ' 波</strong>（歷史最高：第 ' + bestW + ' 波' + (sg.isNewEndlessRecord ? '・新紀錄' : '') + '）'
+                        + endHeadline
                         + '<br>出戰陣容：' + (sg.lineupLabel || '單人防禦') + '｜總擊殺 ' + (sg.kills || 0) + ' 敵｜達成里程碑 ' + (sg.milestonesHit || 0) + ' 階' + (sg.capped ? '（已達 20 波獎勵封頂）' : '')
                         + laneGrid
                         + (report.writeSkipped ? '<br>無盡里程碑獎勵尚未入帳，請在離開戰報前重試。' : (report.retrySiege ? '<br>獎勵已入帳，守城紀錄尚未儲存。' : ''))

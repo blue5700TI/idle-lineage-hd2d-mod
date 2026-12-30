@@ -922,15 +922,23 @@
                         ? engine.state.companions.filter(function (c) { return c && c.kind === 'merc'; }).slice(0, 7)
                         : [];
                     var prePreset = hallState.siegeDeployPreset || 'balanced';
-                    if (!hallState.siegePreDeployment || typeof hallState.siegePreDeployment !== 'object') {
+                    var mercSig = activeMercs.map(function (m) { return m.uid; }).join(',');
+                    // P2-7：隊伍名單或人數變動時，非自訂模式一律重算均衡配置（確保 3→7 得 3/3/1、7→3 得 1/1/1）
+                    if (!hallState.siegePreDeployment || typeof hallState.siegePreDeployment !== 'object'
+                        || (hallState.siegePreMercSig !== mercSig && prePreset !== 'custom')) {
                         hallState.siegePreDeployment = siegeApi.buildDefaultAssignments(activeMercs, prePreset);
-                    }
-                    var fallbackAssign = siegeApi.buildDefaultAssignments(activeMercs, prePreset);
-                    for (var ami = 0; ami < activeMercs.length; ami++) {
-                        var amu = activeMercs[ami].uid;
-                        if (!hallState.siegePreDeployment[amu] || !siegeApi.DEFENSE_POSTS[hallState.siegePreDeployment[amu]]) {
-                            hallState.siegePreDeployment[amu] = fallbackAssign[amu] || 'tower';
+                        hallState.siegePreMercSig = mercSig;
+                    } else if (hallState.siegePreMercSig !== mercSig) {
+                        hallState.siegePreMercSig = mercSig;
+                        var cleanedDep = Object.create(null);
+                        var fallbackAssign = siegeApi.buildDefaultAssignments(activeMercs, 'balanced');
+                        for (var ami = 0; ami < activeMercs.length; ami++) {
+                            var amu = activeMercs[ami].uid;
+                            cleanedDep[amu] = (hallState.siegePreDeployment[amu] && siegeApi.DEFENSE_POSTS[hallState.siegePreDeployment[amu]])
+                                ? hallState.siegePreDeployment[amu]
+                                : (fallbackAssign[amu] || 'tower');
                         }
+                        hallState.siegePreDeployment = cleanedDep;
                     }
                     var postCounts = { nw: 0, ne: 0, tower: 0 };
                     for (var pci = 0; pci < activeMercs.length; pci++) {

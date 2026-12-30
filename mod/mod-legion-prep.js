@@ -1127,9 +1127,10 @@
             if (!payload || !payload.p || !payload.p.cls) continue;
             var rp = payload.p;
             if (!!rp.classicMode !== curClassic) continue;
-            var cfg = (rp.config && typeof rp.config === 'object')
-                ? rp.config
-                : ((payload.c && typeof payload.c === 'object') ? payload.c : null);
+            // P2-10：目前載入角色優先讀取即時 DOM 設定（剛勾選即生效），非目前槽位則讀取存檔內的 rp.config
+            var cfg = isCur
+                ? ((payload.c && typeof payload.c === 'object') ? payload.c : ((rp.config && typeof rp.config === 'object') ? rp.config : null))
+                : ((rp.config && typeof rp.config === 'object') ? rp.config : ((payload.c && typeof payload.c === 'object') ? payload.c : null));
             var invOk = Array.isArray(rp.inv);
             var invArr = invOk ? rp.inv : [];
             var eqObj = (rp.eq && typeof rp.eq === 'object') ? rp.eq : {};
@@ -1167,12 +1168,26 @@
                 var wpnDef = wpnIt ? dbItems[wpnIt.id] : null;
                 var usesBow = !!(wpnDef && (wpnDef.isBow || wpnDef.ranged));
                 var eqArrowDef = (eqObj.arrow && dbItems[eqObj.arrow.id]) || null;
+                // P2-10：原版會在弓箭開打時自動裝上背包內的永續／遺物箭筒，一併納入無限箭矢判定
+                var bagInfiniteArrowDef = null;
+                for (var biA = 0; biA < invArr.length; biA++) {
+                    var bIt = invArr[biA];
+                    var bDef = bIt ? dbItems[bIt.id] : null;
+                    if (bDef && bDef.isArrow && (bDef.shahaArrow || bDef.relic || bDef.infiniteArrow)) {
+                        bagInfiniteArrowDef = bDef;
+                        break;
+                    }
+                }
                 var infiniteArrow = !!(eqArrowDef && (eqArrowDef.shahaArrow || eqArrowDef.relic || eqArrowDef.infiniteArrow))
+                    || !!bagInfiniteArrowDef
                     || !!(wpnDef && wpnDef.shahaArrow);
                 if (!usesBow) {
                     arrowCell = { status: 'na', label: '不適用', itemName: '非弓類武器', current: 0, target: 0, gap: 0, estGold: 0 };
                 } else if (infiniteArrow) {
-                    arrowCell = { status: 'ok', label: '充足', itemName: (eqArrowDef && eqArrowDef.n) || '無限箭矢', current: arrowTargetBase, target: arrowTargetBase, gap: 0, estGold: 0 };
+                    var infName = (eqArrowDef && (eqArrowDef.shahaArrow || eqArrowDef.relic || eqArrowDef.infiniteArrow) ? eqArrowDef.n : null)
+                        || (bagInfiniteArrowDef ? bagInfiniteArrowDef.n : null)
+                        || '無限箭矢';
+                    arrowCell = { status: 'ok', label: '充足', itemName: infName, current: arrowTargetBase, target: arrowTargetBase, gap: 0, estGold: 0 };
                 } else {
                     var arrCur = countAllArrows(invArr, eqObj);
                     var arrGap = Math.max(0, arrowTargetBase - arrCur);

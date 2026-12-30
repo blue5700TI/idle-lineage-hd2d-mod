@@ -4,16 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v6.0.0 無盡守城：雙線軍團＋唯讀軍團補給缺口表完成，已本地驗證提交，待確認推送或跨模型複審）
+## 目前狀態（2026-12-30 · v6.0.1 Opus 5.6 紅隊複審 6 P1＋12 P2 全部 18 項清零，已本地驗證提交，待確認終審或推送）
 
-- **最新已驗證版本 `v6.0.0`（`1230-1722` / `code-708a8f95677e`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.9.2`（`de004ed05`），本地領先 `v5.9.3` 與 `v6.0.0` 兩筆提交。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1722` / `code-708a8f95677e`）。
+- **最新已驗證版本 `v6.0.1`（`1230-1824` / `code-bcd45100b73c`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.9.2`（`de004ed05`），本地領先 `v5.9.3`、`v6.0.0`、`v6.0.1` 三筆提交。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1824` / `code-bcd45100b73c`）。
 - **使用者與三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - 路線定案：`v5.9.3`（已完成）→ **`v6.0.0`《無盡守城：雙線軍團＋唯讀軍團補給缺口表》**（本版已完成，30 組同種子配對硬門檻 6/6 全綠）→ **`v6.1.0`《風木破門攻城戰》**。
-- **下一步**：① 視使用者意願派 Claude Opus 5.6 / GPT-6.3-Astra 做 `v5.9.3..v6.0.0` 紅隊複審，或經使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v6.0.0`）；② 下一大功能按定案推進 `v6.1.0`《風木破門攻城戰》。
+  - 路線定案：`v5.9.3`（已完成）→ `v6.0.0`（已完成）→ **`v6.0.1`（Opus 5.6 紅隊 18 項全清收口，本版已完成）** → **`v6.1.0`《風木破門攻城戰》**。
+- **下一步**：① 視使用者意願派 GPT-6.3-Astra 對 `v6.0.1` 做快速 🟢 GO 終審，或經使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v6.0.1`）；② 下一大功能按定案推進 `v6.1.0`《風木破門攻城戰》。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v6.0.1 Claude Opus 5.6 紅隊複審 6 P1＋12 P2 全數 18 項清零收口包（1230-1824 · Antigravity 依 Opus 5.6 實測報告修復，基準 e2104e84a）**
+  - **6 項 P1 全部清零（`rpg/rpg-siege-defense.js`、`rpg/rpg-combat.js`、`rpg/rpg-siege-hud.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-report.js`、`mod/mod-workbench.js`）**：
+    - **P1-1 爆破兵確實引爆**：引信啟動距離由 `<= 2.65` 放寬為 `<= 3.25`（覆蓋近戰攻塔停步 `2.8875`），取消距離放寬為 `> 4.2`，進入引信後全力衝塔引爆；實測第 4 波無人攔截 100% 啟動引信並引爆；
+    - **P1-2 正式未滿 5 波 0 獎勵**：`finalizeEndlessReport()` 於未滿 5 波時強制清零 `loot` 且不產生 `siegePayout`，杜絕「敗退無獎勵又列金幣／掉落」；
+    - **P1-3「前往商店補給」改接原版真實雜貨商**：改以 `interactNPC(shopNpc.id, curMapId)` 優先開啟販售藥水與卷軸的城鎮雜貨商（排除魔法師吉倫），不在安全區時於工作台內清楚提示而非白關視窗；
+    - **P1-4 真實 `.testdata/` 存檔校準與主角前線減壓**：無盡守城前排坦職傭兵（騎士／戰士／龍騎士）接敵仇恨權重自然提高並降低脆皮主角被穿坦集火；`scripts/verify-endless-split-defense.mjs` 實裝 `evaluateRealSaveCalibration()` 真正讀取 `.testdata/` 7 份存檔（槽 4 王族＋6 傭兵：`9 vs 4` `+125%`、100% 勝率、攻城手塔傷 `0 vs 7,002`；未整軍槽 7 黑妖＋3 傭兵於第 3 波力竭，攻城塔傷 `0 vs 3,431`）；
+    - **P1-5 波間「結算撤離」＋離場提醒**：新增 `extractEndless()`／`extractSiegeEndless()` 與波間彈窗「見好就收・結算撤離」按鈕（滿 20 波高亮提醒），且 `openExitModal()` 於未結算正式無盡滿 5 波時顯示離場棄獎警告；
+    - **P1-6 守城中「重新挑戰本王」分流**：偵測 `isSiegeDefense` 時顯示「重新守城」並走 `startKentSiegeDefense` 沿用原 `siegeVariant`（`rpg-scene-hud.js` 嚴守 `2,192 / 2,200` 行）。
+  - **12 項 P2 全數清零（`rpg/rpg-combat.js`、`rpg/rpg-siege-defense.js`、`rpg/rpg-siege-hud.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-hall-modal.js`、`mod/mod-legion-prep.js`、`sw.js`）**：`HOLD`/`support` 改以所屬守點為待命錨點不瞬移 17 格；攻城手／爆破兵塔毀最後一擊先累計統計再出戰報；爆破兵自爆不計入我方擊殺數；結算後禁止再選波間選項；滿 5 波結算統一發 `boss_hall_cleared`（勝利音效／日誌／帳本一致）；里程碑獎勵嚴格按 5/10/15/20 波階梯跳升；換隊人數變動自動重算非自訂平均分兵；幻術士補認 `'illusion'` 鍵名；`sw.js:132` 備援正則補入 `rpg-siege-hud`；補給缺口表補辨識背包內遺物箭筒且目前角色優先讀即時 DOM；配對模擬上限擴至 `1500s`（`splitTimeouts=0` 零截斷：7 傭兵 `19 vs 10` `+90.0%`、100% 勝率、真實見底 `14.7` 分鐘；3 傭兵 `11.5 vs 7` `+64.3%`、93.3% 嚴格勝率、`10.3` 分鐘）；波間彈窗新增 30 秒自動修復城防倒數。
+  - **驗證**：擴充 `tests/unit/v600-endless-siege-and-supply.test.mjs` 補齊全部回歸斷言；雙簽章（`1230-1824` / `code-bcd45100b73c`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（81 支語法、67 支測試檔 561/561、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實測真實開啟消耗品商店【巴辛】、第 4 波爆破兵實際引爆且自爆不計我方擊殺、第 5 波彈出 30 秒倒數＋「結算撤離」並順利切出三防線勝利戰報（`.scratch/v600-verify/05_v601_real_shop_opened.png`、`06_v601_intermission_extract.png`、`07_v601_extract_report.png`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.0.0 無盡守城：雙線軍團＋唯讀軍團補給缺口表（1230-1722 · Antigravity 依三模型拍板規格實作，基準 ec4d5a9c9）**
   - **三守點雙線分兵部署與防區 AI（`rpg/rpg-siege-defense.js`、`rpg/rpg-combat.js`）**：

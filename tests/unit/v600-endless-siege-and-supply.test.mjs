@@ -232,4 +232,128 @@ test('v6.0.0 架構與行數守門：rpg-siege-hud 零 Emoji、三檔與 index.h
     const scripts = (html.match(/<script\s+src=/gi) || []).length;
     assert.ok(scripts <= 75, `index.html <script src> 不可超過 75（目前=${scripts}）`);
     assert.equal(existsSync(join(ROOT, 'rpg/rpg-siege-hud.js')), true);
+
+    // P2-9：sw.js 備援白名單涵蓋 rpg-siege-hud
+    const swSrc = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+    assert.ok(swSrc.includes('rpg-siege-hud'), 'sw.js 備援白名單須涵蓋 rpg-siege-hud');
+});
+
+test('v6.0.1 Opus 紅隊回歸：爆破兵無人攔截必引爆、不計我方擊殺、塔毀最後一擊入帳、正式未滿5波零獎勵、波間撤離與 HOLD 守點待命', () => {
+    // 1. P1-1 + P2-2 + P2-3：第 4 波爆破兵在無人防守時必須啟動引信、成功引爆並計入塔毀最後一擊，且自爆不計我方擊殺
+    const siegeMap = maps.createBossHallArena('kent_siege', 6011);
+    const eng = combat.createCombatEngine({
+        map: siegeMap, iso, bossHall, siegeApi, runtime: null,
+        bossHallConfig: { bossId: 'kent_siege', difficulty: 'authentic', formalMode: true, siegeVariant: 'endless', siegeDeploymentPreset: 'balanced' },
+        liveSyncMode: true,
+        seed: 60111,
+        playerStats: { name: '測試員', cls: 'royal', lv: 80, mhp: 5000, mmp: 1000 }
+    });
+    eng.spawnMobs();
+    eng.setAutoCombat(false);
+    eng.dispatchCommand({ type: 'cancel' });
+    eng.player.u = 25;
+    eng.player.v = 24;
+    // 清掉前 3 波直達第 4 波（含爆破兵）
+    for (let w = 1; w <= 3; w++) {
+        for (const m of eng.state.mobs.slice()) eng.damageMob(m, m.hp + 99999, { hit: true, melee: true });
+        for (let s = 0; s < 55; s++) eng.advance(50);
+    }
+    assert.equal(eng.getSiegeState().waveNumber, 4);
+    // 先清掉第 4 波其他兵種，僅保留爆破兵單獨驗證「爆破兵無人攔截必啟動引信＋最後一擊炸毀守護塔」
+    for (const m of eng.state.mobs.slice()) {
+        if (m.siegeRole !== 'sapper') eng.damageMob(m, m.hp + 99999, { hit: true, melee: true });
+    }
+    const killsBeforeSapper = eng.getSiegeState().kills;
+    // 把守護塔調成 500 血測試爆破兵最後一擊炸毀塔時是否記錄 sappersExploded>=1 且正式未滿5波 0 獎勵
+    eng.damageSiegeTower(eng.getSiegeState().tower.hp - 500, eng.state.mobs[0]);
+    eng.drainEvents();
+    let armedCnt = 0;
+    let explodedCnt = 0;
+    let failRep = null;
+    for (let s = 0; s < 320; s++) {
+        eng.advance(50);
+        for (const ev of eng.drainEvents()) {
+            if (ev.type === 'siege_sapper_arm') armedCnt++;
+            if (ev.type === 'siege_sapper_explode') explodedCnt++;
+            if (ev.type === 'boss_hall_failed') failRep = ev.report;
+        }
+        if (failRep) break;
+    }
+    assert.ok(armedCnt >= 1, '無人攔截時爆破兵必須啟動引信');
+    assert.ok(explodedCnt >= 1, '無人攔截時爆破兵必須成功引爆');
+    assert.ok(failRep, '守護塔遭爆破摧毀應觸發 boss_hall_failed');
+    assert.ok(failRep.siegeSummary.laneStats.tower.sappersExploded >= 1, 'P2-2：塔毀最後一擊必須計入 sappersExploded');
+    assert.ok(failRep.siegeSummary.sapperTowerDmg > 0, 'P2-2：塔毀最後一擊必須計入 sapperTowerDmg');
+    assert.equal(failRep.siegeSummary.kills, killsBeforeSapper, 'P2-3：爆破兵自爆不可計入我方擊殺數');
+    assert.equal(failRep.loot.gold, 0, 'P1-2：正式無盡未滿 5 波戰報金幣必須為 0');
+    assert.equal(failRep.loot.exp, 0, 'P1-2：正式無盡未滿 5 波戰報經驗必須為 0');
+    assert.equal(failRep.loot.drops.length, 0, 'P1-2：正式無盡未滿 5 波戰報掉落必須為空');
+    assert.equal(failRep.siegePayout, undefined, 'P1-2：正式無盡未滿 5 波不可產生 siegePayout');
+
+    // 2. P1-5 + P2-4 + P2-5 + P2-6：滿 5 波波間結算撤離發 boss_hall_cleared、結算後禁選波間、里程碑 5 波與 6 波同獎
+    const r5 = siegeApi.computeEndlessMilestoneReward({ wavesCleared: 5, difficulty: 'authentic', formalMode: true, rng: () => 0.4 });
+    const r6 = siegeApi.computeEndlessMilestoneReward({ wavesCleared: 6, difficulty: 'authentic', formalMode: true, rng: () => 0.4 });
+    assert.equal(r5.gold, r6.gold, 'P2-6：第 5 波與第 6 波應領相同第 1 階里程碑金幣');
+    assert.equal(r5.exp, r6.exp, 'P2-6：第 5 波與第 6 波應領相同第 1 階里程碑經驗');
+
+    const engExt = combat.createCombatEngine({
+        map: maps.createBossHallArena('kent_siege', 6012), iso, bossHall, siegeApi, runtime: null,
+        bossHallConfig: { bossId: 'kent_siege', difficulty: 'authentic', formalMode: true, siegeVariant: 'endless', siegeDeploymentPreset: 'balanced' },
+        liveSyncMode: true,
+        seed: 60122,
+        playerStats: { name: '測試員', cls: 'royal', lv: 82, mhp: 5000, mmp: 1000 }
+    });
+    engExt.setCompanions([
+        { uid: 'mk', kind: 'merc', cls: 'knight', name: '騎士', lv: 80, mhp: 3500, hp: 3500, meleeDmg: 60, meleeHit: 80 },
+        { uid: 'mi', kind: 'merc', cls: 'illusion', name: '幻術士', lv: 80, mhp: 2600, hp: 2600, magicDmg: 60, attackKind: 'mage', atkRange: 5.5 },
+        { uid: 'me', kind: 'merc', cls: 'elf', name: '妖精', lv: 80, mhp: 2800, hp: 2800, rangedDmg: 60, rangedHit: 85, attackKind: 'ranged', atkRange: 6 }
+    ]);
+    engExt.spawnMobs();
+    // P2-8：幻術士原版鍵名 'illusion' 應優先駐守中央守護塔
+    assert.equal(engExt.getSiegeState().deployment.mi, 'tower', 'P2-8：幻術士 illusion 應被識別為法系優先守塔');
+
+    // P2-1：按 HOLD 待命時，西北門騎士不可瞬移 17 格回主角身邊（主角移去遠處 24,24）
+    engExt.player.u = 24;
+    engExt.player.v = 24;
+    engExt.setTacticMode(combat.TACTIC_MODES.HOLD, { manual: true });
+    const kBeforeU = engExt.state.companions[0].u;
+    const kBeforeV = engExt.state.companions[0].v;
+    for (let s = 0; s < 10; s++) engExt.advance(50);
+    assert.ok(Math.hypot(engExt.state.companions[0].u - kBeforeU, engExt.state.companions[0].v - kBeforeV) < 2.5, 'P2-1：HOLD 期間駐守守點之傭兵不可瞬移回主角身邊');
+
+    // 未滿 5 波呼叫結算撤離必須被拒
+    assert.equal(engExt.extractSiegeEndless().ok, false);
+    for (let w = 1; w <= 5; w++) {
+        for (const m of engExt.state.mobs.slice()) engExt.damageMob(m, m.hp + 99999, { hit: true, melee: true });
+        if (w < 5) for (let s = 0; s < 55; s++) engExt.advance(50);
+    }
+    engExt.drainEvents();
+    const extRes = engExt.extractSiegeEndless();
+    assert.equal(extRes.ok, true, 'P1-5：滿 5 波後波間必須允許主動結算撤離');
+    const extEvs = engExt.drainEvents();
+    const clrEv = extEvs.find((e) => e.type === 'boss_hall_cleared');
+    assert.ok(clrEv, 'P1-5+P2-5：主動結算撤離必須發 boss_hall_cleared 並帶獎勵');
+    assert.equal(clrEv.report.siegeSummary.failReason, 'extracted');
+    assert.ok(clrEv.report.siegePayout && clrEv.report.siegePayout.gold > 0);
+    // P2-4：結算後不可再呼叫 chooseSiegeIntermission 疊狂潮
+    assert.equal(engExt.chooseSiegeIntermission('escalate').ok, false, 'P2-4：已結算後不可再選波間選項');
+
+    // 3. P2-10：背包內遺物箭筒辨識為無限箭矢，且目前角色優先讀 liveConfig
+    const dbItems = loadDbItems();
+    const gapRes = legionPrep.computeLegionSupplyGaps({
+        force: true, enabled: true, classicMode: false,
+        currentSlot: 1,
+        player: {
+            name: '測試弓手', cls: 'elf', lv: 82, gold: 100000, classicMode: false,
+            eq: { wpn: { id: 'wpn_demon_bow_hidden' } },
+            inv: [{ id: 'potion_strong', cnt: 100 }, { id: 'relic_quiver_convenience', cnt: 1 }],
+            config: { setPot: 'potion_heal', setPoly: false }
+        },
+        liveConfig: { setPot: 'potion_strong', setPoly: true, setTeleport: false },
+        dbItems: Object.assign({}, dbItems, { relic_quiver_convenience: { n: '改造便利箭筒', type: 'wpn', isArrow: true, relic: true, p: 10000 } }),
+        readSlot: () => null
+    });
+    assert.equal(gapRes.rows[0].potion.itemId, 'potion_strong', 'P2-10：目前角色應優先採用即時 DOM 設定而非舊 config');
+    assert.equal(gapRes.rows[0].arrow.status, 'ok', 'P2-10：背包內有遺物箭筒時應辨識為無限箭矢充足');
+    assert.equal(gapRes.rows[0].scroll.status, 'low', 'P2-10：即時勾選 setPoly 後卷軸缺口應立即反映');
 });

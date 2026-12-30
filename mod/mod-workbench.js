@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=9716cb6567' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=846092d59a' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2320,13 +2320,27 @@
                     var dest = gBtn.getAttribute('data-lg-goto-supply');
                     if (dest === 'smartafk') {
                         open('smartafk');
-                    } else {
-                        close();
-                        try {
-                            var shopTab = document.querySelector('[data-tab="shop"], #tab-shop, #btn-shop');
-                            if (shopTab && typeof shopTab.click === 'function') shopTab.click();
-                            else if (typeof switchTab === 'function') switchTab('shop');
-                        } catch (eSh) {}
+                        return;
+                    }
+                    // P1-3：改接原版真實城鎮雜貨商 interactNPC(npcId, townId)，不在安全區時明確提示而不白關視窗
+                    var openedShop = false;
+                    try {
+                        var curMapId = (typeof mapState !== 'undefined' && mapState && mapState.current) ? mapState.current : '';
+                        var townDef = (typeof DB !== 'undefined' && DB && DB.towns && curMapId) ? DB.towns[curMapId] : null;
+                        var shopNpc = (townDef && Array.isArray(townDef.npcs))
+                            ? (townDef.npcs.find(function (n) { return n && n.type === 'shop' && n.id !== 'npc_gilen'; })
+                                || townDef.npcs.find(function (n) { return n && n.type === 'shop'; }))
+                            : null;
+                        if (shopNpc && typeof interactNPC === 'function') {
+                            close();
+                            interactNPC(shopNpc.id, curMapId);
+                            openedShop = true;
+                        }
+                    } catch (eSh) {}
+                    if (!openedShop) {
+                        legionState.msg = '目前所在位置沒有雜貨商，請先回到村莊安全區再開啟城鎮商店，或改用「前往智慧掛機設定」啟用自動補水。';
+                        legionState.msgColor = '#fbbf24';
+                        doRerender();
                     }
                 });
             });

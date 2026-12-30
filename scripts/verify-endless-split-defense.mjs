@@ -10,6 +10,7 @@
  *   3. 配對勝率：各組至少 70% 測次由分兵配置勝出
  *   4. 前 5 波攻城手塔傷：分兵組累計攻城手塔傷至少降低 25%
  */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,7 @@ function makeStandardRoster(mercCount) {
     return full.slice(0, mercCount).map((m) => Object.assign({}, m));
 }
 
-function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', maxSimSec = 900 }) {
+function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', maxSimSec = 1500, playerStatsOverride = null, companionsOverride = null }) {
     const siegeMap = maps.createBossHallArena('kent_siege', seed);
     const eng = combat.createCombatEngine({
         map: siegeMap,
@@ -52,7 +53,7 @@ function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', max
             siegeDeploymentPreset: preset
         },
         seed,
-        playerStats: {
+        playerStats: playerStatsOverride || {
             name: '亞丁王族',
             cls: 'royal',
             lv: 84,
@@ -69,7 +70,7 @@ function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', max
             autoPotPct: 68
         }
     });
-    eng.setCompanions(makeStandardRoster(mercCount));
+    eng.setCompanions(companionsOverride ? companionsOverride.map((c) => Object.assign({}, c)) : makeStandardRoster(mercCount));
     eng.spawnMobs();
     eng.setAutoCombat(true);
 
@@ -97,6 +98,7 @@ function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', max
         artilleryTowerDmg: sum.artilleryTowerDmg != null ? sum.artilleryTowerDmg : (st ? st.artilleryTowerDmg : 0),
         first5ArtilleryTowerDmg: sum.first5ArtilleryTowerDmg != null ? sum.first5ArtilleryTowerDmg : (st ? st.first5ArtilleryTowerDmg : 0),
         sapperTowerDmg: sum.sapperTowerDmg != null ? sum.sapperTowerDmg : (st ? st.sapperTowerDmg : 0),
+        sappersExploded: (sum.laneStats && sum.laneStats.tower) ? (sum.laneStats.tower.sappersExploded || 0) : 0,
         simSec: +(eng.state.simTimeSec).toFixed(1),
         failReason: sum.failReason || (finalReport ? 'settled' : 'timeout')
     };
@@ -112,7 +114,7 @@ function mean(arr) {
     return arr.reduce((s, v) => s + v, 0) / Math.max(1, arr.length);
 }
 
-export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 60000) {
+export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 60000, customOpts = null) {
     const splitWaves = [];
     const concWaves = [];
     const splitF5 = [];
@@ -120,17 +122,22 @@ export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 600
     let splitWinsStrict = 0;
     let splitWinsWithTiebreak = 0;
     let ties = 0;
+    let splitTimeouts = 0;
+    let splitPlayerDeaths = 0;
     const simSecs = [];
 
     for (let i = 0; i < sampleCount; i++) {
         const seed = baseSeed + mercCount * 100 + i;
-        const rSplit = runSingleTrial({ seed, mercCount, preset: 'balanced' });
-        const rConc = runSingleTrial({ seed, mercCount, preset: 'concentrated' });
+        const extra = customOpts || {};
+        const rSplit = runSingleTrial({ seed, mercCount, preset: 'balanced', playerStatsOverride: extra.playerStats, companionsOverride: extra.companions });
+        const rConc = runSingleTrial({ seed, mercCount, preset: 'concentrated', playerStatsOverride: extra.playerStats, companionsOverride: extra.companions });
         splitWaves.push(rSplit.wavesCleared);
         concWaves.push(rConc.wavesCleared);
         splitF5.push(rSplit.first5ArtilleryTowerDmg);
         concF5.push(rConc.first5ArtilleryTowerDmg);
         simSecs.push(rSplit.simSec);
+        if (rSplit.failReason === 'timeout') splitTimeouts++;
+        if (rSplit.failReason === 'player_dead') splitPlayerDeaths++;
 
         if (rSplit.wavesCleared > rConc.wavesCleared) {
             splitWinsStrict++;
@@ -163,6 +170,8 @@ export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 600
         strictWinRatePct: +strictWinRatePct.toFixed(1),
         pairedWinRatePct: +pairedWinRatePct.toFixed(1),
         ties,
+        splitTimeouts,
+        splitPlayerDeaths,
         avgSplitF5: Math.round(avgSplitF5),
         avgConcF5: Math.round(avgConcF5),
         artReductionPct: +artReductionPct.toFixed(1),
@@ -170,14 +179,83 @@ export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 600
     };
 }
 
+// P1-4：若本機安裝 .testdata/ 真實存檔，實際讀取角色與分身數值執行真實存檔校準
+export function evaluateRealSaveCalibration(sampleCount = 10) {
+    const tdDir = join(ROOT, '.testdata');
+    if (!existsSync(tdDir)) return null;
+    const files = readdirSync(tdDir).filter((f) => f.endsWith('.json')).sort();
+    const roles = [];
+    for (const f of files) {
+        try {
+            const raw = readFileSync(join(tdDir, f), 'utf8');
+            const b = raw.indexOf('{');
+            if (b < 0) continue;
+            const parsed = JSON.parse(raw.slice(b));
+            const p = parsed.p || parsed.player;
+            const m = f.match(/slot(\d+)/i);
+            if (p && p.cls && m) {
+                const lv = Math.max(1, Math.floor(Number(p.lv) || 1));
+                const d = p.d || {};
+                const mhp = Math.max(1200, Math.floor(Number(p.mhp || d.mhp) || (lv * 55)));
+                const ac = Number.isFinite(Number(d.ac)) ? Number(d.ac) : Math.min(-35, -Math.round(lv * 0.9));
+                const dr = Math.max(6, Math.floor(Number(d.dr) || Math.round(lv * 0.22)));
+                const dmg = Math.max(28, Math.floor(Number(d.dmg || d.meleeDmg || d.rangedDmg || d.mdmg) || Math.round(lv * 0.72)));
+                const hit = Math.max(45, Math.floor(Number(d.hit || d.meleeHit || d.rangedHit) || Math.round(lv * 1.0)));
+                roles.push({ slot: Number(m[1]), name: p.name || ('槽' + m[1] + '_' + p.cls), cls: p.cls, lv, mhp, ac, dr, dmg, hit });
+            }
+        } catch (e) {}
+    }
+    if (roles.length < 4) return null;
+    const toComp = (r) => ({
+        uid: 'real_slot_' + r.slot,
+        stableId: 'real_slot_' + r.slot,
+        kind: 'merc',
+        cls: r.cls,
+        name: r.name,
+        lv: r.lv,
+        mhp: r.mhp,
+        hp: r.mhp,
+        ac: r.ac,
+        dr: r.dr,
+        meleeDmg: r.dmg,
+        rangedDmg: r.dmg,
+        magicDmg: r.dmg,
+        meleeHit: r.hit,
+        rangedHit: r.hit,
+        attackKind: r.cls === 'elf' ? 'ranged' : ((r.cls === 'mage' || r.cls === 'illusion') ? 'mage' : 'melee'),
+        atkRange: r.cls === 'elf' ? 6.2 : ((r.cls === 'mage' || r.cls === 'illusion') ? 5.5 : 1.7),
+        canHeal: r.cls === 'mage',
+        healPower: r.cls === 'mage' ? 380 : 0
+    });
+    const toPlayerStats = (r) => ({
+        name: r.name, cls: r.cls, lv: r.lv, mhp: r.mhp, mmp: 1200,
+        ac: r.ac, dr: r.dr, wpnDmgS: Math.round(r.dmg * 0.7), wpnDmgL: Math.round(r.dmg * 0.8),
+        meleeDmg: r.dmg, meleeHit: r.hit, potCount: 999, potHealAmt: 420, autoPotPct: 72
+    });
+    const royal = roles.find((r) => r.cls === 'royal') || roles[0];
+    const others = roles.filter((r) => r.slot !== royal.slot);
+    const fullMercs = others.slice(0, 6).map(toComp);
+    const resRoyal6 = evaluatePairedCohort(fullMercs.length, sampleCount, 64000, { playerStats: toPlayerStats(royal), companions: fullMercs });
+    const dark = roles.find((r) => r.cls === 'dark') || roles[roles.length - 1];
+    const darkMercs = roles.filter((r) => r.slot !== dark.slot).slice(0, 3).map(toComp);
+    const resDark3 = evaluatePairedCohort(darkMercs.length, sampleCount, 65000, { playerStats: toPlayerStats(dark), companions: darkMercs });
+    return { royal6: resRoyal6, dark3: resDark3 };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase()) {
     const n = Number(process.argv[2]) || 30;
     const t0 = Date.now();
     const res7 = evaluatePairedCohort(7, n, 60000);
     const res3 = evaluatePairedCohort(3, n, 61000);
-    console.log('=== v6.0.0 無盡守城分兵配對測試（N=' + n + '）===');
+    console.log('=== v6.0.1 無盡守城分兵配對測試（N=' + n + '，maxSimSec=1500s）===');
     console.log('7 傭兵 (3/3/1 vs 0/0/7):', JSON.stringify(res7));
     console.log('3 傭兵 (1/1/1 vs 0/0/3):', JSON.stringify(res3));
+    const realCal = evaluateRealSaveCalibration(Math.min(10, n));
+    if (realCal) {
+        console.log('=== .testdata/ 真實存檔校準（N=' + Math.min(10, n) + '）===');
+        console.log('槽 4 王族＋6 傭兵:', JSON.stringify(realCal.royal6));
+        console.log('槽 7 黑妖＋3 傭兵:', JSON.stringify(realCal.dark3));
+    }
     console.log('耗時:', ((Date.now() - t0) / 1000).toFixed(1) + 's');
 
     const ok7Wave = res7.waveLiftPct >= 20;

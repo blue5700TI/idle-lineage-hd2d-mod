@@ -101,6 +101,16 @@
 
         var lastPanelSig = '';
         var lastModalSig = '';
+        var interAutoTimer = null;
+        var interAutoLeft = 0;
+
+        function clearInterAutoTimer() {
+            if (interAutoTimer) {
+                clearInterval(interAutoTimer);
+                interAutoTimer = null;
+            }
+            interAutoLeft = 0;
+        }
 
         function getMercs() {
             var list = (ctx.engine.state && Array.isArray(ctx.engine.state.companions)) ? ctx.engine.state.companions : [];
@@ -140,8 +150,21 @@
         });
 
         modalEl.addEventListener('click', function (ev) {
+            var extBtn = ev.target && ev.target.closest ? ev.target.closest('#rpg-sgi-extract') : null;
+            if (extBtn && ctx.engine.extractSiegeEndless) {
+                clearInterAutoTimer();
+                var er = ctx.engine.extractSiegeEndless();
+                if (er && er.ok && ctx.hud && ctx.hud.showToast) {
+                    ctx.hud.showToast('已結算撤離（通過 ' + er.wavesCleared + ' 波），請於戰報檢視獎勵！', '#fde047');
+                }
+                lastModalSig = '';
+                lastPanelSig = '';
+                sync();
+                return;
+            }
             var pickBtn = ev.target && ev.target.closest ? ev.target.closest('[data-sgi-choice]') : null;
             if (pickBtn && ctx.engine.chooseSiegeIntermission) {
+                clearInterAutoTimer();
                 var ch = pickBtn.getAttribute('data-sgi-choice');
                 var res = ctx.engine.chooseSiegeIntermission(ch);
                 if (res && res.ok && ctx.hud && ctx.hud.showToast) {
@@ -169,6 +192,7 @@
         function sync() {
             var st = (ctx.engine && typeof ctx.engine.getSiegeState === 'function') ? ctx.engine.getSiegeState() : null;
             if (!st || !st.isEndless || st.settled) {
+                clearInterAutoTimer();
                 if (panelEl.style.display !== 'none') panelEl.style.display = 'none';
                 if (modalEl.style.display !== 'none') modalEl.style.display = 'none';
                 lastPanelSig = '';
@@ -229,7 +253,7 @@
                     + '<div class="rpg-sg-roster">' + chipsHtml + '</div>';
             }
 
-            // 波間二選一彈窗
+            // 波間二選一彈窗（含 P1-5 結算撤離按鈕＋P2-12 30 秒自動修復城防倒數）
             var im = st.intermission;
             if (im && im.active) {
                 var mSig = im.cycleCompleted + '|' + st.tower.hp + '|' + st.escalateStacks + '|' + st.deploymentSummary;
@@ -238,9 +262,10 @@
                     lastModalSig = mSig;
                     var healPreview = Math.round(st.tower.maxHp * 0.20);
                     var nextMult = Math.min(2.0, +(1 + ((st.escalateStacks || 0) + 1) * 0.25).toFixed(2));
+                    var cappedNow = im.wavesCleared >= 20;
                     modalEl.innerHTML = '<div class="rpg-sgi-box">'
                         + '<div class="rpg-sgi-title">第 ' + im.cycleCompleted + ' 輪突破！（已擊退 ' + im.wavesCleared + ' 波）</div>'
-                        + '<div class="rpg-sgi-sub">守護塔耐久剩餘 ' + st.tower.hp.toLocaleString() + ' / ' + st.tower.maxHp.toLocaleString() + '（' + st.tower.hpPct + '%）｜請決定第 ' + im.nextWave + ' 波開戰前的城防策略</div>'
+                        + '<div class="rpg-sgi-sub">守護塔耐久剩餘 ' + st.tower.hp.toLocaleString() + ' / ' + st.tower.maxHp.toLocaleString() + '（' + st.tower.hpPct + '%）｜<span id="rpg-sgi-auto-cd">30 秒後自動修復城防續戰</span></div>'
                         + '<div class="rpg-sgi-grid">'
                         + '  <button type="button" id="rpg-sgi-repair" class="rpg-sgi-card" data-sgi-choice="repair">'
                         + '    <span class="rpg-sgi-card-h">修復城防（穩健續戰）</span>'
@@ -253,20 +278,43 @@
                         + '    <span class="rpg-sgi-card-k">✦ 敵軍 +18% ｜ 獎勵 ×' + nextMult.toFixed(2) + '</span>'
                         + '  </button>'
                         + '</div>'
+                        + '<div style="margin-bottom:10px">'
+                        + '  <button type="button" id="rpg-sgi-extract" class="rpg-sg-btn' + (cappedNow ? ' is-active' : '') + '" style="width:100%;padding:7px 10px;font-size:12px">'
+                        + (cappedNow ? '✦ 已達 20 波獎勵封頂：立即結算撤離並領取全額獎勵' : ('見好就收・結算撤離（立即領取已達第 ' + im.wavesCleared + ' 波里程碑獎勵）'))
+                        + '  </button>'
+                        + '</div>'
                         + '<div class="rpg-sgi-foot">'
                         + '  <span>目前陣容：' + escapeHtml(st.deploymentSummary || '單人防禦') + '</span>'
                         + '  <span><button type="button" class="rpg-sg-btn" data-sgi-preset="balanced" style="margin-right:4px">重設平均分兵</button>'
                         + '  <button type="button" class="rpg-sg-btn" data-sgi-preset="concentrated">集中守塔</button></span>'
                         + '</div>'
                         + '</div>';
+                    if (!interAutoTimer) {
+                        interAutoLeft = 30;
+                        interAutoTimer = setInterval(function () {
+                            interAutoLeft--;
+                            var cdEl = modalEl.querySelector('#rpg-sgi-auto-cd');
+                            if (cdEl) cdEl.textContent = Math.max(0, interAutoLeft) + ' 秒後自動修復城防續戰';
+                            if (interAutoLeft <= 0) {
+                                clearInterAutoTimer();
+                                if (ctx.engine && ctx.engine.chooseSiegeIntermission) {
+                                    ctx.engine.chooseSiegeIntermission('repair');
+                                    lastModalSig = '';
+                                    sync();
+                                }
+                            }
+                        }, 1000);
+                    }
                 }
             } else if (modalEl.style.display !== 'none') {
+                clearInterAutoTimer();
                 modalEl.style.display = 'none';
                 lastModalSig = '';
             }
         }
 
         function destroy() {
+            clearInterAutoTimer();
             if (panelEl && panelEl.parentNode) panelEl.parentNode.removeChild(panelEl);
             if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
         }

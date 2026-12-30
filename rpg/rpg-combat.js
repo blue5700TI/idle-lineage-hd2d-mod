@@ -2475,10 +2475,13 @@
                     }
                     failReport.oaths = state.bossHall.oaths.slice();
                     failReport.rush = getRushReport();
+                    var deathEventType = 'boss_hall_failed';
                     if (objectiveController && typeof objectiveController.onPlayerDeath === 'function') {
-                        objectiveController.onPlayerDeath(failReport);
+                        if (objectiveController.onPlayerDeath(failReport) === 'cleared') {
+                            deathEventType = 'boss_hall_cleared';
+                        }
                     }
-                    emit({ type: 'boss_hall_failed', report: failReport });
+                    emit({ type: deathEventType, report: failReport });
                 }
             }
             return dmg;
@@ -3688,10 +3691,14 @@
                 }
 
                 var objAutoDefend = !!(objectiveController && typeof objectiveController.isAutonomousDefenseActive === 'function' && objectiveController.isAutonomousDefenseActive() && !isCompanionHoldOrPassive(c));
+                // P2-1：無盡守城中凡已指派守點之傭兵（含 HOLD／support）均以守點為待命錨點，不瞬移 17 格回主角身邊
+                var postAnchor = (objectiveController && typeof objectiveController.getDefenseAnchor === 'function')
+                    ? objectiveController.getDefenseAnchor(c)
+                    : null;
 
-                // 若距離玩家過遠，優先快速歸位／瞬移避免掉隊卡牆（自主防衛模式不強拉回主角腳邊）
+                // 若距離玩家過遠，優先快速歸位／瞬移避免掉隊卡牆（自主防衛或駐守守點時不強拉回主角腳邊）
                 var distPlayer = dist2D(c.u, c.v, player.u, player.v);
-                if (!objAutoDefend && distPlayer > 11.5) {
+                if (!objAutoDefend && !postAnchor && distPlayer > 11.5) {
                     var respot = resolveCompanionSpot(i);
                     c.u = respot.u;
                     c.v = respot.v;
@@ -3914,10 +3921,7 @@
                     }
                 } else {
                     c.state = COMPANION_STATES.FOLLOW;
-                    var anchorSpot = (objAutoDefend && objectiveController && typeof objectiveController.getDefenseAnchor === 'function')
-                        ? objectiveController.getDefenseAnchor(c)
-                        : null;
-                    var followSpot = anchorSpot || resolveCompanionSpot(i);
+                    var followSpot = postAnchor || resolveCompanionSpot(i);
                     var dSpot = dist2D(c.u, c.v, followSpot.u, followSpot.v);
                     if (dSpot > 0.28) {
                         var followSpeed = dSpot > 3.5 ? c.speed * 1.25 : c.speed;
@@ -6008,6 +6012,7 @@
             setSiegeMemberPost: function (u, p) { return (objectiveController && objectiveController.setMemberPost) ? objectiveController.setMemberPost(u, p) : { ok: false, reason: 'not_siege' }; },
             applySiegeDeploymentPreset: function (p) { return (objectiveController && objectiveController.applyDeploymentPreset) ? objectiveController.applyDeploymentPreset(p) : { ok: false, reason: 'not_siege' }; },
             chooseSiegeIntermission: function (c) { return (objectiveController && objectiveController.chooseIntermission) ? objectiveController.chooseIntermission(c) : { ok: false, reason: 'not_siege' }; },
+            extractSiegeEndless: function () { return (objectiveController && objectiveController.extractEndless) ? objectiveController.extractEndless() : { ok: false, reason: 'not_siege' }; },
             getTacticalState: getTacticalState,
             getSnapshot: getSnapshot,
             findCoveringPillar: findCoveringPillar,

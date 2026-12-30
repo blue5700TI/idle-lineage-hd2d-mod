@@ -1160,7 +1160,10 @@
                             var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                             this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
                         }
-                        ctx.hud.appendLog('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'), '#fde047');
+                        var clearLogMsg = (ev.report && ev.report.isEndlessSiege && ev.report.siegeSummary)
+                            ? ('無盡守城結算！突破第 ' + ev.report.siegeSummary.wavesCleared + ' 波（耗時 ' + ev.report.elapsedSec.toFixed(1) + 's）')
+                            : ('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'));
+                        ctx.hud.appendLog(clearLogMsg, '#fde047');
                         ctx.hallTacticState = null;
                         engine.dispatchCommand({ type: 'clear_manual_tactic' });
                         if (typeof ctx.hud.handleBossHallCleared === 'function') {

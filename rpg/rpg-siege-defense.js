@@ -256,7 +256,7 @@
 
     function isSupportOrCasterClass(cls) {
         var k = String(cls || '').toLowerCase();
-        return k === 'mage' || k === '法師' || k === 'illusionist' || k === '幻術士';
+        return k === 'mage' || k === '法師' || k === 'illusion' || k === 'illusionist' || k === '幻術士';
     }
 
     function getBalancedSplitQuota(mercCount) {
@@ -486,7 +486,7 @@
         };
     }
 
-    // 無盡模式里程碑封頂獎勵試算（僅依里程碑波次發放並封頂於第 20 波，不設無限成長與獨占裝備）
+    // 無盡模式里程碑封頂獎勵試算（嚴格依里程碑 5/10/15/20 波階梯發放並封頂，正式模式未滿 5 波 0 獎勵）
     function computeEndlessMilestoneReward(opts) {
         var o = opts || {};
         var wavesCleared = Math.max(0, Math.floor(Number(o.wavesCleared) || 0));
@@ -499,22 +499,27 @@
         for (var mi = 0; mi < ENDLESS_CONFIG.milestoneWaves.length; mi++) {
             if (wavesCleared >= ENDLESS_CONFIG.milestoneWaves[mi]) milestonesHit++;
         }
-        var cappedWave = Math.min(ENDLESS_CONFIG.capWave, wavesCleared);
-        var baseGold = isPractice ? (6000 + cappedWave * 1600) : (25000 + cappedWave * 9500);
-        var baseExp = isPractice ? (4000 + cappedWave * 1100) : (18000 + cappedWave * 6800);
-        var gold = Math.round(baseGold * escRewardMult);
-        var exp = Math.round(baseExp * escRewardMult);
-
+        var milestoneWave = milestonesHit > 0 ? ENDLESS_CONFIG.milestoneWaves[milestonesHit - 1] : 0;
+        var gold = 0;
+        var exp = 0;
         var drops = [];
-        var gRolls = milestonesHit > 0 ? Math.min(3, milestonesHit) : (wavesCleared >= 2 ? 1 : 0);
-        var eRolls = isPractice ? (milestonesHit >= 1 ? 1 : 0) : Math.min(3, milestonesHit);
-        for (var gi = 0; gi < gRolls; gi++) {
-            var gItem = pickWeighted(SIEGE_REWARD_POOL.guaranteed, rngFn);
-            drops.push({ id: gItem.id, name: gItem.name, count: 1, rarity: gItem.rarity || 'rare', blessed: !!gItem.blessed });
-        }
-        for (var ei = 0; ei < eRolls; ei++) {
-            var eItem = pickWeighted(SIEGE_REWARD_POOL.elite, rngFn);
-            drops.push({ id: eItem.id, name: eItem.name, count: 1, rarity: eItem.rarity || 'epic', blessed: !!eItem.blessed });
+
+        if (milestonesHit > 0) {
+            var baseGold = isPractice ? (6000 + milestoneWave * 1600) : (25000 + milestoneWave * 9500);
+            var baseExp = isPractice ? (4000 + milestoneWave * 1100) : (18000 + milestoneWave * 6800);
+            gold = Math.round(baseGold * escRewardMult);
+            exp = Math.round(baseExp * escRewardMult);
+
+            var gRolls = Math.min(3, milestonesHit);
+            var eRolls = isPractice ? 1 : Math.min(3, milestonesHit);
+            for (var gi = 0; gi < gRolls; gi++) {
+                var gItem = pickWeighted(SIEGE_REWARD_POOL.guaranteed, rngFn);
+                drops.push({ id: gItem.id, name: gItem.name, count: 1, rarity: gItem.rarity || 'rare', blessed: !!gItem.blessed });
+            }
+            for (var ei = 0; ei < eRolls; ei++) {
+                var eItem = pickWeighted(SIEGE_REWARD_POOL.elite, rngFn);
+                drops.push({ id: eItem.id, name: eItem.name, count: 1, rarity: eItem.rarity || 'epic', blessed: !!eItem.blessed });
+            }
         }
 
         var mergedMap = Object.create(null);
@@ -536,6 +541,7 @@
 
         return {
             wavesCleared: wavesCleared,
+            milestoneWave: milestoneWave,
             milestonesHit: milestonesHit,
             capped: wavesCleared >= ENDLESS_CONFIG.capWave,
             escalateRewardMult: +escRewardMult.toFixed(2),
@@ -1166,6 +1172,8 @@
         }
 
         function finalizeEndlessReport(failReason) {
+            obj.intermission = null;
+            var hitMilestone = obj.wavesCleared >= 5;
             var rewardObj = computeEndlessMilestoneReward({
                 wavesCleared: obj.wavesCleared,
                 difficulty: obj.difficulty,
@@ -1173,11 +1181,14 @@
                 escalateRewardMult: obj.escalateRewardMult,
                 rng: rng
             });
-            var loot = { exp: rewardObj.exp || 0, gold: rewardObj.gold || 0, drops: rewardObj.drops || [] };
+            // P1-2：正式與演練未滿 5 波一律 0 獎勵且不產生 siegePayout，杜絕顯示未入帳虛假戰利品
+            var loot = hitMilestone
+                ? { exp: rewardObj.exp || 0, gold: rewardObj.gold || 0, drops: rewardObj.drops || [] }
+                : { exp: 0, gold: 0, drops: [] };
             var ht = typeof c.getHallTracker === 'function' ? c.getHallTracker() : null;
             var rep = ht
-                ? ht.finalizeReport(obj.wavesCleared >= 5 ? 'victory' : 'defeat', state.simTimeSec, loot)
-                : { outcome: obj.wavesCleared >= 5 ? 'victory' : 'defeat', bossId: obj.bossId, bossName: obj.bossName, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: loot };
+                ? ht.finalizeReport(hitMilestone ? 'victory' : 'defeat', state.simTimeSec, loot)
+                : { outcome: hitMilestone ? 'victory' : 'defeat', bossId: obj.bossId, bossName: obj.bossName, elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: loot };
             rep.bossId = obj.bossId;
             rep.bossName = obj.bossName;
             rep.difficulty = obj.difficulty;
@@ -1186,8 +1197,8 @@
             rep.isSiegeDefense = true;
             rep.isEndlessSiege = true;
             if (rewardObj.grade) rep.grade = rewardObj.grade;
-            rep.siegeSummary = buildSummary(obj.wavesCleared >= 5, failReason, rewardObj);
-            if (obj.wavesCleared >= 5 || loot.gold > 0) {
+            rep.siegeSummary = buildSummary(hitMilestone, failReason, rewardObj);
+            if (hitMilestone) {
                 rep.siegePayout = {
                     runId: obj.runId,
                     gold: loot.gold,
@@ -1196,6 +1207,22 @@
                 };
             }
             return rep;
+        }
+
+        function extractEndless() {
+            if (!active || !isEndlessMode() || !obj || (state.bossHall && state.bossHall.settled)) {
+                return { ok: false, reason: 'not_active_or_settled' };
+            }
+            if ((obj.wavesCleared || 0) < 5) {
+                return { ok: false, reason: 'milestone_not_reached' };
+            }
+            if (!c.claimHallSettlement(false)) {
+                return { ok: false, reason: 'already_settled' };
+            }
+            if (typeof c.clearAilments === 'function') c.clearAilments(player);
+            var extRep = finalizeEndlessReport('extracted');
+            c.emit({ type: 'boss_hall_cleared', report: extRep });
+            return { ok: true, wavesCleared: obj.wavesCleared, report: extRep };
         }
 
         function stepEndlessSpecialEnemies(dtSec) {
@@ -1244,12 +1271,8 @@
                         if (m.artilleryCast.elapsed >= m.artilleryCast.duration) {
                             m.artilleryCast = null;
                             m.artilleryCd = m.artilleryCdSec || 2.0;
-                            var dealt = damageTower(m.artilleryBaseDmg || 480, m, 'artillery');
                             var gKey = m.siegeGate === 'ne' ? 'ne' : 'nw';
-                            obj.laneStats[gKey].artilleryHits += 1;
-                            obj.laneStats[gKey].artilleryTowerDmg += dealt;
-                            obj.artilleryTowerDmg += dealt;
-                            if ((obj.waveIndex + 1) <= 5) obj.first5ArtilleryTowerDmg += dealt;
+                            var dealt = damageTower(m.artilleryBaseDmg || 480, m, 'artillery');
                             c.emit({
                                 type: 'siege_artillery_fire',
                                 mobUid: m.uid,
@@ -1265,9 +1288,9 @@
                         }
                     }
                 } else if (m.siegeRole === 'sapper') {
-                    // 2. 爆破兵：抵達中央守護塔附近啟動自爆引信，倒數前未擊殺即重創守護塔並自毀
+                    // P1-1：引信啟動距離放寬至 <= 3.25（覆蓋近戰攻塔停步距離 2.8875），取消距離放寬至 4.2
                     var dTw = c.dist2D(m.u, m.v, tw.u, tw.v);
-                    if (dTw <= 2.65) {
+                    if (dTw <= 3.25) {
                         if (!m.sapperFuse) {
                             m.sapperFuse = { elapsed: 0, duration: m.sapperFuseSec || 2.0 };
                             c.emit({
@@ -1283,10 +1306,7 @@
                             if (m.sapperFuse.elapsed >= m.sapperFuse.duration) {
                                 m.sapperFuse = null;
                                 m._sapperExploded = true;
-                                var blast = damageTower(m.sapperBlastDmg || 1200, m, 'sapper');
-                                obj.laneStats.tower.sappersExploded += 1;
-                                obj.laneStats.tower.sapperTowerDmg += blast;
-                                obj.sapperTowerDmg += blast;
+                                var blast = damageTower(m.sapperBlastDmg || 1020, m, 'sapper');
                                 c.emit({
                                     type: 'siege_sapper_explode',
                                     mobUid: m.uid,
@@ -1303,7 +1323,7 @@
                                 if (state.bossHall && state.bossHall.settled) return;
                             }
                         }
-                    } else if (m.sapperFuse && dTw > 3.6) {
+                    } else if (m.sapperFuse && dTw > 4.2) {
                         m.sapperFuse = null;
                     }
                 }
@@ -1331,7 +1351,10 @@
         }
 
         function chooseIntermission(choice) {
-            if (!active || !isEndlessMode() || !obj || !obj.intermission || !obj.intermission.active) {
+            if (!active || !isEndlessMode() || !obj || (state.bossHall && state.bossHall.settled)) {
+                return { ok: false, reason: 'already_settled' };
+            }
+            if (!obj.intermission || !obj.intermission.active) {
                 return { ok: false, reason: 'no_intermission' };
             }
             var pick = choice === 'escalate' ? 'escalate' : 'repair';
@@ -1373,6 +1396,20 @@
                 ? 1.0
                 : ((mob && mob.towerDmgMult > 0) ? mob.towerDmgMult : 1.0);
             var dmg = Math.max(8, Math.floor((Math.max(10, Number(rawDmg) || 10) * mult) - (tw.dr || 0)));
+            // P2-2：先寫入攻城手／爆破兵傷害統計，再結算塔毀戰報，確保最後一擊絕不漏記
+            if (isEndlessMode() && obj.laneStats) {
+                if (sourceKind === 'artillery') {
+                    var gKeyD = (mob && mob.siegeGate === 'ne') ? 'ne' : 'nw';
+                    obj.laneStats[gKeyD].artilleryHits += 1;
+                    obj.laneStats[gKeyD].artilleryTowerDmg += dmg;
+                    obj.artilleryTowerDmg += dmg;
+                    if ((obj.waveIndex + 1) <= 5) obj.first5ArtilleryTowerDmg += dmg;
+                } else if (sourceKind === 'sapper') {
+                    obj.laneStats.tower.sappersExploded += 1;
+                    obj.laneStats.tower.sapperTowerDmg += dmg;
+                    obj.sapperTowerDmg += dmg;
+                }
+            }
             tw.hp = Math.max(0, tw.hp - dmg);
             tw.hurtFlash = 0.28;
             c.emit({
@@ -1390,10 +1427,11 @@
             if (tw.hp <= 0) {
                 tw.destroyed = true;
                 c.emit({ type: 'siege_tower_destroyed', killer: mob ? mob.name : '', u: tw.u, v: tw.v });
-                if (c.claimHallSettlement(true)) {
+                var endlessWin = isEndlessMode() && (obj.wavesCleared || 0) >= 5;
+                if (c.claimHallSettlement(!endlessWin)) {
                     if (isEndlessMode()) {
                         var endRep = finalizeEndlessReport('tower_destroyed');
-                        c.emit({ type: 'boss_hall_failed', report: endRep });
+                        c.emit({ type: endlessWin ? 'boss_hall_cleared' : 'boss_hall_failed', report: endRep });
                     } else {
                         var ht = typeof c.getHallTracker === 'function' ? c.getHallTracker() : null;
                         var failReport = ht
@@ -1437,20 +1475,23 @@
 
         function onMobKilled(mob) {
             if (!active || !obj || !mob || !mob.isSiegeEnemy || (state.bossHall && state.bossHall.settled)) return false;
-            obj.kills += 1;
-            if (isEndlessMode()) {
-                var tw = obj.tower;
-                var dTwK = tw ? c.dist2D(mob.u, mob.v, tw.u, tw.v) : 99;
-                if (mob.siegeRole === 'sapper' && !mob._sapperExploded) {
-                    obj.laneStats.tower.kills += 1;
-                    obj.laneStats.tower.sappersDefused += 1;
-                    c.emit({ type: 'siege_sapper_defused', mobUid: mob.uid, mobName: mob.name, u: mob.u, v: mob.v });
-                } else if (dTwK <= 6.2) {
-                    obj.laneStats.tower.kills += 1;
-                } else {
-                    var laneK = mob.siegeGate === 'ne' ? 'ne' : 'nw';
-                    obj.laneStats[laneK].kills += 1;
-                    if (mob.siegeRole === 'artillery') obj.laneStats[laneK].artilleryKills += 1;
+            // P2-3：爆破兵自爆不計入我方擊殺數，僅正常擊殺累加 kills 與防線擊殺統計
+            if (!mob._sapperExploded) {
+                obj.kills += 1;
+                if (isEndlessMode()) {
+                    var tw = obj.tower;
+                    var dTwK = tw ? c.dist2D(mob.u, mob.v, tw.u, tw.v) : 99;
+                    if (mob.siegeRole === 'sapper') {
+                        obj.laneStats.tower.kills += 1;
+                        obj.laneStats.tower.sappersDefused += 1;
+                        c.emit({ type: 'siege_sapper_defused', mobUid: mob.uid, mobName: mob.name, u: mob.u, v: mob.v });
+                    } else if (dTwK <= 6.2) {
+                        obj.laneStats.tower.kills += 1;
+                    } else {
+                        var laneK = mob.siegeGate === 'ne' ? 'ne' : 'nw';
+                        obj.laneStats[laneK].kills += 1;
+                        if (mob.siegeRole === 'artillery') obj.laneStats[laneK].artilleryKills += 1;
+                    }
                 }
             }
             var aliveLeft = 0;
@@ -1563,7 +1604,7 @@
             if (isEndlessMode()) {
                 var endRep = finalizeEndlessReport('player_dead');
                 Object.assign(failReport, endRep);
-                return true;
+                return (obj.wavesCleared || 0) >= 5 ? 'cleared' : 'failed';
             }
             failReport.bossId = obj.bossId;
             failReport.bossName = obj.bossName;
@@ -1572,7 +1613,7 @@
             failReport.formalMode = obj.formalMode;
             failReport.isSiegeDefense = true;
             failReport.siegeSummary = buildSummary(false, 'player_dead', null);
-            return true;
+            return 'failed';
         }
 
         function pickEnemyTarget(mob) {
@@ -1580,6 +1621,10 @@
             var tw = obj.tower;
             var isArt = isEndlessMode() && mob.siegeRole === 'artillery';
             var isSap = isEndlessMode() && mob.siegeRole === 'sapper';
+            // 爆破兵一旦進入引信距離，全力衝向守護塔完成爆破
+            if (isSap && tw && !tw.destroyed && (mob.sapperFuse || c.dist2D(mob.u, mob.v, tw.u, tw.v) <= 3.25)) {
+                return { isPlayer: false, isCompanion: false, isTower: true, ent: tw, dist: c.dist2D(mob.u, mob.v, tw.u, tw.v) };
+            }
             var nearRange = isSap ? 1.7 : (isArt ? 3.6 : 4.2);
             var tauntRange = isSap ? 5.5 : 8.0;
 
@@ -1590,7 +1635,9 @@
             if (!player.dead && !c.isInSafeZone(player.u, player.v)) {
                 var dpS = c.dist2D(mob.u, mob.v, player.u, player.v);
                 if (dpS <= nearRange) {
-                    bestNearScore = 3.2 / (dpS + 1.0);
+                    // P1-4：無盡守城時前排傭兵自然承擔較高接敵仇恨，避免脆皮主角被整排敵軍穿過坦克集火秒殺（分兵與集中一視同仁）
+                    var playerAggroW = isEndlessMode() ? 2.1 : 3.2;
+                    bestNearScore = playerAggroW / (dpS + 1.0);
                     bestNear = { isPlayer: true, isCompanion: false, isTower: false, ent: player, dist: dpS };
                 }
             }
@@ -1603,7 +1650,12 @@
                     bestTaunt = { isPlayer: false, isCompanion: true, isTower: false, ent: sc, dist: dcS };
                 }
                 if (dcS <= nearRange) {
-                    var scScore = (sc.aggroWeight || 4) / (dcS + 1.0);
+                    var baseW = sc.aggroWeight || 4;
+                    var scCls = String(sc.cls || '').toLowerCase();
+                    if (isEndlessMode() && (scCls === 'knight' || scCls === '騎士' || scCls === 'warrior' || scCls === '戰士' || scCls === 'dragonknight' || scCls === 'dragon' || scCls === '龍騎士')) {
+                        baseW = Math.max(baseW, 7.5);
+                    }
+                    var scScore = baseW / (dcS + 1.0);
                     if (scScore > bestNearScore) {
                         bestNearScore = scScore;
                         bestNear = { isPlayer: false, isCompanion: true, isTower: false, ent: sc, dist: dcS };
@@ -1831,6 +1883,7 @@
             setMemberPost: setMemberPost,
             applyDeploymentPreset: applyDeploymentPreset,
             chooseIntermission: chooseIntermission,
+            extractEndless: extractEndless,
             isAutonomousDefenseActive: isAutonomousDefenseActive,
             getState: getState,
             cleanup: cleanup

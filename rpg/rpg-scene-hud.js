@@ -2088,27 +2088,21 @@
 
         function openExitModal() {
             if (!exitModalEl) { ctx.closeRpgScene(); return; }
+            var sgNowE = (engine && engine.getSiegeState) ? engine.getSiegeState() : null;
             if (exitRetryBtnEl) {
                 var retryLbl = exitRetryBtnEl.querySelector('span');
                 var isToiFloor = !!(ctx.mapData && ctx.mapData.bossId && String(ctx.mapData.bossId).indexOf('toi_') === 0);
-                var retryTxt = (ctx.mapData && ctx.mapData.isBossHall) ? (isToiFloor ? '重新挑戰本層' : '重新挑戰本王') : '前往 BOSS 討伐殿堂';
-                if (retryLbl) retryLbl.textContent = retryTxt;
-                else exitRetryBtnEl.textContent = retryTxt;
+                var retryTxt = (ctx.mapData && ctx.mapData.isSiegeDefense) ? '重新守城' : ((ctx.mapData && ctx.mapData.isBossHall) ? (isToiFloor ? '重新挑戰本層' : '重新挑戰本王') : '前往 BOSS 討伐殿堂');
+                if (retryLbl) retryLbl.textContent = retryTxt; else exitRetryBtnEl.textContent = retryTxt;
             }
+            if (sgNowE && sgNowE.isEndless && sgNowE.formalMode && !sgNowE.settled && (sgNowE.wavesCleared || 0) >= 5) showToast('注意：直接離場將放棄本場里程碑獎勵，請於每 5 波波間點擊「結算撤離」領獎！', '#fca5a5');
             exitModalEl.style.display = 'flex';
             syncModalOpenClass();
         }
-        function closeExitModal() {
-            if (exitModalEl) exitModalEl.style.display = 'none';
-            syncModalOpenClass();
-        }
+        function closeExitModal() { if (exitModalEl) exitModalEl.style.display = 'none'; syncModalOpenClass(); }
 
         function cycleZoom() {
-            if (ctx.mapData && ctx.mapData.isBossHall) {
-                ui.zoom = (Math.abs(ui.zoom - 1.0) < 0.08) ? 1.25 : 1.0;
-            } else {
-                ui.zoom = 1.0;
-            }
+            ui.zoom = (ctx.mapData && ctx.mapData.isBossHall && Math.abs(ui.zoom - 1.0) < 0.08) ? 1.25 : 1.0;
             ui.manualZoomLocked = true;
             if (ctx.sceneRef && ctx.sceneRef.cameras && ctx.sceneRef.cameras.main) ctx.sceneRef.cameras.main.setZoom(ui.zoom);
             var zBtn = hudLayer.querySelector('#rpg-btn-reset-cam');
@@ -2137,11 +2131,12 @@
             });
             bindButton(exitRetryBtnEl, function () {
                 closeExitModal();
-                if (ctx.mapData && ctx.mapData.isBossHall) {
+                if (ctx.mapData && ctx.mapData.isSiegeDefense && typeof startKentSiegeDefense === 'function') {
+                    var curSg = (engine && engine.getSiegeState) ? engine.getSiegeState() : null;
+                    startKentSiegeDefense((curSg && curSg.difficulty) || hallState.selectedDifficulty || 'practice', !!(curSg ? curSg.formalMode : hallState.formalEntry), { siegeVariant: (curSg && curSg.variant) || 'standard', siegeDeployment: hallState.siegePreDeployment || null, siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced' });
+                } else if (ctx.mapData && ctx.mapData.isBossHall) {
                     enterBossHall(hallState.selectedBossId, hallState.selectedDifficulty, hallState.formalEntry, false);
-                } else {
-                    openBossHallModal();
-                }
+                } else { openBossHallModal(); }
             });
             bindButton(exitIdleBtnEl, function () { closeExitModal(); ctx.closeRpgScene(); });
             bindButton(exitCancelBtnEl, closeExitModal);
