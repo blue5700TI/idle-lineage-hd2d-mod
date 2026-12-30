@@ -129,11 +129,11 @@
         {
             id: 'smart_afk',
             num: 11,
-            title: '智慧掛機自動切圖',
-            desc: '依即時經驗／安全係數與規則自動切換最佳練功地圖（預設關閉）',
+            title: '智慧掛機分析與風險提示',
+            desc: '啟用即時效率／安全係數分析與換圖建議；自動執行切圖請於智慧掛機設定內另行開啟',
             kind: 'toggles',
             toggles: ['mod_smart_afk'],
-            defaultOff: true
+            defaultOff: false
         },
         {
             id: 'synccompress',

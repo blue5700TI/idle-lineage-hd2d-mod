@@ -290,11 +290,13 @@
                 } catch (e) {}
             }
 
-            // 4. 討伐殿堂冷卻就緒
+            // 4. 討伐殿堂冷卻就緒（v6.0.3 P2-2：對齊 rpg-scene.js 帶入角色帳本範圍，避免多角色串角誤報）
             var readyBosses = [];
             if (root.MOD_BOSS_HALL && typeof root.MOD_BOSS_HALL.createBossHallLedger === 'function') {
                 try {
-                    var ledger = root.MOD_BOSS_HALL.createBossHallLedger();
+                    var scopeSl = (typeof currentSlot !== 'undefined' && currentSlot != null) ? ('s' + currentSlot) : 's0';
+                    var scopeKey = scopeSl + '_' + (player.name || player.cls || 'hero');
+                    var ledger = root.MOD_BOSS_HALL.createBossHallLedger(undefined, scopeKey);
                     var order = root.MOD_BOSS_HALL.BOSS_ORDER || ['blackelder', 'baphomet', 'dk'];
                     var catalog = root.MOD_BOSS_HALL.BOSS_CATALOG || {};
                     var nowMs = Date.now();

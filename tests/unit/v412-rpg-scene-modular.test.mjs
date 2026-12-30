@@ -231,11 +231,17 @@ test('v4.5.1 HUD 保留原有介面，選王、戰報與敗退守衛共用即時
 
 test('v4.5.1 連戰戰報寫入多筆待領印記，殿堂補領僅移除指定場次並還原互通', async () => {
     const storage = new Map();
+    const sStorage = new Map();
     const root = {
-        sessionStorage: {
+        localStorage: {
             getItem: key => storage.get(key),
             setItem: (key, value) => storage.set(key, value),
             removeItem: key => storage.delete(key)
+        },
+        sessionStorage: {
+            getItem: key => sStorage.get(key),
+            setItem: (key, value) => sStorage.set(key, value),
+            removeItem: key => sStorage.delete(key)
         }
     };
     for (const name of ['hall-modal', 'report']) {

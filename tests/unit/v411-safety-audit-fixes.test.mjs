@@ -434,9 +434,9 @@ test('v4.1.1 沙盒重導向涵蓋討伐帳本與離線鍵，退出後正式值�
         mod_boss_hall_ledger_v1: 'L1', mod_boss_hall_ledger_v2_slot1: 'L2', mod_boss_hall_ledger_migrated_v2: 'slot1',
         afk_ts_1: '100', afk_map_1: 'hunt', afk_pride_1: '{}', afk_obl_1: '{}', afk_hist_1: '[]', lineage_idle_save_1: 's'
     };
-    const st = memStorage({ ...formal, afk_toggles_v1: 't', afk_ps_noanim: '1', mod_smart_afk_cfg_v1: 'c' });
+    const st = memStorage({ ...formal, afk_toggles_v1: 't', afk_ps_noanim: '1', mod_wb_last_tab_v1: 'bag' });
     for (const k of Object.keys(formal)) assert.equal(SANDBOX.isGameStateKey(k), true, k);
-    for (const k of ['afk_toggles_v1', 'afk_ps_noanim', 'mod_smart_afk_cfg_v1', SANDBOX.STATE_KEY, SANDBOX.RULES_KEY, 'mod_private_write_epoch_v1']) assert.equal(SANDBOX.isGameStateKey(k), false, k);
+    for (const k of ['afk_toggles_v1', 'afk_ps_noanim', 'mod_wb_last_tab_v1', SANDBOX.STATE_KEY, SANDBOX.RULES_KEY, 'mod_private_write_epoch_v1']) assert.equal(SANDBOX.isGameStateKey(k), false, k);
 
     assert.equal(SANDBOX.enterSandbox(st, 1, 1).ok, true);
     const g = SANDBOX.createGuardedStorage(st);

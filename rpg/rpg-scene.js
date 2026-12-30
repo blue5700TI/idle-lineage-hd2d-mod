@@ -5,31 +5,9 @@
 (function (root) {
     'use strict';
 
+    // v6.0.3 P2-4：統一以 rpg-bundle-manifest.js（帶內容雜湊 ?v=）為單一圖集來源，僅保留精簡結構後備
     var BUNDLES = root.MOD_RPG_BUNDLES || {
-        bootPng: 'rpg/rpg-boot-bundle.png',
-        bootJson: 'rpg/rpg-boot-bundle.json',
-        extraPng: 'rpg/rpg-extra-bundle.png',
-        extraJson: 'rpg/rpg-extra-bundle.json',
-        zoneTi2fPng: 'rpg/rpg-zone-ti2f-bundle.png',
-        zoneTi2fJson: 'rpg/rpg-zone-ti2f-bundle.json',
-        companionsPng: 'rpg/rpg-companions-bundle.png',
-        companionsJson: 'rpg/rpg-companions-bundle.json',
-        zoneBossPng: 'rpg/rpg-zone-boss-bundle.png',
-        zoneBossJson: 'rpg/rpg-zone-boss-bundle.json',
-        arenaBackdrops: {
-            blackelder: 'rpg/arenas/arena_blackelder.jpg',
-            baphomet: 'rpg/arenas/arena_baphomet.jpg',
-            dk: 'rpg/arenas/arena_dk.jpg',
-            kurt: 'rpg/arenas/arena_kurt.jpg',
-            giltas: 'rpg/arenas/arena_giltas.jpg',
-            antaras: 'rpg/arenas/arena_antaras.jpg',
-            fafurion: 'rpg/arenas/arena_fafurion.jpg',
-            lindvior: 'rpg/arenas/arena_lindvior.jpg',
-            valakas: 'rpg/arenas/arena_valakas.jpg',
-            toi_hall: 'rpg/arenas/arena_toi_hall.jpg',
-            toi_summit: 'rpg/arenas/arena_toi_summit.jpg',
-            kent_siege: 'rpg/arenas/arena_kent_siege.jpg'
-        },
+        arenaBackdrops: {},
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
@@ -42,16 +20,16 @@
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=143e621d8d', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=c7a1cc1973', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=b6bcc53261', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=9c45bc5c19', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=76a1ce2a57', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-hud.js?v=68d7bc4015', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=57cd150371', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-assets.js?v=6eccac8e20', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-entities.js?v=533f20c91f', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=55c8714805', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
@@ -451,12 +429,22 @@
 
         var sharedBuffDockEl = null;
         var phaserGame = null;
+        var phaserHandle = null;
         var hud = null;
         var ctx = null;
+        function destroyCurrentPhaser() {
+            if (phaserHandle && root.MOD_RPG_SCENE_ASSETS && typeof root.MOD_RPG_SCENE_ASSETS.destroyPhaserClean === 'function') {
+                root.MOD_RPG_SCENE_ASSETS.destroyPhaserClean(phaserHandle);
+            } else if (phaserGame && typeof phaserGame.destroy === 'function') {
+                try { phaserGame.destroy(true); } catch (e2) {}
+            }
+            phaserHandle = null;
+            phaserGame = null;
+        }
         async function rollbackOpen() {
             try { if (hud && typeof hud.cleanupHud === 'function') hud.cleanupHud(); } catch (e0) {}
             try { if (ctx && ctx.devConsole && typeof ctx.devConsole.destroy === 'function') ctx.devConsole.destroy(); } catch (e1) {}
-            try { if (phaserGame && typeof phaserGame.destroy === 'function') phaserGame.destroy(true); } catch (e2) {}
+            destroyCurrentPhaser();
             try { if (sharedBuffDockEl) sharedBuffDockEl.innerHTML = ''; } catch (e3) {}
             try {
                 if (typeof document !== 'undefined' && document.documentElement) {
@@ -1063,15 +1051,14 @@
 
         var initGameW = Math.max(320, (embeddedClient && stageMountEl && stageMountEl.clientWidth > 0) ? stageMountEl.clientWidth : (window.innerWidth || 1280));
         var initGameH = Math.max(240, (embeddedClient && stageMountEl && stageMountEl.clientHeight > 0) ? stageMountEl.clientHeight : (window.innerHeight || 800));
-        phaserGame = new PhaserLib.Game({
-            type: PhaserLib.AUTO,
-            parent: canvasWrap,
-            width: initGameW,
-            height: initGameH,
-            backgroundColor: '#090f1d',
-            scale: { mode: PhaserLib.Scale.RESIZE, autoCenter: PhaserLib.Scale.CENTER_BOTH },
-            scene: [IsoCombatScene]
-        });
+        var gameCfg = {
+            type: PhaserLib.AUTO, parent: canvasWrap, width: initGameW, height: initGameH, backgroundColor: '#090f1d',
+            scale: { mode: PhaserLib.Scale.RESIZE, autoCenter: PhaserLib.Scale.CENTER_BOTH }, scene: [IsoCombatScene]
+        };
+        phaserHandle = (ASSETS_MOD && typeof ASSETS_MOD.createPhaserTracked === 'function')
+            ? ASSETS_MOD.createPhaserTracked(PhaserLib, gameCfg)
+            : { game: new PhaserLib.Game(gameCfg), tracked: [], PhaserLib: PhaserLib };
+        phaserGame = phaserHandle.game;
 
         hud.bindOverlayChromeEvents();
 
@@ -1217,7 +1204,8 @@
             },
             embeddedClient: embeddedClient,
             devConsole: ctx.devConsole,
-            idleWasRunning: idleWasRunning
+            idleWasRunning: idleWasRunning,
+            destroyPhaserClean: destroyCurrentPhaser
         };
 
         return { ok: true, sceneId: ctx.mapData.sceneId, mapId: ctx.mapData.mapId, quality: ui.quality, embedded: embeddedClient };
@@ -1227,44 +1215,65 @@
         }
     }
 
+    var closingRpgScene = false;
     async function closeRpgScene() {
+        if (closingRpgScene) return { ok: true, alreadyClosing: true };
         if (!activeSession) return { ok: true, alreadyClosed: true };
+        closingRpgScene = true;
         var sess = activeSession;
         activeSession = null;
-
-        // v0.4：離場前同步血魔、推進離線時間游標並安全落盤
         try {
-            if (sess.saveBridge) sess.saveBridge.syncBeforeExit(sess.engine.player);
-        } catch (e) {}
+            var modeCtrl = root.L1_MODE_CTRL || null;
+            // v6.0.3 P0-1：1) 凍結本次 2D 停留計時；2) 同步血魔與存檔；3) 清理 2D 實例；4) 切回 IDLE；5) 移交離線引擎統一結算
+            var frozen = (modeCtrl && typeof modeCtrl.freezeRpgReturn === 'function') ? modeCtrl.freezeRpgReturn() : null;
+            var syncRes = { ok: true, synced: false, saved: true };
+            try {
+                if (sess.saveBridge) syncRes = sess.saveBridge.syncBeforeExit(sess.engine.player) || syncRes;
+            } catch (eSync) { syncRes = { ok: false, synced: true, saved: false }; }
 
-        try { if (sess.cleanup) sess.cleanup(); } catch (e) {}
-        try { if (sess.devConsole) sess.devConsole.destroy(); } catch (e) {}
-        try {
-            var sc = sess.game && sess.game.scene && sess.game.scene.scenes && sess.game.scene.scenes[0];
-            if (sc && sc._postCreateTimer) { clearTimeout(sc._postCreateTimer); sc._postCreateTimer = null; }
-            if (sc && sc._onWindowBlur) window.removeEventListener('blur', sc._onWindowBlur);
-            if (sc && sc._onWindowKeyDown) window.removeEventListener('keydown', sc._onWindowKeyDown);
-        } catch (e) {}
-        try { if (sess.game) sess.game.destroy(true); } catch (e) {}
-        try { if (sess.host && sess.host.parentNode) sess.host.parentNode.removeChild(sess.host); } catch (e) {}
+            try { if (sess.cleanup) sess.cleanup(); } catch (e) {}
+            try { if (sess.devConsole) sess.devConsole.destroy(); } catch (e) {}
+            try {
+                var sc = sess.game && sess.game.scene && sess.game.scene.scenes && sess.game.scene.scenes[0];
+                if (sc && sc._postCreateTimer) { clearTimeout(sc._postCreateTimer); sc._postCreateTimer = null; }
+                if (sc && sc._onWindowBlur) window.removeEventListener('blur', sc._onWindowBlur);
+                if (sc && sc._onWindowKeyDown) window.removeEventListener('keydown', sc._onWindowKeyDown);
+            } catch (e) {}
+            try {
+                if (typeof sess.destroyPhaserClean === 'function') sess.destroyPhaserClean();
+                else if (sess.game) sess.game.destroy(true);
+            } catch (e) {}
+            sess.game = null;
+            try { if (sess.host && sess.host.parentNode) sess.host.parentNode.removeChild(sess.host); } catch (e) {}
 
-        var modeCtrl = root.L1_MODE_CTRL || null;
-        if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
-            await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning });
-        } else {
-            var runtime = root.MOD_RUNTIME;
-            if (runtime) {
-                await runtime.switchMode(runtime.MODES.IDLE, {
-                    onEnter: function () {
-                        try {
-                            if (sess.idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
-                            if (typeof _bgmTick === 'function') _bgmTick();
-                        } catch (e) {}
-                    }
-                });
+            var syncOk = !syncRes || syncRes.ok !== false;
+            var afkApi = root.__afk || (typeof window !== 'undefined' ? window.__afk : null);
+            var wantSettle = !!(syncOk && frozen && frozen.eligible && frozen.pendingMs >= 100 && afkApi && typeof afkApi.settleRpgReturn === 'function');
+            if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
+                await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning, deferTimerStart: wantSettle, keepPending: wantSettle || !syncOk });
+            } else {
+                var runtime = root.MOD_RUNTIME;
+                if (runtime) {
+                    await runtime.switchMode(runtime.MODES.IDLE, {
+                        onEnter: function () {
+                            try {
+                                if (!wantSettle && sess.idleWasRunning && typeof startGameTimers === 'function') startGameTimers();
+                                if (typeof _bgmTick === 'function') _bgmTick();
+                            } catch (e) {}
+                        }
+                    });
+                }
             }
+            var settleRes = null;
+            if (wantSettle) {
+                try { settleRes = await afkApi.settleRpgReturn(frozen); } catch (eSet) { settleRes = { ok: false, error: String(eSet) }; }
+            } else if (syncOk && modeCtrl && typeof modeCtrl.clearRpgPending === 'function') {
+                modeCtrl.clearRpgPending(frozen ? frozen.sessionId : undefined);
+            }
+            return { ok: syncOk, sync: syncRes, rpgReturn: settleRes };
+        } finally {
+            closingRpgScene = false;
         }
-        return { ok: true };
     }
 
     function getState() {

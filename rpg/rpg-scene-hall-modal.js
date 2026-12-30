@@ -180,29 +180,69 @@
         var PENDING_RUSH_BONUS_PREFIX = 'mod_pending_rush_bonus_v1__';
         var ticketGuardMap = Object.create(null);
         function getPendingRushStorageKey() {
-            return PENDING_RUSH_BONUS_PREFIX + resolveLedgerScopeKey();
+            var scope = (typeof resolveLedgerScopeKey === 'function') ? resolveLedgerScopeKey() : 'default';
+            return PENDING_RUSH_BONUS_PREFIX + scope;
         }
-        function loadPendingRushBonusList() {
+        function isRushBonusAlreadyCommitted(runId) {
             try {
-                if (typeof sessionStorage === 'undefined') return [];
-                var raw = sessionStorage.getItem(getPendingRushStorageKey());
-                if (!raw) return [];
+                if (!runId || typeof player === 'undefined' || !player || !player.modBossSigils) return false;
+                var ids = player.modBossSigils.committedRushIds;
+                return Array.isArray(ids) && ids.indexOf(String(runId)) >= 0;
+            } catch (e) { return false; }
+        }
+        function parsePendingRushRaw(raw) {
+            if (!raw) return [];
+            try {
                 var parsed = JSON.parse(raw);
                 var arr = Array.isArray(parsed) ? parsed : (parsed && parsed.runId ? [parsed] : []);
                 return arr.filter(function (x) { return !!(x && x.runId && x.grantsMap); });
-            } catch (e) {
-                return [];
-            }
+            } catch (e) { return []; }
         }
         function writePendingRushBonusList(list) {
             try {
-                if (typeof sessionStorage === 'undefined') return;
-                if (!list || !list.length) sessionStorage.removeItem(getPendingRushStorageKey());
-                else sessionStorage.setItem(getPendingRushStorageKey(), JSON.stringify(list));
+                if (typeof localStorage === 'undefined') return;
+                var k = getPendingRushStorageKey();
+                if (!list || !list.length) localStorage.removeItem(k);
+                else localStorage.setItem(k, JSON.stringify(list));
             } catch (e) {}
         }
+        function loadPendingRushBonusList() {
+            var k = getPendingRushStorageKey();
+            var merged = [];
+            var seen = Object.create(null);
+            var addAll = function (arr) {
+                for (var i = 0; i < arr.length; i++) {
+                    var item = arr[i];
+                    var rid = String(item.runId);
+                    if (seen[rid]) continue;
+                    seen[rid] = true;
+                    merged.push(item);
+                }
+            };
+            try {
+                if (typeof localStorage !== 'undefined') addAll(parsePendingRushRaw(localStorage.getItem(k)));
+            } catch (eLs) {}
+            // v6.0.3 P1-3：一次性遷移舊 sessionStorage 待領紀錄至 localStorage（依 runId 去重）
+            var migrated = false;
+            try {
+                if (typeof sessionStorage !== 'undefined') {
+                    var oldRaw = sessionStorage.getItem(k);
+                    if (oldRaw) {
+                        addAll(parsePendingRushRaw(oldRaw));
+                        sessionStorage.removeItem(k);
+                        migrated = true;
+                    }
+                }
+            } catch (eSs) {}
+            // 若角色存檔已持久化記下 committedRushIds，代表先前落盤成功後清待領前中斷 → 自動清掉殘留不重複發獎
+            var cleaned = merged.filter(function (x) { return !isRushBonusAlreadyCommitted(x.runId); });
+            if (migrated || cleaned.length !== merged.length) {
+                writePendingRushBonusList(cleaned);
+            }
+            return cleaned;
+        }
         function savePendingRushBonus(rec) {
-            if (!rec || !rec.runId) return;
+            if (!rec || !rec.runId || isRushBonusAlreadyCommitted(rec.runId)) return;
             var list = loadPendingRushBonusList().filter(function (x) { return x.runId !== rec.runId; });
             list.push(rec);
             writePendingRushBonusList(list);
@@ -250,9 +290,9 @@
             }
             try {
                 var rP = saveBridge.grantRushBonusSigils(pend.runId, pend.grantsMap);
-                if (rP && rP.ok) {
+                if (rP && (rP.ok || rP.reason === 'already_committed')) {
                     clearPendingRushBonus(pend.runId);
-                    if (bossHallLedger && typeof bossHallLedger.recordRushVictory === 'function') {
+                    if (rP.ok && bossHallLedger && typeof bossHallLedger.recordRushVictory === 'function') {
                         bossHallLedger.recordRushVictory(pend.rushId, pend.difficulty || 'authentic', pend.totalElapsedSec || 0, Date.now(), true);
                     }
                 }
@@ -913,7 +953,7 @@
                     return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>';
                 }).join('');
                 var subModeSwitchHtml = '<div style="display:flex;gap:6px;margin-bottom:6px">'
-                    + '<button type="button" id="rpg-siege-mode-endless" class="rpg-hall-mode-tab' + (siegeSubMode === 'endless' ? ' is-on' : '') + '">無盡守城：雙線軍團（v6.0）</button>'
+                    + '<button type="button" id="rpg-siege-mode-endless" class="rpg-hall-mode-tab' + (siegeSubMode === 'endless' ? ' is-on' : '') + '">無盡守城：雙線軍團</button>'
                     + '<button type="button" id="rpg-siege-mode-standard" class="rpg-hall-mode-tab' + (siegeSubMode === 'standard' ? ' is-on' : '') + '">經典 3 波守城戰</button>'
                     + '</div>';
 

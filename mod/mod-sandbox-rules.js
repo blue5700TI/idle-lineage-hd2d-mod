@@ -125,16 +125,29 @@
         return Math.min(0.999999, Math.max(0, raw - pct / 100));
     }
 
-    // 帶 mod_／afk_ 前綴、但屬於遊戲進度的鍵：討伐帳本（v1 舊鍵與 v2 各角色鍵）與各存檔格的離線錨點／紀錄
-    var PREFIXED_STATE_RE = /^(mod_boss_hall_ledger_|afk_(ts|map|pride|obl|hist)_)/;
+    // v6.0.3 P1-2：改為遊戲進度鍵預設隔離，僅逐鍵列明「跨分頁寫入鎖／沙盒自身控制鍵／純介面偏好」例外，
+    // 確保守城帳本、傲慢之塔帳本、連戰待領、智慧掛機與未來新增 mod_* 進度鍵 100% 自動隔離不污染正式存檔。
+    var SHARED_COORD_KEYS = Object.freeze({
+        mod_private_write_epoch_v1: true,
+        mod_private_mode_meta_v1: true
+    });
+    var UI_PREF_EXCEPT_RE = /^(fb5_sfx|fb5_bgm|mod_wb_last_tab_v1|mod_audio_.*|mod_comfort_.*|mod_ui_.*|mod_rpg_(quality|muted|zoom|bgm|sfx).*|afk_toggles.*)$/;
+    var AFK_STATE_KEY_RE = /^afk_(ts|map|pride|obl|hist)_/;
 
     function isGameStateKey(k) {
         var s = String(k || '');
         if (!s) return false;
-        if (PREFIXED_STATE_RE.test(s)) return true;
-        if (/^mod_/.test(s) || /^afk_/.test(s)) return false;
+        // 沙盒自身控制鍵與沙盒前綴、跨分頁寫入權／模式協調鍵永不重新導向
+        if (s === STATE_KEY || s === RULES_KEY || s.indexOf(SANDBOX_PREFIX) === 0) return false;
+        if (SHARED_COORD_KEYS[s] || s.indexOf('fb5_tab_lock') === 0) return false;
+        // 純介面偏好與外掛開關維持全域
+        if (UI_PREF_EXCEPT_RE.test(s)) return false;
+        // 所有 mod_* 進度鍵（討伐／守城／傲慢之塔／連戰待領／智慧掛機／小隊／軍團／未來新系統）預設全部隔離
+        if (/^mod_/.test(s)) return true;
+        if (AFK_STATE_KEY_RE.test(s)) return true;
+        if (/^afk_/.test(s)) return false;
         if (/^lineage_/.test(s)) return true;
-        if (/^fb5_/.test(s) && s !== 'fb5_sfx' && s !== 'fb5_bgm') return true;
+        if (/^fb5_/.test(s)) return true;
         return false;
     }
 

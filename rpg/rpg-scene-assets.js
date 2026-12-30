@@ -1370,7 +1370,111 @@
         };
     }
 
-    var exported = { createMethods: createMethods };
+    // v6.0.3 P1-1：追蹤 Phaser.Game 同步建構＋非同步 boot()/InputPlugin 期間註冊於 document/window 的系統監聽器，並於離場徹底拆除，防止 Phaser.Game 線性洩漏
+    var PHASER_DOC_EV_RE = /^(visibilitychange|(webkit|moz|ms)?(pointerlock|fullscreen)(change|error)|mouse.*|pointer.*|touch.*|key.*)$/i;
+    var PHASER_WIN_EV_RE = /^(blur|focus|resize|orientationchange|pagehide|pageshow|beforeunload|unload|mouse.*|pointer.*|touch.*|key.*|wheel|contextmenu)$/i;
+
+    function createPhaserTracked(PhaserLib, cfg) {
+        var tracked = [];
+        var restored = false;
+        var origDocAdd = (typeof document !== 'undefined' && document.addEventListener) ? document.addEventListener : null;
+        var origWinAdd = (typeof window !== 'undefined' && window.addEventListener) ? window.addEventListener : null;
+        var restoreTimer = null;
+        function restoreAddListeners() {
+            if (restored) return;
+            restored = true;
+            if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+            if (origDocAdd) document.addEventListener = origDocAdd;
+            if (origWinAdd) window.addEventListener = origWinAdd;
+        }
+        if (origDocAdd) {
+            document.addEventListener = function (type, fn, opts) {
+                if (PHASER_DOC_EV_RE.test(String(type || ''))) tracked.push({ t: document, type: type, fn: fn, opts: opts });
+                return origDocAdd.call(document, type, fn, opts);
+            };
+        }
+        if (origWinAdd) {
+            window.addEventListener = function (type, fn, opts) {
+                if (PHASER_WIN_EV_RE.test(String(type || ''))) tracked.push({ t: window, type: type, fn: fn, opts: opts });
+                return origWinAdd.call(window, type, fn, opts);
+            };
+        }
+        var game = null;
+        try {
+            game = new PhaserLib.Game(cfg);
+            if (typeof setTimeout === 'function') {
+                // 等 boot + scene.create + InputPlugin 全數註冊完再還原（或於 destroyPhaserClean 提前還原）
+                restoreTimer = setTimeout(restoreAddListeners, 1500);
+            } else {
+                restoreAddListeners();
+            }
+        } catch (err) {
+            restoreAddListeners();
+            throw err;
+        }
+        return { game: game, tracked: tracked, PhaserLib: PhaserLib, restoreAddListeners: restoreAddListeners };
+    }
+
+    function destroyPhaserClean(handle) {
+        if (!handle) return;
+        try { if (typeof handle.restoreAddListeners === 'function') handle.restoreAddListeners(); } catch (eRs) {}
+        var gameObj = handle.game || null;
+        var tracked = handle.tracked || null;
+        var pLib = handle.PhaserLib || (typeof window !== 'undefined' ? window.Phaser : null);
+        try {
+            if (gameObj && gameObj.scene && Array.isArray(gameObj.scene.scenes)) {
+                for (var si = 0; si < gameObj.scene.scenes.length; si++) {
+                    var scObj = gameObj.scene.scenes[si];
+                    if (scObj && scObj.load) {
+                        try {
+                            if (scObj.load.inflight && typeof scObj.load.inflight.each === 'function') {
+                                scObj.load.inflight.each(function (f) {
+                                    try { if (f && f.xhrLoader && typeof f.xhrLoader.abort === 'function') f.xhrLoader.abort(); } catch (eAb) {}
+                                    try { if (f && f.data && typeof f.data === 'object') { f.data.onload = null; f.data.onerror = null; } } catch (eImg) {}
+                                });
+                            }
+                            if (typeof scObj.load.reset === 'function') scObj.load.reset();
+                        } catch (eLd) {}
+                    }
+                }
+            }
+            if (gameObj && typeof gameObj.destroy === 'function') {
+                gameObj.destroy(true, false);
+                if (gameObj.pendingDestroy && typeof gameObj.step === 'function') {
+                    try { gameObj.step(0, 0); } catch (eStep) {}
+                }
+                if (gameObj.events && typeof gameObj.events.removeAllListeners === 'function') {
+                    try { gameObj.events.removeAllListeners(); } catch (eEv) {}
+                }
+            }
+        } catch (eD) {}
+        if (Array.isArray(tracked)) {
+            for (var li = tracked.length - 1; li >= 0; li--) {
+                var rec = tracked[li];
+                try { if (rec && rec.t && rec.t.removeEventListener) rec.t.removeEventListener(rec.type, rec.fn, rec.opts); } catch (eRm) {}
+            }
+            tracked.length = 0;
+        }
+        try {
+            var tc = pLib && pLib.GameObjects && pLib.GameObjects.Graphics && pLib.GameObjects.Graphics.TargetCamera;
+            if (tc) {
+                // 清空靜態 TargetCamera 指向舊場景／管理器／渲染清單的參照以釋放舊 Phaser.Game，保留單例本體供後續新場次 setScene 複用
+                tc.scene = null;
+                tc.sceneManager = null;
+                tc.scaleManager = null;
+                if (Array.isArray(tc.renderList)) tc.renderList.length = 0;
+                if (Array.isArray(tc.culledObjects)) tc.culledObjects.length = 0;
+                if (typeof tc.removeAllListeners === 'function') tc.removeAllListeners();
+            }
+        } catch (eCam) {}
+        handle.game = null;
+    }
+
+    var exported = {
+        createMethods: createMethods,
+        createPhaserTracked: createPhaserTracked,
+        destroyPhaserClean: destroyPhaserClean
+    };
     root.MOD_RPG_SCENE_ASSETS = exported;
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = exported;

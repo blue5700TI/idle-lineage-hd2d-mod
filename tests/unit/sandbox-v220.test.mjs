@@ -146,7 +146,8 @@ test('v2.2.0 MOD-09 isGameStateKey isolates audio/mod/afk keys and matches save 
     assert.equal(MOD_SANDBOX.isGameStateKey('fb5_clan_state_v1'), true);
     assert.equal(MOD_SANDBOX.isGameStateKey('fb5_sfx'), false);
     assert.equal(MOD_SANDBOX.isGameStateKey('fb5_bgm'), false);
-    assert.equal(MOD_SANDBOX.isGameStateKey('mod_smart_afk_cfg_v1'), false);
+    assert.equal(MOD_SANDBOX.isGameStateKey('mod_wb_last_tab_v1'), false);
+    assert.equal(MOD_SANDBOX.isGameStateKey('mod_smart_afk_cfg_v1'), true);
     assert.equal(MOD_SANDBOX.isGameStateKey('afk_toggles_v1'), false);
 });
 

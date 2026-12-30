@@ -589,9 +589,22 @@
   // ⚠ 結算期間(catchingUp)一律跳過:錨點只能由檢查點以「已結算到的時間點」推進——
   //   否則心跳/存檔/落點 changeMap 把錨點蓋成「現在」,結算一被中斷整段離線時間就此蒸發(2026-07-10 修)。
   //   結算尾的存檔沒成功(_anchorHold)時也跳過:收益只在記憶體,錨點先跑掉的話重整後那段時間就沒了。
+  // v6.0.3 P0-1：2D 停留可補時間（排除正式戰鬥實際模擬步數），由單一入口 stamp() 扣抵寫入錨點
+  function getRpgPendingMs(nowMs) {
+    try {
+      var mc = window.L1_MODE_CTRL;
+      if (mc && typeof mc.getRpgPendingMs === 'function') {
+        var ms = Number(mc.getRpgPendingMs(nowMs)) || 0;
+        return Math.min(CAP_MS, Math.max(0, Math.floor(ms)));
+      }
+    } catch (e) {}
+    return 0;
+  }
   function stamp() {
     if (catchingUp || _anchorHold) return;
-    stampCore(Date.now());
+    var now = Date.now();
+    var pending = getRpgPendingMs(now);
+    stampCore(Math.max(0, now - pending));
   }
   // 🔐 本分頁能不能寫存檔(真值在 mod/mod-writer-lock.js;沒有那支模組時照常可寫)。
   //   唯讀分頁蓋錨點 = 把正在玩的那個分頁的離線時間吃掉。
@@ -1117,6 +1130,7 @@
     function wallHoldsRestore() { _wallHolds.forEach(function (h) { h.obj.until = h.orig; }); }
     wallHoldsApply();
 
+    var isRpgReturn = !!(timing && timing.source === 'rpg-return');
     var sliceMs = sliceFor(totalTicks);   // 依補跑長短決定畫面更新間隔:短→順、長→快
     var isClimb = !!(prePride && prePride.climb && !prePride.ranked && typeof enterPrideFloor === 'function');   // 排名挑戰不自動續
     var isObl = !isClimb && !!(preObl && preObl.phase && typeof enterOblivionMap === 'function');   // 🏝️ 遺忘之島旅程:同攀登,還原 state.oblivion 後用 enterOblivionMap 進場(島地圖非選單地圖)
@@ -1131,22 +1145,24 @@
     prevFf0 = state.ff; prevInTick0 = state.inTick;
     state.ff = true; state.inTick = true;        // 先靜音,再切到關閉時所在的位置
     if (isClimb) {
-      // 攀登:還原原作不存檔的攀登旗標,用 enterPrideFloor 進場(ff=true 故不碰 DOM);補跑期間照常爬樓/撞死即停
-      state.prideClimb = true;
-      state.prideRanked = !!prePride.ranked;
-      state.prideFloor = prePride.floor || 2;
-      if (prePride.startMs) state.prideStartMs = prePride.startMs;
-      enterPrideFloor(state.prideFloor);
+      if (!isRpgReturn || !state.prideClimb) {
+        // 攀登:還原原作不存檔的攀登旗標,用 enterPrideFloor 進場(ff=true 故不碰 DOM);補跑期間照常爬樓/撞死即停
+        state.prideClimb = true;
+        state.prideRanked = !!prePride.ranked;
+        state.prideFloor = prePride.floor || 2;
+        if (prePride.startMs) state.prideStartMs = prePride.startMs;
+        enterPrideFloor(state.prideFloor);
+      }
     } else if (isObl) {
-      // 遺忘之島:還原原作不存檔的旅程旗標,用 enterOblivionMap 進場(ff=true 故不碰 DOM)。
-      // 補跑期間「途中擊敗傳送門→進本島」由原作 settleDeadMobs 內的 state._oblivionAdvance 流程自動處理。
-      state.oblivion = preObl.phase;
-      state._oblivionAdvance = false;
-      enterOblivionMap(huntMap);
-    } else {
+      if (!isRpgReturn || !state.oblivion) {
+        // 遺忘之島:還原原作不存檔的旅程旗標,用 enterOblivionMap 進場(ff=true 故不碰 DOM)。
+        state.oblivion = preObl.phase;
+        state._oblivionAdvance = false;
+        enterOblivionMap(huntMap);
+      }
+    } else if (!(isRpgReturn && typeof mapState !== 'undefined' && mapState && mapState.current === huntMap)) {
       gotoMap(huntMap);
       // 🌑 聖地 BOSS 房離線續戰：視同「繼續打你關遊戲時正在打的那隻（已付過入場費）」→ 第一隻免費、之後每次復活扣 1 入場道具
-      //   （sanctBossRespawnCharge 於 state.ff 照扣；扣光被踢回長老會議廳、後續空轉自然停）。
       if (typeof SANCT_RESPAWN_COST !== 'undefined' && SANCT_RESPAWN_COST[huntMap]) mapState._sanctBossSpawned = false;
     }
 
@@ -1793,43 +1809,41 @@
     if (climbSegs && segFloor > 0) climbSegs.push(climbSegDelta(segFloor, segStart, after));
 
     // 結算後落點:陣亡(或拿不到狩獵圖)→ 回村莊甦醒;存活 → 接回原本掛機的位置繼續掛。
-    // 回狩獵圖前先補滿 HP/MP(等同「甦醒」),避免一上圖就低血暴斃。
+    // v6.0.3 P0-1：source='rpg-return' 存活收尾嚴禁免費補滿血魔，亦不於同地圖無故重進重生怪物。
     if (died) { try { delete player._offStats; } catch (e) {} }   // 💾 撞死 → 這套統計不可信(快取簽章代表的配置會死),清除、下次照常取樣
     player.dead = false;
     if (isClimb) {
       if (died) {
-        // 撞死即停:比照原作 revive() 的「塔中死亡回城」——排名先依目前樓層結算,再結束攀登、回村
         try { if (state.prideClimb && state.prideRanked && typeof prideRecord === 'function') prideRecord(state.prideFloor || 2); } catch (e) {}
         state.prideClimb = false; state.prideRanked = false; state.prideFloor = 0;
         gotoMap(homeTown());
       } else if (state.prideClimb) {
-        // 存活且仍在攀登 → 補滿 HP/MP,回到目前樓層(補跑期間可能已往上爬)繼續
-        try { if (player.mhp) player.hp = player.mhp; if (player.mmp) player.mp = player.mmp; } catch (e) {}
-        state.ff = prevFf0; state.inTick = prevInTick0;   // 攀登存活:先還原 ff,enterPrideFloor 才會渲染戰鬥畫面
-        enterPrideFloor(state.prideFloor || 2);
+        if (!isRpgReturn) {
+          try { if (player.mhp) player.hp = player.mhp; if (player.mmp) player.mp = player.mmp; } catch (e) {}
+        }
+        state.ff = prevFf0; state.inTick = prevInTick0;
+        if (!isRpgReturn) enterPrideFloor(state.prideFloor || 2);
       } else {
-        // 攀登於補跑期間自然結束(爬到頂被原作結算)→ 落到村莊
         gotoMap(homeTown());
       }
     } else if (isObl) {
       if (died) {
-        // 撞死即停:比照原作 revive() 的「旅程中死亡回村並結束旅程」
         state.oblivion = null; state._oblivionAdvance = false;
         gotoMap(homeTown());
       } else {
-        // 存活 → 補滿 HP/MP,留在島上(補跑期間可能已從途中進到本島)續掛;state.oblivion 維持不動,saveGame 後由 stamp 續記旅程
-        try { if (player.mhp) player.hp = player.mhp; if (player.mmp) player.mp = player.mmp; } catch (e) {}
-        state.ff = prevFf0; state.inTick = prevInTick0;   // 先還原 ff,enterOblivionMap 才會渲染戰鬥畫面
-        enterOblivionMap(mapState.current);
+        if (!isRpgReturn) {
+          try { if (player.mhp) player.hp = player.mhp; if (player.mmp) player.mp = player.mmp; } catch (e) {}
+        }
+        state.ff = prevFf0; state.inTick = prevInTick0;
+        if (!isRpgReturn) enterOblivionMap(mapState.current);
       }
     } else if (!died && huntMap) {
-      // 🔧 軍王之室:只有「補跑期間真的因鑰匙用完被原作傳回村(kingLeftRoom)」才把落點放村莊。
-      //   不要只看「背包 0 鑰匙」——用最後一把鑰匙進場(進場即扣→0 鑰匙)、軍王還沒打死就短暫離線回來的人,
-      //   應留在房內續打,不能因「0 鑰匙」被誤傳回村。
       if (isKing && kingLeftRoom) {
         gotoMap(homeTown());
-      } else {
+      } else if (!isRpgReturn) {
         try { if (player.mhp) player.hp = player.mhp; if (player.mmp) player.mp = player.mmp; } catch (e) {}
+        gotoMap(huntMap);
+      } else if (typeof mapState === 'undefined' || !mapState || mapState.current !== huntMap) {
         gotoMap(huntMap);
       }
     } else {
@@ -1843,10 +1857,35 @@
     // 重啟 live loop(startGameTimers 內含去重,且重設 _loopLast=null → 不會把結算花掉的真實秒數再補一次)
     try { startGameTimers(); } catch (e) {}
 
-    // 持久化離線收益(否則玩家在下次自動存檔前重載會丟失);saveGame 同時會蓋上新時間戳
+    // v6.0.3 P0-1：若屬 rpg-return，先將已結算識別寫入角色再落盤；落盤成功才清 pending 並蓋回現在錨點，失敗則撤銷識別並保留 _anchorHold
+    var _rpgSid = isRpgReturn && timing && timing.sessionId ? String(timing.sessionId) : '';
+    var _rpgPrevIds = null;
+    if (_rpgSid) {
+      try {
+        _rpgPrevIds = Array.isArray(player._rpgReturnSettledIds) ? player._rpgReturnSettledIds.slice() : null;
+        if (!Array.isArray(player._rpgReturnSettledIds)) player._rpgReturnSettledIds = [];
+        if (player._rpgReturnSettledIds.indexOf(_rpgSid) < 0) player._rpgReturnSettledIds.push(_rpgSid);
+        if (player._rpgReturnSettledIds.length > 16) player._rpgReturnSettledIds = player._rpgReturnSettledIds.slice(-16);
+      } catch (eSid) {}
+    }
     var _finalSaved = false;
     try { _finalSaved = typeof saveGame === 'function' && saveGame() === true; } catch (e) {}
+    if (_rpgSid && !_finalSaved) {
+      try {
+        if (_rpgPrevIds === null) delete player._rpgReturnSettledIds;
+        else player._rpgReturnSettledIds = _rpgPrevIds;
+      } catch (eRv) {}
+    }
     if (timing && !_finalSaved) _anchorHold = true;
+    if (isRpgReturn && _finalSaved) {
+      try {
+        var mcDone = window.L1_MODE_CTRL;
+        if (mcDone && typeof mcDone.clearRpgPending === 'function') mcDone.clearRpgPending(_rpgSid || undefined);
+      } catch (eCl) {}
+    }
+    if (timing && typeof timing.onSettled === 'function') {
+      try { timing.onSettled({ saved: _finalSaved, done: done, died: died }); } catch (eCb) {}
+    }
 
     var kingInfo = null;
     if (isKing) {
@@ -2015,6 +2054,115 @@
     runCatchup(Math.max(0, ticks), ticks > OVERLAY_MIN_TICK, savedMap, prePride, preObl, { closeTs: last, loginTs: now });   // timing → 供寫離線歷史紀錄(done>0 才會真的記)
   }
 
+  // ----- v6.0.3 P0-1：2D 離場統一結算 API（共用離線資格、分片快轉與檢查點，禁止免費補滿血魔） -----
+  var _rpgReturnInFlight = false;
+  async function settleRpgReturn(context) {
+    var ctxObj = context && typeof context === 'object' ? context : {};
+    var sid = ctxObj.sessionId ? String(ctxObj.sessionId) : '';
+    var clearAndResume = function (resumeTimers) {
+      try {
+        var mc = window.L1_MODE_CTRL;
+        if (mc && typeof mc.clearRpgPending === 'function') mc.clearRpgPending(sid || undefined);
+      } catch (e) {}
+      if (resumeTimers) {
+        try { startGameTimers(); } catch (eT) {}
+      }
+      try { stamp(); } catch (eS) {}
+    };
+    if (_rpgReturnInFlight || catchingUp) {
+      return { ok: false, settled: false, reason: 'catchup_in_progress' };
+    }
+    if (!validSlot() || !state || !state.running || !player || !player.cls) {
+      clearAndResume(false);
+      return { ok: true, settled: false, reason: 'not_running' };
+    }
+    if (!canWrite()) {
+      return { ok: false, settled: false, reason: 'cannot_write' };
+    }
+    if (ctxObj.slot && Number(ctxObj.slot) !== Number(currentSlot)) {
+      return { ok: false, settled: false, reason: 'slot_mismatch' };
+    }
+    if (sid && Array.isArray(player._rpgReturnSettledIds) && player._rpgReturnSettledIds.indexOf(sid) >= 0) {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: 'already_settled' };
+    }
+    if (player.dead) {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: 'player_dead' };
+    }
+    try {
+      if (window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive()) {
+        clearAndResume(true);
+        return { ok: true, settled: false, reason: 'sandbox_active' };
+      }
+    } catch (eSb) {}
+
+    var rawMs = Number(ctxObj.pendingMs);
+    if (!Number.isFinite(rawMs)) rawMs = getRpgPendingMs(Date.now());
+    var ms = Math.min(CAP_MS, Math.max(0, Math.floor(rawMs)));
+    var ticks = Math.floor(ms / TICK_MS);
+    if (ticks <= 0) {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: 'below_min_tick', ms: ms };
+    }
+
+    var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : readMap();
+    var prePride = (state && state.prideClimb)
+      ? { climb: true, ranked: !!state.prideRanked, floor: state.prideFloor || 2, startMs: state.prideStartMs || 0 }
+      : null;
+    var preObl = (state && state.oblivion) ? { phase: state.oblivion } : null;
+    var isClimb = !!(prePride && prePride.climb && !prePride.ranked);
+    var isObl = !!(preObl && preObl.phase && typeof enterOblivionMap === 'function');
+
+    if (prePride && prePride.climb && prePride.ranked) {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: 'pride_ranked' };
+    }
+    if (curMap === 'rift_battle' || curMap === 'afk_dummy') {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: 'ineligible_map', map: curMap };
+    }
+    if (!isClimb && !isObl) {
+      var asMerc = false;
+      try { asMerc = (typeof currentRoleIsMercenary === 'function') && currentRoleIsMercenary(); } catch (eM) {}
+      if (asMerc) {
+        clearAndResume(true);
+        return { ok: true, settled: false, reason: 'mercenary' };
+      }
+      if (!curMap || curMap.indexOf('town_') === 0) {
+        clearAndResume(true);
+        return { ok: true, settled: false, reason: 'in_town', map: curMap };
+      }
+      if (typeof isSiegeArea === 'function' && isSiegeArea(curMap)) {
+        clearAndResume(true);
+        return { ok: true, settled: false, reason: 'siege_area', map: curMap };
+      }
+      if (typeof DB !== 'undefined' && DB.maps && !DB.maps[curMap]) {
+        clearAndResume(true);
+        return { ok: true, settled: false, reason: 'special_map', map: curMap };
+      }
+    }
+
+    _rpgReturnInFlight = true;
+    var now = Date.now();
+    var resInfo = { saved: false, done: 0, died: false };
+    try {
+      await runCatchup(ticks, ticks > OVERLAY_MIN_TICK, curMap, prePride, preObl, {
+        closeTs: now - ms,
+        loginTs: now,
+        source: 'rpg-return',
+        sessionId: sid,
+        onSettled: function (info) { if (info) resInfo = info; }
+      });
+      if (resInfo.saved) {
+        try { stamp(); } catch (eSt) {}
+      }
+      return { ok: resInfo.saved, settled: true, ticks: resInfo.done, requestedTicks: ticks, ms: ms, saved: resInfo.saved, died: resInfo.died };
+    } finally {
+      _rpgReturnInFlight = false;
+    }
+  }
+
   // ----- 核心掛點(loadGame / saveGame / changeMap 直呼;2026-07-10 起不再 monkey-patch) -------
   // 蓋錨點:js/13 saveGame 與 js/11 changeMap 的結尾呼叫(「切圖後馬上關瀏覽器」時 5 秒心跳來不及,由 changeMap 當下記錄)
   window.offlineStamp = stamp;
@@ -2067,6 +2215,7 @@
     version: '2.0.0',   // 2.x=核心版(js/offline.js);1.x=外掛版(afk-offline.js,已退役)
     capHours: CAP_HOURS,
     stamp: stamp,
+    settleRpgReturn: settleRpgReturn,
     noteSaved: function () { _anchorHold = false; },   // 對外:角色已落盤(物品交易不經 saveGame,由 js/13 通知)
     readTs: readTs,
     mapName: mapName,   // 對外:地圖 id→中文名(供 afk-mobile 在匯入頁顯示「掛在哪張地圖」)

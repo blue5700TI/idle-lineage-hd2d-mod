@@ -4,16 +4,28 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v6.0.2 GPT-6.3-Astra 終審殘留 3 P1＋3 P2 全清，已本地驗證提交，準備最終 GO 複核）
+## 目前狀態（2026-12-30 · v6.0.3 體質止血版已完成本地驗證提交，準備推進 v6.0.4 懶人智慧化與入口減法）
 
-- **最新已驗證版本 `v6.0.2`（`1230-1850` / `code-5dcc76f1dbe3`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.9.2`（`de004ed05`），本地領先 `v5.9.3`、`v6.0.0`、`v6.0.1`、`v6.0.2` 四筆提交。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1850` / `code-5dcc76f1dbe3`）。
-- **使用者與三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - 路線定案：`v5.9.3`（已完成）→ `v6.0.0`（已完成）→ `v6.0.1`（Opus 18 項清零，已完成）→ **`v6.0.2`（GPT 終審 3 P1＋3 P2 全清，本版已完成）** → **`v6.1.0`《風木破門攻城戰》**。
-- **下一步**：① 派 GPT-6.3-Astra 快速複核 `v6.0.2` 取得正式 🟢 GO 判定後，經使用者親口同意推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v6.0.2`）；② 下一大功能按定案推進 `v6.1.0`《風木破門攻城戰》。
-- **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
+- **最新已驗證版本 `v6.0.3`（`1230-2246` / `code-7c2aa1d874e3`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-2246` / `code-7c2aa1d874e3`）。
+- **三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
+  - 暫緩 `v6.1.0`《風木破門攻城戰》，依序完成 **`v6.0.3`（體質止血，本版已完成）** → **`v6.0.4`（懶人智慧化＋真減法，相對 `v6.0.3` 程式碼淨減 ≥ 300 行）** → 驗收後再重啟 `v6.1.0`。
+- **下一步**：① 視使用者意願立即推進 **`v6.0.4`（掛機助手 3 選 1 懶人模式＋5 項白名單分角色設定＋移除桌機重複寬版工作台／小彈窗／戰況入口＋殿堂「再戰上次」）**，或先請跨模型複審／推送 `v6.0.3`。
+- **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.0.3 體質止血版：2D 停留收益補算（方案 C 加強版）× Phaser 洩漏根除 × 沙盒預設全隔離 × 連戰待領持久化去重 × 真實 2D 冒煙守門（1230-2246 · Antigravity 依三模型拍板規格實作，基準 416f5dac2）**
+  - **P0-1 2D 停留收益補算（`core/mode-controller.js`、`core/offline-engine.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-scene.js`、`rpg/rpg-save-bridge.js`）**：
+    - `L1_MODE_CTRL` 追蹤 `rpgSession`（累計實際經過時間並依 `engine.advance()` 回傳步數 × 50ms 扣除正式戰鬥模擬時間，上限 24 小時，進場前未掛機／死亡／沙盒自動排除）；
+    - `core/offline-engine.js` 單點修改 `stamp()` 寫入 `now - getRpgPendingMs(now)`（中途關頁下次登入離線無縫接手），新增正式 API `__afk.settleRpgReturn(context)` 統一走既有離線分片結算並支援 `source: 'rpg-return'`（嚴禁離場免費補滿血魔、不於同圖無故重生怪物、綁定角色 `_rpgReturnSettledIds` 隨存檔落盤防重複、存檔失敗保留 `_anchorHold` 與待補時間）；`syncBeforeExit()` 改為誠實回傳 `ok: !!saved`。
+  - **P1-1 Phaser 實例洩漏根除（`rpg/rpg-scene-assets.js`、`rpg/rpg-scene.js`）**：
+    - 新增 `createPhaserTracked`／`destroyPhaserClean`（正常離場與 `rollbackOpen()` 共用），追蹤並精準拆除 Phaser 同步建構與非同步 `boot()`/`InputPlugin` 期間掛載於 `document`/`window` 的監聽器、中止進行中 Loader 請求、強制同步推進 `pendingDestroy`、並解除 `Phaser.GameObjects.Graphics.TargetCamera` 指向舊場景／管理器的參照（保留單例本體防後續 `setScene` 報錯）；
+    - 真 Chrome 20 輪連續進出壓力實測：`round-1 / round-10 / round-20` 存活 `Phaser.Game` 全程 **`0 / 0 / 0`**（10→20 輪 DOM `4,162 → 4,162` 零增長、JS heap `14.46 → 14.56 MB` 平線、`0 pageerror`）。
+  - **P1-2 沙盒預設全隔離（`mod/mod-sandbox-rules.js`）**：改為所有 `mod_*` 進度鍵預設隔離（涵蓋守城帳本、傲慢之塔帳本、連戰待領、智慧掛機與未來新系統），僅明列跨分頁寫入鎖（`mod_private_write_epoch_v1`、`mod_private_mode_meta_v1`）、沙盒控制鍵與純介面偏好例外。
+  - **P1-3 連戰待領持久化去重（`rpg/rpg-save-bridge.js`、`rpg/rpg-scene-hall-modal.js`）**：待領清單改存 `localStorage`（自動一次性遷移舊 `sessionStorage`），並於 `player.modBossSigils.committedRushIds` 隨角色存檔持久化去重，跨重載絕不重複發獎、存檔失敗整筆回滾可重領。
+  - **P1-4＋P2-1～P2-5 效能、正確性與衛生收斂（`scripts/smoke-hooks.mjs`、`ui/l1-window-manager.js`、`mod/mod-assistant.js`、`core/game-settings.js`、`mod/mod-workbench.js`、`rpg/rpg-scene.js`、`HANDOFF.md`）**：`smoke-hooks.mjs` 新增真實 `.testdata/` 槽 3 2D 停留補算＆殘血不免費補滿＋10 輪進出 CDP 強制 GC 零 `Phaser.Game` 殘留＋第 11 輪重開守門；`countSavedRoles()` 改事件失效快取＋掃到 2 名早停（60 秒掛機 0 次多餘 `slotSummary()` 解壓）；`mod-assistant.js` 讀殿堂帳本補角色範圍防串角；統一智慧掛機文案、移除「（v6.0）」與工程詞、收斂未帶 `?v=` 後備圖集來源（`rpg-scene.js` 嚴守 `1,396/1,400`），並依規範精簡本交接文件「最近完成」保留最近 10 條。
+  - **驗證**：新增 `tests/unit/v603-stability-and-return-catchup.test.mjs`（6 大組全過）；雙簽章（`1230-2246` / `code-7c2aa1d874e3`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（68 支測試檔 568/568、`FORBIDDEN_HITS=0`、含 2D 真實停留補算與 10 輪無洩漏冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測、真實帶傭兵存檔樣本。
 
 - **v6.0.2 GPT-6.3-Astra 終審殘留 3 P1＋3 P2 全數清零收口包（1230-1850 · Antigravity 依 GPT 故障注入修復，基準 712724d06）**
   - **3 項 P1 修復（`rpg/rpg-scene-hud.js`、`rpg/rpg-siege-defense.js`、`rpg/rpg-siege-hud.js`、`scripts/verify-endless-split-defense.mjs`）**：
@@ -126,134 +138,8 @@
   - **實景大底圖徹底拔除幾何方塊柱（`rpg/map-prototype.js`、`rpg/rpg-scene-renderer.js`）**：真 Chrome 實拍抓出 `standaloneVisual` 在實景大底圖下退回單色方塊柱，立即移除；黑長者／長老 3 座 `terrainCover`（`(11,18)/(18,17)/(18,9)`）100% 對齊大底圖真實風化斷柱，吉爾塔斯 6 座外緣黑曜方尖碑歸位大底圖原座標並如實調整文案，重拍真 Chrome 兩張 `1280×800` 截圖（`.scratch/v572-verify/v573_{blackelder,giltas}.png`）親眼確認零方塊完美融景、`0 console.error`／`0 HTTP>=400`。
   - **驗證**：擴充 `tests/unit/v571-opus-redteam-fixes.test.mjs` 與對齊 `tests/unit/v560-classic-arenas.test.mjs`；雙簽章（`1230-1352` / `code-b87cb3cfc5a2`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、63 支單元測試 539/539、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
-- **v5.7.2 Codex GPT-6.3-Astra 跨模型紅隊終審 10 項全清止血包（1230-1316 · Antigravity 依 GPT 故障注入報告修復，基準 f13c0b607）**
-  - **P0 阻塞級修復（`core/save-engine.js`）**：
-    - **P0-NEW-1 整包還原失敗完整回滾＋消除順序相依重試錯誤**：`applyPack()` 於 `localStorage.clear()` 前建立完整原裝置鍵值快照 `_snapshotLocalStorage()`，任一鍵最終寫入失敗立即 `_rollbackLocalStorage()` 逐鍵復原並於 `runApply()` 恢復遊戲計時器；重試改保留已壓縮之最小候選值 `candVal`（不再退回未壓縮原字串）；
-    - **P2-NEW-4 精準白名單排除明文鎖**：`RESTORE_LZ_WHITELIST` 精確限定已知走 `_lzGet()` 解壓之 4 類鍵與合法後綴，嚴格排除 `fb5_clan_state_v1_lock` 與所有明文設定鍵。
-  - **5 項 P1 戰鬥與尋路修復（`rpg/rpg-combat.js`、`rpg/rpg-companion-ai.js`）**：
-    - **P1-NEW-1 反傷停手清排隊技＋跨場恢復**：克特／吉爾塔斯反傷停手時同步清 `pendingSkillSlot` 與 `path` 零反彈，`recallToSafeZone`／`revivePlayer`／`setMap` 自動恢復 `state.autoAttack = true` 不殘留停手；
-    - **P1-NEW-2 王族戰歌全系統一**：抽出 `getActiveRoyalBannerBonus()` 同步套用主角物理、法師魔力彈、幻術奇古獸、主角主動法術與同伴魔攻／魔法技，到期精準歸零；
-    - **P1-NEW-3 騎士留冷卻搶斷＋真實施法點座標**：非蓄力且騎士／主角血量健康時真正保留【衝擊之暈】冷卻給首領蓄力搶斷，`tryInterruptTarget` 事件 `castU`/`castV` 改報真實 `cast.castU`/`cast.castV`；
-    - **P1-NEW-4 掩體持久 A* 尋路消除原地震盪**：為 `[C]` 掩體新增持久 `_coverTarget`/`_coverPath` 逐節點跟隨，黑長者 1/4 人掩護率由 `0% → 81.5%`、長老 1/4 人由 `0%/7.9% → 47.9%/71.2%`；
-    - **P1-NEW-5 掩體選點嚴禁進熔岩**：`resolveCoverHoldSpot` 嚴格排除 `GROUND.LAVA_EDGE (7)`，實測吉爾塔斯 `[C]` 119 幀 **0 幀踩熔岩**且掩護率達 `93%+`。
-  - **3 項 P2 拋光（`rpg/map-prototype.js`、`rpg/rpg-scene-renderer.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-combat.js`）**：吉爾塔斯 4 座內側方尖碑與黑長者／長老 2 座內移斷柱加 `standaloneVisual: true` 與主題色調，於 HD 大底圖上同步渲染高清柱體確保視覺與碰撞 1:1 重合；妖精三重矢補齊倒地即停，妖精／龍騎 `hits` 回報實際出手數；`resetSquadTacticStates` 補清王族 `preciseUntil`/`preciseAmp` 與 `_coverPath`。
-  - **驗證**：全面升級 `tests/unit/v571-opus-redteam-fixes.test.mjs`（補齊真實 `LZString` 配額故障注入、鍵順序互換、5 王 × 全 1~8 人隊伍 40 組壓測、全系戰歌實傷與到期歸零、反傷停手清排隊、騎士留冷卻與斷招座標、妖精龍騎倒地 `hits=1`、3 圖 `[C]` 掩護率與零熔岩）；雙簽章（`1230-1316` / `code-3570f5670a5f`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、63 支單元測試 539/539、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：吉爾塔斯／黑長者新增可視內柱之真 Chrome 畫面目視（待需要時重拍）、實體手機實機觸控、整夜長掛實機觀測。
 
-- **v5.7.1 Claude Opus 5.6 紅隊複審全數清零止血包（1230-1242 · Antigravity 依 Opus 5.6 實測報告修復，基準 4e4bcbbb1）**
-  - **P0 阻塞級修復（`rpg/rpg-companion-ai.js`）**：
-    - **P0-1 騎士打四大龍整場卡 CHASE 不出手**：`resolveClassSiegeSpot` 中 `reachBase` 由 `tgt.hitboxRadius - 0.6`（`3.0`，與 `holdDist = 3.0` 及 `0.05` 停步容差撞死）修正為 `Math.max(2.4, tgt.hitboxRadius - 1.1)`（`2.5`，對齊 `GILTAS_SIEGE_RADIUS`），實測 5 巨型王 × 隊伍 1/2/4/6/8 人共 25 組 60 秒內全數正常出手與斷招。
-  - **7 項 P1 高影響修復（`core/save-engine.js`、`rpg/rpg-combat.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-scene-hud.js`、`rpg/map-prototype.js`）**：
-    - **P1-1 整包還原壓縮白名單對齊真實鍵名**：將壓縮白名單修正為真實走 `_lzGet()` 解壓之 4 鍵（`lineage_idle_save_`、`fb5_pet_roster`、`lineage_idle_warehouse`、`fb5_clan_state_v1`），徹底移除無白名單之明文壓縮後備，杜絕把 `afk_hist_*`／`mod_smart_afk_*`／`mod_squad_*`／`fb5_mercenary_employment_v1_*`／`fb5_deleted_role_guards_v1` 壓成 `LZ1:` 導致重載變空；小鍵撞配額時改回頭壓縮已寫入的白名單大鍵騰空間後再原樣重寫。
-    - **P1-2 法師自動聖結界不觸發**：`player` 初始物件補 `mercBarrierUntil: 0, mercBarrierMult: 1`，判斷式改用 `(hooks.player.mercBarrierUntil || 0)`，實測未按 `[X]` 也會在低血／王蓄力時自動套盾。
-    - **P1-3 王族戰歌無實傷＋清理兩處誤貼**：移除前版誤貼到 `beginManualMove` 與 `executeCompanionStrike` 的殘碼；將 `royalBanner` 正式封裝進 `sharedBuffs.merc_royal_banner` 並接入 `getPlayerAttacker()`，實測主角與同伴皆真實吃滿戰歌增傷命中。
-    - **P1-4 熱鍵 `1` 防繞過暈眩＋反傷明確停手**：刪除 `toggle_attack` 繞過 `isPlayerStunned()` 的立即出刀，交由主迴圈安全執行；當目標處於克特反傷架勢或吉爾塔斯血壁時按 `1` 即時切換停手並顯示「已暫停普攻（避開反傷）」。
-    - **P1-5 黑暗妖精主動繞背**：新增 `computeDarkFlankStep()` 並接入 `stepCompanions`，進射程後若仍在首領正面會邊打邊沿圓弧繞至背側（30 秒實測在王背後時間佔比 `>= 40%`）。
-    - **P1-6 吉爾塔斯／黑長者掩體柱真實可用**：吉爾塔斯 4 座 `terrainCover` 方尖碑移入內緣岩台 `(8,13)/(10,8)/(16,8)/(11,19)`（避開 `u=14` 正南測試點），黑長者／長老外緣 2 柱移至 `(8,5)/(11,18)`，實測全部掩體柱背後皆具備真實可躲格。
-    - **P1-7 騎士斷招真暈眩＋留冷卻搶斷**：補寫 `targetMob.stunUntil = now + 2.0` 與 `stunSec`/`staggerMult`/`castU`/`castV`，移除無效 `cast.uninterruptible`，且首領無蓄力高血時優先留【衝擊之暈】冷卻搶斷蓄力大招。
-  - **6 項 P2 防禦與體驗拋光（`rpg/rpg-combat.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-scene-vfx.js`）**：`setMap`／復活／回安全區統一呼叫 `resetSquadTacticStates()` 清空戰術指令、戰歌、結界、嘲諷、堅固與首領破甲／削弱殘留；龍騎屠宰者迴圈與吸血前檢查 `comp.state !== 'DOWNED' && comp.hp > 0` 防死後回血；法師補血移至 `[C]` 掩體判斷前讓保命期間照常救人；`[C]` 直線受阻改走 `iso.findPath` 繞障；`companion_attack` 帶 `ev.classSkill` 時略過普攻飛箭消除三重矢特效重疊。
-  - **驗證**：新增 `tests/unit/v571-opus-redteam-fixes.test.mjs`（4 大組硬核實戰壓測，含 5 巨型王 × 5 隊伍人數 60 秒全量掃描）；雙簽章（`1230-1242` / `code-8b2fda69f919`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、63 支單元測試 539/539、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：未另開真 Chrome 重拍實戰截圖（本次為純邏輯／站位／存檔修復，已由 Node 60 秒實戰壓測與真瀏覽器冒煙覆蓋）、實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.7.0 八職分身傭兵 AI 深度特化＋戰場一鍵戰術指令系統（1230-0820 · Antigravity 獨力實作，基準 40ff33c09）**
-  - **獨立按需子模組 `rpg/rpg-companion-ai.js`（`MOD_RPG_COMPANION_AI`，第 16 支按需子模組，登入頁 0 KB，0 Emoji，Node 單元測試自動 `require` 互通）**：
-    - **全 8 大職業分身傭兵專屬戰術行為與站位特化（`CLASS_AI_SPECS`、`resolveClassSiegeSpot`、`computeElfKiteStep`、`tryCastClassTacticSkill`）**：
-      - **騎士**：正面扛線（`aggroWeight: 8.0`），首領蓄力時主動以【衝擊之暈】嘗試斷招開破綻（平常 45%／護主期間 75%）並啟動 5 秒【堅固防護】減傷 28%＋挑釁嘲諷（仇恨 `×2.5`）；
-      - **法師**：首領蓄力或主角低血優先為主角套上 4.5 秒【聖結界】（減傷 25%），安全空檔轟出 `1.75×` 火系【流星雨】；
-      - **妖精**：維持 5 格安全距離（貼王 `<2.6` 格自動後撤風箏不硬吃順劈），週期連射【三重矢】（`0.78×3` 三連箭特效壓制）；
-      - **黑暗妖精**：主動繞至首領背面避開正面扇形龍息，施放【破壞盔甲】掛 5.5 秒全隊 `+14%` 易傷；
-      - **王族**：吹響【灼熱武器】6.5 秒全隊戰歌（全隊傷害 `+6`、命中 `+4`）並標記【精準目標】；
-      - **龍騎士**：三連【屠宰者】（`0.72×3`）並依實傷 18% 汲取生命續航；
-      - **幻術士**：無視半數魔抗【心靈破壞】並掛 5.5 秒【心靈削弱】降低首領傷害 12%；
-      - **戰士**：雙斧重劈【泰坦裂地】（`1.85×`＋`1.4×` 破綻部位傷害），半血以下同步觸發【泰坦狂怒】減傷 22%。
-    - **戰場即時「一鍵戰術指令」系統（`[Z]` 集火強攻 / `[X]` 護主防守 / `[C]` 掩體保命，`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-vfx.js`、`styles/rpg-scene.css`，維持 `rpg-scene.js` `1,377<=1,400` 與 `rpg-scene-hud.js` `2,196<=2,200` 行）**：
-      - `[Z] 集火`（8s / CD 18s）：全隊分身傭兵傷害 `+15%`、移速 `+15%`、立即縮減職業技冷卻 50%；
-      - `[X] 護主`（8s / CD 18s）：騎士／戰士強制嘲諷扛正面、法師立即替主角套聖結界並加速補血；
-      - `[C] 掩體`（6s / CD 16s）：全隊自動尋路躲至最近 `terrainCover` 掩體柱後方（無柱則拉開 7.2 格安全帶）並回復 8% HP；
-      - 同步於 BOSS 條戰術區新增古銅暗金單行 3 格指令列（`#rpg-order-bar`）與全 8 職原廠 `Sprite.pak` 施法特效、飄字與戰報日誌（並修正同伴斷招事件補齊 `stunSec: 2.5` 杜絕 `undefineds`）。
-  - **驗證**：新增 `tests/unit/v570-companion-ai-orders.test.mjs`（4 項，涵蓋全 8 職招牌技觸發、黑妖繞背＋妖精風箏、三條一鍵指令與衛生守門）並更新 `v412-rpg-scene-modular.test.mjs`（16 支按需子模組）；雙簽章（`1230-0820` / `code-01e5b0a2aff7`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、62 支單元測試 535/535、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入滿等真實存檔打水龍法利昂實測（`.scratch/v570-verify/run-v570-live.mjs`，登入頁 0 請求 `rpg-companion-ai.js`、`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼覆核 2 張實戰截圖（騎士連續打斷寒冰噴吐與巨水炮、法師轟流星雨、妖精連射三重矢、峰值 DPS `1,057`、`[C]` 指令全員躲至內角斷柱後方）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.6.1 滿等老手（Lv.84–85・7 存檔）深度實玩體檢全套修復包（1230-0742 · Antigravity 獨力實作，基準 3b84e840c）**
-  - **2D 討伐殿堂實戰與 HUD 修復（`rpg/rpg-combat.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-hall-modal.js`、`styles/rpg-scene.css`，維持 `rpg-scene.js` `1,394<=1,400` 與 `rpg-scene-hud.js` `2,189<=2,200` 行，0 Emoji）**：
-    - 修復水龍法利昂實戰本尊輸出 `0%` 雙根因：① `computePhysicalHit()` 補齊 `mob.role === 'boss'` 套用原版頭目物理命中軟下限（對齊 `js/03-combat-core.js` `physicalHitSoftFloor`）；② 熱鍵 `1`／`F5`（`toggle_attack`）改為鎖定目標並持續普攻、立即嘗試出刀，杜絕誤關 `autoAttack` 導致角色站在王前發呆；
-    - 2D 嵌入式模式在右側放置端 Buff 列顯示時（`html.l1-buff-bar-visible`），`#rpg-dps-dock` 自動左移讓位 `calc(var(--l1-buff-size, 32px) + 26px)` 並提權 `z-index: 22`，與 Buff 列清晰並排零遮擋；
-    - 進 2D 殿堂後左下角圓章維持顯示角色真實 `MR`（不再被擊殺數覆寫為 `0`）；載入進度條去現代藍改暗金，且自動彈出選王窗前即刻移除零壓字；頂欄變身縮寫精修（「變身:烈焰死騎」不截字）；連戰試煉隱藏前一張單王抗性快換鈕；傲慢之塔離開彈窗改顯示「重新挑戰本層」。
-  - **放置端共用倉庫、組隊、裝備工作台、系統選單與備份壓縮強化（`ui/l1-dock.js`、`ui/l1-window-manager.js`、`js/12-npc-quests.js`、`core/items-economy.js`、`mod/mod-workbench.js`、`mod/mod-shell-integrate.js`、`mod/mod-assistant.js`、`styles/windows.css`、`core/save-engine.js`）**：
-    - 共用倉庫金幣加千分位、「數量：全部」單行不折行、全存／全取補清晰中文標籤並全面去藍紅改古銅暗金、雙欄清單撐滿可視區一次顯示 7+ 列；
-    - 雙龍 HUD 背包清倉評估補傳完整 `deps`（`DB.items`）並套用 `.toLocaleString()`，與清倉試跑／遊戲助手口徑 100% 一致；「殿堂」頁籤提示更新為「10 大 BOSS」；
-    - 組隊視窗展開高改 `472` 並夾緊留白（永遠不壓蓋左下地名條）、`.l1-ally-skill-card` 設 `flex: 0 0 auto !important` 徹底解決技能手風琴展開截字、空狀態修正為「其餘 15 個存檔槽」且零孤字折行；
-    - 系統選單加高至 `478px` 讓 7 項目免捲動直見「返回角色選擇神龕」；配裝比較補齊全部 10 王（含吉爾塔斯與四大龍）並微寬裝備／背包浮動窗（`504/512px`）讓第一屏直見 DPS 結果卡；清倉試跑卡、魔改沙盒按鈕、快速戰況彈窗「單王討伐」鈕（同步避開組隊窗右緣）與設定頁殘留 Tailwind 冷藍灰（`settings_auto`／`settings_sandbox` `modernBlueCount` 全歸 `0`）全面收斂為古典暗金；
-    - 整包備份還原 `applyPack()`（`core/save-engine.js`）新增 `_compressIfNeededForRestore()`，對超過 4KB 之未壓縮主存檔鍵自動以 `LZ1:` 壓縮寫入，杜絕 7 槽以上滿等老手還原撞破 5MB 配額。
-  - **驗證**：新增 `tests/unit/v561-veteran-fixes.test.mjs`（3 項）；雙簽章（`1230-0742` / `code-d6989f08d22a`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、61 支單元測試 531/531、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；重跑滿等 7 存檔真 Chrome 實機驗收（`.scratch/veteran-playtest/run-veteran-playtest.mjs`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`）並親眼逐張覆核修後截圖（水龍本尊出刀爆擊 `44.3 DPS`、右側 Buff 零壓蓋 DPS 面板、左下 `MR 70`、倉庫滿高千分位、組隊零壓地名零截字、系統選單一屏 7 項）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.6.0 經典六王非圓壇地貌重製＋全 11 座 2D 討伐殿堂互動地形大一統（1230-0501 · Antigravity 獨力實作，基準 ca5cfaa56）**
-  - **3 座全新非圓壇 `1920×1080` 真 `2:1` 斜角實景大底圖與 1:1 格網校準（`rpg/arenas/arena_{blackelder,baphomet,giltas}.jpg`、`rpg/rpg-bundle-manifest.js`，零污染 `assets/`）**：
-    - 黑長者／長老（`arena_blackelder.jpg`）：《龍之谷荒原雷霆峽谷裂脊》不規則破碎石板崖台＋東南石橋＋2 座冰藍雷紋引雷碑＋4 座風化斷柱（封鎖前景高柱 `(18,17)` 柱身 `(17,16)` 與柱頂 `(16,15)` 投影格並對焦 `(11.5, 10.5)`，杜絕角色視覺踩上柱頭且維持 12 人滿編散開暢通）；
-    - 巴風特（`arena_baphomet.jpg`）：《說話之島地監深處：血獄熔鐵工坊地穴》不對稱玄武岩長廳＋西南石階橋＋東北拱橋＋4 座惡魔炭火火盆掩體柱＋北／東側熔岩河裂縫；
-    - 吉爾塔斯（`arena_giltas.jpg`）：《受詛咒的黑妖聖地：崩毀魔界裂隙》不規則撕裂黑曜岩聖地＋中央熾紅異界火山魔坑（精準對齊 `(14.0, 13.5)`）＋東南崩壞斷橋＋6 座暗紫魔能黑曜方尖碑。
-  - **全經典六王互動地形機制與環境電弧實裝（`rpg/map-prototype.js`、`rpg/rpg-combat.js`、`rpg/rpg-scene-renderer.js`，0 Emoji）**：
-    - 黑長者／長老／克特：`terrainBeacons`（2 座避雷晶碑／銀焰避雷柱）吸納雷系落雷為全隊充能 `[R]` 奧義 `+12%`，並於 `initArenaCinema()` 接通高空分岔電弧；4 座風化斷柱／審判銀柱支援掩體擋招 `65%`；
-    - 巴風特／吉爾塔斯：4 座火盆柱／黑曜方尖碑掩體擋招 `65%`＋外緣 `GROUND.LAVA_EDGE` 地熱灼傷帶；
-    - 死亡騎士王：大殿 6 座古墓石柱升級 `terrainCover` 掩體擋招 `65%`＋東北 `(19..21, 9..11)`／西南 `(7..9, 19..21)` 兩座淨化聖水淺池 `GROUND.SHALLOW_WATER`（撲滅地獄火灼燒＋每 2 秒回魔 `+4`）。
-  - **同步完成路線 5 獨立唯讀滿等老手體檢（`Veteran Lv.84 Playtester`）**：載入 `.testdata/` 全 7 份 Lv.84–85 真實存檔於 `1280×800` 真 Chrome 巡檢 39 張截圖（`0 console.error`／`0 pageerror`／`0 HTTP>=400`，無記憶體外洩），精準抓出 7 項 P1 滿等日常痛點（含水龍近戰本尊 0% 輸出、2D 右側放置 Buff 列遮蓋 DPS 面板、共用倉庫壓縮折行、背包可清件數矛盾等），待 `v5.6.1` 一併收斂。
-  - **驗證**：新增 `tests/unit/v560-classic-arenas.test.mjs`（4 項）並同步 `arena-v240.test.mjs`／`v300-rpg-theme.test.mjs`；雙簽章（`1230-0501` / `code-8c0f267f033e`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、60 支單元測試 528/528、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍全 5 座經典殿堂實戰畫面（`.scratch/v560-verify/run-v560-live.mjs`，`0 console.error`／`0 HTTP>=400`）並親眼逐張審查確認零穿幫。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.5.1 手機直式選角／創角純 Flex/Grid 流式重構（1229-0146 · Antigravity 獨力實作，基準 8290e6c4b）**
-  - **拔除手機版絕對像素座標（`css/style.css`、`styles/login-shrine.css`、`core/codex-service.js`、`ui/mobile-compact.js`，桌機版零變動）**：
-    - 選角 `#load-art-stage` 改為 `display: flex; flex-direction: column` 純文流，`#load-page-tabs`／`#load-info-panel`／`#load-action-panel` 依序自然排版（`fitLoadStage()` 偵測為 Flex 時自動放手不再寫 `minHeight`）；
-    - 創角 `#creation-panel` 改為全螢幕覆蓋層內純 Flex/Grid 文流，**隱藏手機直式人像（`#creation-avatar-stage`）**讓 `390×844`（總高 `751px`）整頁從簡介到「返回」一屏到底無需捲動；6 項能力配點改為 `2×3` Grid 格並**完整保留原版燙金發光 Georgia 英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），徹底消除按鈕互撞。
-  - **驗證**：擴充 `tests/unit/v550-newbie-ux.test.mjs`；雙簽章（`1229-0146` / `code-31cdd2928df0`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（524/524、`FORBIDDEN_HITS=0`）**；真 Chrome 實測 `360×740`、`390×844`、`430×932` 三尺寸手機（`.scratch/newbie-playtest/verify-v551-mobile-flow.mjs`）皆 `overflowX=0`、`statOverlap=0`、`clsOverlap=0`、`allBtnInside=true`、`avatarHidden=true`、`0 console.error`，`390×844`／`430×932` 全頁一屏直達（`backBtnBottom=751`），並高解析目視確認零互撞。**未覆蓋**：實體手機觸控手感。
-  - **新手出村路線、進村引導、陣亡復活與 HUD 精修（`js/11-world-map.js`、`ui/l1-window-manager.js`、`ui/l1-dock.js`、`styles/client-shell.css`、`styles/windows.css`）**：
-    - 保留 `silver_knight` 原版龍龜生態不動；將銀騎士村地圖下拉排序調整為 `銀騎士村莊 → 新兵修練場 → 銀騎士村周邊`，且首次按「出發」無歷史圖時預設導往 `training`（新兵修練場）並即時於 `changeMap()` 尾端同步 `updateUI()` 讓按鈕立即轉為 **`回村`**；
-    - 單人新手首次進村不自動強開左上角「組隊（單人）」浮窗，改呈現輕量可關閉之「冒險啟程指引」卡（`sessionStorage` 記錄、0 存檔污染）；放置野外陣亡於舞台中央顯示古銅暗金「角色已陣亡 — 祈求復活回村」覆層；
-    - 剛進村未滿 30 秒且 0 擊殺時右下「金幣淨收」顯示「統計中」（杜絕買水外插 `-26,640/時`）；統一雙龍 HUD 左右日誌欄 `12.5px` 字級防裁切；修正 2D 快捷鍵 `F11/F12` 格底暗字重影；改善多視窗自動錯開並壓低 NPC 互動／共用倉庫視窗高度避開上下 HUD。
-  - **創角神龕引導、登入頁清理、去藍灰與手機 `390×844` 首屏優化（`index.html`、`js/13-shop-save.js`、`styles/login-shrine.css`、`css/style.css`、`styles/classic-theme.css`、`mod/mod-bootstrap.js`、`core/codex-service.js`、`ui/mobile-compact.js`）**：
-    - 清理登入頁上游「Astra 6」口語雜訊；創角 8 職紋章全面補上中文職稱、剩餘點數明確標示「單項上限 20」、未配完點數時開始鈕顯示「尚餘 N 點未分配」；
-    - 共用倉庫關閉鈕改 **`關閉`** 並將倉庫內按鈕、魔改總控台「前往建立快照／存檔保險箱」、手機版「討伐」鈕與手機吐司全面去藍灰改古典暗金；
-    - 手機 `390×844` 選角降底圖透明度消除英文重影並緊縮版面讓頁碼 `1~4` 歸位且「創新角色／匯入進度」一屏直達；手機創角避開左上「外掛」鈕且不裁半字；手機進村無離線摘要時預設收合底部日誌抽屜、吐司下移避開 HP/MP 條並微調下拉選單防裁尾字。
-  - **驗證**：新增 `tests/unit/v550-newbie-ux.test.mjs`（6 項）；雙簽章（`1229-0103` / `code-2b60e993cbec`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、59 支單元測試 524/524、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 以全新空存檔實跑桌機 `1280×800` 與手機 `390×844` 全流程（`.scratch/newbie-playtest/verify-v550-newbie.mjs`，`0 console.error`、`0 HTTP>=400`、`mobileOverflowX=0`）並親眼逐張審查全部 10 張修後截圖。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測、以及 2D 殿堂實戰打到實際敗退畫面點擊 `#rpg-rep-exit-idle`（該路徑已透過單元測試與靜態綁定驗證）。
-
-- **v5.4.0 HD-2D 電影級大氣光影與首領環境聯動系統（1228-0321 · Antigravity 獨力實作，基準 130c4b6d6）**
-  - **淘汰空心氣泡與無源圓點，全面升級為 4 層 HD-2D 電影光影（`rpg/rpg-scene-renderer.js`，0 Emoji，0 外部新圖檔，`powersave` 一鍵歸零開銷）**：
-    - ① **體積斜射光束（God Rays，`fx_cinema_godray`）**：依 11 座殿堂主題高空斜灑呼吸光柱（傲慢紅毯暗金教堂光、水龍青藍水光、地龍翡翠洞頂光、風龍冷銀雷光、火龍熔岩暖柱、100F 星月紫銀光）。
-    - ② **貼地有機流霧（Layered Fog，`fx_cinema_fog`，`depth -44000`）＋前景電影散景（Parallax Bokeh，`fx_cinema_bokeh`）**：在大底圖之上、角色與石柱腳下鋪設隨風橫移的多層柔霧，並於鏡頭最前景配置 5 顆極淡柔失焦光斑營造電影景深。
-    - ③ **源頭驅動特效（Diegetic Sources）**：水龍全面淘汰空心小氣泡圈（`strokeCircle = 0`），改於四角靈泉池面綻放 2:1 斜角焦散漣漪與冷霧；火山／火盆改為帶白熱亮核的拖尾炙熱餘燼；風龍雙側避雷晶碑定時向高空跳躍分岔靜電電弧配斜掠疾風流絲；地龍僅由 3 座翠綠晶柱緩慢溢出翡翠光塵。
-    - ④ **首領狀態聯動全場大氣**：首領詠唱大招期間平滑加深四周暗角聚焦戰場、同步提亮體積光束與火盆光源並觸發對應元素遠雷／暖赤／寒霜邊緣微反光；半血狂暴自動加速流霧與餘燼流速 `×1.55` 營造壓迫感。
-  - **驗證**：新增 `tests/unit/v540-cinema-atmosphere.test.mjs`（3 項）；雙簽章（`1228-0321` / `code-da9b6ae2c4f2`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、58 支單元測試 518/518、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍 5 座殿堂與手機 `390×844` 共 6 張截圖並親眼逐張確認零空心氣泡、光影層次自然且 `0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.3.3 原廠《天堂 1》法術精靈遮覆式招式預警（1228-0311 · Antigravity 獨力實作，基準 bd190d551）**
-  - **100% 美術風格統一（`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`，0 Emoji，0 新增外部檔案）**：徹底移除現代平滑漸層圓盤／幾何三角形預警與王身邊 5 顆程式浮點；改用圖集內既有的 1998 原廠《天堂 1》`Sprite.pak` 法術精靈（鎖定最飽滿中段影格區間、零 GC Y-Sort 精靈池 `telegraphFxSprites`）鋪滿並遮覆真實判定範圍——地龍外環雙層 22 座 `fx_earthquake`/`fx_flame_quake` 地裂岩爆（內圈清淨安全）、水龍扇形 18 座 `fx_tornado`/`fx_haste` 冰霜風暴陣、火龍扇形 18 座 `fx_blaze`/`fx_flame_quake` 烈焰火海、風龍／眼魔圓形 `fx_thunder_storm`/`fx_lightning_strike`/`fx_stun` 狂雷電陣、相消／血壁 `fx_call_ally`/`fx_haste` 紫紅魔陣；互動地形底標亦同步改用原廠 `fx_haste`/`fx_stun` 微光，巨龍腳下目標環進一步收斂至 `alpha 0.24`。
-  - **驗證**：雙簽章（`1228-0311` / `code-82cf0ee0c349`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、57 支單元測試 515/515、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍 5 座殿堂與手機 `390×844` 共 6 張截圖並親眼逐張驗收（`0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.3.2 貼地有機羽化招式預警與地面深度分層重構（1228-0256 · Antigravity 獨力實作，基準 fc204f14c）**
-  - **根治預警「浮在角色／巨龍／石柱上方」與「向量硬線感」（`rpg/rpg-scene.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`，0 Emoji，維持 `rpg-scene.js` 1,387 <= 1,400 行）**：
-    - ① **正確深度分層**：新增 `this.groundTelegraphGfx`（`depth -40000`）與貼地柔光預警精靈池（`depth -42000/-39500`，位於大底圖 `-100000` 之上、所有角色／傭兵／寵物／石柱／四大龍之下），所有單位真實「踩在」預警光暈之上、不再被線條攔腰切過。
-    - ② **離線 Canvas 烘焙有機羽化貼圖（0 外部圖檔）**：新增 `ensureTelegraphTextures()` 一次性烘焙 `rpg_telegraph_disc_soft`、`rpg_telegraph_wave_soft`、`rpg_telegraph_ring_safe`（徑向柔光衰減＋有機雲霧噪斑＋破碎古刻痕），全面取代 CAD 式 `strokeEllipse` 硬死線；扇形龍息改採多層羽化漸層氣霧帶＋翻湧熱浪／寒流＋飄動微塵；同步將巨龍腳下刺眼亮紅目標鎖定環柔和收斂為貼地暗赤微光。
-  - **驗證**：雙簽章（`1228-0256` / `code-53bb8eff110c`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、57 支單元測試 515/515、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍全 5 座新地貌＋手機 `390×844` 共 6 張截圖並親眼逐張確認預警完全貼地融景、所有角色／巨龍立於上方且 `0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.3.1 暗黑寫實 HD-2D 古典魔法陣招式預警重製（1228-0247 · Antigravity 獨力實作，基準 bd846a38f）**
-  - **淘汰高飽和塑膠亮紅粗框與突兀直線（`rpg/rpg-scene-vfx.js`，0 Emoji）**：將全形狀 BOSS 地面預警（圓形／扇形龍息／甜甜圈外環／血壁）重製為三層羽化暗黑外暈＋低透明透底石紋＋各元素屬性專屬古典色盤（火炎暗赤古銅、寒冰深海霜銀、雷電深靛銀藍、大地焦褐古銅配溫潤古玉內圈、相消／血壁深紫金）；圓形改為雙層反轉虛線符文弧＋8 枚古咒星點（移除車輪輻條直線），扇形改為雙波弧形氣流推進＋外弧符文刻點（移除突兀純黃中線）；順手修正 `renderOverlaysAndVfx` 中 `nowMs`/`allowVfx` 宣告順序使互動地形底環正常以極淡虛線符文呈現（`alpha <= 0.22`）。
-  - **驗證**：雙簽章（`1228-0247` / `code-c50eb78b9410`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、57 支單元測試 515/515、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 重拍全部 6 張實機對照圖（`0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`）並親眼審查確認融景且邊界清晰。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.3.0 五座非圓壇地貌重製＋四項互動地形機制（1228-0236 · Antigravity 獨力實作，基準 0d599cca7）**
-  - **5 座全新非圓壇 `1920×1080` 真 `2:1` 斜角實景大底圖與 1:1 碰撞對位（`rpg/arenas/arena_{antaras,fafurion,lindvior,valakas,toi_hall}.jpg`、`rpg/map-prototype.js`、`rpg/rpg-bundle-manifest.js`）**：
-    - 地龍安塔瑞斯：龍之谷天然鐘乳石溶洞＋3 座發光翠綠晶柱掩體（`(9,16)`/`(19,11)`/`(18,25)`）；
-    - 水龍法利昂：氣室結界內的半淹沒十字大理石神殿長廊＋4 座內角斷柱掩體＋四角滲入靈泉浸水池（新增 `GROUND.SHALLOW_WATER = 6`）；
-    - 風龍林德拜爾：暴風峽谷高空對角長廊斷橋＋中段雙側突台避雷晶碑（`terrainBeacons`：`lightning_rod` `(15,8)`/`(16,22)`）；
-    - 火龍巴拉卡斯：火山熔岩裂谷雙岩臺＋天然黑曜岩拱橋（`u=19..24, v=14..18`）＋主島外緣炙熱熔岩裂縫帶（新增 `GROUND.LAVA_EDGE = 7`）＋2 座黑曜岩柱；
-    - 傲慢之塔 41F–81F：長方形寬闊紅毯哥德大廳＋雙排 6 根高大哥德掩體石柱（91F–100F 保留星月圓壇特色）。
-  - **4 項真實互動地形戰鬥機制、特效與回退整合（`rpg/rpg-combat.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-renderer.js`、`rpg/rpg-scene-hud.js` `2,185 <= 2,200` 行，0 Emoji）**：
-    - ① **掩體晶柱／哥德柱擋招**（`findCoveringPillar`）：躲在 `terrainCover` 柱後方陰影錐內抵擋首領範圍技 **65% 傷害**並免除該招暈眩／麻痺（玩家與同伴皆適用）；
-    - ② **火山熔岩裂縫帶**（`GROUND.LAVA_EDGE`）：停留每 1.5s 灼傷 `2.5% MaxHP`（保底 8），`[Q]` 瞬移與 `[V]` 散開自動優先避開熔岩帶；
-    - ③ **半淹沒神殿靈泉池**（`GROUND.SHALLOW_WATER`）：踏入立即撲滅灼燒、每 2s 額外回復 `+4 MP`、涉水移速 `0.88×`；
-    - ④ **風龍雙側避雷晶碑**（`lightning_rod`）：引導風龍在晶碑附近落雷時吸雷並為全隊充能 `[R]` 奧義 `+12%`（每波至多 1 次）；
-    - 同步補齊 4 種地形事件專屬 VFX／飄字／日誌、場上極淡辨識符文環（`alpha <= 0.28`）、小地圖／經典地表回退色彩與進場 `terrainLabel` 暖金提示；並順手修復實機驗收發現之 `rpg/rpg-scene-hall-modal.js` `enterRushStage()` 殘留未定義 `floorIdx` Bug。
-  - **驗證**：新增 `tests/unit/v530-terrain-mechanics.test.mjs`（6 項）；雙簽章（`1228-0236` / `code-7f6656fd7025`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、57 支單元測試 515/515、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實拍全 5 座新地貌 `1280×800` 與手機 `390×844` 共 6 張截圖（`.scratch/v530-verify/run-v530-live.mjs`，`0 console.error`／`0 pageerror`／`0 HTTP>=400`、`mobileOverflowX=0`）並親眼逐張確認零穿幫。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-- **v5.2.1 四大龍、吉爾塔斯與 100F 鐮刀死神巨型身型比例修正（1228-0204 · Antigravity 獨力實作，基準 5ae1d9d0f）**
-  - **解除巨龍過度縮小（`rpg/rpg-scene-data.js`、`rpg/rpg-scene-entities.js`）**：修正舊版誤以含大量透明留白之 PNG 畫布尺寸縮圖導致四大龍僅 `1.97–2.47×` 王子高的問題——上調 `scaleHd`/`scaleClassic`：安塔瑞斯 `0.78→1.32`、法利昂 `0.86→1.38`、林德拜爾 `0.72→1.24`、巴拉卡斯 `0.68→1.12`、吉爾塔斯 `0.62→0.88`（實繪高度達 `214–260px`＝`3.34–4.06×` 王子）、100F 鐮刀死神 `1.05→1.48`（`120px`＝`1.88×` 王子）；新增 `colossal` 旗標同步放大巨龍與吉爾塔斯之腳底陰影（`2.65×1.92`）、威壓光環（`2.80×2.10`）、鎖定／血壁環與鎖定三角高度，同時維持騎馬死神精準足印。
-  - **驗證**：雙簽章（`1228-0204` / `code-76dbd56661ee`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（76 支語法、56 支單元測試 509/509、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實機拍攝水龍 `1280×800`／`390×844` 與火龍 `1280×800` 並親眼確認比例霸氣且 `0 console.error`／`0 HTTP>=400`。
-
-
-（更早期 `v4.1～v5.2.0` 完整歷史紀錄請查 `git log`。）
+（更早期 `v4.1～v5.7.2` 完整歷史紀錄請查 `git log`。）
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

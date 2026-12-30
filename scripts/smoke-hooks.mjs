@@ -6,6 +6,7 @@
  *   - 任一外掛沒掛上 → exit 1(workflow 改為開 issue 通知,不自動推壞掉的版本)
  * ========================================================================== */
 import { createServer } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { createRequire } from 'node:module';
@@ -467,6 +468,116 @@ const equipPageProblems = await page.evaluate(async () => {
   return bad;
 });
 
+// ⚔️ v6.0.3 P1-4：真實 2D 冒煙驗證（載入存檔 → 2D 停留補算＆不免費補滿血魔 → 進出 10 輪驗證無 Phaser.Game 洩漏 → 第 11 輪正常進場）
+const rpgSmokeProblems = [];
+try {
+  const rpgCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const rpgPage = await rpgCtx.newPage();
+  const rpgErrs = [];
+  rpgPage.on('pageerror', (e) => rpgErrs.push(e.message));
+  rpgPage.on('response', (res) => { if (res.status() >= 400 && /\/rpg\/|\/vendor\//.test(res.url())) rpgErrs.push('HTTP ' + res.status() + ' ' + res.url()); });
+
+  // 注入一份真實 .testdata 角色（保留完整 SIG1 簽章；若無 .testdata 則略過真實存檔補算只測進出洩漏）
+  const tdSavePath = join(process.cwd(), '.testdata', 'fable5_save_3_slot3.json');
+  let hasRealSave = false;
+  if (existsSync(tdSavePath)) {
+    const rawTd = readFileSync(tdSavePath, 'utf8').trim();
+    if (rawTd.length > 20) {
+      await rpgPage.addInitScript((pl) => {
+        try { localStorage.setItem('lineage_idle_save_3', pl); } catch (e) {}
+      }, rawTd);
+      hasRealSave = true;
+    }
+  }
+  await rpgPage.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle', timeout: 30000 });
+  await rpgPage.waitForTimeout(400);
+
+  if (hasRealSave) {
+    // 載入槽 3 角色並切到安全狩獵圖、設為殘血驗證 P0-1 離場補算且不免費補滿血魔
+    const retCheck = await rpgPage.evaluate(async () => {
+      if (typeof loadGame !== 'function' || !window.MOD_RPG || !window.L1_MODE_CTRL) return { skip: 'missing_api' };
+      try { currentSlot = 3; } catch (e) {}
+      loadGame();
+      await new Promise((r) => setTimeout(r, 450));
+      if (typeof changeMap === 'function') {
+        const targetMap = (typeof DB !== 'undefined' && DB.maps && DB.maps.zone_33) ? 'zone_33' : ((typeof DB !== 'undefined' && DB.maps && DB.maps.ti_field) ? 'ti_field' : 'zone_1');
+        try { if (typeof setMapSelectors === 'function') setMapSelectors(targetMap); } catch (e) {}
+        try { changeMap(true); } catch (e) {}
+        if (typeof mapState !== 'undefined' && mapState && (!mapState.current || mapState.current.indexOf('town_') === 0)) {
+          mapState.current = targetMap;
+        }
+      }
+      const expBefore = Math.floor(Number(player.exp) || 0);
+      const halfHp = Math.max(10, Math.floor((player.mhp || 1000) * 0.45));
+      player.hp = halfHp;
+      const opened = await window.MOD_RPG.open({ mapId: 'talking_island_outskirts', openBossHall: false });
+      if (!opened || !opened.ok) return { err: 'MOD_RPG.open failed: ' + JSON.stringify(opened) };
+      await new Promise((r) => setTimeout(r, 350));
+      // 模擬在 2D 選王頁停留 15 秒後正常離場
+      const fz = window.L1_MODE_CTRL.freezeRpgReturn(Date.now() + 15000);
+      const closed = await window.MOD_RPG.close();
+      const expAfter = Math.floor(Number(player.exp) || 0);
+      return {
+        ok: !!(closed && closed.ok),
+        pendingMs: fz ? fz.pendingMs : 0,
+        settled: !!(closed && closed.rpgReturn && closed.rpgReturn.settled),
+        ticks: closed && closed.rpgReturn ? closed.rpgReturn.ticks : 0,
+        expGain: expAfter - expBefore,
+        hpAfter: Math.floor(Number(player.hp) || 0),
+        mhp: Math.floor(Number(player.mhp) || 0)
+      };
+    });
+    if (retCheck.err) rpgSmokeProblems.push('2D 首輪開啟失敗: ' + retCheck.err);
+    else if (!retCheck.skip) {
+      if (!retCheck.ok || !retCheck.settled || retCheck.ticks < 100) {
+        rpgSmokeProblems.push('2D 停留補算未正常結算: ' + JSON.stringify(retCheck));
+      }
+      if (retCheck.hpAfter >= retCheck.mhp) {
+        rpgSmokeProblems.push('2D 殘血離場發生免費補滿血魔漏洞: ' + JSON.stringify(retCheck));
+      }
+    }
+  }
+
+  // 連續進出 2D 10 輪＋CDP 強制 GC 檢查 Phaser.Game 存活數歸零，並驗證第 11 輪仍可正常進場
+  const cdp = await rpgCtx.newCDPSession(rpgPage);
+  await cdp.send('HeapProfiler.enable');
+  for (let round = 1; round <= 10; round++) {
+    const r = await rpgPage.evaluate(async () => {
+      const o = await window.MOD_RPG.open({ mapId: 'talking_island_outskirts', openBossHall: false });
+      if (!o || !o.ok) return { err: 'open failed: ' + JSON.stringify(o) };
+      await new Promise((res) => setTimeout(res, 120));
+      const c = await window.MOD_RPG.close();
+      return { ok: !!(c && c.ok) };
+    });
+    if (r.err || !r.ok) { rpgSmokeProblems.push(`第 ${round} 輪進出 2D 失敗: ${JSON.stringify(r)}`); break; }
+  }
+  await cdp.send('HeapProfiler.collectGarbage');
+  await rpgPage.waitForTimeout(100);
+  await cdp.send('HeapProfiler.collectGarbage');
+  const protoEval = await cdp.send('Runtime.evaluate', { expression: 'window.Phaser && window.Phaser.Game ? window.Phaser.Game.prototype : null' });
+  let aliveGames = -1;
+  if (protoEval && protoEval.result && protoEval.result.objectId) {
+    const q = await cdp.send('Runtime.queryObjects', { prototypeObjectId: protoEval.result.objectId });
+    const lenRes = await cdp.send('Runtime.callFunctionOn', { objectId: q.objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true });
+    aliveGames = lenRes && lenRes.result ? Number(lenRes.result.value) : -1;
+  }
+  if (aliveGames > 0) {
+    rpgSmokeProblems.push(`連續進出 10 輪後仍殘留 ${aliveGames} 個 Phaser.Game 實例（應為 0）`);
+  }
+  // 第 11 輪仍須正常開啟並離場
+  const r11 = await rpgPage.evaluate(async () => {
+    const o = await window.MOD_RPG.open({ mapId: 'talking_island_outskirts', openBossHall: false });
+    await new Promise((res) => setTimeout(res, 120));
+    const c = await window.MOD_RPG.close();
+    return { openOk: !!(o && o.ok), closeOk: !!(c && c.ok) };
+  });
+  if (!r11.openOk || !r11.closeOk) rpgSmokeProblems.push('第 11 輪 2D 進出失敗: ' + JSON.stringify(r11));
+  if (rpgErrs.length) rpgSmokeProblems.push('2D 冒煙期間發生錯誤: ' + rpgErrs.slice(0, 4).join(' | '));
+  await rpgCtx.close();
+} catch (eRpg) {
+  rpgSmokeProblems.push('2D 冒煙檢查本身出錯: ' + eRpg.message);
+}
+
 await browser.close();
 server.close();
 
@@ -585,4 +696,10 @@ if (!/dark/.test(colorScheme)) {
   die();
 }
 
-console.log('冒煙測試通過:外掛 hooks OK,且掉落查詢地圖名全部已翻譯。');
+if (rpgSmokeProblems.length) {
+  console.error('冒煙測試失敗:2D 真實進場／停留補算／Phaser 記憶體釋放異常:');
+  for (const p of rpgSmokeProblems) console.error('  ' + p);
+  die();
+}
+
+console.log('冒煙測試通過:外掛 hooks OK,2D 停留補算與 10 輪無 Phaser 洩漏 OK,且掉落查詢地圖名全部已翻譯。');

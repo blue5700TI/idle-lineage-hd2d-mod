@@ -68,22 +68,95 @@
       return false;
     };
 
+    var nowFn = deps.now || function () { return Date.now(); };
+    var CAP_MS = 24 * 3600 * 1000;
+    var isSandboxActiveFn = deps.isSandboxActive || function () {
+      try {
+        var sb = (win && win.MOD_SANDBOX_RULES) || (root && root.MOD_SANDBOX_RULES);
+        if (sb && typeof sb.isActive === 'function') return !!sb.isActive();
+      } catch (e) {}
+      return false;
+    };
+    var getPlayerSnapshotFn = deps.getPlayerSnapshot || function () {
+      try {
+        var p = typeof player !== 'undefined' ? player : (win && win.player);
+        var sl = typeof currentSlot !== 'undefined' ? currentSlot : (win && win.currentSlot);
+        if (!p || !p.cls) return null;
+        return { slot: Number(sl) || 0, dead: !!p.dead, name: p.name || '', cls: p.cls };
+      } catch (e) {}
+      return null;
+    };
+
     var ctrlState = {
       mode: MODES.IDLE,
       embedded: false,
       idleWasRunning: false,
       bossId: null,
       transitionCount: 0,
+      rpgSession: null,
     };
+    var rpgSessionSeq = 0;
     var listeners = new Set();
 
+    function computeRpgPendingMs(sess, nowMs) {
+      if (!sess || !sess.eligible) return 0;
+      if (sess.frozenPendingMs != null) return sess.frozenPendingMs;
+      var now = Number.isFinite(nowMs) ? nowMs : nowFn();
+      var elapsed = Math.max(0, now - sess.enteredAt);
+      var net = Math.max(0, Math.floor(elapsed - (sess.formalCombatMs || 0)));
+      return Math.min(CAP_MS, net);
+    }
+
+    function getRpgPendingMs(nowMs) {
+      if (!ctrlState.rpgSession) return 0;
+      return computeRpgPendingMs(ctrlState.rpgSession, nowMs);
+    }
+
+    function recordFormalCombatMs(ms) {
+      var sess = ctrlState.rpgSession;
+      if (!sess || sess.frozenAt != null || ctrlState.mode !== MODES.RPG) return 0;
+      var add = Number(ms);
+      if (!Number.isFinite(add) || add <= 0) return sess.formalCombatMs;
+      sess.formalCombatMs += add;
+      return sess.formalCombatMs;
+    }
+
+    function freezeRpgReturn(nowMs) {
+      var sess = ctrlState.rpgSession;
+      if (!sess) return null;
+      if (sess.frozenAt == null) {
+        var now = Number.isFinite(nowMs) ? nowMs : nowFn();
+        sess.frozenAt = now;
+        sess.frozenPendingMs = computeRpgPendingMs(sess, now);
+      }
+      return {
+        sessionId: sess.id,
+        slot: sess.slot,
+        eligible: !!sess.eligible,
+        enteredAt: sess.enteredAt,
+        formalCombatMs: Math.floor(sess.formalCombatMs || 0),
+        frozenAt: sess.frozenAt,
+        pendingMs: sess.frozenPendingMs || 0,
+      };
+    }
+
+    function clearRpgPending(sessionId) {
+      if (!ctrlState.rpgSession) return false;
+      if (sessionId && ctrlState.rpgSession.id !== sessionId) return false;
+      ctrlState.rpgSession = null;
+      return true;
+    }
+
     function getSnapshot() {
+      var sess = ctrlState.rpgSession;
       return {
         mode: ctrlState.mode,
         embedded: ctrlState.embedded,
         idleWasRunning: ctrlState.idleWasRunning,
         bossId: ctrlState.bossId,
         transitionCount: ctrlState.transitionCount,
+        rpgPendingMs: sess ? computeRpgPendingMs(sess) : 0,
+        rpgFormalCombatMs: sess ? Math.floor(sess.formalCombatMs || 0) : 0,
       };
     }
 
@@ -173,7 +246,22 @@
           stopTimersFn();
         }
 
+        // 先蓋下進入 2D 前的基準時間戳，再建立本次 RPG 停留會話（之後每次 stamp 會自動寫入 now - pendingMs）
+        ctrlState.rpgSession = null;
         stampOfflineFn();
+        var enteredAt = nowFn();
+        var pSnap = getPlayerSnapshotFn();
+        var eligible = !!(idleWasRunning && pSnap && pSnap.slot >= 1 && !pSnap.dead && !isSandboxActiveFn());
+        rpgSessionSeq += 1;
+        ctrlState.rpgSession = {
+          id: 'rpg_' + enteredAt + '_' + rpgSessionSeq,
+          enteredAt: enteredAt,
+          formalCombatMs: 0,
+          eligible: eligible,
+          slot: pSnap ? pSnap.slot : 0,
+          frozenAt: null,
+          frozenPendingMs: null,
+        };
         ctrlState.mode = MODES.RPG;
         ctrlState.embedded = !!opts.embedded;
         ctrlState.bossId = opts.bossId || null;
@@ -192,6 +280,7 @@
       } catch (err) {
         ctrlState.mode = MODES.IDLE;
         ctrlState.embedded = false;
+        ctrlState.rpgSession = null;
         setRootRpgClass(false);
         if (dock && typeof dock.setMode === 'function') {
           try { dock.setMode('idle'); } catch (e1) {}
@@ -218,6 +307,8 @@
     async function exitRpg(opts) {
       opts = opts || {};
       var wasRunning = opts.idleWasRunning !== undefined ? !!opts.idleWasRunning : ctrlState.idleWasRunning;
+      var deferTimerStart = !!opts.deferTimerStart;
+      var keepPending = !!opts.keepPending || deferTimerStart;
       var runtime = getRuntime();
       var audio = getAudio();
       var dock = getDock();
@@ -229,29 +320,35 @@
       if (audio && typeof audio.exitRpgBgm === 'function') {
         try { audio.exitRpgBgm(); } catch (e2) {}
       }
-      stampOfflineFn();
+      if (!keepPending) {
+        ctrlState.rpgSession = null;
+        stampOfflineFn();
+      } else {
+        stampOfflineFn();
+      }
 
       ctrlState.mode = MODES.IDLE;
       ctrlState.embedded = false;
       ctrlState.bossId = null;
       ctrlState.transitionCount += 1;
 
+      var shouldStartNow = wasRunning && !deferTimerStart;
       if (runtime) {
         try {
           var rtStatus = runtime.getStatus();
           if (rtStatus && rtStatus.mode !== runtime.MODES.IDLE) {
             await runtime.switchMode(runtime.MODES.IDLE, {
               onEnter: function () {
-                if (wasRunning) startTimersFn();
+                if (shouldStartNow) startTimersFn();
               },
             });
-          } else if (wasRunning) {
+          } else if (shouldStartNow) {
             startTimersFn();
           }
         } catch (e3) {
-          if (wasRunning) startTimersFn();
+          if (shouldStartNow) startTimersFn();
         }
-      } else if (wasRunning) {
+      } else if (shouldStartNow) {
         startTimersFn();
       }
 
@@ -275,6 +372,10 @@
       enterRpg: enterRpg,
       exitRpg: exitRpg,
       updateRpgContext: updateRpgContext,
+      recordFormalCombatMs: recordFormalCombatMs,
+      getRpgPendingMs: getRpgPendingMs,
+      freezeRpgReturn: freezeRpgReturn,
+      clearRpgPending: clearRpgPending,
       getMode: function () { return ctrlState.mode; },
       isRpgActive: function () { return ctrlState.mode === MODES.RPG; },
       isEmbeddedActive: function () { return ctrlState.mode === MODES.RPG && ctrlState.embedded; },

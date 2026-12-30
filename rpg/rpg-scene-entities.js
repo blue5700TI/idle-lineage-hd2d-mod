@@ -1322,7 +1322,11 @@
                 }
 
                 if (!ui.rushModalOpen && !(ctx.hud && ctx.hud.isAnyModalOpen && ctx.hud.isAnyModalOpen())) {
-                    engine.advance(realDtMs);
+                    var advSteps = engine.advance(realDtMs);
+                    if (advSteps > 0 && ctx.hallState && ctx.hallState.formalEntry && ctx.mapData && ctx.mapData.isBossHall && !(engine.state && engine.state.bossHall && engine.state.bossHall.settled)) {
+                        var mcRef = root.L1_MODE_CTRL;
+                        if (mcRef && typeof mcRef.recordFormalCombatMs === 'function') mcRef.recordFormalCombatMs(advSteps * 50);
+                    }
                     this.consumeCombatEvents();
                 }
 

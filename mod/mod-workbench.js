@@ -21,7 +21,7 @@
             root.AFK_TOGGLES.register({
                 id: 'mod_legion_prep',
                 name: '分身軍團整備與跨角色配裝調度',
-                desc: '於工作台總覽同帳號分身狀態、分析跨角色裝備升級建議並支援兩段式安全倉庫調度',
+                desc: '總覽同帳號分身狀態、分析跨角色裝備升級建議並透過共用倉庫整理裝備',
                 group: '遊戲玩法',
                 def: true
             });

@@ -457,9 +457,16 @@
             var gate = canWriteLive();
             if (!gate.ok) return { ok: false, reason: gate.reason };
             if (runId == null || String(runId).trim() === '') return { ok: false, reason: 'missing_run_id' };
-            var eid = 'rush_bonus:' + runId;
+            var rid = String(runId);
+            var eid = 'rush_bonus:' + rid;
             var committed = runtime ? rushCommittedSet(runtime) : bridgeState.committedEvents;
-            if (committed.has(eid)) return { ok: false, reason: 'already_committed' };
+            var lp = gate.player;
+            var existingStore = (lp && lp.modBossSigils && typeof lp.modBossSigils === 'object') ? lp.modBossSigils : null;
+            var persistedIds = (existingStore && Array.isArray(existingStore.committedRushIds)) ? existingStore.committedRushIds : [];
+            if (committed.has(eid) || persistedIds.indexOf(rid) >= 0) {
+                committed.add(eid);
+                return { ok: false, reason: 'already_committed' };
+            }
             var hall = getBossHallApi();
             if (!hall) return { ok: false, reason: 'boss_hall_unavailable' };
 
@@ -474,12 +481,15 @@
             });
             if (total <= 0) return { ok: false, reason: 'no_bonus' };
 
-            var lp = gate.player;
             var before = lp.modBossSigils ? JSON.stringify(lp.modBossSigils) : null;
-            var counts = ensureSigilStore(lp).counts;
+            var store = ensureSigilStore(lp);
+            var counts = store.counts;
             Object.keys(grants).forEach(function (bid) {
                 counts[bid] = sigilCountOf(counts, bid) + grants[bid];
             });
+            if (!Array.isArray(store.committedRushIds)) store.committedRushIds = [];
+            store.committedRushIds.push(rid);
+            if (store.committedRushIds.length > 64) store.committedRushIds = store.committedRushIds.slice(-64);
             if (!flushToDisk(true)) {
                 if (before === null) delete lp.modBossSigils;
                 else lp.modBossSigils = JSON.parse(before);
@@ -488,7 +498,7 @@
             }
             committed.add(eid);
             if (runtime && typeof runtime.claimEventOnce === 'function') runtime.claimEventOnce(eid);
-            return { ok: true, runId: runId, totalGranted: total, grants: grants, counts: Object.assign({}, lp.modBossSigils.counts) };
+            return { ok: true, runId: rid, totalGranted: total, grants: grants, counts: Object.assign({}, lp.modBossSigils.counts) };
         }
 
         function stackCount(it) {
@@ -682,10 +692,10 @@
         }
 
         function syncBeforeExit(rpgPlayer) {
-            if (!bridgeState.liveSyncEnabled) return { ok: true, synced: false };
+            if (!bridgeState.liveSyncEnabled) return { ok: true, synced: false, saved: true };
             syncVitalsFromRpg(rpgPlayer);
             var saved = flushToDisk(true);
-            return { ok: true, synced: true, saved: saved, stats: getStats() };
+            return { ok: !!saved, synced: true, saved: !!saved, stats: getStats() };
         }
 
         /**

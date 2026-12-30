@@ -513,12 +513,13 @@ test('P0-1 / P0-2 / P1-1 / P1-2：選王控制器開啟名冊零遷移零存檔�
         reshowDefeatReportIfDead: () => {}, resetHallTactics: () => {}, syncBossHallTactics: () => {}
     });
 
-    // 寫入含 XSS 的待補領橫幅
+    // 寫入含 XSS 的待補領橫幅（v6.0.3 起存於 localStorage，故先記基準次數再驗開啟名冊本身 0 寫入）
     ctrl.savePendingRushBonus({ runId: 'r" onclick="x', name: '<img src=x onerror=2>', rushId: 'trio', grantsMap: { kurt: 2 } });
+    const setItemBeforeOpen = setItemCalls;
 
     // 開啟名冊＋切換 3 子頁：嚴格 0 次帳本遷移寫入、0 次 saveGame、player 零變動
     ctrl.openBossHallModal();
-    assert.equal(setItemCalls, 0, '開啟名冊不應觸發帳本遷移寫入');
+    assert.equal(setItemCalls, setItemBeforeOpen, '開啟名冊不應觸發帳本遷移寫入');
     assert.equal(saveCalls, 0, '開啟名冊不應觸發舊印記補發存檔');
     assert.equal(JSON.stringify(xssPlayer), playerBefore, 'player 不可被修改');
     assert.equal(bodyEl.innerHTML.includes('<img src=x'), false, '名冊與待補領橫幅不可含未逃逸 HTML');

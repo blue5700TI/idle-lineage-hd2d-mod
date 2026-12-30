@@ -302,7 +302,7 @@ test('正式全通：三王印記累加並立即落盤，同一場重複領取�
     const counts = { kurt: 7, dk: 1, blackelder: 2, baphomet: 2 };
     assert.deepEqual(r, { ok: true, runId: 'run1', totalGranted: 6, grants: { blackelder: 2, baphomet: 2, kurt: 2 }, counts });
     assert.equal(log.saved.length, 1);
-    assert.deepEqual(JSON.parse(log.saved[0]).modBossSigils, { counts, exchanged: { dk: ['bot_dk'] }, migrated: true });
+    assert.deepEqual(JSON.parse(log.saved[0]).modBossSigils, { counts, exchanged: { dk: ['bot_dk'] }, migrated: true, committedRushIds: ['run1'] });
     assert.equal(JSON.stringify({ ...player, modBossSigils: 0 }), other, '角色其他欄位不動');
 
     const dup = { ok: false, reason: 'already_committed' };
