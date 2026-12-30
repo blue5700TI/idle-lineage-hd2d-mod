@@ -1193,21 +1193,24 @@
             var inActiveArena = !!(scene.mapData && scene.mapData.isBossHall);
             var sandboxActiveNow = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
             if (hallState.hallMode === 'single' && localHasLiveRole && !hallState.trialLabel && !inActiveArena && !sandboxActiveNow && !player.dead && epHallApi && typeof epHallApi.isEnabled === 'function' && epHallApi.isEnabled()) {
-                var recPresetId = (typeof epHallApi.getRecommendedPresetIdForBoss === 'function')
-                    ? epHallApi.getRecommendedPresetIdForBoss(curBoss)
-                    : 'farm';
+                var prefInfo = (typeof epHallApi.getPreferredPresetIdForBoss === 'function')
+                    ? epHallApi.getPreferredPresetIdForBoss(curBoss, player)
+                    : { presetId: (typeof epHallApi.getRecommendedPresetIdForBoss === 'function' ? epHallApi.getRecommendedPresetIdForBoss(curBoss) : 'farm'), isRemembered: false };
+                var recPresetId = prefInfo.presetId || 'farm';
                 var epList = (typeof epHallApi.listPresets === 'function') ? epHallApi.listPresets(player) : [];
                 var epMatch = epList.find(function (x) { return x.id === recPresetId; }) || epList[0];
                 if (epMatch) {
                     var hasSaved = epMatch.savedCount > 0;
-                    var btnText = hasSaved ? ('換：' + epMatch.name) : ('預覽' + (epMatch.shortLabel || epMatch.name) + '裝');
+                    var memPrefix = prefInfo.isRemembered ? '上次：' : '換：';
+                    var btnText = hasSaved ? (memPrefix + epMatch.name) : ('預覽' + (epMatch.shortLabel || epMatch.name) + '裝');
                     var pdH = (player && player.d) ? player.d : {};
                     var resTip = '目前抗性 地' + Math.floor(Number(pdH.resEarth != null ? pdH.resEarth : player.resEarth) || 0)
                         + ' / 水' + Math.floor(Number(pdH.resWater != null ? pdH.resWater : player.resWater) || 0)
                         + ' / 風' + Math.floor(Number(pdH.resWind != null ? pdH.resWind : player.resWind) || 0)
                         + ' / 火' + Math.floor(Number(pdH.resFire != null ? pdH.resFire : player.resFire) || 0)
+                        + (prefInfo.isRemembered ? '｜已自動預選上次討伐此王慣用方案' : '')
                         + (hasSaved ? '｜點擊以原版原子交易一鍵換裝' : '｜尚未儲存此方案：點擊先預覽件數，再按一次確認換穿');
-                    quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>';
+                    quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-boss-id="' + escapeHtml(curBoss) + '" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>';
                 }
             }
             var powerRightHtml = (quickPresetHtml || mercInlineHtml)
@@ -1717,6 +1720,10 @@
                             ? await root.MOD_EQUIP_PRESETS.applyPreset(pid)
                             : await root.MOD_EQUIP_PRESETS.applyRecommendedLoadout(pfocus, true);
                         if (res && res.ok) {
+                            var bossForMem = quickPresetBtn.getAttribute('data-boss-id') || hallState.selectedBossId || '';
+                            if (bossForMem && typeof root.MOD_EQUIP_PRESETS.rememberBossPreset === 'function') {
+                                root.MOD_EQUIP_PRESETS.rememberBossPreset(bossForMem, pid);
+                            }
                             var sm = res.summary || {};
                             var eqCnt = Number(res.switchedCount) || (sm.switched && sm.switched.length) || 0;
                             var curCnt = Number(res.alreadyCount) || (sm.alreadyEquipped && sm.alreadyEquipped.length) || 0;

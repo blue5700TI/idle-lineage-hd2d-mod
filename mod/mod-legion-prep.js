@@ -1,0 +1,927 @@
+/**
+ * mod/mod-legion-prep.js — v5.8.0 分身軍團整備核心引擎
+ *
+ * - 獨立按需載入模組（UMD 雙寫 window.MOD_LEGION_PREP + module.exports），外層 try/catch 保護，0 DOM / 0 Emoji
+ * - 嚴格唯讀掃描 16 存檔槽（5s TTL 快取），絕不跨槽直寫未載入存檔
+ * - 跨角色裝備升級比對前統一先套強化上限（clampEnSymmetric），預設排除遺物、鎖定品、詛咒品、禁倉品與超強化裝
+ * - 兩段式搬移（本尊送共用倉庫 → 切分身取出換穿）嚴格走原版 whTxnSnapshot / whTxnCommit 與 MOD_EQUIP_PRESETS 原子換裝，前後驗證物品件數 100% 守恆
+ */
+(function (root, factory) {
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root && typeof window !== 'undefined') {
+            root.MOD_LEGION_PREP = api;
+        }
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[mod-legion-prep] init error:', e);
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
+    'use strict';
+
+    var TOGGLE_ID = 'mod_legion_prep';
+    var MAX_SLOTS = 16;
+    var CACHE_TTL_MS = 5000;
+
+    if (typeof window !== 'undefined' && root.AFK_TOGGLES && typeof root.AFK_TOGGLES.register === 'function') {
+        try {
+            root.AFK_TOGGLES.register({
+                id: TOGGLE_ID,
+                name: '分身軍團整備與跨角色配裝調度',
+                desc: '於工作台總覽同帳號分身狀態、分析跨角色裝備升級建議並支援兩段式安全倉庫調度',
+                group: '遊戲玩法',
+                def: true
+            });
+        } catch (eReg) {}
+    }
+
+    var CLASS_LABELS = Object.freeze({
+        royal: '王族',
+        knight: '騎士',
+        elf: '妖精',
+        mage: '法師',
+        dark: '黑暗妖精',
+        dragon: '龍騎士',
+        illusion: '幻術士',
+        warrior: '戰士'
+    });
+
+    var GEAR_SLOTS = Object.freeze([
+        'wpn', 'offwpn', 'shield', 'helm', 'tshirt', 'armor', 'cloak',
+        'gloves', 'boots', 'shin', 'belt', 'amulet',
+        'ring1', 'ring2', 'ring3', 'ring4', 'ear1', 'ear2', 'eye'
+    ]);
+
+    var SLOT_LABELS = Object.freeze({
+        wpn: '武器', offwpn: '副手武器', shield: '盾牌／臂甲', helm: '頭盔', tshirt: '內衣',
+        armor: '盔甲', cloak: '斗篷', gloves: '手套', boots: '長靴', shin: '脛甲',
+        belt: '腰帶', amulet: '項鍊',
+        ring1: '戒指 1', ring2: '戒指 2', ring3: '戒指 3', ring4: '戒指 4',
+        ear1: '耳環 1', ear2: '耳環 2', eye: '眼飾'
+    });
+
+    var DEFAULT_CAP = Object.freeze({ wpn: 15, arm: 15, acc: 10 });
+
+    var scanCache = { key: '', at: 0, data: null };
+
+    function isEnabled(deps) {
+        if (deps && typeof deps.isEnabled === 'function') return !!deps.isEnabled();
+        return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
+    }
+
+    function invalidateCache() {
+        scanCache.key = '';
+        scanCache.at = 0;
+        scanCache.data = null;
+    }
+
+    function getDbItems(deps) {
+        if (deps && deps.dbItems) return deps.dbItems;
+        if (typeof DB !== 'undefined' && DB && DB.items) return DB.items;
+        return (root && root.DB && root.DB.items) || {};
+    }
+
+    function getWhNoStore(deps) {
+        if (deps && Array.isArray(deps.whNoStore)) return deps.whNoStore;
+        if (typeof WH_NO_STORE !== 'undefined' && Array.isArray(WH_NO_STORE)) return WH_NO_STORE;
+        return (root && Array.isArray(root.WH_NO_STORE)) ? root.WH_NO_STORE : [];
+    }
+
+    function getWhMax(deps) {
+        if (deps && Number.isFinite(Number(deps.whMax))) return Number(deps.whMax);
+        if (typeof WH_MAX !== 'undefined' && Number.isFinite(Number(WH_MAX))) return Number(WH_MAX);
+        return (root && Number.isFinite(Number(root.WH_MAX))) ? Number(root.WH_MAX) : 400;
+    }
+
+    function getEnhanceCapFn(deps) {
+        if (deps && typeof deps.enhanceCap === 'function') return deps.enhanceCap;
+        if (typeof enhanceCap === 'function') return enhanceCap;
+        if (root && typeof root.enhanceCap === 'function') return root.enhanceCap;
+        return function (def) {
+            if (!def) return 10;
+            if (def.maxEn) return Number(def.maxEn) || 10;
+            return DEFAULT_CAP[def.type] || 10;
+        };
+    }
+
+    function getLivePlayer(deps) {
+        if (deps && deps.player !== undefined) return deps.player;
+        try { if (typeof player !== 'undefined' && player && player.cls) return player; } catch (e) {}
+        return (root && root.player && root.player.cls) ? root.player : null;
+    }
+
+    function getCurrentSlot(deps) {
+        if (deps && deps.currentSlot != null) return Number(deps.currentSlot);
+        try { if (typeof currentSlot !== 'undefined' && currentSlot != null) return Number(currentSlot); } catch (e) {}
+        return (root && root.currentSlot != null) ? Number(root.currentSlot) : null;
+    }
+
+    function getCurrentMapId(deps) {
+        if (deps && deps.currentMap != null) return String(deps.currentMap);
+        try { if (typeof mapState !== 'undefined' && mapState && mapState.current) return String(mapState.current); } catch (e) {}
+        return (root && root.mapState && root.mapState.current) ? String(root.mapState.current) : '';
+    }
+
+    function isSandboxActiveNow(deps) {
+        if (deps && typeof deps.isSandboxActive === 'function') {
+            try { return !!deps.isSandboxActive(); } catch (e0) {}
+        }
+        try {
+            if (root && root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function') {
+                return !!root.MOD_SANDBOX_RULES.isActive();
+            }
+        } catch (e1) {}
+        return false;
+    }
+
+    function checkWriterGate(deps) {
+        if (isSandboxActiveNow(deps)) return { ok: false, reason: 'sandbox_readonly' };
+        if (deps && typeof deps.canWriteNow === 'function') {
+            var r0 = deps.canWriteNow();
+            return (r0 && r0.ok) ? { ok: true } : { ok: false, reason: (r0 && r0.reason) || 'read_only_tab' };
+        }
+        var rt = (deps && deps.runtime) || (root && (root.MOD_RUNTIME || root.MOD_WRITER_LOCK)) || null;
+        if (rt && typeof rt.canWriteNow === 'function') {
+            var r1 = rt.canWriteNow();
+            if (!r1 || !r1.ok) return { ok: false, reason: (r1 && r1.reason) || 'read_only_tab' };
+        }
+        return { ok: true };
+    }
+
+    function resolveMapName(mapId, deps) {
+        if (!mapId) return '未知區域';
+        if (deps && typeof deps.mapDisplayName === 'function') {
+            var n0 = deps.mapDisplayName(mapId);
+            if (n0) return n0;
+        }
+        if (typeof mapDisplayName === 'function') {
+            var n1 = mapDisplayName(mapId);
+            if (n1) return n1;
+        }
+        if (root && typeof root.mapDisplayName === 'function') {
+            var n2 = root.mapDisplayName(mapId);
+            if (n2) return n2;
+        }
+        return String(mapId);
+    }
+
+    function readRawSlotPayload(slot, deps) {
+        if (deps && typeof deps.readSlot === 'function') {
+            return deps.readSlot(slot);
+        }
+        var raw = null;
+        try {
+            if (typeof _lzGet === 'function') raw = _lzGet('lineage_idle_save_' + slot);
+            else if (root && typeof root._lzGet === 'function') raw = root._lzGet('lineage_idle_save_' + slot);
+            else if (typeof localStorage !== 'undefined') raw = localStorage.getItem('lineage_idle_save_' + slot);
+        } catch (e0) { return null; }
+        if (!raw || typeof raw !== 'string') return null;
+        try {
+            var unwrapped = raw;
+            if (typeof _saveUnwrap === 'function') {
+                var u = _saveUnwrap(raw);
+                unwrapped = (u && u.payload != null) ? u.payload : raw;
+            } else if (root && typeof root._saveUnwrap === 'function') {
+                var u2 = root._saveUnwrap(raw);
+                unwrapped = (u2 && u2.payload != null) ? u2.payload : raw;
+            }
+            var parsed = JSON.parse(unwrapped);
+            if (!parsed || !parsed.p || !parsed.p.cls) return null;
+            return parsed;
+        } catch (e1) {
+            return null;
+        }
+    }
+
+    function readMercRegistry(classicMode, deps) {
+        if (deps && deps.mercRegistry) return deps.mercRegistry;
+        var key = 'fb5_mercenary_employment_v1_' + (classicMode ? 'classic' : 'normal');
+        try {
+            var raw = null;
+            if (typeof _lsGet === 'function') raw = _lsGet(key);
+            else if (typeof localStorage !== 'undefined') raw = localStorage.getItem(key);
+            if (!raw) return {};
+            var obj = JSON.parse(raw);
+            return (obj && typeof obj === 'object') ? obj : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function isRelicItem(item, def) {
+        if (!item && !def) return false;
+        if (item && (item.relic || item.isRelic)) return true;
+        if (def && (def.relic || def.isRelic || def.rare === 'relic' || def.tier === 'relic')) return true;
+        return false;
+    }
+
+    function isPlayerGearDef(def) {
+        return !!(def && (def.type === 'wpn' || def.type === 'arm' || def.type === 'acc')
+            && def.slot !== 'petwpn' && def.slot !== 'petarm' && !def.isArrow);
+    }
+
+    function clampEnVal(item, def, capFn) {
+        var bagCore = (root && root.MOD_BAG_CORE) || null;
+        if (bagCore && typeof bagCore.clampEnSymmetric === 'function') {
+            return bagCore.clampEnSymmetric(item, def, capFn);
+        }
+        var raw = Number(item && item.en) || 0;
+        if (!def || !isPlayerGearDef(def)) return raw;
+        var cap = typeof capFn === 'function' ? capFn(def) : (def.maxEn || DEFAULT_CAP[def.type] || 10);
+        return Math.min(Math.max(-1, raw), cap);
+    }
+
+    function isOverEnhanceCap(item, def, capFn) {
+        if (!item || !def || !isPlayerGearDef(def)) return false;
+        var raw = Number(item.en) || 0;
+        var cap = typeof capFn === 'function' ? capFn(def) : (def.maxEn || DEFAULT_CAP[def.type] || 10);
+        return raw > cap;
+    }
+
+    function scoreGearItem(item, def, capFn) {
+        if (!item || !def || !isPlayerGearDef(def)) return -999999;
+        var clamped = Object.assign({}, item, { en: clampEnVal(item, def, capFn) });
+        var ep = (root && root.MOD_EQUIP_PRESETS) || null;
+        if (ep && typeof ep.scoreItemForFocus === 'function') {
+            return ep.scoreItemForFocus(clamped, def, 'farm');
+        }
+        var en = Number(clamped.en) || 0;
+        var acBonus = Math.abs(Number(def.ac) || 0) + (def.type === 'arm' ? Math.max(0, en) : 0);
+        var mrVal = (Number(def.mr) || 0) + (def.mrPerEn ? Math.max(0, en) * Number(def.mrPerEn) : 0);
+        var dmgScore = (Number(def.dmgS) || 0) + (Number(def.dmgL) || 0) + (Number(def.hit) || 0) * 1.4
+            + ((Number(def.dmg) || 0) + (Number(def.dmgBonus) || 0)) * 2.5 + (Number(def.sp) || 0) * 6 + Math.max(0, en) * 2.2
+            + (clamped.bless === true ? 4 : 0) + (clamped.anc ? 6 : 0);
+        return dmgScore * 4 + acBonus * 2.5 + mrVal * 0.8;
+    }
+
+    function fallbackReqAllowsClass(def, cls) {
+        if (!def || !cls) return false;
+        var req = def.req;
+        if (!req || req === 'all' || req === '全職業') return true;
+        if (Array.isArray(req)) return req.indexOf(cls) >= 0 || req.indexOf('all') >= 0;
+        if (typeof req === 'string') return req === cls;
+        return true;
+    }
+
+    function canClassWearItem(item, def, targetPlayer, deps) {
+        if (!item || !def || !isPlayerGearDef(def) || !targetPlayer || !targetPlayer.cls) return false;
+        var cls = targetPlayer.cls;
+        var equipId = item.id;
+        // 性別頭像限定（對齊 js/08-items-equip.js）
+        if (def.reqAvatar) {
+            if (def.strictAvatar && targetPlayer.avatar !== def.reqAvatar) return false;
+            if (!def.strictAvatar && targetPlayer.avatar && targetPlayer.avatar !== def.reqAvatar) return false;
+        }
+        if (def.reqLv && (Number(targetPlayer.lv) || 1) < Number(def.reqLv)) return false;
+        if (deps && typeof deps.canClassWear === 'function') {
+            try { return !!deps.canClassWear(item, def, targetPlayer); } catch (e0) { return false; }
+        }
+        if (!isRelicItem(item, def)) {
+            try {
+                if (cls === 'dark' && typeof darkEquipOk === 'function') return !!darkEquipOk(def, equipId);
+                if (cls === 'illusion' && typeof illusionEquipOk === 'function') return !!illusionEquipOk(def, equipId);
+                if (cls === 'dragon' && typeof dragonEquipOk === 'function') return !!dragonEquipOk(def, equipId);
+                if (cls === 'warrior' && typeof warriorEquipOk === 'function') return !!warriorEquipOk(def, equipId);
+                if (cls === 'royal' && typeof royalEquipOk === 'function') return !!royalEquipOk(def, equipId);
+            } catch (e1) {}
+        }
+        if (typeof reqAllowsClass === 'function') {
+            try { return !!reqAllowsClass(def, cls); } catch (e2) {}
+        }
+        if (def.cls && Array.isArray(def.cls) && def.cls.length > 0 && def.cls.indexOf(cls) < 0) return false;
+        return fallbackReqAllowsClass(def, cls);
+    }
+
+    function isTwoHandedDef(def, itemId, targetPlayer) {
+        if (!def) return false;
+        if (targetPlayer && targetPlayer.cls === 'warrior' && def.twoHanded && def.wpnType === 'axe') return false;
+        return !!def.twoHanded;
+    }
+
+    function getUnlockedSlots(targetPlayer) {
+        var lv = Number(targetPlayer && targetPlayer.lv) || 1;
+        var out = [];
+        for (var i = 0; i < GEAR_SLOTS.length; i++) {
+            var sl = GEAR_SLOTS[i];
+            if (sl === 'ring3' && lv < 76) continue;
+            if (sl === 'ring4' && lv < 81) continue;
+            if (sl === 'ear2' && lv < 59) continue;
+            out.push(sl);
+        }
+        return out;
+    }
+
+    function formatItemLabel(item, def) {
+        if (!item) return '（空）';
+        var base = (def && def.n) || item.id || '未知裝備';
+        var en = Number(item.en) || 0;
+        var prefix = item.bless === true ? '祝福的 ' : (item.bless === 'cursed' ? '詛咒的 ' : '');
+        return (en !== 0 ? ((en > 0 ? '+' : '') + en + ' ') : '') + prefix + base;
+    }
+
+    function countPlusZeroNonRelics(eq, dbItems) {
+        var n = 0;
+        if (!eq || typeof eq !== 'object') return 0;
+        for (var i = 0; i < GEAR_SLOTS.length; i++) {
+            var sl = GEAR_SLOTS[i];
+            if (sl === 'offwpn') continue;
+            var it = eq[sl];
+            if (!it) continue;
+            var def = dbItems[it.id];
+            if (!def || !isPlayerGearDef(def)) continue;
+            if (isRelicItem(it, def)) continue;
+            if ((Number(it.en) || 0) <= 0) n++;
+        }
+        return n;
+    }
+
+    function itemQty(it) {
+        if (!it) return 0;
+        var n = Number(it.cnt);
+        return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 1;
+    }
+
+    function canonicalSig(item, def, capFn) {
+        var bagCore = (root && root.MOD_BAG_CORE) || null;
+        if (bagCore && typeof bagCore.canonicalItemSig === 'function') {
+            return bagCore.canonicalItemSig(item, def, { normalizeEn: true, enhanceCapFn: capFn });
+        }
+        var enVal = clampEnVal(item, def, capFn);
+        var blessKey = item.bless === true ? 'B' : (item.bless ? 'C' : '0');
+        var ancKey = item.anc === true ? 'A' : String(item.anc || '0');
+        var gwKey = item.gw ? ('|GW:' + String(item.uid || item.gw)) : '';
+        return String(item.id || '') + '|' + enVal + '|' + blessKey + '|' + ancKey + '|' + (item.attr || '') + '|' + (item.seteff || '') + gwKey;
+    }
+
+    /**
+     * 掃描全帳號同模式分身軍團總覽（嚴格純唯讀＋5 秒快取）
+     */
+    function scanLegionOverview(opts) {
+        opts = opts || {};
+        if (!isEnabled(opts)) return { ok: false, reason: 'disabled', roles: [] };
+        var liveP = getLivePlayer(opts);
+        var curSlot = getCurrentSlot(opts);
+        var curClassic = opts.classicMode != null ? !!opts.classicMode : !!(liveP && liveP.classicMode);
+        var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        var cacheKey = String(curSlot) + '|' + (curClassic ? 'C' : 'N') + '|' + (liveP ? liveP.name : '');
+
+        if (!opts.force && !opts.readSlot && scanCache.data && scanCache.key === cacheKey && (nowMs - scanCache.at) < CACHE_TTL_MS) {
+            return scanCache.data;
+        }
+
+        var dbItems = getDbItems(opts);
+        var mercReg = readMercRegistry(curClassic, opts);
+        var shellApi = opts.shellApi || (root && root.MOD_SHELL_INTEGRATE) || null;
+        var roles = [];
+
+        for (var s = 1; s <= MAX_SLOTS; s++) {
+            var isCur = (curSlot === s && liveP && liveP.cls);
+            var payload = isCur ? { p: liveP, ms: { current: getCurrentMapId(opts) } } : readRawSlotPayload(s, opts);
+            if (!payload || !payload.p || !payload.p.cls) continue;
+            var rp = payload.p;
+            if (!!rp.classicMode !== curClassic) continue;
+
+            var mapId = (payload.ms && payload.ms.current) ? String(payload.ms.current) : '';
+            var inTown = !mapId || mapId.indexOf('town_') === 0;
+            var invArr = Array.isArray(rp.inv) ? rp.inv : [];
+            var invSlots = invArr.length;
+            var gearInInv = 0;
+            for (var ii = 0; ii < invArr.length; ii++) {
+                var iv = invArr[ii];
+                if (iv && isPlayerGearDef(dbItems[iv.id])) gearInInv++;
+            }
+            var plusZeroCount = countPlusZeroNonRelics(rp.eq, dbItems);
+
+            // 查詢是否正受僱為他角傭兵
+            var hiredBy = '';
+            var regEnt = mercReg[String(s)] || mercReg[s] || null;
+            if (regEnt && regEnt.ownerSlot != null && Number(regEnt.ownerSlot) !== s) {
+                hiredBy = regEnt.ownerName ? ('槽 ' + regEnt.ownerSlot + ' ' + regEnt.ownerName) : ('槽 ' + regEnt.ownerSlot);
+            }
+
+            // 唯讀查詢 2D 殿堂可打王數與王蹤情報（絕不觸發寫入）
+            var bossReady = 0;
+            var bossTotal = 10;
+            var intelCount = 0;
+            if (shellApi && typeof shellApi.computeBossHallBridgeSummary === 'function') {
+                try {
+                    var bSum = shellApi.computeBossHallBridgeSummary({ player: rp, currentSlot: s, nowMs: nowMs });
+                    if (bSum && bSum.hasPlayer) {
+                        bossReady = bSum.readyBossCount || 0;
+                        bossTotal = bSum.totalBossCount || 10;
+                        intelCount = bSum.totalIntel || 0;
+                    }
+                } catch (eBs) {}
+            } else if (rp.modBossIntel && typeof rp.modBossIntel === 'object') {
+                Object.keys(rp.modBossIntel).forEach(function (bk) {
+                    intelCount += Math.max(0, Math.floor(Number(rp.modBossIntel[bk]) || 0));
+                });
+            }
+
+            // 每列最多一條明確動作建議（按影響力排序）
+            var advice = { kind: 'ok', text: '穩定掛機中' };
+            if (hiredBy) {
+                advice = { kind: 'merc', text: '正擔任 ' + hiredBy + ' 傭兵，暫停獨立練功' };
+            } else if (inTown) {
+                advice = { kind: 'town', text: '停在村莊，目前無離線收益' };
+            } else if (intelCount > 0) {
+                advice = { kind: 'boss', text: '持有 ' + intelCount + ' 份王蹤情報，可免冷卻討伐' };
+            } else if (plusZeroCount >= 3) {
+                advice = { kind: 'gear', text: '身上有 ' + plusZeroCount + ' 件 +0 裝備待升級' };
+            } else if (invSlots >= 400) {
+                advice = { kind: 'bag', text: '背包達 ' + invSlots + ' 格，建議清倉整理' };
+            }
+
+            roles.push({
+                slot: s,
+                isCurrent: !!isCur,
+                name: String(rp.name || (CLASS_LABELS[rp.cls] || rp.cls)),
+                cls: String(rp.cls),
+                clsLabel: CLASS_LABELS[rp.cls] || rp.cls,
+                lv: Math.floor(Number(rp.lv) || 1),
+                gold: Math.floor(Number(rp.gold) || 0),
+                mapId: mapId,
+                mapName: resolveMapName(mapId, opts),
+                inTown: inTown,
+                invSlots: invSlots,
+                gearInInv: gearInInv,
+                plusZeroCount: plusZeroCount,
+                hiredBy: hiredBy,
+                bossReady: bossReady,
+                bossTotal: bossTotal,
+                intelCount: intelCount,
+                advice: advice,
+                _playerSnap: rp
+            });
+        }
+
+        var result = {
+            ok: true,
+            classicMode: curClassic,
+            currentSlot: curSlot,
+            roles: roles,
+            scannedAt: nowMs
+        };
+        if (!opts.readSlot) {
+            scanCache.key = cacheKey;
+            scanCache.at = nowMs;
+            scanCache.data = result;
+        }
+        return result;
+    }
+
+    /**
+     * 計算指定分身的跨角色裝備升級建議（純唯讀：掃描共用倉庫 ＋ 目前載入角色背包）
+     * 預設嚴格跳過：鎖定品、遺物、詛咒品、不可進倉品、超過強化上限之裝備；
+     * 比對前統一先套強化上限 clampEnSymmetric 杜絕假紅升級。
+     */
+    function computeCrossRoleUpgrades(targetSlot, opts) {
+        opts = opts || {};
+        if (!isEnabled(opts)) return { ok: false, reason: 'disabled', upgrades: [] };
+        var slotNum = Number(targetSlot);
+        if (!Number.isFinite(slotNum) || slotNum < 1 || slotNum > MAX_SLOTS) {
+            return { ok: false, reason: 'invalid_slot', upgrades: [] };
+        }
+
+        var dbItems = getDbItems(opts);
+        var capFn = getEnhanceCapFn(opts);
+        var whNoStore = getWhNoStore(opts);
+        var liveP = getLivePlayer(opts);
+        var curSlot = getCurrentSlot(opts);
+        var isTargetCurrent = (curSlot === slotNum && liveP && liveP.cls);
+
+        var targetP = opts.targetPlayer || null;
+        if (!targetP) {
+            if (isTargetCurrent) targetP = liveP;
+            else {
+                var rawT = readRawSlotPayload(slotNum, opts);
+                targetP = rawT ? rawT.p : null;
+            }
+        }
+        if (!targetP || !targetP.cls) {
+            return { ok: false, reason: 'target_not_found', upgrades: [] };
+        }
+
+        var wh = opts.warehouse || null;
+        if (!wh) {
+            try {
+                if (typeof loadWarehouse === 'function') wh = loadWarehouse();
+                else if (root && typeof root.loadWarehouse === 'function') wh = root.loadWarehouse();
+            } catch (eWh) { wh = null; }
+        }
+        var whItems = (wh && Array.isArray(wh.items)) ? wh.items : [];
+        var curInv = (!isTargetCurrent && liveP && Array.isArray(liveP.inv)) ? liveP.inv : [];
+        if (opts.currentInv && Array.isArray(opts.currentInv)) curInv = opts.currentInv;
+
+        var eq = targetP.eq || {};
+        var unlocked = getUnlockedSlots(targetP);
+        var pool = [];
+        var skippedProtected = { locked: 0, relic: 0, overCap: 0, noStore: 0, cursed: 0 };
+
+        function collectPool(list, sourceKind, sourceLabel, checkMovable) {
+            for (var i = 0; i < list.length; i++) {
+                var it = list[i];
+                if (!it || !it.id) continue;
+                var def = dbItems[it.id];
+                if (!isPlayerGearDef(def)) continue;
+                if (it.lock) { skippedProtected.locked++; continue; }
+                if (it.bless === 'cursed') { skippedProtected.cursed++; continue; }
+                if (!opts.includeRelics && isRelicItem(it, def)) { skippedProtected.relic++; continue; }
+                if (checkMovable && whNoStore.indexOf(it.id) >= 0) { skippedProtected.noStore++; continue; }
+                if (!opts.includeOverCap && isOverEnhanceCap(it, def, capFn)) { skippedProtected.overCap++; continue; }
+                if (!canClassWearItem(it, def, targetP, opts)) continue;
+
+                var clampedEn = clampEnVal(it, def, capFn);
+                var sc = scoreGearItem(it, def, capFn);
+                pool.push({
+                    item: it,
+                    def: def,
+                    source: sourceKind,
+                    sourceLabel: sourceLabel,
+                    qty: itemQty(it),
+                    clampedEn: clampedEn,
+                    score: sc,
+                    sig: canonicalSig(it, def, capFn)
+                });
+            }
+        }
+
+        // 先收共用倉庫（步驟最少，優先於需搬運的本尊背包）
+        collectPool(whItems, 'warehouse', '共用倉庫', false);
+        if (!isTargetCurrent && curInv.length > 0) {
+            collectPool(curInv, 'current_inv', '本尊背包', true);
+        }
+
+        // 統計目標分身目前各槽分數與既有限制
+        var curWpn = eq.wpn || null;
+        var chosenWpnDef = curWpn ? dbItems[curWpn.id] : null;
+        var usedUniqueIds = {};
+        var usedEarNames = {};
+        var ringIdCounts = {};
+        for (var ui = 0; ui < unlocked.length; ui++) {
+            var usl = unlocked[ui];
+            var ueq = eq[usl];
+            if (!ueq) continue;
+            var udef = dbItems[ueq.id];
+            if (!udef) continue;
+            if (udef.unique) usedUniqueIds[ueq.id] = usl;
+            if (usl === 'ear1' || usl === 'ear2') usedEarNames[udef.n] = usl;
+            if (usl.indexOf('ring') === 0) ringIdCounts[ueq.id] = (ringIdCounts[ueq.id] || 0) + 1;
+        }
+
+        var upgrades = [];
+        for (var si = 0; si < unlocked.length; si++) {
+            var slot = unlocked[si];
+            if (slot === 'offwpn') continue; // 戰士副手雙斧不自動替換
+            var curIt = eq[slot] || null;
+            if (curIt && curIt.bless === 'cursed') continue;
+            var curDef = curIt ? dbItems[curIt.id] : null;
+            if (curIt && !opts.includeRelics && isRelicItem(curIt, curDef)) continue;
+            var curScore = (curIt && curDef) ? scoreGearItem(curIt, curDef, capFn) : -1;
+            var curClampedEn = (curIt && curDef) ? clampEnVal(curIt, curDef, capFn) : 0;
+
+            var wpnIs2H = !!(chosenWpnDef && isTwoHandedDef(chosenWpnDef, curWpn ? curWpn.id : '', targetP));
+            var cands = pool.filter(function (c) {
+                if (c.qty <= 0 || !c.def) return false;
+                if (slot === 'wpn') return c.def.type === 'wpn' && !c.def.isArrow;
+                if (slot === 'shield') {
+                    if (c.def.slot !== 'shield') return false;
+                    if (wpnIs2H && !c.def.armguard) return false;
+                    return true;
+                }
+                if (slot.indexOf('ring') === 0) return c.def.slot === 'ring';
+                if (slot.indexOf('ear') === 0) return c.def.slot === 'ear';
+                return c.def.slot === slot;
+            }).sort(function (a, b) {
+                var diff = b.score - a.score;
+                if (Math.abs(diff) > 1e-6) return diff;
+                // 同分時優先選擇已在共用倉庫者（少一次搬運）
+                return (a.source === 'warehouse' ? 0 : 1) - (b.source === 'warehouse' ? 0 : 1);
+            });
+
+            var picked = null;
+            for (var ci = 0; ci < cands.length; ci++) {
+                var cand = cands[ci];
+                // 嚴格門檻：至少高於現穿分數 +4（避免同級無意義小換）
+                if (curIt && (cand.score - curScore) < 4) break;
+                if (cand.def.unique && usedUniqueIds[cand.item.id] && usedUniqueIds[cand.item.id] !== slot) continue;
+                if ((slot === 'ear1' || slot === 'ear2') && usedEarNames[cand.def.n] && usedEarNames[cand.def.n] !== slot) continue;
+                if (slot.indexOf('ring') === 0) {
+                    var existCnt = ringIdCounts[cand.item.id] || 0;
+                    var selfSame = (curIt && curIt.id === cand.item.id) ? 1 : 0;
+                    if ((existCnt - selfSame) >= 2) continue;
+                }
+                picked = cand;
+                break;
+            }
+            if (!picked) continue;
+
+            picked.qty -= 1;
+            if (curDef && curDef.unique && usedUniqueIds[curIt.id] === slot) delete usedUniqueIds[curIt.id];
+            if (picked.def.unique) usedUniqueIds[picked.item.id] = slot;
+            if ((slot === 'ear1' || slot === 'ear2') && curDef && usedEarNames[curDef.n] === slot) delete usedEarNames[curDef.n];
+            if (slot === 'ear1' || slot === 'ear2') usedEarNames[picked.def.n] = slot;
+            if (slot.indexOf('ring') === 0) {
+                if (curIt) ringIdCounts[curIt.id] = Math.max(0, (ringIdCounts[curIt.id] || 0) - 1);
+                ringIdCounts[picked.item.id] = (ringIdCounts[picked.item.id] || 0) + 1;
+            }
+            if (slot === 'wpn') {
+                chosenWpnDef = picked.def;
+                curWpn = picked.item;
+            }
+
+            var diffScore = Math.round(picked.score - Math.max(0, curScore));
+            upgrades.push({
+                slot: slot,
+                slotLabel: SLOT_LABELS[slot] || slot,
+                fromName: curIt ? formatItemLabel(Object.assign({}, curIt, { en: curClampedEn }), curDef) : '（空位）',
+                toName: formatItemLabel(Object.assign({}, picked.item, { en: picked.clampedEn }), picked.def),
+                fromEn: curClampedEn,
+                toEn: picked.clampedEn,
+                scoreDiff: diffScore,
+                source: picked.source,
+                sourceLabel: picked.sourceLabel,
+                itemUid: picked.item.uid,
+                itemId: String(picked.item.id),
+                sig: picked.sig
+            });
+        }
+
+        var fromWarehouse = upgrades.filter(function (u) { return u.source === 'warehouse'; });
+        var fromCurrentInv = upgrades.filter(function (u) { return u.source === 'current_inv'; });
+
+        return {
+            ok: true,
+            targetSlot: slotNum,
+            targetName: String(targetP.name || (CLASS_LABELS[targetP.cls] || targetP.cls)),
+            targetCls: String(targetP.cls),
+            targetClsLabel: CLASS_LABELS[targetP.cls] || targetP.cls,
+            targetLv: Math.floor(Number(targetP.lv) || 1),
+            isTargetCurrent: !!isTargetCurrent,
+            upgrades: upgrades,
+            fromWarehouse: fromWarehouse,
+            fromCurrentInv: fromCurrentInv,
+            skippedProtected: skippedProtected
+        };
+    }
+
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    function verifyConservation(beforeInv, beforeWh, afterInv, afterWh, dbItems, capFn) {
+        var bagCore = (root && root.MOD_BAG_CORE) || null;
+        if (bagCore && typeof bagCore.verifyTransferConservation === 'function') {
+            return bagCore.verifyTransferConservation(beforeInv, beforeWh, afterInv, afterWh, dbItems, capFn);
+        }
+        var sum = function (arr) {
+            var c = 0;
+            for (var i = 0; i < (arr || []).length; i++) if (arr[i]) c += itemQty(arr[i]);
+            return c;
+        };
+        var ok = (sum(beforeInv) + sum(beforeWh)) === (sum(afterInv) + sum(afterWh));
+        return { ok: ok, diffs: ok ? [] : ['count_mismatch'] };
+    }
+
+    function ensureInTownSafeZone(deps) {
+        var curMap = getCurrentMapId(deps);
+        if (!curMap || curMap.indexOf('town_') !== 0) {
+            return { ok: false, reason: 'not_in_town' };
+        }
+        return { ok: true };
+    }
+
+    /**
+     * 兩段式階段 A：由目前載入角色背包安全送入共用倉庫（走原版 whTxnSnapshot / whTxnCommit 並驗證對稱件數守恆）
+     */
+    function depositItemsToWarehouse(itemUids, deps) {
+        deps = deps || {};
+        if (!isEnabled(deps)) return { ok: false, reason: 'disabled' };
+        var wg = checkWriterGate(deps);
+        if (!wg.ok) return wg;
+        var tz = ensureInTownSafeZone(deps);
+        if (!tz.ok) return tz;
+
+        var p = getLivePlayer(deps);
+        if (!p || !p.cls) return { ok: false, reason: 'no_loaded_character' };
+        if (p.dead) return { ok: false, reason: 'player_dead' };
+        if (!Array.isArray(itemUids) || !itemUids.length) return { ok: false, reason: 'empty_selection' };
+
+        var loadWh = deps.loadWarehouse || (typeof loadWarehouse === 'function' ? loadWarehouse : (root && root.loadWarehouse));
+        var snapFn = deps.whTxnSnapshot || (typeof whTxnSnapshot === 'function' ? whTxnSnapshot : (root && root.whTxnSnapshot));
+        var commitFn = deps.whTxnCommit || (typeof whTxnCommit === 'function' ? whTxnCommit : (root && root.whTxnCommit));
+        var clearJunk = deps.whClearJunkState || (typeof _whClearJunkState === 'function' ? _whClearJunkState : function (x) { return x; });
+        var mkUid = deps.uid || (typeof uid === 'function' ? uid : function () { return 'lg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); });
+        if (typeof loadWh !== 'function' || typeof snapFn !== 'function' || typeof commitFn !== 'function') {
+            return { ok: false, reason: 'warehouse_api_missing' };
+        }
+
+        var dbItems = getDbItems(deps);
+        var capFn = getEnhanceCapFn(deps);
+        var whNoStore = getWhNoStore(deps);
+        var whMax = getWhMax(deps);
+
+        var w = loadWh();
+        if (!w || !Array.isArray(w.items)) return { ok: false, reason: 'warehouse_unreadable' };
+
+        var beforeInv = deepClone(p.inv || []);
+        var beforeWh = deepClone(w.items || []);
+        var txn = snapFn();
+        var moved = [];
+        var skipped = [];
+
+        // 允許同一堆疊 uid 出現多次（例如雙戒同疊各取 1 顆），依序拆件送入共用倉庫
+        for (var i = 0; i < itemUids.length; i++) {
+            var targetUid = itemUids[i];
+            if (targetUid == null) continue;
+
+            var idx = (p.inv || []).findIndex(function (x) { return x && x.uid === targetUid; });
+            if (idx < 0) { skipped.push({ uid: targetUid, reason: 'not_found' }); continue; }
+            var it = p.inv[idx];
+            var def = dbItems[it.id];
+            if (!def || !isPlayerGearDef(def)) { skipped.push({ uid: targetUid, reason: 'not_gear' }); continue; }
+            if (it.lock) { skipped.push({ uid: targetUid, reason: 'locked' }); continue; }
+            if (it.bless === 'cursed') { skipped.push({ uid: targetUid, reason: 'cursed' }); continue; }
+            if (whNoStore.indexOf(it.id) >= 0) { skipped.push({ uid: targetUid, reason: 'no_store' }); continue; }
+            if (!deps.includeRelics && isRelicItem(it, def)) { skipped.push({ uid: targetUid, reason: 'relic_protected' }); continue; }
+            if (!deps.includeOverCap && isOverEnhanceCap(it, def, capFn)) { skipped.push({ uid: targetUid, reason: 'over_enhance_cap' }); continue; }
+            if (w.items.length >= whMax) { skipped.push({ uid: targetUid, reason: 'warehouse_full' }); continue; }
+
+            var qty = itemQty(it);
+            if (qty > 1) {
+                var splitOne = clearJunk(Object.assign({}, it, { uid: mkUid(), cnt: 1 }));
+                w.items.push(splitOne);
+                it.cnt = qty - 1;
+                moved.push({ id: it.id, name: formatItemLabel(splitOne, def), uid: splitOne.uid });
+            } else {
+                var movedItem = clearJunk(it);
+                w.items.push(movedItem);
+                p.inv.splice(idx, 1);
+                moved.push({ id: it.id, name: formatItemLabel(movedItem, def), uid: movedItem.uid });
+            }
+        }
+
+        if (!moved.length) {
+            return { ok: false, reason: 'nothing_moved', skipped: skipped };
+        }
+
+        var cons = verifyConservation(beforeInv, beforeWh, p.inv, w.items, dbItems, capFn);
+        if (!cons.ok) {
+            p.inv = beforeInv;
+            w.items = beforeWh;
+            return { ok: false, reason: 'conservation_failed', diffs: cons.diffs };
+        }
+
+        if (!commitFn(w, txn)) {
+            return { ok: false, reason: 'commit_failed' };
+        }
+
+        invalidateCache();
+        try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e1) {}
+        try { if (typeof updateUI === 'function') updateUI(); } catch (e2) {}
+        return { ok: true, movedCount: moved.length, moved: moved, skipped: skipped };
+    }
+
+    /**
+     * 兩段式階段 B：由目標分身本人從共用倉庫原子取出升級裝備，並立即原子換穿（舊裝安全退回背包）
+     */
+    async function withdrawAndEquipFromWarehouse(planEntries, deps) {
+        deps = deps || {};
+        if (!isEnabled(deps)) return { ok: false, reason: 'disabled' };
+        var wg = checkWriterGate(deps);
+        if (!wg.ok) return wg;
+        var tz = ensureInTownSafeZone(deps);
+        if (!tz.ok) return tz;
+
+        var p = getLivePlayer(deps);
+        if (!p || !p.cls) return { ok: false, reason: 'no_loaded_character' };
+        if (p.dead) return { ok: false, reason: 'player_dead' };
+        if (!Array.isArray(planEntries) || !planEntries.length) return { ok: false, reason: 'empty_selection' };
+
+        var loadWh = deps.loadWarehouse || (typeof loadWarehouse === 'function' ? loadWarehouse : (root && root.loadWarehouse));
+        var snapFn = deps.whTxnSnapshot || (typeof whTxnSnapshot === 'function' ? whTxnSnapshot : (root && root.whTxnSnapshot));
+        var commitFn = deps.whTxnCommit || (typeof whTxnCommit === 'function' ? whTxnCommit : (root && root.whTxnCommit));
+        var clearJunk = deps.whClearJunkState || (typeof _whClearJunkState === 'function' ? _whClearJunkState : function (x) { return x; });
+        var mkUid = deps.uid || (typeof uid === 'function' ? uid : function () { return 'lg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); });
+        var presetsApi = deps.equipPresetsApi || (root && root.MOD_EQUIP_PRESETS) || null;
+        if (typeof loadWh !== 'function' || typeof snapFn !== 'function' || typeof commitFn !== 'function') {
+            return { ok: false, reason: 'warehouse_api_missing' };
+        }
+        if (!presetsApi || typeof presetsApi.applySlotMapAtomic !== 'function') {
+            return { ok: false, reason: 'equip_presets_missing' };
+        }
+
+        var dbItems = getDbItems(deps);
+        var capFn = getEnhanceCapFn(deps);
+        var w = loadWh();
+        if (!w || !Array.isArray(w.items)) return { ok: false, reason: 'warehouse_unreadable' };
+
+        var beforeInv = deepClone(p.inv || []);
+        var beforeWh = deepClone(w.items || []);
+        var txn = snapFn();
+        var withdrawn = [];
+        var slotMap = {};
+
+        for (var i = 0; i < planEntries.length; i++) {
+            var entry = planEntries[i];
+            if (!entry || !entry.slot || entry.itemUid == null) continue;
+            var wIdx = w.items.findIndex(function (x) { return x && x.uid === entry.itemUid; });
+            if (wIdx < 0) continue;
+            var it = w.items[wIdx];
+            var def = dbItems[it.id];
+            if (!def || !canClassWearItem(it, def, p, deps)) continue;
+            if (it.lock || it.bless === 'cursed') continue;
+            if (!deps.includeRelics && isRelicItem(it, def)) continue;
+            if (!deps.includeOverCap && isOverEnhanceCap(it, def, capFn)) continue;
+
+            var qty = itemQty(it);
+            var taken = null;
+            if (qty > 1) {
+                it.cnt = qty - 1;
+                taken = clearJunk(Object.assign({}, it, { uid: mkUid(), cnt: 1 }));
+            } else {
+                w.items.splice(wIdx, 1);
+                taken = clearJunk(it);
+                if (!taken.uid || (p.inv || []).some(function (x) { return x && x.uid === taken.uid; })) {
+                    taken.uid = mkUid();
+                }
+            }
+            p.inv.push(taken);
+            var tSig = canonicalSig(taken, def, capFn);
+            slotMap[entry.slot] = { id: String(taken.id), sig: tSig, name: formatItemLabel(taken, def) };
+            withdrawn.push({ slot: entry.slot, id: taken.id, name: formatItemLabel(taken, def), uid: taken.uid });
+        }
+
+        if (!withdrawn.length) {
+            return { ok: false, reason: 'nothing_withdrawn' };
+        }
+
+        var cons = verifyConservation(beforeInv, beforeWh, p.inv, w.items, dbItems, capFn);
+        if (!cons.ok) {
+            p.inv = beforeInv;
+            w.items = beforeWh;
+            return { ok: false, reason: 'conservation_failed', diffs: cons.diffs };
+        }
+
+        if (!commitFn(w, txn)) {
+            return { ok: false, reason: 'warehouse_commit_failed' };
+        }
+
+        // 取出成功落盤後，再以原版原子交易換穿；即使換穿階段因特殊條件未全部穿上，裝備也已安全在背包中零遺失
+        var eqRes = await presetsApi.applySlotMapAtomic(slotMap, { presetId: '' }, deps);
+        invalidateCache();
+        try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e1) {}
+        try { if (typeof updateUI === 'function') updateUI(); } catch (e2) {}
+        return {
+            ok: true,
+            withdrawnCount: withdrawn.length,
+            withdrawn: withdrawn,
+            equippedOk: !!(eqRes && eqRes.ok),
+            equippedCount: (eqRes && eqRes.switchedCount) || 0,
+            equipResult: eqRes
+        };
+    }
+
+    /**
+     * 安全切換至指定存檔槽（僅透過原版 returnToCharacterSelect / loadSelectSlot / loadEnterSelected 走正常存檔讀槽流程）
+     */
+    function switchToSlotSafely(targetSlot, deps) {
+        deps = deps || {};
+        if (!isEnabled(deps)) return { ok: false, reason: 'disabled' };
+        var slotNum = Number(targetSlot);
+        if (!Number.isFinite(slotNum) || slotNum < 1 || slotNum > MAX_SLOTS) return { ok: false, reason: 'invalid_slot' };
+        if (slotNum === getCurrentSlot(deps)) return { ok: false, reason: 'already_active_slot' };
+
+        var retFn = deps.returnToCharacterSelect || (typeof returnToCharacterSelect === 'function' ? returnToCharacterSelect : (root && root.returnToCharacterSelect));
+        var selFn = deps.loadSelectSlot || (typeof loadSelectSlot === 'function' ? loadSelectSlot : (root && root.loadSelectSlot));
+        var enterFn = deps.loadEnterSelected || (typeof loadEnterSelected === 'function' ? loadEnterSelected : (root && root.loadEnterSelected));
+        if (typeof retFn !== 'function' || typeof selFn !== 'function' || typeof enterFn !== 'function') {
+            return { ok: false, reason: 'switch_api_missing' };
+        }
+        try {
+            retFn();
+            selFn(slotNum);
+            enterFn();
+            invalidateCache();
+            return { ok: true, slot: slotNum };
+        } catch (e) {
+            return { ok: false, reason: 'switch_error', error: String(e && e.message || e) };
+        }
+    }
+
+    return {
+        TOGGLE_ID: TOGGLE_ID,
+        CLASS_LABELS: CLASS_LABELS,
+        GEAR_SLOTS: GEAR_SLOTS,
+        SLOT_LABELS: SLOT_LABELS,
+        isEnabled: isEnabled,
+        invalidateCache: invalidateCache,
+        scanLegionOverview: scanLegionOverview,
+        computeCrossRoleUpgrades: computeCrossRoleUpgrades,
+        depositItemsToWarehouse: depositItemsToWarehouse,
+        withdrawAndEquipFromWarehouse: withdrawAndEquipFromWarehouse,
+        switchToSlotSafely: switchToSlotSafely
+    };
+});

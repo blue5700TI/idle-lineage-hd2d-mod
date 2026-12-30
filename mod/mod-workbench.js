@@ -10,10 +10,23 @@
     'use strict';
 
     var modalEl = null;
-    var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics' | 'sim' | 'smartafk' | 'squad' | 'sandbox'
-    var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'sandbox'];
+    var activeTab = 'bag'; // 'bag' | 'enhance' | 'analytics' | 'sim' | 'smartafk' | 'squad' | 'legion' | 'sandbox'
+    var VALID_TABS = ['bag', 'enhance', 'analytics', 'sim', 'smartafk', 'squad', 'legion', 'sandbox'];
     var mountedHosts = []; // [{ hostEl, sectionKey, opts, pausedByModal }]
     var LAST_TAB_KEY = 'mod_wb_last_tab_v1';
+
+    // 預先註冊按需模組「分身軍團整備」的逃生開關，未點進工作台也可於設定頁啟停
+    if (typeof window !== 'undefined' && root.AFK_TOGGLES && typeof root.AFK_TOGGLES.register === 'function') {
+        try {
+            root.AFK_TOGGLES.register({
+                id: 'mod_legion_prep',
+                name: '分身軍團整備與跨角色配裝調度',
+                desc: '於工作台總覽同帳號分身狀態、分析跨角色裝備升級建議並支援兩段式安全倉庫調度',
+                group: '遊戲玩法',
+                def: true
+            });
+        } catch (eRegLg) {}
+    }
 
     var TACTIC_MODE_LABELS = {
         assist: '協同圍攻',
@@ -67,10 +80,16 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=26edad3450' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
     var bagFilterTimer = null;
+    var legionState = {
+        selectedSlot: null,
+        msg: '',
+        msgColor: '#86efac'
+    };
 
     function ensureTabModuleLoaded(tabKey, forceRetry) {
         var spec = MOD_LAZY_MAP[tabKey];
@@ -82,7 +101,8 @@
 
         modLazyState[tabKey] = 'loading';
         var sc = document.createElement('script');
-        sc.src = spec.src + '?retry=' + Date.now();
+        var sep = spec.src.indexOf('?') >= 0 ? '&' : '?';
+        sc.src = spec.src + (forceRetry ? (sep + 'retry=' + Date.now()) : '');
         sc.onload = function () {
             modLazyState[tabKey] = root[spec.globalName] ? 'loaded' : 'error';
             refreshAll();
@@ -2258,6 +2278,225 @@
                 });
             }
         }
+
+        if (tabKey === 'legion') {
+            var lg = root.MOD_LEGION_PREP;
+            if (!lg) return;
+            var rescanBtn = bodyEl.querySelector('#mod-lg-rescan');
+            if (rescanBtn) {
+                rescanBtn.addEventListener('click', function () {
+                    lg.invalidateCache();
+                    legionState.msg = '已重新掃描同帳號角色與共用倉庫。';
+                    legionState.msgColor = '#fde68a';
+                    doRerender();
+                });
+            }
+            bodyEl.querySelectorAll('[data-lg-inspect]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    legionState.selectedSlot = Number(btn.getAttribute('data-lg-inspect')) || null;
+                    legionState.msg = '';
+                    doRerender();
+                });
+            });
+            bodyEl.querySelectorAll('[data-lg-switch]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var targetSl = Number(btn.getAttribute('data-lg-switch')) || 0;
+                    if (!targetSl) return;
+                    var resSw = lg.switchToSlotSafely(targetSl);
+                    if (resSw && resSw.ok) {
+                        legionState.selectedSlot = targetSl;
+                        legionState.msg = '已切換至存檔槽 ' + targetSl + '。';
+                        legionState.msgColor = '#86efac';
+                        doRerender();
+                    } else {
+                        legionState.msg = '切換角色失敗（' + (resSw && resSw.reason || 'unknown') + '）。';
+                        legionState.msgColor = '#fca5a5';
+                        doRerender();
+                    }
+                });
+            });
+            var depBtn = bodyEl.querySelector('#mod-lg-deposit-btn');
+            if (depBtn) {
+                depBtn.addEventListener('click', function () {
+                    var targetSl = Number(depBtn.getAttribute('data-lg-target')) || 0;
+                    var up = lg.computeCrossRoleUpgrades(targetSl);
+                    var uids = (up && up.fromCurrentInv || []).map(function (x) { return x.itemUid; });
+                    var dr = lg.depositItemsToWarehouse(uids);
+                    if (dr && dr.ok) {
+                        legionState.msg = '階段 1 完成：已將 ' + dr.movedCount + ' 件升級裝備安全送入共用倉庫；請切換至目標分身後按「從倉庫取出換穿」。';
+                        legionState.msgColor = '#86efac';
+                    } else {
+                        var errMap = {
+                            not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
+                            sandbox_readonly: '魔改沙盒進行中，禁止修改共用倉庫。',
+                            read_only_tab: '目前為唯讀分頁，無法搬移裝備。',
+                            player_dead: '角色陣亡中，請先復活回村再操作。',
+                            warehouse_full: '共用倉庫空間已滿，請先整理倉庫。',
+                            nothing_moved: '沒有符合安全條件可送倉的裝備。'
+                        };
+                        legionState.msg = errMap[dr && dr.reason] || ('送倉失敗（' + (dr && dr.reason || 'unknown') + '）。');
+                        legionState.msgColor = '#fca5a5';
+                    }
+                    doRerender();
+                });
+            }
+            var wdBtn = bodyEl.querySelector('#mod-lg-withdraw-equip-btn');
+            if (wdBtn) {
+                wdBtn.addEventListener('click', async function () {
+                    var targetSl = Number(wdBtn.getAttribute('data-lg-target')) || 0;
+                    var up = lg.computeCrossRoleUpgrades(targetSl);
+                    var entries = (up && up.fromWarehouse || []).map(function (x) { return { slot: x.slot, itemUid: x.itemUid }; });
+                    wdBtn.disabled = true;
+                    try {
+                        var wr = await lg.withdrawAndEquipFromWarehouse(entries);
+                        if (wr && wr.ok) {
+                            legionState.msg = '階段 2 完成：已從共用倉庫取出 ' + wr.withdrawnCount + ' 件並成功換穿 ' + wr.equippedCount + ' 件（舊裝備已安全退回背包）。';
+                            legionState.msgColor = '#86efac';
+                        } else {
+                            var errMap2 = {
+                                not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
+                                sandbox_readonly: '魔改沙盒進行中，禁止修改共用倉庫。',
+                                read_only_tab: '目前為唯讀分頁，無法搬移裝備。',
+                                player_dead: '角色陣亡中，請先復活回村再操作。',
+                                nothing_withdrawn: '倉庫內已無可取出的建議裝備。'
+                            };
+                            legionState.msg = errMap2[wr && wr.reason] || ('取出換穿失敗（' + (wr && wr.reason || 'unknown') + '）。');
+                            legionState.msgColor = '#fca5a5';
+                        }
+                    } catch (eWd) {
+                        legionState.msg = '取出換穿時發生例外，請重新掃描確認。';
+                        legionState.msgColor = '#fca5a5';
+                    }
+                    doRerender();
+                });
+            }
+        }
+    }
+
+    function renderLegionTab() {
+        if (!ensureTabModuleLoaded('legion')) {
+            return renderModuleLoadingBox('legion', '分身軍團整備核心（mod-legion-prep.js）');
+        }
+        var lg = root.MOD_LEGION_PREP;
+        if (!lg || typeof lg.scanLegionOverview !== 'function') {
+            return renderModuleLoadingBox('legion', '分身軍團整備核心（mod-legion-prep.js）');
+        }
+        if (typeof lg.isEnabled === 'function' && !lg.isEnabled()) {
+            return '<div style="padding:18px;color:#fcd34d;background:rgba(28,22,16,0.92);border:1px solid #785b30">分身軍團整備開關目前已停用，可至設定頁「進階：個別外掛開關」重新開啟。</div>';
+        }
+        var ov = lg.scanLegionOverview();
+        var roles = (ov && Array.isArray(ov.roles)) ? ov.roles : [];
+        if (!roles.length) {
+            return '<div style="padding:18px;color:#d6c7a8;background:rgba(22,18,14,0.92);border:1px solid #6b522c">目前模式尚未建立任何角色存檔。</div>';
+        }
+
+        // 預設挑選身上 +0 裝備最多的非本尊分身，否則選第一位角色
+        var validSelected = roles.some(function (r) { return r.slot === legionState.selectedSlot; });
+        if (!validSelected) {
+            var bestAlt = roles.slice().sort(function (a, b) {
+                var aAlt = a.isCurrent ? 0 : 1;
+                var bAlt = b.isCurrent ? 0 : 1;
+                if (bAlt !== aAlt) return bAlt - aAlt;
+                return (b.plusZeroCount || 0) - (a.plusZeroCount || 0);
+            })[0];
+            legionState.selectedSlot = bestAlt ? bestAlt.slot : roles[0].slot;
+        }
+
+        var up = lg.computeCrossRoleUpgrades(legionState.selectedSlot);
+        var curMapId = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : '';
+        var inTownNow = curMapId.indexOf('town_') === 0;
+        var sbOn = !!(root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
+
+        var rowsHtml = roles.map(function (r) {
+            var active = r.slot === legionState.selectedSlot;
+            var bg = active ? 'rgba(92,66,30,0.42)' : 'rgba(18,14,10,0.72)';
+            var bd = active ? '#c99b49' : '#4a3a22';
+            var advCol = r.advice.kind === 'town' ? '#fbbf24'
+                : (r.advice.kind === 'merc' ? '#a78bfa'
+                : (r.advice.kind === 'boss' ? '#67e8f9'
+                : (r.advice.kind === 'gear' ? '#f87171' : '#86efac')));
+            return '<div style="display:flex;flex-direction:column;gap:4px;padding:8px 10px;background:' + bg + ';border:1px solid ' + bd + ';border-radius:4px">'
+                + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'
+                + '  <span style="font-size:13px;font-weight:700;color:#f5e6c8">槽 ' + r.slot + ' · ' + esc(r.name) + ' <span style="color:#d4af37;font-size:11px">Lv.' + r.lv + ' ' + esc(r.clsLabel) + '</span>' + (r.isCurrent ? ' <span style="background:#7c5824;color:#fef3c7;padding:1px 5px;font-size:10px;border-radius:2px">目前</span>' : '') + '</span>'
+                + '  <span style="display:inline-flex;gap:5px">'
+                + '    <button type="button" data-lg-inspect="' + r.slot + '" style="padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;background:' + (active ? '#9a6f2d' : '#2a2117') + ';color:#fef3c7;border:1px solid #8a6a38;border-radius:3px">配裝建議</button>'
+                + (!r.isCurrent ? ('<button type="button" data-lg-switch="' + r.slot + '" style="padding:2px 8px;font-size:11px;cursor:pointer;background:#1f1912;color:#e5d3b3;border:1px solid #6b522c;border-radius:3px">切換此角色</button>') : '')
+                + '  </span>'
+                + '</div>'
+                + '<div style="font-size:11px;color:#cbb895;display:flex;gap:10px;flex-wrap:wrap">'
+                + '  <span>位置：' + esc(r.mapName) + '</span>'
+                + '  <span>金幣：' + Number(r.gold || 0).toLocaleString() + '</span>'
+                + '  <span>背包：' + r.invSlots + ' 格（裝備 ' + r.gearInInv + '）</span>'
+                + '  <span>身上 +0 裝：<strong style="color:' + (r.plusZeroCount > 0 ? '#fca5a5' : '#86efac') + '">' + r.plusZeroCount + '</strong></span>'
+                + '  <span>2D 殿堂：可打 ' + r.bossReady + '/' + r.bossTotal + (r.intelCount > 0 ? (' · 情報×' + r.intelCount) : '') + '</span>'
+                + '</div>'
+                + '<div style="font-size:11px;color:' + advCol + '">建議：' + esc(r.advice.text) + '</div>'
+                + '</div>';
+        }).join('');
+
+        var upListHtml = '';
+        if (up && up.ok && up.upgrades.length > 0) {
+            upListHtml = '<table style="width:100%;border-collapse:collapse;font-size:12px">'
+                + '<thead><tr style="border-bottom:1px solid #6b522c;color:#e2c68c;text-align:left">'
+                + '<th style="padding:5px 6px">部位</th><th style="padding:5px 6px">現穿裝備</th><th style="padding:5px 6px">建議換穿（上限夾擠後）</th><th style="padding:5px 6px">來源</th><th style="padding:5px 6px;text-align:right">評分增幅</th>'
+                + '</tr></thead><tbody>'
+                + up.upgrades.map(function (u) {
+                    var srcCol = u.source === 'warehouse' ? '#86efac' : '#fde68a';
+                    return '<tr style="border-bottom:1px solid rgba(107,82,44,0.35)">'
+                        + '<td style="padding:5px 6px;color:#d6c7a8">' + esc(u.slotLabel) + '</td>'
+                        + '<td style="padding:5px 6px;color:#a89a82">' + esc(u.fromName) + '</td>'
+                        + '<td style="padding:5px 6px;color:#fef3c7;font-weight:700">' + esc(u.toName) + '</td>'
+                        + '<td style="padding:5px 6px;color:' + srcCol + '">' + esc(u.sourceLabel) + '</td>'
+                        + '<td style="padding:5px 6px;text-align:right;color:#86efac;font-weight:700">+' + u.scoreDiff + '</td>'
+                        + '</tr>';
+                }).join('')
+                + '</tbody></table>';
+        } else {
+            upListHtml = '<div style="padding:14px;color:#cbb895;font-size:12px;background:rgba(16,12,9,0.7);border:1px dashed #5b4729">此角色目前已穿戴最合適裝備，或共用倉庫／本尊背包中沒有可安全升級的非遺物未鎖定裝備。</div>';
+        }
+
+        var actionHtml = '';
+        if (up && up.ok) {
+            var invCnt = (up.fromCurrentInv || []).length;
+            var whCnt = (up.fromWarehouse || []).length;
+            var disabledAttr = (!inTownNow || sbOn) ? ' disabled style="opacity:0.45;cursor:not-allowed;padding:6px 12px;font-size:12px;font-weight:700;background:#2a2117;color:#cbb895;border:1px solid #6b522c;border-radius:4px"'
+                : ' style="cursor:pointer;padding:6px 12px;font-size:12px;font-weight:700;background:linear-gradient(180deg,#8a6226,#5c3e16);color:#fef3c7;border:1px solid #d4af37;border-radius:4px"';
+            if (!up.isTargetCurrent && invCnt > 0) {
+                actionHtml += '<button type="button" id="mod-lg-deposit-btn" data-lg-target="' + up.targetSlot + '"' + disabledAttr + '>步驟 1：將 ' + invCnt + ' 件升級裝送入共用倉庫</button>';
+            }
+            if (up.isTargetCurrent && whCnt > 0) {
+                actionHtml += '<button type="button" id="mod-lg-withdraw-equip-btn" data-lg-target="' + up.targetSlot + '"' + disabledAttr + '>步驟 2：從倉庫取出並換穿 ' + whCnt + ' 件</button>';
+            }
+            if (!up.isTargetCurrent && whCnt > 0 && invCnt === 0) {
+                actionHtml += '<button type="button" data-lg-switch="' + up.targetSlot + '" style="cursor:pointer;padding:6px 12px;font-size:12px;font-weight:700;background:#2a2117;color:#fde68a;border:1px solid #c99b49;border-radius:4px">已有 ' + whCnt + ' 件在倉庫：切換至 ' + esc(up.targetName) + ' 領穿</button>';
+            }
+        }
+        var spInfo = (up && up.skippedProtected) ? ('安全保護已略過：鎖定 ' + up.skippedProtected.locked + ' · 遺物 ' + up.skippedProtected.relic + ' · 超強化 ' + up.skippedProtected.overCap + ' · 詛咒 ' + up.skippedProtected.cursed) : '';
+
+        return [
+            '<div style="display:flex;flex-direction:column;gap:10px;color:#efe2c6">',
+            '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:rgba(32,24,16,0.92);border:1px solid #785b30;border-radius:4px">',
+            '    <div><strong style="color:#fde68a;font-size:13px">分身軍團整備（共 ' + roles.length + ' 名同模式角色）</strong><div style="font-size:11px;color:#cbb895">僅唯讀掃描未載入槽位，所有搬移嚴格走原版兩段式安全倉庫交易（絕不跨槽直寫）</div></div>',
+            '    <div style="display:flex;align-items:center;gap:8px">',
+            '      <span style="font-size:11px;color:' + (inTownNow ? '#86efac' : '#fbbf24') + '">' + (inTownNow ? '目前位於安全區（可調度倉庫）' : '目前不在村莊安全區（回村後可搬移倉庫）') + '</span>',
+            '      <button type="button" id="mod-lg-rescan" style="padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;background:#2a2117;color:#fde68a;border:1px solid #8a6a38;border-radius:3px">重新掃描</button>',
+            '    </div>',
+            '  </div>',
+            (legionState.msg ? ('<div style="padding:7px 10px;font-size:12px;color:' + legionState.msgColor + ';background:rgba(20,16,12,0.92);border:1px solid #6b522c;border-radius:4px">' + esc(legionState.msg) + '</div>') : ''),
+            '  <div style="display:grid;grid-template-columns:minmax(290px,0.95fr) minmax(340px,1.25fr);gap:10px;align-items:start">',
+            '    <div style="display:flex;flex-direction:column;gap:6px">' + rowsHtml + '</div>',
+            '    <div style="position:sticky;top:0;display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(22,17,12,0.94);border:1px solid #6b522c;border-radius:4px">',
+            '      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">',
+            '        <strong style="color:#fde68a;font-size:13px">裝備升級建議：' + esc(up && up.ok ? ('槽 ' + up.targetSlot + ' ' + up.targetName + '（Lv.' + up.targetLv + ' ' + up.targetClsLabel + '）') : '尚未選擇') + '</strong>',
+            '        <span style="font-size:11px;color:#cbb895">共 ' + ((up && up.upgrades && up.upgrades.length) || 0) + ' 項可升級</span>',
+            '      </div>',
+            '      ' + upListHtml,
+            '      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + actionHtml + '</div>',
+            '      <div style="font-size:11px;color:#9d8b6f">' + esc(spInfo) + '</div>',
+            '    </div>',
+            '  </div>',
+            '</div>'
+        ].join('');
     }
 
     function renderTabHtml(tabKey, opts) {
@@ -2266,6 +2505,7 @@
         if (tabKey === 'sim') return renderSimTab(opts);
         if (tabKey === 'smartafk') return renderSmartAfkTab();
         if (tabKey === 'squad') return renderSquadTab();
+        if (tabKey === 'legion') return renderLegionTab();
         if (tabKey === 'sandbox') return renderSandboxTab();
         return renderAnalyticsTab();
     }
@@ -2458,6 +2698,7 @@
             '      <button data-wb-tab="sim" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">⚖️ 配裝/試算</button>',
             '      <button data-wb-tab="smartafk" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🤖 智慧掛機</button>',
             '      <button data-wb-tab="squad" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">⚔️ 隊伍指揮</button>',
+            '      <button data-wb-tab="legion" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #8a6a38;flex-shrink:0;white-space:nowrap">🛡️ 分身軍團整備</button>',
             '      <button data-wb-tab="sandbox" style="padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid #475569;flex-shrink:0;white-space:nowrap">🧪 魔改沙盒</button>',
             '    </div>',
             '    <button id="mod-wb-close" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:6px;padding:4px 11px;cursor:pointer;font-size:12px;flex-shrink:0;white-space:nowrap">關閉</button>',

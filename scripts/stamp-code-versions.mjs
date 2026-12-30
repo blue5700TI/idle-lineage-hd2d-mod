@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX = join(ROOT, 'index.html');
 const RPG_SCENE = join(ROOT, 'rpg', 'rpg-scene.js');
+const WORKBENCH = join(ROOT, 'mod', 'mod-workbench.js');
 const CHECK_ONLY = process.argv.includes('--check');
 
 // ⚠ 先把 CRLF 正規化成 LF 再雜湊:Windows autocrlf checkout 會把工作樹換行改成 CRLF,
@@ -43,13 +44,31 @@ rpgSceneSrc = rpgSceneSrc.replace(/(rpg\/[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, 
   rpgSceneChanged = true;
   return `${path}?v=${want}`;
 });
+// 1.5 對 mod/mod-workbench.js 內按需載入之擴充模組（mod/*.js?v=...）對齊內容雜湊
+let wbSrc = readFileSync(WORKBENCH, 'utf8');
+let wbChanged = false;
+wbSrc = wbSrc.replace(/(mod\/[\w.-]+\.js)\?v=([0-9a-z]+)/g, (whole, path, cur) => {
+  let want;
+  try { want = hashOf(path); } catch {
+    missingSubs.push(path);
+    return whole;
+  }
+  if (cur === want) return whole;
+  stale.push({ path: `${path} (in mod/mod-workbench.js)`, cur, want });
+  wbChanged = true;
+  return `${path}?v=${want}`;
+});
 if (missingSubs.length) {
-  console.error(`[code-ver] 🚨 rpg/rpg-scene.js 引用的子模組檔案不存在：${missingSubs.join(', ')}`);
+  console.error(`[code-ver] 🚨 動態引用的子模組檔案不存在：${missingSubs.join(', ')}`);
   process.exit(1);
 }
 
-// 若 rpg/rpg-scene.js 有變更，index.html 對它的雜湊須以更新後的內容計算（單次 stamp 一步到位）
-const hashOfMaybePending = (rel) => (rel === 'rpg/rpg-scene.js' ? hashText(rpgSceneSrc) : hashOf(rel));
+// 若 rpg/rpg-scene.js 或 mod/mod-workbench.js 有變更，index.html 對其雜湊須以更新後的內容計算（單次 stamp 一步到位）
+const hashOfMaybePending = (rel) => {
+  if (rel === 'rpg/rpg-scene.js') return hashText(rpgSceneSrc);
+  if (rel === 'mod/mod-workbench.js') return hashText(wbSrc);
+  return hashOf(rel);
+};
 
 let html = readFileSync(INDEX, 'utf8');
 let htmlChanged = false;
@@ -79,6 +98,7 @@ if (CHECK_ONLY) {
 }
 
 if (rpgSceneChanged) writeFileSync(RPG_SCENE, rpgSceneSrc);
+if (wbChanged) writeFileSync(WORKBENCH, wbSrc);
 if (htmlChanged) writeFileSync(INDEX, html);
 console.log(`[code-ver] 已更新 ${stale.length} 個 ?v=:`);
 stale.forEach(s => console.log(`  ${s.path}  ${s.cur} → ${s.want}`));

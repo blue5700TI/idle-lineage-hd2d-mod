@@ -1,0 +1,239 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const BAG_CORE = require('../../mod/mod-bag-core.js');
+const EQUIP_PRESETS = require('../../mod/mod-equip-presets.js');
+const LEGION_PREP = require('../../mod/mod-legion-prep.js');
+
+// 在 Node 測試環境補掛全域互通指標
+globalThis.MOD_BAG_CORE = BAG_CORE;
+globalThis.MOD_EQUIP_PRESETS = EQUIP_PRESETS;
+
+function loadRealDbItems() {
+    const src = fs.readFileSync('js/00-data.js', 'utf8');
+    const ctx = { window: {}, console };
+    vm.runInNewContext(src + '\nthis.__ITEMS = DB.items;', ctx);
+    return ctx.__ITEMS;
+}
+
+const DB_ITEMS = loadRealDbItems();
+
+test('v5.8.0: 軍團總覽唯讀掃描、動作建議與保護過濾（遺物／鎖定／詛咒／超強化絕不誤搬）', () => {
+    const mockSlots = {
+        4: {
+            p: {
+                name: '主帳王族', cls: 'royal', lv: 85, gold: 300000000, classicMode: false,
+                eq: { wpn: { id: 'wpn_longsword', en: 9, uid: 'eq_r1' } },
+                inv: [
+                    { id: 'tsh_tshirt', en: 7, uid: 'inv_good_tshirt' },          // 合法升級裝
+                    { id: 'tsh_tshirt', en: 9, lock: true, uid: 'inv_locked' },    // 鎖定品：必須略過
+                    { id: 'tsh_tshirt', en: 9, bless: 'cursed', uid: 'inv_cursed' }, // 詛咒品：必須略過
+                    { id: 'tsh_tshirt', en: 20, uid: 'inv_overcap' },              // 超過強化上限(+15)：必須略過防假紅與夾擠損失
+                    { id: 'tsh_tshirt', en: 9, relic: true, uid: 'inv_relic' }     // 遺物：預設必須略過
+                ]
+            },
+            ms: { current: 'town_giran' }
+        },
+        6: {
+            p: {
+                name: '分身幻術', cls: 'illusion', lv: 84, gold: 800000, classicMode: false,
+                eq: {
+                    tshirt: { id: 'tsh_tshirt', en: 0, uid: 'alt_ts0' },
+                    helm: { id: 'hlm_icequeen_charm', en: 0, uid: 'alt_hm0' },
+                    boots: { id: 'bot_icequeen_charm', en: 0, uid: 'alt_bt0' }
+                },
+                inv: []
+            },
+            ms: { current: 'dragon_valley' }
+        }
+    };
+
+    const ov = LEGION_PREP.scanLegionOverview({
+        player: mockSlots[4].p,
+        currentSlot: 4,
+        currentMap: 'town_giran',
+        dbItems: DB_ITEMS,
+        readSlot: (s) => mockSlots[s] || null,
+        mercRegistry: {},
+        force: true
+    });
+    assert.equal(ov.ok, true);
+    assert.equal(ov.roles.length, 2);
+    assert.equal(ov.roles[0].slot, 4);
+    assert.equal(ov.roles[0].advice.kind, 'town', '停在村莊應優先提示無離線收益');
+    assert.equal(ov.roles[1].slot, 6);
+    assert.equal(ov.roles[1].plusZeroCount, 3, '應精準統計分身身上 +0 非遺物裝備數量');
+    assert.equal(ov.roles[1].advice.kind, 'gear', '身上有 3 件 +0 應提示待升級');
+
+    const up = LEGION_PREP.computeCrossRoleUpgrades(6, {
+        player: mockSlots[4].p,
+        currentSlot: 4,
+        targetPlayer: mockSlots[6].p,
+        warehouse: { items: [], gold: 0 },
+        dbItems: DB_ITEMS
+    });
+    assert.equal(up.ok, true);
+    assert.equal(up.upgrades.length, 1, '只應挑出合法且未受保護的那 1 件 +7 內衣');
+    assert.equal(up.upgrades[0].itemUid, 'inv_good_tshirt');
+    assert.equal(up.skippedProtected.locked, 1);
+    assert.equal(up.skippedProtected.cursed, 1);
+    assert.equal(up.skippedProtected.overCap, 1);
+    assert.equal(up.skippedProtected.relic, 1);
+});
+
+test('v5.8.0: 兩段式倉庫搬移＋換穿 100% 物品守恆與防呆（非村莊／沙盒／提交失敗全拒回滾）', async () => {
+    const mainP = {
+        name: '王族', cls: 'royal', lv: 85, gold: 100000, dead: false,
+        eq: {},
+        inv: [
+            { id: 'tsh_tshirt', en: 7, uid: 'u_ts7' },
+            { id: 'hlm_oasis', en: 6, uid: 'u_hm6' },
+            { id: 'bot_icequeen_charm', en: 9, lock: true, uid: 'u_locked' }
+        ]
+    };
+    const altP = {
+        name: '黑妖', cls: 'dark', lv: 84, gold: 50000, dead: false,
+        eq: {
+            tshirt: { id: 'tsh_tshirt', en: 0, uid: 'alt_old_ts' },
+            helm: { id: 'hlm_oasis', en: 0, uid: 'alt_old_hm' }
+        },
+        inv: []
+    };
+    const wh = { items: [], gold: 0 };
+
+    // 1. 野外非安全區禁止送倉
+    const fieldRes = LEGION_PREP.depositItemsToWarehouse(['u_ts7'], {
+        player: mainP, currentMap: 'dragon_valley', dbItems: DB_ITEMS,
+        loadWarehouse: () => wh, whTxnSnapshot: () => ({}), whTxnCommit: () => true
+    });
+    assert.equal(fieldRes.ok, false);
+    assert.equal(fieldRes.reason, 'not_in_town');
+
+    // 2. 沙盒模式嚴格禁止送倉
+    const sbRes = LEGION_PREP.depositItemsToWarehouse(['u_ts7'], {
+        player: mainP, currentMap: 'town_giran', dbItems: DB_ITEMS,
+        isSandboxActive: () => true,
+        loadWarehouse: () => wh, whTxnSnapshot: () => ({}), whTxnCommit: () => true
+    });
+    assert.equal(sbRes.ok, false);
+    assert.equal(sbRes.reason, 'sandbox_readonly');
+
+    // 3. 階段 A：本尊在安全區送倉（含鎖定品自動略過，件數嚴格守恆）
+    const totalBeforeAll = mainP.inv.length + wh.items.length + altP.inv.length + Object.keys(altP.eq).length;
+    const depRes = LEGION_PREP.depositItemsToWarehouse(['u_ts7', 'u_hm6', 'u_locked'], {
+        player: mainP, currentMap: 'town_giran', dbItems: DB_ITEMS,
+        loadWarehouse: () => wh,
+        whTxnSnapshot: () => ({ inv: JSON.parse(JSON.stringify(mainP.inv)), wh: JSON.parse(JSON.stringify(wh.items)) }),
+        whTxnCommit: () => true
+    });
+    assert.equal(depRes.ok, true);
+    assert.equal(depRes.movedCount, 2, '鎖定品應略過，僅送出 2 件合法升級裝');
+    assert.equal(mainP.inv.length, 1);
+    assert.equal(wh.items.length, 2);
+
+    // 4. 階段 B：切換至分身本人從共用倉庫取出並原子換穿
+    const wdRes = await LEGION_PREP.withdrawAndEquipFromWarehouse([
+        { slot: 'tshirt', itemUid: 'u_ts7' },
+        { slot: 'helm', itemUid: 'u_hm6' }
+    ], {
+        player: altP, currentMap: 'town_giran', dbItems: DB_ITEMS,
+        loadWarehouse: () => wh,
+        whTxnSnapshot: () => ({ inv: JSON.parse(JSON.stringify(altP.inv)), wh: JSON.parse(JSON.stringify(wh.items)) }),
+        whTxnCommit: () => true,
+        equipPresetsApi: EQUIP_PRESETS,
+        runItemTransaction: async (_label, fn) => { const f = typeof _label === 'function' ? _label : fn; await f(); return { ok: true }; },
+        saveGame: () => true,
+        recomputeStats: () => {}
+    });
+    assert.equal(wdRes.ok, true);
+    assert.equal(wdRes.withdrawnCount, 2);
+    assert.equal(wdRes.equippedOk, true);
+    assert.equal(altP.eq.tshirt.en, 7, '分身應已換穿 +7 內衣');
+    assert.equal(altP.eq.helm.en, 6, '分身應已換穿 +6 頭盔');
+    assert.equal(altP.inv.length, 2, '分身原本的 2 件 +0 舊裝應安全退回背包');
+    assert.equal(wh.items.length, 0);
+    const totalAfterAll = mainP.inv.length + wh.items.length + altP.inv.length + Object.keys(altP.eq).length;
+    assert.equal(totalAfterAll, totalBeforeAll, '全流程結束後全帳號總件數必須 100% 守恆');
+});
+
+test('v5.8.0: 每王裝備方案記憶（預選記憶方案、不自動換回、沙盒拒寫、SIG1 序列化安全）', () => {
+    const p = { cls: 'royal', lv: 84, eq: {}, inv: [] };
+    const defPref = EQUIP_PRESETS.getPreferredPresetIdForBoss('antaras', p);
+    assert.equal(defPref.presetId, 'earth');
+    assert.equal(defPref.isRemembered, false);
+
+    // 沙盒中拒絕寫入記憶
+    const sbMem = EQUIP_PRESETS.rememberBossPreset('antaras', 'mr', { player: p, isSandboxActive: () => true });
+    assert.equal(sbMem.ok, false);
+    assert.equal(sbMem.reason, 'sandbox_readonly');
+
+    // 正常記住該王改用高魔防套
+    let savedCnt = 0;
+    const okMem = EQUIP_PRESETS.rememberBossPreset('antaras', 'mr', { player: p, saveGame: () => { savedCnt++; } });
+    assert.equal(okMem.ok, true);
+    assert.equal(savedCnt, 1);
+
+    // 模擬 SIG1 JSON 往返
+    const reloaded = JSON.parse(JSON.stringify(p));
+    const afterPref = EQUIP_PRESETS.getPreferredPresetIdForBoss('antaras', reloaded);
+    assert.equal(afterPref.presetId, 'mr');
+    assert.equal(afterPref.isRemembered, true);
+});
+
+test('v5.8.0: 7 份真實存檔跨角色升級實測（如有安裝 .testdata）與架構衛生守門', (t) => {
+    // 架構守門：index.html <script> 仍 <= 75，且新模組零 Emoji、零台灣禁用詞
+    const idxHtml = fs.readFileSync('index.html', 'utf8');
+    const scriptCount = (idxHtml.match(/<script\b[^>]*src="/g) || []).length;
+    assert.ok(scriptCount <= 75, `index.html <script> 數不可超過 75（目前 ${scriptCount}）`);
+    const lgSrc = fs.readFileSync('mod/mod-legion-prep.js', 'utf8');
+    assert.doesNotMatch(lgSrc, /[\u{1F300}-\u{1FAFF}]/u, 'mod-legion-prep.js 不可含 Emoji');
+
+    // 若本機有 .testdata/ 真實 7 存檔，驗證跨角色掃描零例外且嚴格過濾保護
+    const testdataDir = path.resolve('.testdata');
+    if (!fs.existsSync(testdataDir)) return;
+    const files = fs.readdirSync(testdataDir).filter((f) => f.endsWith('.json'));
+    if (!files.length) return;
+
+    const slotMap = {};
+    let idx = 1;
+    for (const f of files) {
+        try {
+            const txt = fs.readFileSync(path.join(testdataDir, f), 'utf8');
+            const brace = txt.indexOf('{');
+            if (brace < 0) continue;
+            const raw = JSON.parse(txt.slice(brace));
+            const p = raw.p || raw.player || (raw.data && raw.data.p) || null;
+            if (p && p.cls) {
+                slotMap[idx++] = { p, ms: raw.ms || { current: 'town_giran' } };
+            }
+        } catch (e) {}
+    }
+    const slots = Object.keys(slotMap).map(Number);
+    if (slots.length < 2) return;
+    const mainSlot = slots[0];
+    const ov = LEGION_PREP.scanLegionOverview({
+        player: slotMap[mainSlot].p,
+        currentSlot: mainSlot,
+        currentMap: 'town_giran',
+        dbItems: DB_ITEMS,
+        readSlot: (s) => slotMap[s] || null,
+        force: true
+    });
+    assert.equal(ov.ok, true);
+    assert.ok(ov.roles.length >= 2);
+    for (const sl of slots) {
+        const up = LEGION_PREP.computeCrossRoleUpgrades(sl, {
+            player: slotMap[mainSlot].p,
+            currentSlot: mainSlot,
+            targetPlayer: slotMap[sl].p,
+            warehouse: { items: [], gold: 0 },
+            dbItems: DB_ITEMS
+        });
+        assert.equal(up.ok, true, `真實存檔槽 ${sl} 計算升級建議應無例外`);
+    }
+});

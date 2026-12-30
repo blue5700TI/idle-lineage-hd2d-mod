@@ -191,15 +191,25 @@
                 };
             });
         }
-        return { activeId: String(raw.activeId || ''), presets: presets };
+        var bossMemory = {};
+        if (raw.bossMemory && typeof raw.bossMemory === 'object') {
+            Object.keys(raw.bossMemory).forEach(function (bk) {
+                var pv = raw.bossMemory[bk];
+                if (typeof pv === 'string' && pv) bossMemory[bk] = pv;
+            });
+        }
+        return { activeId: String(raw.activeId || ''), presets: presets, bossMemory: bossMemory };
     }
 
     function ensureStoreWritable(p) {
         if (!p.modEquipPresets || typeof p.modEquipPresets !== 'object') {
-            p.modEquipPresets = { activeId: '', presets: {} };
+            p.modEquipPresets = { activeId: '', presets: {}, bossMemory: {} };
         }
         if (!p.modEquipPresets.presets || typeof p.modEquipPresets.presets !== 'object') {
             p.modEquipPresets.presets = {};
+        }
+        if (!p.modEquipPresets.bossMemory || typeof p.modEquipPresets.bossMemory !== 'object') {
+            p.modEquipPresets.bossMemory = {};
         }
         return p.modEquipPresets;
     }
@@ -808,6 +818,38 @@
         return BOSS_RECOMMENDED_PRESET[bossId] || 'farm';
     }
 
+    /**
+     * v5.8.0 每王裝備方案記憶：優先回傳該角色上次打這隻王使用的方案 ID（純唯讀，不自動換裝）
+     */
+    function getPreferredPresetIdForBoss(bossId, p, deps) {
+        var pl = p || getLivePlayer(deps);
+        var store = normalizeStore(pl);
+        var remembered = (bossId && store.bossMemory) ? store.bossMemory[bossId] : '';
+        var valid = remembered && DEFAULT_PRESET_SPECS.some(function (sp) { return sp.id === remembered; });
+        return {
+            presetId: valid ? remembered : getRecommendedPresetIdForBoss(bossId),
+            isRemembered: !!valid
+        };
+    }
+
+    function rememberBossPreset(bossId, presetId, deps) {
+        if (!isEnabled(deps) || !bossId || !presetId) return { ok: false, reason: 'invalid_args' };
+        var valid = DEFAULT_PRESET_SPECS.some(function (sp) { return sp.id === presetId; });
+        if (!valid) return { ok: false, reason: 'invalid_preset' };
+        var gate = checkWriterGate(deps);
+        if (!gate.ok) return gate;
+        var p = getLivePlayer(deps);
+        if (!p || !p.cls) return { ok: false, reason: 'no_loaded_character' };
+        var st = ensureStoreWritable(p);
+        if (st.bossMemory[bossId] === presetId) return { ok: true, unchanged: true, bossId: bossId, presetId: presetId };
+        st.bossMemory[bossId] = presetId;
+        try {
+            var saveFn = (deps && typeof deps.saveGame === 'function') ? deps.saveGame : (typeof saveGame === 'function' ? saveGame : null);
+            if (saveFn) saveFn();
+        } catch (e) {}
+        return { ok: true, bossId: bossId, presetId: presetId };
+    }
+
     return {
         TOGGLE_ID: TOGGLE_ID,
         GEAR_SLOTS: GEAR_SLOTS,
@@ -819,9 +861,12 @@
         saveCurrentAsPreset: saveCurrentAsPreset,
         applyPreset: applyPreset,
         applySlotMapAtomic: applySlotMapAtomic,
+        scoreItemForFocus: scoreItemForFocus,
         recommendPresetLoadout: recommendPresetLoadout,
         applyRecommendedLoadout: applyRecommendedLoadout,
         getRecommendedPresetIdForBoss: getRecommendedPresetIdForBoss,
+        getPreferredPresetIdForBoss: getPreferredPresetIdForBoss,
+        rememberBossPreset: rememberBossPreset,
         countTotalNonVirtualItems: countTotalNonVirtualItems
     };
 });

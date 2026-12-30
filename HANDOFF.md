@@ -4,17 +4,26 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.7.3 已驗證通過並推送至遠端 mod）
+## 目前狀態（2026-12-30 · v5.8.0 已本地驗證通過，準備接續實作 v5.9.0 肯特守城戰）
 
-- **最新已發布版本 `v5.7.3`（`1230-1352` / `code-b87cb3cfc5a2`）已同步推送至遠端 `mod`（`v4-unified`、`private-mod` 與標籤 `v5.7.3`）**，完整包含 `v5.6.0 ～ v5.7.3` 共 6 個版本更新。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1352` / `code-b87cb3cfc5a2`）。
+- **最新已驗證版本 `v5.8.0`（`1230-1432` / `code-3164d8a5b814`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1432` / `code-3164d8a5b814`）。
 - **使用者拍板決策**：
-  - ① 第一波（`v5.6.0` 經典六王非圓壇地貌＋互動地形、`v5.6.1` 滿等老手 7 存檔體檢全修包）與第二波（`v5.7.0` 八職分身傭兵 AI 深度特化＋一鍵戰術指令）均已落地；
-  - ② 經 **Claude Opus 5.6** 一審（`v5.7.1`）與 **Codex GPT-6.3-Astra** 雙輪深度實跑故障注入複審（`v5.7.2`、`v5.7.3`），外加真 Chrome 實拍徹底清除方塊柱穿幫，全部 P0/P1/P2 清零並經使用者親口同意推送上線。
-- **下一步**：① 進入 `v5.8.0+` 下一階段企劃（候選：跨日／整夜掛機穩定度實測與優化、放置端每日戰報與掛機效率儀表板、或全新終局內容／攻城戰 2D 化）；② 仍待實體手機觸控與整夜長掛實機觀測。
+  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：依序推進 **`v5.8.0`《分身軍團整備》（已完成）** → **`v5.9.0`《肯特守城戰》（進行中）**。
+- **下一步**：① 立即推進第二棒 **`v5.9.0`《肯特守城戰》**（先抽離可替換勝負條件引擎、32×32 肯特城堡實景戰場、3 波敵盟騎士團與敵將來犯死守守護塔、落敗不丟城可重玩）；② 兩棒完成後安排跨模型審查與待使用者確認推送。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.8.0 分身軍團整備：軍團總覽 × 跨角色裝備升級建議 × 兩段式安全倉庫調度 × 每王裝備記憶（1230-1432 · Antigravity 實作，基準 bcdc9f19f）**
+  - **獨立按需核心模組 `mod/mod-legion-prep.js`（`MOD_LEGION_PREP`，登入頁 0 KB，嚴格維持 `index.html <= 75` 支 `<script>`，0 DOM / 0 Emoji，預註冊 `AFK_TOGGLES` 逃生開關 `mod_legion_prep`）**：
+    - **軍團總覽 `scanLegionOverview()`**：嚴格唯讀掃描同模式有角色的存檔槽（5s TTL 快取，絕不跨槽直寫未載入存檔），顯示等級／所在地／金幣／背包件數／身上 `+0` 非遺物件數／受僱傭兵狀態／2D 殿堂可打王數與王蹤情報，每列只給一條最關鍵動作建議；
+    - **跨角色裝備升級建議 `computeCrossRoleUpgrades()`**：同時掃描共用倉庫與目前角色背包，100% 複用原版職業與性別頭像穿戴判定（`darkEquipOk`/`illusionEquipOk`/`dragonEquipOk`/`warriorEquipOk`/`royalEquipOk`/`reqAllowsClass`/`reqAvatar`），比對前先套強化上限 `clampEnSymmetric` 杜絕假紅，預設嚴格過濾保護鎖定品、遺物、詛咒品、不可進倉品與超強化裝；
+    - **安全兩段式倉庫搬移**：階段 A（`depositItemsToWarehouse`，支援同堆疊多件拆件送倉）與階段 B（`withdrawAndEquipFromWarehouse`，取出並經 `MOD_EQUIP_PRESETS.applySlotMapAtomic` 原子換穿），強制安全區＋非沙盒＋寫入鎖守衛，全程走原版 `whTxnSnapshot`/`whTxnCommit` 並於搬移前後驗證 `verifyTransferConservation` 件數 100% 守恆；切角走原版 `returnToCharacterSelect`/`loadSelectSlot`/`loadEnterSelected`。
+  - **工作台古典暗金新分頁與每王裝備記憶（`mod/mod-workbench.js`、`mod/mod-equip-presets.js`、`rpg/rpg-scene-hall-modal.js`、`scripts/stamp-code-versions.mjs`；0 觸碰快滿的 3 支 2D 核心檔）**：
+    - 工作台新增 `legion` 分頁（右側配裝建議卡採 `position: sticky` 置頂零留白），並擴充 `stamp-code-versions.mjs` 自動壓印工作台按需載入模組 `?v=`；
+    - `MOD_EQUIP_PRESETS` 新增 `bossMemory`（`getPreferredPresetIdForBoss`/`rememberBossPreset`，100% 相容 `SIG1`），2D 選王頁快換鈕自動預選上次討伐該王慣用方案（不做自動換回避免穿錯裝離線）。
+  - **驗證**：新增 `tests/unit/v580-legion-prep.test.mjs`（4 項，含 `.testdata/` 7 份真實存檔掃描與兩段式件數守恆）；雙簽章（`1230-1432` / `code-3164d8a5b814`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（78 支語法、64 支單元測試 543/543、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入全部 7 份真實存檔完成端對端實機驗收（`.scratch/v580-verify/v580_v2_*.png`：登入頁 0 請求 `mod-legion-prep.js`、槽 4 王族為槽 6 幻術士精準挑出 10 件合法升級裝 → 送倉 10 件 → 切槽 6 取出並成功換穿 10 件，10/10/10 全中、`0 console.error`／`0 HTTP>=400`）並親眼覆核截圖。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v5.7.3 GPT 二輪終審殘留 6 項全清＋實景大底圖零方塊視覺收口（1230-1352 · Antigravity 實機拍圖＋故障注入修復，基準 bbddf7a4a）**
   - **存檔還原交易保護＋緊配額回滾反壓＋精準白名單（`core/save-engine.js`）**：
