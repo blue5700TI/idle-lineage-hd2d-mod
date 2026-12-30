@@ -988,6 +988,9 @@
         var hotbarSkills = buildHotbarForClass(player.cls, player.mastery);
         var auraCycleIndex = 0;
 
+        var compAiApi = (root && root.MOD_RPG_COMPANION_AI)
+            || (typeof require === 'function' ? (function () { try { return require('./rpg-companion-ai.js'); } catch (e) { return null; } })() : null);
+
         var state = {
             simTimeSec: 0,
             accumMs: 0,
@@ -1018,6 +1021,8 @@
             },
             companions: [],
             squadScatter: { until: 0, cdUntil: 0, threatKey: null, evadingCone: false, goals: {} },
+            squadOrder: { activeId: null, until: 0, cds: { focus_burst: 0, guard_leader: 0, hold_cover: 0 } },
+            royalBanner: { until: 0, extraDmg: 0, hitBonus: 0 },
             tacticalShield: null, // { id, until }
             synergy: { energy: 0, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 },
             bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false, rush: null, rushMods: NEUTRAL_RUSH_MODS, settled: false, defeated: false }, // 本場生效的血盟誓約與連戰祝福，隨首領生成一起定案
@@ -1081,6 +1086,10 @@
                 res.autoCombatPaused = true;
             } else {
                 state.holdChase = true;
+            }
+            if (state.royalBanner && state.royalBanner.until > state.simTimeSec) {
+                res.extraDmg += (state.royalBanner.extraDmg || 0);
+                res.meleeHit += (state.royalBanner.hitBonus || 0);
             }
             return res;
         }
@@ -2091,7 +2100,13 @@
                 // 詠唱被斷後的「破綻」受傷 ×1.5（全王通用）；長老幻影存活時本體受傷 -25%
                 if (mob.staggerUntil > state.simTimeSec) dmgMod *= BOSS_STAGGER_DMG_MULT + mods.staggerMultBonus;
                 if (state.synergy.auraUntil > state.simTimeSec && state.synergy.auraDmgBonus > 0) dmgMod *= (1 + state.synergy.auraDmgBonus);
-                if (mob.armorBreakUntil > state.simTimeSec) dmgMod *= 1.22;
+                var abMult = 1;
+                if (mob.armorBreakUntil > state.simTimeSec) abMult = Math.max(abMult, 1.22);
+                if (mob.mercArmorBreakUntil > state.simTimeSec && mob.mercArmorBreakAmp > 0) abMult = Math.max(abMult, 1 + mob.mercArmorBreakAmp);
+                if (abMult > 1) dmgMod *= abMult;
+                if (!byPlayer && state.squadOrder && state.squadOrder.activeId === 'focus_burst' && state.squadOrder.until > state.simTimeSec) {
+                    dmgMod *= 1.15;
+                }
                 if (mob.role === 'boss' && mob.mobId === 'elder' && hasAlivePhantoms()) dmgMod *= ELDER_PHANTOM_SHIELD_MULT;
                 // 克特之盾・架勢：受傷 -75%，近戰命中反彈 25%（以減傷前的傷害計）
                 var stanceOn = mob.guardUntil > state.simTimeSec;
@@ -2295,7 +2310,13 @@
         function damagePlayer(dmg, mob, dotKind) {
             if (player.dead || isInSafeZone(player.u, player.v)) return 0;
             var immune = isAbsBarrierOn();
+            if (dmg > 0 && !dotKind && mob && mob.mindWeakUntil > state.simTimeSec && mob.mindWeakMult > 0 && mob.mindWeakMult < 1) {
+                dmg = Math.max(1, Math.floor(dmg * mob.mindWeakMult));
+            }
             dmg = shieldedDmg(dmg);
+            if (dmg > 0 && !immune && player.mercBarrierUntil > state.simTimeSec && player.mercBarrierMult > 0 && player.mercBarrierMult < 1) {
+                dmg = Math.max(1, Math.floor(dmg * player.mercBarrierMult));
+            }
             player.hp = Math.max(0, player.hp - dmg);
             emit({
                 type: 'damage_number',
@@ -2622,6 +2643,10 @@
                     res.braveMult = b.braveMult || 1.5;
                 }
             }
+            if (state.royalBanner && state.royalBanner.until > state.simTimeSec) {
+                res.extraDmg += (state.royalBanner.extraDmg || 0);
+                res.meleeHit += (state.royalBanner.hitBonus || 0);
+            }
             return res;
         }
 
@@ -2698,7 +2723,11 @@
                 + (comp.slotIdx % 2 ? 1 : -1) * (Math.floor(comp.slotIdx / 2) + 1) * stepRad;
             var su = tgt.u + Math.cos(ang) * radius;
             var sv = tgt.v + Math.sin(ang) * radius;
-            return (!map || canWalkPoint(su, sv)) ? { u: su, v: sv } : { u: tgt.u, v: tgt.v };
+            var baseSpot = (!map || canWalkPoint(su, sv)) ? { u: su, v: sv } : { u: tgt.u, v: tgt.v };
+            if (compAiApi && typeof compAiApi.resolveClassSiegeSpot === 'function') {
+                return compAiApi.resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, baseSpot);
+            }
+            return baseSpot;
         }
 
         // 同伴互相靠太近時輕推開，避免整隊疊在同一點
@@ -2832,7 +2861,13 @@
                     canHeal: !!sp.canHeal,
                     stableId: sp.stableId ? String(sp.stableId) : String(sp.uid || ('comp_' + i)),
                     sourceHealHpPct: (sp.sourceHealHpPct != null && Number.isFinite(Number(sp.sourceHealHpPct))) ? Number(sp.sourceHealHpPct) : null,
-                    aggroWeight: sp.aggroWeight != null ? Number(sp.aggroWeight) : (isMage || isRanged ? 2 : 4),
+                    aggroWeight: sp.aggroWeight != null ? Number(sp.aggroWeight) : (function () {
+                        if (kind === 'merc' && compAiApi && typeof compAiApi.getClassSpec === 'function') {
+                            var cSpec = compAiApi.getClassSpec(sp.cls, sp.form, attackKind);
+                            if (cSpec && cSpec.aggroWeight) return cSpec.aggroWeight;
+                        }
+                        return (isMage || isRanged) ? 2 : 4;
+                    })(),
                     u: startU,
                     v: startV,
                     prevU: old ? old.prevU : null,
@@ -2842,6 +2877,10 @@
                     walkDistAccum: old ? old.walkDistAccum : 0,
                     state: downed ? COMPANION_STATES.DOWNED : COMPANION_STATES.FOLLOW,
                     attackCd: old ? old.attackCd : (0.15 * i),
+                    classSkillCd: old && old.classSkillCd != null ? old.classSkillCd : (1.8 + 0.75 * i),
+                    tauntUntil: old ? (old.tauntUntil || 0) : 0,
+                    guardReduceUntil: old ? (old.guardReduceUntil || 0) : 0,
+                    guardReduceMult: old ? (old.guardReduceMult || 1) : 1,
                     healCd: old ? old.healCd : 0,
                     downedTimer: old && downed ? old.downedTimer : (downed ? 12.0 : 0),
                     hurtFlash: old ? old.hurtFlash : 0,
@@ -2928,6 +2967,12 @@
         function damageCompanion(comp, dmg, mob) {
             if (!comp || comp.state === COMPANION_STATES.DOWNED) return false;
             if (isInSafeZone(comp.u, comp.v) || isInSafeZone(player.u, player.v)) return false;
+            if (dmg > 0 && mob && mob.mindWeakUntil > state.simTimeSec && mob.mindWeakMult > 0 && mob.mindWeakMult < 1) {
+                dmg = Math.max(1, Math.floor(dmg * mob.mindWeakMult));
+            }
+            if (dmg > 0 && comp.guardReduceUntil > state.simTimeSec && comp.guardReduceMult > 0 && comp.guardReduceMult < 1) {
+                dmg = Math.max(1, Math.floor(dmg * comp.guardReduceMult));
+            }
             var actualDmg = rushTakenDmg(Math.max(0, Math.floor(dmg)));
             comp.hp = Math.max(0, comp.hp - actualDmg);
             comp.hurtFlash = 0.25;
@@ -3048,6 +3093,10 @@
                 });
             } else {
                 emit({ type: 'damage_number', target: 'mob', sourceUid: comp.uid, mobUid: tgt.uid, u: tgt.u, v: tgt.v, dmg: 0, hit: false, ele: 'miss' });
+            }
+            if (state.royalBanner && state.royalBanner.until > state.simTimeSec) {
+                res.extraDmg += (state.royalBanner.extraDmg || 0);
+                res.meleeHit += (state.royalBanner.hitBonus || 0);
             }
             return res;
         }
@@ -3207,15 +3256,255 @@
             return bestTarget;
         }
 
+        function executeSquadOrder(orderId) {
+            if (!compAiApi || !compAiApi.SQUAD_ORDER_DEFS || !compAiApi.SQUAD_ORDER_DEFS[orderId]) {
+                return { ok: false, reason: 'unknown_order' };
+            }
+            if (player.dead) return { ok: false, reason: 'player_dead' };
+            var alive = state.companions.filter(function (c) { return c && c.state !== COMPANION_STATES.DOWNED; });
+            if (!alive.length) return { ok: false, reason: 'no_companions' };
+            var def = compAiApi.SQUAD_ORDER_DEFS[orderId];
+            var nowS = state.simTimeSec;
+            var cdUntil = (state.squadOrder.cds && state.squadOrder.cds[orderId]) || 0;
+            if (cdUntil > nowS + 0.05) {
+                return { ok: false, reason: 'cooldown', cdLeft: +(cdUntil - nowS).toFixed(1) };
+            }
+            state.squadOrder.activeId = orderId;
+            state.squadOrder.until = nowS + def.durSec;
+            state.squadOrder.cds[orderId] = nowS + def.cdSec;
+
+            var healedCnt = 0;
+            var tankCnt = 0;
+            var barrierApplied = false;
+            for (var i = 0; i < alive.length; i++) {
+                var c = alive[i];
+                var clsKey = compAiApi.normalizeClassKey(c.cls, c.form, c.attackKind);
+                if (orderId === 'focus_burst') {
+                    if (c.classSkillCd > 0) c.classSkillCd = +(c.classSkillCd * (def.cdHalveRatio || 0.5)).toFixed(2);
+                } else if (orderId === 'guard_leader') {
+                    if (clsKey === 'knight' || clsKey === 'warrior' || c.kind === 'summon') {
+                        c.tauntUntil = Math.max(c.tauntUntil || 0, nowS + 6.0);
+                        c.guardReduceUntil = Math.max(c.guardReduceUntil || 0, nowS + 5.0);
+                        c.guardReduceMult = Math.min(c.guardReduceMult || 1, 0.78);
+                        tankCnt++;
+                    }
+                    if (clsKey === 'mage' || c.canHeal) {
+                        c.healCd = Math.min(c.healCd || 0, 0.2);
+                        if (!barrierApplied) {
+                            player.mercBarrierUntil = Math.max(player.mercBarrierUntil || 0, nowS + (def.playerBarrierSec || 4.5));
+                            player.mercBarrierMult = Math.min(player.mercBarrierMult || 1, def.playerBarrierMult || 0.75);
+                            barrierApplied = true;
+                        }
+                    }
+                } else if (orderId === 'hold_cover') {
+                    var hAmt = Math.max(10, Math.floor((c.mhp || 100) * (def.healPct || 0.08)));
+                    var gain = Math.min((c.mhp || 100) - c.hp, hAmt);
+                    if (gain > 0) { c.hp += gain; healedCnt++; }
+                }
+            }
+            if (orderId === 'hold_cover' && !player.dead) {
+                var pGain = Math.min(player.mhp - player.hp, Math.max(12, Math.floor(player.mhp * (def.healPct || 0.08))));
+                if (pGain > 0) {
+                    player.hp += pGain;
+                    emit({ type: 'player_heal', amount: pGain, source: '掩體保命指令', u: player.u, v: player.v });
+                }
+            }
+            emit({
+                type: 'squad_order_cast',
+                orderId: orderId,
+                orderName: def.name,
+                shortLabel: def.shortLabel,
+                durationSec: def.durSec,
+                cdSec: def.cdSec,
+                color: def.color,
+                count: alive.length,
+                tankCount: tankCnt,
+                barrierApplied: barrierApplied,
+                healedCount: healedCnt,
+                u: player.u,
+                v: player.v
+            });
+            return { ok: true, orderId: orderId, name: def.name, durationSec: def.durSec, cdSec: def.cdSec, count: alive.length };
+        }
+
+        function buildCompanionAiHooks() {
+            var activeOrdId = (state.squadOrder && state.squadOrder.until > state.simTimeSec) ? state.squadOrder.activeId : '';
+            return {
+                nowSec: state.simTimeSec,
+                player: player,
+                activeOrderId: activeOrdId,
+                dist2D: dist2D,
+                reachTo: reachTo,
+                setTeamRoyalBanner: function (untilSec, extraDmg, hitBonus) {
+                    state.royalBanner.until = Math.max(state.royalBanner.until || 0, untilSec);
+                    state.royalBanner.extraDmg = Math.max(state.royalBanner.extraDmg || 0, extraDmg || 0);
+                    state.royalBanner.hitBonus = Math.max(state.royalBanner.hitBonus || 0, hitBonus || 0);
+                },
+                tryInterruptTarget: function (targetMob, comp) {
+                    var cast = targetMob && targetMob.castState;
+                    if (!cast || !(cast.duration > 0) || cast.uninterruptible) return false;
+                    var chance = activeOrdId === 'guard_leader' ? 0.75 : 0.45;
+                    if (rng() >= chance) return false;
+                    targetMob.castState = null;
+                    targetMob.staggerUntil = state.simTimeSec + 2.5 + (state.bossHall.rushMods.staggerBonusSec || 0);
+                    targetMob.castCd = Math.max(targetMob.castCd || 0, 2.2);
+                    state.bossPerf.interrupts += 1;
+                    addSynergyEnergy(15);
+                    emit({
+                        type: 'boss_cast_interrupted',
+                        sourceUid: comp.uid,
+                        mobUid: targetMob.uid,
+                        mobName: targetMob.name,
+                        skillName: comp.name + ' 衝擊之暈',
+                        skn: cast.skn,
+                        castKind: cast.castKind || null,
+                        stunSec: 2.5,
+                        staggerSec: 2.5,
+                        u: targetMob.u,
+                        v: targetMob.v
+                    });
+                    return true;
+                },
+                computeScaledStrike: function (comp, tgt, mult, opts) {
+                    opts = opts || {};
+                    var effC = buildCompanionWithAura(comp);
+                    var hitRes = computePhysicalHit(rng, effC, tgt);
+                    var raw = hitRes.hit ? hitRes.dmg : Math.max(10, Math.floor((comp.meleeDmg || 12) + (comp.extraDmg || 2) + 8));
+                    var dmg = Math.max(6, Math.round(raw * (mult || 1)));
+                    var allyM = state.bossHall.rushMods.allyDmgMult;
+                    if (allyM !== 1) dmg = Math.max(1, Math.round(dmg * allyM));
+                    emit({
+                        type: 'companion_attack',
+                        compUid: comp.uid,
+                        compName: comp.name,
+                        kind: comp.kind,
+                        form: comp.form,
+                        attackKind: opts.ranged ? 'ranged' : 'melee',
+                        mobUid: tgt.uid,
+                        u: comp.u,
+                        v: comp.v,
+                        tu: tgt.u,
+                        tv: tgt.v,
+                        dir8: comp.dir8,
+                        hit: true,
+                        heavy: !!opts.heavy,
+                        crit: !!(opts.crit || hitRes.crit),
+                        dmg: dmg,
+                        classSkill: true
+                    });
+                    var hpBefore = tgt.hp;
+                    damageMob(tgt, dmg, {
+                        sourceUid: comp.uid,
+                        dmgCat: 'skill',
+                        skillId: 'merc_class_skill',
+                        melee: !!opts.melee,
+                        ranged: !!opts.ranged,
+                        magic: false,
+                        hit: true,
+                        heavy: !!opts.heavy,
+                        crit: !!(opts.crit || hitRes.crit),
+                        partDmgMult: opts.partDmgMult || 1,
+                        ele: opts.ele || 'normal'
+                    });
+                    return Math.max(0, hpBefore - tgt.hp);
+                },
+                computeScaledMagic: function (comp, tgt, mult, opts) {
+                    opts = opts || {};
+                    var coefC = magicDamageCoef(comp.int || 18, comp.itemSp || 0, 0, 4);
+                    var critC = rng() * 100 < (comp.magicCrit || 8);
+                    var critMultC = critC ? (1 + (comp.magicCritDmg || 50) / 100) : 1;
+                    var mrEff = opts.ignoreHalfMr ? ((tgt.mr || 0) * 0.5) : (tgt.mr || 0);
+                    var baseM = (rollDice(rng, 3, 8) + 12 + Math.max(0, Number(comp.magicDmg) || 0)) * coefC * critMultC * (mult || 1);
+                    var dmg = Math.max(10, Math.floor(baseM * mrMult(mrEff) * (comp.wpnEnMult || 1) * (comp.finalDmgMult || 1)));
+                    var allyM = state.bossHall.rushMods.allyDmgMult;
+                    if (allyM !== 1) dmg = Math.max(1, Math.round(dmg * allyM));
+                    emit({
+                        type: 'companion_attack',
+                        compUid: comp.uid,
+                        compName: comp.name,
+                        kind: comp.kind,
+                        form: comp.form,
+                        attackKind: 'mage',
+                        mobUid: tgt.uid,
+                        u: comp.u,
+                        v: comp.v,
+                        tu: tgt.u,
+                        tv: tgt.v,
+                        dir8: comp.dir8,
+                        hit: true,
+                        heavy: true,
+                        crit: critC,
+                        dmg: dmg,
+                        classSkill: true
+                    });
+                    var hpBefore = tgt.hp;
+                    damageMob(tgt, dmg, {
+                        sourceUid: comp.uid,
+                        dmgCat: 'skill',
+                        skillId: 'merc_class_skill',
+                        melee: false,
+                        ranged: true,
+                        magic: true,
+                        hit: true,
+                        heavy: true,
+                        crit: critC,
+                        ele: opts.ele || 'magic'
+                    });
+                    return Math.max(0, hpBefore - tgt.hp);
+                },
+                emitSkill: function (info) {
+                    var c = info.comp;
+                    var t = info.tgt || c;
+                    if (iso && iso.gridVecToDir8 && t && t !== c) {
+                        c.dir8 = iso.gridVecToDir8(t.u - c.u, t.v - c.v);
+                    }
+                    c.attackCd = Math.max(c.attackCd || 0, 0.55);
+                    emit({
+                        type: 'companion_class_skill',
+                        compUid: c.uid,
+                        compName: c.name,
+                        cls: info.cls,
+                        skillId: info.skillId,
+                        skillName: info.skillName,
+                        fxId: info.fxId,
+                        color: info.color,
+                        dmg: info.dmg || 0,
+                        hits: info.hits || 1,
+                        isSupport: !!info.isSupport,
+                        note: info.note || '',
+                        u: c.u,
+                        v: c.v,
+                        tu: t ? t.u : c.u,
+                        tv: t ? t.v : c.v,
+                        targetName: t ? (t.name || '目標') : ''
+                    });
+                }
+            };
+        }
+
         function stepCompanions(dtSec) {
             if (!state.companions.length) return;
             var playerSafe = player.dead || isInSafeZone(player.u, player.v);
             var scattering = isScatterActive() && !playerSafe;
+            var activeOrdId = (!playerSafe && state.squadOrder && state.squadOrder.until > state.simTimeSec) ? state.squadOrder.activeId : '';
+            var holdCoverOn = !scattering && activeOrdId === 'hold_cover';
+            var focusSpeedMult = activeOrdId === 'focus_burst' ? 1.15 : 1.0;
+            var bossForOrder = null;
+            if (holdCoverOn) {
+                for (var bi0 = 0; bi0 < state.mobs.length; bi0++) {
+                    if (state.mobs[bi0] && state.mobs[bi0].role === 'boss' && state.mobs[bi0].state !== MOB_STATES.DEAD) {
+                        bossForOrder = state.mobs[bi0];
+                        break;
+                    }
+                }
+            }
+            var compAiHooks = (compAiApi && !playerSafe) ? buildCompanionAiHooks() : null;
             if (scattering) refreshScatterGoals();
             for (var i = 0; i < state.companions.length; i++) {
                 var c = state.companions[i];
                 if (c.hurtFlash > 0) c.hurtFlash = Math.max(0, c.hurtFlash - dtSec);
                 if (c.attackCd > 0) c.attackCd = Math.max(0, c.attackCd - dtSec);
+                if (c.classSkillCd > 0) c.classSkillCd = Math.max(0, c.classSkillCd - dtSec);
                 if (c.healCd > 0) c.healCd = Math.max(0, c.healCd - dtSec);
 
                 if (c.state === COMPANION_STATES.DOWNED) {
@@ -3233,6 +3522,31 @@
 
                 if (scattering) {
                     stepScatterCompanion(c, dtSec);
+                    continue;
+                }
+
+                if (holdCoverOn && compAiApi && typeof compAiApi.resolveCoverHoldSpot === 'function') {
+                    var cSpot = compAiApi.resolveCoverHoldSpot(c, bossForOrder, map, canWalkPoint, player);
+                    var dCov = dist2D(c.u, c.v, cSpot.u, cSpot.v);
+                    if (dCov > 0.32) {
+                        moveEntityToward(c, cSpot.u, cSpot.v, c.speed * 1.2, dtSec);
+                        c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
+                        c.state = COMPANION_STATES.FOLLOW;
+                    } else {
+                        c.moving = false;
+                        // 遠程／法師躲在掩體後若首領在射程內仍可安全續攻
+                        var covTgt = bossForOrder || selectCompanionTarget(c);
+                        if (covTgt && (c.attackKind === 'ranged' || c.attackKind === 'mage') && dist2D(c.u, c.v, covTgt.u, covTgt.v) <= reachTo(covTgt, c.atkRange)) {
+                            c.state = COMPANION_STATES.ATTACK;
+                            if (c.attackCd <= 0 && !(c.attackKind === 'mage' && c.silenceUntil > state.simTimeSec)) {
+                                executeCompanionStrike(c, covTgt, false);
+                            }
+                        } else {
+                            c.state = COMPANION_STATES.FOLLOW;
+                        }
+                    }
+                    var movedCov = Math.hypot(c.u - c.prevU, c.v - c.prevV);
+                    if (movedCov > 1e-4) c.walkDistAccum += movedCov;
                     continue;
                 }
 
@@ -3316,23 +3630,42 @@
                 c.targetMobUid = tgt ? tgt.uid : null;
 
                 if (tgt) {
-                    var dtgt = dist2D(c.u, c.v, tgt.u, tgt.v);
-                    var compReach = reachTo(tgt, c.atkRange);
-                    // 打巨型魔王時先往內站一步再停，免得全隊卡在射程邊緣來回抖動
-                    var holdDist = (compReach > c.atkRange && c.state !== COMPANION_STATES.ATTACK) ? compReach - 0.6 : compReach;
-                    if (dtgt <= holdDist) {
-                        c.moving = false;
-                        c.state = COMPANION_STATES.ATTACK;
-                        if (iso && iso.gridVecToDir8) c.dir8 = iso.gridVecToDir8(tgt.u - c.u, tgt.v - c.v);
-                        if (c.attackCd <= 0 && !(c.attackKind === 'mage' && c.silenceUntil > state.simTimeSec)) {
-                            executeCompanionStrike(c, tgt, false);
+                    // 妖精貼王過近時主動往安全外圈拉開風箏，不硬吃近戰順劈
+                    var kiteGoal = (compAiApi && typeof compAiApi.computeElfKiteStep === 'function')
+                        ? compAiApi.computeElfKiteStep(c, tgt, map, canWalkPoint)
+                        : null;
+                    if (kiteGoal) {
+                        moveEntityToward(c, kiteGoal.u, kiteGoal.v, c.speed * 1.08 * focusSpeedMult, dtSec);
+                        c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
+                        c.state = COMPANION_STATES.CHASE;
+                        if (c.attackCd <= 0 && dist2D(c.u, c.v, tgt.u, tgt.v) <= reachTo(tgt, c.atkRange)) {
+                            if (!(compAiHooks && compAiApi.tryCastClassTacticSkill(compAiHooks, c, tgt))) {
+                                executeCompanionStrike(c, tgt, false);
+                            }
                         }
                     } else {
-                        c.state = COMPANION_STATES.CHASE;
-                        // 近戰貼身包圍、遠程站外圈，避免全隊重疊於怪物同一像素點
-                        var siege = getSiegeSpot(c, tgt);
-                        moveEntityToward(c, siege.u, siege.v, c.speed, dtSec);
-                        c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
+                        var dtgt = dist2D(c.u, c.v, tgt.u, tgt.v);
+                        var compReach = reachTo(tgt, c.atkRange);
+                        // 打巨型魔王時先往內站一步再停，免得全隊卡在射程邊緣來回抖動
+                        var holdDist = (compReach > c.atkRange && c.state !== COMPANION_STATES.ATTACK) ? compReach - 0.6 : compReach;
+                        if (dtgt <= holdDist) {
+                            c.moving = false;
+                            c.state = COMPANION_STATES.ATTACK;
+                            if (iso && iso.gridVecToDir8) c.dir8 = iso.gridVecToDir8(tgt.u - c.u, tgt.v - c.v);
+                            var castDone = false;
+                            if (compAiHooks && c.classSkillCd <= 0 && c.attackCd <= 0.15) {
+                                castDone = !!compAiApi.tryCastClassTacticSkill(compAiHooks, c, tgt);
+                            }
+                            if (!castDone && c.attackCd <= 0 && !(c.attackKind === 'mage' && c.silenceUntil > state.simTimeSec)) {
+                                executeCompanionStrike(c, tgt, false);
+                            }
+                        } else {
+                            c.state = COMPANION_STATES.CHASE;
+                            // 近戰貼身包圍、黑暗妖精繞背、遠程站外圈，避免全隊重疊於怪物同一像素點
+                            var siege = getSiegeSpot(c, tgt);
+                            moveEntityToward(c, siege.u, siege.v, c.speed * focusSpeedMult, dtSec);
+                            c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
+                        }
                     }
                 } else {
                     c.state = COMPANION_STATES.FOLLOW;
@@ -3373,7 +3706,8 @@
                 if (c.state === COMPANION_STATES.DOWNED || isInSafeZone(c.u, c.v)) continue;
                 var dc = dist2D(mob.u, mob.v, c.u, c.v);
                 if (dc <= capDist) {
-                    var score = (c.aggroWeight || 4) / (dc + 1.2);
+                    var tauntMult = (c.tauntUntil > state.simTimeSec) ? 2.5 : 1.0;
+                    var score = ((c.aggroWeight || 4) * tauntMult) / (dc + 1.2);
                     if (score > bestScore) {
                         bestScore = score;
                         best = { isPlayer: false, isCompanion: true, ent: c, dist: dc };
@@ -3642,6 +3976,7 @@
             if (cmd.type === 'cast_tactical_shield') return castTacticalShield();
             if (cmd.type === 'squad_scatter') return startSquadScatter();
             if (cmd.type === 'squad_regroup') return { ok: true, active: false, cancelled: endSquadScatter('regroup') };
+            if (cmd.type === 'squad_order') return executeSquadOrder(cmd.orderId);
             if (cmd.type === 'grant_synergy_energy') {
                 if (liveSyncMode) return { ok: false, reason: 'forbidden_in_live_sync' };
                 var gAmt = Number(cmd.amount);
@@ -5201,6 +5536,15 @@
                     active: isScatterActive(),
                     remainingSec: Math.max(0, state.squadScatter.until - state.simTimeSec),
                     cdSec: Math.max(0, state.squadScatter.cdUntil - state.simTimeSec)
+                },
+                squadOrder: {
+                    activeId: (state.squadOrder && state.squadOrder.until > state.simTimeSec) ? state.squadOrder.activeId : null,
+                    remainingSec: state.squadOrder ? Math.max(0, state.squadOrder.until - state.simTimeSec) : 0,
+                    cds: {
+                        focus_burst: state.squadOrder ? Math.max(0, (state.squadOrder.cds.focus_burst || 0) - state.simTimeSec) : 0,
+                        guard_leader: state.squadOrder ? Math.max(0, (state.squadOrder.cds.guard_leader || 0) - state.simTimeSec) : 0,
+                        hold_cover: state.squadOrder ? Math.max(0, (state.squadOrder.cds.hold_cover || 0) - state.simTimeSec) : 0
+                    }
                 },
                 tacticalShield: {
                     id: shieldDef ? shieldDef.id : null,

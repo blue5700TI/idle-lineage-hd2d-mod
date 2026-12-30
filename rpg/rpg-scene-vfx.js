@@ -513,6 +513,43 @@
                         var rpPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
                         this.spawnFloatingText(rpPos.x, rpPos.y - 76, '盟友合擊 x' + (ev.count || 1) + '！', '#fde047', 16);
                         ctx.hud.appendLog('發號施令！' + (ev.count || 1) + ' 名同行夥伴對【' + (ev.mobName || '目標') + '】發動協戰合擊！', '#fde047');
+                    } else if (ev.type === 'companion_class_skill') {
+                        var clsCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
+                        if (clsCvis) {
+                            clsCvis.skillAnimDur = 0.42;
+                            clsCvis.skillAnimTtl = 0.42;
+                        }
+                        var csPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        var ctPos = iso.gridToWorld(ev.tu != null ? ev.tu : ev.u, ev.tv != null ? ev.tv : ev.v, originX, originY);
+                        if (allowVfx) {
+                            if (ev.fxId === 'fx_arrow') {
+                                var arrowDir = iso.screenVecToDir8(ctPos.x - csPos.x, ctPos.y - csPos.y);
+                                var arrowKey = 'fx_arrow_' + arrowDir;
+                                if (this.hasTex(arrowKey)) {
+                                    for (var ea = 0; ea < Math.min(3, ev.hits || 3); ea++) {
+                                        var spreadY = (ea - 1) * 7;
+                                        this.spawnSpriteFx('', 1, csPos.x, csPos.y - 24 + spreadY, {
+                                            fixedKey: arrowKey, sx: csPos.x, sy: csPos.y - 24 + spreadY,
+                                            tx: ctPos.x, ty: ctPos.y - 22 + spreadY, ox: 0.5, oy: 0.5, scale: 1.18, duration: 0.19 + ea * 0.05, addBlend: false
+                                        });
+                                    }
+                                }
+                            } else {
+                                var fxName = ev.fxId || 'fx_shield_buff';
+                                var fxFrames = fxName === 'fx_blaze' ? 14 : (fxName === 'fx_earthquake' ? 12 : (fxName === 'fx_flame_quake' ? 12 : (fxName === 'fx_stun' ? 10 : 12)));
+                                this.spawnSpriteFx(fxName, fxFrames, ctPos.x, ctPos.y - 18, { duration: 0.56, fps: 18, scale: ev.isSupport ? 1.0 : 1.15 });
+                            }
+                        }
+                        this.spawnFloatingText(csPos.x, csPos.y - 54, ev.skillName || '職業戰技', ev.color || '#fde68a', 12, { style: 'skill' });
+                        ctx.hud.appendLog(ev.compName + ' 施展【' + (ev.skillName || '職業戰技') + '】' + (ev.note ? ('（' + ev.note + '）') : ''), ev.color || '#fde68a');
+                    } else if (ev.type === 'squad_order_cast') {
+                        ctx.hud.rpgSfx.playSpell('勇猛意志');
+                        var soPos = iso.gridToWorld(ev.u, ev.v, originX, originY);
+                        if (allowVfx) {
+                            this.spawnSpriteFx('fx_shield_buff', 12, soPos.x, soPos.y - 16, { duration: 0.58, fps: 16, scale: 1.2 });
+                        }
+                        this.spawnFloatingText(soPos.x, soPos.y - 74, '戰術指令：' + (ev.orderName || ev.shortLabel || ''), ev.color || '#fde047', 15, { style: 'ult' });
+                        ctx.hud.appendLog('已下達戰術指令【' + (ev.orderName || '') + '】（' + (ev.count || 0) + ' 名同伴響應，持續 ' + (ev.durationSec || 0) + 's）', ev.color || '#fde047');
                     } else if (ev.type === 'companion_heal') {
                         var healCvis = this.companionVisuals ? this.companionVisuals.get(ev.compUid) : null;
                         if (healCvis) {

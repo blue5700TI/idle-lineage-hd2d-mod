@@ -391,7 +391,7 @@
                         atkSpd: aSpd,
                         atkRange: isMage ? 4.8 : ((isElf || wpnKey === 'bow') ? 5.5 : 1.65),
                         canHeal: (aCls === '法師' || aCls === 'mage'),
-                        aggroWeight: (isMage || isElf || wpnKey === 'bow') ? 2 : 4,
+                        aggroWeight: (aCls === '騎士' || aCls === 'knight') ? 8 : ((aCls === '戰士' || aCls === 'warrior') ? 6.5 : ((isMage || isElf || wpnKey === 'bow') ? 2 : 4)),
                         downed: !!a._downed
                     });
                     mercCount++;

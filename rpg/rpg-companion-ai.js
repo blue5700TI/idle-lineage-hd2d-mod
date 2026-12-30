@@ -1,0 +1,542 @@
+/**
+ * rpg/rpg-companion-ai.js — v5.7.0 八職分身傭兵 AI 深度特化與一鍵戰術指令引擎
+ *
+ * - 零 Emoji、零外部資產依賴，掛載為按需子模組 MOD_RPG_COMPANION_AI（登入頁 0 KB）
+ * - Node 單元測試下由 rpg/rpg-combat.js 自動 require 維持 100% 互通
+ * - 100% 對齊《天堂 1》八大職業與既有真實技能鍵（騎士／法師／妖精／黑妖／王族／龍騎／幻術／戰士）
+ */
+(function (root, factory) {
+    try {
+        var api = factory(root);
+        if (typeof module === 'object' && module.exports) {
+            module.exports = api;
+        }
+        if (root) root.MOD_RPG_COMPANION_AI = api;
+    } catch (e) {
+        if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[rpg-companion-ai] init error:', e);
+        }
+    }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+    'use strict';
+
+    var CLASS_KEYS = Object.freeze([
+        'royal', 'knight', 'elf', 'mage', 'dark', 'dragon', 'illusion', 'warrior'
+    ]);
+
+    var CLASS_AI_SPECS = Object.freeze({
+        knight: Object.freeze({
+            cls: 'knight',
+            label: '騎士',
+            role: 'front_tank',
+            aggroWeight: 8.0,
+            skillId: 'sk_shock_stun',
+            skillName: '衝擊之暈',
+            cdSec: 10.0,
+            tauntDurSec: 5.5,
+            dmgReduceDurSec: 5.0,
+            dmgReduceMult: 0.72,
+            fxId: 'fx_stun',
+            color: '#93c5fd',
+            desc: '正面拉穩仇恨，首領蓄力時主動嘗試斷招並開啟堅固防護減傷 28%'
+        }),
+        mage: Object.freeze({
+            cls: 'mage',
+            label: '法師',
+            role: 'back_support',
+            aggroWeight: 2.0,
+            skillId: 'sk_meteor',
+            skillName: '流星雨',
+            barrierName: '聖結界',
+            cdSec: 11.0,
+            barrierDurSec: 4.5,
+            barrierReduceMult: 0.75,
+            dmgMult: 1.75,
+            fxId: 'fx_blaze',
+            barrierFxId: 'fx_shield_buff',
+            color: '#fb923c',
+            desc: '高壓蓄力優先替主角／殘血套上聖結界減傷 25%，安全期轟出流星雨'
+        }),
+        elf: Object.freeze({
+            cls: 'elf',
+            label: '妖精',
+            role: 'back_kite',
+            aggroWeight: 2.0,
+            kiteMinDist: 2.6,
+            kiteIdealDist: 5.0,
+            skillId: 'sk_triple_arrow',
+            skillName: '三重矢',
+            cdSec: 7.5,
+            hits: 3,
+            hitMult: 0.78,
+            fxId: 'fx_arrow',
+            color: '#4ade80',
+            desc: '自動維持 5 格安全距離風箏不貼王，週期連射三重矢壓制目標與水珠'
+        }),
+        dark: Object.freeze({
+            cls: 'dark',
+            label: '黑暗妖精',
+            role: 'flank_back',
+            aggroWeight: 3.0,
+            skillId: 'sk_dark_armorbreak',
+            skillName: '破壞盔甲',
+            cdSec: 11.0,
+            dmgMult: 1.45,
+            debuffDurSec: 5.5,
+            debuffAmp: 0.14,
+            fxId: 'fx_call_ally',
+            color: '#c084fc',
+            desc: '主動繞至首領背後避開正面龍息，施放破壞盔甲令全隊增傷 14%'
+        }),
+        royal: Object.freeze({
+            cls: 'royal',
+            label: '王族',
+            role: 'mid_banner',
+            aggroWeight: 4.0,
+            skillId: 'sk_royal_burnweapon',
+            skillName: '灼熱武器',
+            cdSec: 14.0,
+            buffDurSec: 6.5,
+            teamExtraDmg: 6,
+            teamHitBonus: 4,
+            fxId: 'fx_shield_buff',
+            color: '#fde047',
+            desc: '吹響灼熱武器戰歌強化全隊傷害與命中，並標記目標精準破綻'
+        }),
+        dragon: Object.freeze({
+            cls: 'dragon',
+            label: '龍騎士',
+            role: 'side_burst',
+            aggroWeight: 4.5,
+            skillId: 'sk_dragon_fouslayer',
+            skillName: '屠宰者',
+            cdSec: 9.0,
+            hits: 3,
+            hitMult: 0.72,
+            leechRatio: 0.18,
+            fxId: 'fx_flame_quake',
+            color: '#f97316',
+            desc: '側前排高速切入斬出三連屠宰者，並依實傷 18% 汲取生命續航'
+        }),
+        illusion: Object.freeze({
+            cls: 'illusion',
+            label: '幻術士',
+            role: 'back_support',
+            aggroWeight: 2.2,
+            skillId: 'sk_illu_mindbreak',
+            skillName: '心靈破壞',
+            cdSec: 10.0,
+            dmgMult: 1.55,
+            weakenDurSec: 5.5,
+            weakenMult: 0.88,
+            fxId: 'fx_haste',
+            color: '#a78bfa',
+            desc: '中後排奇古獸無視半數魔抗重擊並掛上心靈削弱，降低首領傷害 12%'
+        }),
+        warrior: Object.freeze({
+            cls: 'warrior',
+            label: '戰士',
+            role: 'front_berserk',
+            aggroWeight: 6.5,
+            skillId: 'sk_warrior_outlaw',
+            skillName: '泰坦裂地',
+            cdSec: 9.5,
+            dmgMult: 1.85,
+            partDmgMult: 1.4,
+            berserkHpPct: 0.5,
+            berserkReduceMult: 0.78,
+            berserkDurSec: 5.5,
+            fxId: 'fx_earthquake',
+            color: '#f87171',
+            desc: '雙斧重劈泰坦裂地強化破綻部位傷害，半血以下觸發泰坦狂怒減傷 22%'
+        })
+    });
+
+    var SQUAD_ORDER_ORDER = Object.freeze(['focus_burst', 'guard_leader', 'hold_cover']);
+
+    var SQUAD_ORDER_DEFS = Object.freeze({
+        focus_burst: Object.freeze({
+            id: 'focus_burst',
+            key: 'Z',
+            shortLabel: '集火',
+            name: '集火強攻',
+            durSec: 8.0,
+            cdSec: 18.0,
+            dmgMult: 1.15,
+            speedMult: 1.15,
+            cdHalveRatio: 0.5,
+            color: '#fbbf24',
+            tip: '全體分身傭兵傷害 +15%、移速 +15%、立即縮減職業技能冷卻 50% 全力集火 [Z]'
+        }),
+        guard_leader: Object.freeze({
+            id: 'guard_leader',
+            key: 'X',
+            shortLabel: '護主',
+            name: '護主防守',
+            durSec: 8.0,
+            cdSec: 18.0,
+            playerBarrierSec: 4.5,
+            playerBarrierMult: 0.75,
+            color: '#67e8f9',
+            tip: '騎士／戰士強制嘲諷扛正面、法師立即替主角套上聖結界減傷 25% 並優先補血 [X]'
+        }),
+        hold_cover: Object.freeze({
+            id: 'hold_cover',
+            key: 'C',
+            shortLabel: '掩體',
+            name: '掩體保命',
+            durSec: 6.0,
+            cdSec: 16.0,
+            healPct: 0.08,
+            safeDist: 7.2,
+            color: '#86efac',
+            tip: '全隊自動躲向最近掩體柱後方（無柱則拉開安全距離）並回復 8% 生命 [C]'
+        })
+    });
+
+    function normalizeClassKey(cls, form, attackKind) {
+        var s = String(cls || '').trim().toLowerCase();
+        var f = String(form || '').trim();
+        if (s === 'royal' || s === '王族' || s.indexOf('王族') >= 0 || f === '王子' || f === '公主') return 'royal';
+        if (s === 'knight' || s === '騎士' || s.indexOf('騎士') >= 0) {
+            if (s.indexOf('龍') >= 0 || f.indexOf('龍騎') >= 0) return 'dragon';
+            return 'knight';
+        }
+        if (s === 'dragon' || s === '龍騎士' || s.indexOf('龍騎') >= 0 || f.indexOf('龍騎') >= 0) return 'dragon';
+        if (s === 'dark' || s === '黑暗妖精' || s === '黑妖' || s.indexOf('黑') >= 0 || f.indexOf('黑暗妖精') >= 0) return 'dark';
+        if (s === 'elf' || s === '妖精' || s.indexOf('妖精') >= 0 || f.indexOf('妖精') >= 0) return 'elf';
+        if (s === 'mage' || s === '法師' || s.indexOf('法師') >= 0 || f.indexOf('法師') >= 0) return 'mage';
+        if (s === 'illusion' || s === '幻術師' || s === '幻術士' || s.indexOf('幻術') >= 0 || f.indexOf('幻術') >= 0) return 'illusion';
+        if (s === 'warrior' || s === '戰士' || s.indexOf('戰士') >= 0 || f.indexOf('戰士') >= 0) return 'warrior';
+        if (attackKind === 'mage') return 'mage';
+        if (attackKind === 'ranged') return 'elf';
+        return '';
+    }
+
+    function getClassSpec(cls, form, attackKind) {
+        var key = normalizeClassKey(cls, form, attackKind);
+        return key ? (CLASS_AI_SPECS[key] || null) : null;
+    }
+
+    /**
+     * 依八大職業角色定位計算專屬圍攻站位（黑暗妖精繞背、騎士正面扛線、妖精拉距風箏）
+     */
+    function resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, defaultSpot) {
+        if (!comp || !tgt || comp.kind !== 'merc') return defaultSpot;
+        var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
+        if (!spec) return defaultSpot;
+        var baseAng = Math.atan2(player.v - tgt.v, player.u - tgt.u);
+        var reachBase = tgt.hitboxRadius > 0 ? Math.max(2.6, tgt.hitboxRadius - 0.6) : 1.35;
+
+        if (spec.role === 'front_tank') {
+            // 騎士主動卡在主角與首領之間偏向正面角度，搶先吃刀扛傷
+            var tankAng = baseAng + ((comp.slotIdx % 2 ? 1 : -1) * 0.24);
+            var tu = tgt.u + Math.cos(tankAng) * reachBase;
+            var tv = tgt.v + Math.sin(tankAng) * reachBase;
+            if (!map || canWalkPoint(tu, tv)) return { u: tu, v: tv };
+            return defaultSpot;
+        }
+
+        if (spec.role === 'flank_back') {
+            // 黑暗妖精繞至首領背後（相對主角方向 +PI），避開正面扇形噴吐
+            var offsets = [Math.PI, Math.PI + 0.45, Math.PI - 0.45, Math.PI + 0.9, Math.PI - 0.9];
+            for (var oi = 0; oi < offsets.length; oi++) {
+                var ba = baseAng + offsets[oi];
+                var bu = tgt.u + Math.cos(ba) * (reachBase + 0.15);
+                var bv = tgt.v + Math.sin(ba) * (reachBase + 0.15);
+                if (!map || canWalkPoint(bu, bv)) return { u: bu, v: bv };
+            }
+            return defaultSpot;
+        }
+
+        if (spec.role === 'back_kite') {
+            // 妖精維持 5.0 格遠程風箏圈（避免貼近首領吃近戰順劈）
+            var kiteR = Math.min(spec.kiteIdealDist || 5.0, (comp.atkRange || 5.5) * 0.9);
+            var ka = baseAng + ((comp.slotIdx % 2 ? 1 : -1) * (0.38 + (comp.slotIdx % 3) * 0.22));
+            var ku = tgt.u + Math.cos(ka) * kiteR;
+            var kv = tgt.v + Math.sin(ka) * kiteR;
+            if (!map || canWalkPoint(ku, kv)) return { u: ku, v: kv };
+            return defaultSpot;
+        }
+
+        return defaultSpot;
+    }
+
+    /**
+     * 妖精貼王過近時（< kiteMinDist）自動向安全外圈微退一步風箏
+     */
+    function computeElfKiteStep(comp, tgt, map, canWalkPoint) {
+        if (!comp || !tgt || comp.kind !== 'merc') return null;
+        var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
+        if (!spec || spec.role !== 'back_kite') return null;
+        var dx = comp.u - tgt.u;
+        var dy = comp.v - tgt.v;
+        var dist = Math.hypot(dx, dy);
+        var minD = (tgt.hitboxRadius > 0 ? tgt.hitboxRadius + 0.4 : (spec.kiteMinDist || 2.6));
+        if (dist >= minD) return null;
+        var ang = dist > 0.05 ? Math.atan2(dy, dx) : (comp.slotIdx || 1) * 1.1;
+        var targetDist = Math.min(spec.kiteIdealDist || 5.0, (comp.atkRange || 5.5) * 0.88);
+        var candAngles = [ang, ang + 0.5, ang - 0.5, ang + 1.0, ang - 1.0];
+        for (var i = 0; i < candAngles.length; i++) {
+            var gu = tgt.u + Math.cos(candAngles[i]) * targetDist;
+            var gv = tgt.v + Math.sin(candAngles[i]) * targetDist;
+            if (!map || canWalkPoint(gu, gv)) return { u: gu, v: gv };
+        }
+        return null;
+    }
+
+    /**
+     * 計算 [C] 掩體保命指令之安全躲柱目標點（躲在 terrainCover 掩體柱背對首領側）
+     */
+    function resolveCoverHoldSpot(comp, boss, map, canWalkPoint, player) {
+        var ref = boss || player;
+        if (!ref) return { u: comp.u, v: comp.v };
+        var pillars = (map && Array.isArray(map.coverPillars))
+            ? map.coverPillars.filter(function (p) { return p && p.terrainCover && !p.destroyed; })
+            : [];
+        var best = null;
+        var bestScore = Infinity;
+        for (var i = 0; i < pillars.length; i++) {
+            var pl = pillars[i];
+            var ang = Math.atan2(pl.v - ref.v, pl.u - ref.u);
+            var sideOff = ((comp.slotIdx || 0) % 3 - 1) * 0.42;
+            var r = 1.65;
+            var su = pl.u + Math.cos(ang + sideOff) * r;
+            var sv = pl.v + Math.sin(ang + sideOff) * r;
+            if (map && !canWalkPoint(su, sv)) {
+                su = pl.u + Math.cos(ang) * 1.85;
+                sv = pl.v + Math.sin(ang) * 1.85;
+                if (!canWalkPoint(su, sv)) continue;
+            }
+            var score = Math.hypot(su - comp.u, sv - comp.v);
+            if (score < bestScore) {
+                bestScore = score;
+                best = { u: su, v: sv, pillarLabel: pl.label || '掩體柱' };
+            }
+        }
+        if (best) return best;
+
+        // 場地無掩體柱時：拉開至首領外緣 7.2 格安全距離
+        var safeD = SQUAD_ORDER_DEFS.hold_cover.safeDist;
+        var baseAng = Math.atan2(comp.v - ref.v, comp.u - ref.u) + ((comp.slotIdx || 0) % 2 ? 0.25 : -0.25);
+        for (var k = 0; k < 6; k++) {
+            var a = baseAng + (k % 2 ? 1 : -1) * Math.floor(k / 2) * 0.55;
+            var eu = ref.u + Math.cos(a) * safeD;
+            var ev = ref.v + Math.sin(a) * safeD;
+            if (!map || canWalkPoint(eu, ev)) return { u: eu, v: ev, pillarLabel: '' };
+        }
+        return { u: comp.u, v: comp.v, pillarLabel: '' };
+    }
+
+    /**
+     * 八大職業分身傭兵自動判斷並施放職業招牌戰術技（回傳 true 表示本步已施放技能）
+     */
+    function tryCastClassTacticSkill(hooks, comp, tgt) {
+        if (!hooks || !comp || !tgt || comp.kind !== 'merc') return false;
+        if (comp.classSkillCd > 0) return false;
+        var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
+        if (!spec) return false;
+
+        var nowSec = hooks.nowSec;
+        var isSilenced = comp.silenceUntil > nowSec;
+        var isMagicCls = spec.cls === 'mage' || spec.cls === 'illusion';
+        if (isSilenced && isMagicCls) return false;
+
+        var dist = hooks.dist2D(comp.u, comp.v, tgt.u, tgt.v);
+        var reach = hooks.reachTo(tgt, Math.max(comp.atkRange || 1.8, isMagicCls ? 5.2 : 2.1));
+        var orderActive = hooks.activeOrderId || '';
+        var cdScale = (orderActive === 'focus_burst') ? 0.65 : 1.0;
+
+        // 1. 騎士：正面挑釁＋堅固防護＋首領蓄力時主動嘗試衝擊之暈斷招
+        if (spec.cls === 'knight') {
+            if (dist > reach + 0.8) return false;
+            comp.tauntUntil = nowSec + spec.tauntDurSec;
+            comp.guardReduceUntil = nowSec + spec.dmgReduceDurSec;
+            comp.guardReduceMult = spec.dmgReduceMult;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            var interrupted = false;
+            if (tgt.castState && typeof hooks.tryInterruptTarget === 'function') {
+                interrupted = !!hooks.tryInterruptTarget(tgt, comp);
+            }
+            var kDmg = hooks.computeScaledStrike(comp, tgt, 1.35, { melee: true, heavy: true });
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: interrupted ? '衝擊之暈・斷招' : '衝擊之暈・堅固防護',
+                fxId: spec.fxId, color: spec.color, dmg: kDmg,
+                note: interrupted ? '成功中斷首領詠唱並拉穩仇恨' : '嘲諷扛線並減傷 28%'
+            });
+            return true;
+        }
+
+        // 2. 法師：首領蓄力或主角／隊友低血先套聖結界，否則轟出流星雨
+        if (spec.cls === 'mage') {
+            var bossCasting = !!(tgt.castState && tgt.role === 'boss');
+            var pHpPct = hooks.player.mhp > 0 ? (hooks.player.hp / hooks.player.mhp) : 1;
+            if ((bossCasting || pHpPct < 0.68 || orderActive === 'guard_leader') && hooks.player.mercBarrierUntil <= nowSec + 0.5) {
+                hooks.player.mercBarrierUntil = nowSec + spec.barrierDurSec;
+                hooks.player.mercBarrierMult = spec.barrierReduceMult;
+                comp.classSkillCd = spec.cdSec * cdScale;
+                hooks.emitSkill({
+                    comp: comp, tgt: hooks.player, cls: spec.cls,
+                    skillId: 'sk_immune', skillName: spec.barrierName,
+                    fxId: spec.barrierFxId, color: '#67e8f9', dmg: 0, isSupport: true,
+                    note: '為主角套上 4.5 秒聖結界（減傷 25%）'
+                });
+                return true;
+            }
+            if (dist > reach + 1.0) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            var mDmg = hooks.computeScaledMagic(comp, tgt, spec.dmgMult, { ele: 'fire' });
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: mDmg,
+                note: '高爆發火系流星雨轟擊'
+            });
+            return true;
+        }
+
+        // 3. 妖精：遠程三重矢 3 連射
+        if (spec.cls === 'elf') {
+            if (dist > reach + 0.6) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            var totalElf = 0;
+            for (var ei = 0; ei < spec.hits; ei++) {
+                if (tgt.state === 'dead' || tgt.hp <= 0) break;
+                totalElf += hooks.computeScaledStrike(comp, tgt, spec.hitMult, { ranged: true, heavy: ei === 2 });
+            }
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: totalElf, hits: spec.hits,
+                note: '遠程三連矢壓制'
+            });
+            return true;
+        }
+
+        // 4. 黑暗妖精：繞背破壞盔甲（全隊增傷 +14%）
+        if (spec.cls === 'dark') {
+            if (dist > reach + 0.8) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            tgt.mercArmorBreakUntil = Math.max(tgt.mercArmorBreakUntil || 0, nowSec + spec.debuffDurSec);
+            tgt.mercArmorBreakAmp = Math.max(tgt.mercArmorBreakAmp || 0, spec.debuffAmp);
+            var dDmg = hooks.computeScaledStrike(comp, tgt, spec.dmgMult, { melee: true, crit: true, heavy: true });
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: dDmg,
+                note: '繞背破甲：全隊對目標傷害 +14%'
+            });
+            return true;
+        }
+
+        // 5. 王族：吹響灼熱武器全隊戰歌＋精準標記
+        if (spec.cls === 'royal') {
+            comp.classSkillCd = spec.cdSec * cdScale;
+            hooks.setTeamRoyalBanner(nowSec + spec.buffDurSec, spec.teamExtraDmg, spec.teamHitBonus);
+            tgt.preciseUntil = Math.max(tgt.preciseUntil || 0, nowSec + 5.0);
+            tgt.preciseAmp = Math.max(tgt.preciseAmp || 0, 0.12);
+            hooks.emitSkill({
+                comp: comp, tgt: hooks.player, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: 0, isSupport: true,
+                note: '全隊戰歌：傷害 +6、命中 +4、標記破綻'
+            });
+            return true;
+        }
+
+        // 6. 龍騎士：三連屠宰者＋吸血續航
+        if (spec.cls === 'dragon') {
+            if (dist > reach + 0.8) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            var totalDrag = 0;
+            for (var di = 0; di < spec.hits; di++) {
+                if (tgt.state === 'dead' || tgt.hp <= 0) break;
+                totalDrag += hooks.computeScaledStrike(comp, tgt, spec.hitMult, { melee: true, heavy: di === 2 });
+            }
+            var leech = Math.min(comp.mhp - comp.hp, Math.max(0, Math.floor(totalDrag * spec.leechRatio)));
+            if (leech > 0) comp.hp += leech;
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: totalDrag, hits: spec.hits,
+                note: leech > 0 ? ('三連斬擊並汲取 +' + leech + ' HP') : '三連屠宰者斬擊'
+            });
+            return true;
+        }
+
+        // 7. 幻術士：無視半數魔抗心靈破壞＋首領攻擊 -12%
+        if (spec.cls === 'illusion') {
+            if (dist > reach + 1.0) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            tgt.mindWeakUntil = Math.max(tgt.mindWeakUntil || 0, nowSec + spec.weakenDurSec);
+            tgt.mindWeakMult = Math.min(tgt.mindWeakMult || 1, spec.weakenMult);
+            var iDmg = hooks.computeScaledMagic(comp, tgt, spec.dmgMult, { ignoreHalfMr: true, ele: 'magic' });
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: iDmg,
+                note: '無視半數魔抗並削弱首領傷害 12%'
+            });
+            return true;
+        }
+
+        // 8. 戰士：泰坦裂地重劈（額外部位傷害）＋半血觸發泰坦狂怒
+        if (spec.cls === 'warrior') {
+            if (dist > reach + 0.8) return false;
+            comp.classSkillCd = spec.cdSec * cdScale;
+            var lowHp = comp.mhp > 0 && (comp.hp / comp.mhp) <= spec.berserkHpPct;
+            if (lowHp) {
+                comp.guardReduceUntil = nowSec + spec.berserkDurSec;
+                comp.guardReduceMult = spec.berserkReduceMult;
+            }
+            var wDmg = hooks.computeScaledStrike(comp, tgt, spec.dmgMult, { melee: true, heavy: true, partDmgMult: spec.partDmgMult });
+            hooks.emitSkill({
+                comp: comp, tgt: tgt, cls: spec.cls,
+                skillId: spec.skillId, skillName: lowHp ? '泰坦裂地・狂怒' : spec.skillName,
+                fxId: spec.fxId, color: spec.color, dmg: wDmg,
+                note: lowHp ? '雙斧裂地破部位並觸發泰坦減傷 22%' : '雙斧裂地重劈強化破部位'
+            });
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * 供 HUD 一行同步 [Z][X][C] 三顆一鍵戰術指令按鈕文字、啟動發光與冷卻狀態
+     */
+    function syncOrderButtonsDom(barEl, orderSnap, isDead, hasAliveComp) {
+        if (!barEl || !orderSnap) return;
+        for (var i = 0; i < SQUAD_ORDER_ORDER.length; i++) {
+            var oid = SQUAD_ORDER_ORDER[i];
+            var def = SQUAD_ORDER_DEFS[oid];
+            var btn = barEl.querySelector('[data-squad-order="' + oid + '"]');
+            if (!btn || !def) continue;
+            var isAct = orderSnap.activeId === oid && (orderSnap.remainingSec || 0) > 0.05;
+            var cdLeft = (orderSnap.cds && orderSnap.cds[oid]) ? Number(orderSnap.cds[oid]) : 0;
+            var disabled = !!(isDead || !hasAliveComp);
+            btn.disabled = disabled;
+            btn.classList.toggle('is-active', isAct);
+            btn.classList.toggle('is-cd', !isAct && (cdLeft > 0.05 || disabled));
+            var txt = isAct
+                ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Number(orderSnap.remainingSec).toFixed(1) + 's')
+                : (cdLeft > 0.05 ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Math.ceil(cdLeft) + 's') : ('[' + def.key + '] ' + def.shortLabel));
+            if (btn.textContent !== txt) btn.textContent = txt;
+        }
+    }
+
+    return {
+        CLASS_KEYS: CLASS_KEYS,
+        CLASS_AI_SPECS: CLASS_AI_SPECS,
+        SQUAD_ORDER_ORDER: SQUAD_ORDER_ORDER,
+        SQUAD_ORDER_DEFS: SQUAD_ORDER_DEFS,
+        normalizeClassKey: normalizeClassKey,
+        getClassSpec: getClassSpec,
+        resolveClassSiegeSpot: resolveClassSiegeSpot,
+        computeElfKiteStep: computeElfKiteStep,
+        resolveCoverHoldSpot: resolveCoverHoldSpot,
+        tryCastClassTacticSkill: tryCastClassTacticSkill,
+        syncOrderButtonsDom: syncOrderButtonsDom
+    };
+});

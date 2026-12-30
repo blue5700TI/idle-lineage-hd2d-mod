@@ -51,10 +51,11 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=93fa70c370', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-combat.js?v=a346cc33b4', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-companion-ai.js?v=133f6220cc', globalKey: 'MOD_RPG_COMPANION_AI' },
+        { url: 'rpg/rpg-combat.js?v=acd165b7a5', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=952faf42ea', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=7f36b0d82b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-data.js?v=3b11eea1f5', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-hud.js?v=217e9a33ef', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=d1e0da420c', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=e9a5345f8a', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
@@ -63,7 +64,7 @@
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=509564ab4e', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=db3f6de2ac', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -507,7 +508,7 @@
         var RENDERER_MOD = root.MOD_RPG_SCENE_RENDERER;
         var ENTITIES_MOD = root.MOD_RPG_SCENE_ENTITIES;
         var VFX_MOD = root.MOD_RPG_SCENE_VFX;
-        if (!maps || !combatApi || !root.MOD_RPG_BOSS_AI
+        if (!maps || !combatApi || !root.MOD_RPG_BOSS_AI || !root.MOD_RPG_COMPANION_AI
             || !D || typeof D.readSandboxPlayerPreset !== 'function'
             || !HUD_MOD || typeof HUD_MOD.buildHudHtml !== 'function' || typeof HUD_MOD.createHudController !== 'function'
             || !HALL_MODAL_MOD || typeof HALL_MODAL_MOD.createHallModalController !== 'function'
@@ -1003,6 +1004,9 @@
                         hud.triggerSquadScatterAction();
                     } else if (k === 'r' || k === 'R') {
                         hud.triggerSynergyUltimateAction();
+                    } else if (k === 'z' || k === 'Z' || k === 'x' || k === 'X' || k === 'c' || k === 'C') {
+                        var ordMap = { z: 'focus_burst', x: 'guard_leader', c: 'hold_cover' };
+                        hud.triggerSquadOrderAction(ordMap[k.toLowerCase()]);
                     } else if (k === 'y' || k === 'Y') {
                         if (ctx.dpsCtrl) ctx.dpsCtrl.toggleOpen();
                     }

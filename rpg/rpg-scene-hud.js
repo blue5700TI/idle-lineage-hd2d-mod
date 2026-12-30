@@ -49,6 +49,7 @@
             '    <button type="button" id="rpg-tac-scatter" class="rpg-tac-btn" title="命令同行夥伴立即散開躲避紅圈（再次按下歸位）[V]">[V] 散開</button>',
             '    <button type="button" id="rpg-tac-ult" class="rpg-tac-btn rpg-tac-ult" title="累積小隊連攜能量達 100% 時釋放職業終極奧義與全員合擊破部位 [R]">[R] 奧義 0%</button>',
             '  </div>',
+            '  <div id="rpg-order-bar"><button type="button" class="rpg-ord-btn" data-squad-order="focus_burst" title="全體分身傭兵傷害 +15%、移速 +15%、縮減職業技能冷卻 50% [Z]">[Z] 集火</button><button type="button" class="rpg-ord-btn" data-squad-order="guard_leader" title="騎士／戰士強制嘲諷扛正面、法師立即替主角套聖結界並優先補血 [X]">[X] 護主</button><button type="button" class="rpg-ord-btn" data-squad-order="hold_cover" title="全隊自動躲向最近掩體柱後方並回復 8% 生命 [C]">[C] 掩體</button></div>',
             '</div>',
 
             /* ⑧ 原廠右上角直排方形魔法狀態圖示列 + 精緻收合小耳翼 */
@@ -263,7 +264,7 @@
         var partBreakLabelEl = el('part-break-label'), partBreakBarEl = el('part-break-bar');
         var reflectWallBannerEl = el('reflect-wall-banner'), frostBannerEl = el('frost-banner');
         var debuffStripEl = el('debuff-strip'), tacBarEl = el('tactical-bar'), tacTeleBtnEl = el('tac-tele');
-        var tacShieldBtnEl = el('tac-shield'), tacScatterBtnEl = el('tac-scatter'), tacUltBtnEl = el('tac-ult');
+        var tacShieldBtnEl = el('tac-shield'), tacScatterBtnEl = el('tac-scatter'), tacUltBtnEl = el('tac-ult'), orderBarEl = el('order-bar');
         ctx.lastFormalCommitOk = true;
         var sfxBtnEl = el('btn-sfx'), bgmBtnEl = el('btn-bgm');
         if (options.syncLive && engine.setLiveSyncMode) engine.setLiveSyncMode(true);
@@ -604,10 +605,7 @@
         function triggerSquadScatterAction() {
             if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
             var r = engine.dispatchCommand({ type: 'squad_scatter' });
-            if (r && !r.ok) {
-                if (r.reason === 'no_companions') showToast('目前沒有同行夥伴可下達散開指令', '#cbd5e1');
-                else if (r.reason === 'cooldown') showToast('散開指令冷卻中（' + (r.cdLeft || 0) + 's）', '#fde047');
-            }
+            if (r && !r.ok) showToast(r.reason === 'no_companions' ? '目前沒有同行夥伴可下達散開指令' : ('散開指令冷卻中（' + (r.cdLeft || 0) + 's）'), '#fde047');
             syncHud(); return r;
         }
         function triggerSynergyUltimateAction() {
@@ -622,8 +620,15 @@
 
         bindButton(tacTeleBtnEl, triggerTeleportScrollAction);
         bindButton(tacShieldBtnEl, triggerTacticalShieldAction);
+        function triggerSquadOrderAction(orderId) {
+            if (isAnyModalOpen()) return { ok: false, reason: 'modal_open' };
+            var r = engine.dispatchCommand({ type: 'squad_order', orderId: orderId });
+            if (r && !r.ok) showToast(r.reason === 'no_companions' ? '目前沒有存活同行夥伴可執行戰術指令' : ('戰術指令冷卻中（' + (r.cdLeft || 0) + 's）'), '#fde047');
+            syncHud(); return r;
+        }
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
         bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
+        if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { var b = ev.target && ev.target.closest('[data-squad-order]'); if (b && !b.disabled) { b.blur(); triggerSquadOrderAction(b.getAttribute('data-squad-order')); } });
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -2037,6 +2042,7 @@
                             tacUltBtnEl.title = '【' + (sy.ultName || '終極奧義') + '】連攜能量 ' + syPct + '%／100% [R]';
                             tacUltBtnEl.textContent = syReady ? ('[R] ' + (sy.shortLabel || '奧義') + ' 就緒') : (syCd > 0.05 ? ('[R] 冷卻 ' + Math.ceil(syCd) + 's') : ('[R] 奧義 ' + syPct + '%'));
                         }
+                        if (orderBarEl && snapTac.squadOrder && root.MOD_RPG_COMPANION_AI) root.MOD_RPG_COMPANION_AI.syncOrderButtonsDom(orderBarEl, snapTac.squadOrder, p.dead, (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }));
                     }
                 } else {
                     bossBarWrapEl.style.display = 'none';
@@ -2169,7 +2175,7 @@
         return {
             ui, rpgSfx, rpgBgm, bossHallModalEl, battleReportModalEl, deathMsgEl, exitModalEl,
             showToast, appendLog, translateSyncError, triggerHotbarFKey, switchHotbarPage,
-            triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction, triggerSynergyUltimateAction,
+            triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction, triggerSynergyUltimateAction, triggerSquadOrderAction,
             triggerHotbarSlot, rebuildHotbarButtons, applyPlayerStatsObj, applySandboxPowerTier,
             renderMinimap, resolveOpeningZoom, computeOpeningCamFocus, applyQuality, setAppearance, applyCompanionPreset,
             switchMap, enterBossHall, startBossRush, handleBossHallCleared, handleBossHallFailed,
