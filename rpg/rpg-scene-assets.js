@@ -1370,15 +1370,22 @@
         };
     }
 
-    // v6.0.3 P1-1 + v6.0.5 P2-2/P2-3：僅追蹤 Phaser 啟動期註冊的系統監聽器，並安全處理 0～60ms 極速離場延遲銷毀
+    // v6.0.3 P1-1 + v6.0.6 P2-2/P2-3：僅追蹤 Phaser 啟動期註冊的系統監聽器，並安全處理極速／延遲啟動離場銷毀
     var PHASER_DOC_EV_RE = /^(visibilitychange|(webkit|moz|ms)?(pointerlock|fullscreen)(change|error)|mouse.*|pointer.*|touch.*|key.*)$/i;
     var PHASER_WIN_EV_RE = /^(blur|focus|resize|orientationchange|pagehide|pageshow|beforeunload|unload|mouse.*|pointer.*|touch.*|key.*|wheel|contextmenu)$/i;
-    var NON_PHASER_CALLER_RE = /[\\/](?:mod|ui|core|js|styles)[\\/]/i;
+    var PROJECT_SCRIPT_RE = /(?:^|[\s(/@\\])(?:mod|ui|core|js|styles)[\\/]/i;
 
-    function isNonPhaserProjectCaller() {
+    function isProjectScriptCaller() {
         try {
-            var st = String((new Error()).stack || '');
-            return NON_PHASER_CALLER_RE.test(st) && !/phaser/i.test(st);
+            var lines = String((new Error()).stack || '').split(/\r?\n/);
+            var hitProject = false;
+            for (var i = 1; i < lines.length; i++) {
+                var ln = lines[i];
+                if (!ln || /rpg-scene-assets\.js|isProjectScriptCaller/i.test(ln)) continue;
+                if (/phaser/i.test(ln)) return false;
+                if (PROJECT_SCRIPT_RE.test(ln)) hitProject = true;
+            }
+            return hitProject;
         } catch (e) { return false; }
     }
 
@@ -1397,7 +1404,7 @@
         }
         if (origDocAdd) {
             document.addEventListener = function (type, fn, opts) {
-                if (PHASER_DOC_EV_RE.test(String(type || '')) && !isNonPhaserProjectCaller()) {
+                if (PHASER_DOC_EV_RE.test(String(type || '')) && !isProjectScriptCaller()) {
                     tracked.push({ t: document, type: type, fn: fn, opts: opts });
                 }
                 return origDocAdd.call(document, type, fn, opts);
@@ -1405,7 +1412,7 @@
         }
         if (origWinAdd) {
             window.addEventListener = function (type, fn, opts) {
-                if (PHASER_WIN_EV_RE.test(String(type || '')) && !isNonPhaserProjectCaller()) {
+                if (PHASER_WIN_EV_RE.test(String(type || '')) && !isProjectScriptCaller()) {
                     tracked.push({ t: window, type: type, fn: fn, opts: opts });
                 }
                 return origWinAdd.call(window, type, fn, opts);
@@ -1457,24 +1464,7 @@
             } catch (eLd) {}
         }
 
-        function finalizeDestroy() {
-            if (done) return;
-            done = true;
-            if (deferTimer) { clearTimeout(deferTimer); deferTimer = null; }
-            try { if (typeof handle.restoreAddListeners === 'function') handle.restoreAddListeners(); } catch (eRs) {}
-            abortLoaders(gameObj);
-            try {
-                if (gameObj && gameObj.loop && typeof gameObj.loop.stop === 'function') gameObj.loop.stop();
-                if (gameObj && typeof gameObj.destroy === 'function') {
-                    gameObj.destroy(true, false);
-                    if (gameObj.pendingDestroy && typeof gameObj.step === 'function') {
-                        try { gameObj.step(0, 0); } catch (eStep) {}
-                    }
-                    if (gameObj.events && typeof gameObj.events.removeAllListeners === 'function') {
-                        try { gameObj.events.removeAllListeners(); } catch (eEv) {}
-                    }
-                }
-            } catch (eD) {}
+        function teardownTrackedAndCamera() {
             if (Array.isArray(tracked)) {
                 for (var li = tracked.length - 1; li >= 0; li--) {
                     var rec = tracked[li];
@@ -1493,18 +1483,48 @@
                     if (typeof tc.removeAllListeners === 'function') tc.removeAllListeners();
                 }
             } catch (eCam) {}
+        }
+
+        function finalizeDestroy(fromTimeout) {
+            if (done) return;
+            if (deferTimer) { clearTimeout(deferTimer); deferTimer = null; }
+            abortLoaders(gameObj);
+            var destroyFailed = false;
+            try {
+                if (gameObj && gameObj.loop && typeof gameObj.loop.stop === 'function') gameObj.loop.stop();
+                if (gameObj && typeof gameObj.destroy === 'function') {
+                    gameObj.destroy(true, false);
+                    if (gameObj.pendingDestroy && typeof gameObj.step === 'function') {
+                        try { gameObj.step(0, 0); } catch (eStep) {}
+                    }
+                }
+            } catch (eD) {
+                destroyFailed = true;
+            }
+            // v6.0.6 P2-3：逾時仍未啟動完成而 destroy 拋錯時不標記 done，保留 ready 回呼重試銷毀
+            if (destroyFailed && fromTimeout && gameObj && gameObj.isBooted === false) {
+                teardownTrackedAndCamera();
+                return;
+            }
+            done = true;
+            try { if (typeof handle.restoreAddListeners === 'function') handle.restoreAddListeners(); } catch (eRs) {}
+            try {
+                if (gameObj && gameObj.events && typeof gameObj.events.removeAllListeners === 'function') {
+                    gameObj.events.removeAllListeners();
+                }
+            } catch (eEv) {}
+            teardownTrackedAndCamera();
             gameObj = null;
         }
 
-        // v6.0.5 P2-3：0～60ms 尚未完成 Phaser boot 時先停主迴圈並等 ready 事件再安全銷毀，杜絕 sys 未就緒報錯與實例殘留
         if (gameObj && gameObj.isBooted === false && gameObj.events && typeof gameObj.events.once === 'function') {
             abortLoaders(gameObj);
             try { if (gameObj.loop && typeof gameObj.loop.stop === 'function') gameObj.loop.stop(); } catch (eLp) {}
-            try { gameObj.events.once('ready', finalizeDestroy); } catch (eEvOnce) { finalizeDestroy(); return; }
-            if (typeof setTimeout === 'function') deferTimer = setTimeout(finalizeDestroy, 450);
+            try { gameObj.events.once('ready', function () { finalizeDestroy(false); }); } catch (eEvOnce) { finalizeDestroy(false); return; }
+            if (typeof setTimeout === 'function') deferTimer = setTimeout(function () { finalizeDestroy(true); }, 450);
             return;
         }
-        finalizeDestroy();
+        finalizeDestroy(false);
     }
 
     var exported = {

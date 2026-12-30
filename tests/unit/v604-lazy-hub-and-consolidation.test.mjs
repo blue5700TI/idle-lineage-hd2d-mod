@@ -336,7 +336,7 @@ test('v6.0.5 P1-1/P1-4/P2-4/P2-11：低金幣自動買水不誤召回、任意�
     assert.equal(SmartAfk.getLog().length, 0, '切換角色 scope 後 decisionLog 應為空陣列');
 });
 
-test('v6.0.5 P1-2/P1-3/P2-5/P2-7/P2-8：非桌機共用助手、定時刷新保留選卡、殿堂折疊保留與待領遷移寫入保護', () => {
+test('v6.0.5+v6.0.6 P1-2/P1-3/P2-5/P2-6/P2-7/P2-8：非桌機共用助手與首次換角同步、定時刷新保留選卡、殿堂折疊保留與待領遷移寫入保護', async () => {
     const shellSrc = readFileSync(join(ROOT, 'mod', 'mod-shell-integrate.js'), 'utf8');
     const bootSrc = readFileSync(join(ROOT, 'mod', 'mod-bootstrap.js'), 'utf8');
     const wmSrc = readFileSync(join(ROOT, 'ui', 'l1-window-manager.js'), 'utf8');
@@ -355,4 +355,62 @@ test('v6.0.5 P1-2/P1-3/P2-5/P2-7/P2-8：非桌機共用助手、定時刷新保�
     assert.ok(hallSrc.includes('hallState.oathsFoldOpen'), '殿堂誓約折疊須保留 open 狀態');
     assert.ok(hallSrc.includes('hallState.siegeDeployFoldOpen'), '無盡分兵折疊須保留 open 狀態');
     assert.ok(hallSrc.includes('if (hadSessionKey && savedOk)'), '連戰待領遷移須先確認 localStorage 寫入成功才刪除 sessionStorage');
+
+    // P2-6（v6.0.6）：非桌機（390px）不需呼叫 countSavedRoles()，init() 即應自動掛鉤 loadGame 並於換角立即同步後備助手視窗
+    const vm = require('node:vm');
+    let curRole = { name: '角色A', cls: 'knight', slot: 1 };
+    let fbHtml = '';
+    const fbBodyEl = {
+        getAttribute: () => null, setAttribute: () => {},
+        querySelector: () => null, querySelectorAll: () => [],
+        get innerHTML() { return fbHtml; },
+        set innerHTML(v) { fbHtml = String(v); }
+    };
+    const fbModalEl = { style: { display: 'flex' } };
+    const wmBox = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Math, Date, JSON, Object, Array, Number, String, Boolean, RegExp, Map, Set, Error, Promise,
+        setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+        localStorage: makeMemStorage(),
+        matchMedia: () => ({ matches: true, addEventListener: () => {} }),
+        innerWidth: 390, innerHeight: 844,
+        document: {
+            readyState: 'complete', hidden: false,
+            documentElement: { classList: { contains: () => false, add: () => {}, remove: () => {} } },
+            body: { classList: { contains: () => false, add: () => {}, remove: () => {} }, appendChild: () => {} },
+            head: { appendChild: () => {} },
+            getElementById: (id) => (id === 'mod-assist-fallback-modal' ? fbModalEl : null),
+            querySelector: (sel) => (sel === '#mod-assist-fallback-modal .l1-assist-fb-body' ? fbBodyEl : null),
+            querySelectorAll: () => [],
+            createElement: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, appendChild: () => {}, addEventListener: () => {}, setAttribute: () => {} }),
+            addEventListener: () => {}
+        },
+        player: curRole,
+        currentSlot: 1,
+        MOD_SMART_AFK: {
+            LAZY_PRESETS: SmartAfk.LAZY_PRESETS,
+            LAZY_PRESET_ORDER: SmartAfk.LAZY_PRESET_ORDER,
+            getLazyModeStatus: () => ({ enabled: true, roleScope: 'slot_' + curRole.slot, mode: curRole.slot === 1 ? 'safe' : 'exp', modeLabel: curRole.slot === 1 ? '穩健長掛' : '全力衝等', hasBackup: false, current: {} })
+        },
+        MOD_ASSISTANT: { getLiveAdvice: async () => [] },
+        loadGame: () => true,
+        loadDeleteSelected: () => true,
+        startGame: () => true,
+        importSave: () => true,
+        addEventListener: () => {}
+    };
+    wmBox.window = wmBox;
+    wmBox.globalThis = wmBox;
+    vm.createContext(wmBox);
+    vm.runInContext(wmSrc, wmBox);
+    assert.equal(wmBox.L1_WIN_MGR.isDesktopActive(), false, '390px 應為非桌機模式');
+    assert.equal(!!wmBox.loadGame.__l1RoleCacheWrapped, true, '非桌機 init() 即須掛上 loadGame 刷新掛鉤（不依賴 countSavedRoles）');
+    // 模擬首次換角從角色 A 切到角色 B
+    curRole = { name: '角色B', cls: 'mage', slot: 2 };
+    wmBox.player = curRole;
+    wmBox.currentSlot = 2;
+    wmBox.loadGame();
+    // 等非同步 getLiveAdvice 完成
+    await new Promise((r) => setImmediate(r));
+    assert.ok(fbHtml.includes('全力衝等'), '非桌機首次換角後後備助手視窗須立即同步角色 B 狀態');
 });

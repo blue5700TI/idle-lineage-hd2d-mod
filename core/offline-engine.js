@@ -2110,15 +2110,7 @@
     }
 
     var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : readMap();
-    // v6.0.5 P2-10：若進場時記錄了起點地圖且為城鎮／特殊禁區，或與離場地圖不符，取安全交集防在城內停留後偷換圖領滿收益
     var entryMap = ctxObj.entryMap ? String(ctxObj.entryMap) : '';
-    if (entryMap && (entryMap.indexOf('town_') === 0 || entryMap === 'rift_battle' || entryMap === 'afk_dummy'
-        || (typeof isSiegeArea === 'function' && isSiegeArea(entryMap))
-        || (typeof DB !== 'undefined' && DB.maps && !DB.maps[entryMap]))) {
-      curMap = entryMap;
-    } else if (entryMap && curMap && entryMap !== curMap) {
-      curMap = entryMap;
-    }
     var prePride = (state && state.prideClimb)
       ? { climb: true, ranked: !!state.prideRanked, floor: state.prideFloor || 2, startMs: state.prideStartMs || 0 }
       : null;
@@ -2130,10 +2122,6 @@
       clearAndResume(true);
       return { ok: true, settled: false, reason: 'pride_ranked' };
     }
-    if (curMap === 'rift_battle' || curMap === 'afk_dummy') {
-      clearAndResume(true);
-      return { ok: true, settled: false, reason: 'ineligible_map', map: curMap };
-    }
     if (!isClimb && !isObl) {
       var asMerc = false;
       try { asMerc = (typeof currentRoleIsMercenary === 'function') && currentRoleIsMercenary(); } catch (eM) {}
@@ -2141,17 +2129,27 @@
         clearAndResume(true);
         return { ok: true, settled: false, reason: 'mercenary' };
       }
-      if (!curMap || curMap.indexOf('town_') === 0) {
-        clearAndResume(true);
-        return { ok: true, settled: false, reason: 'in_town', map: curMap };
+    }
+    // v6.0.6 P1/P2-10：分別獨立驗證離場地圖與進場起點地圖，任一端為禁區即拒絕（城鎮起點或終點一律拒絕，不被攀登略過）
+    var checkMapIneligible = function (mId, allowSpecial) {
+      if (!mId || mId.indexOf('town_') === 0) return 'in_town';
+      if (mId === 'rift_battle' || mId === 'afk_dummy') return 'ineligible_map';
+      if (!allowSpecial) {
+        if (typeof isSiegeArea === 'function' && isSiegeArea(mId)) return 'siege_area';
+        if (typeof DB !== 'undefined' && DB.maps && !DB.maps[mId]) return 'special_map';
       }
-      if (typeof isSiegeArea === 'function' && isSiegeArea(curMap)) {
+      return '';
+    };
+    var curBad = checkMapIneligible(curMap, isClimb || isObl);
+    if (curBad) {
+      clearAndResume(true);
+      return { ok: true, settled: false, reason: curBad, map: curMap };
+    }
+    if (entryMap) {
+      var entryBad = checkMapIneligible(entryMap, isClimb || isObl);
+      if (entryBad) {
         clearAndResume(true);
-        return { ok: true, settled: false, reason: 'siege_area', map: curMap };
-      }
-      if (typeof DB !== 'undefined' && DB.maps && !DB.maps[curMap]) {
-        clearAndResume(true);
-        return { ok: true, settled: false, reason: 'special_map', map: curMap };
+        return { ok: true, settled: false, reason: entryBad, map: entryMap };
       }
     }
 

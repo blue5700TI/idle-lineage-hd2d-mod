@@ -366,20 +366,22 @@
   // v6.0.3 P2-1：事件失效快取＋早停（僅需判別是否 >1 名角色，找到第 2 名立即停止），消除 260ms HUD 輪詢每秒 61.5 次重解壓
   var _savedRolesCache = null;
   var _savedRolesCacheSlot = null;
-  var _savedRolesHooksBound = false;
+  var _savedRolesStorageBound = false;
 
   function invalidateSavedRoleCountCache() {
     _savedRolesCache = null;
   }
 
   function bindSavedRolesInvalidationHooks() {
-    if (_savedRolesHooksBound || typeof window === 'undefined') return;
-    _savedRolesHooksBound = true;
-    try {
-      window.addEventListener('storage', function (ev) {
-        if (!ev || !ev.key || String(ev.key).indexOf('lineage_idle_save_') === 0) invalidateSavedRoleCountCache();
-      });
-    } catch (eSt) {}
+    if (typeof window === 'undefined') return;
+    if (!_savedRolesStorageBound) {
+      _savedRolesStorageBound = true;
+      try {
+        window.addEventListener('storage', function (ev) {
+          if (!ev || !ev.key || String(ev.key).indexOf('lineage_idle_save_') === 0) invalidateSavedRoleCountCache();
+        });
+      } catch (eSt) {}
+    }
     ['loadGame', 'loadDeleteSelected', 'startGame', 'importSave'].forEach(function (fnName) {
       try {
         var orig = window[fnName];
@@ -2800,6 +2802,7 @@
     store = createWindowStateStore(WINDOW_DEFS, window.localStorage);
     window.L1_RENDER_TACTIC_BODY = renderTacticBody;
     window.L1_RENDER_ASSISTANT_BODY = renderAssistantBody;
+    bindSavedRolesInvalidationHooks();
     syncViewportMode();
     var wmResizeRaf = 0;
     window.addEventListener('resize', function () {
@@ -2814,7 +2817,8 @@
     if (!assistTimer) {
       assistTimer = window.setInterval(function () {
         if (typeof document !== 'undefined' && document.hidden) return;
-        if (activeDesktop) refreshAssistantBadgeAndBody(false);
+        var fb = typeof document !== 'undefined' ? document.getElementById('mod-assist-fallback-modal') : null;
+        if (activeDesktop || (fb && fb.style.display !== 'none')) refreshAssistantBadgeAndBody(false);
       }, 15000);
     }
     if (!tacticLiveTimer) {

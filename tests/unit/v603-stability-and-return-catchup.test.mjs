@@ -218,11 +218,26 @@ test('v6.0.3 P0-1：core/offline-engine.js 單點 stamp 扣抵、settleRpgReturn
     assert.equal(resSlot.reason, 'slot_mismatch');
     assert.equal(startTimerCalls, stBeforeGuard + 2, 'slot_mismatch 提早返回必須恢復掛機計時器');
 
-    // 6. v6.0.5 P2-10：進 2D 時人在村莊，離場切至野外不得套用 2D 停留補跑
+    // 6. v6.0.6 P1/P2-10：雙向換圖與城鎮起點配攀登一律拒絕，絕不誤結算
     sandbox.mapState.current = 'zone_33';
     const resEntryTown = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_entry_town', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'town_ti' });
     assert.equal(resEntryTown.settled, false);
     assert.equal(resEntryTown.reason, 'in_town');
+
+    // 野外進場 → 城鎮離場（反向換圖）：絕不可覆蓋成 zone_33 誤結算
+    sandbox.mapState.current = 'town_ti';
+    const resExitTown = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_exit_town', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'zone_33' });
+    assert.equal(resExitTown.settled, false);
+    assert.equal(resExitTown.reason, 'in_town');
+
+    // 城鎮起點搭配離場傲慢攀登狀態：城鎮起點仍必被拒絕
+    sandbox.mapState.current = 'zone_33';
+    sandbox.state.prideClimb = true;
+    sandbox.state.prideRanked = false;
+    const resTownClimb = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_town_climb', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'town_ti' });
+    assert.equal(resTownClimb.settled, false);
+    assert.equal(resTownClimb.reason, 'in_town');
+    sandbox.state.prideClimb = false;
 
     // 7. 村莊／受僱傭兵／傲慢排名／rift_battle 不誤發收益
     sandbox.mapState.current = 'town_ti';
@@ -530,5 +545,115 @@ test('v6.0.5 P0-1/P2-2/P2-3/P2-9：跨角 slot 嚴格比對、offlineBusy 擋進
     } finally {
         globalThis.document = prevDoc;
         globalThis.window = prevWin;
+    }
+});
+
+test('v6.0.6 GPT 終審清零：closeRpgScene 同步失敗保待補、5 專案目錄監聽器存活、逾時拋錯後 ready 重試銷毀', async () => {
+    // 1. P0-1：驗證 rpg-scene.js closeRpgScene 於 syncOk===false 時必帶 keepPending:true（同槽重進累計 60+10=70 分鐘不蒸發）
+    const sceneSrc = readFileSync(join(ROOT, 'rpg/rpg-scene.js'), 'utf8');
+    assert.ok(sceneSrc.includes('var keepPendingOnExit = !!(wantSettle || (!syncOk && frozen && frozen.eligible && frozen.pendingMs > 0));'), 'closeRpgScene 於 syncOk=false 時須設 keepPendingOnExit=true');
+    assert.ok(sceneSrc.includes('keepPending: keepPendingOnExit, skipStamp: !syncOk'), 'closeRpgScene 須把 keepPendingOnExit 傳給 exitRpg');
+
+    let fakeNow = 1_720_000_000_000;
+    const mc = modeCtrlMod.createModeController({
+        now: () => fakeNow,
+        isIdleRunning: () => true,
+        isSandboxActive: () => false,
+        getPlayerSnapshot: () => ({ slot: 3, dead: false, name: '騎士', cls: 'knight', mapId: 'zone_33' }),
+        stopTimers: () => true,
+        startTimers: () => true,
+        stampOffline: () => true
+    });
+    await mc.enterRpg({});
+    fakeNow += 60 * 60_000;
+    const frozen = mc.freezeRpgReturn(fakeNow);
+    const syncOk = false;
+    const wantSettle = false;
+    const keepPendingOnExit = !!(wantSettle || (!syncOk && frozen && frozen.eligible && frozen.pendingMs > 0));
+    await mc.exitRpg({ idleWasRunning: true, deferTimerStart: wantSettle, keepPending: keepPendingOnExit, skipStamp: !syncOk });
+    assert.equal(mc.getRpgPendingMs(fakeNow, 3), 60 * 60_000, '同步失敗離場後原槽 60 分鐘待補須完整保留');
+    assert.equal(mc.getRpgPendingMs(fakeNow, 4), 0, '未結清待補絕不跨槽給槽 4');
+    await mc.enterRpg({});
+    fakeNow += 10 * 60_000;
+    assert.equal(mc.getRpgPendingMs(fakeNow, 3), 70 * 60_000, '同槽重進再停 10 分鐘應累計為 70 分鐘');
+
+    // 2. P2-2：5 個專案目錄（mod/ui/core/js/styles）註冊的監聽器不被誤拆，Phaser 自身監聽器確實拆除
+    const docSet = new Set();
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    globalThis.document = {
+        addEventListener: (_t, fn) => docSet.add(fn),
+        removeEventListener: (_t, fn) => docSet.delete(fn)
+    };
+    globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+        const fakePhaser = {
+            GameObjects: { Graphics: { TargetCamera: { scene: {} } } },
+            Game: function FakeG() {
+                this.destroy = () => {};
+            }
+        };
+        const h = assetsMod.createPhaserTracked(fakePhaser, {});
+        const projFns = [];
+        for (const dir of ['mod', 'ui', 'core', 'js', 'styles']) {
+            const fn = vm.runInNewContext(
+                `(function(){ const cb = () => '${dir}'; document.addEventListener('keydown', cb); return cb; })()`,
+                { document: globalThis.document },
+                { filename: `C:/lineage-hd2d/${dir}/sample.js` }
+            );
+            projFns.push(fn);
+        }
+        const phaserFn = vm.runInNewContext(
+            `(function(){ const cb = () => 'phaser'; document.addEventListener('visibilitychange', cb); return cb; })()`,
+            { document: globalThis.document },
+            { filename: 'C:/lineage-hd2d/rpg/vendor/phaser.min.js' }
+        );
+        assert.equal(docSet.size, 6);
+        assetsMod.destroyPhaserClean(h);
+        assert.equal(docSet.has(phaserFn), false, 'Phaser 監聽器應被徹底拆除');
+        assert.equal(docSet.size, 5, '五個專案目錄監聽器應全數存活不被誤拆');
+        for (const fn of projFns) assert.equal(docSet.has(fn), true);
+    } finally {
+        globalThis.document = prevDoc;
+        globalThis.window = prevWin;
+    }
+
+    // 3. P2-3：逾時提前觸發 destroy() 拋錯時不得鎖死 done，後續 ready 仍可成功重試銷毀
+    let readyCb = null;
+    let timeoutCb = null;
+    let destroyAttempts = 0;
+    let destroySucceeded = 0;
+    const prevSetTimeout = globalThis.setTimeout;
+    const prevClearTimeout = globalThis.clearTimeout;
+    globalThis.setTimeout = (fn, ms) => { if (ms === 450) timeoutCb = fn; return 99; };
+    globalThis.clearTimeout = () => {};
+    try {
+        const g = {
+            isBooted: false,
+            loop: { stop: () => {} },
+            events: { once: (ev, cb) => { if (ev === 'ready') readyCb = cb; }, removeAllListeners: () => {} },
+            destroy: () => {
+                destroyAttempts++;
+                if (!g.isBooted) throw new Error('sys_not_ready');
+                destroySucceeded++;
+            }
+        };
+        const fakeLib = { GameObjects: { Graphics: { TargetCamera: { scene: { id: 'x' } } } } };
+        assetsMod.destroyPhaserClean({ game: g, tracked: [], PhaserLib: fakeLib, restoreAddListeners: () => {} });
+        assert.equal(typeof timeoutCb, 'function');
+        assert.equal(typeof readyCb, 'function');
+        // 模擬 450ms 逾時但尚未 boot 完成 → destroy 拋錯被接住且不鎖死
+        timeoutCb();
+        assert.equal(destroyAttempts, 1);
+        assert.equal(destroySucceeded, 0);
+        // 之後 boot 完成觸發 ready → 必須成功重試完成銷毀
+        g.isBooted = true;
+        readyCb();
+        assert.equal(destroyAttempts, 2);
+        assert.equal(destroySucceeded, 1, '逾時失敗後 ready 觸發須能重試並成功銷毀');
+        assert.equal(fakeLib.GameObjects.Graphics.TargetCamera.scene, null);
+    } finally {
+        globalThis.setTimeout = prevSetTimeout;
+        globalThis.clearTimeout = prevClearTimeout;
     }
 });

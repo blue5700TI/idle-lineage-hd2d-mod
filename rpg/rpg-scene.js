@@ -27,7 +27,7 @@
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-hud.js?v=68d7bc4015', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=69ecf7f33f', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-assets.js?v=d82086131e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=533f20c91f', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=55c8714805', globalKey: 'MOD_RPG_SCENE_VFX' }
@@ -1249,8 +1249,9 @@
             var syncOk = !syncRes || syncRes.ok !== false;
             var afkApi = root.__afk || (typeof window !== 'undefined' ? window.__afk : null);
             var wantSettle = !!(syncOk && frozen && frozen.eligible && frozen.pendingMs >= 100 && afkApi && typeof afkApi.settleRpgReturn === 'function');
+            var keepPendingOnExit = !!(wantSettle || (!syncOk && frozen && frozen.eligible && frozen.pendingMs > 0));
             if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
-                await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning, deferTimerStart: wantSettle, keepPending: wantSettle, skipStamp: !syncOk });
+                await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning, deferTimerStart: wantSettle, keepPending: keepPendingOnExit, skipStamp: !syncOk });
             } else {
                 var runtime = root.MOD_RUNTIME;
                 if (runtime) {
