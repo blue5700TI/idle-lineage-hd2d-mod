@@ -38,7 +38,7 @@
         { url: 'rpg/map-prototype.js?v=ecd8738fbb', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-companion-ai.js?v=7ecfb425b4', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=2271a24ccb', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=e8b389eb53', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=143e621d8d', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=36aab37567', globalKey: 'MOD_RPG_SCENE_HUD' },
@@ -47,11 +47,11 @@
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
-        { url: 'rpg/rpg-siege-defense.js?v=00bda7ba31', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
+        { url: 'rpg/rpg-siege-defense.js?v=e76d1de3b3', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=57cd150371', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=81844d87cf', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=7b53e00801', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

@@ -1032,10 +1032,11 @@
             tacticalShield: null, // { id, until }
             synergy: { energy: 0, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 },
             bossHall: { oaths: [], potionLimit: 0, potionsUsed: 0, permaFrost: false, rush: null, rushMods: NEUTRAL_RUSH_MODS, settled: false, defeated: false }, // 本場生效的血盟誓約與連戰祝福，隨首領生成一起定案
-            objective: { mode: 'boss_kill' }, // 可替換勝負條件：'boss_kill'（既有單王／連戰／傲慢）| 'siege_defense'（肯特守城戰）
+            objective: { mode: 'boss_kill' }, // 可替換勝負條件（由 objectiveController 管理）
             mobs: [],
             events: [] // 供渲染層每幀消費的純視覺事件佇列
         };
+        var objectiveController = null;
 
         function addSynergyEnergy(delta) {
             if (!(delta > 0) || player.dead) return;
@@ -1569,241 +1570,45 @@
             }
         }
 
-        function isSiegeDefenseActive() {
-            return !!(state.objective && state.objective.mode === 'siege_defense' && state.objective.tower);
-        }
-
         function getSiegeState() {
-            if (!isSiegeDefenseActive()) return null;
-            var obj = state.objective;
-            var tw = obj.tower;
-            var aliveCnt = 0;
-            for (var i = 0; i < state.mobs.length; i++) {
-                if (state.mobs[i] && state.mobs[i].state !== MOB_STATES.DEAD) aliveCnt++;
-            }
-            return {
-                mode: 'siege_defense',
-                runId: obj.runId,
-                castleId: obj.castleId,
-                castleName: obj.castleName,
-                difficulty: obj.difficulty,
-                formalMode: obj.formalMode,
-                waveIndex: obj.waveIndex,
-                waveNumber: Math.min(obj.totalWaves, obj.waveIndex + 1),
-                totalWaves: obj.totalWaves,
-                waveName: obj.waveName,
-                waveCooldown: +Math.max(0, obj.waveCooldown || 0).toFixed(2),
-                aliveEnemies: aliveCnt,
-                kills: obj.kills,
-                totalEnemies: obj.totalEnemies,
-                settled: !!state.bossHall.settled,
-                tower: {
-                    name: tw.name,
-                    u: tw.u,
-                    v: tw.v,
-                    radius: tw.radius,
-                    hp: Math.max(0, Math.floor(tw.hp)),
-                    maxHp: Math.max(1, Math.floor(tw.maxHp)),
-                    hpPct: Math.max(0, Math.min(100, Math.round((tw.hp / Math.max(1, tw.maxHp)) * 100))),
-                    destroyed: !!tw.destroyed,
-                    hurtFlash: +(tw.hurtFlash || 0)
-                }
-            };
-        }
-
-        function buildSiegeSummary(won, failReason, rewardObj) {
-            var obj = state.objective;
-            var tw = obj && obj.tower;
-            var twHp = tw ? Math.max(0, Math.floor(tw.hp)) : 0;
-            var twMax = tw ? Math.max(1, Math.floor(tw.maxHp)) : 1;
-            var twPct = Math.max(0, Math.min(100, Math.round((twHp / twMax) * 100)));
-            var grade = (rewardObj && rewardObj.grade) || (siegeApi && typeof siegeApi.computeDefenseGrade === 'function' ? siegeApi.computeDefenseGrade(twPct) : null);
-            return {
-                won: !!won,
-                runId: obj ? obj.runId : '',
-                castleId: obj ? obj.castleId : 'kent',
-                castleName: obj ? obj.castleName : '肯特城',
-                difficulty: obj ? obj.difficulty : 'practice',
-                formalMode: !!(obj && obj.formalMode),
-                failReason: failReason || null,
-                wavesCleared: won ? (obj ? obj.totalWaves : 3) : (obj ? obj.waveIndex : 0),
-                totalWaves: obj ? obj.totalWaves : 3,
-                kills: obj ? obj.kills : 0,
-                totalEnemies: obj ? obj.totalEnemies : 0,
-                towerHp: twHp,
-                towerMaxHp: twMax,
-                towerHpPct: twPct,
-                grade: grade,
-                castleLost: false // 鐵律：守城敗退絕不丟城、不改城主資料
-            };
-        }
-
-        function spawnSiegeWave(waveIdx) {
-            if (!isSiegeDefenseActive() || !siegeApi) return 0;
-            var obj = state.objective;
-            var wSpec = siegeApi.getWaveSpec(waveIdx);
-            if (!wSpec) return 0;
-            var mercCnt = countMercs(true);
-            var partyScale = obj.difficulty === 'authentic' ? (1 + Math.min(0.65, mercCnt * 0.12)) : 1;
-            var spawns = siegeApi.buildWaveSpawnList(waveIdx, obj.difficulty, partyScale);
-            obj.waveIndex = waveIdx;
-            obj.waveName = wSpec.name;
-            obj.waveBanner = wSpec.banner;
-            obj.waveCooldown = 0;
-            obj.waveSpawned = true;
-            state.mobs = state.mobs.filter(function (m) { return m && m.state !== MOB_STATES.DEAD; });
-            var baseSeq = state.eventSeq + 1;
-            var spawnedUids = [];
-            for (var i = 0; i < spawns.length; i++) {
-                var sp = spawns[i];
-                var mob = createMobInstance({
-                    uid: 'siege_w' + wSpec.wave + '_' + (i + 1) + '_' + baseSeq,
-                    mobId: sp.mobId,
-                    bossId: sp.isSiegeBoss ? 'siege_slayer_king' : sp.mobId,
-                    name: sp.name,
-                    role: sp.role,
-                    u: sp.u - 0.5,
-                    v: sp.v - 0.5,
-                    hpOverride: sp.hp,
-                    lvOverride: sp.lv,
-                    acOverride: sp.ac,
-                    dmgOverride: sp.dmg,
-                    dbOverride: sp.db,
-                    hitOverride: sp.hit,
-                    respawnSec: 999999,
-                    noLoot: true
-                }, i);
-                mob.u = sp.u;
-                mob.v = sp.v;
-                mob.prevU = sp.u;
-                mob.prevV = sp.v;
-                mob.spawnU = sp.u;
-                mob.spawnV = sp.v;
-                mob.mr = sp.mr;
-                mob.dr = sp.dr;
-                mob.atkSpd = sp.atkSpd;
-                mob.moveSpeed = sp.moveSpeed;
-                mob.castBaseDmg = sp.castBaseDmg || 0;
-                mob.isSiegeEnemy = true;
-                mob.isSiegeBoss = !!sp.isSiegeBoss;
-                mob.siegeWave = wSpec.wave;
-                mob.towerDmgMult = sp.towerDmgMult || 1.0;
-                mob.difficultyTag = obj.difficulty;
-                mob.state = MOB_STATES.CHASE;
-                mob.aggroRange = 30;
-                mob.leashRange = 38;
-                mob.attackRange = sp.isSiegeBoss ? 2.2 : 1.75;
-                mob.castCd = sp.isSiegeBoss ? 4.2 : 0;
-                mob.partBreak = null;
-                state.mobs.push(mob);
-                spawnedUids.push(mob.uid);
-            }
-            if (!state.targetMobUid && state.mobs.length > 0) {
-                state.targetMobUid = state.mobs[0].uid;
-            }
-            emit({
-                type: 'siege_wave_spawned',
-                wave: wSpec.wave,
-                totalWaves: obj.totalWaves,
-                waveName: wSpec.name,
-                banner: wSpec.banner,
-                count: spawnedUids.length,
-                uids: spawnedUids,
-                u: obj.tower.u,
-                v: obj.tower.v
-            });
-            return spawnedUids.length;
+            return (objectiveController && typeof objectiveController.getState === 'function')
+                ? objectiveController.getState()
+                : null;
         }
 
         function damageSiegeTower(rawDmg, mob) {
-            if (!isSiegeDefenseActive() || state.bossHall.settled) return 0;
-            var obj = state.objective;
-            var tw = obj.tower;
-            if (tw.destroyed || tw.hp <= 0) return 0;
-            var mult = (mob && mob.towerDmgMult > 0) ? mob.towerDmgMult : 1.0;
-            var dmg = Math.max(8, Math.floor((Math.max(10, Number(rawDmg) || 10) * mult) - (tw.dr || 0)));
-            tw.hp = Math.max(0, tw.hp - dmg);
-            tw.hurtFlash = 0.28;
-            emit({
-                type: 'siege_tower_hit',
-                mobUid: mob ? mob.uid : null,
-                mobName: mob ? mob.name : '',
-                dmg: dmg,
-                hp: Math.floor(tw.hp),
-                maxHp: Math.floor(tw.maxHp),
-                hpPct: Math.max(0, Math.min(100, Math.round((tw.hp / Math.max(1, tw.maxHp)) * 100))),
-                u: tw.u,
-                v: tw.v
-            });
-            if (tw.hp <= 0) {
-                tw.destroyed = true;
-                emit({ type: 'siege_tower_destroyed', killer: mob ? mob.name : '', u: tw.u, v: tw.v });
-                if (claimHallSettlement(true)) {
-                    var failReport = hallTracker
-                        ? hallTracker.finalizeReport('defeat', state.simTimeSec, { exp: 0, gold: 0, drops: [] })
-                        : { outcome: 'defeat', bossId: 'kent_siege', bossName: '肯特守城戰', elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: { exp: 0, gold: 0, drops: [] } };
-                    failReport.bossId = 'kent_siege';
-                    failReport.bossName = '肯特守城戰';
-                    failReport.difficulty = obj.difficulty;
-                    failReport.difficultyLabel = obj.difficulty === 'authentic' ? '正式守城' : '守城演練';
-                    failReport.formalMode = obj.formalMode;
-                    failReport.isSiegeDefense = true;
-                    failReport.siegeSummary = buildSiegeSummary(false, 'tower_destroyed', null);
-                    emit({ type: 'boss_hall_failed', report: failReport });
-                }
-            }
-            return dmg;
-        }
-
-        function stepSiegeObjective(dtSec) {
-            if (!isSiegeDefenseActive()) return;
-            var obj = state.objective;
-            if (obj.tower && obj.tower.hurtFlash > 0) {
-                obj.tower.hurtFlash = Math.max(0, obj.tower.hurtFlash - dtSec);
-            }
-            if (state.bossHall.settled) return;
-            if (obj.waveCooldown > 0) {
-                obj.waveCooldown = Math.max(0, obj.waveCooldown - dtSec);
-                if (obj.waveCooldown <= 0) {
-                    spawnSiegeWave(obj.waveIndex);
-                }
-            }
+            return (objectiveController && typeof objectiveController.damageTower === 'function')
+                ? objectiveController.damageTower(rawDmg, mob)
+                : 0;
         }
 
         function initObjectiveForMap() {
-            if (map && map.isSiegeDefense && siegeApi) {
-                var diff = hallConfig.difficulty === 'authentic' ? 'authentic' : 'practice';
-                var formal = !!(liveSyncMode && hallConfig.formalMode);
-                var twSpec = siegeApi.TOWER_SPEC;
-                var twMaxHp = diff === 'authentic' ? twSpec.authenticHp : twSpec.practiceHp;
-                state.objective = {
-                    mode: 'siege_defense',
-                    runId: 'siege_' + sessionTag + '_' + mapRunSeq + '_' + Math.floor(rng() * 1e6).toString(36),
-                    castleId: siegeApi.SIEGE_CONFIG.castleId,
-                    castleName: siegeApi.SIEGE_CONFIG.castleName,
-                    difficulty: diff,
-                    formalMode: formal,
-                    waveIndex: 0,
-                    totalWaves: siegeApi.SIEGE_CONFIG.totalWaves,
-                    waveName: '',
-                    waveBanner: '',
-                    waveCooldown: 0,
-                    waveSpawned: false,
-                    totalEnemies: siegeApi.getTotalEnemyCount(),
-                    kills: 0,
-                    tower: {
-                        name: twSpec.name,
-                        u: twSpec.u,
-                        v: twSpec.v,
-                        radius: twSpec.radius,
-                        hp: twMaxHp,
-                        maxHp: twMaxHp,
-                        ac: twSpec.ac,
-                        dr: twSpec.dr,
-                        destroyed: false,
-                        hurtFlash: 0
-                    }
-                };
+            if (objectiveController && typeof objectiveController.cleanup === 'function') {
+                objectiveController.cleanup();
+            }
+            objectiveController = null;
+            if (map && map.isSiegeDefense && siegeApi && typeof siegeApi.createSiegeObjectiveController === 'function') {
+                objectiveController = siegeApi.createSiegeObjectiveController({
+                    state: state,
+                    player: player,
+                    map: map,
+                    hallConfig: hallConfig,
+                    isLiveSyncMode: function () { return liveSyncMode; },
+                    rng: rng,
+                    MOB_STATES: MOB_STATES,
+                    COMPANION_STATES: COMPANION_STATES,
+                    sessionTag: sessionTag,
+                    getMapRunSeq: function () { return mapRunSeq; },
+                    countMercs: countMercs,
+                    createMobInstance: createMobInstance,
+                    emit: emit,
+                    claimHallSettlement: claimHallSettlement,
+                    getHallTracker: function () { return hallTracker; },
+                    clearAilments: clearAilments,
+                    isInSafeZone: isInSafeZone,
+                    dist2D: dist2D
+                });
+                objectiveController.init();
                 return true;
             }
             state.objective = { mode: 'boss_kill' };
@@ -1818,7 +1623,9 @@
                 state.targetMobUid = null;
                 resetBossPerf();
                 resetHallTracker();
-                spawnSiegeWave(0);
+                if (objectiveController && typeof objectiveController.start === 'function') {
+                    objectiveController.start();
+                }
                 return;
             }
             var base = map.monsterSpawns || [];
@@ -2192,8 +1999,8 @@
                 if (oldestKillId !== undefined) state.settledKills.delete(oldestKillId);
             }
 
-            var isSiegeMode = isSiegeDefenseActive();
-            var hallWin = !isSiegeMode && mob.role === 'boss' && claimHallSettlement(false);
+            var hasCustomObjective = !!(objectiveController && objectiveController.mode !== 'boss_kill');
+            var hallWin = !hasCustomObjective && mob.role === 'boss' && claimHallSettlement(false);
             // 主角已敗退後才被同伴打倒的王不給收益，否則敗退也領得到掉寶與印記
             var noLoot = !!(mob.noLoot || mob.isSummonAdd || state.bossHall.defeated);
             var goldGain = noLoot ? 0 : rollRange(rng, mob.goldMin, mob.goldMax);
@@ -2314,61 +2121,8 @@
                 }
                 clearAilments(player); // 過關後殘留的灼燒／劇毒不可再把主角燒死
                 emit({ type: 'boss_hall_cleared', report: hallReport });
-            } else if (isSiegeMode && mob.isSiegeEnemy && !state.bossHall.settled) {
-                var sObj = state.objective;
-                sObj.kills += 1;
-                var aliveLeft = 0;
-                for (var sai = 0; sai < state.mobs.length; sai++) {
-                    if (state.mobs[sai] && state.mobs[sai].isSiegeEnemy && state.mobs[sai].state !== MOB_STATES.DEAD) {
-                        aliveLeft++;
-                    }
-                }
-                if (aliveLeft === 0) {
-                    if (sObj.waveIndex + 1 < sObj.totalWaves) {
-                        var clearedWave = sObj.waveIndex + 1;
-                        sObj.waveIndex += 1;
-                        sObj.waveCooldown = (siegeApi && siegeApi.SIEGE_CONFIG && siegeApi.SIEGE_CONFIG.waveDelaySec) || 2.5;
-                        emit({
-                            type: 'siege_wave_cleared',
-                            clearedWave: clearedWave,
-                            nextWave: sObj.waveIndex + 1,
-                            totalWaves: sObj.totalWaves,
-                            cooldownSec: sObj.waveCooldown,
-                            u: sObj.tower.u,
-                            v: sObj.tower.v
-                        });
-                    } else if (!sObj.tower.destroyed && claimHallSettlement(false)) {
-                        var rewardObj = (siegeApi && typeof siegeApi.computeSiegeReward === 'function')
-                            ? siegeApi.computeSiegeReward({
-                                towerHp: sObj.tower.hp,
-                                towerMaxHp: sObj.tower.maxHp,
-                                difficulty: sObj.difficulty,
-                                formalMode: sObj.formalMode,
-                                rng: rng
-                            })
-                            : { gold: 50000, exp: 30000, drops: [], grade: null };
-                        var siegeLoot = { exp: rewardObj.exp || 0, gold: rewardObj.gold || 0, drops: rewardObj.drops || [] };
-                        clearAilments(player);
-                        var siegeReport = hallTracker
-                            ? hallTracker.finalizeReport('victory', state.simTimeSec, siegeLoot)
-                            : { outcome: 'victory', bossId: 'kent_siege', bossName: '肯特守城戰', elapsedSec: Math.max(0.5, +state.simTimeSec.toFixed(2)), members: [], loot: siegeLoot };
-                        siegeReport.bossId = 'kent_siege';
-                        siegeReport.bossName = '肯特守城戰';
-                        siegeReport.difficulty = sObj.difficulty;
-                        siegeReport.difficultyLabel = sObj.difficulty === 'authentic' ? '正式守城' : '守城演練';
-                        siegeReport.formalMode = sObj.formalMode;
-                        siegeReport.isSiegeDefense = true;
-                        if (rewardObj.grade) siegeReport.grade = rewardObj.grade;
-                        siegeReport.siegeSummary = buildSiegeSummary(true, null, rewardObj);
-                        siegeReport.siegePayout = {
-                            runId: sObj.runId,
-                            gold: siegeLoot.gold,
-                            exp: siegeLoot.exp,
-                            drops: siegeLoot.drops
-                        };
-                        emit({ type: 'boss_hall_cleared', report: siegeReport });
-                    }
-                }
+            } else if (objectiveController && typeof objectiveController.onMobKilled === 'function') {
+                objectiveController.onMobKilled(mob);
             }
 
             return { settled: true, killEventId: killEventId, exp: expGain, gold: goldGain, drops: drops, noLoot: noLoot, bossPerf: bossPerf, heroicRareMult: heroicRareMult, hasMajorLoot: hasMajorLoot };
@@ -2714,15 +2468,8 @@
                     }
                     failReport.oaths = state.bossHall.oaths.slice();
                     failReport.rush = getRushReport();
-                    if (isSiegeDefenseActive()) {
-                        var sObjF = state.objective;
-                        failReport.bossId = 'kent_siege';
-                        failReport.bossName = '肯特守城戰';
-                        failReport.difficulty = sObjF.difficulty;
-                        failReport.difficultyLabel = sObjF.difficulty === 'authentic' ? '正式守城' : '守城演練';
-                        failReport.formalMode = sObjF.formalMode;
-                        failReport.isSiegeDefense = true;
-                        failReport.siegeSummary = buildSiegeSummary(false, 'player_dead', null);
+                    if (objectiveController && typeof objectiveController.onPlayerDeath === 'function') {
+                        objectiveController.onPlayerDeath(failReport);
                     }
                     emit({ type: 'boss_hall_failed', report: failReport });
                 }
@@ -3475,16 +3222,23 @@
             return res;
         }
 
-        function selectCompanionTarget(comp) {
-            if (state.manualTacticOverride && state.tacticMode === TACTIC_MODES.HOLD) return null;
+        function isCompanionHoldOrPassive(comp) {
+            if (state.manualTacticOverride && state.tacticMode === TACTIC_MODES.HOLD) return true;
             var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
-            if (intent) {
-                if (intent.order === 'hold' || intent.order === 'support' || intent.allowAttack === false) return null;
-            }
+            if (intent && (intent.order === 'hold' || intent.order === 'support' || intent.allowAttack === false)) return true;
             var effMode = (intent && !state.manualTacticOverride && (intent.effectiveActionMode === TACTIC_MODES.ASSIST || intent.effectiveActionMode === TACTIC_MODES.GUARD || intent.effectiveActionMode === TACTIC_MODES.HOLD))
                 ? intent.effectiveActionMode
                 : state.tacticMode;
-            if (effMode === TACTIC_MODES.HOLD) return null;
+            return effMode === TACTIC_MODES.HOLD;
+        }
+
+        function selectCompanionTarget(comp) {
+            if (isCompanionHoldOrPassive(comp)) return null;
+            var intent = !state.manualTacticOverride ? getCompanionIntent(comp) : null;
+            var effMode = (intent && !state.manualTacticOverride && (intent.effectiveActionMode === TACTIC_MODES.ASSIST || intent.effectiveActionMode === TACTIC_MODES.GUARD || intent.effectiveActionMode === TACTIC_MODES.HOLD))
+                ? intent.effectiveActionMode
+                : state.tacticMode;
+            var canObjDefend = !!(objectiveController && typeof objectiveController.pickDefenseTarget === 'function' && objectiveController.isAutonomousDefenseActive && objectiveController.isAutonomousDefenseActive());
 
             var maxFollow = effMode === TACTIC_MODES.GUARD ? 5.5 : 12.0;
 
@@ -3574,6 +3328,11 @@
                 if (dist2D(player.u, player.v, existingTgt.u, existingTgt.v) <= keepMax) {
                     return existingTgt;
                 }
+            }
+
+            if (canObjDefend) {
+                var defTgt = objectiveController.pickDefenseTarget(comp, { effMode: effMode, intent: intent });
+                if (defTgt) return defTgt;
             }
 
             if (effMode === TACTIC_MODES.GUARD) {
@@ -3908,9 +3667,11 @@
                     continue;
                 }
 
-                // 若距離玩家過遠，優先快速歸位／瞬移避免掉隊卡牆
+                var objAutoDefend = !!(objectiveController && typeof objectiveController.isAutonomousDefenseActive === 'function' && objectiveController.isAutonomousDefenseActive() && !isCompanionHoldOrPassive(c));
+
+                // 若距離玩家過遠，優先快速歸位／瞬移避免掉隊卡牆（自主防衛模式不強拉回主角腳邊）
                 var distPlayer = dist2D(c.u, c.v, player.u, player.v);
-                if (distPlayer > 11.5) {
+                if (!objAutoDefend && distPlayer > 11.5) {
                     var respot = resolveCompanionSpot(i);
                     c.u = respot.u;
                     c.v = respot.v;
@@ -3921,7 +3682,7 @@
                     continue;
                 }
 
-                if (playerSafe) {
+                if (playerSafe && !objAutoDefend) {
                     c.targetMobUid = null;
                     var safeSpot = resolveCompanionSpot(i);
                     if (dist2D(c.u, c.v, safeSpot.u, safeSpot.v) > 0.25) {
@@ -4080,7 +3841,7 @@
                     ? compIntent.effectiveActionMode
                     : state.tacticMode;
                 var leashPullLimit = compEffMode === TACTIC_MODES.GUARD ? 4.8 : 7.8;
-                var tgt = distPlayer > leashPullLimit ? null : selectCompanionTarget(c);
+                var tgt = (!objAutoDefend && distPlayer > leashPullLimit) ? null : selectCompanionTarget(c);
                 c.targetMobUid = tgt ? tgt.uid : null;
 
                 if (tgt) {
@@ -4155,42 +3916,9 @@
          * 怪物索敵與仇恨分擔：依照 權重 / (距離 + 1.2) 決定攻擊玩家或同伴
          */
         function pickMobTarget(mob, maxDist) {
-            // 肯特守城敵軍仇恨規則：優先響應騎士嘲諷（<= 8 格）與主動近身迎擊（<= 4.2 格），其餘一律直撲中央肯特守護塔
-            if (mob && mob.isSiegeEnemy && isSiegeDefenseActive()) {
-                var tw = state.objective.tower;
-                var bestTaunt = null;
-                var bestTauntDist = Infinity;
-                var bestNear = null;
-                var bestNearScore = -1;
-                if (!player.dead && !isInSafeZone(player.u, player.v)) {
-                    var dpS = dist2D(mob.u, mob.v, player.u, player.v);
-                    if (dpS <= 4.2) {
-                        bestNearScore = 3.2 / (dpS + 1.0);
-                        bestNear = { isPlayer: true, isCompanion: false, isTower: false, ent: player, dist: dpS };
-                    }
-                }
-                for (var si = 0; si < state.companions.length; si++) {
-                    var sc = state.companions[si];
-                    if (sc.state === COMPANION_STATES.DOWNED || isInSafeZone(sc.u, sc.v)) continue;
-                    var dcS = dist2D(mob.u, mob.v, sc.u, sc.v);
-                    if (sc.tauntUntil > state.simTimeSec && dcS <= 8.0 && dcS < bestTauntDist) {
-                        bestTauntDist = dcS;
-                        bestTaunt = { isPlayer: false, isCompanion: true, isTower: false, ent: sc, dist: dcS };
-                    }
-                    if (dcS <= 4.2) {
-                        var scScore = (sc.aggroWeight || 4) / (dcS + 1.0);
-                        if (scScore > bestNearScore) {
-                            bestNearScore = scScore;
-                            bestNear = { isPlayer: false, isCompanion: true, isTower: false, ent: sc, dist: dcS };
-                        }
-                    }
-                }
-                if (bestTaunt) return bestTaunt;
-                if (bestNear) return bestNear;
-                if (tw && !tw.destroyed) {
-                    var dTw = dist2D(mob.u, mob.v, tw.u, tw.v);
-                    return { isPlayer: false, isCompanion: false, isTower: true, ent: tw, dist: dTw };
-                }
+            if (objectiveController && typeof objectiveController.pickEnemyTarget === 'function') {
+                var objMobTgt = objectiveController.pickEnemyTarget(mob, maxDist);
+                if (objMobTgt) return objMobTgt;
             }
             var best = null;
             var bestScore = -1;
@@ -5451,9 +5179,8 @@
                         };
 
                         var playerZone = (!playerSafe) ? hitZoneFor(player.u, player.v) : null;
-                        if (isSiegeDefenseActive() && state.objective.tower && !state.objective.tower.destroyed) {
-                            var twZ = hitZoneFor(state.objective.tower.u, state.objective.tower.v);
-                            if (twZ) damageSiegeTower(Math.max(45, Math.round(baseCastRoll * 0.75)), m);
+                        if (objectiveController && typeof objectiveController.onBossZoneCast === 'function') {
+                            objectiveController.onBossZoneCast(hitZoneFor, baseCastRoll, m);
                         }
                         var totalVampDrain = 0;
                         var playerAbsorbed = !!playerZone && isAbsBarrierOn();
@@ -5760,7 +5487,7 @@
                                 mobUid: m.uid,
                                 role: m.role,
                                 targetType: 'tower',
-                                targetUid: 'kent_tower',
+                                targetUid: (aEnt && aEnt.uid) || 'siege_tower',
                                 u: m.u,
                                 v: m.v,
                                 tu: aEnt.u,
@@ -6032,7 +5759,9 @@
 
             stepCompanions(dtSec);
             stepMobs(dtSec);
-            stepSiegeObjective(dtSec);
+            if (objectiveController && typeof objectiveController.step === 'function') {
+                objectiveController.step(dtSec);
+            }
         }
 
         /**

@@ -1395,10 +1395,12 @@
                     }
                 }
 
-                // v5.9.0 肯特守城戰：中央原廠肯特守護塔精靈＋頭頂耐久條渲染（不佔用 rpg-scene-entities.js 行數）
+                // v5.9.3 守城戰：中央守護塔精靈＋頭頂耐久條渲染（貼圖鍵與名牌改由唯讀目標快照提供，去除肯特硬編碼）
                 var siegeSt = (engine && typeof engine.getSiegeState === 'function') ? engine.getSiegeState() : null;
                 if (siegeSt && siegeSt.tower) {
                     var tw = siegeSt.tower;
+                    var twSpriteName = tw.spriteName || tw.name || '肯特守護塔';
+                    var twDisplayName = tw.name || twSpriteName;
                     var twPos = iso.gridToWorld(tw.u, tw.v, originX, originY);
                     var twDepth = (iso && iso.depthKey) ? iso.depthKey(twPos.y, 0, 1) : 12000;
                     // 腳下柔和石座陰影（與原廠守護塔塔基精準同心）
@@ -1408,9 +1410,11 @@
                         og.lineStyle(2.5, 0xef4444, Math.min(0.85, tw.hurtFlash * 3.0));
                         og.strokeEllipse(twPos.x, twPos.y + 4, 94, 44);
                     }
+                    var twIdleKey = 'mob_' + twSpriteName + '_idle_0';
+                    var twDeathKey = 'mob_' + twSpriteName + '_death_9';
                     var twTexKey = tw.destroyed
-                        ? (this.hasTex('mob_肯特守護塔_death_9') ? 'mob_肯特守護塔_death_9' : 'mob_肯特守護塔_idle_0')
-                        : 'mob_肯特守護塔_idle_0';
+                        ? (this.hasTex(twDeathKey) ? twDeathKey : twIdleKey)
+                        : twIdleKey;
                     if (canUseSprites && this.hasTex(twTexKey)) {
                         if (!this.siegeTowerSprite) {
                             this.siegeTowerSprite = this.add.image(twPos.x, twPos.y, twTexKey).setOrigin(0.50, 0.92);
@@ -1439,7 +1443,7 @@
                     vg.fillStyle(fillCol, 0.95);
                     vg.fillRect(barX, barY, Math.round(barW * hpRatioTw), barH);
                     if (this.add && typeof this.add.text === 'function') {
-                        var twLabelTxt = tw.destroyed ? '肯特守護塔（已摧毀）' : ('肯特守護塔 ' + tw.hpPct + '%');
+                        var twLabelTxt = tw.destroyed ? (twDisplayName + '（已摧毀）') : (twDisplayName + ' ' + tw.hpPct + '%');
                         if (!this.siegeTowerLabel) {
                             this.siegeTowerLabel = this.add.text(twPos.x, barY - 14, twLabelTxt, {
                                 font: 'bold 12px ' + (L1_PIXEL_FONT_STACK || '"Microsoft JhengHei", serif'),
