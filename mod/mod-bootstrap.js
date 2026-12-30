@@ -257,7 +257,7 @@
             }).join('') : '<div style="padding:8px;color:#94a3b8;font-size:12px">目前沒有可調整的外掛清單。</div>';
 
             bodyEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #4a3b28;background:#1a1714;font-size:12px">'
-                + '<span>日常建議與懶人掛機模式已整合至唯一【掛機助手】視窗（Alt+H）。</span>'
+                + '<span>日常建議與懶人掛機模式已整合至唯一【掛機助手】。</span>'
                 + '<button type="button" id="mod-console-open-assist" style="background:linear-gradient(180deg,#543e21,#2b1e0f);color:#fff2cf;border:1px solid #b59254;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0">開啟掛機助手</button>'
                 + '</div>'
                 + '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'

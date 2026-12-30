@@ -293,3 +293,66 @@ test('v6.0.4 門檻 9：程式碼淨減 ≥ 300 行（≤ 55,655）、單檔上�
     assert.ok(hallSrc.includes('<details id="rpg-siege-deploy-fold"'), '無盡個別分兵應預設折疊於 <details>');
     assert.ok(hallSrc.includes('id="rpg-hall-quick-rematch-btn"'), '單王頁應提供再戰上次快速按鈕');
 });
+
+test('v6.0.5 P1-1/P1-4/P2-4/P2-11：低金幣自動買水不誤召回、任意順序關買水皆關自動切圖、自訂再套用更新備份與換角清空日誌', () => {
+    const storage = makeMemStorage();
+    const doc = makeFakeDoc({ hp: '55', pot: false, arrow: false });
+    const pA = { cls: 'knight', name: '低金騎士', enSeed: 'seed_low_gold', gold: 7000, inv: [], config: { setHpPot: '55', setAutoBuyPot: false, setAutoBuyArrow: false } };
+    const depsA = { player: pA, currentSlot: 3, storage, document: doc, isEnabled: () => true, saveGame: () => true };
+
+    // 1. P1-1：金幣 7,000、0 瓶紅水、單價 37（原版補 100 瓶需 3,700）→ 不應誤判買不起而召回村莊
+    const st = SmartAfk.createInitialState();
+    const decLowGold = SmartAfk.evaluateTickDecision(st, {
+        mode: 'idle', hasPlayer: true, currentMapId: 'zone_33', inTown: false,
+        gold: 7000, potions: 0, autoBuyPot: true, canAffordNextPotBatch: true,
+        recommendations: [{ mapId: 'zone_33', score: 10000 }]
+    }, 1_700_020_000_000);
+    assert.equal(decLowGold.action, 'noop', '開啟自動買水且買得起原版一批藥水時不得誤召回村莊');
+
+    // 2. P1-4：先套穩健 → 先改喝水線成自訂（58%）→ 再關自動買水，autoExecute 仍必關閉
+    assert.equal(SmartAfk.applyLazyPreset('safe', depsA).ok, true);
+    assert.equal(SmartAfk.getConfig(depsA).autoExecute, true);
+    doc._controls['set-hp-pot'].value = '58';
+    pA.config.setHpPot = '58';
+    SmartAfk.onManagedControlChanged('setHpPot', '58', depsA);
+    assert.equal(SmartAfk.getLazyModeStatus(depsA).mode, 'custom');
+    assert.equal(SmartAfk.getConfig(depsA).autoExecute, true);
+    doc._controls['set-auto-buy-pot'].checked = false;
+    pA.config.setAutoBuyPot = false;
+    SmartAfk.onManagedControlChanged('setAutoBuyPot', false, depsA);
+    assert.equal(SmartAfk.getConfig(depsA).autoExecute, false, '即使已是自訂模式，關閉自動買水仍必同步關閉自動切圖');
+
+    // 3. P2-4：目前處於自訂（喝水線 58%）再度套用「衝等」（70%）後按還原，須還原至最後一次自訂值 58%（非舊值 55%）
+    assert.equal(SmartAfk.applyLazyPreset('exp', depsA).ok, true);
+    assert.equal(doc._controls['set-hp-pot'].value, '70');
+    assert.equal(SmartAfk.restoreLazyBackup(depsA).ok, true);
+    assert.equal(doc._controls['set-hp-pot'].value, '58', '應還原到最後一次進入懶人模式前的自訂值 58%');
+
+    // 4. P2-11：切換角色 scope 時清空 decisionLog 不串角（同時確認 getLog 正常回傳陣列）
+    const safkSrc = readFileSync(join(ROOT, 'mod', 'mod-smart-afk.js'), 'utf8');
+    assert.ok(safkSrc.includes('decisionLog = [];'), 'loadPersistedForScope 切角時必須清空 decisionLog');
+    const pB = { cls: 'elf', name: '另一角色', enSeed: 'seed_other_B', config: { setHpPot: '60', setAutoBuyPot: false, setAutoBuyArrow: false } };
+    SmartAfk.getConfig({ player: pB, currentSlot: 5, storage, document: makeFakeDoc({ hp: '60' }) });
+    assert.equal(SmartAfk.getLog().length, 0, '切換角色 scope 後 decisionLog 應為空陣列');
+});
+
+test('v6.0.5 P1-2/P1-3/P2-5/P2-7/P2-8：非桌機共用助手、定時刷新保留選卡、殿堂折疊保留與待領遷移寫入保護', () => {
+    const shellSrc = readFileSync(join(ROOT, 'mod', 'mod-shell-integrate.js'), 'utf8');
+    const bootSrc = readFileSync(join(ROOT, 'mod', 'mod-bootstrap.js'), 'utf8');
+    const wmSrc = readFileSync(join(ROOT, 'ui', 'l1-window-manager.js'), 'utf8');
+    const hallSrc = readFileSync(join(ROOT, 'rpg', 'rpg-scene-hall-modal.js'), 'utf8');
+
+    // P1-2：非桌機（手機／關閉 v4shell）點助手開啟共用 #mod-assist-fallback-modal 渲染 renderAssistantBody
+    assert.ok(shellSrc.includes('mod-assist-fallback-modal'), '非桌機須提供共用懶人模式與建議後備視窗');
+    assert.ok(shellSrc.includes('renderAssistantBody'), '非桌機後備視窗須共用同一份 renderAssistantBody');
+    assert.equal(bootSrc.includes('Alt+H'), false, '總控台說明不可只寫手機無效的 Alt+H 熱鍵');
+
+    // P1-3 ＋ P2-7：保存選卡／折疊狀態與正確的刪角／創角／匯入掛點
+    assert.ok(wmSrc.includes('assistUiState'), 'l1-window-manager 須持久化助手選卡與折疊狀態');
+    assert.ok(wmSrc.includes('loadDeleteSelected') && wmSrc.includes('startGame') && wmSrc.includes('importSave'), '角色快取失效掛點須對準真實全域函式');
+
+    // P2-5 ＋ P2-8：殿堂誓約／分兵折疊狀態記憶與 sessionStorage 遷移寫入成功才刪舊資料
+    assert.ok(hallSrc.includes('hallState.oathsFoldOpen'), '殿堂誓約折疊須保留 open 狀態');
+    assert.ok(hallSrc.includes('hallState.siegeDeployFoldOpen'), '無盡分兵折疊須保留 open 狀態');
+    assert.ok(hallSrc.includes('if (hadSessionKey && savedOk)'), '連戰待領遷移須先確認 localStorage 寫入成功才刪除 sessionStorage');
+});

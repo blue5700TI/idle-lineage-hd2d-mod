@@ -1370,9 +1370,17 @@
         };
     }
 
-    // v6.0.3 P1-1：追蹤 Phaser.Game 同步建構＋非同步 boot()/InputPlugin 期間註冊於 document/window 的系統監聽器，並於離場徹底拆除，防止 Phaser.Game 線性洩漏
+    // v6.0.3 P1-1 + v6.0.5 P2-2/P2-3：僅追蹤 Phaser 啟動期註冊的系統監聽器，並安全處理 0～60ms 極速離場延遲銷毀
     var PHASER_DOC_EV_RE = /^(visibilitychange|(webkit|moz|ms)?(pointerlock|fullscreen)(change|error)|mouse.*|pointer.*|touch.*|key.*)$/i;
     var PHASER_WIN_EV_RE = /^(blur|focus|resize|orientationchange|pagehide|pageshow|beforeunload|unload|mouse.*|pointer.*|touch.*|key.*|wheel|contextmenu)$/i;
+    var NON_PHASER_CALLER_RE = /[\\/](?:mod|ui|core|js|styles)[\\/]/i;
+
+    function isNonPhaserProjectCaller() {
+        try {
+            var st = String((new Error()).stack || '');
+            return NON_PHASER_CALLER_RE.test(st) && !/phaser/i.test(st);
+        } catch (e) { return false; }
+    }
 
     function createPhaserTracked(PhaserLib, cfg) {
         var tracked = [];
@@ -1389,22 +1397,28 @@
         }
         if (origDocAdd) {
             document.addEventListener = function (type, fn, opts) {
-                if (PHASER_DOC_EV_RE.test(String(type || ''))) tracked.push({ t: document, type: type, fn: fn, opts: opts });
+                if (PHASER_DOC_EV_RE.test(String(type || '')) && !isNonPhaserProjectCaller()) {
+                    tracked.push({ t: document, type: type, fn: fn, opts: opts });
+                }
                 return origDocAdd.call(document, type, fn, opts);
             };
         }
         if (origWinAdd) {
             window.addEventListener = function (type, fn, opts) {
-                if (PHASER_WIN_EV_RE.test(String(type || ''))) tracked.push({ t: window, type: type, fn: fn, opts: opts });
+                if (PHASER_WIN_EV_RE.test(String(type || '')) && !isNonPhaserProjectCaller()) {
+                    tracked.push({ t: window, type: type, fn: fn, opts: opts });
+                }
                 return origWinAdd.call(window, type, fn, opts);
             };
         }
         var game = null;
         try {
             game = new PhaserLib.Game(cfg);
+            if (game && game.events && typeof game.events.once === 'function') {
+                game.events.once('ready', restoreAddListeners);
+            }
             if (typeof setTimeout === 'function') {
-                // 等 boot + scene.create + InputPlugin 全數註冊完再還原（或於 destroyPhaserClean 提前還原）
-                restoreTimer = setTimeout(restoreAddListeners, 1500);
+                restoreTimer = setTimeout(restoreAddListeners, 600);
             } else {
                 restoreAddListeners();
             }
@@ -1417,16 +1431,19 @@
 
     function destroyPhaserClean(handle) {
         if (!handle) return;
-        try { if (typeof handle.restoreAddListeners === 'function') handle.restoreAddListeners(); } catch (eRs) {}
         var gameObj = handle.game || null;
         var tracked = handle.tracked || null;
         var pLib = handle.PhaserLib || (typeof window !== 'undefined' ? window.Phaser : null);
-        try {
-            if (gameObj && gameObj.scene && Array.isArray(gameObj.scene.scenes)) {
-                for (var si = 0; si < gameObj.scene.scenes.length; si++) {
-                    var scObj = gameObj.scene.scenes[si];
-                    if (scObj && scObj.load) {
-                        try {
+        handle.game = null;
+        var done = false;
+        var deferTimer = null;
+
+        function abortLoaders(g) {
+            try {
+                if (g && g.scene && Array.isArray(g.scene.scenes)) {
+                    for (var si = 0; si < g.scene.scenes.length; si++) {
+                        var scObj = g.scene.scenes[si];
+                        if (scObj && scObj.load) {
                             if (scObj.load.inflight && typeof scObj.load.inflight.each === 'function') {
                                 scObj.load.inflight.each(function (f) {
                                     try { if (f && f.xhrLoader && typeof f.xhrLoader.abort === 'function') f.xhrLoader.abort(); } catch (eAb) {}
@@ -1434,40 +1451,60 @@
                                 });
                             }
                             if (typeof scObj.load.reset === 'function') scObj.load.reset();
-                        } catch (eLd) {}
+                        }
                     }
                 }
-            }
-            if (gameObj && typeof gameObj.destroy === 'function') {
-                gameObj.destroy(true, false);
-                if (gameObj.pendingDestroy && typeof gameObj.step === 'function') {
-                    try { gameObj.step(0, 0); } catch (eStep) {}
-                }
-                if (gameObj.events && typeof gameObj.events.removeAllListeners === 'function') {
-                    try { gameObj.events.removeAllListeners(); } catch (eEv) {}
-                }
-            }
-        } catch (eD) {}
-        if (Array.isArray(tracked)) {
-            for (var li = tracked.length - 1; li >= 0; li--) {
-                var rec = tracked[li];
-                try { if (rec && rec.t && rec.t.removeEventListener) rec.t.removeEventListener(rec.type, rec.fn, rec.opts); } catch (eRm) {}
-            }
-            tracked.length = 0;
+            } catch (eLd) {}
         }
-        try {
-            var tc = pLib && pLib.GameObjects && pLib.GameObjects.Graphics && pLib.GameObjects.Graphics.TargetCamera;
-            if (tc) {
-                // 清空靜態 TargetCamera 指向舊場景／管理器／渲染清單的參照以釋放舊 Phaser.Game，保留單例本體供後續新場次 setScene 複用
-                tc.scene = null;
-                tc.sceneManager = null;
-                tc.scaleManager = null;
-                if (Array.isArray(tc.renderList)) tc.renderList.length = 0;
-                if (Array.isArray(tc.culledObjects)) tc.culledObjects.length = 0;
-                if (typeof tc.removeAllListeners === 'function') tc.removeAllListeners();
+
+        function finalizeDestroy() {
+            if (done) return;
+            done = true;
+            if (deferTimer) { clearTimeout(deferTimer); deferTimer = null; }
+            try { if (typeof handle.restoreAddListeners === 'function') handle.restoreAddListeners(); } catch (eRs) {}
+            abortLoaders(gameObj);
+            try {
+                if (gameObj && gameObj.loop && typeof gameObj.loop.stop === 'function') gameObj.loop.stop();
+                if (gameObj && typeof gameObj.destroy === 'function') {
+                    gameObj.destroy(true, false);
+                    if (gameObj.pendingDestroy && typeof gameObj.step === 'function') {
+                        try { gameObj.step(0, 0); } catch (eStep) {}
+                    }
+                    if (gameObj.events && typeof gameObj.events.removeAllListeners === 'function') {
+                        try { gameObj.events.removeAllListeners(); } catch (eEv) {}
+                    }
+                }
+            } catch (eD) {}
+            if (Array.isArray(tracked)) {
+                for (var li = tracked.length - 1; li >= 0; li--) {
+                    var rec = tracked[li];
+                    try { if (rec && rec.t && rec.t.removeEventListener) rec.t.removeEventListener(rec.type, rec.fn, rec.opts); } catch (eRm) {}
+                }
+                tracked.length = 0;
             }
-        } catch (eCam) {}
-        handle.game = null;
+            try {
+                var tc = pLib && pLib.GameObjects && pLib.GameObjects.Graphics && pLib.GameObjects.Graphics.TargetCamera;
+                if (tc) {
+                    tc.scene = null;
+                    tc.sceneManager = null;
+                    tc.scaleManager = null;
+                    if (Array.isArray(tc.renderList)) tc.renderList.length = 0;
+                    if (Array.isArray(tc.culledObjects)) tc.culledObjects.length = 0;
+                    if (typeof tc.removeAllListeners === 'function') tc.removeAllListeners();
+                }
+            } catch (eCam) {}
+            gameObj = null;
+        }
+
+        // v6.0.5 P2-3：0～60ms 尚未完成 Phaser boot 時先停主迴圈並等 ready 事件再安全銷毀，杜絕 sys 未就緒報錯與實例殘留
+        if (gameObj && gameObj.isBooted === false && gameObj.events && typeof gameObj.events.once === 'function') {
+            abortLoaders(gameObj);
+            try { if (gameObj.loop && typeof gameObj.loop.stop === 'function') gameObj.loop.stop(); } catch (eLp) {}
+            try { gameObj.events.once('ready', finalizeDestroy); } catch (eEvOnce) { finalizeDestroy(); return; }
+            if (typeof setTimeout === 'function') deferTimer = setTimeout(finalizeDestroy, 450);
+            return;
+        }
+        finalizeDestroy();
     }
 
     var exported = {

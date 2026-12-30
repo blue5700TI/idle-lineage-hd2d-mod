@@ -77,14 +77,32 @@
       } catch (e) {}
       return false;
     };
+    var isOfflineBusyFn = deps.isOfflineBusy || function () {
+      try {
+        var afk = (win && win.__afk) || (root && root.__afk);
+        if (afk && typeof afk.busy === 'function') return !!afk.busy();
+      } catch (e) {}
+      return false;
+    };
     var getPlayerSnapshotFn = deps.getPlayerSnapshot || function () {
       try {
         var p = typeof player !== 'undefined' ? player : (win && win.player);
         var sl = typeof currentSlot !== 'undefined' ? currentSlot : (win && win.currentSlot);
+        var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current)
+          : ((win && win.mapState && win.mapState.current) ? String(win.mapState.current) : '');
         if (!p || !p.cls) return null;
-        return { slot: Number(sl) || 0, dead: !!p.dead, name: p.name || '', cls: p.cls };
+        return { slot: Number(sl) || 0, dead: !!p.dead, name: p.name || '', cls: p.cls, mapId: curMap };
       } catch (e) {}
       return null;
+    };
+    var getCurrentSlotFn = deps.getCurrentSlot || function () {
+      try {
+        if (typeof currentSlot !== 'undefined' && currentSlot != null) return Number(currentSlot) || 0;
+        if (win && win.currentSlot != null) return Number(win.currentSlot) || 0;
+        var ps = getPlayerSnapshotFn();
+        return (ps && ps.slot) ? Number(ps.slot) : 0;
+      } catch (e) {}
+      return 0;
     };
 
     var ctrlState = {
@@ -107,9 +125,12 @@
       return Math.min(CAP_MS, net);
     }
 
-    function getRpgPendingMs(nowMs) {
-      if (!ctrlState.rpgSession) return 0;
-      return computeRpgPendingMs(ctrlState.rpgSession, nowMs);
+    function getRpgPendingMs(nowMs, slotOverride) {
+      var sess = ctrlState.rpgSession;
+      if (!sess) return 0;
+      var curSlot = (slotOverride !== undefined && slotOverride !== null) ? (Number(slotOverride) || 0) : getCurrentSlotFn();
+      if (sess.slot > 0 && curSlot > 0 && sess.slot !== curSlot) return 0;
+      return computeRpgPendingMs(sess, nowMs);
     }
 
     function recordFormalCombatMs(ms) {
@@ -132,6 +153,7 @@
       return {
         sessionId: sess.id,
         slot: sess.slot,
+        entryMap: sess.entryMap || '',
         eligible: !!sess.eligible,
         enteredAt: sess.enteredAt,
         formalCombatMs: Math.floor(sess.formalCombatMs || 0),
@@ -192,6 +214,9 @@
       if (ctrlState.mode === MODES.TRANSITION) {
         return { ok: false, reason: 'transition_in_progress' };
       }
+      if (isOfflineBusyFn()) {
+        return { ok: false, reason: 'offline_catchup_busy', message: '離線補算進行中，請稍候完成再進入 2D 討伐殿堂。' };
+      }
       if (ctrlState.mode === MODES.RPG) {
         var dockNow = getDock();
         var audioNow = getAudio();
@@ -246,22 +271,27 @@
           stopTimersFn();
         }
 
-        // 先蓋下進入 2D 前的基準時間戳，再建立本次 RPG 停留會話（之後每次 stamp 會自動寫入 now - pendingMs）
-        ctrlState.rpgSession = null;
-        stampOfflineFn();
+        // v6.0.5 P0-1：若尚有同角色未結清的待補時間，保留累計至本次會話不蒸發；不同角色則捨棄舊會話
         var enteredAt = nowFn();
         var pSnap = getPlayerSnapshotFn();
+        var prevSess = ctrlState.rpgSession;
+        var carryPendingMs = 0;
+        if (prevSess && prevSess.eligible && pSnap && pSnap.slot >= 1 && prevSess.slot === pSnap.slot) {
+          carryPendingMs = computeRpgPendingMs(prevSess, enteredAt);
+        }
         var eligible = !!(idleWasRunning && pSnap && pSnap.slot >= 1 && !pSnap.dead && !isSandboxActiveFn());
         rpgSessionSeq += 1;
         ctrlState.rpgSession = {
           id: 'rpg_' + enteredAt + '_' + rpgSessionSeq,
-          enteredAt: enteredAt,
+          enteredAt: carryPendingMs > 0 ? Math.max(0, enteredAt - carryPendingMs) : enteredAt,
           formalCombatMs: 0,
           eligible: eligible,
           slot: pSnap ? pSnap.slot : 0,
+          entryMap: (pSnap && pSnap.mapId) ? String(pSnap.mapId) : '',
           frozenAt: null,
           frozenPendingMs: null,
         };
+        stampOfflineFn();
         ctrlState.mode = MODES.RPG;
         ctrlState.embedded = !!opts.embedded;
         ctrlState.bossId = opts.bossId || null;
@@ -309,6 +339,7 @@
       var wasRunning = opts.idleWasRunning !== undefined ? !!opts.idleWasRunning : ctrlState.idleWasRunning;
       var deferTimerStart = !!opts.deferTimerStart;
       var keepPending = !!opts.keepPending || deferTimerStart;
+      var skipStamp = !!opts.skipStamp;
       var runtime = getRuntime();
       var audio = getAudio();
       var dock = getDock();
@@ -322,8 +353,8 @@
       }
       if (!keepPending) {
         ctrlState.rpgSession = null;
-        stampOfflineFn();
-      } else {
+      }
+      if (!skipStamp) {
         stampOfflineFn();
       }
 

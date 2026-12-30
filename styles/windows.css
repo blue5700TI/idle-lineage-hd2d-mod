@@ -561,8 +561,8 @@
     color: #b7aa93;
   }
 
-  /* v6.0.4 掛機助手懶人 3 選 1 中樞（純古典曜石暗金，零現代藍灰） */
-  html.l1-v4-client .l1-lazy-box {
+  /* v6.0.4 + v6.0.5 掛機助手懶人 3 選 1 中樞（桌機與手機／非 v4shell 後備共用，純古典曜石暗金） */
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-box {
     padding: 7px 9px;
     margin-bottom: 6px;
     background: rgba(15, 13, 11, 0.96);
@@ -571,7 +571,7 @@
     flex-direction: column;
     gap: 5px;
   }
-  html.l1-v4-client .l1-lazy-top {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -580,27 +580,27 @@
     font-size: 12px;
     color: #dfd2b8;
   }
-  html.l1-v4-client .l1-lazy-badge {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-badge {
     padding: 1px 6px;
     border: 1px solid #6e5a3b;
     background: #211a11;
     color: #d6c5a3;
   }
-  html.l1-v4-client .l1-lazy-badge.is-on {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-badge.is-on {
     border-color: #c89d54;
     background: #3a2a12;
     color: #fde68a;
   }
-  html.l1-v4-client .l1-lazy-sub {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-sub {
     font-size: 10.5px;
     color: #a69579;
   }
-  html.l1-v4-client .l1-lazy-grid {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
   }
-  html.l1-v4-client .l1-lazy-card {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-card {
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -611,71 +611,71 @@
     color: #dfd2b8;
     cursor: pointer;
   }
-  html.l1-v4-client .l1-lazy-card.is-picked {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-card.is-picked {
     border-color: #d9a959;
     background: linear-gradient(180deg, #3c2b14, #22180c);
     color: #fff2cc;
   }
-  html.l1-v4-client .l1-lazy-card.is-live {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-card.is-live {
     box-shadow: inset 0 0 0 1px rgba(245, 196, 81, 0.55);
   }
-  html.l1-v4-client .l1-lazy-head {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 4px;
     font-size: 12px;
   }
-  html.l1-v4-client .l1-lazy-head em {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-head em {
     font-style: normal;
     font-size: 10px;
     color: #d9b675;
   }
-  html.l1-v4-client .l1-lazy-desc {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-desc {
     font-size: 10.5px;
     line-height: 1.35;
     color: #b5a68c;
   }
-  html.l1-v4-client .l1-lazy-note {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-note {
     font-size: 10.5px;
     color: #b7a68a;
   }
-  html.l1-v4-client .l1-lazy-actions {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-actions {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
   }
-  html.l1-v4-client .l1-lazy-flash {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-flash {
     padding: 5px 8px;
     font-size: 11px;
     background: rgba(24, 38, 22, 0.9);
     border: 1px solid #4d7c4f;
     color: #bbf7d0;
   }
-  html.l1-v4-client .l1-lazy-flash.is-err {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-lazy-flash.is-err {
     background: rgba(48, 19, 17, 0.9);
     border-color: #9b3d35;
     color: #fecaca;
   }
-  html.l1-v4-client .l1-assist-sec-hd {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-assist-sec-hd {
     font-size: 11.5px;
     font-weight: 700;
     color: #e8cfa0;
     margin: 4px 0 5px;
   }
-  html.l1-v4-client .l1-assist-fold {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-assist-fold {
     margin-top: 8px;
     background: rgba(14, 12, 11, 0.92);
     border: 1px solid #594b36;
   }
-  html.l1-v4-client .l1-assist-fold > summary {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-assist-fold > summary {
     padding: 6px 9px;
     font-size: 11.5px;
     font-weight: 700;
     color: #dfcba5;
     cursor: pointer;
   }
-  html.l1-v4-client .l1-assist-fold-body {
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-assist-fold-body {
     padding: 6px 9px 9px;
     border-top: 1px solid #3c3224;
     display: flex;
@@ -683,6 +683,21 @@
     gap: 6px;
     font-size: 11px;
     color: #bfb095;
+  }
+  #mod-assist-fallback-modal .l1-assist-list { display: flex; flex-direction: column; gap: 6px; }
+  #mod-assist-fallback-modal .l1-assist-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; background: rgba(16, 14, 12, 0.94); border: 1px solid #584a36; border-left: 3px solid #967746; }
+  #mod-assist-fallback-modal .l1-assist-item[data-level="high"] { border-left-color: #dc2626; }
+  #mod-assist-fallback-modal .l1-assist-item[data-level="medium"] { border-left-color: #d97706; }
+  #mod-assist-fallback-modal .l1-assist-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  #mod-assist-fallback-modal .l1-assist-txt strong { font-size: 12px; color: #f6e7c2; }
+  #mod-assist-fallback-modal .l1-assist-txt span { font-size: 11px; color: #b7aa93; }
+  #mod-assist-fallback-modal .l1-win-tool-btn { background: linear-gradient(180deg, #3c2e1c, #21180e); color: #efe0bf; border: 1px solid #8a6c3a; padding: 4px 10px; cursor: pointer; font-size: 11.5px; font-weight: 700; }
+  #mod-assist-fallback-modal .l1-win-tool-btn.is-accent { background: linear-gradient(180deg, #6d4c1f, #3b270e); border-color: #d4a654; color: #fff3d1; }
+  #mod-assist-fallback-modal .l1-win-tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  #mod-assist-fallback-modal .l1-assist-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; background: rgba(14, 12, 11, 0.92); border: 1px solid #6b583d; font-size: 11px; color: #d6cbb5; }
+  #mod-assist-fallback-modal .l1-assist-mode { padding: 1px 6px; font-weight: 700; border: 1px solid #a6854d; background: #332613; color: #fde68a; }
+  @media (max-width: 520px) {
+    #mod-assist-fallback-modal .l1-lazy-grid { grid-template-columns: 1fr; }
   }
 
   html.l1-v4-client .l1-plg-actions {

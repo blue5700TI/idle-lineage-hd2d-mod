@@ -594,7 +594,8 @@
     try {
       var mc = window.L1_MODE_CTRL;
       if (mc && typeof mc.getRpgPendingMs === 'function') {
-        var ms = Number(mc.getRpgPendingMs(nowMs)) || 0;
+        var curSl = (typeof currentSlot !== 'undefined' && currentSlot != null) ? Number(currentSlot) : 0;
+        var ms = Number(mc.getRpgPendingMs(nowMs, curSl)) || 0;
         return Math.min(CAP_MS, Math.max(0, Math.floor(ms)));
       }
     } catch (e) {}
@@ -2077,9 +2078,11 @@
       return { ok: true, settled: false, reason: 'not_running' };
     }
     if (!canWrite()) {
+      try { if (state && state.running) startGameTimers(); } catch (eT2) {}
       return { ok: false, settled: false, reason: 'cannot_write' };
     }
     if (ctxObj.slot && Number(ctxObj.slot) !== Number(currentSlot)) {
+      try { if (state && state.running) startGameTimers(); } catch (eT3) {}
       return { ok: false, settled: false, reason: 'slot_mismatch' };
     }
     if (sid && Array.isArray(player._rpgReturnSettledIds) && player._rpgReturnSettledIds.indexOf(sid) >= 0) {
@@ -2107,6 +2110,15 @@
     }
 
     var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : readMap();
+    // v6.0.5 P2-10：若進場時記錄了起點地圖且為城鎮／特殊禁區，或與離場地圖不符，取安全交集防在城內停留後偷換圖領滿收益
+    var entryMap = ctxObj.entryMap ? String(ctxObj.entryMap) : '';
+    if (entryMap && (entryMap.indexOf('town_') === 0 || entryMap === 'rift_battle' || entryMap === 'afk_dummy'
+        || (typeof isSiegeArea === 'function' && isSiegeArea(entryMap))
+        || (typeof DB !== 'undefined' && DB.maps && !DB.maps[entryMap]))) {
+      curMap = entryMap;
+    } else if (entryMap && curMap && entryMap !== curMap) {
+      curMap = entryMap;
+    }
     var prePride = (state && state.prideClimb)
       ? { climb: true, ranked: !!state.prideRanked, floor: state.prideFloor || 2, startMs: state.prideStartMs || 0 }
       : null;
@@ -2143,6 +2155,12 @@
       }
     }
 
+    // v6.0.5 P0-1：結算一旦開跑立即清除記憶體 rpgSession，失敗保護統一交給既有的 closeTs＋_anchorHold，根除存檔失敗一次後無限重領
+    try {
+      var mcStart = window.L1_MODE_CTRL;
+      if (mcStart && typeof mcStart.clearRpgPending === 'function') mcStart.clearRpgPending(sid || undefined);
+    } catch (eClr0) {}
+
     _rpgReturnInFlight = true;
     var now = Date.now();
     var resInfo = { saved: false, done: 0, died: false };
@@ -2168,6 +2186,11 @@
   window.offlineStamp = stamp;
   // js/13 loadGame 開頭呼叫:必須在「回村甦醒(內部 changeMap → offlineStamp 覆寫 afk_map/afk_ts/afk_pride)」之前擷取上次離線狀態
   window.offlinePreLoad = function () {
+    // v6.0.5 P0-1：擷取本角色磁碟離線錨點後即清掉任何跨角殘留的 2D 會話，防換角漏發
+    try {
+      var mcPre = window.L1_MODE_CTRL;
+      if (mcPre && typeof mcPre.clearRpgPending === 'function') mcPre.clearRpgPending();
+    } catch (ePre) {}
     var map = readMap();
     // 後援:舊資料沒有 afk_map → 現在(loadGame 一開頭)就從存檔 blob 補讀所在地圖。
     //   ⚠ 一定要在這裡讀、不能等到 maybeCatchup:載入流程的「回村甦醒」會觸發存檔
@@ -2244,6 +2267,18 @@
     if (typeof changeMap === 'function') {
       var _cm = changeMap;
       window.changeMap = function () { var r = _cm.apply(this, arguments); try { stamp(); } catch (e) {} return r; };
+    }
+    if (typeof returnToCharacterSelect === 'function' && !returnToCharacterSelect.__afkClearRpgHook) {
+      var _retSel = returnToCharacterSelect;
+      var _wrappedRetSel = function () {
+        try {
+          var mcRet = window.L1_MODE_CTRL;
+          if (mcRet && typeof mcRet.clearRpgPending === 'function') mcRet.clearRpgPending();
+        } catch (eR0) {}
+        return _retSel.apply(this, arguments);
+      };
+      _wrappedRetSel.__afkClearRpgHook = true;
+      window.returnToCharacterSelect = _wrappedRetSel;
     }
     // ⚡ 補跑熱點:純函式記憶化 + 補跑期間跳過白做的整理。
   //   全部只吃「同一個輸入 → 同一個答案」這條性質,所以地圖在補跑中換來換去(攀登逐層、遺忘之島途中→本島、

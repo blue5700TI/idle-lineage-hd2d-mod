@@ -4,16 +4,32 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v6.0.4 懶人智慧化＋真減法整併已完成本地驗證提交）
+## 目前狀態（2026-12-31 · v6.0.5 Opus 5.6 紅隊 16 項全清收口包已完成本地驗證提交，派送 GPT-6.3-Astra 終審）
 
-- **最新已驗證版本 `v6.0.4`（`1230-2323` / `code-c8358d5b9baa`）已本地 commit（`v6.0.3`＋`v6.0.4` 尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-2323` / `code-c8358d5b9baa`）。
-- **三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - `v6.0.3`（體質止血）與 `v6.0.4`（懶人智慧化＋真減法，三目錄實體 JS 總行數由 `55,955` 降至 `55,635`，**淨減 `320` 行**，達標 ≥ 300 行硬門檻）皆已完成。
-- **下一步**：① 視使用者意願派跨模型複審（Opus 5.6／GPT-6.3-Astra）驗收 `v6.0.3..v6.0.4`，或直接同意推送至遠端 `mod`；② 之後再重啟 `v6.1.0`《風木破門攻城戰》。
+- **最新已驗證版本 `v6.0.5`（`1231-0040` / `code-1244d00d0321`）已本地 commit（`v6.0.3`＋`v6.0.4`＋`v6.0.5` 尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1231-0040` / `code-1244d00d0321`）。
+- **品質把關進度（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
+  - Opus 5.6 紅隊對 `v6.0.3..v6.0.4` 提出的 **1 P0 ＋ 4 P1 ＋ 11 P2（共 16 項）** 已於 `v6.0.5` 全數修復並通過 `verify-all --release`（8/8 全綠、576/576 單測）與真 Chrome 實測；三目錄（`mod/`＋`ui/`＋`rpg/`）實體 JS 總行數進一步降至 **`55,601` 行（相對 `v6.0.3` 基準 `55,955` 淨減 `354` 行）**；現已派發 **GPT-6.3-Astra** 執行最終 🟢 GO 終審。
+- **下一步**：① 待 GPT-6.3-Astra 給出 🟢 GO 並經使用者同意後推送 `v6.0.3..v6.0.5` 至遠端 `mod`；② 之後再推進 `v6.1.0`《風木破門攻城戰》。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.0.5 Claude Opus 5.6 紅隊複審 1 P0＋4 P1＋11 P2 全數 16 項清零收口包（1231-0040 · Antigravity 依 Opus 5.6 實測報告修復，基準 83ed1d01a）**
+  - **P0-1＋P2-1＋P2-9＋P2-10 徹底封死 2D 停留收益重複發放與跨角污染（`core/mode-controller.js`、`core/offline-engine.js`、`rpg/rpg-scene.js`）**：
+    - `settleRpgReturn` 進入 `runCatchup()` 前立即清除 `rpgSession`（存檔失敗保護交由既有 `_anchorHold` 與磁碟舊 `afk_ts` 承擔，徹底根治存檔失敗恢復後錨點持續倒扣導致無限重領）；
+    - `getRpgPendingMs(nowMs, slotOverride)` 嚴格比對 `sess.slot === curSlot`（不符回 `0`），`offlinePreLoad` 與 `returnToCharacterSelect` 自動清空殘留會話，`syncBeforeExit` 失敗時 `exitRpg({ skipStamp: true })` 不覆蓋舊錨點；同槽未結清重進 2D 保留累計待補時間；
+    - 補齊 `cannot_write`／`slot_mismatch` 提早返回恢復 `startGameTimers()`（P2-1）、離線結算進行中 `__afk.busy()` 拒進 2D（P2-9）、記錄進場起點地圖 `entryMap` 防止城內停留偷換圖領收益（P2-10）。
+  - **P1-1＋P1-4＋P2-4＋P2-11 智慧掛機低金幣保護與狀態同步（`mod/mod-smart-afk.js`）**：
+    - `computeAutoBuyPotState` 對齊原版補水條件（`gold >= batchCost` 不另扣 5,000 保底誤判），已開自動買水且買得起原版一批藥水時略過低水召回（解決 7,000 金幣 0 瓶紅水被誤召回且不再出城）；`safe.desc` 明示安全區待命不自動出城；
+    - 任意操作順序下手動關閉自動買水一律同步關閉 `autoExecute`（移至 `mode === 'custom'` 早退之前）並主動刷新助手狀態；自訂模式再次套用懶人模式時更新為當下 5 項備份（P2-4）；切換角色 scope 自動清空 `decisionLog`（P2-11）。
+  - **P1-2＋P1-3＋P2-6＋P2-7 掛機助手非桌機共用與 15 秒刷新狀態保留（`ui/l1-window-manager.js`、`mod/mod-shell-integrate.js`、`mod/mod-bootstrap.js`、`styles/windows.css`）**：
+    - 手機與關閉 `v4shell` 時點助手開啟共用 `#mod-assist-fallback-modal` 直接渲染 `renderAssistantBody`（完整保留 3 選 1 模式卡、套用／還原與現在建議），總控台移除手機無效的 `（Alt+H）`；
+    - 新增 `assistUiState` 保存選卡、提示與折疊狀態，15 秒背景定時器刷新且核心狀態未變時僅局部更新 `.l1-assist-list`；`bindSavedRolesInvalidationHooks()` 改掛真實存在的 `loadGame`／`loadDeleteSelected`／`startGame`／`importSave` 並於載入角色後即時刷新助手。
+  - **P2-2＋P2-3＋P2-5＋P2-8 Phaser 極速離場防錯、殿堂折疊保留與控行數（`rpg/rpg-scene-assets.js`、`rpg/rpg-scene-hall-modal.js`、`mod/mod-workbench.js`）**：
+    - `createPhaserTracked` 排除專案腳本（`mod/ui/core/js/styles` 且不含 `phaser`）呼叫並於 `ready`（600ms 備援）縮短攔截窗；`destroyPhaserClean` 遇 `isBooted === false` 時先停 `loop`、中止載入並延後至 `ready`（450ms 備援）安全銷毀（8 輪 0ms/30ms 極速進出實測 `0 pageerror`、CDP GC 後存活 `Phaser.Game === 0`）；
+    - `rpg-scene-hall-modal.js` 記憶 `hallState.oathsFoldOpen`／`siegeDeployFoldOpen` 防止勾選重繪收折，遷移舊 `sessionStorage` 連戰待領前先確認 `localStorage` 寫入成功才刪舊鍵；精簡 `mod/mod-workbench.js` 重複事件樣板 120 行，三目錄實體 JS 總行數降至 **`55,601` 行（淨減 `354` 行）**。
+  - **驗證**：擴充 `tests/unit/v603-stability-and-return-catchup.test.mjs` 與 `tests/unit/v604-lazy-hub-and-consolidation.test.mjs`；雙簽章（`1231-0040` / `code-1244d00d0321`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（69 支測試檔 576/576、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入 `.testdata/` 槽 3／槽 4 實測通過 P0-1（存檔失敗恢復後 `lagSec: 0`、槽 4 零污染）、P1-1（7,000 金 0 紅水留 `zone_33`）、P1-2（非桌機共用助手 3 卡＋建議）、P1-3（刷新保留選卡）、P2-3（8 輪極速進出 `survivingGames: 0`、`errCount: 0`）、P2-5（誓約勾選 `stillOpen: true`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.0.4 懶人智慧化＋真減法整併：掛機助手唯一中樞 × 5 項白名單分角色設定 × 移除桌機寬版工作台與重複小彈窗 × 殿堂「再戰上次」（1230-2323 · Antigravity 依三模型拍板規格實作，基準 52f16faa2）**
   - **真減法清除重複入口與冗餘碼（`mod/mod-shell-integrate.js`、`mod/mod-workbench.js`、`mod/mod-bootstrap.js`、`core/game-settings.js`、`ui/l1-window-manager.js`）**：
@@ -130,17 +146,7 @@
   - **8 小時離線長掛壓測基準（回應 Opus 5.6 建議）**：以真實存檔 `fable5_save_1_slot1.json`（`mage Lv.85`）於龍之谷實跑 **8.00 小時**離線結算，耗時僅 **`4.2s`**（`0.5s`/離線小時、`sliceMax 251ms`、`save 17ms`、`fastEvents 26,522`、擊殺 `38,920`、獲物 `21,880`、`died: false`）。
   - **驗證**：新增 `tests/unit/v590-kent-siege-defense.test.mjs`（5 項全涵蓋 7 精靈 0-404、獎勵池 DB.items、連通性、3 波推進與軍王不提前結算、攻塔／嘲諷轉火／塔毀不丟城、獨立帳本與原子領獎回滾）；雙簽章（`1230-1459` / `code-1329bbe270e5`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（79 支語法、65 支單元測試 548/548、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實戰打通完整 3 波肯特守城並親眼覆核 5 張截圖（`.scratch/v590-verify/01_siege_tab.png`、`02_wave1_battle.png`、`03_wave3_boss.png`、`04_siege_victory_report.png`、`07_tower_bulls_eye.png`：`0 console.error`／`0 pageerror`／`0 HTTP>=400`，守護塔精準置於八角高台正中、41.3s 通關 SSS 銅牆鐵壁）。**未覆蓋**：實體手機實機觸控、正式存檔線上連續多小時頁內實跑觀測。
 
-- **v5.8.0 分身軍團整備：軍團總覽 × 跨角色裝備升級建議 × 兩段式安全倉庫調度 × 每王裝備記憶（1230-1432 · Antigravity 實作，基準 bcdc9f19f）**
-  - **獨立按需核心模組 `mod/mod-legion-prep.js`（`MOD_LEGION_PREP`，登入頁 0 KB，嚴格維持 `index.html <= 75` 支 `<script>`，0 DOM / 0 Emoji，預註冊 `AFK_TOGGLES` 逃生開關 `mod_legion_prep`）**：
-    - **軍團總覽 `scanLegionOverview()`**：嚴格唯讀掃描同模式有角色的存檔槽（5s TTL 快取，絕不跨槽直寫未載入存檔），顯示等級／所在地／金幣／背包件數／身上 `+0` 非遺物件數／受僱傭兵狀態／2D 殿堂可打王數與王蹤情報，每列只給一條最關鍵動作建議；
-    - **跨角色裝備升級建議 `computeCrossRoleUpgrades()`**：同時掃描共用倉庫與目前角色背包，100% 複用原版職業與性別頭像穿戴判定（`darkEquipOk`/`illusionEquipOk`/`dragonEquipOk`/`warriorEquipOk`/`royalEquipOk`/`reqAllowsClass`/`reqAvatar`），比對前先套強化上限 `clampEnSymmetric` 杜絕假紅，預設嚴格過濾保護鎖定品、遺物、詛咒品、不可進倉品與超強化裝；
-    - **安全兩段式倉庫搬移**：階段 A（`depositItemsToWarehouse`，支援同堆疊多件拆件送倉）與階段 B（`withdrawAndEquipFromWarehouse`，取出並經 `MOD_EQUIP_PRESETS.applySlotMapAtomic` 原子換穿），強制安全區＋非沙盒＋寫入鎖守衛，全程走原版 `whTxnSnapshot`/`whTxnCommit` 並於搬移前後驗證 `verifyTransferConservation` 件數 100% 守恆；切角走原版 `returnToCharacterSelect`/`loadSelectSlot`/`loadEnterSelected`。
-  - **工作台古典暗金新分頁與每王裝備記憶（`mod/mod-workbench.js`、`mod/mod-equip-presets.js`、`rpg/rpg-scene-hall-modal.js`、`scripts/stamp-code-versions.mjs`；0 觸碰快滿的 3 支 2D 核心檔）**：
-    - 工作台新增 `legion` 分頁（右側配裝建議卡採 `position: sticky` 置頂零留白），並擴充 `stamp-code-versions.mjs` 自動壓印工作台按需載入模組 `?v=`；
-    - `MOD_EQUIP_PRESETS` 新增 `bossMemory`（`getPreferredPresetIdForBoss`/`rememberBossPreset`，100% 相容 `SIG1`），2D 選王頁快換鈕自動預選上次討伐該王慣用方案（不做自動換回避免穿錯裝離線）。
-  - **驗證**：新增 `tests/unit/v580-legion-prep.test.mjs`（4 項，含 `.testdata/` 7 份真實存檔掃描與兩段式件數守恆）；雙簽章（`1230-1432` / `code-3164d8a5b814`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（78 支語法、64 支單元測試 543/543、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入全部 7 份真實存檔完成端對端實機驗收（`.scratch/v580-verify/v580_v2_*.png`：登入頁 0 請求 `mod-legion-prep.js`、槽 4 王族為槽 6 幻術士精準挑出 10 件合法升級裝 → 送倉 10 件 → 切槽 6 取出並成功換穿 10 件，10/10/10 全中、`0 console.error`／`0 HTTP>=400`）並親眼覆核截圖。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-（更早期 `v4.1～v5.7.3` 完整歷史紀錄請查 `git log`。）
+（更早期 `v4.1～v5.8.0` 完整歷史紀錄請查 `git log`。）
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

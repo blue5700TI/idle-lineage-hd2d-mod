@@ -20,14 +20,14 @@
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=143e621d8d', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=c7a1cc1973', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=0781935955', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=ea74d75904', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=76a1ce2a57', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-hud.js?v=68d7bc4015', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=6eccac8e20', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-assets.js?v=69ecf7f33f', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=533f20c91f', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=55c8714805', globalKey: 'MOD_RPG_SCENE_VFX' }
@@ -1250,7 +1250,7 @@
             var afkApi = root.__afk || (typeof window !== 'undefined' ? window.__afk : null);
             var wantSettle = !!(syncOk && frozen && frozen.eligible && frozen.pendingMs >= 100 && afkApi && typeof afkApi.settleRpgReturn === 'function');
             if (modeCtrl && typeof modeCtrl.exitRpg === 'function') {
-                await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning, deferTimerStart: wantSettle, keepPending: wantSettle || !syncOk });
+                await modeCtrl.exitRpg({ idleWasRunning: sess.idleWasRunning, deferTimerStart: wantSettle, keepPending: wantSettle, skipStamp: !syncOk });
             } else {
                 var runtime = root.MOD_RUNTIME;
                 if (runtime) {

@@ -247,37 +247,22 @@
         };
     }
 
+    function mkOpts(pairs, cur) {
+        return pairs.map(function (p) { return '<option value="' + p[0] + '"' + (cur === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
+    }
     function renderFilterBar() {
-        return [
-            '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px">',
-            '  <input id="mod-wb-search" type="search" value="' + esc(bagState.search) + '" placeholder="🔍 搜尋名稱 / 詞綴 / +強化" style="flex:1;min-width:160px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:6px;padding:5px 9px;font-size:12px">',
-            '  <select id="mod-wb-cat" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
-            '    <option value="all"' + (bagState.category === 'all' ? ' selected' : '') + '>全部分類</option>',
-            '    <option value="wpn"' + (bagState.category === 'wpn' ? ' selected' : '') + '>武器</option>',
-            '    <option value="arm"' + (bagState.category === 'arm' ? ' selected' : '') + '>防具</option>',
-            '    <option value="acc"' + (bagState.category === 'acc' ? ' selected' : '') + '>飾品</option>',
-            '    <option value="relic"' + (bagState.category === 'relic' ? ' selected' : '') + '>遺物</option>',
-            '    <option value="remains"' + (bagState.category === 'remains' ? ' selected' : '') + '>席琳遺骸</option>',
-            '    <option value="scroll"' + (bagState.category === 'scroll' ? ' selected' : '') + '>卷軸</option>',
-            '    <option value="etc"' + (bagState.category === 'etc' ? ' selected' : '') + '>材料/其他</option>',
-            '  </select>',
-            '  <select id="mod-wb-qual" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
-            '    <option value="all"' + (bagState.quality === 'all' ? ' selected' : '') + '>全部品質</option>',
-            '    <option value="bless"' + (bagState.quality === 'bless' ? ' selected' : '') + '>祝福</option>',
-            '    <option value="anc"' + (bagState.quality === 'anc' ? ' selected' : '') + '>遠古</option>',
-            '    <option value="attr"' + (bagState.quality === 'attr' ? ' selected' : '') + '>詞綴/套裝</option>',
-            '    <option value="cursed"' + (bagState.quality === 'cursed' ? ' selected' : '') + '>詛咒</option>',
-            '    <option value="normal"' + (bagState.quality === 'normal' ? ' selected' : '') + '>一般白裝</option>',
-            '  </select>',
-            '  <input id="mod-wb-minen" type="number" min="-1" max="20" value="' + esc(bagState.minEn) + '" placeholder="最低+N" style="width:74px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 7px;font-size:12px">',
-            '  <select id="mod-wb-lock" style="background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px">',
-            '    <option value="all"' + (bagState.lockState === 'all' ? ' selected' : '') + '>鎖定:全部</option>',
-            '    <option value="locked"' + (bagState.lockState === 'locked' ? ' selected' : '') + '>僅已鎖</option>',
-            '    <option value="unlocked"' + (bagState.lockState === 'unlocked' ? ' selected' : '') + '>僅未鎖</option>',
-            '  </select>',
-            '  <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#cbd5e1;cursor:pointer"><input id="mod-wb-wear" type="checkbox"' + (bagState.wearableOnly ? ' checked' : '') + '>只列可穿</label>',
-            '</div>'
-        ].join('');
+        var selSt = 'background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:5px 8px;font-size:12px';
+        var cats = [['all','全部分類'],['wpn','武器'],['arm','防具'],['acc','飾品'],['relic','遺物'],['remains','席琳遺骸'],['scroll','卷軸'],['etc','材料/其他']];
+        var quals = [['all','全部品質'],['bless','祝福'],['anc','遠古'],['attr','詞綴/套裝'],['cursed','詛咒'],['normal','一般白裝']];
+        var locks = [['all','鎖定:全部'],['locked','僅已鎖'],['unlocked','僅未鎖']];
+        return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px">'
+            + '<input id="mod-wb-search" type="search" value="' + esc(bagState.search) + '" placeholder="🔍 搜尋名稱 / 詞綴 / +強化" style="flex:1;min-width:160px;background:#0f172a;color:#f1f5f9;border:1px solid #475569;border-radius:6px;padding:5px 9px;font-size:12px">'
+            + '<select id="mod-wb-cat" style="' + selSt + '">' + mkOpts(cats, bagState.category) + '</select>'
+            + '<select id="mod-wb-qual" style="' + selSt + '">' + mkOpts(quals, bagState.quality) + '</select>'
+            + '<input id="mod-wb-minen" type="number" min="-1" max="20" value="' + esc(bagState.minEn) + '" placeholder="最低+N" style="width:74px;' + selSt + '">'
+            + '<select id="mod-wb-lock" style="' + selSt + '">' + mkOpts(locks, bagState.lockState) + '</select>'
+            + '<label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#cbd5e1;cursor:pointer"><input id="mod-wb-wear" type="checkbox"' + (bagState.wearableOnly ? ' checked' : '') + '>只列可穿</label>'
+            + '</div>';
     }
 
     function renderBagListsHtml() {
@@ -1519,41 +1504,25 @@
     function bindBodyEvents(bodyEl, sectionKey, rerenderFn, opts) {
         var tabKey = sectionKey || activeTab;
         var doRerender = typeof rerenderFn === 'function' ? rerenderFn : refreshAll;
+        var onEl = function (sel, ev, fn) { var e = bodyEl.querySelector(sel); if (e) e.addEventListener(ev, function () { fn(e); }); };
+        var onAll = function (sel, ev, fn) { bodyEl.querySelectorAll(sel).forEach(function (e) { e.addEventListener(ev, function () { fn(e); }); }); };
         if (tabKey === 'bag') {
             var scheduleBagFilter = function () {
                 if (bagFilterTimer) clearTimeout(bagFilterTimer);
-                bagFilterTimer = setTimeout(function () {
-                    bagFilterTimer = null;
-                    updateBagListsOnly(bodyEl, doRerender);
-                }, 150);
+                bagFilterTimer = setTimeout(function () { bagFilterTimer = null; updateBagListsOnly(bodyEl, doRerender); }, 150);
             };
-            var sInp = bodyEl.querySelector('#mod-wb-search');
-            if (sInp) sInp.addEventListener('input', function () { bagState.search = sInp.value; scheduleBagFilter(); });
-            var cSel = bodyEl.querySelector('#mod-wb-cat');
-            if (cSel) cSel.addEventListener('change', function () { bagState.category = cSel.value; updateBagListsOnly(bodyEl, doRerender); });
-            var qSel = bodyEl.querySelector('#mod-wb-qual');
-            if (qSel) qSel.addEventListener('change', function () { bagState.quality = qSel.value; updateBagListsOnly(bodyEl, doRerender); });
-            var eInp = bodyEl.querySelector('#mod-wb-minen');
-            if (eInp) eInp.addEventListener('input', function () { bagState.minEn = eInp.value; scheduleBagFilter(); });
-            var lSel = bodyEl.querySelector('#mod-wb-lock');
-            if (lSel) lSel.addEventListener('change', function () { bagState.lockState = lSel.value; updateBagListsOnly(bodyEl, doRerender); });
-            var wChk = bodyEl.querySelector('#mod-wb-wear');
-            if (wChk) wChk.addEventListener('change', function () { bagState.wearableOnly = !!wChk.checked; updateBagListsOnly(bodyEl, doRerender); });
-
+            onEl('#mod-wb-search', 'input', function (e) { bagState.search = e.value; scheduleBagFilter(); });
+            onEl('#mod-wb-cat', 'change', function (e) { bagState.category = e.value; updateBagListsOnly(bodyEl, doRerender); });
+            onEl('#mod-wb-qual', 'change', function (e) { bagState.quality = e.value; updateBagListsOnly(bodyEl, doRerender); });
+            onEl('#mod-wb-minen', 'input', function (e) { bagState.minEn = e.value; scheduleBagFilter(); });
+            onEl('#mod-wb-lock', 'change', function (e) { bagState.lockState = e.value; updateBagListsOnly(bodyEl, doRerender); });
+            onEl('#mod-wb-wear', 'change', function (e) { bagState.wearableOnly = !!e.checked; updateBagListsOnly(bodyEl, doRerender); });
             bindBagListActions(bodyEl.querySelector('#mod-wb-bag-lists') || bodyEl, doRerender);
-
-            var keepInp = bodyEl.querySelector('#mod-wb-keep');
-            if (keepInp) keepInp.addEventListener('change', function () { bagState.keepPerId = Math.max(0, Number(keepInp.value) || 0); });
-            var maxEnInp = bodyEl.querySelector('#mod-wb-maxen');
-            if (maxEnInp) maxEnInp.addEventListener('change', function () { bagState.maxCleanEn = Math.max(0, Number(maxEnInp.value) || 0); });
-            var pbChk = bodyEl.querySelector('#mod-wb-pbless');
-            if (pbChk) pbChk.addEventListener('change', function () { bagState.protectBless = !!pbChk.checked; });
-            var paChk = bodyEl.querySelector('#mod-wb-panc');
-            if (paChk) paChk.addEventListener('change', function () { bagState.protectAnc = !!paChk.checked; });
-            var prChk = bodyEl.querySelector('#mod-wb-prelic');
-            if (prChk) prChk.addEventListener('change', function () { bagState.protectRelic = !!prChk.checked; });
-            var patChk = bodyEl.querySelector('#mod-wb-pattr');
-            if (patChk) patChk.addEventListener('change', function () { bagState.protectAttr = !!patChk.checked; });
+            onEl('#mod-wb-keep', 'change', function (e) { bagState.keepPerId = Math.max(0, Number(e.value) || 0); });
+            onEl('#mod-wb-maxen', 'change', function (e) { bagState.maxCleanEn = Math.max(0, Number(e.value) || 0); });
+            [['#mod-wb-pbless','protectBless'],['#mod-wb-panc','protectAnc'],['#mod-wb-prelic','protectRelic'],['#mod-wb-pattr','protectAttr']].forEach(function (p) {
+                onEl(p[0], 'change', function (e) { bagState[p[1]] = !!e.checked; });
+            });
 
             var dryBtn = bodyEl.querySelector('#mod-wb-dryrun');
             if (dryBtn) {
@@ -1603,12 +1572,7 @@
                 });
             }
         } else if (tabKey === 'enhance') {
-            bodyEl.querySelectorAll('[data-enh-flt]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    enhState.filter = btn.getAttribute('data-enh-flt') || 'all';
-                    doRerender();
-                });
-            });
+            onAll('[data-enh-flt]', 'click', function (btn) { enhState.filter = btn.getAttribute('data-enh-flt') || 'all'; doRerender(); });
             var toCalcBtn = bodyEl.querySelector('#mod-enh-to-calc');
             if (toCalcBtn) {
                 toCalcBtn.addEventListener('click', function () {
@@ -1650,21 +1614,9 @@
                     doRerender();
                 });
             }
-            bodyEl.querySelectorAll('[data-enh-pick]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    enhState.selectedUid = btn.getAttribute('data-enh-pick');
-                    enhState.selectedIsEq = btn.getAttribute('data-enh-eq') === '1';
-                    doRerender();
-                });
-            });
-            bodyEl.querySelectorAll('[data-enh-sk]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    enhState.scrollKind = btn.getAttribute('data-enh-sk') || 'norm';
-                    doRerender();
-                });
-            });
-            var slChk = bodyEl.querySelector('#mod-enh-safelock');
-            if (slChk) slChk.addEventListener('change', function () { enhState.safeLock = !!slChk.checked; doRerender(); });
+            onAll('[data-enh-pick]', 'click', function (btn) { enhState.selectedUid = btn.getAttribute('data-enh-pick'); enhState.selectedIsEq = btn.getAttribute('data-enh-eq') === '1'; doRerender(); });
+            onAll('[data-enh-sk]', 'click', function (btn) { enhState.scrollKind = btn.getAttribute('data-enh-sk') || 'norm'; doRerender(); });
+            onEl('#mod-enh-safelock', 'change', function (e) { enhState.safeLock = !!e.checked; doRerender(); });
 
             var onceBtn = bodyEl.querySelector('#mod-enh-once');
             if (onceBtn) {
@@ -1696,18 +1648,8 @@
                 });
             }
         } else if (tabKey === 'analytics') {
-            bodyEl.querySelectorAll('[data-ana-win]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    anaState.windowKey = btn.getAttribute('data-ana-win') || '24h';
-                    doRerender();
-                });
-            });
-            bodyEl.querySelectorAll('[data-ana-mode]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    anaState.sourceMode = btn.getAttribute('data-ana-mode') || 'all';
-                    doRerender();
-                });
-            });
+            onAll('[data-ana-win]', 'click', function (btn) { anaState.windowKey = btn.getAttribute('data-ana-win') || '24h'; doRerender(); });
+            onAll('[data-ana-mode]', 'click', function (btn) { anaState.sourceMode = btn.getAttribute('data-ana-mode') || 'all'; doRerender(); });
             var csvBtn = bodyEl.querySelector('#mod-ana-csv');
             if (csvBtn && root.MOD_ANALYTICS) {
                 csvBtn.addEventListener('click', function () {
@@ -2149,52 +2091,26 @@
         } else if (tabKey === 'squad') {
             var sq = root.MOD_SQUAD_CMD;
             if (!sq) return;
-            bodyEl.querySelectorAll('[data-sq-tpl]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    sq.setActiveTemplateId(btn.getAttribute('data-sq-tpl'));
-                    doRerender();
-                });
+            onAll('[data-sq-tpl]', 'click', function (btn) { sq.setActiveTemplateId(btn.getAttribute('data-sq-tpl')); doRerender(); });
+            onEl('#mod-sq-reset', 'click', function () {
+                if (typeof confirm === 'function' && !confirm('確定要清空所有討伐戰績累計紀錄？')) return;
+                sq.resetLedger();
+                doRerender();
             });
-            var sqReset = bodyEl.querySelector('#mod-sq-reset');
-            if (sqReset) {
-                sqReset.addEventListener('click', function () {
-                    var ok = typeof confirm === 'function' ? confirm('確定要清空所有討伐戰績累計紀錄？') : true;
-                    if (!ok) return;
-                    sq.resetLedger();
-                    doRerender();
-                });
-            }
-            var allySel = bodyEl.querySelector('#mod-sq-ally');
-            if (allySel) {
-                allySel.addEventListener('change', function () {
-                    squadState.allyIdx = Math.max(0, parseInt(allySel.value, 10) || 0);
-                });
-            }
-            var itemSel = bodyEl.querySelector('#mod-sq-item');
-            if (itemSel) {
-                itemSel.addEventListener('change', function () {
-                    squadState.itemUid = itemSel.value || '';
-                });
-            }
-            var chkBtn = bodyEl.querySelector('#mod-sq-check');
-            if (chkBtn) {
-                chkBtn.addEventListener('click', function () {
-                    var live = sq.getLiveContext();
-                    var merc = live.allies[squadState.allyIdx] || null;
-                    var it = live.gearInv.find(function (x) { return String(x.uid || '') === String(squadState.itemUid || ''); }) || null;
-                    var def = (it && live.itemDb) ? live.itemDb[it.id] : null;
-                    var slot = (def && (def.slot || def.type)) || 'wpn';
-                    var reqFn = typeof reqAllowsClass === 'function' ? reqAllowsClass : null;
-                    var capFn = typeof enhanceCap === 'function' ? enhanceCap : null;
-                    squadState.checkResult = sq.validateMercEquipTransfer(
-                        merc,
-                        it,
-                        { inv: (typeof player !== 'undefined' && player && player.inv) ? player.inv : [], mercEq: (merc && merc.eq) || {}, slot: slot },
-                        { itemDb: live.itemDb, reqAllowsClassFn: reqFn, enhanceCapFn: capFn }
-                    );
-                    doRerender();
-                });
-            }
+            onEl('#mod-sq-ally', 'change', function (e) { squadState.allyIdx = Math.max(0, parseInt(e.value, 10) || 0); });
+            onEl('#mod-sq-item', 'change', function (e) { squadState.itemUid = e.value || ''; });
+            onEl('#mod-sq-check', 'click', function () {
+                var live = sq.getLiveContext();
+                var merc = live.allies[squadState.allyIdx] || null;
+                var it = live.gearInv.find(function (x) { return String(x.uid || '') === String(squadState.itemUid || ''); }) || null;
+                var def = (it && live.itemDb) ? live.itemDb[it.id] : null;
+                squadState.checkResult = sq.validateMercEquipTransfer(
+                    merc, it,
+                    { inv: (typeof player !== 'undefined' && player && player.inv) ? player.inv : [], mercEq: (merc && merc.eq) || {}, slot: (def && (def.slot || def.type)) || 'wpn' },
+                    { itemDb: live.itemDb, reqAllowsClassFn: typeof reqAllowsClass === 'function' ? reqAllowsClass : null, enhanceCapFn: typeof enhanceCap === 'function' ? enhanceCap : null }
+                );
+                doRerender();
+            });
         } else if (tabKey === 'sandbox') {
             var sb = root.MOD_SANDBOX_RULES;
             if (!sb) return;
@@ -2208,59 +2124,23 @@
                 });
                 return patch;
             }
-            bodyEl.querySelectorAll('[data-sb-range]').forEach(function (rng) {
-                rng.addEventListener('input', function () {
-                    var k = rng.getAttribute('data-sb-range');
-                    var numInp = bodyEl.querySelector('[data-sb-num="' + k + '"]');
-                    if (numInp) numInp.value = rng.value;
-                });
-            });
-            bodyEl.querySelectorAll('[data-sb-num]').forEach(function (numInp) {
-                numInp.addEventListener('input', function () {
-                    var k = numInp.getAttribute('data-sb-num');
-                    var rng = bodyEl.querySelector('[data-sb-range="' + k + '"]');
-                    if (rng) rng.value = numInp.value;
-                });
-            });
-            var resetBtn = bodyEl.querySelector('#mod-sb-reset');
-            if (resetBtn) {
-                resetBtn.addEventListener('click', function () {
-                    sb.resetRules();
-                    doRerender();
-                });
-            }
-            var applyBtn = bodyEl.querySelector('#mod-sb-apply');
-            if (applyBtn) {
-                applyBtn.addEventListener('click', function () {
-                    sb.setRules(collectRulesFromUi());
-                    doRerender();
-                    var m2 = bodyEl.querySelector('#mod-sb-msg');
-                    if (m2) m2.textContent = '已儲存倍率設定。';
-                });
-            }
+            onAll('[data-sb-range]', 'input', function (rng) { var n = bodyEl.querySelector('[data-sb-num="' + rng.getAttribute('data-sb-range') + '"]'); if (n) n.value = rng.value; });
+            onAll('[data-sb-num]', 'input', function (n) { var r = bodyEl.querySelector('[data-sb-range="' + n.getAttribute('data-sb-num') + '"]'); if (r) r.value = n.value; });
+            onEl('#mod-sb-reset', 'click', function () { sb.resetRules(); doRerender(); });
+            onEl('#mod-sb-apply', 'click', function () { sb.setRules(collectRulesFromUi()); doRerender(); var m2 = bodyEl.querySelector('#mod-sb-msg'); if (m2) m2.textContent = '已儲存倍率設定。'; });
+            onEl('#mod-sb-exit', 'click', function () { sb.exitSandboxInBrowser(); });
             var enterBtn = bodyEl.querySelector('#mod-sb-enter');
             if (enterBtn) {
                 enterBtn.addEventListener('click', async function () {
-                    var ok = typeof confirm === 'function' ? confirm('會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。') : true;
-                    if (!ok) return;
+                    if (typeof confirm === 'function' && !confirm('會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。')) return;
                     sb.setRules(collectRulesFromUi());
                     var res = await sb.enterSandboxInBrowser();
                     if (res && !res.ok && msgEl) {
                         if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] enterSandbox failed:', res.reason);
                         msgEl.style.color = '#fca5a5';
-                        var sbErrMap = {
-                            desktop_unsupported: '桌面版暫不支援獨立沙盒隔離。',
-                            no_storage: '瀏覽器未開啟儲存功能，無法建立沙盒。',
-                            snapshot_failed: '建立進入前備份失敗，已取消進入沙盒。'
-                        };
+                        var sbErrMap = { desktop_unsupported: '桌面版暫不支援獨立沙盒隔離。', no_storage: '瀏覽器未開啟儲存功能，無法建立沙盒。', snapshot_failed: '建立進入前備份失敗，已取消進入沙盒。' };
                         msgEl.textContent = sbErrMap[res.reason] || '目前無法進入沙盒，請稍後再試。';
                     }
-                });
-            }
-            var exitBtn = bodyEl.querySelector('#mod-sb-exit');
-            if (exitBtn) {
-                exitBtn.addEventListener('click', function () {
-                    sb.exitSandboxInBrowser();
                 });
             }
         }

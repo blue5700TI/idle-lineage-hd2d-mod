@@ -38,7 +38,7 @@
     var LAZY_PRESETS = Object.freeze({
         safe: Object.freeze({
             id: 'safe', label: '穩健長掛', badge: '80% 喝水',
-            desc: '零死亡優先、高血線補水，適合過夜或上班長掛',
+            desc: '零死亡優先、高血線補水（安全區待命不自動出城）',
             values: Object.freeze({ goal: 'safe', autoExecute: true, setHpPot: 80, setAutoBuyPot: true, setAutoBuyArrow: true })
         }),
         exp: Object.freeze({
@@ -332,52 +332,23 @@
             };
         }
 
-        // 4. 補給與保底金幣守衛（防止無錢無藥無限回城扣款迴圈）
-        if (lowSupply) {
+        // 4. 補給與保底金幣守衛（v6.0.5 P1-1：若已開自動買水且原版實際買得起下一批，直接略過缺水召回，避免低金幣角色誤回村後卡城整晚）
+        var autoPotCovers = !!(ctx.autoBuyPot === true && ctx.canAffordNextPotBatch === true);
+        if (lowSupply && !autoPotCovers) {
             if (!inTown && poor) {
                 if (nextState.recallLatchNoFunds) {
-                    return {
-                        action: 'noop',
-                        reason: 'no_funds_latched',
-                        targetMapId: null,
-                        state: nextState
-                    };
+                    return { action: 'noop', reason: 'no_funds_latched', targetMapId: null, state: nextState };
                 }
-                return {
-                    action: 'recall',
-                    reason: 'no_funds_stop',
-                    targetMapId: null,
-                    state: nextState
-                };
+                return { action: 'recall', reason: 'no_funds_stop', targetMapId: null, state: nextState };
             }
             if (!inTown && !poor) {
-                // v6.0.4：已開啟原版自動買水且足以安全補購一批時，交由原版喝乾自動買水處理，不再於剩 19 瓶時反覆回城
-                if (ctx.autoBuyPot === true && ctx.canAffordNextPotBatch !== false) {
-                    // 跳過 low_supply 回城，繼續後續安全與效率檢查
-                } else {
-                    if (nextState.lastRecallMs > 0 && (now - nextState.lastRecallMs) < config.recallCooldownSec * 1000) {
-                        return {
-                            action: 'noop',
-                            reason: 'recall_cooldown',
-                            targetMapId: null,
-                            state: nextState
-                        };
-                    }
-                    return {
-                        action: 'recall',
-                        reason: 'low_supply',
-                        targetMapId: null,
-                        state: nextState
-                    };
+                if (nextState.lastRecallMs > 0 && (now - nextState.lastRecallMs) < config.recallCooldownSec * 1000) {
+                    return { action: 'noop', reason: 'recall_cooldown', targetMapId: null, state: nextState };
                 }
+                return { action: 'recall', reason: 'low_supply', targetMapId: null, state: nextState };
             }
             if (inTown && poor) {
-                return {
-                    action: 'noop',
-                    reason: 'no_funds_wait',
-                    targetMapId: null,
-                    state: nextState
-                };
+                return { action: 'noop', reason: 'no_funds_wait', targetMapId: null, state: nextState };
             }
         }
 
@@ -616,9 +587,11 @@
 
     function loadPersistedForScope(scope, stOverride) {
         var st = stOverride || resolveStorage();
+        var scopeChanged = (scope || '') !== activeRoleScope;
         liveCfg = normalizeConfig(DEFAULT_CONFIG);
         liveState = createInitialState();
         livePreset = normalizePresetRecord(null);
+        if (scopeChanged) decisionLog = [];
         activeRoleScope = scope || '';
         if (!st) return;
         var keys = getStorageKeys(activeRoleScope);
@@ -794,7 +767,10 @@
         var gate = checkLazyWriteGate(deps);
         if (!gate.ok) return gate;
         var prevVals = readCurrentManagedValues(gate.player, deps);
-        var nextBackup = livePreset.backup ? Object.assign({}, livePreset.backup) : Object.assign({}, prevVals);
+        // v6.0.5 P2-4：若原本處於自訂模式（或尚未備份），重新記錄套用前的當下 5 項設定；於懶人模式間連切則保留首次原值
+        var nextBackup = (livePreset.mode === 'custom' || !livePreset.backup)
+            ? Object.assign({}, prevVals)
+            : Object.assign({}, livePreset.backup);
         var tr = commitManagedTransition(gate.player, preset.values, {
             mode: preset.id, backup: nextBackup, updatedAt: Date.now(), lastReason: 'applied_' + preset.id
         }, deps, '儲存設定失敗，已完整還原原本設定。');
@@ -822,28 +798,34 @@
     function onManagedControlChanged(fieldKey, nextVal, deps) {
         if (applyingLazyFlag) return false;
         syncActiveRoleScope(deps);
-        if (livePreset.mode === 'custom') return false;
         var prevMode = livePreset.mode;
-        livePreset.mode = 'custom';
-        livePreset.updatedAt = Date.now();
+        var changed = false;
+        // v6.0.5 P1-4：不論操作順序（即使先前改過喝水線已退回 custom），手動關閉自動買水一律同步關閉自動切圖
         if (fieldKey === 'setAutoBuyPot' && nextVal === false) {
-            liveCfg = normalizeConfig(Object.assign({}, liveCfg, { autoExecute: false }));
-            livePreset.lastReason = 'auto_buy_pot_disabled';
-            saveCfg(deps);
-            pushLog({
-                ts: Date.now(),
-                action: 'noop',
-                reason: 'manual_grace',
-                targetMapId: null,
-                targetMapName: '',
-                executed: false,
-                note: '已手動關閉自動買水，自動退回自訂模式並關閉自動切圖'
-            });
-        } else {
+            if (liveCfg.autoExecute) {
+                liveCfg = normalizeConfig(Object.assign({}, liveCfg, { autoExecute: false }));
+                saveCfg(deps);
+                pushLog({ ts: Date.now(), action: 'noop', reason: 'manual_grace', targetMapId: null, targetMapName: '', executed: false, note: '已手動關閉自動買水，自動關閉自動切圖' });
+                changed = true;
+            }
+            if (prevMode !== 'custom') {
+                livePreset.mode = 'custom';
+                livePreset.updatedAt = Date.now();
+                livePreset.lastReason = 'auto_buy_pot_disabled';
+                savePreset(deps);
+                changed = true;
+            }
+        } else if (prevMode !== 'custom') {
+            livePreset.mode = 'custom';
+            livePreset.updatedAt = Date.now();
             livePreset.lastReason = 'manual_override_' + String(fieldKey || 'unknown');
+            savePreset(deps);
+            changed = true;
         }
-        savePreset(deps);
-        return prevMode !== 'custom';
+        if (changed && root.L1_WIN_MGR && typeof root.L1_WIN_MGR.refreshAssistant === 'function') {
+            try { root.L1_WIN_MGR.refreshAssistant(); } catch (eRf) {}
+        }
+        return changed;
     }
 
     function pushLog(entry) {
@@ -954,7 +936,8 @@
             if (!Number.isFinite(unitP) || unitP <= 0) unitP = 30;
             var needed = Math.max(1, 100 - Math.max(0, Math.floor(finiteOr(potCount, 0))));
             var batchCost = needed * unitP;
-            canAfford = gold >= batchCost && (gold - batchCost) >= liveCfg.minGoldReserve;
+            // v6.0.5 P1-1：對齊原版 autoActions() 補貨條件（金幣足以補到 100 瓶即交由原版自動買水，不另扣保底誤召回）
+            canAfford = gold >= batchCost;
         } catch (e) {}
         return { autoBuyPot: autoBuy, canAffordNextPotBatch: canAfford };
     }

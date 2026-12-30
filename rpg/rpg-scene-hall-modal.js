@@ -264,11 +264,12 @@
         }
         function writePendingRushBonusList(list) {
             try {
-                if (typeof localStorage === 'undefined') return;
+                if (typeof localStorage === 'undefined') return false;
                 var k = getPendingRushStorageKey();
                 if (!list || !list.length) localStorage.removeItem(k);
                 else localStorage.setItem(k, JSON.stringify(list));
-            } catch (e) {}
+                return true;
+            } catch (e) { return false; }
         }
         function loadPendingRushBonusList() {
             var k = getPendingRushStorageKey();
@@ -286,22 +287,23 @@
             try {
                 if (typeof localStorage !== 'undefined') addAll(parsePendingRushRaw(localStorage.getItem(k)));
             } catch (eLs) {}
-            // v6.0.3 P1-3：一次性遷移舊 sessionStorage 待領紀錄至 localStorage（依 runId 去重）
-            var migrated = false;
+            // v6.0.3 P1-3 + v6.0.5 P2-8：遷移舊 sessionStorage 待領紀錄，確認 localStorage 寫入成功後才刪舊資料
+            var hadSessionKey = false;
             try {
                 if (typeof sessionStorage !== 'undefined') {
                     var oldRaw = sessionStorage.getItem(k);
                     if (oldRaw) {
                         addAll(parsePendingRushRaw(oldRaw));
-                        sessionStorage.removeItem(k);
-                        migrated = true;
+                        hadSessionKey = true;
                     }
                 }
             } catch (eSs) {}
-            // 若角色存檔已持久化記下 committedRushIds，代表先前落盤成功後清待領前中斷 → 自動清掉殘留不重複發獎
             var cleaned = merged.filter(function (x) { return !isRushBonusAlreadyCommitted(x.runId); });
-            if (migrated || cleaned.length !== merged.length) {
-                writePendingRushBonusList(cleaned);
+            if (hadSessionKey || cleaned.length !== merged.length) {
+                var savedOk = writePendingRushBonusList(cleaned);
+                if (hadSessionKey && savedOk) {
+                    try { sessionStorage.removeItem(k); } catch (eRmSs) {}
+                }
             }
             return cleaned;
         }
@@ -929,7 +931,7 @@
                     + '<span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : emptyLabel) + '</span></div>';
             };
             var renderOathsDetailsHtml = function (oaths, leftHtml, rightHtml) {
-                return '<details id="rpg-hall-oaths" class="rpg-hall-oaths">'
+                return '<details id="rpg-hall-oaths" class="rpg-hall-oaths"' + (hallState.oathsFoldOpen ? ' open' : '') + '>'
                     + '<summary class="rpg-hall-oaths-head" style="cursor:pointer"><span>' + leftHtml + '</span><span>' + rightHtml + '</span></summary>'
                     + '<div class="rpg-hall-oaths-list" style="margin-top:5px">'
                     + bossHallApi.OATH_ORDER.map(function (oid) {
@@ -980,6 +982,10 @@
                         }
                     });
                 }
+                var oathsFoldEl = bossHallBodyEl.querySelector('#rpg-hall-oaths');
+                if (oathsFoldEl) oathsFoldEl.addEventListener('toggle', function () { hallState.oathsFoldOpen = !!oathsFoldEl.open; });
+                var deployFoldEl = bossHallBodyEl.querySelector('#rpg-siege-deploy-fold');
+                if (deployFoldEl) deployFoldEl.addEventListener('toggle', function () { hallState.siegeDeployFoldOpen = !!deployFoldEl.open; });
             }
 
             // v5.9.0 + v6.0.0：肯特守城戰（無盡守城：雙線軍團 ⇄ 經典 3 波攻防）
@@ -1057,7 +1063,7 @@
                         + '    <button type="button" id="rpg-siege-pre-balanced" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">一鍵平均分兵（推薦）</button>'
                         + '    <button type="button" id="rpg-siege-pre-conc" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">全員集中守護塔</button>'
                         + '  </div>'
-                        + '  <details id="rpg-siege-deploy-fold">'
+                        + '  <details id="rpg-siege-deploy-fold"' + (hallState.siegeDeployFoldOpen ? ' open' : '') + '>'
                         + '    <summary style="cursor:pointer;font-size:11px;color:#fde68a;padding:3px 0">個別傭兵分兵微調（西北 ' + postCounts.nw + ' ／ 東北 ' + postCounts.ne + ' ／ 守塔 ' + postCounts.tower + '）</summary>'
                         + '    <div style="display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;margin-top:5px">' + deployRowsHtml + '</div>'
                         + '  </details>'
@@ -1133,6 +1139,7 @@
                         preBtns[pbi].addEventListener('click', function () {
                             var u = this.getAttribute('data-pre-uid');
                             var p = this.getAttribute('data-pre-post');
+                            hallState.siegeDeployFoldOpen = true;
                             hallState.siegeDeployPreset = 'custom';
                             hallState.siegePreDeployment = Object.assign({}, hallState.siegePreDeployment);
                             hallState.siegePreDeployment[u] = p;
@@ -1966,6 +1973,7 @@
                     if (idx >= 0) list.splice(idx, 1);
                     else list.push(oid);
                     hallState.selectedOaths = list;
+                    hallState.oathsFoldOpen = true;
                     rpgSfx.playCue('ui_click');
                     renderBossHallModal();
                 });

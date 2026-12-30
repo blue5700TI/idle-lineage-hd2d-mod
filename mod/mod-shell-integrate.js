@@ -1060,10 +1060,32 @@
             if (typeof root.L1_WIN_MGR.toggle === 'function') root.L1_WIN_MGR.toggle('assistant');
             return;
         }
-        navigate('workbench:smartafk');
+        // v6.0.5 P1-2：手機與關閉 v4shell 後備共用同一套掛機助手（3 選 1 懶人模式＋現在建議）
+        if (typeof document === 'undefined' || !document.body) { navigate('workbench:smartafk'); return; }
+        var exist = document.getElementById('mod-assist-fallback-modal');
+        if (exist) { exist.remove(); return; }
+        var ov = document.createElement('div');
+        ov.id = 'mod-assist-fallback-modal';
+        ov.className = 'l1-assist-host';
+        ov.style.cssText = 'position:fixed;inset:0;top:var(--orig-bar-h,0px);bottom:var(--m-nav-h,0px);z-index:175000;background:rgba(5,4,3,0.78);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;';
+        ov.innerHTML = '<div style="width:min(520px,96vw);max-height:88vh;display:flex;flex-direction:column;background:#161310;border:1px solid #8a6c3a;color:#e7dcc4;overflow:hidden">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#221b13;border-bottom:1px solid #6b5432"><strong style="font-size:13px;color:#fde68a">掛機助手</strong><button type="button" id="mod-ast-fb-close" style="background:#2d2217;color:#e7dcc4;border:1px solid #7a6037;padding:2px 9px;cursor:pointer;font-size:12px">關閉</button></div>'
+            + '<div class="l1-assist-fb-body" style="padding:10px;overflow-y:auto;flex:1">載入中…</div></div>';
+        document.body.appendChild(ov);
+        var closeFn = function () { if (ov.parentNode) ov.remove(); };
+        ov.querySelector('#mod-ast-fb-close').addEventListener('click', closeFn);
+        ov.addEventListener('click', function (ev) { if (ev.target === ov) closeFn(); });
+        var body = ov.querySelector('.l1-assist-fb-body');
+        var renderFn = (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.renderAssistantBody === 'function')
+            ? root.L1_WIN_MGR.renderAssistantBody : root.L1_RENDER_ASSISTANT_BODY;
+        Promise.resolve(refreshAssistBadge()).then(function (list) {
+            if (typeof renderFn === 'function') renderFn(body, list || state.assistAdvice || [], undefined, undefined, undefined, { fallbackModal: true, onClose: closeFn });
+            else navigate('workbench:smartafk');
+        });
     }
     function closeAssistPopover() {
-        state.assistPopoverOpen = false;
+        var fb = typeof document !== 'undefined' ? document.getElementById('mod-assist-fallback-modal') : null;
+        if (fb) fb.remove();
         if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive() && typeof root.L1_WIN_MGR.close === 'function') {
             root.L1_WIN_MGR.close('assistant');
         }

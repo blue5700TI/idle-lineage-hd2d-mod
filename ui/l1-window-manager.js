@@ -380,13 +380,17 @@
         if (!ev || !ev.key || String(ev.key).indexOf('lineage_idle_save_') === 0) invalidateSavedRoleCountCache();
       });
     } catch (eSt) {}
-    ['loadGame', 'deleteSlot', 'createCharacter', 'importFullSave'].forEach(function (fnName) {
+    ['loadGame', 'loadDeleteSelected', 'startGame', 'importSave'].forEach(function (fnName) {
       try {
         var orig = window[fnName];
         if (typeof orig === 'function' && !orig.__l1RoleCacheWrapped) {
           var wrapped = function () {
             invalidateSavedRoleCountCache();
-            return orig.apply(this, arguments);
+            var r = orig.apply(this, arguments);
+            if (fnName === 'loadGame') {
+              try { refreshAssistantBadgeAndBody(false); } catch (eAst) {}
+            }
+            return r;
           };
           wrapped.__l1RoleCacheWrapped = true;
           window[fnName] = wrapped;
@@ -1427,6 +1431,29 @@
     }
   }
 
+  // v6.0.5 P1-3：保留掛機助手選卡、提示與折疊展開狀態，避免 15 秒輪詢重繪蓋掉玩家未按套用的選擇
+  var assistUiState = { pickedPreset: null, flashMsg: '', flashIsErr: false, foldAdv: false, foldDiag: false, lastRoleScope: '' };
+
+  function buildAdviceCardsHtml(adviceList) {
+    var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
+    return topAdvice.length ? topAdvice.map(function (a) {
+      return '<div class="l1-assist-item" data-level="' + esc(a.level || 'low') + '">'
+        + '<div class="l1-assist-txt"><strong>' + esc(a.title) + '</strong><span>' + esc(a.detail) + '</span></div>'
+        + '<button type="button" class="l1-win-tool-btn" data-ast-go="' + esc(a.actionTarget) + '">' + esc(a.actionLabel) + '</button>'
+        + '</div>';
+    }).join('') : '<div class="l1-win-empty">目前補給、背包與存檔皆處於健康狀態。</div>';
+  }
+
+  function bindAdviceButtons(scopeEl, onCloseCb) {
+    scopeEl.querySelectorAll('[data-ast-go]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tgt = btn.getAttribute('data-ast-go');
+        if (typeof onCloseCb === 'function') onCloseCb();
+        if (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.runAction === 'function') window.MOD_ASSISTANT.runAction(tgt);
+      });
+    });
+  }
+
   async function refreshAssistantBadgeAndBody(forceRenderBody) {
     var list = [];
     if (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.getLiveAdvice === 'function') {
@@ -1444,135 +1471,142 @@
     var winEl = winEls.assistant;
     if (winEl && (forceRenderBody || !winEl.classList.contains('hidden'))) {
       var body = winEl.querySelector('.l1-win-body');
-      if (body) renderAssistantBody(body, list);
+      if (body) renderAssistantBody(body, list, undefined, undefined, undefined, { isTimerRefresh: !forceRenderBody });
     }
+    var fbBody = typeof document !== 'undefined' ? document.querySelector('#mod-assist-fallback-modal .l1-assist-fb-body') : null;
+    if (fbBody) renderAssistantBody(fbBody, list, undefined, undefined, undefined, { isTimerRefresh: !forceRenderBody, fallbackModal: true });
     emitChange();
     return { level: assistLevel, count: assistCount };
   }
 
-  function renderAssistantBody(bodyEl, adviceList, flashMsg, flashIsErr, pickedPreset) {
+  function renderAssistantBody(bodyEl, adviceList, flashMsg, flashIsErr, pickedPreset, opts) {
+    var o = opts || {};
     var smart = window.MOD_SMART_AFK;
     var lazy = (smart && typeof smart.getLazyModeStatus === 'function')
       ? smart.getLazyModeStatus()
-      : { enabled: false, mode: 'custom', modeLabel: '自訂', hasBackup: false, current: {}, lastReason: '' };
+      : { enabled: false, roleScope: '', mode: 'custom', modeLabel: '自訂', hasBackup: false, current: {}, lastReason: '' };
     var presets = (smart && smart.LAZY_PRESETS) || {};
     var order = (smart && smart.LAZY_PRESET_ORDER) || ['safe', 'exp', 'gold'];
-    var selectedId = (pickedPreset && presets[pickedPreset])
-      ? pickedPreset
+
+    var curScope = String(lazy.roleScope || '');
+    if (curScope !== assistUiState.lastRoleScope) {
+      assistUiState.lastRoleScope = curScope;
+      assistUiState.pickedPreset = null;
+      assistUiState.flashMsg = '';
+      assistUiState.flashIsErr = false;
+    }
+    if (pickedPreset !== undefined) assistUiState.pickedPreset = presets[pickedPreset] ? pickedPreset : null;
+    if (flashMsg !== undefined) {
+      assistUiState.flashMsg = String(flashMsg || '');
+      assistUiState.flashIsErr = !!flashIsErr;
+    }
+
+    var selectedId = (assistUiState.pickedPreset && presets[assistUiState.pickedPreset])
+      ? assistUiState.pickedPreset
       : (presets[lazy.mode] ? lazy.mode : 'safe');
+    var curPlayer = getLivePlayer();
+    var hasRole = !!(curPlayer && curPlayer.cls);
+    var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
+    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId].join('|');
+
+    // 定時器背景刷新且核心狀態未變時，只局部更新「現在建議」區，不動選卡、提示與折疊
+    if (o.isTimerRefresh && bodyEl.getAttribute && bodyEl.getAttribute('data-assist-sig') === headerSig) {
+      var listEl = bodyEl.querySelector('.l1-assist-list');
+      var hdEl = bodyEl.querySelector('.l1-assist-sec-hd');
+      if (listEl) {
+        listEl.innerHTML = buildAdviceCardsHtml(adviceList);
+        if (hdEl) hdEl.textContent = '現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '');
+        bindAdviceButtons(listEl, o.onClose);
+        return;
+      }
+    }
 
     var sbActive = !!(window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive());
     var diag = (window.MOD_DIAG && typeof window.MOD_DIAG.collectReport === 'function') ? window.MOD_DIAG.collectReport() : null;
     var rt = diag && diag.runtime;
-    var lsPct = (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.estimateLocalStoragePct === 'function')
-      ? window.MOD_ASSISTANT.estimateLocalStoragePct()
-      : 0;
+    var lsPct = (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.estimateLocalStoragePct === 'function') ? window.MOD_ASSISTANT.estimateLocalStoragePct() : 0;
     var isRpg = !!(window.L1_MODE_CTRL && window.L1_MODE_CTRL.isRpgActive());
-    var curPlayer = getLivePlayer();
-    var hasRole = !!(curPlayer && curPlayer.cls);
 
     var modeCardsHtml = order.map(function (pid) {
       var pr = presets[pid];
       if (!pr) return '';
-      var isPicked = selectedId === pid;
-      var isLive = lazy.mode === pid;
-      return '<button type="button" class="l1-lazy-card' + (isPicked ? ' is-picked' : '') + (isLive ? ' is-live' : '') + '" data-lazy-pick="' + esc(pid) + '">'
+      return '<button type="button" class="l1-lazy-card' + (selectedId === pid ? ' is-picked' : '') + (lazy.mode === pid ? ' is-live' : '') + '" data-lazy-pick="' + esc(pid) + '">'
         + '<span class="l1-lazy-head"><strong>' + esc(pr.label) + '</strong><em>' + esc(pr.badge || '') + '</em></span>'
-        + '<span class="l1-lazy-desc">' + esc(pr.desc || '') + '</span>'
-        + '</button>';
+        + '<span class="l1-lazy-desc">' + esc(pr.desc || '') + '</span></button>';
     }).join('');
 
     var disableReason = !lazy.enabled
       ? '「智慧掛機」開關目前已停用，請先於系統設定重新啟用後再套用模式。'
       : (!hasRole ? '請先登入角色再套用掛機模式。' : '');
 
-    var lazyBoxHtml = [
-      '<div class="l1-lazy-box">',
-      '  <div class="l1-lazy-top">',
-      '    <span>目前模式：<strong class="l1-lazy-badge' + (lazy.mode !== 'custom' ? ' is-on' : '') + '">' + esc(lazy.modeLabel) + '</strong></span>',
-      '    <span class="l1-lazy-sub">只改目標、自動切圖、喝水線、買水與補箭</span>',
-      '  </div>',
-      '  <div class="l1-lazy-grid">' + modeCardsHtml + '</div>',
-      '  <div class="l1-lazy-note">套用後會開啟自動切圖、買水與補箭（將消耗角色金幣），絕不碰賣裝、強化或倉庫。</div>',
-      '  <div class="l1-lazy-actions">',
-      '    <button type="button" id="l1-lazy-apply-btn" class="l1-win-tool-btn is-accent"' + (disableReason ? ' disabled' : '') + '>套用模式</button>',
-      '    <button type="button" id="l1-lazy-restore-btn" class="l1-win-tool-btn"' + ((!lazy.hasBackup || !lazy.enabled || !hasRole) ? ' disabled' : '') + '>還原原本設定</button>',
-      '  </div>',
-      disableReason ? ('  <div class="l1-lazy-flash is-err">' + esc(disableReason) + '</div>') : '',
-      flashMsg ? ('  <div class="l1-lazy-flash' + (flashIsErr ? ' is-err' : '') + '">' + esc(flashMsg) + '</div>') : '',
-      '</div>',
-    ].join('');
+    var lazyBoxHtml = '<div class="l1-lazy-box">'
+      + '<div class="l1-lazy-top"><span>目前模式：<strong class="l1-lazy-badge' + (lazy.mode !== 'custom' ? ' is-on' : '') + '">' + esc(lazy.modeLabel) + '</strong></span><span class="l1-lazy-sub">只改目標、自動切圖、喝水線、買水與補箭</span></div>'
+      + '<div class="l1-lazy-grid">' + modeCardsHtml + '</div>'
+      + '<div class="l1-lazy-note">套用後會開啟自動切圖、買水與補箭（將消耗角色金幣），絕不碰賣裝、強化或倉庫。</div>'
+      + '<div class="l1-lazy-actions">'
+      + '<button type="button" id="l1-lazy-apply-btn" class="l1-win-tool-btn is-accent"' + (disableReason ? ' disabled' : '') + '>套用模式</button>'
+      + '<button type="button" id="l1-lazy-restore-btn" class="l1-win-tool-btn"' + ((!lazy.hasBackup || !lazy.enabled || !hasRole) ? ' disabled' : '') + '>還原原本設定</button>'
+      + '</div>'
+      + (disableReason ? ('<div class="l1-lazy-flash is-err">' + esc(disableReason) + '</div>') : '')
+      + (assistUiState.flashMsg ? ('<div class="l1-lazy-flash' + (assistUiState.flashIsErr ? ' is-err' : '') + '">' + esc(assistUiState.flashMsg) + '</div>') : '')
+      + '</div>';
 
-    var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
-    var itemsHtml = topAdvice.length ? topAdvice.map(function (a) {
-      return '<div class="l1-assist-item" data-level="' + esc(a.level || 'low') + '">'
-        + '<div class="l1-assist-txt"><strong>' + esc(a.title) + '</strong><span>' + esc(a.detail) + '</span></div>'
-        + '<button type="button" class="l1-win-tool-btn" data-ast-go="' + esc(a.actionTarget) + '">' + esc(a.actionLabel) + '</button>'
-        + '</div>';
-    }).join('') : '<div class="l1-win-empty">目前補給、背包與存檔皆處於健康狀態。</div>';
+    var foldsHtml = '<details class="l1-assist-fold" data-ast-fold="adv"' + (assistUiState.foldAdv ? ' open' : '') + '>'
+      + '<summary>進階掛機設定（自動施法、節流門檻與推圖排行）</summary>'
+      + '<div class="l1-assist-fold-body"><span>如需微調單項藥水、技能施放條件或切圖節流秒數，可前往自動化設定頁展開進階區。</span>'
+      + '<button type="button" class="l1-win-tool-btn" data-ast-nav="smartafk">開啟自動化與進階掛機</button></div></details>'
+      + '<details class="l1-assist-fold" data-ast-fold="diag"' + (assistUiState.foldDiag ? ' open' : '') + '>'
+      + '<summary>系統診斷與存檔（' + (sbActive ? '沙盒' : (isRpg ? '2D 殿堂' : '正式放置')) + ' · 空間 ' + lsPct + '%）</summary>'
+      + '<div class="l1-assist-fold-body"><div class="l1-assist-status"><span class="l1-assist-mode ' + (sbActive ? 'is-sb' : 'is-formal') + '">' + (sbActive ? '獨立沙盒模式' : (isRpg ? '2D 討伐殿堂' : '正式放置模式')) + '</span><span>寫入：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span></div>'
+      + '<div class="l1-lazy-actions"><button type="button" class="l1-win-tool-btn" data-ast-sys="saveNow">立即存檔</button><button type="button" class="l1-win-tool-btn" data-ast-sys="openVault">存檔保險箱</button><button type="button" class="l1-win-tool-btn" data-ast-sys="openConsole">魔改總控台</button></div></div></details>';
 
-    var foldsHtml = [
-      '<details class="l1-assist-fold">',
-      '  <summary>進階掛機設定（自動施法、節流門檻與推圖排行）</summary>',
-      '  <div class="l1-assist-fold-body">',
-      '    <span>如需微調單項藥水、技能施放條件或切圖節流秒數，可前往自動化設定頁展開進階區。</span>',
-      '    <button type="button" class="l1-win-tool-btn" data-ast-nav="smartafk">開啟自動化與進階掛機</button>',
-      '  </div>',
-      '</details>',
-      '<details class="l1-assist-fold">',
-      '  <summary>系統診斷與存檔（' + (sbActive ? '沙盒' : (isRpg ? '2D 殿堂' : '正式放置')) + ' · 空間 ' + lsPct + '%）</summary>',
-      '  <div class="l1-assist-fold-body">',
-      '    <div class="l1-assist-status">',
-      '      <span class="l1-assist-mode ' + (sbActive ? 'is-sb' : 'is-formal') + '">' + (sbActive ? '獨立沙盒模式' : (isRpg ? '2D 討伐殿堂' : '正式放置模式')) + '</span>',
-      '      <span>寫入：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span>',
-      '    </div>',
-      '    <div class="l1-lazy-actions">',
-      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="saveNow">立即存檔</button>',
-      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="openVault">存檔保險箱</button>',
-      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="openConsole">魔改總控台</button>',
-      '    </div>',
-      '  </div>',
-      '</details>',
-    ].join('');
-
+    if (bodyEl.setAttribute) bodyEl.setAttribute('data-assist-sig', headerSig);
     bodyEl.innerHTML = lazyBoxHtml
       + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
-      + '<div class="l1-assist-list">' + itemsHtml + '</div>'
+      + '<div class="l1-assist-list">' + buildAdviceCardsHtml(adviceList) + '</div>'
       + foldsHtml;
 
+    bodyEl.querySelectorAll('[data-ast-fold]').forEach(function (det) {
+      det.addEventListener('toggle', function () {
+        var k = det.getAttribute('data-ast-fold');
+        if (k === 'adv') assistUiState.foldAdv = !!det.open;
+        else if (k === 'diag') assistUiState.foldDiag = !!det.open;
+      });
+    });
     bodyEl.querySelectorAll('[data-lazy-pick]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        renderAssistantBody(bodyEl, adviceList, '', false, btn.getAttribute('data-lazy-pick'));
+        renderAssistantBody(bodyEl, adviceList, '', false, btn.getAttribute('data-lazy-pick'), o);
       });
     });
     var applyBtn = bodyEl.querySelector('#l1-lazy-apply-btn');
     if (applyBtn && smart && typeof smart.applyLazyPreset === 'function') {
       applyBtn.addEventListener('click', function () {
         var r = smart.applyLazyPreset(selectedId);
-        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId);
+        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId, o);
       });
     }
     var restoreBtn = bodyEl.querySelector('#l1-lazy-restore-btn');
     if (restoreBtn && smart && typeof smart.restoreLazyBackup === 'function') {
       restoreBtn.addEventListener('click', function () {
         var r = smart.restoreLazyBackup();
-        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId);
+        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId, o);
       });
     }
-    bodyEl.querySelectorAll('[data-ast-go]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var tgt = btn.getAttribute('data-ast-go');
-        if (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.runAction === 'function') {
-          window.MOD_ASSISTANT.runAction(tgt);
-        }
-      });
-    });
+    bindAdviceButtons(bodyEl, o.onClose);
     var advBtn = bodyEl.querySelector('[data-ast-nav="smartafk"]');
     if (advBtn) {
-      advBtn.addEventListener('click', function () { openWindow('workbench', 'smartafk'); });
+      advBtn.addEventListener('click', function () {
+        if (typeof o.onClose === 'function') o.onClose();
+        if (activeDesktop) openWindow('workbench', 'smartafk');
+        else if (window.MOD_SHELL_INTEGRATE && typeof window.MOD_SHELL_INTEGRATE.navigate === 'function') window.MOD_SHELL_INTEGRATE.navigate('workbench:smartafk');
+        else if (window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.open === 'function') window.MOD_WORKBENCH.open('smartafk');
+      });
     }
     bodyEl.querySelectorAll('[data-ast-sys]').forEach(function (btn) {
-      btn.addEventListener('click', function () { triggerToolAction(btn.getAttribute('data-ast-sys')); });
+      btn.addEventListener('click', function () {
+        if (typeof o.onClose === 'function') o.onClose();
+        triggerToolAction(btn.getAttribute('data-ast-sys'));
+      });
     });
   }
 
@@ -2765,6 +2799,7 @@
     if (store) return;
     store = createWindowStateStore(WINDOW_DEFS, window.localStorage);
     window.L1_RENDER_TACTIC_BODY = renderTacticBody;
+    window.L1_RENDER_ASSISTANT_BODY = renderAssistantBody;
     syncViewportMode();
     var wmResizeRaf = 0;
     window.addEventListener('resize', function () {
@@ -2858,7 +2893,8 @@
       return !!(st && st.open && !st.minimized);
     },
     getAssistStatus: function () { return { level: assistLevel, count: assistCount }; },
-    refreshAssistant: function () { return refreshAssistantBadgeAndBody(false); },
+    refreshAssistant: function () { return refreshAssistantBadgeAndBody(true); },
+    renderAssistantBody: renderAssistantBody,
     subscribe: function (fn) {
       if (typeof fn === 'function') listeners.push(fn);
     },

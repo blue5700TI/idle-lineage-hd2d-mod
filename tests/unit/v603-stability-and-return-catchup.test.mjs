@@ -186,18 +186,45 @@ test('v6.0.3 P0-1：core/offline-engine.js 單點 stamp 扣抵、settleRpgReturn
     assert.equal(resDup.reason, 'already_settled');
     assert.equal(tickCount, 100);
 
-    // 4. 存檔失敗時不可寫死 sessionId 也不可清零 pending
+    // 4. v6.0.5 P0-1：存檔失敗時立刻清掉 rpgSession（防存檔恢復後無限重領），失敗保護交由既有 _anchorHold 守住舊 afk_ts
     saveResult = false;
-    rpgPendingMs = 5_000;
+    rpgPendingMs = 3_600_000;
+    sandbox.__afk.stamp(); // 寫入 60 分鐘前錨點
+    const anchorBeforeFail = sandbox.__afk.readTs();
+    assert.equal(anchorBeforeFail, fakeNow - 3_600_000);
     const clearedBefore = clearedSids.length;
-    const resFail = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_fail', slot: 3, eligible: true, pendingMs: 5_000 });
+    const resFail = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_fail', slot: 3, eligible: true, pendingMs: 3_600_000, entryMap: 'zone_33' });
     assert.equal(resFail.ok, false);
     assert.equal(resFail.saved, false);
-    assert.equal(sandbox.player._rpgReturnSettledIds.includes('sess_fail'), false, '存檔失敗須撤銷 sessionId 以便重試');
-    assert.equal(clearedSids.length, clearedBefore, '存檔失敗不可清除 pending');
-    saveResult = true;
+    assert.equal(sandbox.player._rpgReturnSettledIds.includes('sess_fail'), false, '存檔失敗須撤銷 sessionId 以便必要時重試');
+    assert.equal(clearedSids.length, clearedBefore + 1, '進入補跑前必須立即清除 rpgSession，防止恢復後重複倒扣錨點');
+    assert.equal(rpgPendingMs, 0);
+    assert.equal(sandbox.__afk.readTs(), anchorBeforeFail, '存檔失敗當下 _anchorHold 須保留原磁碟錨點不被蓋掉');
 
-    // 5. 村莊／受僱傭兵／傲慢排名／rift_battle 不誤發收益
+    // 存檔恢復成功後下一次 saveGame() 解除 _anchorHold 並把錨點推回 fakeNow（不再倒扣 60 分鐘），重登 3 次皆為 +0
+    saveResult = true;
+    assert.equal(sandbox.saveGame(), true);
+    assert.equal(sandbox.__afk.readTs(), fakeNow, '存檔恢復後錨點須推進至當前時間，不可殘留 60 分鐘前');
+    assert.equal(fakeNow - sandbox.__afk.readTs(), 0, '重登時離線差值必為 0（零重領）');
+
+    // 5. v6.0.5 P2-1：cannot_write / slot_mismatch 提早返回時須恢復 startGameTimers，不可掛機凍結
+    const stBeforeGuard = startTimerCalls;
+    sandbox.MOD_RUNTIME.canWriteNow = () => ({ ok: false, reason: 'read_only' });
+    const resRo = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_ro', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'zone_33' });
+    assert.equal(resRo.reason, 'cannot_write');
+    assert.equal(startTimerCalls, stBeforeGuard + 1, 'cannot_write 提早返回必須恢復掛機計時器');
+    sandbox.MOD_RUNTIME.canWriteNow = () => ({ ok: true });
+    const resSlot = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_slot', slot: 9, eligible: true, pendingMs: 60_000, entryMap: 'zone_33' });
+    assert.equal(resSlot.reason, 'slot_mismatch');
+    assert.equal(startTimerCalls, stBeforeGuard + 2, 'slot_mismatch 提早返回必須恢復掛機計時器');
+
+    // 6. v6.0.5 P2-10：進 2D 時人在村莊，離場切至野外不得套用 2D 停留補跑
+    sandbox.mapState.current = 'zone_33';
+    const resEntryTown = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_entry_town', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'town_ti' });
+    assert.equal(resEntryTown.settled, false);
+    assert.equal(resEntryTown.reason, 'in_town');
+
+    // 7. 村莊／受僱傭兵／傲慢排名／rift_battle 不誤發收益
     sandbox.mapState.current = 'town_ti';
     const resTown = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_town', slot: 3, eligible: true, pendingMs: 60_000 });
     assert.equal(resTown.settled, false);
@@ -417,4 +444,91 @@ test('v6.0.3 P2-1～P2-4：角色數早停快取（60 秒 0 次多餘解壓）�
     assert.ok(sceneLines <= 1400, `rpg-scene.js 超限 (${sceneLines}/1400)`);
     assert.ok(hudLines <= 2200, `rpg-scene-hud.js 超限 (${hudLines}/2200)`);
     assert.ok(entLines <= 1450, `rpg-scene-entities.js 超限 (${entLines}/1450)`);
+});
+
+test('v6.0.5 P0-1/P2-2/P2-3/P2-9：跨角 slot 嚴格比對、offlineBusy 擋進 2D、連續進場保留待補與 Phaser 極速離場延遲銷毀', async () => {
+    // 1. P0-1 路徑 B ＋ P2-9：slot 不符回 0、offlineBusy 擋進 2D、同槽未結清重進保留待補、skipStamp 不蓋錨點
+    let fakeNow = 1_710_000_000_000;
+    let curSlot = 3;
+    let offlineBusy = true;
+    let stamps = 0;
+    const mc = modeCtrlMod.createModeController({
+        now: () => fakeNow,
+        isIdleRunning: () => true,
+        isSandboxActive: () => false,
+        isOfflineBusy: () => offlineBusy,
+        getPlayerSnapshot: () => ({ slot: curSlot, dead: false, name: '角色' + curSlot, cls: 'knight', mapId: 'zone_33' }),
+        stopTimers: () => true,
+        startTimers: () => true,
+        stampOffline: () => { stamps++; return true; }
+    });
+
+    // P2-9：離線補算進行中拒進 2D
+    const rBusy = await mc.enterRpg({});
+    assert.equal(rBusy.ok, false);
+    assert.equal(rBusy.reason, 'offline_catchup_busy');
+    offlineBusy = false;
+
+    // 槽 3 進 2D 停 60 分鐘
+    assert.equal((await mc.enterRpg({})).ok, true);
+    fakeNow += 3_600_000;
+    assert.equal(mc.getRpgPendingMs(fakeNow, 3), 3_600_000);
+    assert.equal(mc.getRpgPendingMs(fakeNow, 4), 0, '槽 4 查詢槽 3 的 2D 會話必回 0，絕不跨角污染');
+    curSlot = 4;
+    assert.equal(mc.getRpgPendingMs(fakeNow), 0, '已切至槽 4 時未傳 slotOverride 也必回 0');
+    curSlot = 3;
+
+    // exitRpg({ skipStamp: true }) 不應覆寫離線錨點
+    const stampsBeforeExit = stamps;
+    await mc.exitRpg({ idleWasRunning: true, keepPending: true, skipStamp: true });
+    assert.equal(stamps, stampsBeforeExit, 'skipStamp=true 離場不可覆蓋磁碟舊錨點');
+
+    // 同槽未結清時再次進入 2D：必須保留先前累計 3,600,000ms，不可被清空蒸發
+    assert.equal((await mc.enterRpg({})).ok, true);
+    fakeNow += 600_000;
+    assert.equal(mc.getRpgPendingMs(fakeNow, 3), 4_200_000, '同槽再次進 2D 須保留未結清待補並接續累計');
+    const fz = mc.freezeRpgReturn(fakeNow);
+    assert.equal(fz.entryMap, 'zone_33', 'freezeRpgReturn 須附帶進場地圖供防換圖領獎檢核');
+
+    // 2. P2-3：0～60ms 尚未 boot 完成（isBooted===false）立即銷毀須延後至 ready 事件，零報錯零殘留
+    let readyCb = null;
+    let destroyCalled = 0;
+    let loopStopped = 0;
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    const docL = new Set();
+    globalThis.document = {
+        addEventListener: (_t, fn) => docL.add(fn),
+        removeEventListener: (_t, fn) => docL.delete(fn)
+    };
+    globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+        const fakePhaser = {
+            GameObjects: { Graphics: { TargetCamera: { scene: { id: 'early' }, sceneManager: {}, scaleManager: {} } } },
+            Game: function EarlyGame() {
+                this.isBooted = false;
+                this.pendingDestroy = false;
+                this.loop = { stop: () => { loopStopped++; } };
+                this.events = {
+                    once: (ev, cb) => { if (ev === 'ready') readyCb = cb; },
+                    removeAllListeners: () => {}
+                };
+                this.destroy = () => { destroyCalled++; this.pendingDestroy = true; };
+                this.step = () => { this.pendingDestroy = false; };
+                globalThis.document.addEventListener('visibilitychange', () => {});
+            }
+        };
+        const h = assetsMod.createPhaserTracked(fakePhaser, {});
+        assetsMod.destroyPhaserClean(h);
+        assert.equal(loopStopped, 1, '尚未 boot 完成時應先停止 loop');
+        assert.equal(destroyCalled, 0, 'isBooted===false 時不可提前同步 destroy 導致 sys 拋錯');
+        assert.equal(typeof readyCb, 'function', '須掛上 ready 事件延遲銷毀');
+        readyCb();
+        assert.equal(destroyCalled, 1, 'ready 觸發後應立即完成銷毀');
+        assert.equal(docL.size, 0, '延遲銷毀後應拆除所有追蹤之監聽器');
+        assert.equal(fakePhaser.GameObjects.Graphics.TargetCamera.scene, null, 'TargetCamera 須清空參照');
+    } finally {
+        globalThis.document = prevDoc;
+        globalThis.window = prevWin;
+    }
 });
