@@ -46,51 +46,35 @@
         return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
     }
 
+    var BAG_SUBBAR = [
+        { id: 'native', label: '背包清單' },
+        { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true } },
+        { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true } }
+    ];
     var SUBBAR_GROUPS = {
         equip: [
             { id: 'native', label: '角色裝備' },
-            { id: 'sim_ab', label: '配裝比較', section: 'sim', opts: { compact: true, subTab: 'ab', hideSimSubTabs: true, showExpandBtn: true } },
-            { id: 'sim_calc', label: '強化試算', section: 'sim', opts: { compact: true, subTab: 'calc', hideSimSubTabs: true, showExpandBtn: true } }
+            { id: 'sim_ab', label: '配裝比較', section: 'sim', opts: { compact: true, subTab: 'ab', hideSimSubTabs: true } },
+            { id: 'sim_calc', label: '強化試算', section: 'sim', opts: { compact: true, subTab: 'calc', hideSimSubTabs: true } }
         ],
-        weapons: [
-            { id: 'native', label: '背包清單' },
-            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
-        ],
-        armors: [
-            { id: 'native', label: '背包清單' },
-            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
-        ],
-        items: [
-            { id: 'native', label: '背包清單' },
-            { id: 'enhance', label: '連衝強化', section: 'enhance', opts: { compact: true, showExpandBtn: true } },
-            { id: 'bag', label: '清倉／倉庫', section: 'bag', opts: { compact: true, showExpandBtn: true } }
-        ],
+        weapons: BAG_SUBBAR,
+        armors: BAG_SUBBAR,
+        items: BAG_SUBBAR,
         audit: [
             { id: 'native', label: '本圖統計' },
-            { id: 'analytics', label: '掛機總覽', section: 'analytics', opts: { compact: true, showExpandBtn: true } },
+            { id: 'analytics', label: '掛機總覽', section: 'analytics', opts: { compact: true } },
             { id: 'history', label: '離線紀錄', custom: 'history' },
             { id: 'vault', label: '存檔備份', custom: 'vault' }
         ],
         automation: [
             { id: 'native', label: '掛機設定' },
-            { id: 'smartafk', label: '智慧掛機', section: 'smartafk', opts: { compact: true, showExpandBtn: true } },
-            { id: 'sandbox', label: '魔改沙盒', section: 'sandbox', opts: { compact: true, showExpandBtn: true } },
+            { id: 'smartafk', label: '智慧掛機', section: 'smartafk', opts: { compact: true } },
+            { id: 'sandbox', label: '魔改沙盒', section: 'sandbox', opts: { compact: true } },
             { id: 'plugins', label: '系統與外掛', custom: 'plugins' }
         ]
     };
 
     var BAG_TABS = ['weapons', 'armors', 'items'];
-    var SNAPSHOT_ERR_MAP = {
-        sandbox_active: '請先退出魔改沙盒再進行存檔備份或還原',
-        not_found: '找不到指定的存檔備份',
-        not_active_writer: '目前為唯讀分頁，請關閉其他遊戲分頁後再還原',
-        stale_tab_reload: '其他分頁可能已更新存檔，請先重新整理頁面再操作',
-        pre_backup_failed: '還原前建立自動備份失敗，已保留目前進度',
-        rollback_failed: '還原失敗且無法自動回復，請使用「還原前自動備份」復原',
-        checksum_mismatch: '備份資料驗證未通過，已保留目前進度'
-    };
 
     var state = {
         initialized: false,
@@ -101,8 +85,6 @@
         inSquadRender: false,
         assistTimer: null,
         assistAdvice: [],
-        assistPopoverOpen: false,
-        rpgQuickPopoverOpen: false,
         rpgBadgeSig: '',
         bossLedgerCache: null,
         mercScanCache: null,
@@ -157,27 +139,6 @@
             'html.l1-integrated #mod-rpg-status-badge[data-kind="intel"]{display:inline-block;background:#0e7490;color:#ecfeff;border:1px solid #22d3ee;}',
             'html.l1-integrated #mod-rpg-status-badge[data-kind="rush"]{display:inline-block;background:#92400e;color:#fef3c7;border:1px solid #f59e0b;}',
             'html.l1-integrated #mod-rpg-status-badge[data-kind="ready"]{display:inline-block;background:#14532d;color:#dcfce7;border:1px solid #4ade80;}',
-            'html.l1-integrated #mod-rpg-quick-btn{background:#1e1912;color:#f3d286;border:1px solid #8a6d3f;border-radius:5px;padding:4px 7px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}',
-            'html.l1-integrated #mod-rpg-quick-btn:hover{border-color:#f0c978;background:#2f2416;}',
-            '#mod-rpg-quick-pop{display:none;position:fixed;z-index:160100;width:316px;max-width:calc(100vw - 16px);max-height:78vh;flex-direction:column;background:#120f0c;border:1px solid #9a7944;border-radius:4px;color:#efe2c4;box-shadow:0 14px 36px rgba(0,0,0,0.88);overflow:hidden;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;}',
-            '#mod-rpg-quick-pop .mrqp-hd{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid #4a3a24;background:linear-gradient(180deg,#2a2015,#16110c);font-size:12.5px;font-weight:700;color:#f3d286;}',
-            '#mod-rpg-quick-pop .mrqp-close{background:#231b13;color:#e4d3b0;border:1px solid #755b35;padding:2px 7px;font-size:11px;cursor:pointer;}',
-            '#mod-rpg-quick-pop .mrqp-body{padding:9px 10px;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:11.5px;}',
-            '#mod-rpg-quick-pop .mrqp-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}',
-            '#mod-rpg-quick-pop .mrqp-kpi-box{padding:5px 6px;background:#1a1510;border:1px solid #4d3c26;text-align:center;}',
-            '#mod-rpg-quick-pop .mrqp-kpi-lbl{font-size:10px;color:#b8a88a;}',
-            '#mod-rpg-quick-pop .mrqp-kpi-val{font-size:13px;font-weight:800;color:#f5d57a;margin-top:2px;}',
-            '#mod-rpg-quick-pop .mrqp-kpi-val.is-intel{color:#67e8f9;}',
-            '#mod-rpg-quick-pop .mrqp-list{display:flex;flex-direction:column;gap:4px;}',
-            '#mod-rpg-quick-pop .mrqp-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 7px;background:#19140f;border:1px solid #3f3120;}',
-            '#mod-rpg-quick-pop .mrqp-tag{font-size:10.5px;font-weight:700;padding:1px 5px;border:1px solid #5c492e;}',
-            '#mod-rpg-quick-pop .mrqp-tag.is-intel{background:#083344;border-color:#22d3ee;color:#a5f3fc;}',
-            '#mod-rpg-quick-pop .mrqp-tag.is-ready{background:#14361d;border-color:#4ade80;color:#bbf7d0;}',
-            '#mod-rpg-quick-pop .mrqp-tag.is-cd{background:#241c13;border-color:#785c32;color:#fbbf24;}',
-            '#mod-rpg-quick-pop .mrqp-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 10px;border-top:1px solid #4a3a24;background:#16110c;}',
-            '#mod-rpg-quick-pop .mrqp-act{padding:6px 7px;font-size:11.5px;font-weight:700;cursor:pointer;background:linear-gradient(180deg,#4b3921,#241a0d);color:#f3e4bf;border:1px solid #a8864c;}',
-            '#mod-rpg-quick-pop .mrqp-act.is-primary{background:linear-gradient(180deg,#6e4e22,#3a270f);border-color:#e8c474;color:#fff6dd;}',
-            '#mod-rpg-quick-pop .mrqp-act:hover{filter:brightness(1.12);}',
             '#mod-mobile-recruit-box{display:flex;flex-direction:column;gap:6px;padding:7px;background:rgba(18,15,11,0.92);border:1px solid #7d6239;color:#efe2c4;font-size:11.5px;}',
             '#mod-mobile-recruit-box .mmr-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}',
             '#mod-mobile-recruit-box .mmr-btns{display:flex;gap:5px;flex-wrap:wrap;}',
@@ -198,24 +159,6 @@
             'html.l1-integrated #mod-assist-badge-m{background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:2px;margin-left:4px;}',
             'html.l1-integrated #mod-assist-badge[data-level="high"],html.l1-integrated #mod-assist-badge-m[data-level="high"]{border-color:#ef4444;color:#fecaca;}',
             'html.l1-integrated #mod-assist-badge[data-level="medium"],html.l1-integrated #mod-assist-badge-m[data-level="medium"]{border-color:#f59e0b;color:#fde68a;}',
-            '#mod-assist-popover{display:none;position:fixed;z-index:160000;max-height:76vh;flex-direction:column;background:#0f172a;border:1px solid #475569;border-radius:8px;color:#e2e8f0;box-shadow:0 14px 36px rgba(0,0,0,0.85);overflow:hidden;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif;}',
-            '#mod-assist-popover .mod-assist-hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #1e293b;background:#0b1220;font-size:13px;}',
-            '#mod-assist-popover #mod-assist-pop-close{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:12px;}',
-            '#mod-assist-popover #mod-assist-pop-body{padding:10px 12px;overflow:auto;display:flex;flex-direction:column;gap:8px;}',
-            '#mod-assist-popover .mod-assist-status{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#94a3b8;padding:5px 8px;background:#0b1220;border:1px solid #1e293b;border-radius:6px;}',
-            '#mod-assist-popover .mod-assist-mode{padding:1px 6px;border-radius:4px;font-weight:700;color:#fff;}',
-            '#mod-assist-popover .mod-assist-mode.is-formal{background:#0f766e;}',
-            '#mod-assist-popover .mod-assist-mode.is-sandbox{background:#6b21a8;}',
-            '#mod-assist-popover .mod-assist-list{display:flex;flex-direction:column;gap:6px;}',
-            '#mod-assist-popover .mod-assist-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:#0b1220;border:1px solid #1e293b;border-left:3px solid #38bdf8;border-radius:6px;}',
-            '#mod-assist-popover .mod-assist-item[data-level="high"]{border-left-color:#ef4444;}',
-            '#mod-assist-popover .mod-assist-item[data-level="medium"]{border-left-color:#f59e0b;}',
-            '#mod-assist-popover .mod-assist-title{font-size:12px;font-weight:700;color:#f8fafc;}',
-            '#mod-assist-popover .mod-assist-detail{font-size:11px;color:#94a3b8;margin-top:2px;}',
-            '#mod-assist-popover .mod-assist-go{background:#1e40af;color:#fff;border:1px solid #60a5fa;border-radius:4px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;}',
-            '#mod-assist-popover .mod-assist-empty{padding:12px;text-align:center;font-size:12px;color:#94a3b8;background:#0b1220;border-radius:6px;}',
-            '#mod-assist-popover .mod-assist-foot{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;padding:8px 12px;border-top:1px solid #1e293b;background:#0b1220;}',
-            '#mod-assist-popover .mod-assist-foot button{flex:1;min-width:90px;background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:5px 7px;font-size:11px;font-weight:700;cursor:pointer;}',
             'html.l1-integrated #mod-right-subbar{display:flex;gap:4px;flex-wrap:wrap;padding:5px 6px;background:#0f172a;border:1px solid #334155;border-radius:6px;}',
             'html.l1-integrated #mod-right-subbar.hidden{display:none !important;}',
             'html.l1-integrated #mod-right-subbar .mod-subtab-btn{flex:1 1 auto;padding:4px 8px;font-size:12px;font-weight:700;background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;cursor:pointer;white-space:nowrap;}',
@@ -1053,105 +996,15 @@
         return sum;
     }
 
-    function ensureRpgQuickPopover() {
-        var pop = document.getElementById('mod-rpg-quick-pop');
-        if (pop) return pop;
-        pop = document.createElement('div');
-        pop.id = 'mod-rpg-quick-pop';
-        pop.innerHTML =
-            '<div class="mrqp-hd">' +
-                '<span>討伐殿堂即時戰況</span>' +
-                '<button type="button" class="mrqp-close" id="mod-rpg-quick-close">關閉</button>' +
-            '</div>' +
-            '<div class="mrqp-body" id="mod-rpg-quick-body"></div>' +
-            '<div class="mrqp-acts" id="mod-rpg-quick-acts">' +
-                '<button type="button" class="mrqp-act is-primary" data-mrqp-go="single">單王討伐</button>' +
-                '<button type="button" class="mrqp-act" data-mrqp-go="rush">連戰試煉</button>' +
-                '<button type="button" class="mrqp-act" data-mrqp-go="chronicle">亞丁英靈名冊</button>' +
-                '<button type="button" class="mrqp-act" data-mrqp-go="recruit">16 槽傭兵快召</button>' +
-            '</div>';
-        document.body.appendChild(pop);
-        pop.querySelector('#mod-rpg-quick-close').addEventListener('click', closeRpgQuickPopover);
-        pop.querySelector('#mod-rpg-quick-acts').addEventListener('click', function (ev) {
-            var actBtn = ev.target && ev.target.closest('[data-mrqp-go]');
-            if (!actBtn) return;
-            var go = actBtn.getAttribute('data-mrqp-go');
-            closeRpgQuickPopover();
-            if (go === 'recruit') {
-                navigate('workbench:recruit');
-                return;
-            }
+    // v6.0.4：移除重複戰況小彈窗與按鈕，保留主標題列「討伐殿堂」與徽章及底部殿堂分頁
+    function openRpgQuickPopover() {
+        triggerRpgWarmup();
+        if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
             var sum = computeBossHallBridgeSummary();
-            triggerRpgWarmup();
-            if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
-                root.MOD_RPG.open({
-                    autoOpenBossHall: true,
-                    initialHallMode: go,
-                    selectedBossId: sum.badge.focusBossId || 'blackelder'
-                });
-            }
-        });
-        return pop;
-    }
-
-    function renderRpgQuickPopover() {
-        var body = document.getElementById('mod-rpg-quick-body');
-        if (!body) return;
-        var sum = computeBossHallBridgeSummary();
-        var merc = scanAccountMercenarySlots();
-        var rowsHtml = sum.rushes.map(function (r) {
-            var cls = r.ready ? 'is-ready' : 'is-cd';
-            return '<div class="mrqp-row"><span>' + esc(r.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(r.statusText) + '</span></div>';
-        }).join('') + sum.bosses.filter(function (b) { return b.intelCount > 0 || !b.ready; }).map(function (b) {
-            var cls = b.intelCount > 0 ? 'is-intel' : 'is-cd';
-            return '<div class="mrqp-row"><span>' + esc(b.name) + '</span><span class="mrqp-tag ' + cls + '">' + esc(b.statusText) + '</span></div>';
-        }).join('');
-        if (!rowsHtml) {
-            rowsHtml = '<div class="mrqp-row"><span>全部首領與連戰試煉皆已就緒</span><span class="mrqp-tag is-ready">可立即開戰</span></div>';
+            root.MOD_RPG.open({ autoOpenBossHall: true, initialHallMode: sum.badge.focusHallMode || 'single', selectedBossId: sum.badge.focusBossId || 'blackelder' });
         }
-        body.innerHTML =
-            '<div class="mrqp-kpi">' +
-                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">王蹤情報</div><div class="mrqp-kpi-val' + (sum.totalIntel > 0 ? ' is-intel' : '') + '">' + sum.totalIntel + ' 份</div></div>' +
-                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">討伐印記</div><div class="mrqp-kpi-val">' + sum.totalSigils + ' 枚</div></div>' +
-                '<div class="mrqp-kpi-box"><div class="mrqp-kpi-lbl">傭兵團</div><div class="mrqp-kpi-val">' + merc.activeCount + '/' + merc.cap + '</div></div>' +
-            '</div>' +
-            '<div class="mrqp-list">' + rowsHtml + '</div>';
     }
-
-    function openRpgQuickPopover(anchorEl) {
-        var pop = ensureRpgQuickPopover();
-        renderRpgQuickPopover();
-        state.rpgQuickPopoverOpen = true;
-        pop.style.display = 'flex';
-        var vw = window.innerWidth || 1280;
-        var vh = window.innerHeight || 800;
-        var popW = Math.min(316, vw - 16);
-        var rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
-        var rawTop = rect ? (rect.bottom + 6) : 52;
-        var top = Math.max(8, Math.min(vh - 236, rawTop));
-        var left = rect ? Math.max(8, Math.min(vw - popW - 8, rect.right - popW)) : Math.max(8, vw - popW - 12);
-        var commWin = document.getElementById('l1-win-community');
-        if (commWin && commWin.offsetParent && commWin.getBoundingClientRect) {
-            var cr = commWin.getBoundingClientRect();
-            if (cr.width > 0 && cr.height > 0 && left < cr.right + 8 && (cr.right + 8 + popW) <= (vw - 8)) {
-                left = Math.round(cr.right + 8);
-            }
-        }
-        pop.style.top = top + 'px';
-        pop.style.left = left + 'px';
-        pop.style.maxHeight = Math.max(220, vh - top - 8) + 'px';
-    }
-
-    function closeRpgQuickPopover() {
-        state.rpgQuickPopoverOpen = false;
-        var pop = document.getElementById('mod-rpg-quick-pop');
-        if (pop) pop.style.display = 'none';
-    }
-
-    function toggleRpgQuickPopover(anchorEl) {
-        if (state.rpgQuickPopoverOpen) closeRpgQuickPopover();
-        else openRpgQuickPopover(anchorEl);
-    }
+    function closeRpgQuickPopover() { state.rpgQuickPopoverOpen = false; }
 
     function injectMapAndLoginButtons() {
         var hdrRight = document.querySelector('#map-view-panel > .panel-header > div');
@@ -1163,34 +1016,10 @@
             btn.innerHTML = '<span class="mod-rpg-lbl-full">討伐殿堂</span><span class="mod-rpg-lbl-short">討伐</span><span id="mod-rpg-status-badge" data-kind="cd"></span>';
             btn.addEventListener('pointerenter', triggerRpgWarmup, { once: true });
             btn.addEventListener('focus', triggerRpgWarmup, { once: true });
-            btn.addEventListener('click', function () {
-                triggerRpgWarmup();
-                var sum = computeBossHallBridgeSummary();
-                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
-                    root.MOD_RPG.open({
-                        autoOpenBossHall: true,
-                        initialHallMode: sum.badge.focusHallMode || 'single',
-                        selectedBossId: sum.badge.focusBossId || 'blackelder'
-                    });
-                }
-            });
-            var qBtn = document.createElement('button');
-            qBtn.type = 'button';
-            qBtn.id = 'mod-rpg-quick-btn';
-            qBtn.title = '檢視討伐殿堂即時戰況、印記與一鍵直飛';
-            qBtn.textContent = '戰況';
-            qBtn.addEventListener('click', function (ev) {
-                ev.stopPropagation();
-                toggleRpgQuickPopover(qBtn);
-            });
+            btn.addEventListener('click', openRpgQuickPopover);
             var pandoraBtn = document.getElementById('btn-pandora-shortcut');
-            if (pandoraBtn && pandoraBtn.parentNode === hdrRight) {
-                hdrRight.insertBefore(btn, pandoraBtn);
-                hdrRight.insertBefore(qBtn, pandoraBtn);
-            } else {
-                hdrRight.insertBefore(qBtn, hdrRight.firstChild);
-                hdrRight.insertBefore(btn, qBtn);
-            }
+            if (pandoraBtn && pandoraBtn.parentNode === hdrRight) hdrRight.insertBefore(btn, pandoraBtn);
+            else hdrRight.insertBefore(btn, hdrRight.firstChild);
         }
 
         var menu = document.getElementById('main-menu');
@@ -1208,17 +1037,13 @@
             });
             var startBtn = document.getElementById('btn-start-menu');
             var stgWrap = document.getElementById('afk-stg-wrap');
-            if (startBtn && startBtn.parentNode === menu) {
-                menu.insertBefore(lBtn, startBtn.nextSibling);
-            } else if (stgWrap && stgWrap.parentNode === menu) {
-                menu.insertBefore(lBtn, stgWrap);
-            } else {
-                menu.appendChild(lBtn);
-            }
+            if (startBtn && startBtn.parentNode === menu) menu.insertBefore(lBtn, startBtn.nextSibling);
+            else if (stgWrap && stgWrap.parentNode === menu) menu.insertBefore(lBtn, stgWrap);
+            else menu.appendChild(lBtn);
         }
     }
 
-    // ── ② 角色狀態標題列：🕯️ 助手徽章與抽屜 ────────────────────────────────
+    // ── ② 角色狀態標題列：助手徽章（v6.0.4 桌機統一開啟掛機助手視窗，移除重複小彈窗） ──
     function highestAdviceLevel(list) {
         if (!Array.isArray(list) || !list.length) return 'none';
         for (var i = 0; i < list.length; i++) {
@@ -1230,37 +1055,41 @@
         return 'low';
     }
 
+    function openAssistPopover() {
+        if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
+            if (typeof root.L1_WIN_MGR.toggle === 'function') root.L1_WIN_MGR.toggle('assistant');
+            return;
+        }
+        navigate('workbench:smartafk');
+    }
+    function closeAssistPopover() {
+        state.assistPopoverOpen = false;
+        if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive() && typeof root.L1_WIN_MGR.close === 'function') {
+            root.L1_WIN_MGR.close('assistant');
+        }
+    }
+
     function ensureAssistBadges() {
-        var hdr = document.querySelector('#status-panel > .panel-header');
-        if (hdr && !document.getElementById('mod-assist-badge')) {
+        var makeBadge = function (id, cntId) {
             var b = document.createElement('button');
             b.type = 'button';
-            b.id = 'mod-assist-badge';
-            b.title = '本地遊戲助手與系統狀態';
+            b.id = id;
+            b.title = '開啟掛機助手';
             b.setAttribute('data-level', 'none');
-            b.innerHTML = '<span class="mod-assist-ico" aria-hidden="true" style="display:inline-block;width:14px;height:15px;vertical-align:-3px;margin-right:2px;background:url(rpg/ui/l1_menu_icons_hd.png?v=l1hd2) 25% 100% / 500% 200% no-repeat;image-rendering:auto"></span><span id="mod-assist-cnt"></span>';
-            b.addEventListener('click', function (ev) {
-                ev.stopPropagation();
-                toggleAssistPopover(b);
-            });
+            b.innerHTML = '<span class="mod-assist-ico" aria-hidden="true" style="display:inline-block;width:14px;height:15px;vertical-align:-3px;margin-right:2px;background:url(rpg/ui/l1_menu_icons_hd.png?v=l1hd2) 25% 100% / 500% 200% no-repeat;image-rendering:auto"></span><span id="' + cntId + '"></span>';
+            b.addEventListener('click', function (ev) { ev.stopPropagation(); openAssistPopover(); });
+            return b;
+        };
+        var hdr = document.querySelector('#status-panel > .panel-header');
+        if (hdr && !document.getElementById('mod-assist-badge')) {
+            var b = makeBadge('mod-assist-badge', 'mod-assist-cnt');
             var stCls = document.getElementById('st-class');
             if (stCls && stCls.parentNode === hdr) hdr.insertBefore(b, stCls);
             else hdr.appendChild(b);
         }
-
         var msRow1 = document.querySelector('#m-status .ms-row1');
         if (msRow1 && !document.getElementById('mod-assist-badge-m')) {
-            var bm = document.createElement('button');
-            bm.type = 'button';
-            bm.id = 'mod-assist-badge-m';
-            bm.title = '本地遊戲助手與系統狀態';
-            bm.setAttribute('data-level', 'none');
-            bm.innerHTML = '<span class="mod-assist-ico" aria-hidden="true" style="display:inline-block;width:14px;height:15px;vertical-align:-3px;margin-right:2px;background:url(rpg/ui/l1_menu_icons_hd.png?v=l1hd2) 25% 100% / 500% 200% no-repeat;image-rendering:auto"></span><span id="mod-assist-cnt-m"></span>';
-            bm.addEventListener('click', function (ev) {
-                ev.stopPropagation();
-                toggleAssistPopover(bm);
-            });
-            msRow1.appendChild(bm);
+            msRow1.appendChild(makeBadge('mod-assist-badge-m', 'mod-assist-cnt-m'));
         }
     }
 
@@ -1279,118 +1108,12 @@
         ensureAssistBadges();
         if (!isGameVisible() || !hasLoadedPlayer()) return state.assistAdvice;
         if (root.MOD_ASSISTANT && typeof root.MOD_ASSISTANT.getLiveAdvice === 'function') {
-            try {
-                state.assistAdvice = await root.MOD_ASSISTANT.getLiveAdvice();
-            } catch (e) {}
+            try { state.assistAdvice = await root.MOD_ASSISTANT.getLiveAdvice(); } catch (e) {}
         } else {
             state.assistAdvice = [];
         }
         applyBadgeAppearance(state.assistAdvice);
-        if (state.assistPopoverOpen) renderAssistPopoverContent();
         return state.assistAdvice;
-    }
-
-    function renderAssistPopoverContent() {
-        var pop = document.getElementById('mod-assist-popover');
-        if (!pop) return;
-        var body = pop.querySelector('#mod-assist-pop-body');
-        if (!body) return;
-
-        var sbActive = isSandboxRunning();
-        var diag = root.MOD_DIAG && typeof root.MOD_DIAG.collectReport === 'function' ? root.MOD_DIAG.collectReport() : null;
-        var rt = diag && diag.runtime;
-        var lsPct = (root.MOD_ASSISTANT && typeof root.MOD_ASSISTANT.estimateLocalStoragePct === 'function')
-            ? root.MOD_ASSISTANT.estimateLocalStoragePct()
-            : 0;
-
-        var statusHtml = [
-            '<div class="mod-assist-status">',
-            '  <span class="mod-assist-mode ' + (sbActive ? 'is-sandbox' : 'is-formal') + '">' + (sbActive ? '🧪 獨立沙盒模式' : '🛡️ 正式放置模式') + '</span>',
-            '  <span>讀寫：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span>',
-            '</div>'
-        ].join('');
-
-        var topAdvice = (state.assistAdvice || []).slice(0, 5);
-        var adviceHtml = topAdvice.length ? topAdvice.map(function (a) {
-            return '<div class="mod-assist-item" data-level="' + esc(a.level || 'low') + '">'
-                + '<div class="mod-assist-txt"><div class="mod-assist-title">' + esc(a.title) + '</div><div class="mod-assist-detail">' + esc(a.detail) + '</div></div>'
-                + '<button type="button" class="mod-assist-go" data-assist-go="' + esc(a.actionTarget) + '">' + esc(a.actionLabel) + '</button>'
-                + '</div>';
-        }).join('') : '<div class="mod-assist-empty">目前角色與儲存狀態良好，無急需處理事項。</div>';
-
-        body.innerHTML = statusHtml + '<div class="mod-assist-list">' + adviceHtml + '</div>';
-        body.querySelectorAll('[data-assist-go]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var tgt = btn.getAttribute('data-assist-go');
-                closeAssistPopover();
-                navigate(tgt);
-            });
-        });
-    }
-
-    function positionAssistPopover(pop, anchorEl) {
-        if (!pop) return;
-        var vw = root.innerWidth || 1280;
-        var vh = root.innerHeight || 800;
-        var rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : { left: 16, bottom: 80, right: 200, top: 40 };
-        var width = Math.min(360, vw - 24);
-        var left = Math.max(12, Math.min(rect.left, vw - width - 12));
-        var top = Math.min(rect.bottom + 6, Math.max(48, vh - 320));
-        pop.style.width = width + 'px';
-        pop.style.left = left + 'px';
-        pop.style.top = top + 'px';
-    }
-
-    function openAssistPopover(anchorEl) {
-        var pop = document.getElementById('mod-assist-popover');
-        if (!pop) {
-            pop = document.createElement('div');
-            pop.id = 'mod-assist-popover';
-            pop.innerHTML = [
-                '<div class="mod-assist-hd">',
-                '  <strong>🕯️ 本地遊戲助手與診斷</strong>',
-                '  <button type="button" id="mod-assist-pop-close" title="關閉">✕</button>',
-                '</div>',
-                '<div id="mod-assist-pop-body">載入中…</div>',
-                '<div class="mod-assist-foot">',
-                '  <button type="button" data-pop-nav="vault">💾 存檔備份</button>',
-                '  <button type="button" data-pop-nav="settings:plugins">🔌 系統與外掛</button>',
-                '  <button type="button" data-pop-wb="1">🧰 寬版工作台</button>',
-                '</div>'
-            ].join('');
-            document.body.appendChild(pop);
-            pop.querySelector('#mod-assist-pop-close').addEventListener('click', closeAssistPopover);
-            pop.querySelectorAll('[data-pop-nav]').forEach(function (b) {
-                b.addEventListener('click', function () {
-                    var tgt = b.getAttribute('data-pop-nav');
-                    closeAssistPopover();
-                    navigate(tgt);
-                });
-            });
-            var wbBtn = pop.querySelector('[data-pop-wb]');
-            if (wbBtn) {
-                wbBtn.addEventListener('click', function () {
-                    closeAssistPopover();
-                    if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open();
-                });
-            }
-        }
-        state.assistPopoverOpen = true;
-        pop.style.display = 'flex';
-        positionAssistPopover(pop, anchorEl);
-        renderAssistPopoverContent();
-        refreshAssistBadge();
-    }
-
-    function closeAssistPopover() {
-        state.assistPopoverOpen = false;
-        var pop = document.getElementById('mod-assist-popover');
-        if (pop) pop.style.display = 'none';
-    }
-
-    function toggleAssistPopover(anchorEl) {
-        if (state.assistPopoverOpen) closeAssistPopover();
-        else openAssistPopover(anchorEl);
     }
 
     // ── ③ 左欄隊伍與夥伴（#squad-panel）→ 第 3 分頁「戰術指揮」 ─────────────
@@ -1453,22 +1176,10 @@
                 sqBody.insertBefore(box, sqBody.firstChild);
                 box.addEventListener('click', function (ev) {
                     var fillBtn = ev.target && ev.target.closest('[data-mmr-fill]');
-                    if (fillBtn) {
-                        var res = quickFillBestMercenaries();
-                        renderMobileRecruitBox(res && res.message, !(res && res.ok));
-                        return;
-                    }
                     var refBtn = ev.target && ev.target.closest('[data-mmr-refresh]');
-                    if (refBtn) {
-                        var rRes = quickRefreshAllMercenaries();
-                        renderMobileRecruitBox(rRes && rRes.message, !(rRes && rRes.ok));
-                        return;
-                    }
                     var togBtn = ev.target && ev.target.closest('[data-mmr-slot]');
-                    if (togBtn) {
-                        var tRes = quickToggleMercenarySlot(togBtn.getAttribute('data-mmr-slot'));
-                        renderMobileRecruitBox(tRes && tRes.message, !(tRes && tRes.ok));
-                    }
+                    var res = fillBtn ? quickFillBestMercenaries() : (refBtn ? quickRefreshAllMercenaries() : (togBtn ? quickToggleMercenarySlot(togBtn.getAttribute('data-mmr-slot')) : null));
+                    if (res) renderMobileRecruitBox(res.message, !res.ok);
                 });
             }
             var scan = scanAccountMercenarySlots();
@@ -1584,281 +1295,105 @@
         try {
             if (typeof localStorage !== 'undefined') {
                 for (var s = 1; s <= 16; s++) {
-                    var raw = localStorage.getItem('afk_hist_' + s);
-                    if (!raw) continue;
-                    var arr = JSON.parse(raw);
+                    var arr = JSON.parse(localStorage.getItem('afk_hist_' + s) || 'null');
                     if (!Array.isArray(arr) || !arr.length) continue;
                     var sum = (typeof slotSummary === 'function') ? slotSummary(s) : null;
                     var rName = (sum && (sum.name || sum.cls)) || ('存檔 ' + s);
-                    arr.slice(-3).forEach(function (entry) {
-                        histRows.push({ slot: s, role: rName, entry: entry });
-                    });
+                    arr.slice(-3).forEach(function (entry) { histRows.push({ role: rName, entry: entry }); });
                 }
             }
         } catch (e) {}
         histRows.sort(function (a, b) {
-            var ta = Number((a.entry && (a.entry.to || a.entry.ts || a.entry.end)) || 0);
-            var tb = Number((b.entry && (b.entry.to || b.entry.ts || b.entry.end)) || 0);
-            return tb - ta;
+            return Number((b.entry && (b.entry.to || b.entry.ts || b.entry.end)) || 0) - Number((a.entry && (a.entry.to || a.entry.ts || a.entry.end)) || 0);
         });
-
-        var hasFullModal = !!(root.AFK_SETTINGS && Array.isArray(root.AFK_SETTINGS._items) && root.AFK_SETTINGS._items.some(function (it) {
-            return it && String(it.label || '').indexOf('離線') >= 0;
-        }));
-
+        var histItem = root.AFK_SETTINGS && Array.isArray(root.AFK_SETTINGS._items)
+            ? root.AFK_SETTINGS._items.find(function (it) { return it && String(it.label || '').indexOf('離線') >= 0; }) : null;
         var cards = histRows.slice(0, 8).map(function (row) {
             var e = row.entry || {};
             var endTs = Number(e.to || e.ts || e.end || 0);
             var timeStr = endTs ? new Date(endTs).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '最近離線';
             var durMin = Math.round(Number(e.durMs || e.ms || 0) / 60000);
-            var expVal = Number(e.exp || 0).toLocaleString();
-            var goldVal = Number(e.gold || 0).toLocaleString();
-            var mapName = e.mapName || e.map || '未知獵場';
-            return '<div style="background:#0b1220;border:1px solid #334155;border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px">'
-                + '<div style="display:flex;justify-content:space-between;gap:6px"><strong style="color:#fde68a">' + esc(row.role) + '</strong><span style="color:#94a3b8;font-size:11px">' + esc(timeStr) + (durMin > 0 ? (' · ' + durMin + '分') : '') + '</span></div>'
-                + '<div style="color:#cbd5e1;font-size:11px">獵場：' + esc(mapName) + '</div>'
-                + '<div style="display:flex;gap:12px;font-size:11px"><span style="color:#7dd3fc">EXP +' + expVal + '</span><span style="color:#fde047">金幣 +' + goldVal + '</span></div>'
-                + '</div>';
+            return '<div style="background:#0b1220;border:1px solid #334155;border-radius:6px;padding:7px 9px;font-size:12px">'
+                + '<div style="display:flex;justify-content:space-between"><strong style="color:#fde68a">' + esc(row.role) + '</strong><span style="color:#94a3b8;font-size:11px">' + esc(timeStr) + (durMin > 0 ? (' · ' + durMin + '分') : '') + '</span></div>'
+                + '<div style="color:#cbd5e1;font-size:11px">獵場：' + esc(e.mapName || e.map || '未知獵場') + '｜EXP +' + Number(e.exp || 0).toLocaleString() + '｜金幣 +' + Number(e.gold || 0).toLocaleString() + '</div></div>';
         }).join('');
-
-        pane.innerHTML = [
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
-            '  <span style="font-size:12px;font-weight:700;color:#fde68a">⏱️ 離線掛機近期摘要（唯讀）</span>',
-            hasFullModal ? '  <button type="button" id="mod-inline-hist-full" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px;font-weight:700">📜 完整比較視窗</button>' : '',
-            '</div>',
-            '<div style="display:flex;flex-direction:column;gap:6px">' + (cards || '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:12px;background:#0b1220;border:1px solid #334155;border-radius:6px">尚無離線掛機結算紀錄（登出放置後自動紀錄）。</div>') + '</div>'
-        ].join('');
-
+        pane.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:12px;color:#fde68a">離線掛機近期摘要（唯讀）</strong>'
+            + (histItem ? '<button type="button" id="mod-inline-hist-full" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px;font-weight:700">完整比較視窗</button>' : '')
+            + '</div><div style="display:flex;flex-direction:column;gap:6px">' + (cards || '<div style="padding:14px;text-align:center;color:#94a3b8;font-size:12px">尚無離線掛機結算紀錄。</div>') + '</div>';
         var fullBtn = pane.querySelector('#mod-inline-hist-full');
-        if (fullBtn) {
-            fullBtn.addEventListener('click', function () {
-                var item = root.AFK_SETTINGS && Array.isArray(root.AFK_SETTINGS._items)
-                    ? root.AFK_SETTINGS._items.find(function (it) { return it && String(it.label || '').indexOf('離線') >= 0; })
-                    : null;
-                if (item && typeof item.onClick === 'function') item.onClick();
-            });
-        }
+        if (fullBtn && histItem && typeof histItem.onClick === 'function') fullBtn.addEventListener('click', histItem.onClick);
     }
 
-    async function renderCustomVault(pane) {
+    // v6.0.4：消除重複的快照 CRUD 清單，統一委派 MOD_PRIVATE_HUB.openVaultModal()
+    function renderCustomVault(pane) {
         var sbOn = isSandboxRunning();
         var diag = root.MOD_DIAG && typeof root.MOD_DIAG.collectReport === 'function' ? root.MOD_DIAG.collectReport() : null;
         var rt = diag && diag.runtime;
         var lsPct = root.MOD_ASSISTANT && typeof root.MOD_ASSISTANT.estimateLocalStoragePct === 'function' ? root.MOD_ASSISTANT.estimateLocalStoragePct() : 0;
-
-        pane.innerHTML = [
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">',
-            '  <strong style="font-size:12px;color:#fde68a">💾 存檔保險箱與空間診斷</strong>',
-            '  <button type="button" id="mod-ivault-modal-btn" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px;font-weight:700">⛶ 獨立視窗</button>',
-            '</div>',
-            '<div style="display:flex;gap:6px;flex-wrap:wrap">',
-            '  <button type="button" id="mod-ivault-now" ' + (sbOn ? 'disabled title="請先退出魔改沙盒再操作" ' : '') + 'style="background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;padding:5px 10px;cursor:' + (sbOn ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700;opacity:' + (sbOn ? '0.45' : '1') + '">+ 建立新備份</button>',
-            '  <button type="button" id="mod-ivault-pin" ' + (sbOn ? 'disabled title="請先退出魔改沙盒再操作" ' : '') + 'style="background:#0f766e;color:#fff;border:1px solid #14b8a6;border-radius:5px;padding:5px 10px;cursor:' + (sbOn ? 'not-allowed' : 'pointer') + ';font-size:12px;font-weight:700;opacity:' + (sbOn ? '0.45' : '1') + '">📌 鎖定備份</button>',
-            '  <button type="button" id="mod-ivault-diag" style="background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 10px;cursor:pointer;font-size:12px">📊 重新量測</button>',
-            '</div>',
-            '<div id="mod-ivault-status" style="padding:6px 9px;font-size:11px;border-radius:6px;background:#0b1220;border:1px solid #334155;color:' + (sbOn ? '#fbbf24' : '#93c5fd') + '">'
-                + (sbOn
-                    ? '目前處於魔改沙盒模式，請先退出沙盒再建立或還原存檔備份。'
-                    : ('模式：' + (rt && rt.mode === 'RPG' ? '2D 斜角 RPG' : '經典放置') + ' ｜ 寫入：' + (rt && rt.isWriter ? '主控' : '唯讀') + ' ｜ 空間：' + lsPct + '%'))
-                + '</div>',
-            '<div id="mod-ivault-list" style="display:flex;flex-direction:column;gap:6px">載入中…</div>'
-        ].join('');
-
+        pane.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:6px;font-size:12px">'
+            + '<strong style="color:#fde68a">存檔保險箱與空間診斷</strong>'
+            + '<div style="color:' + (sbOn ? '#fbbf24' : '#93c5fd') + '">'
+            + (sbOn ? '目前處於魔改沙盒模式，請先退出沙盒再建立或還原備份。' : ('模式：' + (rt && rt.mode === 'RPG' ? '2D 斜角 RPG' : '經典放置') + ' ｜ 寫入：' + (rt && rt.isWriter ? '主控' : '唯讀') + ' ｜ 空間：' + lsPct + '%'))
+            + '</div>'
+            + '<button type="button" id="mod-ivault-modal-btn" style="align-self:flex-start;background:#0284c7;color:#fff;border:1px solid #38bdf8;border-radius:5px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">開啟存檔保險箱</button>'
+            + '</div>';
         var modalBtn = pane.querySelector('#mod-ivault-modal-btn');
         if (modalBtn) {
             modalBtn.addEventListener('click', function () {
-                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') {
-                    root.MOD_PRIVATE_HUB.openVaultModal();
-                }
+                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') root.MOD_PRIVATE_HUB.openVaultModal();
             });
         }
-
-        var statusEl = pane.querySelector('#mod-ivault-status');
-        var listEl = pane.querySelector('#mod-ivault-list');
-        async function loadList() {
-            if (!listEl) return;
-            if (!root.MOD_SNAPSHOTS) {
-                listEl.innerHTML = '<div style="color:#94a3b8;font-size:12px">備份功能尚未就緒，請重新整理頁面再試。</div>';
-                return;
-            }
-            try {
-                var list = await root.MOD_SNAPSHOTS.listSnapshots();
-                if (!list.length) {
-                    listEl.innerHTML = '<div style="color:#94a3b8;font-size:12px;padding:10px;background:#0b1220;border:1px solid #334155;border-radius:6px">目前尚無存檔備份，點擊上方按鈕即可建立第一份獨立備份。</div>';
-                    return;
-                }
-                var sbNow = isSandboxRunning();
-                listEl.innerHTML = list.map(function (s) {
-                    var t = new Date(s.createdAt).toLocaleString();
-                    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border:1px solid #334155;border-radius:6px;background:#0b1220;font-size:12px">'
-                        + '<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>' + (s.locked ? '📌 ' : '') + esc(s.label) + '</strong></div>'
-                        + '<div style="color:#94a3b8;font-size:11px">' + esc(t) + '｜' + esc(s.roleName) + (s.roleLv ? ' Lv.' + s.roleLv : '') + '</div></div>'
-                        + '<div style="display:flex;gap:5px;flex-shrink:0">'
-                        + '  <button type="button" data-iv-act="restore" data-iv-id="' + esc(s.id) + '" ' + (sbNow ? 'disabled ' : '') + 'style="background:#b45309;color:#fff;border:1px solid #f59e0b;border-radius:4px;padding:3px 8px;cursor:' + (sbNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sbNow ? '0.45' : '1') + '">還原</button>'
-                        + '  <button type="button" data-iv-act="del" data-iv-id="' + esc(s.id) + '" ' + (sbNow ? 'disabled ' : '') + 'style="background:#334155;color:#f87171;border:1px solid #475569;border-radius:4px;padding:3px 8px;cursor:' + (sbNow ? 'not-allowed' : 'pointer') + ';font-size:11px;opacity:' + (sbNow ? '0.45' : '1') + '">刪除</button>'
-                        + '</div></div>';
-                }).join('');
-            } catch (err) {
-                listEl.innerHTML = '<div style="color:#fca5a5;font-size:12px">無法讀取存檔備份。</div>';
-            }
-        }
-
-        var diagBtn = pane.querySelector('#mod-ivault-diag');
-        if (diagBtn) diagBtn.addEventListener('click', function () { renderCustomVault(pane); });
-        var nowBtn = pane.querySelector('#mod-ivault-now');
-        if (nowBtn) nowBtn.addEventListener('click', async function () {
-            if (isSandboxRunning()) { if (statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; } return; }
-            try {
-                var r = await root.MOD_SNAPSHOTS.createSnapshot('手動備份');
-                if (r && !r.ok && statusEl) { statusEl.textContent = r.message || SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
-            } catch (eNow) {
-                if (statusEl) { statusEl.textContent = '建立備份失敗，請稍後再試'; statusEl.style.color = '#fca5a5'; }
-            }
-            await loadList();
-        });
-        var pinBtn = pane.querySelector('#mod-ivault-pin');
-        if (pinBtn) pinBtn.addEventListener('click', async function () {
-            if (isSandboxRunning()) { if (statusEl) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; } return; }
-            try {
-                var r = await root.MOD_SNAPSHOTS.createSnapshot('重要里程碑備份', { locked: true });
-                if (r && !r.ok && statusEl) { statusEl.textContent = r.message || SNAPSHOT_ERR_MAP[r.reason] || '建立備份失敗'; statusEl.style.color = '#fca5a5'; }
-            } catch (ePin) {
-                if (statusEl) { statusEl.textContent = '建立備份失敗，請稍後再試'; statusEl.style.color = '#fca5a5'; }
-            }
-            await loadList();
-        });
-        if (listEl) listEl.addEventListener('click', async function (ev) {
-            var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-iv-act]') : null;
-            if (!btn) return;
-            var id = btn.getAttribute('data-iv-id');
-            var act = btn.getAttribute('data-iv-act');
-            if (act === 'del') {
-                if (isSandboxRunning()) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; return; }
-                try { await root.MOD_SNAPSHOTS.deleteSnapshot(id); } catch (eDel) {
-                    if (statusEl) { statusEl.textContent = '刪除備份失敗'; statusEl.style.color = '#fca5a5'; }
-                }
-                await loadList();
-            } else if (act === 'restore') {
-                if (isSandboxRunning()) { statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active; statusEl.style.color = '#fbbf24'; return; }
-                var ok = typeof confirm === 'function' ? confirm('還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？') : true;
-                if (!ok) return;
-                try {
-                    var res = await root.MOD_SNAPSHOTS.restoreSnapshot(id);
-                    if (res && res.ok) location.reload();
-                    else { statusEl.textContent = (res && (res.message || SNAPSHOT_ERR_MAP[res.reason])) || '還原失敗'; statusEl.style.color = '#fca5a5'; }
-                } catch (eRes) {
-                    if (statusEl) { statusEl.textContent = '還原時發生異常，請改用「還原前自動備份」復原'; statusEl.style.color = '#fca5a5'; }
-                }
-            }
-        });
-        await loadList();
     }
 
     function renderCustomPlugins(pane) {
-        var modToggles = [];
-        if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.list === 'function') {
-            modToggles = root.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); });
-        }
-
+        var modToggles = (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.list === 'function')
+            ? root.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); }) : [];
         var togglesHtml = modToggles.length ? modToggles.map(function (t) {
             var on = root.AFK_TOGGLES.enabled(t.id);
-            return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #1e293b;cursor:pointer;font-size:12px">'
-                + '<span><strong>' + esc(t.name) + '</strong><div style="font-size:10px;color:#94a3b8">' + esc(t.desc || '') + '</div></span>'
-                + '<input type="checkbox" data-inline-mod-toggle="' + esc(t.id) + '"' + (on ? ' checked' : '') + ' />'
-                + '</label>';
+            return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid #1e293b;cursor:pointer;font-size:12px">'
+                + '<span><strong>' + esc(t.name) + '</strong></span>'
+                + '<input type="checkbox" data-inline-mod-toggle="' + esc(t.id) + '"' + (on ? ' checked' : '') + ' /></label>';
         }).join('') : '<div style="padding:8px;color:#94a3b8;font-size:12px">目前沒有可調整的模組清單。</div>';
 
         var extraTools = [];
-        if (root.AFK_DEX_API && typeof root.AFK_DEX_API.open === 'function') {
-            extraTools.push({ id: 'dex', label: '怪物/掉落查詢', fn: function () { root.AFK_DEX_API.open(); } });
-        }
-        if (root.AFK_WIKI_API && typeof root.AFK_WIKI_API.open === 'function') {
-            extraTools.push({ id: 'wiki', label: '遊戲小百科', fn: function () { root.AFK_WIKI_API.open(); } });
-        }
-        [
-            { id: 'm-afk-nav-train', label: '🥊 木人場' },
-            { id: 'm-afk-nav-junkmgr', label: '🗑️ 廢品標記管理' },
-            { id: 'm-afk-nav-dograce', label: '🐕 賽狗場' },
-            { id: 'm-afk-nav-relicbatch', label: '🏺 遺物整理' }
-        ].forEach(function (spec) {
-            var orig = document.getElementById(spec.id);
-            if (orig) extraTools.push({ id: spec.id, label: spec.label, fn: function () { orig.click(); } });
+        if (root.AFK_DEX_API && typeof root.AFK_DEX_API.open === 'function') extraTools.push({ label: '怪物/掉落查詢', fn: function () { root.AFK_DEX_API.open(); } });
+        if (root.AFK_WIKI_API && typeof root.AFK_WIKI_API.open === 'function') extraTools.push({ label: '遊戲小百科', fn: function () { root.AFK_WIKI_API.open(); } });
+        [['m-afk-nav-train', '木人場'], ['m-afk-nav-junkmgr', '廢品標記管理'], ['m-afk-nav-dograce', '賽狗場'], ['m-afk-nav-relicbatch', '遺物整理']].forEach(function (sp) {
+            var orig = document.getElementById(sp[0]);
+            if (orig) extraTools.push({ label: sp[1], fn: function () { orig.click(); } });
         });
         if (root.AFK_SETTINGS && Array.isArray(root.AFK_SETTINGS._items)) {
-            root.AFK_SETTINGS._items.forEach(function (it, idx) {
-                if (!it || !it.label || typeof it.onClick !== 'function') return;
-                extraTools.push({ id: 'afkset_' + idx, label: it.label, fn: it.onClick });
+            root.AFK_SETTINGS._items.forEach(function (it) {
+                if (it && it.label && typeof it.onClick === 'function') extraTools.push({ label: it.label, fn: it.onClick });
             });
         }
+        var btnStyle = 'background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 8px;cursor:pointer;font-size:12px;font-weight:700';
+        pane.innerHTML = '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:8px">'
+            + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
+            + '<button type="button" id="mod-plg-all-toggles" style="' + btnStyle + ';color:#fde68a">全外掛開關面板</button>'
+            + '<button type="button" id="mod-plg-squad" style="' + btnStyle + '">隊伍戰術指揮</button>'
+            + '<button type="button" id="mod-plg-console" style="' + btnStyle + '">系統總控診斷</button>'
+            + extraTools.map(function (t, i) { return '<button type="button" data-plg-tool="' + i + '" style="' + btnStyle + '">' + esc(t.label) + '</button>'; }).join('')
+            + '</div></div>'
+            + '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;overflow:hidden">'
+            + '<div style="display:flex;justify-content:space-between;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b"><strong style="font-size:12px;color:#7dd3fc">私人擴充模組開關</strong><span id="mod-inline-toggle-hint" style="font-size:11px;color:#94a3b8">切換後重整生效</span></div>'
+            + togglesHtml + '</div>';
 
-        pane.innerHTML = [
-            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:8px">',
-            '  <div style="font-size:12px;font-weight:700;color:#fde68a">🛠️ 系統面板與常用工具</div>',
-            '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">',
-            '    <button type="button" id="mod-plg-all-toggles" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:6px 8px;cursor:pointer;font-size:12px;font-weight:700">🎛️ 全外掛開關面板</button>',
-            '    <button type="button" id="mod-plg-workbench" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:6px 8px;cursor:pointer;font-size:12px;font-weight:700">🧰 寬版工作台視窗</button>',
-            '    <button type="button" id="mod-plg-squad" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:6px 8px;cursor:pointer;font-size:12px;font-weight:700">⚔️ 隊伍戰術指揮</button>',
-            '    <button type="button" id="mod-plg-console" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:6px 8px;cursor:pointer;font-size:12px;font-weight:700">🩺 系統總控診斷</button>',
-            '  </div>',
-            extraTools.length ? ('  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid #1e293b;padding-top:8px">'
-                + extraTools.map(function (t, i) {
-                    return '<button type="button" data-plg-tool="' + i + '" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 8px;cursor:pointer;font-size:12px">' + esc(t.label) + '</button>';
-                }).join('')
-                + '</div>') : '',
-            '</div>',
-            '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;overflow:hidden">',
-            '  <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#111827;border-bottom:1px solid #1e293b">',
-            '    <strong style="font-size:12px;color:#7dd3fc">🔌 私人擴充模組開關</strong>',
-            '    <span id="mod-inline-toggle-hint" style="font-size:11px;color:#94a3b8">切換後重新整理生效</span>',
-            '  </div>',
-            togglesHtml,
-            '</div>'
-        ].join('');
-
-        var allTogBtn = pane.querySelector('#mod-plg-all-toggles');
-        if (allTogBtn) {
-            allTogBtn.addEventListener('click', function () {
-                if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.openPanel === 'function') root.AFK_TOGGLES.openPanel();
-            });
-        }
-        var wbBtn = pane.querySelector('#mod-plg-workbench');
-        if (wbBtn) {
-            wbBtn.addEventListener('click', function () {
-                if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open();
-            });
-        }
-        var sqBtn = pane.querySelector('#mod-plg-squad');
-        if (sqBtn) {
-            sqBtn.addEventListener('click', function () {
-                navigate('workbench:squad');
-            });
-        }
-        var conBtn = pane.querySelector('#mod-plg-console');
-        if (conBtn) {
-            conBtn.addEventListener('click', function () {
-                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openConsoleModal === 'function') {
-                    root.MOD_PRIVATE_HUB.openConsoleModal();
-                }
-            });
-        }
+        var bAll = pane.querySelector('#mod-plg-all-toggles');
+        if (bAll) bAll.addEventListener('click', function () { if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.openPanel === 'function') root.AFK_TOGGLES.openPanel(); });
+        var bSq = pane.querySelector('#mod-plg-squad');
+        if (bSq) bSq.addEventListener('click', function () { navigate('workbench:squad'); });
+        var bCon = pane.querySelector('#mod-plg-console');
+        if (bCon) bCon.addEventListener('click', function () { if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openConsoleModal === 'function') root.MOD_PRIVATE_HUB.openConsoleModal(); });
         pane.querySelectorAll('[data-plg-tool]').forEach(function (btn) {
-            var idx = parseInt(btn.getAttribute('data-plg-tool'), 10);
-            var tool = extraTools[idx];
-            if (tool && typeof tool.fn === 'function') {
-                btn.addEventListener('click', tool.fn);
-            }
+            var tool = extraTools[parseInt(btn.getAttribute('data-plg-tool'), 10)];
+            if (tool && typeof tool.fn === 'function') btn.addEventListener('click', tool.fn);
         });
         pane.querySelectorAll('[data-inline-mod-toggle]').forEach(function (chk) {
             chk.addEventListener('change', function () {
-                var id = chk.getAttribute('data-inline-mod-toggle');
-                if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.set === 'function') {
-                    root.AFK_TOGGLES.set(id, !!chk.checked);
-                }
+                if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.set === 'function') root.AFK_TOGGLES.set(chk.getAttribute('data-inline-mod-toggle'), !!chk.checked);
                 var hint = pane.querySelector('#mod-inline-toggle-hint');
-                if (hint) {
-                    hint.style.color = '#fbbf24';
-                    hint.textContent = '已更新開關設定，重新整理後生效';
-                }
+                if (hint) { hint.style.color = '#fbbf24'; hint.textContent = '已更新開關設定，重新整理後生效'; }
             });
         });
     }
@@ -1968,45 +1503,30 @@
         root.switchTab = wrapped;
     }
 
-    // ── ⑤ 共用倉庫標題列捷徑 ────────────────────────────────────────────────
+    // ── ⑤ 共用倉庫標題列捷徑（v6.0.4 導向背包整理視窗，不再開啟重複大彈窗） ──
     function injectWarehouseShortcut() {
         var hdr = document.getElementById('warehouse-window-drag');
         if (!hdr || document.getElementById('mod-wh-sidebyside-btn')) return;
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'mod-wh-sidebyside-btn';
-        btn.textContent = '並排整理';
-        btn.title = '開啟背包×倉庫並排整理與批次存倉';
+        btn.textContent = '背包整理';
+        btn.title = '前往背包整理與批次存倉';
         btn.addEventListener('click', function () {
-            if (root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open('bag');
+            if (!navigate('workbench:bag') && root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open('bag');
         });
         var closeBtn = document.getElementById('warehouse-window-close');
-        if (closeBtn && closeBtn.parentNode === hdr) {
-            hdr.insertBefore(btn, closeBtn);
-        } else {
-            hdr.appendChild(btn);
-        }
+        if (closeBtn && closeBtn.parentNode === hdr) hdr.insertBefore(btn, closeBtn);
+        else hdr.appendChild(btn);
     }
 
     // ── ⑤-B 選角右側古典石刻銘牌（掛機地點 / 離線時間 / 傳統掉裝開關） ──────
-    function isLineageThemeActive() {
-        return true;
-    }
-
-    function escapeHtmlInline(s) {
-        return String(s == null ? '' : s)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    }
-
     function syncLoadSelectedMeta() {
         if (typeof document === 'undefined') return false;
         var actionPanel = document.getElementById('load-action-panel');
         if (!actionPanel) return false;
         var meta = document.getElementById('mod-load-slot-meta');
-        if (!isEnabled() || !isLineageThemeActive()) {
+        if (!isEnabled()) {
             if (meta) meta.style.display = 'none';
             return false;
         }
@@ -2018,8 +1538,7 @@
         var selectedCard = document.querySelector('#load-slot-grid .load-slot-card.selected');
         var slot = selectedCard ? (parseInt(selectedCard.getAttribute('data-slot'), 10) || 0)
             : ((typeof root._loadSelectedSlot === 'number' && root._loadSelectedSlot > 0) ? root._loadSelectedSlot : 0);
-        var isFilled = !!(selectedCard && selectedCard.classList && selectedCard.classList.contains('filled'));
-        if (!slot || !isFilled) {
+        if (!slot || !(selectedCard && selectedCard.classList && selectedCard.classList.contains('filled'))) {
             meta.style.display = 'none';
             return false;
         }
@@ -2029,22 +1548,10 @@
             && (!root.AFK_TOGGLES || typeof root.AFK_TOGGLES.enabled !== 'function' || root.AFK_TOGGLES.enabled('traditional')));
 
         var lines = [];
-        if (info.sherine) {
-            var shTxt = info.sherine === 'mad' ? '狀態：瘋狂席琳' : '狀態：席琳世界';
-            lines.push('<div class="mod-lsm-line mod-lsm-sherine">' + escapeHtmlInline(shTxt) + '</div>');
-        }
-        if (info.mapName) {
-            lines.push('<div class="mod-lsm-line" title="' + escapeHtmlInline(info.mapName) + '">所在：' + escapeHtmlInline(info.mapName) + '</div>');
-        }
-        if (info.idleText) {
-            var cleanIdle = String(info.idleText).replace(/^⏱\s*已掛機\s*/, '').replace(/^⏱\s*/, '');
-            lines.push('<div class="mod-lsm-line mod-lsm-sub">離線：' + escapeHtmlInline(cleanIdle) + '</div>');
-        }
-
-        if (!lines.length && !tradEnabled) {
-            meta.style.display = 'none';
-            return false;
-        }
+        if (info.sherine) lines.push('<div class="mod-lsm-line mod-lsm-sherine">' + esc(info.sherine === 'mad' ? '狀態：瘋狂席琳' : '狀態：席琳世界') + '</div>');
+        if (info.mapName) lines.push('<div class="mod-lsm-line" title="' + esc(info.mapName) + '">所在：' + esc(info.mapName) + '</div>');
+        if (info.idleText) lines.push('<div class="mod-lsm-line mod-lsm-sub">離線：' + esc(String(info.idleText).replace(/^⏱\s*(已掛機\s*)?/, '')) + '</div>');
+        if (!lines.length && !tradEnabled) { meta.style.display = 'none'; return false; }
 
         var tradHtml = '';
         if (tradEnabled) {
@@ -2053,22 +1560,18 @@
                 + 'title="傳統模式(偽)：開啟的角色，打到／製作／潘朵拉來的裝備自帶隨機強化值（商店買的維持 +0）。隨時可改，只影響之後拿到的裝備。">'
                 + (isTradOn ? '◆ 傳統掉裝：開' : '◇ 傳統掉裝：關') + '</button>';
         }
-
         meta.innerHTML = lines.join('') + tradHtml;
         meta.style.display = 'block';
-
-        if (tradEnabled) {
-            var tradBtn = document.getElementById('mod-load-trad-btn');
-            if (tradBtn) {
-                tradBtn.addEventListener('click', function (ev) {
-                    if (ev && ev.stopPropagation) ev.stopPropagation();
-                    var next = !root.AFK_TRAD.isOn(slot);
-                    if (typeof root.AFK_TRAD.setOn === 'function') root.AFK_TRAD.setOn(slot, next);
-                    var hiddenCb = selectedCard ? selectedCard.querySelector('.afk-trad-cb input[type="checkbox"]') : null;
-                    if (hiddenCb) hiddenCb.checked = next;
-                    syncLoadSelectedMeta();
-                });
-            }
+        var tradBtn = tradEnabled ? document.getElementById('mod-load-trad-btn') : null;
+        if (tradBtn) {
+            tradBtn.addEventListener('click', function (ev) {
+                if (ev && ev.stopPropagation) ev.stopPropagation();
+                var next = !root.AFK_TRAD.isOn(slot);
+                if (typeof root.AFK_TRAD.setOn === 'function') root.AFK_TRAD.setOn(slot, next);
+                var hiddenCb = selectedCard ? selectedCard.querySelector('.afk-trad-cb input[type="checkbox"]') : null;
+                if (hiddenCb) hiddenCb.checked = next;
+                syncLoadSelectedMeta();
+            });
         }
         return true;
     }
@@ -2120,33 +1623,18 @@
         if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
             if (target === 'rpg:bosshall') {
                 triggerRpgWarmup();
-                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
-                    root.MOD_RPG.open({ autoOpenBossHall: true });
-                    return true;
-                }
+                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') { root.MOD_RPG.open({ autoOpenBossHall: true }); return true; }
                 return false;
             }
             if (target === 'vault') {
-                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') {
-                    root.MOD_PRIVATE_HUB.openVaultModal();
-                    return true;
-                }
+                if (root.MOD_PRIVATE_HUB && typeof root.MOD_PRIVATE_HUB.openVaultModal === 'function') { root.MOD_PRIVATE_HUB.openVaultModal(); return true; }
                 return false;
             }
-            var v4Map = {
-                'workbench:bag': ['bag', 'clean'],
-                'workbench:enhance': ['bag', 'enhance'],
-                'workbench:sim': ['equip', 'sim_ab'],
-                'workbench:sim:calc': ['equip', 'sim_calc'],
-                'workbench:analytics': ['journal', 'analytics'],
-                'workbench:smartafk': ['settings', 'smartafk'],
-                'workbench:sandbox': ['settings', 'sandbox'],
-                'workbench:squad': ['community', 'squad'],
-                'settings:plugins': ['settings', 'plugins'],
-            };
-            var pair = v4Map[target];
-            if (pair) {
-                root.L1_WIN_MGR.open(pair[0], pair[1]);
+            if (target === 'settings:plugins') { root.L1_WIN_MGR.open('settings', 'plugins'); return true; }
+            if (target.indexOf('workbench:') === 0) {
+                var sub = target.slice(10);
+                if (sub === 'sim:calc') sub = 'sim_calc';
+                root.L1_WIN_MGR.open('workbench', sub);
                 return true;
             }
         }
@@ -2233,29 +1721,6 @@
 
         if (!state.initialized) {
             state.initialized = true;
-            document.addEventListener('click', function (ev) {
-                if (state.assistPopoverOpen) {
-                    var pop = document.getElementById('mod-assist-popover');
-                    var b1 = document.getElementById('mod-assist-badge');
-                    var b2 = document.getElementById('mod-assist-badge-m');
-                    if (!(pop && pop.contains(ev.target)) && !(b1 && b1.contains(ev.target)) && !(b2 && b2.contains(ev.target))) {
-                        closeAssistPopover();
-                    }
-                }
-                if (state.rpgQuickPopoverOpen) {
-                    var qPop = document.getElementById('mod-rpg-quick-pop');
-                    var qBtn = document.getElementById('mod-rpg-quick-btn');
-                    if (!(qPop && qPop.contains(ev.target)) && !(qBtn && qBtn.contains(ev.target))) {
-                        closeRpgQuickPopover();
-                    }
-                }
-            });
-            document.addEventListener('keydown', function (ev) {
-                if (ev.key === 'Escape') {
-                    if (state.assistPopoverOpen) closeAssistPopover();
-                    if (state.rpgQuickPopoverOpen) closeRpgQuickPopover();
-                }
-            });
             state.assistTimer = setInterval(function () {
                 if (typeof document !== 'undefined' && document.hidden) return;
                 ensureAssistBadges();
@@ -2272,9 +1737,6 @@
                             injectWarehouseShortcut();
                             refreshAssistBadge();
                             refreshRpgStatusBadge();
-                        } else {
-                            closeAssistPopover();
-                            closeRpgQuickPopover();
                         }
                     });
                     obs.observe(gsEl, { attributes: true, attributeFilter: ['class'] });

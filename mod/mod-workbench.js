@@ -399,28 +399,17 @@
         var capFn = typeof enhanceCap === 'function' ? enhanceCap : function (d) { return (d && (d.maxEn || (d.type === 'acc' ? 5 : 15))) || 15; };
         var isRelFn = typeof isRelic === 'function' ? isRelic : function (d) { return !!(d && d.relic); };
         var list = [];
-        if (player.eq) {
-            Object.keys(player.eq).forEach(function (slot) {
-                var it = player.eq[slot];
-                if (!it || !it.id) return;
-                var d = dbItems[it.id];
-                if (!d || (d.type !== 'wpn' && d.type !== 'arm' && d.type !== 'acc')) return;
-                if (d.slot === 'petwpn' || d.slot === 'petarm' || isRelFn(d) || d.noEnhance) return;
-                if ((Number(it.en) || 0) >= capFn(d)) return;
-                list.push({ item: it, def: d, isEq: true, cap: capFn(d), safe: Number(d.safe) || 0 });
-            });
-        }
-        if (Array.isArray(player.inv)) {
-            for (var i = 0; i < player.inv.length; i++) {
-                var invIt = player.inv[i];
-                if (!invIt || !invIt.id) continue;
-                var invDef = dbItems[invIt.id];
-                if (!invDef || (invDef.type !== 'wpn' && invDef.type !== 'arm' && invDef.type !== 'acc')) continue;
-                if (invDef.slot === 'petwpn' || invDef.slot === 'petarm' || isRelFn(invDef) || invDef.noEnhance) continue;
-                if ((Number(invIt.en) || 0) >= capFn(invDef)) continue;
-                list.push({ item: invIt, def: invDef, isEq: false, cap: capFn(invDef), safe: Number(invDef.safe) || 0 });
-            }
-        }
+        var pushIfEnhanceable = function (it, isEq) {
+            if (!it || !it.id) return;
+            var d = dbItems[it.id];
+            if (!d || (d.type !== 'wpn' && d.type !== 'arm' && d.type !== 'acc')) return;
+            if (d.slot === 'petwpn' || d.slot === 'petarm' || isRelFn(d) || d.noEnhance) return;
+            var cap = capFn(d);
+            if ((Number(it.en) || 0) >= cap) return;
+            list.push({ item: it, def: d, isEq: isEq, cap: cap, safe: Number(d.safe) || 0 });
+        };
+        if (player.eq) Object.keys(player.eq).forEach(function (slot) { pushIfEnhanceable(player.eq[slot], true); });
+        if (Array.isArray(player.inv)) player.inv.forEach(function (invIt) { pushIfEnhanceable(invIt, false); });
         return list;
     }
 
@@ -601,12 +590,12 @@
             '  </div>',
             '</div>',
             '<div id="mod-ana-msg" style="font-size:12px;color:#86efac;display:none"></div>',
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">經驗 / 小時（總 / 戰鬥）</div><div style="font-size:15px;font-weight:700;color:#7dd3fc;margin-top:3px">' + tot.expPerHrTotal.toLocaleString() + ' / ' + tot.expPerHrCombat.toLocaleString() + '</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">淨金幣 / 小時</div><div style="font-size:15px;font-weight:700;color:#86efac;margin-top:3px">' + tot.netGoldPerHr.toLocaleString() + '</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">擊殺 / 小時（總擊殺）</div><div style="font-size:15px;font-weight:700;color:#fde68a;margin-top:3px">' + tot.killsPerHr.toLocaleString() + ' (' + tot.kills + ')</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">死亡 / 狀態</div><div style="font-size:15px;font-weight:700;color:#fca5a5;margin-top:3px">' + tot.deaths + ' 次 ' + (tot.lowSample ? '⚠️樣本少' : '✅穩定') + '</div></div>',
-            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'
+                + kpiCard('經驗 / 小時（總 / 戰鬥）', tot.expPerHrTotal.toLocaleString() + ' / ' + tot.expPerHrCombat.toLocaleString(), '#7dd3fc', 15)
+                + kpiCard('淨金幣 / 小時', tot.netGoldPerHr.toLocaleString(), '#86efac', 15)
+                + kpiCard('擊殺 / 小時（總擊殺）', tot.killsPerHr.toLocaleString() + ' (' + tot.kills + ')', '#fde68a', 15)
+                + kpiCard('死亡 / 狀態', tot.deaths + ' 次 ' + (tot.lowSample ? '⚠️樣本少' : '✅穩定'), '#fca5a5', 15)
+                + '</div>',
             '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;overflow:auto;flex:1;max-height:310px">',
             '  <table style="width:100%;border-collapse:collapse;font-size:12px;color:#e2e8f0">',
             '    <thead style="position:sticky;top:0;z-index:1;background:#111827"><tr style="background:#111827;color:#94a3b8;text-align:left"><th style="padding:7px 8px">角色</th><th style="padding:7px 8px">地圖</th><th style="padding:7px 8px">模式</th><th style="padding:7px 8px;text-align:right">總/戰時間</th><th style="padding:7px 8px;text-align:right">EXP/h</th><th style="padding:7px 8px;text-align:right">淨金/h</th><th style="padding:7px 8px">掉落與樣本</th></tr></thead>',
@@ -739,18 +728,14 @@
         }).join('');
     }
 
-    function getSimBossShortLabel() {
-        var tk = simState.targetKey || 'hall:blackelder';
-        if (tk === 'hall:baphomet') return '巴風特';
-        if (tk === 'hall:dk') return '死亡騎士王';
-        if (tk === 'hall:elder') return '長老';
-        if (tk === 'hall:kurt') return '克特';
-        if (tk === 'hall:giltas') return '吉爾塔斯';
-        if (tk === 'hall:antaras') return '安塔瑞斯';
-        if (tk === 'hall:fafurion') return '法利昂';
-        if (tk === 'hall:lindvior') return '林德拜爾';
-        if (tk === 'hall:valakas') return '巴拉卡斯';
-        return '黑長者';
+    var SIM_BOSS_SHORT = {
+        'hall:baphomet': '巴風特', 'hall:dk': '死亡騎士王', 'hall:elder': '長老', 'hall:kurt': '克特',
+        'hall:giltas': '吉爾塔斯', 'hall:antaras': '安塔瑞斯', 'hall:fafurion': '法利昂',
+        'hall:lindvior': '林德拜爾', 'hall:valakas': '巴拉卡斯'
+    };
+    function getSimBossShortLabel() { return SIM_BOSS_SHORT[simState.targetKey || 'hall:blackelder'] || '黑長者'; }
+    function kpiCard(title, valHtml, color, fontSize) {
+        return '<div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:11px;color:#94a3b8">' + title + '</div><div style="font-size:' + (fontSize || 14) + 'px;font-weight:700;' + (color ? ('color:' + color + ';') : '') + 'margin-top:2px">' + valHtml + '</div></div>';
     }
 
     function renderSimSlotColumn(api, side, eqMap, itemsDb, evalRes) {
@@ -878,12 +863,12 @@
             '    <button id="mod-sim-swap-ab" style="background:#1e293b;color:#fde68a;border:1px solid #ca8a04;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">🔄 A/B 互換</button>',
             '  </div>',
             '</div>',
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">預估 DPS（A vs B）</div><div style="font-size:13px;font-weight:700;margin-top:2px">' + evalA.offense.expectedDps.toFixed(1) + ' → ' + evalB.offense.expectedDps.toFixed(1) + ' (' + fmtSigned(cmp.dpsDiffPct, 1, false) + '%)</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">命中率 / 擊殺秒數</div><div style="font-size:13px;font-weight:700;margin-top:2px">' + evalA.offense.hitRatePct.toFixed(1) + '% → ' + evalB.offense.hitRatePct.toFixed(1) + '% · ' + evalB.offense.ttkSec.toFixed(1) + 's</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">防禦對照（AC / DR / MR）</div><div style="font-size:12px;font-weight:700;margin-top:2px">' + evalA.stats.ac + ' → ' + evalB.stats.ac + ' (' + fmtSigned(cmp.acDiff, 0, true) + ') · DR ' + evalA.stats.dr + '→' + evalB.stats.dr + ' · MR ' + evalA.stats.mr + '→' + evalB.stats.mr + '</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#94a3b8">受擊承傷 / 硬扛秒數</div><div style="font-size:12px;font-weight:700;margin-top:2px">' + evalA.defense.expectedDtps.toFixed(1) + ' → ' + evalB.defense.expectedDtps.toFixed(1) + '/s (' + fmtSigned(cmp.dtpsDiff, 1, true) + ') · ' + evalB.defense.surviveSec.toFixed(1) + 's</div></div>',
-            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">'
+                + kpiCard('預估 DPS（A vs B）', evalA.offense.expectedDps.toFixed(1) + ' → ' + evalB.offense.expectedDps.toFixed(1) + ' (' + fmtSigned(cmp.dpsDiffPct, 1, false) + '%)', '', 13)
+                + kpiCard('命中率 / 擊殺秒數', evalA.offense.hitRatePct.toFixed(1) + '% → ' + evalB.offense.hitRatePct.toFixed(1) + '% · ' + evalB.offense.ttkSec.toFixed(1) + 's', '', 13)
+                + kpiCard('防禦對照（AC / DR / MR）', evalA.stats.ac + ' → ' + evalB.stats.ac + ' (' + fmtSigned(cmp.acDiff, 0, true) + ') · DR ' + evalA.stats.dr + '→' + evalB.stats.dr + ' · MR ' + evalA.stats.mr + '→' + evalB.stats.mr, '', 12)
+                + kpiCard('受擊承傷 / 硬扛秒數', evalA.defense.expectedDtps.toFixed(1) + ' → ' + evalB.defense.expectedDtps.toFixed(1) + '/s (' + fmtSigned(cmp.dtpsDiff, 1, true) + ') · ' + evalB.defense.surviveSec.toFixed(1) + 's', '', 12)
+                + '</div>',
             pickerModalHtml,
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">',
             renderSimSlotColumn(api, 'A', simState.eqA, itemsDb, evalA),
@@ -916,12 +901,12 @@
         return [
             res.note ? ('<div style="background:#1e3a8a;border:1px solid #60a5fa;color:#dbeafe;border-radius:6px;padding:5px 9px;font-size:11px">ℹ️ ' + esc(res.note) + '</div>') : '',
             warnHtml,
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">單件達標存活率</div><div style="font-size:16px;font-weight:700;color:#7dd3fc;margin-top:2px">' + (res.survivalProb * 100).toFixed(2) + '%</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望消耗白裝 / 爆裝</div><div style="font-size:16px;font-weight:700;color:#fde68a;margin-top:2px">' + res.expectedPieces.toFixed(2) + ' 件 / ' + res.expectedBreaks.toFixed(2) + ' 爆</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望耗卷（白 / 祝）</div><div style="font-size:16px;font-weight:700;color:#86efac;margin-top:2px">' + res.expectedNormScrolls.toFixed(1) + ' / ' + res.expectedBlessScrolls.toFixed(1) + ' 張</div></div>',
-            '  <div style="background:#0b1220;border:1px solid #334155;border-radius:8px;padding:9px 11px"><div style="font-size:11px;color:#94a3b8">期望總成本（金幣）</div><div style="font-size:16px;font-weight:700;color:#f8fafc;margin-top:2px">' + Math.round(res.expectedTotalGold).toLocaleString() + '</div></div>',
-            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">'
+                + kpiCard('單件達標存活率', (res.survivalProb * 100).toFixed(2) + '%', '#7dd3fc', 16)
+                + kpiCard('期望消耗白裝 / 爆裝', res.expectedPieces.toFixed(2) + ' 件 / ' + res.expectedBreaks.toFixed(2) + ' 爆', '#fde68a', 16)
+                + kpiCard('期望耗卷（白 / 祝）', res.expectedNormScrolls.toFixed(1) + ' / ' + res.expectedBlessScrolls.toFixed(1) + ' 張', '#86efac', 16)
+                + kpiCard('期望總成本（金幣）', Math.round(res.expectedTotalGold).toLocaleString(), '#f8fafc', 16)
+                + '</div>',
             '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#0b1220;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:11px;color:#cbd5e1">',
             '  <span>信心評估：50% 需 <strong>' + res.percentiles.p50.pieces + '</strong> 件 · 80% 需 <strong>' + res.percentiles.p80.pieces + '</strong> 件 · 95% 需 <strong>' + res.percentiles.p95.pieces + '</strong> 件（' + Math.round(res.percentiles.p95.gold).toLocaleString() + ' 金幣）</span>',
             '  <span>可衝件數：<strong>' + res.stopLoss.availablePieces + '</strong> 件（至少成 1 件機率 <strong>' + (res.stopLoss.ownedSuccessProb * 100).toFixed(1) + '%</strong>）</span>',
@@ -1169,23 +1154,24 @@
         }).join('') : '<div style="padding:12px;text-align:center;color:#94a3b8;font-size:12px">目前尚無決策紀錄</div>';
 
         var inpCss = 'width:82px;background:#0b1220;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:12px';
+        var paramRowsHtml = [
+            ['mod-safk-minstay', '最少停留(秒)', 30, cfg.minStaySec],
+            ['mod-safk-cd', '切圖冷卻(秒)', 30, cfg.switchCooldownSec],
+            ['mod-safk-cap', '每日上限(次)', 1, cfg.maxSwitchesPerDay],
+            ['mod-safk-gold', '保底金幣', 0, cfg.minGoldReserve],
+            ['mod-safk-pot', '最少藥水', 0, cfg.minPotions],
+            ['mod-safk-death', '連死降圖(次)', 1, cfg.deathThreshold]
+        ].map(function (f) {
+            return '<label style="display:flex;justify-content:space-between;align-items:center"><span>' + f[1] + '</span><input id="' + f[0] + '" type="number" min="' + f[2] + '" value="' + f[3] + '" style="' + inpCss + '" /></label>';
+        }).join('');
 
         return [
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">',
             '  <div style="display:flex;gap:6px;flex-wrap:wrap">' + goalBtns + '</div>',
-            '  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:' + (cfg.autoExecute ? '#4ade80' : '#fca5a5') + '">',
-            '    <input id="mod-safk-auto" type="checkbox"' + (cfg.autoExecute ? ' checked' : '') + ' /> 自動執行切圖',
-            '  </label>',
+            '  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:' + (cfg.autoExecute ? '#4ade80' : '#fca5a5') + '"><input id="mod-safk-auto" type="checkbox"' + (cfg.autoExecute ? ' checked' : '') + ' /> 自動執行切圖</label>',
             '</div>',
             '<div style="font-size:11px;color:#fbbf24;background:rgba(120,53,15,0.22);border:1px solid #92400e;border-radius:8px;padding:6px 10px">開啟後會依建議自動切換獵場或回城；手動操作後 60 秒內不介入。</div>',
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;background:#0b1220;border:1px solid #1e293b;border-radius:8px;padding:10px;font-size:12px">',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>最少停留(秒)</span><input id="mod-safk-minstay" type="number" min="30" value="' + cfg.minStaySec + '" style="' + inpCss + '" /></label>',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>切圖冷卻(秒)</span><input id="mod-safk-cd" type="number" min="30" value="' + cfg.switchCooldownSec + '" style="' + inpCss + '" /></label>',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>每日上限(次)</span><input id="mod-safk-cap" type="number" min="1" value="' + cfg.maxSwitchesPerDay + '" style="' + inpCss + '" /></label>',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>保底金幣</span><input id="mod-safk-gold" type="number" min="0" value="' + cfg.minGoldReserve + '" style="' + inpCss + '" /></label>',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>最少藥水</span><input id="mod-safk-pot" type="number" min="0" value="' + cfg.minPotions + '" style="' + inpCss + '" /></label>',
-            '  <label style="display:flex;justify-content:space-between;align-items:center"><span>連死降圖(次)</span><input id="mod-safk-death" type="number" min="1" value="' + cfg.deathThreshold + '" style="' + inpCss + '" /></label>',
-            '</div>',
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;background:#0b1220;border:1px solid #1e293b;border-radius:8px;padding:10px;font-size:12px">' + paramRowsHtml + '</div>',
             '<div style="border:1px solid #1e293b;border-radius:8px;overflow:auto;max-height:240px;background:#0b1220">',
             '  <table style="width:100%;border-collapse:collapse;font-size:12px">',
             '    <thead style="position:sticky;top:0;background:#1e293b;color:#cbd5e1">',
@@ -2279,18 +2265,25 @@
             }
         }
 
+        var whErrMap = {
+            not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
+            sandbox_readonly: '魔改沙盒進行中，禁止修改共用倉庫。',
+            read_only_tab: '目前為唯讀分頁，無法搬移裝備。',
+            player_dead: '角色陣亡中，請先復活回村再操作。',
+            warehouse_full: '共用倉庫空間已滿，請先整理倉庫。',
+            nothing_moved: '沒有符合安全條件可送倉的裝備。',
+            nothing_withdrawn: '倉庫內已無可取出的建議裝備。'
+        };
         if (tabKey === 'legion') {
             var lg = root.MOD_LEGION_PREP;
             if (!lg) return;
             var rescanBtn = bodyEl.querySelector('#mod-lg-rescan');
-            if (rescanBtn) {
-                rescanBtn.addEventListener('click', function () {
-                    lg.invalidateCache();
-                    legionState.msg = '已重新掃描同帳號角色與共用倉庫。';
-                    legionState.msgColor = '#fde68a';
-                    doRerender();
-                });
-            }
+            if (rescanBtn) rescanBtn.addEventListener('click', function () {
+                lg.invalidateCache();
+                legionState.msg = '已重新掃描同帳號角色與共用倉庫。';
+                legionState.msgColor = '#fde68a';
+                doRerender();
+            });
             bodyEl.querySelectorAll('[data-lg-inspect]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     legionState.selectedSlot = Number(btn.getAttribute('data-lg-inspect')) || null;
@@ -2303,26 +2296,14 @@
                     var targetSl = Number(btn.getAttribute('data-lg-switch')) || 0;
                     if (!targetSl) return;
                     var resSw = lg.switchToSlotSafely(targetSl);
-                    if (resSw && resSw.ok) {
-                        legionState.selectedSlot = targetSl;
-                        legionState.msg = '已切換至存檔槽 ' + targetSl + '。';
-                        legionState.msgColor = '#86efac';
-                        doRerender();
-                    } else {
-                        legionState.msg = '切換角色失敗（' + (resSw && resSw.reason || 'unknown') + '）。';
-                        legionState.msgColor = '#fca5a5';
-                        doRerender();
-                    }
+                    if (resSw && resSw.ok) { legionState.selectedSlot = targetSl; legionState.msg = '已切換至存檔槽 ' + targetSl + '。'; legionState.msgColor = '#86efac'; }
+                    else { legionState.msg = '切換角色失敗（' + (resSw && resSw.reason || 'unknown') + '）。'; legionState.msgColor = '#fca5a5'; }
+                    doRerender();
                 });
             });
             bodyEl.querySelectorAll('[data-lg-goto-supply]').forEach(function (gBtn) {
                 gBtn.addEventListener('click', function () {
-                    var dest = gBtn.getAttribute('data-lg-goto-supply');
-                    if (dest === 'smartafk') {
-                        open('smartafk');
-                        return;
-                    }
-                    // P1-3 + P2-B：改接原版真實藥水雜貨商 interactNPC(npcId, townId)，以 getShopItemsForNpc 驗證是否販售藥水，排除職業書商與記憶水晶商
+                    if (gBtn.getAttribute('data-lg-goto-supply') === 'smartafk') { open('smartafk'); return; }
                     var openedShop = false;
                     try {
                         var curMapId = (typeof mapState !== 'undefined' && mapState && mapState.current) ? mapState.current : '';
@@ -2331,20 +2312,12 @@
                             if (!npc || npc.type !== 'shop') return false;
                             if (typeof getShopItemsForNpc === 'function') {
                                 var list = getShopItemsForNpc(npc.id) || [];
-                                return list.some(function (id) {
-                                    return id === 'potion_heal' || id === 'potion_strong' || id === 'potion_ult' || id === 'potion_haste';
-                                });
+                                return list.some(function (id) { return id === 'potion_heal' || id === 'potion_strong' || id === 'potion_ult' || id === 'potion_haste'; });
                             }
                             return npc.id !== 'npc_gilen' && npc.id !== 'npc_sphere' && npc.id !== 'npc_sempal';
                         };
-                        var shopNpc = (townDef && Array.isArray(townDef.npcs))
-                            ? townDef.npcs.find(isSupplyPotionNpc)
-                            : null;
-                        if (shopNpc && typeof interactNPC === 'function') {
-                            close();
-                            interactNPC(shopNpc.id, curMapId);
-                            openedShop = true;
-                        }
+                        var shopNpc = (townDef && Array.isArray(townDef.npcs)) ? townDef.npcs.find(isSupplyPotionNpc) : null;
+                        if (shopNpc && typeof interactNPC === 'function') { close(); interactNPC(shopNpc.id, curMapId); openedShop = true; }
                     } catch (eSh) {}
                     if (!openedShop) {
                         legionState.msg = '目前所在位置沒有販售藥水的雜貨商，請先前往有雜貨商的村莊安全區再開啟城鎮商店，或改用「前往智慧掛機設定」啟用自動補水。';
@@ -2354,74 +2327,47 @@
                 });
             });
             var depBtn = bodyEl.querySelector('#mod-lg-deposit-btn');
-            if (depBtn) {
-                depBtn.addEventListener('click', function () {
-                    var targetSl = Number(depBtn.getAttribute('data-lg-target')) || 0;
-                    var up = lg.computeCrossRoleUpgrades(targetSl);
-                    var uids = (up && up.fromCurrentInv || []).map(function (x) { return x.itemUid; });
-                    var dr = lg.depositItemsToWarehouse(uids);
-                    if (dr && dr.ok) {
-                        legionState.msg = '階段 1 完成：已將 ' + dr.movedCount + ' 件升級裝備安全送入共用倉庫；請切換至目標分身後按「從倉庫取出換穿」。';
-                        legionState.msgColor = '#86efac';
-                    } else {
-                        var errMap = {
-                            not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
-                            sandbox_readonly: '魔改沙盒進行中，禁止修改共用倉庫。',
-                            read_only_tab: '目前為唯讀分頁，無法搬移裝備。',
-                            player_dead: '角色陣亡中，請先復活回村再操作。',
-                            warehouse_full: '共用倉庫空間已滿，請先整理倉庫。',
-                            nothing_moved: '沒有符合安全條件可送倉的裝備。'
-                        };
-                        legionState.msg = errMap[dr && dr.reason] || ('送倉失敗（' + (dr && dr.reason || 'unknown') + '）。');
-                        legionState.msgColor = '#fca5a5';
-                    }
-                    doRerender();
-                });
-            }
+            if (depBtn) depBtn.addEventListener('click', function () {
+                var up = lg.computeCrossRoleUpgrades(Number(depBtn.getAttribute('data-lg-target')) || 0);
+                var dr = lg.depositItemsToWarehouse((up && up.fromCurrentInv || []).map(function (x) { return x.itemUid; }));
+                legionState.msg = (dr && dr.ok)
+                    ? ('階段 1 完成：已將 ' + dr.movedCount + ' 件升級裝備安全送入共用倉庫；請切換至目標分身後按「從倉庫取出換穿」。')
+                    : (whErrMap[dr && dr.reason] || ('送倉失敗（' + (dr && dr.reason || 'unknown') + '）。'));
+                legionState.msgColor = (dr && dr.ok) ? '#86efac' : '#fca5a5';
+                doRerender();
+            });
             var wdBtn = bodyEl.querySelector('#mod-lg-withdraw-equip-btn');
-            if (wdBtn) {
-                wdBtn.addEventListener('click', async function () {
-                    var targetSl = Number(wdBtn.getAttribute('data-lg-target')) || 0;
-                    var up = lg.computeCrossRoleUpgrades(targetSl);
-                    var entries = (up && up.fromWarehouse || []).map(function (x) { return { slot: x.slot, itemUid: x.itemUid }; });
-                    wdBtn.disabled = true;
-                    try {
-                        var wr = await lg.withdrawAndEquipFromWarehouse(entries);
-                        if (wr && wr.ok && wr.equippedOk) {
-                            var skN = (wr.skippedEntries && wr.skippedEntries.length) || 0;
-                            legionState.msg = '階段 2 完成：已從共用倉庫取出 ' + wr.withdrawnCount + ' 件並成功換穿 ' + wr.equippedCount + ' 件'
-                                + (skN > 0 ? ('（另略過 ' + skN + ' 件不適用裝備）') : '') + '，舊裝備已退回背包。';
-                            legionState.msgColor = '#86efac';
-                        } else if (wr && wr.ok && !wr.equippedOk) {
-                            var eqReasonMap = {
-                                two_handed_weapon_guard: '目前持雙手武器不可穿戴普通盾牌，已保留原本武器',
-                                two_handed_weapon_guard_save_failed: '已恢復原本武器，請手動確認存檔',
-                                nothing_equipped: '目標部位可能穿戴詛咒裝備或受限，未更換裝備',
-                                cursed_slot: '目標部位穿戴詛咒裝備，無法直接替換',
-                                save_failed: '存檔寫入失敗，裝備已保留於背包',
-                                equip_failed: '未能完成自動換穿'
-                            };
-                            var reasonTxt = eqReasonMap[wr.equipFailReason] || '部分裝備不符合穿戴條件，請於背包手動裝備';
-                            legionState.msg = '已從倉庫取出 ' + wr.withdrawnCount + ' 件至背包，但未完成自動換穿（' + reasonTxt + '），所有裝備均安全保留於背包。';
-                            legionState.msgColor = '#fbbf24';
-                        } else {
-                            var errMap2 = {
-                                not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
-                                sandbox_readonly: '魔改沙盒進行中，禁止修改共用倉庫。',
-                                read_only_tab: '目前為唯讀分頁，無法搬移裝備。',
-                                player_dead: '角色陣亡中，請先復活回村再操作。',
-                                nothing_withdrawn: '倉庫內已無可取出的建議裝備。'
-                            };
-                            legionState.msg = errMap2[wr && wr.reason] || ('取出換穿失敗（' + (wr && wr.reason || 'unknown') + '）。');
-                            legionState.msgColor = '#fca5a5';
-                        }
-                    } catch (eWd) {
-                        legionState.msg = '取出換穿時發生例外，請重新掃描確認。';
+            if (wdBtn) wdBtn.addEventListener('click', async function () {
+                var up = lg.computeCrossRoleUpgrades(Number(wdBtn.getAttribute('data-lg-target')) || 0);
+                var entries = (up && up.fromWarehouse || []).map(function (x) { return { slot: x.slot, itemUid: x.itemUid }; });
+                wdBtn.disabled = true;
+                try {
+                    var wr = await lg.withdrawAndEquipFromWarehouse(entries);
+                    if (wr && wr.ok && wr.equippedOk) {
+                        var skN = (wr.skippedEntries && wr.skippedEntries.length) || 0;
+                        legionState.msg = '階段 2 完成：已從共用倉庫取出 ' + wr.withdrawnCount + ' 件並成功換穿 ' + wr.equippedCount + ' 件' + (skN > 0 ? ('（另略過 ' + skN + ' 件不適用裝備）') : '') + '，舊裝備已退回背包。';
+                        legionState.msgColor = '#86efac';
+                    } else if (wr && wr.ok && !wr.equippedOk) {
+                        var eqReasonMap = {
+                            two_handed_weapon_guard: '目前持雙手武器不可穿戴普通盾牌，已保留原本武器',
+                            two_handed_weapon_guard_save_failed: '已恢復原本武器，請手動確認存檔',
+                            nothing_equipped: '目標部位可能穿戴詛咒裝備或受限，未更換裝備',
+                            cursed_slot: '目標部位穿戴詛咒裝備，無法直接替換',
+                            save_failed: '存檔寫入失敗，裝備已保留於背包',
+                            equip_failed: '未能完成自動換穿'
+                        };
+                        legionState.msg = '已從倉庫取出 ' + wr.withdrawnCount + ' 件至背包，但未完成自動換穿（' + (eqReasonMap[wr.equipFailReason] || '部分裝備不符合穿戴條件，請於背包手動裝備') + '），所有裝備均安全保留於背包。';
+                        legionState.msgColor = '#fbbf24';
+                    } else {
+                        legionState.msg = whErrMap[wr && wr.reason] || ('取出換穿失敗（' + (wr && wr.reason || 'unknown') + '）。');
                         legionState.msgColor = '#fca5a5';
                     }
-                    doRerender();
-                });
-            }
+                } catch (eWd) {
+                    legionState.msg = '取出換穿時發生例外，請重新掃描確認。';
+                    legionState.msgColor = '#fca5a5';
+                }
+                doRerender();
+            });
         }
     }
 
@@ -2573,7 +2519,7 @@
             '    </div>',
             '  </div>',
             (legionState.msg ? ('<div style="padding:7px 10px;font-size:12px;color:' + legionState.msgColor + ';background:rgba(20,16,12,0.92);border:1px solid #6b522c;border-radius:4px">' + esc(legionState.msg) + '</div>') : ''),
-            '  <div style="display:grid;grid-template-columns:minmax(290px,0.95fr) minmax(340px,1.25fr);gap:10px;align-items:start">',
+            '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start">',
             '    <div style="display:flex;flex-direction:column;gap:6px">' + rowsHtml + '</div>',
             '    <div style="position:sticky;top:0;display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(22,17,12,0.94);border:1px solid #6b522c;border-radius:4px">',
             '      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">',
@@ -2601,32 +2547,41 @@
         return renderAnalyticsTab();
     }
 
-    function ensureSectionBody(hostEl, sectionKey, opts) {
-        var wantExpand = !!(opts && opts.showExpandBtn);
+    function ensureSectionBody(hostEl, sectionKey) {
         var existingSlot = hostEl.querySelector ? hostEl.querySelector('.mod-wb-body-slot') : null;
-        var existingBar = hostEl.querySelector ? hostEl.querySelector('.mod-wb-host-bar') : null;
-        if (existingSlot && (!!existingBar === wantExpand) && hostEl.getAttribute && hostEl.getAttribute('data-wb-mounted') === sectionKey) {
+        if (existingSlot && hostEl.getAttribute && hostEl.getAttribute('data-wb-mounted') === sectionKey) {
             return existingSlot;
         }
         if (hostEl.setAttribute) hostEl.setAttribute('data-wb-mounted', sectionKey);
-        var html = '';
-        if (wantExpand) {
-            html += '<div class="mod-wb-host-bar" style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:6px">'
-                + '<button type="button" class="mod-wb-expand-btn" data-wb-expand="' + esc(sectionKey) + '" title="在寬版獨立視窗檢視" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:11px;font-weight:700">⛶ 寬視窗</button>'
-                + '</div>';
-        }
-        html += '<div class="mod-wb-body-slot" style="display:flex;flex-direction:column;gap:8px"></div>';
-        hostEl.innerHTML = html;
-        if (hostEl.querySelector) {
-            var expBtn = hostEl.querySelector('[data-wb-expand]');
-            if (expBtn) {
-                expBtn.addEventListener('click', function () {
-                    open(sectionKey);
-                });
+        hostEl.innerHTML = '<div class="mod-wb-body-slot" style="display:flex;flex-direction:column;gap:8px"></div>';
+        return hostEl.querySelector ? hostEl.querySelector('.mod-wb-body-slot') : hostEl;
+    }
+
+    function renderTabOrLazy(targetEl, key, rerenderFn, opts) {
+        var modSpec = MOD_LAZY_MAP[key];
+        if (modSpec && !root[modSpec.globalName]) {
+            ensureTabModuleLoaded(key, false);
+            if (modLazyState[key] === 'error') {
+                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] module load failed:', modSpec.src);
+                targetEl.innerHTML = '<div style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">'
+                    + '<div style="color:#fca5a5;font-size:13px">此分頁功能暫時無法載入，請點擊重新整理後再試。</div>'
+                    + '<button type="button" class="mod-wb-retry-load" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">重新載入</button>'
+                    + '</div>';
+                var retryBtn = targetEl.querySelector && targetEl.querySelector('.mod-wb-retry-load');
+                if (retryBtn) {
+                    retryBtn.addEventListener('click', function () {
+                        ensureTabModuleLoaded(key, true);
+                        rerenderFn();
+                    });
+                }
+            } else {
+                targetEl.innerHTML = '<div style="padding:16px;color:#93c5fd;font-size:13px">正在準備此分頁功能，請稍候…</div>';
             }
-            return hostEl.querySelector('.mod-wb-body-slot');
+            return true;
         }
-        return hostEl;
+        targetEl.innerHTML = renderTabHtml(key, opts);
+        if (targetEl.querySelectorAll) bindBodyEvents(targetEl, key, rerenderFn, opts);
+        return true;
     }
 
     function renderSectionInto(sectionKey, hostEl, opts) {
@@ -2636,47 +2591,14 @@
             hostEl.classList.add('mod-wb-host');
             hostEl.classList.toggle('mod-wb-compact', !!(opts && opts.compact));
         }
-        var bodySlot = ensureSectionBody(hostEl, key, opts);
-        if (!bodySlot) return false;
-
-        var modSpec = MOD_LAZY_MAP[key];
-        if (modSpec && !root[modSpec.globalName]) {
-            ensureTabModuleLoaded(key, false);
-            var st = modLazyState[key];
-            if (st === 'error') {
-                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] module load failed:', modSpec.src);
-                bodySlot.innerHTML = [
-                    '<div style="padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">',
-                    '  <div style="color:#fca5a5;font-size:13px">此分頁功能暫時無法載入，請點擊重新整理後再試。</div>',
-                    '  <button type="button" class="mod-wb-retry-load" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🔄 重新載入</button>',
-                    '</div>'
-                ].join('');
-                if (bodySlot.querySelector) {
-                    var retryBtn = bodySlot.querySelector('.mod-wb-retry-load');
-                    if (retryBtn) {
-                        retryBtn.addEventListener('click', function () {
-                            ensureTabModuleLoaded(key, true);
-                            refreshAll();
-                        });
-                    }
-                }
-            } else {
-                bodySlot.innerHTML = '<div style="padding:16px;color:#93c5fd;font-size:13px">正在準備此分頁功能，請稍候…</div>';
-            }
-            return true;
-        }
-        bodySlot.innerHTML = renderTabHtml(key, opts);
-        if (bodySlot.querySelectorAll) {
-            bindBodyEvents(bodySlot, key, refreshAll, opts);
-        }
-        return true;
+        var bodySlot = ensureSectionBody(hostEl, key);
+        return bodySlot ? renderTabOrLazy(bodySlot, key, refreshAll, opts) : false;
     }
 
     function pruneMountedHosts() {
         mountedHosts = mountedHosts.filter(function (entry) {
             if (!entry || !entry.hostEl) return false;
-            if ('isConnected' in entry.hostEl && entry.hostEl.isConnected === false) return false;
-            return true;
+            return !('isConnected' in entry.hostEl && entry.hostEl.isConnected === false);
         });
     }
 
@@ -2684,35 +2606,21 @@
         if (!hostEl) return false;
         var key = VALID_TABS.indexOf(sectionKey) >= 0 ? sectionKey : 'bag';
         pruneMountedHosts();
-        var existing = null;
-        for (var i = 0; i < mountedHosts.length; i++) {
-            if (mountedHosts[i].hostEl === hostEl) {
-                existing = mountedHosts[i];
-                break;
-            }
-        }
+        var existing = mountedHosts.find(function (e) { return e.hostEl === hostEl; }) || null;
         var isModalOpen = !!(modalEl && modalEl.style && modalEl.style.display === 'flex');
         if (existing) {
             existing.sectionKey = key;
             existing.opts = opts || null;
             existing.pausedByModal = isModalOpen;
         } else {
-            mountedHosts.push({
-                hostEl: hostEl,
-                sectionKey: key,
-                opts: opts || null,
-                pausedByModal: isModalOpen
-            });
+            mountedHosts.push({ hostEl: hostEl, sectionKey: key, opts: opts || null, pausedByModal: isModalOpen });
         }
-        if (isModalOpen) return true;
-        return renderSectionInto(key, hostEl, opts);
+        return isModalOpen ? true : renderSectionInto(key, hostEl, opts);
     }
 
     function unmountSection(hostEl) {
         if (!hostEl) return false;
-        mountedHosts = mountedHosts.filter(function (entry) {
-            return entry && entry.hostEl !== hostEl;
-        });
+        mountedHosts = mountedHosts.filter(function (entry) { return entry && entry.hostEl !== hostEl; });
         if (hostEl.removeAttribute) hostEl.removeAttribute('data-wb-mounted');
         if (hostEl.classList) hostEl.classList.remove('mod-wb-compact');
         hostEl.innerHTML = '';
@@ -2720,15 +2628,10 @@
     }
 
     function refreshAll() {
-        if (modalEl && modalEl.style && modalEl.style.display === 'flex') {
-            render();
-        }
+        if (modalEl && modalEl.style && modalEl.style.display === 'flex') render();
         pruneMountedHosts();
         for (var i = 0; i < mountedHosts.length; i++) {
-            var entry = mountedHosts[i];
-            if (!entry.pausedByModal) {
-                renderSectionInto(entry.sectionKey, entry.hostEl, entry.opts);
-            }
+            if (!mountedHosts[i].pausedByModal) renderSectionInto(mountedHosts[i].sectionKey, mountedHosts[i].hostEl, mountedHosts[i].opts);
         }
     }
 
@@ -2742,33 +2645,7 @@
         });
         var bodyEl = modalEl.querySelector('#mod-wb-body');
         if (!bodyEl) return;
-        var modSpec = MOD_LAZY_MAP[activeTab];
-        if (modSpec && !root[modSpec.globalName]) {
-            ensureTabModuleLoaded(activeTab, false);
-            var st = modLazyState[activeTab];
-            if (st === 'error') {
-                if (typeof console !== 'undefined' && console.warn) console.warn('[mod-workbench] module load failed:', modSpec.src);
-                bodyEl.innerHTML = [
-                    '<div style="padding:20px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">',
-                    '  <div style="color:#fca5a5;font-size:13px">此分頁功能暫時無法載入，請點擊重新整理後再試。</div>',
-                    '  <button id="mod-wb-retry-load" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700">🔄 重新載入</button>',
-                    '</div>'
-                ].join('');
-                var retryBtn = bodyEl.querySelector('#mod-wb-retry-load');
-                if (retryBtn) {
-                    var retryingTab = activeTab;
-                    retryBtn.addEventListener('click', function () {
-                        ensureTabModuleLoaded(retryingTab, true);
-                        render();
-                    });
-                }
-            } else {
-                bodyEl.innerHTML = '<div style="padding:20px;color:#93c5fd;font-size:13px">正在準備此分頁功能，請稍候…</div>';
-            }
-            return;
-        }
-        bodyEl.innerHTML = renderTabHtml(activeTab, null);
-        bindBodyEvents(bodyEl, activeTab, render, null);
+        renderTabOrLazy(bodyEl, activeTab, render, null);
         scrollActiveTabIntoView();
     }
 
@@ -2815,6 +2692,12 @@
     }
 
     function open(tabName) {
+        // v6.0.4：桌機客戶端殼啟用時統一相容轉址至古典視窗（8 項功能皆有唯一視窗歸屬），大彈窗僅留給手機與傳統介面後備
+        if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive() && typeof root.L1_WIN_MGR.open === 'function') {
+            var targetKey = VALID_TABS.indexOf(tabName) >= 0 ? tabName : (loadLastTab() || 'bag');
+            root.L1_WIN_MGR.open('workbench', targetKey);
+            return;
+        }
         if (VALID_TABS.indexOf(tabName) >= 0) {
             activeTab = tabName;
             saveLastTab(activeTab);

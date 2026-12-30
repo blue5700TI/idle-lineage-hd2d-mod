@@ -38,7 +38,7 @@
     { id: 'community', domId: 'l1-sys-btn-community', label: '組隊・技能・戰術 (Alt+C)', winId: 'community' },
     { id: 'journal',   domId: 'l1-sys-btn-journal',   label: '戰績與收益・血盟・競技 (Alt+J)',     winId: 'journal' },
     { id: 'codex',     domId: 'l1-sys-btn-codex',     label: '收藏與圖鑑 (Alt+B)',     winId: 'codex' },
-    { id: 'assistant', domId: 'l1-sys-btn-assistant', label: '遊戲助手與診斷 (Alt+H)', winId: 'assistant' },
+    { id: 'assistant', domId: 'l1-sys-btn-assistant', label: '掛機助手與模式 (Alt+H)', winId: 'assistant' },
     { id: 'equip',     domId: 'l1-sys-btn-equip',     label: '角色裝備 (Alt+E)',       winId: 'equip' },
     { id: 'settings',  domId: 'l1-sys-btn-settings',  label: '掛機與系統設定 (Alt+O)', winId: 'settings' },
     { id: 'system',    domId: 'l1-sys-btn-system',    label: '系統選單與存檔',         winId: 'system' },
@@ -2492,7 +2492,7 @@
       }
       if (def.id === 'assistant') {
         el.setAttribute('data-assist-lvl', ast.level || 'none');
-        el.setAttribute('data-tip', ast.count > 0 ? ('遊戲助手與診斷（' + ast.count + ' 項提醒）') : '遊戲助手與診斷');
+        el.setAttribute('data-tip', ast.count > 0 ? ('掛機助手（' + ast.count + ' 項提醒）') : '掛機助手');
       }
     }
   }

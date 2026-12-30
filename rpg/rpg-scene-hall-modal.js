@@ -2,6 +2,46 @@
 (function (root) {
     'use strict';
 
+    function formatRematchCd(sec) {
+        sec = Math.max(0, Math.ceil(Number(sec) || 0));
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        if (m >= 60) return Math.floor(m / 60) + '時' + (m % 60 > 0 ? (m % 60) + '分' : '');
+        return m > 0 ? (m + '分' + (s > 0 ? s + '秒' : '')) : (s + '秒');
+    }
+
+    function resolveQuickRematchTarget(bossHallApi, ledger, nowMs, opts) {
+        var now = (nowMs != null && Number.isFinite(Number(nowMs))) ? Number(nowMs) : Date.now();
+        var hasLiveRole = !opts || opts.hasLiveRole !== false;
+        var order = (bossHallApi && Array.isArray(bossHallApi.BOSS_ORDER) && bossHallApi.BOSS_ORDER.length)
+            ? bossHallApi.BOSS_ORDER : ['blackelder', 'baphomet', 'dk'];
+        var catalog = (bossHallApi && bossHallApi.BOSS_CATALOG) || {};
+        var mk = function (kind, id, name, diff, formal, disabled, cdSec, label, note) {
+            return { kind: kind, bossId: id, bossName: name, difficulty: diff, formal: formal, payTicket: false, useIntel: false, autoSwapEquip: false, disabled: disabled, cdSec: cdSec, label: label, note: note };
+        };
+        var cleared = [];
+        for (var i = 0; i < order.length; i++) {
+            var bid = order[i];
+            var sp = catalog[bid] || {};
+            var rec = (ledger && typeof ledger.getBossRecord === 'function') ? ledger.getBossRecord(bid) : null;
+            if (!rec || !(Number(rec.formalClears) > 0)) continue;
+            var cdSec = (ledger && typeof ledger.getCooldownLeftSec === 'function') ? Math.max(0, Number(ledger.getCooldownLeftSec(bid, now)) || 0) : 0;
+            cleared.push({ id: bid, name: sp.displayName || sp.name || bid, lastAt: Math.max(0, Number(rec.lastFormalClearAt) || 0), cdSec: cdSec, idx: i });
+        }
+        if (!hasLiveRole || !cleared.length) {
+            var fbId = catalog.blackelder ? 'blackelder' : order[0];
+            var fbName = (catalog[fbId] && (catalog[fbId].displayName || catalog[fbId].name)) || '黑長者';
+            return mk('practice', fbId, fbName, 'practice', false, false, 0, '免費練習' + fbName, hasLiveRole ? '尚未有正式單王通關紀錄，先免費熟悉走位與斷招' : '未載入正式角色，先以免費練習開打');
+        }
+        cleared.sort(function (a, b) { return (b.lastAt - a.lastAt) || (a.idx - b.idx); });
+        var latest = cleared[0];
+        if (latest.cdSec <= 0) return mk('rematch', latest.id, latest.name, 'authentic', true, false, 0, '再戰 ' + latest.name, '沿用目前裝備與原版真身直接開戰（不扣急襲金、不耗情報）');
+        var alt = cleared.slice(1).find(function (c) { return c.cdSec <= 0; });
+        if (alt) return mk('rematch_alt', alt.id, alt.name, 'authentic', true, false, 0, '再戰 ' + alt.name, latest.name + ' 冷卻中，改推薦已就緒的曾通關單王');
+        var soonest = cleared.slice().sort(function (a, b) { return (a.cdSec - b.cdSec) || (b.lastAt - a.lastAt); })[0];
+        return mk('cooldown', soonest.id, soonest.name, 'authentic', true, true, soonest.cdSec, '最近就緒：' + soonest.name + '（' + formatRematchCd(soonest.cdSec) + '）', '曾正式通關的單王目前皆冷卻中，不自動扣急襲金或消耗情報');
+    }
+
     function createHallModalController(deps) {
         var {
             scene, ui, rpgSfx, showToast, appendLog, translateSyncError, switchMap,
@@ -12,6 +52,30 @@
         var { engine, saveBridge, hallState, bossHallApi, bossHallLedger, resolveLedgerScopeKey, combatApi, embeddedClient } = scene;
         var { readSandboxPlayerPreset, buildPresetCompanions, readCompanionsFromPlayer } = scene.D;
         var hallEntering = false;
+
+        async function ensureFormalLiveSync() {
+            var enabledHere = false;
+            if (!saveBridge.getStats().liveSyncEnabled) {
+                var enRes = await saveBridge.enableLiveSync();
+                if (!enRes || !enRes.ok) {
+                    showToast(translateSyncError(enRes && enRes.reason), '#fbbf24');
+                    reshowDefeatReportIfDead();
+                    return { ok: false, enabledHere: false, res: enRes || { ok: false, reason: 'live_sync_failed' } };
+                }
+                enabledHere = true;
+                if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
+            }
+            if (typeof saveBridge.canWriteLive === 'function') {
+                var cwAfter = saveBridge.canWriteLive();
+                if (!cwAfter || !cwAfter.ok) {
+                    if (enabledHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                    showToast(translateSyncError(cwAfter && cwAfter.reason), '#fbbf24');
+                    reshowDefeatReportIfDead();
+                    return { ok: false, enabledHere: false, res: cwAfter || { ok: false, reason: 'not_active_writer' } };
+                }
+            }
+            return { ok: true, enabledHere: enabledHere };
+        }
 
         // 正式進場與練習切換共用角色快照及同行編隊的套用流程。
         function applyPlayerStatsObj(stObj) {
@@ -451,26 +515,9 @@
                             }
                         }
                     }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enRes = await saveBridge.enableLiveSync();
-                        if (!enRes.ok) {
-                            showToast(translateSyncError(enRes.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return enRes;
-                        }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    // P1-A：await 快照後再次以 canWriteLive 二次驗權，確保未於等待期間失鎖或切入沙盒
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cwAfter = saveBridge.canWriteLive();
-                        if (!cwAfter || !cwAfter.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cwAfter && cwAfter.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwAfter || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
+                    var syncR = await ensureFormalLiveSync();
+                    if (!syncR.ok) return syncR.res;
+                    enabledLiveHere = syncR.enabledHere;
                     if (needRushTicketPay) {
                         // P1-2：先寫入帳本急襲次數，成功才扣金幣落盤；扣金失敗只還原帳本，徹底避免二次退款存檔失敗導致少金！
                         var tkRes = (bossHallLedger && typeof bossHallLedger.consumeRushModeTicket === 'function')
@@ -707,26 +754,9 @@
                             }
                         }
                     }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enRes = await saveBridge.enableLiveSync();
-                        if (!enRes.ok) {
-                            showToast(translateSyncError(enRes.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return enRes;
-                        }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    // P1-A：await 快照後再次以 canWriteLive 二次驗權，確保未於等待期間失鎖或切入沙盒
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cwAfter = saveBridge.canWriteLive();
-                        if (!cwAfter || !cwAfter.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cwAfter && cwAfter.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwAfter || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
+                    var syncB = await ensureFormalLiveSync();
+                    if (!syncB.ok) return syncB.res;
+                    enabledLiveHere = syncB.enabledHere;
                     if (needSingleIntel) {
                         if (typeof saveBridge.consumeBossIntel !== 'function') {
                             if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
@@ -883,6 +913,10 @@
             } catch (eWh0) {}
 
             var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle' || hallState.hallMode === 'toi' || hallState.hallMode === 'siege') ? hallState.hallMode : 'single';
+            var hallFooterHtml = '<div class="rpg-hall-footer">'
+                + '<span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
+                + '<button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+                + '</div>';
             var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
                 + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
@@ -890,6 +924,21 @@
                 + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">肯特守城（無盡雙線／3 波）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
+            var makeTopbarHtml = function (emptyLabel) {
+                return '<div class="rpg-hall-topbar">' + modeTabsHtml
+                    + '<span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : emptyLabel) + '</span></div>';
+            };
+            var renderOathsDetailsHtml = function (oaths, leftHtml, rightHtml) {
+                return '<details id="rpg-hall-oaths" class="rpg-hall-oaths">'
+                    + '<summary class="rpg-hall-oaths-head" style="cursor:pointer"><span>' + leftHtml + '</span><span>' + rightHtml + '</span></summary>'
+                    + '<div class="rpg-hall-oaths-list" style="margin-top:5px">'
+                    + bossHallApi.OATH_ORDER.map(function (oid) {
+                        var od = bossHallApi.OATH_CATALOG[oid];
+                        if (!od) return '';
+                        var isOn = oaths.indexOf(oid) >= 0;
+                        return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">' + (isOn ? '✓ ' : '') + od.label + '</button>';
+                    }).join('') + '</div></details>';
+            };
 
             function bindPendingAndCommonHallEvents() {
                 bossHallBodyEl.querySelectorAll('[data-hall-retry-bonus]').forEach(function (hallRetryBonusBtn) {
@@ -1008,7 +1057,10 @@
                         + '    <button type="button" id="rpg-siege-pre-balanced" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">一鍵平均分兵（推薦）</button>'
                         + '    <button type="button" id="rpg-siege-pre-conc" class="rpg-hall-act-secondary" style="flex:1;padding:5px 8px;font-size:11px">全員集中守護塔</button>'
                         + '  </div>'
-                        + '  <div style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto">' + deployRowsHtml + '</div>'
+                        + '  <details id="rpg-siege-deploy-fold">'
+                        + '    <summary style="cursor:pointer;font-size:11px;color:#fde68a;padding:3px 0">個別傭兵分兵微調（西北 ' + postCounts.nw + ' ／ 東北 ' + postCounts.ne + ' ／ 守塔 ' + postCounts.tower + '）</summary>'
+                        + '    <div style="display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;margin-top:5px">' + deployRowsHtml + '</div>'
+                        + '  </details>'
                         + '</div>'
                         + '<div style="padding:8px;background:rgba(22,17,12,0.9);border:1px solid rgba(138,108,58,0.45);font-size:11px;color:#d6c6a8;line-height:1.55">'
                         + '  <div style="font-weight:700;color:#fde68a;margin-bottom:3px">每 5 波一輪・四種攻城兵種</div>'
@@ -1029,10 +1081,7 @@
                         + '｜正式最高 第 ' + (sgRec.endlessFormalBestWave || 0) + ' 波・演練最高 第 ' + (sgRec.endlessPracticeBestWave || 0) + ' 波'
                         + '｜獎勵依第 5/10/15/20 波里程碑封頂發放，落敗絕不丟城';
 
-                    bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                        + modeTabsHtml
-                        + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
-                        + '</div>'
+                    bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費演練）')
                         + subModeSwitchHtml
                         + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#fde68a">' + endTopNote + '</span></div>'
                         + '<div class="rpg-hall-stage" id="rpg-siege-stage">'
@@ -1061,10 +1110,7 @@
                         + '    </div>'
                         + '  </div>'
                         + '</div>'
-                        + '<div class="rpg-hall-footer">'
-                        + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                        + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                        + '</div>';
+                        + hallFooterHtml;
                     bindPendingAndCommonHallEvents();
                     var swStd = bossHallBodyEl.querySelector('#rpg-siege-mode-standard');
                     if (swStd) swStd.addEventListener('click', function () { hallState.siegeSubMode = 'standard'; renderBossHallModal(); });
@@ -1133,10 +1179,7 @@
                 var sgTopNote = '正式勝場 <strong>' + (sgRec.formalWins || 0) + '</strong>（最佳塔血 ' + fPctS + '%' + (sgRec.formalBestSec > 0 ? (' / ' + sgRec.formalBestSec.toFixed(1) + 's') : '') + '）'
                     + '｜演練勝場 <strong>' + (sgRec.practiceWins || 0) + '</strong>（最佳 ' + pPctS + '%）'
                     + '｜落敗不失肯特城，演練不限次數；正式防禦進場即起算 30 分鐘冷卻';
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
-                    + '</div>'
+                bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費演練）')
                     + subModeSwitchHtml
                     + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#fde68a">' + sgTopNote + '</span></div>'
                     + '<div class="rpg-hall-stage" id="rpg-siege-stage">'
@@ -1165,10 +1208,7 @@
                     + '    </div>'
                     + '  </div>'
                     + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
+                    + hallFooterHtml;
                 bindPendingAndCommonHallEvents();
                 var swEndS = bossHallBodyEl.querySelector('#rpg-siege-mode-endless');
                 if (swEndS) swEndS.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
@@ -1233,10 +1273,7 @@
                     + (toiRec.bestSummitSec > 0 ? ('（最快 ' + toiRec.bestSummitSec.toFixed(1) + 's）') : '')
                     + '｜規則：每過一層可選【撤離帶走全部戰利品】或【續爬加碼至 3.0×】，中途陣亡僅保 30% 基礎收益';
 
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
+                bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費練習）')
                     + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#e9d5ff">' + toiTopNote + '</span></div>'
                     + '<div class="rpg-hall-stage" id="rpg-toi-stage">'
                     + '  <div class="rpg-hall-roster" id="rpg-toi-roster">' + floorListHtml + '</div>'
@@ -1260,10 +1297,7 @@
                     + '    </div>'
                     + '  </div>'
                     + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
+                    + hallFooterHtml;
 
                 bindPendingAndCommonHallEvents();
                 bossHallBodyEl.querySelectorAll('[data-toi-select]').forEach(function (btn) {
@@ -1428,16 +1462,10 @@
                     return '<div id="rpg-chronicle-panel" class="rpg-chr-wrap">' + heroBannerHtml + subTabsHtml + bodyPanelHtml + '</div>';
                 };
 
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
+                bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費練習）')
                     + renderPendingRushBonusBannerHtml()
                     + renderChronicleOnly()
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
+                    + hallFooterHtml;
                 bindPendingAndCommonHallEvents();
                 bossHallBodyEl.querySelectorAll('[data-chr-sub]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
@@ -1615,15 +1643,6 @@
                 ? ('<span class="rpg-hall-mech-chip is-part" title="' + selSp.breakablePart.effectDesc + '（正式擊殺印記 +1）">破綻破壞：' + selSp.breakablePart.actionLabel + '</span>')
                 : '');
             var hasCurIntel = (intelCounts[curBoss] || 0) >= 1;
-            var whItems = null;
-            try {
-                if (typeof loadWarehouse === 'function') {
-                    var whObj = loadWarehouse();
-                    if (whObj && Array.isArray(whObj.items)) whItems = whObj.items;
-                } else if (typeof warehouse !== 'undefined' && warehouse && Array.isArray(warehouse.items)) {
-                    whItems = warehouse.items;
-                }
-            } catch (eWh) {}
             var heroicHpMult = (curDiff === 'heroic' && typeof bossHallApi.computeHeroicPartyHpMult === 'function')
                 ? bossHallApi.computeHeroicPartyHpMult(curMercCnt)
                 : 1;
@@ -1647,21 +1666,11 @@
                 var expSss = typeof bossHallApi.computeSigilReward === 'function'
                     ? bossHallApi.computeSigilReward({ bossId: curBoss, difficulty: 'heroic', gradeRank: 'SSS', formalMode: true, oathIds: curOaths }).count
                     : (3 + curOaths.length);
-                oathsHtml = '<div id="rpg-hall-oaths" class="rpg-hall-oaths">'
-                    + '<div class="rpg-hall-oaths-head">'
-                    + '  <span>血盟誓約（每立 1 條印記 +1，不影響掉率）</span>'
-                    + '  <span>預期：通關 <strong>' + expNorm + '</strong> ／ SSS <strong>' + expSss + '</strong> 枚</span>'
-                    + '</div>'
-                    + '<div class="rpg-hall-oaths-list">'
-                    + bossHallApi.OATH_ORDER.map(function (oid) {
-                        var od = bossHallApi.OATH_CATALOG[oid];
-                        if (!od) return '';
-                        var isOn = curOaths.indexOf(oid) >= 0;
-                        return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">'
-                            + (isOn ? '✓ ' : '') + od.label
-                            + '</button>';
-                    }).join('')
-                    + '</div></div>';
+                oathsHtml = renderOathsDetailsHtml(
+                    curOaths,
+                    '血盟誓約（已立 <strong>' + curOaths.length + '</strong> 條・每立 1 條印記 +1）',
+                    '預期：通關 <strong>' + expNorm + '</strong> ／ SSS <strong>' + expSss + '</strong> 枚'
+                );
             }
             var featDrops = (typeof bossHallApi.getBossFeaturedDrops === 'function' && typeof DB !== 'undefined' && DB.items)
                 ? bossHallApi.getBossFeaturedDrops(curBoss, DB.items, localHasLiveRole ? player : null, whItems)
@@ -1722,6 +1731,7 @@
                     ? ('雙重掉寶＋S/SSS 最高 1.75×＋討伐印記｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）')
                     : ('原版掉落＋傭兵倍率＋討伐印記 1 枚｜冷卻 ' + Math.round((selSp.cooldownSec || 600) / 60) + ' 分（急襲 ' + selRushCost.toLocaleString() + ' 金）'));
 
+            var oathSuffix = curOaths.length > 0 ? ('（已立 ' + curOaths.length + ' 條誓約）') : '';
             var heroHtml = '<div class="rpg-hall-hero">'
                 + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selArtUrl + '\')">'
                 + '    <div class="rpg-hall-hero-scrim"></div>'
@@ -1751,10 +1761,10 @@
                 + '    <div class="rpg-hall-actions">'
                 + '      <button type="button" data-hall-go="' + curBoss + '" data-formal="0" class="rpg-hall-act-secondary">' + (localHasLiveRole ? '免費練習（同本尊・不耗水）' : '免費練習') + '</button>'
                 + (needTicket && hasCurIntel
-                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-intel="1" class="rpg-hall-act-primary">使用王蹤情報免費討伐</button>'
+                    ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-intel="1" class="rpg-hall-act-primary">使用王蹤情報免費討伐' + oathSuffix + '</button>'
                     : (needTicket
-                        ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushCost.toLocaleString() + ' 金急襲</button>'
-                        : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : '正式討伐（領真掉寶）') + '</button>'))
+                        ? '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushCost.toLocaleString() + ' 金急襲' + oathSuffix + '</button>'
+                        : '<button type="button" data-hall-go="' + curBoss + '" data-formal="1" ' + (formalDisabled ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (formalDisabled ? '正式討伐（需切換難度）' : ('正式討伐（領真掉寶）' + oathSuffix)) + '</button>'))
                 + '    </div>'
                 + '  </div>'
                 + '</div>';
@@ -1799,17 +1809,9 @@
                     : [];
                 var rushOathsHtml = '';
                 if (curDiff === 'heroic' && Array.isArray(bossHallApi.OATH_ORDER) && bossHallApi.OATH_CATALOG) {
-                    rushOathsHtml = '<div id="rpg-hall-oaths" class="rpg-hall-oaths">'
-                        + '<div class="rpg-hall-oaths-head"><span>血盟誓約（每關皆生效，每立 1 條每關印記 +1）</span><span>已立 <strong>' + rushCurOaths.length + '</strong> 條</span></div>'
-                        + '<div class="rpg-hall-oaths-list">'
-                        + bossHallApi.OATH_ORDER.map(function (oid) {
-                            var od = bossHallApi.OATH_CATALOG[oid];
-                            if (!od) return '';
-                            var isOn = rushCurOaths.indexOf(oid) >= 0;
-                            return '<button type="button" data-hall-oath="' + oid + '" class="rpg-hall-oath-btn' + (isOn ? ' is-on' : '') + '" title="' + od.shortDesc + '">' + (isOn ? '✓ ' : '') + od.label + '</button>';
-                        }).join('')
-                        + '</div></div>';
+                    rushOathsHtml = renderOathsDetailsHtml(rushCurOaths, '血盟誓約（已立 <strong>' + rushCurOaths.length + '</strong> 條・每關印記 +1）', '展開調整');
                 }
+                var rushOathSuffix = rushCurOaths.length > 0 ? ('（已立 ' + rushCurOaths.length + ' 條誓約）') : '';
                 var rushHeroHtml = '<div class="rpg-hall-hero">'
                     + '  <div class="rpg-hall-hero-art" style="background-image:url(\'' + selRushArt + '\')">'
                     + '    <div class="rpg-hall-hero-scrim"></div>'
@@ -1837,46 +1839,53 @@
                     + '    <div class="rpg-hall-actions">'
                     + '      <button type="button" data-rush-go="' + curRushId + '" data-formal="0" class="rpg-hall-act-secondary">免費練習連戰（不耗水）</button>'
                     + (selRushNeedTicket
-                        ? '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushTicket.toLocaleString() + ' 金急襲連戰</button>'
-                        : '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" ' + (curDiff === 'practice' ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (curDiff === 'practice' ? '正式連戰（需切換難度）' : '正式連戰（領真掉寶＋加碼）') + '</button>')
+                        ? '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" data-ticket="1" class="rpg-hall-act-primary">付 ' + selRushTicket.toLocaleString() + ' 金急襲連戰' + rushOathSuffix + '</button>'
+                        : '<button type="button" data-rush-go="' + curRushId + '" data-formal="1" ' + (curDiff === 'practice' ? 'disabled ' : '') + 'class="rpg-hall-act-primary">' + (curDiff === 'practice' ? '正式連戰（需切換難度）' : ('正式連戰（領真掉寶＋加碼）' + rushOathSuffix)) + '</button>')
                     + '    </div>'
                     + '  </div>'
                     + '</div>';
 
                 var pendingRushHtml = renderPendingRushBonusBannerHtml();
 
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
+                bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費練習）')
                     + pendingRushHtml
                     + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
                     + '<div class="rpg-hall-stage">'
                     + '  <div class="rpg-hall-roster is-rush">' + rushRosterHtml + '</div>'
                     +    rushHeroHtml
                     + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
+                    + hallFooterHtml;
             } else {
-                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
-                    + modeTabsHtml
-                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費練習）') + '</span>'
-                    + '</div>'
+                var rematch = resolveQuickRematchTarget(bossHallApi, bossHallLedger, Date.now(), { hasLiveRole: localHasLiveRole });
+                var rematchBarHtml = '<div id="rpg-hall-quick-rematch" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;background:rgba(28,21,13,0.92);border:1px solid #8a6c3a">'
+                    + '<span style="font-size:11.5px;color:#dfd2b8">快速出擊：<strong style="color:#fde68a">' + escapeHtml(rematch.label) + '</strong> <span style="color:#a8987b">｜' + escapeHtml(rematch.note) + '</span></span>'
+                    + '<button type="button" id="rpg-hall-quick-rematch-btn" class="rpg-hall-act-primary" style="flex:0 0 auto;padding:5px 12px;font-size:12px"' + (rematch.disabled ? ' disabled' : '') + '>' + escapeHtml(rematch.label) + '</button>'
+                    + '</div>';
+                bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費練習）')
                     + renderPendingRushBonusBannerHtml()
+                    + rematchBarHtml
                     + '<div class="rpg-hall-controls">' + diffBtnsHtml + powerHtml + '</div>'
                     + '<div class="rpg-hall-stage">'
                     + '  <div class="rpg-hall-roster-col">' + groupTabsHtml + '<div class="rpg-hall-roster">' + rosterHtml + '</div></div>'
                     +    heroHtml
                     + '</div>'
-                    + '<div class="rpg-hall-footer">'
-                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
-                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
-                    + '</div>';
+                    + hallFooterHtml;
             }
 
             bindPendingAndCommonHallEvents();
+            var quickRematchBtn = bossHallBodyEl.querySelector('#rpg-hall-quick-rematch-btn');
+            if (quickRematchBtn) {
+                quickRematchBtn.addEventListener('click', function () {
+                    var freshTarget = resolveQuickRematchTarget(bossHallApi, bossHallLedger, Date.now(), { hasLiveRole: localHasLiveRole });
+                    if (!freshTarget || freshTarget.disabled) {
+                        showToast('目前沒有已就緒的曾通關單王', '#fbbf24');
+                        renderBossHallModal();
+                        return;
+                    }
+                    // 嚴守紅線：零自動換裝、零急襲金、零情報消耗、零自動新誓約
+                    enterBossHall(freshTarget.bossId, freshTarget.difficulty, freshTarget.formal, false, [], false);
+                });
+            }
             bossHallBodyEl.querySelectorAll('[data-rush-select]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     hallState.selectedRushId = btn.getAttribute('data-rush-select') || 'trio';
@@ -2161,21 +2170,9 @@
                         showToast('正式肯特守城領獎冷卻中（餘 ' + Math.ceil(sgCd / 60) + ' 分），可改點免費演練', '#fbbf24');
                         return { ok: false, reason: 'cooldown', cdLeft: sgCd };
                     }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enS = await saveBridge.enableLiveSync();
-                        if (!enS || !enS.ok) { showToast(translateSyncError(enS && enS.reason), '#fbbf24'); reshowDefeatReportIfDead(); return enS || { ok: false, reason: 'live_sync_failed' }; }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cwS2 = saveBridge.canWriteLive();
-                        if (!cwS2 || !cwS2.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cwS2 && cwS2.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cwS2 || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
+                    var syncS = await ensureFormalLiveSync();
+                    if (!syncS.ok) return syncS.res;
+                    enabledLiveHere = syncS.enabledHere;
                     var siegeLedgerPrevSnap = null;
                     if (sgLedger) {
                         var mkS = sgLedger.markFormalEntry(sgNow);
@@ -2348,21 +2345,9 @@
                         reshowDefeatReportIfDead();
                         return { ok: false, reason: 'insufficient_gold', needGold: ticketCost };
                     }
-                    if (!saveBridge.getStats().liveSyncEnabled) {
-                        var enR = await saveBridge.enableLiveSync();
-                        if (!enR || !enR.ok) { showToast(translateSyncError(enR && enR.reason), '#fbbf24'); reshowDefeatReportIfDead(); return enR || { ok: false, reason: 'live_sync_failed' }; }
-                        enabledLiveHere = true;
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
-                    }
-                    if (typeof saveBridge.canWriteLive === 'function') {
-                        var cw2 = saveBridge.canWriteLive();
-                        if (!cw2 || !cw2.ok) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast(translateSyncError(cw2 && cw2.reason), '#fbbf24');
-                            reshowDefeatReportIfDead();
-                            return cw2 || { ok: false, reason: 'not_active_writer' };
-                        }
-                    }
+                    var syncT = await ensureFormalLiveSync();
+                    if (!syncT.ok) return syncT.res;
+                    enabledLiveHere = syncT.enabledHere;
                     if (cdLeft > 0 && payTicket) {
                         var mk = toiLedger ? toiLedger.markFormalEntry(toiNow, true) : { ok: true };
                         if (!mk || mk.ok === false) {
@@ -2576,7 +2561,10 @@
         };
     }
 
-    var exported = { createHallModalController: createHallModalController };
+    var exported = {
+        createHallModalController: createHallModalController,
+        resolveQuickRematchTarget: resolveQuickRematchTarget
+    };
     root.MOD_RPG_SCENE_HALL_MODAL = exported;
     if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

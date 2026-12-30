@@ -205,10 +205,10 @@ test('v3.0-Phase2: MOD_WORKBENCH mounts/unmounts sections cleanly and pauses on 
     ctx.globalThis = ctx;
     vm.runInNewContext(wbSrc, ctx);
 
-    const ok = ctx.MOD_WORKBENCH.mountSection('sim', hostProxy, { compact: true, subTab: 'calc', hideSimSubTabs: true, showExpandBtn: true });
+    const ok = ctx.MOD_WORKBENCH.mountSection('sim', hostProxy, { compact: true, subTab: 'calc', hideSimSubTabs: true });
     assert.equal(ok, true);
     assert.equal(hostProxy.classList.contains('mod-wb-compact'), true);
-    assert.ok(hostHtml.includes('data-wb-expand="sim"'));
+    assert.equal(hostHtml.includes('data-wb-expand'), false, 'v6.0.4 不再顯示重複寬視窗展開列');
     assert.ok(bodyInner.includes('mod-calc-type'), 'mounting sim calc should render calculator inputs');
     assert.equal(bodyInner.includes('data-sim-sub="ab"'), false, 'hideSimSubTabs must omit duplicate top sim switcher');
 

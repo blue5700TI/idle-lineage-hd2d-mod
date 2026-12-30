@@ -4,16 +4,30 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v6.0.3 體質止血版已完成本地驗證提交，準備推進 v6.0.4 懶人智慧化與入口減法）
+## 目前狀態（2026-12-30 · v6.0.4 懶人智慧化＋真減法整併已完成本地驗證提交）
 
-- **最新已驗證版本 `v6.0.3`（`1230-2246` / `code-7c2aa1d874e3`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-2246` / `code-7c2aa1d874e3`）。
+- **最新已驗證版本 `v6.0.4`（`1230-2323` / `code-c8358d5b9baa`）已本地 commit（`v6.0.3`＋`v6.0.4` 尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-2323` / `code-c8358d5b9baa`）。
 - **三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - 暫緩 `v6.1.0`《風木破門攻城戰》，依序完成 **`v6.0.3`（體質止血，本版已完成）** → **`v6.0.4`（懶人智慧化＋真減法，相對 `v6.0.3` 程式碼淨減 ≥ 300 行）** → 驗收後再重啟 `v6.1.0`。
-- **下一步**：① 視使用者意願立即推進 **`v6.0.4`（掛機助手 3 選 1 懶人模式＋5 項白名單分角色設定＋移除桌機重複寬版工作台／小彈窗／戰況入口＋殿堂「再戰上次」）**，或先請跨模型複審／推送 `v6.0.3`。
+  - `v6.0.3`（體質止血）與 `v6.0.4`（懶人智慧化＋真減法，三目錄實體 JS 總行數由 `55,955` 降至 `55,635`，**淨減 `320` 行**，達標 ≥ 300 行硬門檻）皆已完成。
+- **下一步**：① 視使用者意願派跨模型複審（Opus 5.6／GPT-6.3-Astra）驗收 `v6.0.3..v6.0.4`，或直接同意推送至遠端 `mod`；② 之後再重啟 `v6.1.0`《風木破門攻城戰》。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.0.4 懶人智慧化＋真減法整併：掛機助手唯一中樞 × 5 項白名單分角色設定 × 移除桌機寬版工作台與重複小彈窗 × 殿堂「再戰上次」（1230-2323 · Antigravity 依三模型拍板規格實作，基準 52f16faa2）**
+  - **真減法清除重複入口與冗餘碼（`mod/mod-shell-integrate.js`、`mod/mod-workbench.js`、`mod/mod-bootstrap.js`、`core/game-settings.js`、`ui/l1-window-manager.js`）**：
+    - 移除「討伐殿堂即時戰況」小彈窗（`#mod-rpg-quick-btn`/`#mod-rpg-quick-pop`）、桌機「本地遊戲助手」小彈窗（`#mod-assist-popover`）、設定頁「寬版工作台」鈕（`wbFull`）、工作台分頁重複「⛶ 寬視窗」列與傳統右欄重複快照 CRUD 列表；
+    - 桌機 `MOD_WORKBENCH.open()` 統一相容轉址至 `L1_WIN_MGR.open('workbench', tab)`（手機與傳統介面保留原大彈窗後備），8 項工作台功能（`bag`/`enhance`/`sim`/`analytics`/`smartafk`/`squad`/`legion`/`sandbox`）100% 歸屬古典系統視窗（組隊視窗補「分身整備」子頁，掛機自動化內建預設折疊 `#l1-smartafk-adv`）；
+    - 三目錄（`mod/`＋`ui/`＋`rpg/`）實體 JS 總行數由 `v6.0.3` 基準 **`55,955` 行**淨減至 **`55,635` 行（淨減 `320` 行）**，`rpg-scene-hall-modal.js` 維持 `2,571 <= 2,583`、`mod-workbench.js` 降至 `2,759 <= 2,876`、`index.html` 維持 `75/75` `<script>`。
+  - **分角色智慧掛機＋5 項安全白名單契約＋剩 19 瓶防反覆回城（`mod/mod-smart-afk.js`）**：
+    - 以 `resolveRoleScope(p, slot)` 分角色儲存 `mod_smart_afk_cfg_v2__<scope>`／`state_v2`／`preset_v1`，首次升級獨立複製舊全域設定並維持 `mode: 'custom'` 不覆蓋老玩家偏好；
+    - 嚴格僅控管 `goal`、`autoExecute`、`setHpPot`、`setAutoBuyPot`、`setAutoBuyArrow`（絕不碰自動賣裝、上鎖、分解、強化、倉庫、小隊戰術），支援 3 種懶人模式（`穩健長掛 80%`、`全力衝等 70%`、`刷金打寶 65%`）原子套用（同步 DOM＋`player.config`＋`saveGame()`，任一步失敗整組回滾）、首次原值備份一鍵還原、手改任一項退回「自訂」（手動關閉自動買水同步關閉 `autoExecute`）；
+    - 修正「剩 19 瓶水＋已開自動買水＋資金充足」不再觸發 `low_supply` 回城，補齊村莊安全區、特殊副本（`rift_battle`/`afk_dummy`/非 `DB.maps`）、受僱傭兵、唯讀分頁與離線結算中守衛。
+  - **唯一【掛機助手】懶人中樞與 2D 殿堂「再戰上次」（`ui/l1-window-manager.js`、`ui/l1-dock.js`、`styles/windows.css`、`rpg/rpg-scene-hall-modal.js`）**：
+    - 掛機助手（`Alt+H`）首屏提供古典暗金 3 選 1 模式卡＋【套用模式】【還原原本設定】＋最多 3 張「現在建議」行動卡＋預設折疊「進階掛機設定」與「系統診斷與存檔」；
+    - 2D 討伐殿堂單王頁新增 `resolveQuickRematchTarget()` 與「再戰上次」快速出擊條（最近正式通關就緒單王 → 其他已就緒熟王 → 全冷卻顯示最近就緒並停用 → 新手免費練習黑長者；嚴守零換裝、零急襲金、零情報消耗、零自動新誓約、不納非單王），單王／連戰血盟誓約（`#rpg-hall-oaths`）與無盡守城個別分兵（`#rpg-siege-deploy-fold`）全面預設 `<details>` 折疊。
+  - **驗證**：新增 `tests/unit/v604-lazy-hub-and-consolidation.test.mjs`（5 大組涵蓋全發版門檻與淨減 ≥ 300 行守門），同步更新 `v300-shell-integrate`/`v400-hud-and-parity`/`v400-m2-unified`/`v400-m55-audit-fixes`；雙簽章（`1230-2323` / `code-c8358d5b9baa`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（69 支測試檔 573/573、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入 `.testdata/` 槽 3／槽 4 實測掛機助手 3 步套用與一鍵還原、組隊「分身整備」（`overflowX=0`）、設定進階折疊與 2D 殿堂「再戰上次」＋誓約／無盡折疊並逐張目視覆核 6 張截圖（`0 console.error`／`0 pageerror`／`0 HTTP>=400`）。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.0.3 體質止血版：2D 停留收益補算（方案 C 加強版）× Phaser 洩漏根除 × 沙盒預設全隔離 × 連戰待領持久化去重 × 真實 2D 冒煙守門（1230-2246 · Antigravity 依三模型拍板規格實作，基準 416f5dac2）**
   - **P0-1 2D 停留收益補算（`core/mode-controller.js`、`core/offline-engine.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-scene.js`、`rpg/rpg-save-bridge.js`）**：
@@ -126,20 +140,7 @@
     - `MOD_EQUIP_PRESETS` 新增 `bossMemory`（`getPreferredPresetIdForBoss`/`rememberBossPreset`，100% 相容 `SIG1`），2D 選王頁快換鈕自動預選上次討伐該王慣用方案（不做自動換回避免穿錯裝離線）。
   - **驗證**：新增 `tests/unit/v580-legion-prep.test.mjs`（4 項，含 `.testdata/` 7 份真實存檔掃描與兩段式件數守恆）；雙簽章（`1230-1432` / `code-3164d8a5b814`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（78 支語法、64 支單元測試 543/543、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 載入全部 7 份真實存檔完成端對端實機驗收（`.scratch/v580-verify/v580_v2_*.png`：登入頁 0 請求 `mod-legion-prep.js`、槽 4 王族為槽 6 幻術士精準挑出 10 件合法升級裝 → 送倉 10 件 → 切槽 6 取出並成功換穿 10 件，10/10/10 全中、`0 console.error`／`0 HTTP>=400`）並親眼覆核截圖。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
-- **v5.7.3 GPT 二輪終審殘留 6 項全清＋實景大底圖零方塊視覺收口（1230-1352 · Antigravity 實機拍圖＋故障注入修復，基準 bbddf7a4a）**
-  - **存檔還原交易保護＋緊配額回滾反壓＋精準白名單（`core/save-engine.js`）**：
-    - `applyPack()`／`runApply()` 於 `localStorage.clear()` 前新增 `_canWriteStorageNowForRestore()`（攔截 `_itemTransaction`、`_itemTransactionStorageBlocked`、`_itemCanWriteStorage()` 杜絕交易鎖定時誤清空原資料）；
-    - 抽出共用 `_writeKeysWithQuotaRetry()`，讓正向還原與失敗回滾 100% 共用緊配額反向壓縮重試與逐鍵解壓內容驗證（回滾失敗時嚴禁重啟計時器並保留 `window.__l1RestoreRescueSnapshot` 救援快照）；
-    - `RESTORE_LZ_WHITELIST` 完整錨定 `lineage_idle_save_\d+(?:_classic)?(?:_test)?(?:_bak)?$`，實測 `lineage_idle_save_1_lock` 與 `fb5_clan_state_v1_lock` 5,000 字皆 100% 維持明文。
-  - **8 人掩體零抖動＋任意起點零踩熔岩＋騎士蓄力即時搶斷（`rpg/rpg-combat.js`、`rpg/rpg-companion-ai.js`）**：
-    - `[C]` 掩體保命期間停用 `separateCompanions()` 並加抵達滯後（`<=0.32` 定錨、`>0.72` 重移）與 8 人分散站位，徹底消除 8 人抵達掩體後的尾段來回抖動；
-    - 掩體直走與 A* 均排除 `GROUND.LAVA_EDGE (7)`，實測吉爾塔斯 `(10.5,10.5)`／`(22.5,17.5)`／`(23.5,17.5)` 皆 **0 幀踩熔岩**；
-    - 騎士於首領開始蓄力時搶斷判定不再受普攻 `attackCd <= 0.15` 延遲（自然普攻冷卻 0.8s 下第 1 幀即可搶斷）。
-  - **實景大底圖徹底拔除幾何方塊柱（`rpg/map-prototype.js`、`rpg/rpg-scene-renderer.js`）**：真 Chrome 實拍抓出 `standaloneVisual` 在實景大底圖下退回單色方塊柱，立即移除；黑長者／長老 3 座 `terrainCover`（`(11,18)/(18,17)/(18,9)`）100% 對齊大底圖真實風化斷柱，吉爾塔斯 6 座外緣黑曜方尖碑歸位大底圖原座標並如實調整文案，重拍真 Chrome 兩張 `1280×800` 截圖（`.scratch/v572-verify/v573_{blackelder,giltas}.png`）親眼確認零方塊完美融景、`0 console.error`／`0 HTTP>=400`。
-  - **驗證**：擴充 `tests/unit/v571-opus-redteam-fixes.test.mjs` 與對齊 `tests/unit/v560-classic-arenas.test.mjs`；雙簽章（`1230-1352` / `code-b87cb3cfc5a2`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、63 支單元測試 539/539、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
-
-
-（更早期 `v4.1～v5.7.2` 完整歷史紀錄請查 `git log`。）
+（更早期 `v4.1～v5.7.3` 完整歷史紀錄請查 `git log`。）
 
 ## 使用者的決定（不要推翻，除非使用者重新提）
 

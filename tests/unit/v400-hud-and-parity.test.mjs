@@ -294,7 +294,7 @@ test('v4.0 HUD Refactor: 右側預設經典 32px 單排狀態列切換尺寸與�
   assert.equal(commDef.allowShade, true);
   assert.equal(commDef.width, 288);
   assert.equal(commDef.height, 430);
-  assert.deepEqual(commDef.subTabs.map((s) => s.id), ['squad', 'recruit', 'skill', 'tactic']);
+  assert.deepEqual(commDef.subTabs.map((s) => s.id), ['squad', 'recruit', 'skill', 'tactic', 'legion']);
   const journal = WinMgr.WINDOW_DEFS.find(d => d.id === 'journal');
   for (const subTab of ['clan', 'pvp']) {
     assert.ok(journal.subTabs.some(t => t.id === subTab));

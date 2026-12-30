@@ -182,7 +182,8 @@ test('v4.0 M2: 領域視窗系統化重組、向後相容別名路由與 0 死�
   assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'sim_ab'), { winId: 'equip', subTab: 'sim_ab' });
   assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'sim_calc'), { winId: 'equip', subTab: 'sim_calc' });
   assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'analytics'), { winId: 'journal', subTab: 'analytics' });
-  assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'smartafk'), { winId: 'settings', subTab: 'smartafk' });
+  assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'smartafk'), { winId: 'settings', subTab: 'auto' });
+  assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'legion'), { winId: 'community', subTab: 'legion' });
   assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'sandbox'), { winId: 'settings', subTab: 'sandbox' });
   assert.deepEqual(WinMgr.resolveWindowTarget('workbench', 'squad'), { winId: 'community', subTab: 'squad' });
 

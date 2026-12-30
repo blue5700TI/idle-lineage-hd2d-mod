@@ -145,43 +145,24 @@
                 }
             }
 
+            async function handleCreateSnap(label, opts) {
+                if (isSandboxRunning()) {
+                    statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active;
+                    statusEl.style.color = '#fbbf24';
+                    return;
+                }
+                var r = await tryCreateSnapshot(label, opts);
+                var failText = '';
+                if (r && !r.ok) {
+                    if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] createSnapshot failed:', r.reason);
+                    failText = snapshotErrText(r, '建立備份失敗，請清出瀏覽器儲存空間後再試');
+                }
+                await render();
+                if (failText) { statusEl.textContent = failText; statusEl.style.color = '#fca5a5'; }
+            }
             ov.querySelector('#mod-vault-close').addEventListener('click', function () { ov.remove(); });
-            ov.querySelector('#mod-snap-now').addEventListener('click', async function () {
-                if (isSandboxRunning()) {
-                    statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active;
-                    statusEl.style.color = '#fbbf24';
-                    return;
-                }
-                var failText = '';
-                var r = await tryCreateSnapshot('手動備份');
-                if (r && !r.ok) {
-                    if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] createSnapshot failed:', r.reason);
-                    failText = snapshotErrText(r, '建立備份失敗，請清出瀏覽器儲存空間後再試');
-                }
-                await render();
-                if (failText) {   // render 會重寫狀態列，錯誤要在它之後顯示
-                    statusEl.textContent = failText;
-                    statusEl.style.color = '#fca5a5';
-                }
-            });
-            ov.querySelector('#mod-snap-pin').addEventListener('click', async function () {
-                if (isSandboxRunning()) {
-                    statusEl.textContent = SNAPSHOT_ERR_MAP.sandbox_active;
-                    statusEl.style.color = '#fbbf24';
-                    return;
-                }
-                var failText = '';
-                var r = await tryCreateSnapshot('重要里程碑備份', { locked: true });
-                if (r && !r.ok) {
-                    if (typeof console !== 'undefined' && console.warn) console.warn('[mod-bootstrap] createSnapshot failed:', r.reason);
-                    failText = snapshotErrText(r, '建立備份失敗，請清出瀏覽器儲存空間後再試');
-                }
-                await render();
-                if (failText) {   // render 會重寫狀態列，錯誤要在它之後顯示
-                    statusEl.textContent = failText;
-                    statusEl.style.color = '#fca5a5';
-                }
-            });
+            ov.querySelector('#mod-snap-now').addEventListener('click', function () { handleCreateSnap('手動備份'); });
+            ov.querySelector('#mod-snap-pin').addEventListener('click', function () { handleCreateSnap('重要里程碑備份', { locked: true }); });
             ov.querySelector('#mod-diag-refresh').addEventListener('click', render);
             bodyEl.addEventListener('click', async function (ev) {
                 var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-act]') : null;
@@ -266,63 +247,42 @@
                 '空間使用率：' + lsPct + '%'
             ].join('');
 
-            var adviceList = [];
-            if (root.MOD_ASSISTANT && typeof root.MOD_ASSISTANT.getLiveAdvice === 'function') {
-                try { adviceList = await root.MOD_ASSISTANT.getLiveAdvice(); } catch (e) {}
-            }
-            var topAdvice = adviceList.slice(0, 5);
-            var adviceHtml = topAdvice.length ? topAdvice.map(function (a) {
-                var col = a.level === 'high' ? '#c95346' : (a.level === 'medium' ? '#d4a24a' : '#a88c5c');
-                return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #4a3b28;border-left:3px solid ' + col + ';border-radius:2px;background:#1a1714">'
-                    + '<div><div style="font-size:12px;font-weight:700;color:#f2e5ca">' + escHtml(a.title) + '</div><div style="font-size:11px;color:#b8aa90;margin-top:2px">' + escHtml(a.detail) + '</div></div>'
-                    + '<button data-assist-go="' + escHtml(a.actionTarget) + '" style="background:linear-gradient(180deg,#543e21,#2b1e0f);color:#fff2cf;border:1px solid #b59254;border-radius:2px;padding:4px 9px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0">' + escHtml(a.actionLabel) + '</button>'
-                    + '</div>';
-            }).join('') : '<div style="padding:10px;border-radius:8px;background:#0b1220;color:#94a3b8;font-size:12px">目前沒有急需處理的提醒事項。</div>';
-
-            var modToggles = [];
-            if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.list === 'function') {
-                modToggles = root.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); });
-            }
+            var modToggles = (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.list === 'function')
+                ? root.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); }) : [];
             var togglesHtml = modToggles.length ? modToggles.map(function (t) {
                 var on = root.AFK_TOGGLES.enabled(t.id);
                 return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #1e293b;cursor:pointer;font-size:12px">'
                     + '<span><strong>' + escHtml(t.name) + '</strong></span>'
-                    + '<input type="checkbox" data-mod-toggle="' + escHtml(t.id) + '"' + (on ? ' checked' : '') + ' />'
-                    + '</label>';
+                    + '<input type="checkbox" data-mod-toggle="' + escHtml(t.id) + '"' + (on ? ' checked' : '') + ' /></label>';
             }).join('') : '<div style="padding:8px;color:#94a3b8;font-size:12px">目前沒有可調整的外掛清單。</div>';
 
-            bodyEl.innerHTML = [
-                '<div>',
-                '  <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px">💡 本地智慧建議</div>',
-                '  <div style="display:flex;flex-direction:column;gap:6px">' + adviceHtml + '</div>',
-                '</div>',
-                '<div>',
-                '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">',
-                '    <span style="font-size:12px;font-weight:700;color:#7dd3fc">🔌 功能模組開關總覽</span>',
-                '    <span id="mod-console-toggle-hint" style="font-size:11px;color:#94a3b8">調整後重新整理頁面生效</span>',
-                '  </div>',
-                '  <div style="border:1px solid #1e293b;border-radius:8px;background:#0b1220;overflow:hidden">' + togglesHtml + '</div>',
-                '</div>'
-            ].join('');
+            bodyEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #4a3b28;background:#1a1714;font-size:12px">'
+                + '<span>日常建議與懶人掛機模式已整合至唯一【掛機助手】視窗（Alt+H）。</span>'
+                + '<button type="button" id="mod-console-open-assist" style="background:linear-gradient(180deg,#543e21,#2b1e0f);color:#fff2cf;border:1px solid #b59254;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0">開啟掛機助手</button>'
+                + '</div>'
+                + '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+                + '<span style="font-size:12px;font-weight:700;color:#7dd3fc">功能模組開關總覽</span>'
+                + '<span id="mod-console-toggle-hint" style="font-size:11px;color:#94a3b8">調整後重新整理頁面生效</span></div>'
+                + '<div style="border:1px solid #1e293b;border-radius:8px;background:#0b1220;overflow:hidden">' + togglesHtml + '</div></div>';
 
-            bodyEl.querySelectorAll('[data-assist-go]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var tgt = btn.getAttribute('data-assist-go');
+            var astOpenBtn = bodyEl.querySelector('#mod-console-open-assist');
+            if (astOpenBtn) {
+                astOpenBtn.addEventListener('click', function () {
                     ov.remove();
-                    if (root.MOD_ASSISTANT) root.MOD_ASSISTANT.runAction(tgt);
+                    if (root.L1_WIN_MGR && typeof root.L1_WIN_MGR.isDesktopActive === 'function' && root.L1_WIN_MGR.isDesktopActive()) {
+                        root.L1_WIN_MGR.open('assistant');
+                    } else if (root.MOD_SHELL_INTEGRATE && typeof root.MOD_SHELL_INTEGRATE.openAssistPopover === 'function') {
+                        root.MOD_SHELL_INTEGRATE.openAssistPopover();
+                    }
                 });
-            });
+            }
             bodyEl.querySelectorAll('[data-mod-toggle]').forEach(function (chk) {
                 chk.addEventListener('change', function () {
-                    var id = chk.getAttribute('data-mod-toggle');
                     if (root.AFK_TOGGLES && typeof root.AFK_TOGGLES.set === 'function') {
-                        root.AFK_TOGGLES.set(id, !!chk.checked);
+                        root.AFK_TOGGLES.set(chk.getAttribute('data-mod-toggle'), !!chk.checked);
                     }
                     var hint = bodyEl.querySelector('#mod-console-toggle-hint');
-                    if (hint) {
-                        hint.style.color = '#fbbf24';
-                        hint.textContent = '已更新開關設定，重新整理後生效';
-                    }
+                    if (hint) { hint.style.color = '#fbbf24'; hint.textContent = '已更新開關設定，重新整理後生效'; }
                 });
             });
         }

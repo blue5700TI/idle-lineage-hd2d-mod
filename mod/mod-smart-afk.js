@@ -27,8 +27,33 @@
     var TOGGLE_ID = 'mod_smart_afk';
     var CFG_LS_KEY = 'mod_smart_afk_cfg_v1';
     var STATE_LS_KEY = 'mod_smart_afk_state_v1';
+    var CFG_V2_PREFIX = 'mod_smart_afk_cfg_v2__';
+    var STATE_V2_PREFIX = 'mod_smart_afk_state_v2__';
+    var PRESET_V1_PREFIX = 'mod_smart_afk_preset_v1__';
     var MAX_LOGS = 30;
     var LOG_DEDUPE_MS = 60000;
+
+    // v6.0.4 懶人模式嚴格 5 項安全白名單契約（絕不碰裝備、賣裝、上鎖、強化、倉庫、小隊戰術）
+    var LAZY_MANAGED_KEYS = Object.freeze(['goal', 'autoExecute', 'setHpPot', 'setAutoBuyPot', 'setAutoBuyArrow']);
+    var LAZY_PRESETS = Object.freeze({
+        safe: Object.freeze({
+            id: 'safe', label: '穩健長掛', badge: '80% 喝水',
+            desc: '零死亡優先、高血線補水，適合過夜或上班長掛',
+            values: Object.freeze({ goal: 'safe', autoExecute: true, setHpPot: 80, setAutoBuyPot: true, setAutoBuyArrow: true })
+        }),
+        exp: Object.freeze({
+            id: 'exp', label: '全力衝等', badge: '70% 喝水',
+            desc: '經驗效率優先並兼顧風險，適合主力衝等練功',
+            values: Object.freeze({ goal: 'exp', autoExecute: true, setHpPot: 70, setAutoBuyPot: true, setAutoBuyArrow: true })
+        }),
+        gold: Object.freeze({
+            id: 'gold', label: '刷金打寶', badge: '65% 喝水',
+            desc: '淨金幣收益優先、節省補給開銷，適合累積資源',
+            values: Object.freeze({ goal: 'gold', autoExecute: true, setHpPot: 65, setAutoBuyPot: true, setAutoBuyArrow: true })
+        })
+    });
+    var LAZY_PRESET_ORDER = Object.freeze(['safe', 'exp', 'gold']);
+    var BLOCKED_MAP_IDS = Object.freeze({ rift_battle: true, afk_dummy: true });
 
     var DEFAULT_CONFIG = Object.freeze({
         goal: 'exp',
@@ -54,6 +79,8 @@
 
     var REASON_LABELS = Object.freeze({
         not_idle: '非放置模式或尚未載入角色',
+        blocked_zone: '目前位於特殊副本或受限狀態，暫停自動介入',
+        in_town: '目前位於村莊安全區，維持待命不自動出城',
         manual_grace: '玩家手動操作讓權保護中',
         no_funds_latched: '藥水與金幣皆不足（已暫停避免反覆扣款）',
         no_funds_stop: '藥水不足且金幣低於保底，建議回城停損',
@@ -249,11 +276,19 @@
         var config = normalizeConfig(cfg);
         var nextState = cloneState(state);
 
-        // 1. 非放置模式或無角色：強制完全靜默且不改狀態
+        // 1. 非放置模式、無角色或受限副本／狀態：強制完全靜默且不改狀態
         if (!ctx || ctx.mode !== 'idle' || !ctx.hasPlayer) {
             return {
                 action: 'noop',
                 reason: 'not_idle',
+                targetMapId: null,
+                state: cloneState(state)
+            };
+        }
+        if (ctx.blockedZone) {
+            return {
+                action: 'noop',
+                reason: 'blocked_zone',
                 targetMapId: null,
                 state: cloneState(state)
             };
@@ -316,20 +351,25 @@
                 };
             }
             if (!inTown && !poor) {
-                if (nextState.lastRecallMs > 0 && (now - nextState.lastRecallMs) < config.recallCooldownSec * 1000) {
+                // v6.0.4：已開啟原版自動買水且足以安全補購一批時，交由原版喝乾自動買水處理，不再於剩 19 瓶時反覆回城
+                if (ctx.autoBuyPot === true && ctx.canAffordNextPotBatch !== false) {
+                    // 跳過 low_supply 回城，繼續後續安全與效率檢查
+                } else {
+                    if (nextState.lastRecallMs > 0 && (now - nextState.lastRecallMs) < config.recallCooldownSec * 1000) {
+                        return {
+                            action: 'noop',
+                            reason: 'recall_cooldown',
+                            targetMapId: null,
+                            state: nextState
+                        };
+                    }
                     return {
-                        action: 'noop',
-                        reason: 'recall_cooldown',
+                        action: 'recall',
+                        reason: 'low_supply',
                         targetMapId: null,
                         state: nextState
                     };
                 }
-                return {
-                    action: 'recall',
-                    reason: 'low_supply',
-                    targetMapId: null,
-                    state: nextState
-                };
             }
             if (inTown && poor) {
                 return {
@@ -339,6 +379,16 @@
                     state: nextState
                 };
             }
+        }
+
+        // 4.5 位於村莊安全區：不擅自自動切圖出城打怪
+        if (inTown) {
+            return {
+                action: 'noop',
+                reason: 'in_town',
+                targetMapId: null,
+                state: nextState
+            };
         }
 
         var bossActive = !!(ctx.bossHuntActive || ctx.bossAvoidActive);
@@ -492,8 +542,11 @@
     // ── 瀏覽器執行層（純邏輯與 Node 測試不會進入此區塊） ──────────────
     var hooksInstalled = false;
     var executingFlag = false;
+    var applyingLazyFlag = false;
+    var activeRoleScope = '';
     var liveCfg = normalizeConfig(DEFAULT_CONFIG);
     var liveState = createInitialState();
+    var livePreset = { mode: 'custom', backup: null, updatedAt: 0, lastReason: '' };
     var decisionLog = [];
     var prevDeadFlag = false;
 
@@ -501,30 +554,296 @@
         return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
     }
 
-    function loadPersisted() {
+    function sanitizeScopeToken(raw) {
+        return String(raw == null ? '' : raw).replace(/[^a-zA-Z0-9_\-\u4e00-\u9fff]/g, '_').slice(0, 48);
+    }
+
+    function resolveRoleScope(p, slot) {
+        var pl = p !== undefined ? p : (typeof player !== 'undefined' ? player : null);
+        if (!pl || !pl.cls) return '';
+        var sl = slot !== undefined ? slot : (typeof currentSlot !== 'undefined' ? currentSlot : null);
+        var slotPart = (sl != null && sl !== '') ? ('s' + sanitizeScopeToken(sl)) : 's0';
+        var fp = pl.enSeed ? ('seed_' + sanitizeScopeToken(pl.enSeed)) : (sanitizeScopeToken(pl.cls) + '_' + sanitizeScopeToken(pl.name || 'hero'));
+        return slotPart + '_' + fp;
+    }
+
+    function getStorageKeys(scope) {
+        if (!scope) {
+            return { cfg: CFG_LS_KEY, state: STATE_LS_KEY, preset: '' };
+        }
+        return {
+            cfg: CFG_V2_PREFIX + scope,
+            state: STATE_V2_PREFIX + scope,
+            preset: PRESET_V1_PREFIX + scope
+        };
+    }
+
+    function normalizePresetRecord(rec) {
+        var src = (rec && typeof rec === 'object') ? rec : {};
+        var mode = LAZY_PRESETS[src.mode] ? src.mode : 'custom';
+        var bk = null;
+        if (src.backup && typeof src.backup === 'object') {
+            bk = {
+                goal: (src.backup.goal === 'exp' || src.backup.goal === 'gold' || src.backup.goal === 'safe') ? src.backup.goal : DEFAULT_CONFIG.goal,
+                autoExecute: src.backup.autoExecute === true,
+                setHpPot: Math.max(0, Math.min(100, Math.floor(finiteOr(src.backup.setHpPot, 70)))),
+                setAutoBuyPot: src.backup.setAutoBuyPot === true,
+                setAutoBuyArrow: src.backup.setAutoBuyArrow === true
+            };
+        }
+        return {
+            mode: mode,
+            backup: bk,
+            updatedAt: finiteOr(src.updatedAt, 0),
+            lastReason: typeof src.lastReason === 'string' ? src.lastReason : ''
+        };
+    }
+
+    function resolveStorage(deps) {
+        if (deps && deps.storage) return deps.storage;
+        return typeof localStorage !== 'undefined' ? localStorage : null;
+    }
+
+    function writeStorageSafe(st, key, val) {
+        if (!st || !key) return true;
         try {
-            if (typeof localStorage === 'undefined') return;
-            var rawC = localStorage.getItem(CFG_LS_KEY);
-            if (rawC) liveCfg = normalizeConfig(JSON.parse(rawC));
-            var rawS = localStorage.getItem(STATE_LS_KEY);
+            st.setItem(key, val);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function loadPersistedForScope(scope, stOverride) {
+        var st = stOverride || resolveStorage();
+        liveCfg = normalizeConfig(DEFAULT_CONFIG);
+        liveState = createInitialState();
+        livePreset = normalizePresetRecord(null);
+        activeRoleScope = scope || '';
+        if (!st) return;
+        var keys = getStorageKeys(activeRoleScope);
+        try {
+            var rawC = st.getItem(keys.cfg);
+            if (rawC) {
+                liveCfg = normalizeConfig(JSON.parse(rawC));
+            } else if (activeRoleScope) {
+                // 首次升級：獨立複製舊全域設定給此角色，並維持 mode='custom' 不覆蓋老玩家偏好
+                var legacyC = st.getItem(CFG_LS_KEY);
+                if (legacyC) {
+                    liveCfg = normalizeConfig(JSON.parse(legacyC));
+                    writeStorageSafe(st, keys.cfg, JSON.stringify(liveCfg));
+                }
+            }
+        } catch (eC) {}
+        try {
+            var rawS = st.getItem(keys.state);
             if (rawS) liveState = cloneState(JSON.parse(rawS));
-        } catch (e) {}
+        } catch (eS) {}
+        try {
+            if (keys.preset) {
+                var rawP = st.getItem(keys.preset);
+                if (rawP) livePreset = normalizePresetRecord(JSON.parse(rawP));
+            }
+        } catch (eP) {}
     }
 
-    function saveCfg() {
-        try {
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem(CFG_LS_KEY, JSON.stringify(liveCfg));
-            }
-        } catch (e) {}
+    function syncActiveRoleScope(deps) {
+        var pl = (deps && deps.player !== undefined) ? deps.player : (typeof player !== 'undefined' ? player : null);
+        var sl = (deps && deps.currentSlot !== undefined) ? deps.currentSlot : (typeof currentSlot !== 'undefined' ? currentSlot : null);
+        var st = resolveStorage(deps);
+        var nextScope = resolveRoleScope(pl, sl);
+        if (nextScope !== activeRoleScope || (deps && deps.storage)) {
+            loadPersistedForScope(nextScope, st);
+        }
+        return activeRoleScope;
     }
 
-    function saveState() {
-        try {
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem(STATE_LS_KEY, JSON.stringify(liveState));
+    function loadPersisted() { loadPersistedForScope(resolveRoleScope()); }
+
+    function saveBucket(kind, obj, deps) {
+        var keys = getStorageKeys(activeRoleScope);
+        return writeStorageSafe(resolveStorage(deps), keys[kind], JSON.stringify(obj));
+    }
+    function saveCfg(deps) { return saveBucket('cfg', liveCfg, deps); }
+    function saveState(deps) { return saveBucket('state', liveState, deps); }
+    function savePreset(deps) { return saveBucket('preset', livePreset, deps); }
+
+    // ── 懶人模式 5 項白名單讀寫與原子交易（v6.0.4） ────────────────────
+    function getDoc(deps) {
+        return (deps && deps.document !== undefined) ? deps.document : (typeof document !== 'undefined' ? document : null);
+    }
+
+    function readManagedDomControls(deps) {
+        var doc = getDoc(deps);
+        if (!doc || typeof doc.getElementById !== 'function') return null;
+        var hpEl = doc.getElementById('set-hp-pot');
+        var potEl = doc.getElementById('set-auto-buy-pot');
+        var arrEl = doc.getElementById('set-auto-buy-arrow');
+        return (hpEl && potEl && arrEl) ? { hpEl: hpEl, potEl: potEl, arrEl: arrEl } : null;
+    }
+
+    function readCurrentManagedValues(pl, deps) {
+        var ctrls = readManagedDomControls(deps);
+        var cfgObj = (pl && pl.config && typeof pl.config === 'object') ? pl.config : {};
+        return {
+            goal: liveCfg.goal,
+            autoExecute: liveCfg.autoExecute === true,
+            setHpPot: Math.max(0, Math.min(100, Math.floor(finiteOr(ctrls ? ctrls.hpEl.value : cfgObj.setHpPot, 70)))),
+            setAutoBuyPot: ctrls ? !!ctrls.potEl.checked : !!cfgObj.setAutoBuyPot,
+            setAutoBuyArrow: ctrls ? !!ctrls.arrEl.checked : !!cfgObj.setAutoBuyArrow
+        };
+    }
+
+    function writeManagedTargets(vals, pl, deps) {
+        var ctrls = readManagedDomControls(deps);
+        if (ctrls) {
+            ctrls.hpEl.value = String(vals.setHpPot);
+            ctrls.potEl.checked = !!vals.setAutoBuyPot;
+            ctrls.arrEl.checked = !!vals.setAutoBuyArrow;
+        }
+        if (pl) {
+            if (!pl.config || typeof pl.config !== 'object') pl.config = {};
+            pl.config.setHpPot = String(vals.setHpPot);
+            pl.config.setAutoBuyPot = !!vals.setAutoBuyPot;
+            pl.config.setAutoBuyArrow = !!vals.setAutoBuyArrow;
+        }
+    }
+
+    function checkLazyWriteGate(deps) {
+        var enabled = (deps && typeof deps.isEnabled === 'function') ? !!deps.isEnabled() : isEnabled();
+        if (!enabled) return { ok: false, reason: 'toggle_disabled', message: '智慧掛機模組已於開關停用，請先至系統設定重新啟用。' };
+        var pl = (deps && deps.player !== undefined) ? deps.player : (typeof player !== 'undefined' ? player : null);
+        if (!pl || !pl.cls) return { ok: false, reason: 'no_player', message: '尚未載入角色，請先登入角色再套用模式。' };
+        var rt = (deps && deps.runtime !== undefined) ? deps.runtime : root.MOD_RUNTIME;
+        if (rt && typeof rt.canWriteNow === 'function') {
+            var cw = rt.canWriteNow();
+            if (!cw || !cw.ok) return { ok: false, reason: (cw && cw.reason) || 'not_active_writer', message: '目前為唯讀分頁或寫入鎖受限，已停止寫入。' };
+        }
+        var afkObj = (deps && deps.afk !== undefined) ? deps.afk : root.__afk;
+        if (afkObj && typeof afkObj.busy === 'function' && afkObj.busy()) {
+            return { ok: false, reason: 'offline_busy', message: '離線結算進行中，請稍候完成後再切換模式。' };
+        }
+        if (getDoc(deps) && !readManagedDomControls(deps)) {
+            return { ok: false, reason: 'controls_missing', message: '自動化設定控制項尚未就緒，請稍候再試。' };
+        }
+        return { ok: true, player: pl };
+    }
+
+    function runSaveGameChecked(deps) {
+        var fn = (deps && deps.saveGame !== undefined) ? deps.saveGame : (typeof saveGame === 'function' ? saveGame : null);
+        if (!fn) return true;
+        try { return fn() !== false; } catch (e) { return false; }
+    }
+
+    function getLazyModeStatus(deps) {
+        syncActiveRoleScope(deps);
+        var pl = (deps && deps.player !== undefined) ? deps.player : (typeof player !== 'undefined' ? player : null);
+        var enabled = (deps && typeof deps.isEnabled === 'function') ? !!deps.isEnabled() : isEnabled();
+        var curVals = readCurrentManagedValues(pl, deps);
+        var activeMode = livePreset.mode;
+        if (activeMode !== 'custom' && LAZY_PRESETS[activeMode]) {
+            var t = LAZY_PRESETS[activeMode].values;
+            if (curVals.goal !== t.goal || curVals.autoExecute !== t.autoExecute || curVals.setHpPot !== t.setHpPot || curVals.setAutoBuyPot !== t.setAutoBuyPot || curVals.setAutoBuyArrow !== t.setAutoBuyArrow) {
+                activeMode = 'custom';
             }
-        } catch (e) {}
+        }
+        return {
+            enabled: enabled, roleScope: activeRoleScope, mode: activeMode,
+            modeLabel: LAZY_PRESETS[activeMode] ? LAZY_PRESETS[activeMode].label : '自訂',
+            hasBackup: !!livePreset.backup,
+            backup: livePreset.backup ? Object.assign({}, livePreset.backup) : null,
+            current: curVals, lastReason: livePreset.lastReason || ''
+        };
+    }
+
+    function commitManagedTransition(pl, nextVals, nextPreset, deps, failMsg) {
+        var prevCfg = Object.assign({}, liveCfg);
+        var prevPreset = normalizePresetRecord(livePreset);
+        var prevVals = readCurrentManagedValues(pl, deps);
+        var prevCfgSlice = (pl.config && typeof pl.config === 'object') ? {
+            setHpPot: pl.config.setHpPot, setAutoBuyPot: pl.config.setAutoBuyPot, setAutoBuyArrow: pl.config.setAutoBuyArrow
+        } : null;
+        applyingLazyFlag = true;
+        try {
+            liveCfg = normalizeConfig(Object.assign({}, liveCfg, { goal: nextVals.goal, autoExecute: nextVals.autoExecute }));
+            livePreset = nextPreset;
+            writeManagedTargets(nextVals, pl, deps);
+            if (!saveCfg(deps) || !savePreset(deps) || !runSaveGameChecked(deps)) {
+                liveCfg = prevCfg;
+                livePreset = prevPreset;
+                if (readManagedDomControls(deps)) writeManagedTargets(prevVals, null, deps);
+                if (prevCfgSlice && pl.config) {
+                    pl.config.setHpPot = prevCfgSlice.setHpPot;
+                    pl.config.setAutoBuyPot = prevCfgSlice.setAutoBuyPot;
+                    pl.config.setAutoBuyArrow = prevCfgSlice.setAutoBuyArrow;
+                }
+                saveCfg(deps);
+                savePreset(deps);
+                return { ok: false, reason: 'save_failed', rolledBack: true, message: failMsg };
+            }
+            return { ok: true };
+        } finally {
+            applyingLazyFlag = false;
+        }
+    }
+
+    function applyLazyPreset(presetId, deps) {
+        syncActiveRoleScope(deps);
+        var preset = LAZY_PRESETS[presetId];
+        if (!preset) return { ok: false, reason: 'invalid_preset', message: '不支援的掛機模式。' };
+        var gate = checkLazyWriteGate(deps);
+        if (!gate.ok) return gate;
+        var prevVals = readCurrentManagedValues(gate.player, deps);
+        var nextBackup = livePreset.backup ? Object.assign({}, livePreset.backup) : Object.assign({}, prevVals);
+        var tr = commitManagedTransition(gate.player, preset.values, {
+            mode: preset.id, backup: nextBackup, updatedAt: Date.now(), lastReason: 'applied_' + preset.id
+        }, deps, '儲存設定失敗，已完整還原原本設定。');
+        if (!tr.ok) return tr;
+        return {
+            ok: true, mode: preset.id, label: preset.label,
+            values: Object.assign({}, preset.values), hasBackup: true,
+            message: '已套用「' + preset.label + '」（喝水 ' + preset.values.setHpPot + '%、自動買水與補箭已開啟）。'
+        };
+    }
+
+    function restoreLazyBackup(deps) {
+        syncActiveRoleScope(deps);
+        var gate = checkLazyWriteGate(deps);
+        if (!gate.ok) return gate;
+        if (!livePreset.backup) return { ok: false, reason: 'no_backup', message: '目前沒有可還原的原本設定備份。' };
+        var target = Object.assign({}, livePreset.backup);
+        var tr = commitManagedTransition(gate.player, target, {
+            mode: 'custom', backup: null, updatedAt: Date.now(), lastReason: 'restored_backup'
+        }, deps, '還原寫入存檔失敗，已維持目前狀態。');
+        if (!tr.ok) return tr;
+        return { ok: true, mode: 'custom', values: target, message: '已還原套用懶人模式前的 5 項原本設定。' };
+    }
+
+    function onManagedControlChanged(fieldKey, nextVal, deps) {
+        if (applyingLazyFlag) return false;
+        syncActiveRoleScope(deps);
+        if (livePreset.mode === 'custom') return false;
+        var prevMode = livePreset.mode;
+        livePreset.mode = 'custom';
+        livePreset.updatedAt = Date.now();
+        if (fieldKey === 'setAutoBuyPot' && nextVal === false) {
+            liveCfg = normalizeConfig(Object.assign({}, liveCfg, { autoExecute: false }));
+            livePreset.lastReason = 'auto_buy_pot_disabled';
+            saveCfg(deps);
+            pushLog({
+                ts: Date.now(),
+                action: 'noop',
+                reason: 'manual_grace',
+                targetMapId: null,
+                targetMapName: '',
+                executed: false,
+                note: '已手動關閉自動買水，自動退回自訂模式並關閉自動切圖'
+            });
+        } else {
+            livePreset.lastReason = 'manual_override_' + String(fieldKey || 'unknown');
+        }
+        savePreset(deps);
+        return prevMode !== 'custom';
     }
 
     function pushLog(entry) {
@@ -619,6 +938,37 @@
         }
     }
 
+    function computeAutoBuyPotState(gold, potCount) {
+        var autoBuy = false;
+        var canAfford = false;
+        try {
+            var chk = (typeof document !== 'undefined') ? document.getElementById('set-auto-buy-pot') : null;
+            if (chk) autoBuy = !!chk.checked;
+            else if (typeof player !== 'undefined' && player && player.config) autoBuy = !!player.config.setAutoBuyPot;
+            if (!autoBuy) return { autoBuyPot: false, canAffordNextPotBatch: false };
+            var sel = (typeof document !== 'undefined') ? document.getElementById('set-pot') : null;
+            var potId = (sel && sel.value) ? sel.value : 'potion_heal';
+            var itemDef = (typeof DB !== 'undefined' && DB.items && DB.items[potId]) ? DB.items[potId] : null;
+            var baseP = (itemDef && Number(itemDef.p)) ? Number(itemDef.p) : 30;
+            var unitP = (typeof shopPrice === 'function') ? Number(shopPrice(baseP)) : baseP;
+            if (!Number.isFinite(unitP) || unitP <= 0) unitP = 30;
+            var needed = Math.max(1, 100 - Math.max(0, Math.floor(finiteOr(potCount, 0))));
+            var batchCost = needed * unitP;
+            canAfford = gold >= batchCost && (gold - batchCost) >= liveCfg.minGoldReserve;
+        } catch (e) {}
+        return { autoBuyPot: autoBuy, canAffordNextPotBatch: canAfford };
+    }
+
+    function isSpecialBlockedZone(curMap) {
+        if (!curMap) return true;
+        if (BLOCKED_MAP_IDS[curMap]) return true;
+        try {
+            if (typeof currentRoleIsMercenary === 'function' && currentRoleIsMercenary()) return true;
+            if (typeof DB !== 'undefined' && DB && DB.maps && !DB.maps[curMap]) return true;
+        } catch (e) {}
+        return false;
+    }
+
     function buildBrowserContext() {
         var mode = detectLiveMode();
         var hasPlayer = typeof player !== 'undefined' && !!player && !!player.cls;
@@ -628,6 +978,7 @@
         }
         var curMap = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : 'town_ti';
         var inTown = curMap.indexOf('town_') === 0;
+        var blockedZone = isSpecialBlockedZone(curMap);
         var isDeadNow = !!player.dead;
         var deathEdge = isDeadNow && !prevDeadFlag;
         prevDeadFlag = isDeadNow;
@@ -648,6 +999,9 @@
             }
         } catch (e) {}
 
+        var goldNow = finiteOr(player.gold, 0);
+        var potNow = countSelectedPotions();
+        var autoPotInfo = computeAutoBuyPotState(goldNow, potNow);
         var recs = getLiveRecommendations(liveCfg.goal);
         var safeList = getLiveRecommendations('safe');
 
@@ -656,8 +1010,11 @@
             hasPlayer: true,
             currentMapId: curMap,
             inTown: inTown,
-            gold: finiteOr(player.gold, 0),
-            potions: countSelectedPotions(),
+            blockedZone: blockedZone,
+            gold: goldNow,
+            potions: potNow,
+            autoBuyPot: autoPotInfo.autoBuyPot,
+            canAffordNextPotBatch: autoPotInfo.canAffordNextPotBatch,
             deathEdge: deathEdge,
             bossHuntActive: bossHunt,
             bossAvoidActive: bossAvoid,
@@ -668,6 +1025,14 @@
 
     function runTick() {
         if (!isEnabled()) return;
+        syncActiveRoleScope();
+        try {
+            if (root.MOD_RUNTIME && typeof root.MOD_RUNTIME.canWriteNow === 'function') {
+                var cw = root.MOD_RUNTIME.canWriteNow();
+                if (!cw || !cw.ok) return;
+            }
+            if (root.__afk && typeof root.__afk.busy === 'function' && root.__afk.busy()) return;
+        } catch (eGate) {}
         var now = Date.now();
         var ctx = buildBrowserContext();
         var dec = evaluateTickDecision(liveState, ctx, now, liveCfg);
@@ -820,6 +1185,20 @@
             window.returnToTown.__modSmartAfk = true;
         }
 
+        // v6.0.4：監聽 3 項受管自動化控制項手改，一改立即退回自訂模式
+        var bindCtrlWatch = function (id, field) {
+            var el = document.getElementById(id);
+            if (!el || el.__modSmartAfkWatch) return;
+            el.__modSmartAfkWatch = true;
+            el.addEventListener('change', function () {
+                var val = el.type === 'checkbox' ? !!el.checked : el.value;
+                onManagedControlChanged(field, val);
+            });
+        };
+        bindCtrlWatch('set-hp-pot', 'setHpPot');
+        bindCtrlWatch('set-auto-buy-pot', 'setAutoBuyPot');
+        bindCtrlWatch('set-auto-buy-arrow', 'setAutoBuyArrow');
+
         setInterval(runTick, 5000);
     }
 
@@ -827,7 +1206,11 @@
         DEFAULT_CONFIG: DEFAULT_CONFIG,
         ACTION_LABELS: ACTION_LABELS,
         REASON_LABELS: REASON_LABELS,
+        LAZY_MANAGED_KEYS: LAZY_MANAGED_KEYS,
+        LAZY_PRESETS: LAZY_PRESETS,
+        LAZY_PRESET_ORDER: LAZY_PRESET_ORDER,
         normalizeConfig: normalizeConfig,
+        resolveRoleScope: resolveRoleScope,
         taipeiDayKey: taipeiDayKey,
         createInitialState: createInitialState,
         evaluateMapRecommendations: evaluateMapRecommendations,
@@ -835,14 +1218,36 @@
         commitAction: commitAction,
         noteManualAction: noteManualAction,
         installBrowserHooks: installBrowserHooks,
-        getConfig: function () { return Object.assign({}, liveCfg); },
-        setConfig: function (patch) {
-            liveCfg = normalizeConfig(Object.assign({}, liveCfg, patch || {}));
-            saveCfg();
+        getLazyModeStatus: getLazyModeStatus,
+        applyLazyPreset: applyLazyPreset,
+        restoreLazyBackup: restoreLazyBackup,
+        onManagedControlChanged: onManagedControlChanged,
+        getConfig: function (deps) {
+            syncActiveRoleScope(deps);
             return Object.assign({}, liveCfg);
+        },
+        setConfig: function (patch, deps) {
+            syncActiveRoleScope(deps);
+            var prev = Object.assign({}, liveCfg);
+            var next = normalizeConfig(Object.assign({}, liveCfg, patch || {}));
+            liveCfg = next;
+            var persisted = saveCfg(deps);
+            if (!persisted) {
+                liveCfg = prev;
+            } else if (!applyingLazyFlag && patch && (patch.goal !== undefined || patch.autoExecute !== undefined)) {
+                if (prev.goal !== next.goal || prev.autoExecute !== next.autoExecute) {
+                    onManagedControlChanged(patch.goal !== undefined ? 'goal' : 'autoExecute', patch.goal !== undefined ? next.goal : next.autoExecute, deps);
+                }
+            }
+            var out = Object.assign({}, liveCfg);
+            Object.defineProperty(out, 'persisted', { value: persisted, enumerable: false });
+            return out;
         },
         getLog: function () { return decisionLog.slice(); },
         getRecommendations: getLiveRecommendations,
-        getState: function () { return cloneState(liveState); }
+        getState: function (deps) {
+            syncActiveRoleScope(deps);
+            return cloneState(liveState);
+        }
     };
 });

@@ -392,7 +392,6 @@
                     + '<button type="button" class="l1-win-tool-btn" data-gs-act="vault">存檔保險箱</button>'
                     + '<button type="button" class="l1-win-tool-btn" data-gs-act="stgSize">檢查存檔大小</button>'
                     + '<button type="button" class="l1-win-tool-btn" data-gs-act="console">魔改總控台</button>'
-                    + '<button type="button" class="l1-win-tool-btn" data-gs-act="wbFull">寬版工作台</button>'
                     + '</div>';
             }
 
@@ -535,9 +534,7 @@
                 else if (act === 'stgSize') {
                     if (root.AFK_STORAGE && typeof root.AFK_STORAGE.openModal === 'function') root.AFK_STORAGE.openModal();
                     else if (typeof ctx.clickFirstAvailable === 'function') ctx.clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
-                }
-                else if (act === 'wbFull' && root.MOD_WORKBENCH && typeof root.MOD_WORKBENCH.open === 'function') root.MOD_WORKBENCH.open();
-                else if (act === 'resetPos' && typeof ctx.resetLayout === 'function') ctx.resetLayout();
+                } else if (act === 'resetPos' && typeof ctx.resetLayout === 'function') ctx.resetLayout();
             });
         });
 

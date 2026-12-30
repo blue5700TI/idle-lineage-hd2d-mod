@@ -127,6 +127,7 @@
         { id: 'recruit', label: '招募', customRender: 'recruit', preferWide: true },
         { id: 'skill', label: '技能', domId: 'squad-panel', squadInnerTab: 'skill', renderFn: 'renderSquadPanel', preferWide: true },
         { id: 'tactic', label: '戰術', customRender: 'tactic' },
+        { id: 'legion', label: '分身整備', wbSection: 'legion', preferWide: true },
       ],
     },
     {
@@ -160,16 +161,15 @@
     },
     {
       id: 'assistant',
-      title: '遊戲助手與診斷',
+      title: '掛機助手',
       width: 446,
-      height: 480,
+      height: 520,
       anchor: 'right',
       offsetX: 28,
-      offsetY: 54,
+      offsetY: 50,
       customKind: 'assistant',
       tools: [
-        { label: '重新診斷', action: 'refreshAssistant' },
-        { label: '存檔保險箱', action: 'openVault' },
+        { label: '重新檢查', action: 'refreshAssistant' },
       ],
     },
     {
@@ -181,8 +181,7 @@
       offsetX: 24,
       offsetY: 50,
       subTabs: [
-        { id: 'auto', label: '掛機自動化', domId: 'tab-automation' },
-        { id: 'smartafk', label: '智慧掛機', wbSection: 'smartafk' },
+        { id: 'auto', label: '掛機自動化', domId: 'tab-automation', customRender: 'smartafkInline' },
         { id: 'sandbox', label: '魔改沙盒', wbSection: 'sandbox' },
         { id: 'plugins', label: '遊戲設定', customRender: 'plugins' },
       ],
@@ -218,7 +217,7 @@
     automation: { winId: 'settings', subTab: 'auto' },
   };
 
-  // 向後相容工作台與舊視窗別名路由表
+  // 向後相容工作台與舊視窗別名路由表（v6.0.4 單一桌機權威路由，8 項功能全數歸屬古典視窗）
   var WORKBENCH_ALIAS = {
     bag: { winId: 'bag', subTab: 'clean' },
     enhance: { winId: 'bag', subTab: 'enhance' },
@@ -226,16 +225,23 @@
     sim_ab: { winId: 'equip', subTab: 'sim_ab' },
     sim_calc: { winId: 'equip', subTab: 'sim_calc' },
     analytics: { winId: 'journal', subTab: 'analytics' },
-    smartafk: { winId: 'settings', subTab: 'smartafk' },
+    smartafk: { winId: 'settings', subTab: 'auto', expandSmartAfk: true },
     sandbox: { winId: 'settings', subTab: 'sandbox' },
     squad: { winId: 'community', subTab: 'squad' },
     recruit: { winId: 'community', subTab: 'recruit' },
+    legion: { winId: 'community', subTab: 'legion' },
   };
+  var _pendingExpandSmartAfk = false;
 
   function resolveWindowTarget(id, subTab) {
     if (id === 'workbench') {
       var mapped = WORKBENCH_ALIAS[subTab || 'bag'] || { winId: 'bag', subTab: 'clean' };
+      if (mapped.expandSmartAfk) _pendingExpandSmartAfk = true;
       return { winId: mapped.winId, subTab: mapped.subTab };
+    }
+    if (id === 'settings' && subTab === 'smartafk') {
+      _pendingExpandSmartAfk = true;
+      return { winId: 'settings', subTab: 'auto' };
     }
     if (id === 'social' || (id === 'community' && (subTab === 'clan' || subTab === 'pvp'))) {
       if (subTab === 'audit') return { winId: 'journal', subTab: 'audit' };
@@ -1081,81 +1087,26 @@
     try {
       var p = (typeof player !== 'undefined' && player && player.cls) ? player : null;
       var skDb = (typeof DB !== 'undefined' && DB && DB.skills) ? DB.skills : {};
-      if (p) {
-        (p.allies || []).forEach(function (a) {
-          if (!a) return;
-          var sid = cmd.resolveMemberStableId(a, 'merc');
+      var addUnits = function (arr, kind, kindLabel, aliveOnly, getName) {
+        (arr || []).forEach(function (u) {
+          if (!u || (aliveOnly && (u._downed || (u.hp || 0) <= 0))) return;
+          var sid = cmd.resolveMemberStableId(u, kind);
           liveUnits.push({
-            stableId: sid,
-            kind: 'merc',
-            kindLabel: '傭兵',
-            slotLabel: a._slot != null ? ('#' + a._slot) : '',
-            lv: Math.max(1, Math.floor(Number(a.lv) || 1)),
-            name: a._allyName || a.name || '傭兵',
-            downed: !!a._downed,
-            caps: cmd.getMemberCapabilities(a, 'merc', skDb),
-            order: cmd.getMemberOrder(sid),
-            guardTarget: cmd.getMemberGuardTarget(sid),
-            individualHealPct: a._healHpPct != null ? a._healHpPct : 70
+            stableId: sid, kind: kind, kindLabel: kindLabel,
+            slotLabel: (kind === 'merc' && u._slot != null) ? ('#' + u._slot) : '',
+            lv: Math.max(1, Math.floor(Number(u.lv) || 1)),
+            name: getName(u), downed: aliveOnly ? false : !!u._downed,
+            caps: cmd.getMemberCapabilities(u, kind, skDb),
+            order: cmd.getMemberOrder(sid), guardTarget: cmd.getMemberGuardTarget(sid),
+            individualHealPct: (kind === 'merc' && u._healHpPct != null) ? u._healHpPct : (kind === 'merc' ? 70 : 0)
           });
         });
-        if (typeof petsOutList === 'function') {
-          (petsOutList() || []).forEach(function (pt) {
-            if (!pt) return;
-            var pid = cmd.resolveMemberStableId(pt, 'pet');
-            liveUnits.push({
-              stableId: pid,
-              kind: 'pet',
-              kindLabel: '寵物',
-              slotLabel: '',
-              lv: Math.max(1, Math.floor(Number(pt.lv) || 1)),
-              name: pt.name || pt.form || '寵物',
-              downed: !!pt._downed,
-              caps: cmd.getMemberCapabilities(pt, 'pet', skDb),
-              order: cmd.getMemberOrder(pid),
-              guardTarget: cmd.getMemberGuardTarget(pid),
-              individualHealPct: 0
-            });
-          });
-        }
-        if (typeof summonV2List === 'function') {
-          (summonV2List() || []).forEach(function (sm) {
-            if (!sm || sm._downed || (sm.hp || 0) <= 0) return;
-            var smId = cmd.resolveMemberStableId(sm, 'summon');
-            liveUnits.push({
-              stableId: smId,
-              kind: 'summon',
-              kindLabel: '召喚',
-              slotLabel: '',
-              lv: Math.max(1, Math.floor(Number(sm.lv) || 1)),
-              name: sm.name || sm.form || '召喚獸',
-              downed: false,
-              caps: cmd.getMemberCapabilities(sm, 'summon', skDb),
-              order: cmd.getMemberOrder(smId),
-              guardTarget: cmd.getMemberGuardTarget(smId),
-              individualHealPct: 0
-            });
-          });
-        }
-        if (typeof necroSkeletonList === 'function') {
-          (necroSkeletonList() || []).forEach(function (sk) {
-            if (!sk || sk._downed || (sk.hp || 0) <= 0) return;
-            var skId = cmd.resolveMemberStableId(sk, 'summon');
-            liveUnits.push({
-              stableId: skId,
-              kind: 'summon',
-              kindLabel: '骸骨',
-              slotLabel: '',
-              lv: Math.max(1, Math.floor(Number(sk.lv) || 1)),
-              name: sk.name || sk.form || '召喚骸骨',
-              downed: false,
-              caps: cmd.getMemberCapabilities(sk, 'summon', skDb),
-              order: cmd.getMemberOrder(skId),
-              guardTarget: cmd.getMemberGuardTarget(skId),
-              individualHealPct: 0
-            });
-          });
-        }
+      };
+      if (p) {
+        addUnits(p.allies, 'merc', '傭兵', false, function (a) { return a._allyName || a.name || '傭兵'; });
+        if (typeof petsOutList === 'function') addUnits(petsOutList(), 'pet', '寵物', false, function (pt) { return pt.name || pt.form || '寵物'; });
+        if (typeof summonV2List === 'function') addUnits(summonV2List(), 'summon', '召喚', true, function (sm) { return sm.name || sm.form || '召喚獸'; });
+        if (typeof necroSkeletonList === 'function') addUnits(necroSkeletonList(), 'summon', '骸骨', true, function (sk) { return sk.name || sk.form || '召喚骸骨'; });
       }
     } catch (eUnit) {}
 
@@ -1450,86 +1401,30 @@
       });
       return;
     }
-    var modToggles = [];
-    if (window.AFK_TOGGLES && typeof window.AFK_TOGGLES.list === 'function') {
-      modToggles = window.AFK_TOGGLES.list().filter(function (t) { return t && /^mod_/.test(t.id); });
+    slotEl.innerHTML = '<div class="l1-win-empty">遊戲設定模組尚未就緒，請重新整理頁面。</div>';
+  }
+
+  function renderSmartAfkInlineBody(slotEl) {
+    var autoOpen = !!_pendingExpandSmartAfk;
+    _pendingExpandSmartAfk = false;
+    var existing = slotEl.querySelector('#l1-smartafk-adv');
+    if (!existing) {
+      slotEl.innerHTML = '<details id="l1-smartafk-adv" class="l1-gs-advanced" style="margin-top:10px"' + (autoOpen ? ' open' : '') + '>'
+        + '<summary>進階：智慧掛機推圖與節流參數（預設折疊）</summary>'
+        + '<div id="l1-smartafk-adv-host" style="padding:8px 4px 2px"></div>'
+        + '</details>';
+      existing = slotEl.querySelector('#l1-smartafk-adv');
+      var host = slotEl.querySelector('#l1-smartafk-adv-host');
+      var mountIfOpen = function () {
+        if (existing && existing.open && host && window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.mountSection === 'function') {
+          window.MOD_WORKBENCH.mountSection('smartafk', host, { compact: false, showExpandBtn: false });
+        }
+      };
+      if (existing) existing.addEventListener('toggle', mountIfOpen);
+      mountIfOpen();
+    } else if (autoOpen && !existing.open) {
+      existing.open = true;
     }
-    var togglesHtml = modToggles.length ? modToggles.map(function (t) {
-      var on = window.AFK_TOGGLES.enabled(t.id);
-      return '<label class="l1-plg-row">'
-        + '<span><strong>' + esc(t.name) + '</strong><small>' + esc(t.desc || '') + '</small></span>'
-        + '<input type="checkbox" data-v4-mod-toggle="' + esc(t.id) + '"' + (on ? ' checked' : '') + ' />'
-        + '</label>';
-    }).join('') : '<div class="l1-win-empty">目前沒有可調整的模組開關。</div>';
-
-    var extraItems = [];
-    if (window.AFK_SETTINGS && Array.isArray(window.AFK_SETTINGS._items)) {
-      window.AFK_SETTINGS._items.forEach(function (it, idx) {
-        if (!it || !it.label || typeof it.onClick !== 'function') return;
-        extraItems.push({ idx: idx, label: it.label, fn: it.onClick });
-      });
-    }
-
-    slotEl.innerHTML = [
-      '<div class="l1-plg-box">',
-      '  <div class="l1-sec-head"><strong>系統維護與進階工具</strong></div>',
-      '  <div class="l1-plg-actions">',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="allToggles">外掛開關總管</button>',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="vault">存檔保險箱</button>',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="console">魔改總控台</button>',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="stgSize">檢查存檔大小</button>',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="wbFull">寬版工作台展開</button>',
-      '    <button type="button" class="l1-win-tool-btn" data-plg-act="resetPos">重設視窗位置</button>',
-      '  </div>',
-      (extraItems.length
-        ? '<div class="l1-plg-actions is-sub">' + extraItems.map(function (x, i) {
-          return '<button type="button" class="l1-win-tool-btn" data-plg-ext="' + i + '">' + esc(x.label) + '</button>';
-        }).join('') + '</div>'
-        : ''),
-      '</div>',
-      '<div class="l1-plg-box">',
-      '  <div class="l1-sec-head"><strong>私人擴充模組開關</strong><span id="l1-plg-hint">調整後重新整理生效</span></div>',
-      '  <div class="l1-plg-list">' + togglesHtml + '</div>',
-      '</div>',
-    ].join('');
-
-    slotEl.querySelectorAll('[data-plg-act]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var act = b.getAttribute('data-plg-act');
-        if (act === 'allToggles' && window.AFK_TOGGLES && typeof window.AFK_TOGGLES.openPanel === 'function') window.AFK_TOGGLES.openPanel();
-        else if (act === 'vault') triggerToolAction('openVault');
-        else if (act === 'console') triggerToolAction('openConsole');
-        else if (act === 'stgSize') {
-          if (window.AFK_STORAGE && typeof window.AFK_STORAGE.openModal === 'function') window.AFK_STORAGE.openModal();
-          else clickFirstAvailable(['afk-stg-btn', 'm-stg-btn']);
-        }
-        else if (act === 'wbFull' && window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.open === 'function') window.MOD_WORKBENCH.open();
-        else if (act === 'resetPos') resetLayout();
-      });
-    });
-    slotEl.querySelectorAll('[data-plg-ext]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var idx = parseInt(b.getAttribute('data-plg-ext'), 10);
-        if (extraItems[idx] && typeof extraItems[idx].fn === 'function') extraItems[idx].fn();
-      });
-    });
-    slotEl.querySelectorAll('[data-v4-mod-toggle]').forEach(function (chk) {
-      chk.addEventListener('change', function () {
-        var id = chk.getAttribute('data-v4-mod-toggle');
-        if (window.AFK_TOGGLES && typeof window.AFK_TOGGLES.set === 'function') {
-          window.AFK_TOGGLES.set(id, !!chk.checked);
-        }
-        if (id === 'mod_shell_integrate') {
-          lastShellRecruitOn = isShellRecruitEnabled();
-          syncAllWindows();
-        }
-        var hint = slotEl.querySelector('#l1-plg-hint');
-        if (hint) {
-          hint.style.color = '#fbbf24';
-          hint.textContent = '已更新，重新整理頁面生效';
-        }
-      });
-    });
   }
 
   async function refreshAssistantBadgeAndBody(forceRenderBody) {
@@ -1555,7 +1450,17 @@
     return { level: assistLevel, count: assistCount };
   }
 
-  function renderAssistantBody(bodyEl, adviceList) {
+  function renderAssistantBody(bodyEl, adviceList, flashMsg, flashIsErr, pickedPreset) {
+    var smart = window.MOD_SMART_AFK;
+    var lazy = (smart && typeof smart.getLazyModeStatus === 'function')
+      ? smart.getLazyModeStatus()
+      : { enabled: false, mode: 'custom', modeLabel: '自訂', hasBackup: false, current: {}, lastReason: '' };
+    var presets = (smart && smart.LAZY_PRESETS) || {};
+    var order = (smart && smart.LAZY_PRESET_ORDER) || ['safe', 'exp', 'gold'];
+    var selectedId = (pickedPreset && presets[pickedPreset])
+      ? pickedPreset
+      : (presets[lazy.mode] ? lazy.mode : 'safe');
+
     var sbActive = !!(window.MOD_SANDBOX_RULES && typeof window.MOD_SANDBOX_RULES.isActive === 'function' && window.MOD_SANDBOX_RULES.isActive());
     var diag = (window.MOD_DIAG && typeof window.MOD_DIAG.collectReport === 'function') ? window.MOD_DIAG.collectReport() : null;
     var rt = diag && diag.runtime;
@@ -1563,22 +1468,97 @@
       ? window.MOD_ASSISTANT.estimateLocalStoragePct()
       : 0;
     var isRpg = !!(window.L1_MODE_CTRL && window.L1_MODE_CTRL.isRpgActive());
+    var curPlayer = getLivePlayer();
+    var hasRole = !!(curPlayer && curPlayer.cls);
 
-    var statusHtml = [
-      '<div class="l1-assist-status">',
-      '  <span class="l1-assist-mode ' + (sbActive ? 'is-sb' : 'is-formal') + '">' + (sbActive ? '獨立沙盒模式' : (isRpg ? '2D 討伐殿堂' : '正式放置模式')) + '</span>',
-      '  <span>讀寫：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span>',
+    var modeCardsHtml = order.map(function (pid) {
+      var pr = presets[pid];
+      if (!pr) return '';
+      var isPicked = selectedId === pid;
+      var isLive = lazy.mode === pid;
+      return '<button type="button" class="l1-lazy-card' + (isPicked ? ' is-picked' : '') + (isLive ? ' is-live' : '') + '" data-lazy-pick="' + esc(pid) + '">'
+        + '<span class="l1-lazy-head"><strong>' + esc(pr.label) + '</strong><em>' + esc(pr.badge || '') + '</em></span>'
+        + '<span class="l1-lazy-desc">' + esc(pr.desc || '') + '</span>'
+        + '</button>';
+    }).join('');
+
+    var disableReason = !lazy.enabled
+      ? '「智慧掛機」開關目前已停用，請先於系統設定重新啟用後再套用模式。'
+      : (!hasRole ? '請先登入角色再套用掛機模式。' : '');
+
+    var lazyBoxHtml = [
+      '<div class="l1-lazy-box">',
+      '  <div class="l1-lazy-top">',
+      '    <span>目前模式：<strong class="l1-lazy-badge' + (lazy.mode !== 'custom' ? ' is-on' : '') + '">' + esc(lazy.modeLabel) + '</strong></span>',
+      '    <span class="l1-lazy-sub">只改目標、自動切圖、喝水線、買水與補箭</span>',
+      '  </div>',
+      '  <div class="l1-lazy-grid">' + modeCardsHtml + '</div>',
+      '  <div class="l1-lazy-note">套用後會開啟自動切圖、買水與補箭（將消耗角色金幣），絕不碰賣裝、強化或倉庫。</div>',
+      '  <div class="l1-lazy-actions">',
+      '    <button type="button" id="l1-lazy-apply-btn" class="l1-win-tool-btn is-accent"' + (disableReason ? ' disabled' : '') + '>套用模式</button>',
+      '    <button type="button" id="l1-lazy-restore-btn" class="l1-win-tool-btn"' + ((!lazy.hasBackup || !lazy.enabled || !hasRole) ? ' disabled' : '') + '>還原原本設定</button>',
+      '  </div>',
+      disableReason ? ('  <div class="l1-lazy-flash is-err">' + esc(disableReason) + '</div>') : '',
+      flashMsg ? ('  <div class="l1-lazy-flash' + (flashIsErr ? ' is-err' : '') + '">' + esc(flashMsg) + '</div>') : '',
       '</div>',
     ].join('');
 
-    var itemsHtml = (adviceList && adviceList.length) ? adviceList.map(function (a) {
+    var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
+    var itemsHtml = topAdvice.length ? topAdvice.map(function (a) {
       return '<div class="l1-assist-item" data-level="' + esc(a.level || 'low') + '">'
         + '<div class="l1-assist-txt"><strong>' + esc(a.title) + '</strong><span>' + esc(a.detail) + '</span></div>'
         + '<button type="button" class="l1-win-tool-btn" data-ast-go="' + esc(a.actionTarget) + '">' + esc(a.actionLabel) + '</button>'
         + '</div>';
-    }).join('') : '<div class="l1-win-empty">目前角色補給、背包空間與存檔備份皆處於健康狀態。</div>';
+    }).join('') : '<div class="l1-win-empty">目前補給、背包與存檔皆處於健康狀態。</div>';
 
-    bodyEl.innerHTML = statusHtml + '<div class="l1-assist-list">' + itemsHtml + '</div>';
+    var foldsHtml = [
+      '<details class="l1-assist-fold">',
+      '  <summary>進階掛機設定（自動施法、節流門檻與推圖排行）</summary>',
+      '  <div class="l1-assist-fold-body">',
+      '    <span>如需微調單項藥水、技能施放條件或切圖節流秒數，可前往自動化設定頁展開進階區。</span>',
+      '    <button type="button" class="l1-win-tool-btn" data-ast-nav="smartafk">開啟自動化與進階掛機</button>',
+      '  </div>',
+      '</details>',
+      '<details class="l1-assist-fold">',
+      '  <summary>系統診斷與存檔（' + (sbActive ? '沙盒' : (isRpg ? '2D 殿堂' : '正式放置')) + ' · 空間 ' + lsPct + '%）</summary>',
+      '  <div class="l1-assist-fold-body">',
+      '    <div class="l1-assist-status">',
+      '      <span class="l1-assist-mode ' + (sbActive ? 'is-sb' : 'is-formal') + '">' + (sbActive ? '獨立沙盒模式' : (isRpg ? '2D 討伐殿堂' : '正式放置模式')) + '</span>',
+      '      <span>寫入：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span>',
+      '    </div>',
+      '    <div class="l1-lazy-actions">',
+      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="saveNow">立即存檔</button>',
+      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="openVault">存檔保險箱</button>',
+      '      <button type="button" class="l1-win-tool-btn" data-ast-sys="openConsole">魔改總控台</button>',
+      '    </div>',
+      '  </div>',
+      '</details>',
+    ].join('');
+
+    bodyEl.innerHTML = lazyBoxHtml
+      + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
+      + '<div class="l1-assist-list">' + itemsHtml + '</div>'
+      + foldsHtml;
+
+    bodyEl.querySelectorAll('[data-lazy-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        renderAssistantBody(bodyEl, adviceList, '', false, btn.getAttribute('data-lazy-pick'));
+      });
+    });
+    var applyBtn = bodyEl.querySelector('#l1-lazy-apply-btn');
+    if (applyBtn && smart && typeof smart.applyLazyPreset === 'function') {
+      applyBtn.addEventListener('click', function () {
+        var r = smart.applyLazyPreset(selectedId);
+        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId);
+      });
+    }
+    var restoreBtn = bodyEl.querySelector('#l1-lazy-restore-btn');
+    if (restoreBtn && smart && typeof smart.restoreLazyBackup === 'function') {
+      restoreBtn.addEventListener('click', function () {
+        var r = smart.restoreLazyBackup();
+        renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId);
+      });
+    }
     bodyEl.querySelectorAll('[data-ast-go]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var tgt = btn.getAttribute('data-ast-go');
@@ -1586,6 +1566,13 @@
           window.MOD_ASSISTANT.runAction(tgt);
         }
       });
+    });
+    var advBtn = bodyEl.querySelector('[data-ast-nav="smartafk"]');
+    if (advBtn) {
+      advBtn.addEventListener('click', function () { openWindow('workbench', 'smartafk'); });
+    }
+    bodyEl.querySelectorAll('[data-ast-sys]').forEach(function (btn) {
+      btn.addEventListener('click', function () { triggerToolAction(btn.getAttribute('data-ast-sys')); });
     });
   }
 
@@ -1861,6 +1848,7 @@
           else if (activeSpec.customRender === 'plugins') renderPluginsBody(customSlot);
           else if (activeSpec.customRender === 'tactic') renderTacticBody(customSlot);
           else if (activeSpec.customRender === 'recruit') renderRecruitBody(customSlot);
+          else if (activeSpec.customRender === 'smartafkInline') renderSmartAfkInlineBody(customSlot);
         }
       } else {
         unmountWinWorkbench(id);
@@ -2172,23 +2160,17 @@
         w.appendChild(tbar);
       }
 
-      var resizeE = document.createElement('div');
-      resizeE.className = 'l1-win-resize-e';
-      resizeE.setAttribute('aria-hidden', 'true');
-      resizeE.setAttribute('title', '左右拖曳調整視窗寬度');
-      w.appendChild(resizeE);
-
-      var resizeS = document.createElement('div');
-      resizeS.className = 'l1-win-resize-s';
-      resizeS.setAttribute('aria-hidden', 'true');
-      resizeS.setAttribute('title', '上下拖曳調整視窗高度');
-      w.appendChild(resizeS);
-
-      var resizeHandle = document.createElement('div');
-      resizeHandle.className = 'l1-win-resize';
-      resizeHandle.setAttribute('aria-hidden', 'true');
-      resizeHandle.setAttribute('title', '拖曳調整視窗大小');
-      w.appendChild(resizeHandle);
+      var mkResize = function (cls, title) {
+        var d = document.createElement('div');
+        d.className = cls;
+        d.setAttribute('aria-hidden', 'true');
+        d.setAttribute('title', title);
+        w.appendChild(d);
+        return d;
+      };
+      var resizeE = mkResize('l1-win-resize-e', '左右拖曳調整視窗寬度');
+      var resizeS = mkResize('l1-win-resize-s', '上下拖曳調整視窗高度');
+      var resizeHandle = mkResize('l1-win-resize', '拖曳調整視窗大小');
 
       (function (wid, winNode, headNode, resE, resS, resSE) {
         winNode.addEventListener('pointerdown', function () {

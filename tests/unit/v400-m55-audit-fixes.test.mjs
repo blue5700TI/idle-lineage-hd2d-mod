@@ -85,7 +85,7 @@ test('M5.5 沙盒 Storage.prototype.clear 與快照/備份/身分證防護', () 
   const bootSrc = read('mod/mod-bootstrap.js');
   const shellSrc = read('mod/mod-shell-integrate.js');
   assert.ok(bootSrc.includes('data-act="del"') && bootSrc.includes('if (isSandboxRunning())'));
-  assert.ok(shellSrc.includes('data-iv-act="del"') && shellSrc.includes("if (act === 'del') {"));
+  assert.ok(shellSrc.includes('openVaultModal') && shellSrc.includes('isSandboxRunning()'), '傳統右欄存檔分頁已統一委派保險箱彈窗並維持沙盒提醒');
 });
 
 test('M5.5 關頁抑制、回選角清浮窗、攻城開戰防彈窗與設定接線', () => {
