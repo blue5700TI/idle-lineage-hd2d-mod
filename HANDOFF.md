@@ -4,16 +4,32 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.8.0＋v5.9.0 雙棒全數本地驗證並提交，尚未推送遠端）
+## 目前狀態（2026-12-30 · v5.9.1 Opus 紅隊複審 11 項全清，已本地驗證提交，待確認推送）
 
-- **最新已驗證版本 `v5.9.0`（`1230-1459` / `code-1329bbe270e5`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`），本地領先 `v5.8.0` 與 `v5.9.0` 兩筆提交。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1459` / `code-1329bbe270e5`）。
+- **最新已驗證版本 `v5.9.1`（`1230-1607` / `code-544c75790f53`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`），本地領先 `v5.8.0`、`v5.9.0`、`v5.9.1` 三筆提交。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1607` / `code-544c75790f53`）。
 - **使用者拍板決策**：
-  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：依序落地 **`v5.8.0`《分身軍團整備》**（`32ec8936f`）與 **`v5.9.0`《肯特守城戰》**（已完成），並附帶完成 8 小時龍之谷離線長掛效能基準（存檔位 1 `mage Lv.85` 跑滿 8.00 小時結算耗時僅 `4.2s`、擊殺 `38,920`、零陣亡）。
-- **下一步**：① 詢問使用者是否將 `v5.8.0`＋`v5.9.0` 送跨模型紅隊複審（如 Opus 5.6 / GPT-6.3-Astra），或直接經使用者同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v5.9.0`）；② 後續可依 `siege_defense` 可替換勝負引擎地基擴展破門奪城／風木／海音守城。
+  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：已完成 **`v5.8.0`《分身軍團整備》**（`32ec8936f`）與 **`v5.9.0`《肯特守城戰》**（`f1b00d358`）＋ **8 小時龍之谷離線長掛效能基準**（`4.2s` 跑滿 8h），並經 **Claude Opus 5.6 紅隊複審**（`🟡 CONDITIONAL GO`：0 P0 / 1 P1 / 10 P2）於 **`v5.9.1` 全數 11 項清零**。
+- **下一步**：① 待使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v5.9.1`）；② 後續可依 `siege_defense` 可替換勝負引擎地基擴展破門奪城／風木／海音守城。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.9.1 Claude Opus 5.6 紅隊複審 11 項全清收口包（1230-1607 · Antigravity 依 Opus 5.6 實測報告修復，基準 f1b00d358）**
+  - **P1 阻塞級修復（`mod/mod-legion-prep.js`）**：
+    - **P1-1 雙手武器欄位修正＋空手防呆保險**：`isTwoHandedDef()` 由誤讀不存在欄位 `def.twoHanded` 修正為對齊原版 `effTwoHanded`／`isTwoHandedWpn` 之 `!!(def.w2h || def.isBow) && !def.oneHand`（並針對目標分身判斷戰士 `mastery === 'k_giantaxe'`＋「雙手鈍器」標籤，絕不讀全域目前角色）；`withdrawAndEquipFromWarehouse()` 取出前即過濾雙手武＋非臂甲盾牌衝突，換穿後加一道「原主手有武且計畫無換武絕不空手收尾」自動復原保險，徹底杜絕黑妖／弓手一鍵領穿後變空手掛機。
+  - **10 項 P2 全數清零（`mod/mod-legion-prep.js`、`mod/mod-workbench.js`、`core/codex-service.js`、`rpg/rpg-scene-hall-modal.js`、`rpg/rpg-siege-defense.js`、`rpg/rpg-combat.js`）**：
+    - **P2-1 每王裝備記憶真實生效**：單王進場開戰時自動記憶當下啟用方案 `activeId`，並於選王頁快換鈕旁增設方案切換鈕 `↻`（`#rpg-hall-cycle-preset`）即時記住偏好方案；
+    - **P2-2 換穿失敗 UI 如實提示**：工作台改檢 `wr.ok && wr.equippedOk`，換穿未完成時改以橘字明示失敗原因與略過件數；
+    - **P2-3 法系配裝權重與專屬副手保護**：法師／幻術士評分計入 `mmp`/`int`/`wis`/`mpR` 並保護法系職業限定副手（如瑪那水晶球、幻術士法書）不被普通物理盾替換；
+    - **P2-4 軍團模組 SW 快取保活**：`MOD_WORKBENCH.getKeepUrls()` 匯出按需模組版本 URL 並由 `core/codex-service.js` `reconcileCode()` 納管，離線 PWA 零失效；
+    - **P2-5 守城冷卻透明與例外退還**：明示「進場即起算 30 分鐘冷卻」，且 `switchMap` 例外時呼叫 `restoreSnapshot` 退還冷卻；
+    - **P2-6 切角結果雙重驗證**：`switchToSlotSafely()` 檢查 `returnToCharacterSelect` 回傳並驗證目標 `currentSlot` 與 `player.cls`；
+    - **P2-7 守城演練／正式戰績分開記錄**：帳本拆為 `formalBestTowerPct/Sec` 與 `practiceBestTowerPct/Sec`（保留舊鍵向後相容）；
+    - **P2-8 祝福卷軸不重複前綴**：移除 `SIEGE_REWARD_POOL` 內 `blessed: true` 項目重複的「祝福的 」前綴；
+    - **P2-9 守城敵軍禁止被回城卷軸重置**：`recallToSafeZone()` 略過 `m.isSiegeEnemy` 不進 `LEASH` 回城門補血；
+    - **P2-10 介面文案去工程術語**：清理「絕不跨槽直寫」「安全承諾」「通關原子入帳」等內部用語。
+  - **驗證**：擴充 `tests/unit/v580-legion-prep.test.mjs` 與 `tests/unit/v590-kent-siege-defense.test.mjs` 補齊全部回歸測試；雙簽章（`1230-1607` / `code-544c75790f53`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（79 支語法、65 支單元測試 550/550、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、離線 PWA 斷網實機切換觀測。
 
 - **v5.9.0 肯特守城戰：可替換勝負引擎 × 肯特內城實景廣場 × 原廠守護塔與 3 波敵盟軍王攻防（1230-1459 · Antigravity 實作，基準 32ec8936f）**
   - **可替換勝負條件引擎（`rpg/rpg-combat.js`、`rpg/rpg-boss-ai.js`）**：

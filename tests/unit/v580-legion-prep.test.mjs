@@ -237,3 +237,103 @@ test('v5.8.0: 7 份真實存檔跨角色升級實測（如有安裝 .testdata）
         assert.equal(up.ok, true, `真實存檔槽 ${sl} 計算升級建議應無例外`);
     }
 });
+
+test('v5.9.1 Opus 紅隊回歸：雙手武/弓箭盾牌過濾、法系副手保護、切角驗證與 SW 保活清單', async () => {
+    // 1. P1-1：黑妖持雙手爪（w2h: true）＋倉庫只有普通盾牌 → 絕不推薦盾牌，硬傳取出換穿亦直接略過不空手
+    const mockDb = {
+        wpn_claw_2h: { n: '恐懼尖爪', type: 'wpn', slot: 'wpn', w2h: true, dmgS: 18, dmgL: 16, req: 'dark' },
+        wpn_bow_2h: { n: '長弓', type: 'wpn', slot: 'wpn', isBow: true, dmgS: 12, dmgL: 12, req: 'elf' },
+        wpn_axe_2h: { n: '巨斧', type: 'wpn', slot: 'wpn', w2h: true, dmgS: 20, dmgL: 24, req: 'warrior' },
+        shd_plain: { n: '精靈盾牌', type: 'arm', slot: 'shield', ac: -4, req: 'all' },
+        shd_armguard: { n: '守護者臂甲', type: 'arm', slot: 'shield', armguard: true, ac: -3, req: 'all' },
+        shd_mana_orb: { n: '瑪那水晶球', type: 'arm', slot: 'shield', ac: -1, mmp: 100, int: 1, req: 'mage' },
+        shd_high_shield: { n: '鋼鐵塔盾', type: 'arm', slot: 'shield', ac: -6, req: 'all' }
+    };
+    const darkTarget = {
+        cls: 'dark', name: '暗影黑妖', lv: 80,
+        eq: { wpn: { uid: 10, id: 'wpn_claw_2h', en: 9 }, shield: null },
+        inv: []
+    };
+    const upDark = LEGION_PREP.computeCrossRoleUpgrades(7, {
+        player: darkTarget,
+        currentSlot: 7,
+        targetPlayer: darkTarget,
+        warehouse: { items: [{ uid: 20, id: 'shd_plain', en: 6, cnt: 1 }], gold: 0 },
+        dbItems: mockDb
+    });
+    assert.equal(upDark.ok, true);
+    assert.equal(upDark.upgrades.some((u) => u.slot === 'shield'), false, '雙手爪不可推薦普通盾牌');
+
+    // 硬傳普通盾牌給 withdrawAndEquipFromWarehouse 亦須在取出前就略過，武器絕不變 null
+    const whObj = { items: [{ uid: 20, id: 'shd_plain', en: 6, cnt: 1 }], gold: 0 };
+    const wdDark = await LEGION_PREP.withdrawAndEquipFromWarehouse([{ slot: 'shield', itemUid: 20 }], {
+        player: darkTarget,
+        currentMap: 'town_giran',
+        dbItems: mockDb,
+        loadWarehouse: () => whObj,
+        whTxnSnapshot: () => ({}),
+        whTxnCommit: () => true,
+        presetsApi: { applySlotMapAtomic: async () => ({ ok: true, switchedCount: 1 }) }
+    });
+    assert.equal(wdDark.ok, false);
+    assert.equal(wdDark.reason, 'nothing_withdrawn');
+    assert.equal(darkTarget.eq.wpn.id, 'wpn_claw_2h', '黑妖主手武器絕不可變空手');
+
+    // 2. P1-1：弓＋臂甲（armguard: true）應允許推薦
+    const elfTarget = { cls: 'elf', name: '精靈', lv: 75, eq: { wpn: { uid: 30, id: 'wpn_bow_2h', en: 9 }, shield: null }, inv: [] };
+    const upElf = LEGION_PREP.computeCrossRoleUpgrades(2, {
+        player: elfTarget,
+        currentSlot: 2,
+        targetPlayer: elfTarget,
+        warehouse: { items: [{ uid: 31, id: 'shd_plain', en: 6, cnt: 1 }, { uid: 32, id: 'shd_armguard', en: 5, cnt: 1 }], gold: 0 },
+        dbItems: mockDb
+    });
+    const elfShd = upElf.upgrades.find((u) => u.slot === 'shield');
+    assert.ok(elfShd && elfShd.itemId === 'shd_armguard', '持弓時僅應推薦臂甲而非普通盾牌');
+
+    // 3. P1-1：戰士目標分身學有 k_giantaxe＋雙手鈍器 → 可配盾（檢查目標角色，不依賴全域 player）
+    const origGetWeaponTags = globalThis.getWeaponTags;
+    try {
+        globalThis.getWeaponTags = (id) => (id === 'wpn_axe_2h' ? ['雙手鈍器'] : []);
+        const warTarget = { cls: 'warrior', mastery: 'k_giantaxe', name: '狂戰', lv: 80, eq: { wpn: { uid: 40, id: 'wpn_axe_2h', en: 9 }, shield: null }, inv: [] };
+        const upWar = LEGION_PREP.computeCrossRoleUpgrades(3, {
+            player: darkTarget,
+            currentSlot: 7,
+            targetPlayer: warTarget,
+            warehouse: { items: [{ uid: 41, id: 'shd_plain', en: 6, cnt: 1 }], gold: 0 },
+            dbItems: mockDb
+        });
+        assert.ok(upWar.upgrades.some((u) => u.slot === 'shield' && u.itemId === 'shd_plain'), '學有 k_giantaxe 的戰士持雙手鈍器應可配盾');
+    } finally {
+        globalThis.getWeaponTags = origGetWeaponTags;
+    }
+
+    // 4. P2-3：法師穿瑪那水晶球不可被普通高防盾牌替換
+    const mageTarget = { cls: 'mage', name: '法師', lv: 85, eq: { shield: { uid: 50, id: 'shd_mana_orb', en: 4 } }, inv: [] };
+    const upMage = LEGION_PREP.computeCrossRoleUpgrades(5, {
+        player: mageTarget,
+        currentSlot: 5,
+        targetPlayer: mageTarget,
+        warehouse: { items: [{ uid: 51, id: 'shd_high_shield', en: 7, cnt: 1 }], gold: 0 },
+        dbItems: mockDb
+    });
+    assert.equal(upMage.upgrades.some((u) => u.slot === 'shield'), false, '法師瑪那水晶球不可被普通物理盾牌替換');
+
+    // 5. P2-6：switchToSlotSafely 若切換後槽位未變更須回報失敗
+    const swFail = LEGION_PREP.switchToSlotSafely(6, {
+        currentSlot: 4,
+        player: { cls: 'royal' },
+        returnToCharacterSelect: () => true,
+        loadSelectSlot: () => {},
+        loadEnterSelected: () => {}
+    });
+    assert.equal(swFail.ok, false);
+    assert.equal(swFail.reason, 'switch_verify_failed');
+
+    // 6. P2-4：SW 保活清單須包含工作台按需載入的 mod-legion-prep.js?v=
+    const codexSrc = fs.readFileSync('core/codex-service.js', 'utf8');
+    assert.match(codexSrc, /MOD_WORKBENCH\.getKeepUrls/, 'reconcileCode 須納入 MOD_WORKBENCH.getKeepUrls()');
+    const wbSrc = fs.readFileSync('mod/mod-workbench.js', 'utf8');
+    assert.match(wbSrc, /mod\/mod-legion-prep\.js\?v=[0-9a-f]{10}/, 'MOD_LAZY_MAP 須帶 10 碼 SHA-1');
+    assert.match(wbSrc, /getKeepUrls:\s*getKeepUrls/, 'MOD_WORKBENCH 須匯出 getKeepUrls');
+});

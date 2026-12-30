@@ -117,8 +117,9 @@
             { id: 'mat_crest_assassin', name: '暗殺軍王徽印', rarity: 'epic', weight: 14 }
         ]),
         elite: Object.freeze([
-            { id: 'scroll_weapon_b', name: '祝福的 對武器施法的卷軸', rarity: 'epic', weight: 24, blessed: true },
-            { id: 'scroll_armor_b', name: '祝福的 對盔甲施法的卷軸', rarity: 'epic', weight: 24, blessed: true },
+            // P2-8：blessed: true 顯示端會自動加「祝福的 」，此處品名不重複前綴
+            { id: 'scroll_weapon_b', name: '對武器施法的卷軸', rarity: 'epic', weight: 24, blessed: true },
+            { id: 'scroll_armor_b', name: '對盔甲施法的卷軸', rarity: 'epic', weight: 24, blessed: true },
             { id: 'scroll_acc', name: '對飾品施法的卷軸', rarity: 'epic', weight: 18 },
             { id: 'acc_royal_guard', name: '守護者的戒指', rarity: 'epic', weight: 12 },
             { id: 'armguard_guardian', name: '守護者臂甲', rarity: 'epic', weight: 10 },
@@ -280,10 +281,15 @@
 
         function defaultState() {
             return {
-                v: 1,
+                v: 2,
                 lastFormalAt: 0,
                 totalWins: 0,
                 formalWins: 0,
+                practiceWins: 0,
+                formalBestTowerPct: 0,
+                formalBestSec: 0,
+                practiceBestTowerPct: 0,
+                practiceBestSec: 0,
                 bestTowerPct: 0,
                 bestSec: 0,
                 lastOutcome: null,
@@ -359,14 +365,24 @@
                 lastOutcome: won ? 'victory' : 'defeat',
                 lastUpdatedAt: now
             });
+            var isNewRec = false;
             if (won) {
                 next.totalWins = (prev.totalWins || 0) + 1;
-                if (formal) next.formalWins = (prev.formalWins || 0) + 1;
+                if (formal) {
+                    next.formalWins = (prev.formalWins || 0) + 1;
+                    if (pct > (prev.formalBestTowerPct || 0)) { next.formalBestTowerPct = pct; isNewRec = true; }
+                    if (sec > 0 && (!(prev.formalBestSec > 0) || sec < prev.formalBestSec)) { next.formalBestSec = +sec.toFixed(1); isNewRec = true; }
+                } else {
+                    next.practiceWins = (prev.practiceWins || 0) + 1;
+                    if (pct > (prev.practiceBestTowerPct || 0)) { next.practiceBestTowerPct = pct; isNewRec = true; }
+                    if (sec > 0 && (!(prev.practiceBestSec > 0) || sec < prev.practiceBestSec)) { next.practiceBestSec = +sec.toFixed(1); isNewRec = true; }
+                }
+                // 保留總合欄位供向後相容
                 if (pct > (prev.bestTowerPct || 0)) next.bestTowerPct = pct;
                 if (sec > 0 && (!(prev.bestSec > 0) || sec < prev.bestSec)) next.bestSec = +sec.toFixed(1);
             }
             var w = writeState(next);
-            return { ok: w.ok, reason: w.reason || null, state: next, isNewRecord: won && (pct > (prev.bestTowerPct || 0) || (sec > 0 && (!(prev.bestSec > 0) || sec < prev.bestSec))) };
+            return { ok: w.ok, reason: w.reason || null, state: next, isNewRecord: isNewRec };
         }
 
         return {

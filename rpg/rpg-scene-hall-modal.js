@@ -783,6 +783,17 @@
                     relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
                 };
                 switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal, oaths: activeOaths, lootOpts: bossLootOpts });
+                // P2-1：正式進場開戰時記住本尊目前啟用的配裝方案，供下次討伐此王自動預選
+                try {
+                    if (localHasLiveRole && !hallState.trialLabel && root.MOD_EQUIP_PRESETS
+                        && typeof root.MOD_EQUIP_PRESETS.rememberBossPreset === 'function'
+                        && typeof root.MOD_EQUIP_PRESETS.getPresetsState === 'function') {
+                        var epStNow = root.MOD_EQUIP_PRESETS.getPresetsState(player);
+                        if (epStNow && epStNow.activeId) {
+                            root.MOD_EQUIP_PRESETS.rememberBossPreset(bId, epStNow.activeId);
+                        }
+                    }
+                } catch (eBm) {}
                 // 開戰進殿堂預設自動鎖王平 A（可隨時點魔龍頭或按 0／WASD 接管）
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
@@ -912,12 +923,13 @@
                 var formalSiegeBtn = !localHasLiveRole
                     ? '<button type="button" class="rpg-hall-act-primary" disabled>正式守城防禦（需先載入角色）</button>'
                     : (sgCdLeft > 0
-                        ? '<button type="button" class="rpg-hall-act-primary" disabled>正式領獎冷卻中（餘 ' + Math.ceil(sgCdLeft / 60) + ' 分・可免費演練）</button>'
-                        : '<button type="button" id="rpg-siege-go-formal" class="rpg-hall-act-primary">正式守城防禦（通關原子入帳）</button>');
-                var sgTopNote = '肯特城守護戰績：勝場 <strong>' + (sgRec.totalWins || 0) + '</strong>（正式 ' + (sgRec.formalWins || 0) + '）'
-                    + '｜最高守護塔耐久 <strong>' + (sgRec.bestTowerPct || 0) + '%</strong>'
-                    + (sgRec.bestSec > 0 ? ('｜最快 ' + sgRec.bestSec.toFixed(1) + 's') : '')
-                    + '｜安全承諾：落敗絕不丟城、絕不改動城主資料，演練永久免費無限次';
+                        ? '<button type="button" class="rpg-hall-act-primary" disabled>正式守城冷卻中（餘 ' + Math.ceil(sgCdLeft / 60) + ' 分・可免費演練）</button>'
+                        : '<button type="button" id="rpg-siege-go-formal" class="rpg-hall-act-primary">正式守城防禦（進場計 30 分冷卻）</button>');
+                var fPctS = sgRec.formalBestTowerPct || 0;
+                var pPctS = sgRec.practiceBestTowerPct || 0;
+                var sgTopNote = '正式勝場 <strong>' + (sgRec.formalWins || 0) + '</strong>（最佳塔血 ' + fPctS + '%' + (sgRec.formalBestSec > 0 ? (' / ' + sgRec.formalBestSec.toFixed(1) + 's') : '') + '）'
+                    + '｜演練勝場 <strong>' + (sgRec.practiceWins || 0) + '</strong>（最佳 ' + pPctS + '%）'
+                    + '｜落敗不失肯特城，演練不限次數；正式防禦進場即起算 30 分鐘冷卻';
                 bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
                     + modeTabsHtml
                     + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
@@ -1292,8 +1304,11 @@
                         + ' / 風' + Math.floor(Number(pdH.resWind != null ? pdH.resWind : player.resWind) || 0)
                         + ' / 火' + Math.floor(Number(pdH.resFire != null ? pdH.resFire : player.resFire) || 0)
                         + (prefInfo.isRemembered ? '｜已自動預選上次討伐此王慣用方案' : '')
-                        + (hasSaved ? '｜點擊以原版原子交易一鍵換裝' : '｜尚未儲存此方案：點擊先預覽件數，再按一次確認換穿');
-                    quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-boss-id="' + escapeHtml(curBoss) + '" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>';
+                        + (hasSaved ? '｜點擊一鍵換穿此方案' : '｜尚未儲存此方案：點擊先預覽件數，再按一次確認換穿');
+                    var cycleBtnHtml = epList.length > 1
+                        ? '<button type="button" id="rpg-hall-cycle-preset" class="rpg-hall-merc-btn" data-boss-id="' + escapeHtml(curBoss) + '" data-cur-preset="' + escapeHtml(epMatch.id) + '" title="為此王切換並記住其他裝備方案">↻</button>'
+                        : '';
+                    quickPresetHtml = '<button type="button" id="rpg-hall-quick-preset" class="rpg-hall-merc-btn" data-boss-id="' + escapeHtml(curBoss) + '" data-preset-id="' + escapeHtml(epMatch.id) + '" data-preset-focus="' + escapeHtml(epMatch.focus) + '" data-preset-saved="' + (hasSaved ? '1' : '0') + '" title="' + escapeHtml(resTip) + '">' + escapeHtml(btnText) + '</button>' + cycleBtnHtml;
                 }
             }
             var powerRightHtml = (quickPresetHtml || mercInlineHtml)
@@ -1773,6 +1788,23 @@
                     }
                 });
             });
+            var cyclePresetBtn = bossHallBodyEl.querySelector('#rpg-hall-cycle-preset');
+            if (cyclePresetBtn && root.MOD_EQUIP_PRESETS && typeof root.MOD_EQUIP_PRESETS.listPresets === 'function' && typeof root.MOD_EQUIP_PRESETS.rememberBossPreset === 'function') {
+                cyclePresetBtn.addEventListener('click', function () {
+                    var bKey = cyclePresetBtn.getAttribute('data-boss-id') || hallState.selectedBossId || '';
+                    var curPid = cyclePresetBtn.getAttribute('data-cur-preset') || '';
+                    var listP = root.MOD_EQUIP_PRESETS.listPresets(player) || [];
+                    if (listP.length < 2 || !bKey) return;
+                    var idxP = listP.findIndex(function (x) { return x.id === curPid; });
+                    var nextP = listP[(idxP + 1) % listP.length];
+                    if (nextP) {
+                        root.MOD_EQUIP_PRESETS.rememberBossPreset(bKey, nextP.id);
+                        rpgSfx.playCue('ui_click');
+                        showToast('已為此王記住方案：【' + nextP.name + '】', '#fde68a');
+                        renderBossHallModal();
+                    }
+                });
+            }
             var quickPresetBtn = bossHallBodyEl.querySelector('#rpg-hall-quick-preset');
             if (quickPresetBtn && root.MOD_EQUIP_PRESETS) {
                 quickPresetBtn.addEventListener('click', async function () {
@@ -1934,6 +1966,7 @@
                             return cwS2 || { ok: false, reason: 'not_active_writer' };
                         }
                     }
+                    var siegeLedgerPrevSnap = null;
                     if (sgLedger) {
                         var mkS = sgLedger.markFormalEntry(sgNow);
                         if (!mkS || mkS.ok === false) {
@@ -1942,34 +1975,48 @@
                             reshowDefeatReportIfDead();
                             return { ok: false, reason: 'ledger_save_failed' };
                         }
+                        siegeLedgerPrevSnap = mkS.prevSnapshot || null;
                     }
                 } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
                     saveBridge.disableLiveSync();
                     if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
                 }
 
-                if (localHasLiveRole) {
-                    var syncedS = readSandboxPlayerPreset();
-                    applyPlayerStatsObj(syncedS);
+                try {
+                    if (localHasLiveRole) {
+                        var syncedS = readSandboxPlayerPreset();
+                        applyPlayerStatsObj(syncedS);
+                    }
+                    engine.player.dead = false;
+                    engine.player.hp = engine.player.mhp;
+                    engine.player.mp = engine.player.mmp;
+                    engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
+
+                    hallState.activeRush = null;
+                    hallState.activeToi = null;
+                    hallState.formalEntry = wantFormal;
+                    if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                    syncModalOpenClass();
+
+                    switchMap('boss_hall', 1, null, null, {
+                        bossId: 'kent_siege',
+                        difficulty: diff,
+                        formalMode: wantFormal,
+                        oaths: [],
+                        rush: null
+                    });
+                } catch (eEnterSiege) {
+                    // P2-5：進場例外時立即退還正式守城冷卻與互通狀態，絕不白扣 30 分鐘冷卻
+                    if (wantFormal && sgLedger && siegeLedgerPrevSnap) {
+                        try { sgLedger.restoreSnapshot(siegeLedgerPrevSnap); } catch (eRs) {}
+                    }
+                    if (enabledLiveHere && saveBridge) {
+                        try { saveBridge.disableLiveSync(); } catch (eDs) {}
+                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+                    }
+                    showToast('進入肯特守城戰場時發生例外，未扣除冷卻時間', '#f87171');
+                    return { ok: false, reason: 'siege_enter_error' };
                 }
-                engine.player.dead = false;
-                engine.player.hp = engine.player.mhp;
-                engine.player.mp = engine.player.mmp;
-                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
-
-                hallState.activeRush = null;
-                hallState.activeToi = null;
-                hallState.formalEntry = wantFormal;
-                if (bossHallModalEl) bossHallModalEl.style.display = 'none';
-                syncModalOpenClass();
-
-                switchMap('boss_hall', 1, null, null, {
-                    bossId: 'kent_siege',
-                    difficulty: diff,
-                    formalMode: wantFormal,
-                    oaths: [],
-                    rush: null
-                });
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 try { resetHallTactics(); syncBossHallTactics(true); } catch (eSgT) {}
                 appendLog('【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！', '#fde047');

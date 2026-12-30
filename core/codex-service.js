@@ -4034,6 +4034,13 @@
       } else {
         try { keep.push(new URL('vendor/phaser.min.js?v=3.87.0', location.href).href); } catch (e) {}
       }
+      // P2-4：保留工作台按需載入模組（如 mod-legion-prep.js），避免每次重整被 SW 清出快取導致離線失敗
+      if (window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.getKeepUrls === 'function') {
+        var wbKeep = window.MOD_WORKBENCH.getKeepUrls();
+        for (var wk = 0; wk < wbKeep.length; wk++) {
+          try { keep.push(new URL(wbKeep[wk], location.href).href); } catch (e) {}
+        }
+      }
       if (keep.length) ctrl.postMessage({ type: 'reconcile-code', keep: keep });
     });
   }

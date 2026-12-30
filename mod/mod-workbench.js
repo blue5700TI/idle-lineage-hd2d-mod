@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=26edad3450' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=575731be79' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2349,9 +2349,14 @@
                     wdBtn.disabled = true;
                     try {
                         var wr = await lg.withdrawAndEquipFromWarehouse(entries);
-                        if (wr && wr.ok) {
-                            legionState.msg = '階段 2 完成：已從共用倉庫取出 ' + wr.withdrawnCount + ' 件並成功換穿 ' + wr.equippedCount + ' 件（舊裝備已安全退回背包）。';
+                        if (wr && wr.ok && wr.equippedOk) {
+                            var skN = (wr.skippedEntries && wr.skippedEntries.length) || 0;
+                            legionState.msg = '階段 2 完成：已從共用倉庫取出 ' + wr.withdrawnCount + ' 件並成功換穿 ' + wr.equippedCount + ' 件'
+                                + (skN > 0 ? ('（另略過 ' + skN + ' 件不適用裝備）') : '') + '，舊裝備已退回背包。';
                             legionState.msgColor = '#86efac';
+                        } else if (wr && wr.ok && !wr.equippedOk) {
+                            legionState.msg = '已從倉庫取出 ' + wr.withdrawnCount + ' 件至背包，但自動換穿未完成（原因：' + (wr.equipFailReason || 'equip_failed') + '），所有裝備均安全保留於背包。';
+                            legionState.msgColor = '#fbbf24';
                         } else {
                             var errMap2 = {
                                 not_in_town: '請先回到村莊安全區才能操作共用倉庫。',
@@ -2476,7 +2481,7 @@
         return [
             '<div style="display:flex;flex-direction:column;gap:10px;color:#efe2c6">',
             '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:rgba(32,24,16,0.92);border:1px solid #785b30;border-radius:4px">',
-            '    <div><strong style="color:#fde68a;font-size:13px">分身軍團整備（共 ' + roles.length + ' 名同模式角色）</strong><div style="font-size:11px;color:#cbb895">僅唯讀掃描未載入槽位，所有搬移嚴格走原版兩段式安全倉庫交易（絕不跨槽直寫）</div></div>',
+            '    <div><strong style="color:#fde68a;font-size:13px">分身軍團整備（共 ' + roles.length + ' 名同模式角色）</strong><div style="font-size:11px;color:#cbb895">點選分身查看升級建議：先由目前角色送進共用倉庫，再切換分身一鍵領穿。</div></div>',
             '    <div style="display:flex;align-items:center;gap:8px">',
             '      <span style="font-size:11px;color:' + (inTownNow ? '#86efac' : '#fbbf24') + '">' + (inTownNow ? '目前位於安全區（可調度倉庫）' : '目前不在村莊安全區（回村後可搬移倉庫）') + '</span>',
             '      <button type="button" id="mod-lg-rescan" style="padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;background:#2a2117;color:#fde68a;border:1px solid #8a6a38;border-radius:3px">重新掃描</button>',
@@ -2757,12 +2762,22 @@
         }
     }
 
+    function getKeepUrls() {
+        var out = [];
+        Object.keys(MOD_LAZY_MAP).forEach(function (k) {
+            var sp = MOD_LAZY_MAP[k];
+            if (sp && sp.src && sp.src.indexOf('?v=') >= 0) out.push(sp.src);
+        });
+        return out;
+    }
+
     try {
         var api = {
             VALID_TABS: VALID_TABS,
             open: open,
             close: close,
             refresh: refreshAll,
+            getKeepUrls: getKeepUrls,
             mountSection: mountSection,
             unmountSection: unmountSection
         };

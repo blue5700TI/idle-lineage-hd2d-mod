@@ -323,3 +323,43 @@ test('v5.9.0 肯特守城帳本與原子領獎：純唯讀 peek、30 分鐘冷�
         globalThis.updateUI = origUpdateUI;
     }
 });
+
+test('v5.9.1 Opus 紅隊回歸：演練與正式戰績分記、祝福卷不重複前綴、回城不可重置守城敵軍', () => {
+    // 1. P2-8：祝福卷軸品名不含重複「祝福的 」前綴
+    for (const item of siegeApi.SIEGE_REWARD_POOL.elite) {
+        if (item.blessed) {
+            assert.equal(item.name.startsWith('祝福的'), false, `blessed 獎勵 ${item.id} 不應重複帶「祝福的」前綴`);
+        }
+    }
+
+    // 2. P2-7：演練與正式戰績各自獨立記錄
+    const mem = new Map();
+    const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+    const ledger = siegeApi.createSiegeLedger({ storage, scopeKey: 'slot_split' });
+    ledger.recordDefenseResult({ won: true, formalMode: false, towerHpPct: 99, elapsedSec: 30.2 }, 1000);
+    ledger.recordDefenseResult({ won: true, formalMode: true, towerHpPct: 72, elapsedSec: 58.4 }, 2000);
+    const st = ledger.peekState();
+    assert.equal(st.practiceWins, 1);
+    assert.equal(st.practiceBestTowerPct, 99);
+    assert.equal(st.practiceBestSec, 30.2);
+    assert.equal(st.formalWins, 1);
+    assert.equal(st.formalBestTowerPct, 72);
+    assert.equal(st.formalBestSec, 58.4);
+
+    // 3. P2-9：守城戰使用回城卷軸絕不將敵軍重置回城門（不可進 LEASH 拖延評級）
+    const siegeMap = maps.createBossHallArena('kent_siege', 55);
+    const eng = combat.createCombatEngine({
+        map: siegeMap,
+        iso,
+        bossHall,
+        siegeApi,
+        runtime: null,
+        bossHallConfig: { bossId: 'kent_siege', difficulty: 'practice', formalMode: false },
+        seed: 5511
+    });
+    eng.spawnMobs();
+    for (let i = 0; i < 60; i++) eng.advance(50);
+    eng.dispatchCommand({ type: 'recall' });
+    const leashed = eng.state.mobs.filter((m) => m.state === combat.MOB_STATES.LEASH);
+    assert.equal(leashed.length, 0, '回城卷軸絕不可把守城敵軍送回城門補滿血');
+});

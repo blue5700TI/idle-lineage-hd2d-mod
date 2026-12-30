@@ -2553,12 +2553,12 @@
             player.prevV = player.v;
             player.moving = false;
             placeCompanionsNearPlayer(true, true);
-            // 強制所有正在追擊的怪脫戰回位；水龍治療水珠不應漂移回血，直接清場並重置召喚狀態
+            // 強制所有正在追擊的怪脫戰回位；水龍治療水珠不應漂移回血，肯特守城敵軍絕不可因回城重置回城門拖延評級（P2-9）
             for (var i = 0; i < state.mobs.length; i++) {
                 var m = state.mobs[i];
                 if (m.armorBreakUntil) m.armorBreakUntil = 0;
                 if (m.role === 'boss' && m.summonedAdds) m.summonedAdds = false;
-                if (m.isHealOrb) continue;
+                if (m.isHealOrb || m.isSiegeEnemy) continue;
                 if (m.state === MOB_STATES.CHASE || m.state === MOB_STATES.ATTACK) {
                     m.state = MOB_STATES.LEASH;
                 }

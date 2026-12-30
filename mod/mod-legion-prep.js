@@ -240,20 +240,42 @@
         return raw > cap;
     }
 
-    function scoreGearItem(item, def, capFn) {
+    function scoreGearItem(item, def, capFn, targetCls) {
         if (!item || !def || !isPlayerGearDef(def)) return -999999;
         var clamped = Object.assign({}, item, { en: clampEnVal(item, def, capFn) });
+        var baseScore = 0;
         var ep = (root && root.MOD_EQUIP_PRESETS) || null;
         if (ep && typeof ep.scoreItemForFocus === 'function') {
-            return ep.scoreItemForFocus(clamped, def, 'farm');
+            baseScore = ep.scoreItemForFocus(clamped, def, 'farm');
+        } else {
+            var en = Number(clamped.en) || 0;
+            var acBonus = Math.abs(Number(def.ac) || 0) + (def.type === 'arm' ? Math.max(0, en) : 0);
+            var mrVal = (Number(def.mr) || 0) + (def.mrPerEn ? Math.max(0, en) * Number(def.mrPerEn) : 0);
+            var dmgScore = (Number(def.dmgS) || 0) + (Number(def.dmgL) || 0) + (Number(def.hit) || 0) * 1.4
+                + ((Number(def.dmg) || 0) + (Number(def.dmgBonus) || 0)) * 2.5 + (Number(def.sp) || 0) * 6 + Math.max(0, en) * 2.2
+                + (clamped.bless === true ? 4 : 0) + (clamped.anc ? 6 : 0);
+            baseScore = dmgScore * 4 + acBonus * 2.5 + mrVal * 0.8;
         }
-        var en = Number(clamped.en) || 0;
-        var acBonus = Math.abs(Number(def.ac) || 0) + (def.type === 'arm' ? Math.max(0, en) : 0);
-        var mrVal = (Number(def.mr) || 0) + (def.mrPerEn ? Math.max(0, en) * Number(def.mrPerEn) : 0);
-        var dmgScore = (Number(def.dmgS) || 0) + (Number(def.dmgL) || 0) + (Number(def.hit) || 0) * 1.4
-            + ((Number(def.dmg) || 0) + (Number(def.dmgBonus) || 0)) * 2.5 + (Number(def.sp) || 0) * 6 + Math.max(0, en) * 2.2
-            + (clamped.bless === true ? 4 : 0) + (clamped.anc ? 6 : 0);
-        return dmgScore * 4 + acBonus * 2.5 + mrVal * 0.8;
+        // P2-3：法系職業（法師／幻術士）計入魔力、智力、精神與回魔權重，避免把瑪那水晶球／幻術士法書換成普通盾牌
+        if (targetCls === 'mage' || targetCls === 'illusion') {
+            var magicBonus = (Number(def.int) || 0) * 18
+                + (Number(def.wis) || 0) * 12
+                + (Number(def.sp) || 0) * 20
+                + (Number(def.mmp) || 0) * 0.35
+                + (Number(def.mpR) || 0) * 8;
+            baseScore += magicBonus;
+        }
+        return baseScore;
+    }
+
+    function isClassCasterOffhand(def) {
+        if (!def || def.slot !== 'shield') return false;
+        var hasMagicStat = (Number(def.int) || 0) > 0 || (Number(def.sp) || 0) > 0 || (Number(def.mmp) || 0) >= 30 || (Number(def.mpR) || 0) > 0;
+        if (!hasMagicStat) return false;
+        var req = def.req;
+        if (typeof req === 'string') return req === 'mage' || req === 'illusion';
+        if (Array.isArray(req)) return req.length > 0 && req.every(function (c) { return c === 'mage' || c === 'illusion'; });
+        return false;
     }
 
     function fallbackReqAllowsClass(def, cls) {
@@ -294,10 +316,24 @@
         return fallbackReqAllowsClass(def, cls);
     }
 
+    // P1-1：精確對齊原版 js/03-combat-core.js effTwoHanded / isTwoHandedWpn（讀取目標分身而非全域目前角色）
     function isTwoHandedDef(def, itemId, targetPlayer) {
-        if (!def) return false;
-        if (targetPlayer && targetPlayer.cls === 'warrior' && def.twoHanded && def.wpnType === 'axe') return false;
-        return !!def.twoHanded;
+        if (!def || def.type !== 'wpn') return false;
+        var isBase2H = !!(def.w2h || def.isBow) && !def.oneHand;
+        if (!isBase2H) return false;
+        if (targetPlayer && targetPlayer.cls === 'warrior') {
+            var hasGiantAxe = targetPlayer.mastery === 'k_giantaxe'
+                || (Array.isArray(targetPlayer.masteries) && targetPlayer.masteries.indexOf('k_giantaxe') >= 0);
+            if (hasGiantAxe) {
+                var tags = [];
+                try {
+                    if (typeof getWeaponTags === 'function') tags = getWeaponTags(itemId) || [];
+                    else if (root && typeof root.getWeaponTags === 'function') tags = root.getWeaponTags(itemId) || [];
+                } catch (eTag) {}
+                if (tags.indexOf('雙手鈍器') >= 0) return false;
+            }
+        }
+        return true;
     }
 
     function getUnlockedSlots(targetPlayer) {
@@ -534,7 +570,7 @@
                 if (!canClassWearItem(it, def, targetP, opts)) continue;
 
                 var clampedEn = clampEnVal(it, def, capFn);
-                var sc = scoreGearItem(it, def, capFn);
+                var sc = scoreGearItem(it, def, capFn, targetP.cls);
                 pool.push({
                     item: it,
                     def: def,
@@ -579,16 +615,18 @@
             if (curIt && curIt.bless === 'cursed') continue;
             var curDef = curIt ? dbItems[curIt.id] : null;
             if (curIt && !opts.includeRelics && isRelicItem(curIt, curDef)) continue;
-            var curScore = (curIt && curDef) ? scoreGearItem(curIt, curDef, capFn) : -1;
+            var curScore = (curIt && curDef) ? scoreGearItem(curIt, curDef, capFn, targetP.cls) : -1;
             var curClampedEn = (curIt && curDef) ? clampEnVal(curIt, curDef, capFn) : 0;
 
             var wpnIs2H = !!(chosenWpnDef && isTwoHandedDef(chosenWpnDef, curWpn ? curWpn.id : '', targetP));
+            var curIsCasterOffhand = !!(slot === 'shield' && curDef && (targetP.cls === 'mage' || targetP.cls === 'illusion') && isClassCasterOffhand(curDef));
             var cands = pool.filter(function (c) {
                 if (c.qty <= 0 || !c.def) return false;
                 if (slot === 'wpn') return c.def.type === 'wpn' && !c.def.isArrow;
                 if (slot === 'shield') {
                     if (c.def.slot !== 'shield') return false;
                     if (wpnIs2H && !c.def.armguard) return false;
+                    if (curIsCasterOffhand && !isClassCasterOffhand(c.def)) return false;
                     return true;
                 }
                 if (slot.indexOf('ring') === 0) return c.def.slot === 'ring';
@@ -820,21 +858,32 @@
 
         var beforeInv = deepClone(p.inv || []);
         var beforeWh = deepClone(w.items || []);
+        var beforeWpnUid = (p.eq && p.eq.wpn) ? p.eq.wpn.uid : null;
+        var beforeWpnId = (p.eq && p.eq.wpn) ? p.eq.wpn.id : null;
+        var planHasWpn = planEntries.some(function (e) { return e && e.slot === 'wpn'; });
+        var curWpnDef = (beforeWpnId && dbItems[beforeWpnId]) ? dbItems[beforeWpnId] : null;
+        var curWpnIs2H = !!(curWpnDef && isTwoHandedDef(curWpnDef, beforeWpnId, p));
         var txn = snapFn();
         var withdrawn = [];
+        var skippedEntries = [];
         var slotMap = {};
 
         for (var i = 0; i < planEntries.length; i++) {
             var entry = planEntries[i];
             if (!entry || !entry.slot || entry.itemUid == null) continue;
             var wIdx = w.items.findIndex(function (x) { return x && x.uid === entry.itemUid; });
-            if (wIdx < 0) continue;
+            if (wIdx < 0) { skippedEntries.push({ slot: entry.slot, reason: 'not_in_warehouse' }); continue; }
             var it = w.items[wIdx];
             var def = dbItems[it.id];
-            if (!def || !canClassWearItem(it, def, p, deps)) continue;
-            if (it.lock || it.bless === 'cursed') continue;
-            if (!deps.includeRelics && isRelicItem(it, def)) continue;
-            if (!deps.includeOverCap && isOverEnhanceCap(it, def, capFn)) continue;
+            if (!def || !canClassWearItem(it, def, p, deps)) { skippedEntries.push({ slot: entry.slot, reason: 'cannot_wear' }); continue; }
+            // P1-1 保險：未更換主手且目前持有雙手武器時，嚴禁換上非臂甲之盾牌導致主手被卸下變空手
+            if (entry.slot === 'shield' && !planHasWpn && curWpnIs2H && !def.armguard) {
+                skippedEntries.push({ slot: entry.slot, reason: 'two_handed_weapon_conflict' });
+                continue;
+            }
+            if (it.lock || it.bless === 'cursed') { skippedEntries.push({ slot: entry.slot, reason: 'protected' }); continue; }
+            if (!deps.includeRelics && isRelicItem(it, def)) { skippedEntries.push({ slot: entry.slot, reason: 'relic_protected' }); continue; }
+            if (!deps.includeOverCap && isOverEnhanceCap(it, def, capFn)) { skippedEntries.push({ slot: entry.slot, reason: 'over_cap' }); continue; }
 
             var qty = itemQty(it);
             var taken = null;
@@ -871,6 +920,22 @@
 
         // 取出成功落盤後，再以原版原子交易換穿；即使換穿階段因特殊條件未全部穿上，裝備也已安全在背包中零遺失
         var eqRes = await presetsApi.applySlotMapAtomic(slotMap, { presetId: '' }, deps);
+        var wpnRestoredGuard = false;
+        // P1-1 最終保險：原本主手有武器且計畫沒有要換武器，絕不允許以空手收尾
+        if (beforeWpnId && !planHasWpn && p.eq && !p.eq.wpn) {
+            var restoreIdx = (p.inv || []).findIndex(function (x) { return x && ((beforeWpnUid != null && x.uid === beforeWpnUid) || x.id === beforeWpnId); });
+            if (restoreIdx >= 0) {
+                var wpnBack = p.inv.splice(restoreIdx, 1)[0];
+                if (p.eq.shield) {
+                    p.inv.push(p.eq.shield);
+                    p.eq.shield = null;
+                }
+                p.eq.wpn = wpnBack;
+                wpnRestoredGuard = true;
+                try { if (typeof recomputeStats === 'function') recomputeStats(); } catch (eRc) {}
+                try { if (typeof saveGame === 'function') saveGame(); } catch (eSg) {}
+            }
+        }
         invalidateCache();
         try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e1) {}
         try { if (typeof updateUI === 'function') updateUI(); } catch (e2) {}
@@ -878,8 +943,10 @@
             ok: true,
             withdrawnCount: withdrawn.length,
             withdrawn: withdrawn,
-            equippedOk: !!(eqRes && eqRes.ok),
+            skippedEntries: skippedEntries,
+            equippedOk: !!(eqRes && eqRes.ok) && !wpnRestoredGuard,
             equippedCount: (eqRes && eqRes.switchedCount) || 0,
+            equipFailReason: wpnRestoredGuard ? 'two_handed_weapon_guard' : ((eqRes && !eqRes.ok) ? (eqRes.reason || 'equip_failed') : null),
             equipResult: eqRes
         };
     }
@@ -901,10 +968,18 @@
             return { ok: false, reason: 'switch_api_missing' };
         }
         try {
-            retFn();
+            var retOk = retFn();
+            if (retOk === false) return { ok: false, reason: 'return_to_select_cancelled' };
             selFn(slotNum);
-            enterFn();
+            var enterOk = enterFn();
+            if (enterOk === false) return { ok: false, reason: 'enter_slot_failed' };
             invalidateCache();
+            // P2-6：核對最終是否真正載入目標槽位與有效角色，避免切換失敗卻誤報成功
+            var nowSlot = getCurrentSlot(deps);
+            var lp = getLivePlayer(deps);
+            if (!deps.skipVerifyAfterSwitch && (nowSlot !== slotNum || !lp || !lp.cls)) {
+                return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+            }
             return { ok: true, slot: slotNum };
         } catch (e) {
             return { ok: false, reason: 'switch_error', error: String(e && e.message || e) };
