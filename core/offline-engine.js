@@ -2130,12 +2130,12 @@
         return { ok: true, settled: false, reason: 'mercenary' };
       }
     }
-    // v6.0.6 P1/P2-10：分別獨立驗證離場地圖與進場起點地圖，任一端為禁區即拒絕（城鎮起點或終點一律拒絕，不被攀登略過）
+    // v6.0.6+v6.0.7 P1/P2-10：分別獨立驗證離場地圖與進場起點地圖，城鎮／裂隙／攻城區一律拒絕（不被攀登／遺忘豁免）
     var checkMapIneligible = function (mId, allowSpecial) {
       if (!mId || mId.indexOf('town_') === 0) return 'in_town';
       if (mId === 'rift_battle' || mId === 'afk_dummy') return 'ineligible_map';
+      if (typeof isSiegeArea === 'function' && isSiegeArea(mId)) return 'siege_area';
       if (!allowSpecial) {
-        if (typeof isSiegeArea === 'function' && isSiegeArea(mId)) return 'siege_area';
         if (typeof DB !== 'undefined' && DB.maps && !DB.maps[mId]) return 'special_map';
       }
       return '';

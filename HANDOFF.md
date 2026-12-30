@@ -4,23 +4,23 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-31 · v6.0.6 GPT-6.3-Astra 終審 5 項殘留全清已完成本地驗證提交，派送最終 GO 複核）
+## 目前狀態（2026-12-31 · v6.0.7 攻城區起點攀登豁免清零已完成本地驗證提交，派送 GPT 最終 GO 確認）
 
-- **最新已驗證版本 `v6.0.6`（`1231-0056` / `code-2f5aff2d0d56`）已本地 commit（`v6.0.3`～`v6.0.6` 尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1231-0056` / `code-2f5aff2d0d56`）。
+- **最新已驗證版本 `v6.0.7`（`1231-0100` / `code-97ac9c743a68`）已本地 commit（`v6.0.3`～`v6.0.7` 尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v6.0.2`（`416f5dac2`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1231-0100` / `code-97ac9c743a68`）。
 - **品質把關進度（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - Opus 5.6 紅隊 16 項＋GPT-6.3-Astra 終審殘留 5 項（1 P0 ＋ 1 P1 ＋ 3 P2）已於 `v6.0.5`＋`v6.0.6` 全數清零，並通過 `verify-all --release`（8/8 全綠、577/577 單測）與行數守門；現已派發 **GPT-6.3-Astra** 執行最終 🟢 GO 快速複核。
-- **下一步**：① 待 GPT-6.3-Astra 給出 🟢 GO 並經使用者同意後推送 `v6.0.3..v6.0.6` 至遠端 `mod`；② 之後再推進 `v6.1.0`《風木破門攻城戰》。
+  - Opus 5.6 紅隊 16 項＋GPT-6.3-Astra 兩輪終審殘留（含最後 1 項攻城區起點搭配非排名攀登漏判）已於 `v6.0.5`～`v6.0.7` 全數清零，並通過 `verify-all --release`（8/8 全綠、577/577 單測）與行數守門（三目錄 `55,626 / 55,655` 淨減 329 行）；現已派發 **GPT-6.3-Astra** 執行最終 🟢 GO 確認。
+- **下一步**：① 待 GPT-6.3-Astra 給出 🟢 GO 並經使用者同意後推送 `v6.0.3..v6.0.7` 至遠端 `mod`；② 之後再推進 `v6.1.0`《風木破門攻城戰》。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
 
-- **v6.0.6 GPT-6.3-Astra 終審殘留 1 P0＋1 P1＋3 P2 全清收口包（1231-0056 · Antigravity 依 GPT 故障注入修復，基準 a3bb4a935）**
+- **v6.0.6＋v6.0.7 GPT-6.3-Astra 終審殘留全清收口包（1231-0100 · Antigravity 依 GPT 故障注入修復，基準 a3bb4a935）**
   - **P0 — `closeRpgScene()` 同步失敗不再蒸發待補時間（`rpg/rpg-scene.js`）**：`syncOk === false` 且存在有效未結清待補時，`keepPendingOnExit` 設為 `true`（搭配 `skipStamp: true`），保留綁定原槽的會話供同槽重進續累（60＋10＝70 分鐘不蒸發），換角載入時再由 `offlinePreLoad` 清除。
-  - **P1 — 修復雙向換圖退化與城鎮起點配攀登漏判（`core/offline-engine.js`）**：`settleRpgReturn` 改為分別獨立檢核離場地圖 `curMap` 與進場起點地圖 `entryMap`，任一端為禁用地圖即拒絕（城鎮起點／終點一律拒絕不被攀登略過），徹底根除「野外進場→城鎮離場」誤補跑退化。
+  - **P1 — 修復雙向換圖退化與城鎮／攻城區起點配攀登漏判（`core/offline-engine.js`）**：`settleRpgReturn` 改為分別獨立檢核離場地圖 `curMap` 與進場起點地圖 `entryMap`，城鎮／裂隙／攻城區（`isSiegeArea`）均獨立於攀登／遺忘豁免之外一律拒絕，徹底根除「野外進場→城鎮離場」與「攻城區起點＋非排名攀登」誤補跑。
   - **P2-2／P2-3 — Phaser 監聽器過濾與延遲啟動重試加固（`rpg/rpg-scene-assets.js`）**：將 `isNonPhaserProjectCaller` 改名為 `isProjectScriptCaller` 並逐行排除 `rpg-scene-assets.js` 自身堆疊後依呼叫來源判定（修正函式名含 `Phaser` 導致 5 專案目錄監聽器全被誤拆）；`destroyPhaserClean` 遇 450ms 逾時尚未 boot 完成且 `destroy()` 拋錯時不標死 `done`，保留 `ready` 回呼重試完成銷毀。
   - **P2-6 — 非桌機初始化即掛換角刷新掛鉤（`ui/l1-window-manager.js`）**：`init()` 直接呼叫 `bindSavedRolesInvalidationHooks()`（拆為獨立防重覆掛鉤不依賴 `countSavedRoles()`），15 秒定時器亦於 `#mod-assist-fallback-modal` 開啟時同步局部刷新。
-  - **驗證**：補齊 `tests/unit/v603-stability-and-return-catchup.test.mjs` 與 `tests/unit/v604-lazy-hub-and-consolidation.test.mjs` 全部 5 項故障注入回歸測試；雙簽章（`1231-0056` / `code-2f5aff2d0d56`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（69 支測試檔 577/577、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
+  - **驗證**：補齊 `tests/unit/v603-stability-and-return-catchup.test.mjs` 與 `tests/unit/v604-lazy-hub-and-consolidation.test.mjs` 全部 6 項故障注入回歸測試；雙簽章（`1231-0100` / `code-97ac9c743a68`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（69 支測試檔 577/577、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.0.5 Claude Opus 5.6 紅隊複審 1 P0＋4 P1＋11 P2 全數 16 項清零收口包（1231-0040 · Antigravity 依 Opus 5.6 實測報告修復，基準 83ed1d01a）**
   - **P0-1＋P2-1＋P2-9＋P2-10 徹底封死 2D 停留收益重複發放與跨角污染（`core/mode-controller.js`、`core/offline-engine.js`、`rpg/rpg-scene.js`）**：

@@ -237,7 +237,14 @@ test('v6.0.3 P0-1：core/offline-engine.js 單點 stamp 扣抵、settleRpgReturn
     const resTownClimb = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_town_climb', slot: 3, eligible: true, pendingMs: 60_000, entryMap: 'town_ti' });
     assert.equal(resTownClimb.settled, false);
     assert.equal(resTownClimb.reason, 'in_town');
+
+    // v6.0.7：攻城區起點（kent_outer）搭配非排名傲慢攀登仍必回 siege_area、0 ticks
+    sandbox.isSiegeArea = (m) => m === 'kent_outer';
+    const resSiegeClimb = await sandbox.__afk.settleRpgReturn({ sessionId: 'sess_siege_climb', slot: 3, eligible: true, pendingMs: 10_000, entryMap: 'kent_outer' });
+    assert.equal(resSiegeClimb.settled, false);
+    assert.equal(resSiegeClimb.reason, 'siege_area');
     sandbox.state.prideClimb = false;
+    delete sandbox.isSiegeArea;
 
     // 7. 村莊／受僱傭兵／傲慢排名／rift_battle 不誤發收益
     sandbox.mapState.current = 'town_ti';
