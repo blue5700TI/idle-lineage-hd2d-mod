@@ -783,14 +783,15 @@
                     relicDropX2: !!(typeof mainPlayerHasEquippedEffect === 'function' && mainPlayerHasEquippedEffect('relicDropX2'))
                 };
                 switchMap('boss_hall', 1, null, null, { bossId: bId, difficulty: diff, formalMode: wantFormal, oaths: activeOaths, lootOpts: bossLootOpts });
-                // P2-1：正式進場開戰時記住本尊目前啟用的配裝方案，供下次討伐此王自動預選
+                // P2-1：正式進場開戰時改讀已匯出之 listPresets(player) 的 isActive 方案並記憶給此王
                 try {
                     if (localHasLiveRole && !hallState.trialLabel && root.MOD_EQUIP_PRESETS
                         && typeof root.MOD_EQUIP_PRESETS.rememberBossPreset === 'function'
-                        && typeof root.MOD_EQUIP_PRESETS.getPresetsState === 'function') {
-                        var epStNow = root.MOD_EQUIP_PRESETS.getPresetsState(player);
-                        if (epStNow && epStNow.activeId) {
-                            root.MOD_EQUIP_PRESETS.rememberBossPreset(bId, epStNow.activeId);
+                        && typeof root.MOD_EQUIP_PRESETS.listPresets === 'function') {
+                        var epListNow = root.MOD_EQUIP_PRESETS.listPresets(player) || [];
+                        var activeEp = epListNow.find(function (x) { return x && x.isActive; });
+                        if (activeEp && activeEp.id) {
+                            root.MOD_EQUIP_PRESETS.rememberBossPreset(bId, activeEp.id);
                         }
                     }
                 } catch (eBm) {}
@@ -1982,6 +1983,7 @@
                     if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
                 }
 
+                var prevFormalEntry = hallState.formalEntry;
                 try {
                     if (localHasLiveRole) {
                         var syncedS = readSandboxPlayerPreset();
@@ -2006,7 +2008,8 @@
                         rush: null
                     });
                 } catch (eEnterSiege) {
-                    // P2-5：進場例外時立即退還正式守城冷卻與互通狀態，絕不白扣 30 分鐘冷卻
+                    // P2-5：進場例外時立即退還正式守城冷卻、互通狀態與 hallState.formalEntry，絕不白扣冷卻
+                    hallState.formalEntry = prevFormalEntry;
                     if (wantFormal && sgLedger && siegeLedgerPrevSnap) {
                         try { sgLedger.restoreSnapshot(siegeLedgerPrevSnap); } catch (eRs) {}
                     }

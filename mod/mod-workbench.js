@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=575731be79' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=a00f07e7cb' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2355,7 +2355,16 @@
                                 + (skN > 0 ? ('（另略過 ' + skN + ' 件不適用裝備）') : '') + '，舊裝備已退回背包。';
                             legionState.msgColor = '#86efac';
                         } else if (wr && wr.ok && !wr.equippedOk) {
-                            legionState.msg = '已從倉庫取出 ' + wr.withdrawnCount + ' 件至背包，但自動換穿未完成（原因：' + (wr.equipFailReason || 'equip_failed') + '），所有裝備均安全保留於背包。';
+                            var eqReasonMap = {
+                                two_handed_weapon_guard: '目前持雙手武器不可穿戴普通盾牌，已保留原本武器',
+                                two_handed_weapon_guard_save_failed: '已恢復原本武器，請手動確認存檔',
+                                nothing_equipped: '目標部位可能穿戴詛咒裝備或受限，未更換裝備',
+                                cursed_slot: '目標部位穿戴詛咒裝備，無法直接替換',
+                                save_failed: '存檔寫入失敗，裝備已保留於背包',
+                                equip_failed: '未能完成自動換穿'
+                            };
+                            var reasonTxt = eqReasonMap[wr.equipFailReason] || '部分裝備不符合穿戴條件，請於背包手動裝備';
+                            legionState.msg = '已從倉庫取出 ' + wr.withdrawnCount + ' 件至背包，但未完成自動換穿（' + reasonTxt + '），所有裝備均安全保留於背包。';
                             legionState.msgColor = '#fbbf24';
                         } else {
                             var errMap2 = {

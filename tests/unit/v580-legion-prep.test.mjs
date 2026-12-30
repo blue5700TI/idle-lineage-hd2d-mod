@@ -273,7 +273,7 @@ test('v5.9.1 Opus 紅隊回歸：雙手武/弓箭盾牌過濾、法系副手保�
         loadWarehouse: () => whObj,
         whTxnSnapshot: () => ({}),
         whTxnCommit: () => true,
-        presetsApi: { applySlotMapAtomic: async () => ({ ok: true, switchedCount: 1 }) }
+        equipPresetsApi: { applySlotMapAtomic: async () => ({ ok: true, switchedCount: 1 }) }
     });
     assert.equal(wdDark.ok, false);
     assert.equal(wdDark.reason, 'nothing_withdrawn');
@@ -336,4 +336,74 @@ test('v5.9.1 Opus 紅隊回歸：雙手武/弓箭盾牌過濾、法系副手保�
     const wbSrc = fs.readFileSync('mod/mod-workbench.js', 'utf8');
     assert.match(wbSrc, /mod\/mod-legion-prep\.js\?v=[0-9a-f]{10}/, 'MOD_LAZY_MAP 須帶 10 碼 SHA-1');
     assert.match(wbSrc, /getKeepUrls:\s*getKeepUrls/, 'MOD_WORKBENCH 須匯出 getKeepUrls');
+
+    // 7. v5.9.2 GPT P1 強化：失效主手 UID + 有效盾牌 UID 絕不可繞過雙手武保護
+    const wdBypass = await LEGION_PREP.withdrawAndEquipFromWarehouse(
+        [{ slot: 'wpn', itemUid: 999999 }, { slot: 'shield', itemUid: 20 }],
+        {
+            player: darkTarget,
+            currentMap: 'town_giran',
+            dbItems: mockDb,
+            loadWarehouse: () => whObj,
+            whTxnSnapshot: () => ({}),
+            whTxnCommit: () => true,
+            equipPresetsApi: { applySlotMapAtomic: async () => ({ ok: true, switchedCount: 1 }) }
+        }
+    );
+    assert.equal(wdBypass.ok, false, '失效主手 UID 不得放行雙手武衝突盾牌');
+    assert.equal(wdBypass.reason, 'nothing_withdrawn');
+    assert.equal(darkTarget.eq.wpn.id, 'wpn_claw_2h');
+
+    // 8. v5.9.2 GPT P1 強化：主手復原保險優先精確比對 UID（絕不誤裝同 ID 低強化件）且透過注入 saveGame 落盤
+    const origWpn = { uid: 777, id: 'wpn_claw_2h', en: 9 };
+    const lowDupWpn = { uid: 222, id: 'wpn_claw_2h', en: 0 };
+    const guardPlayer = { cls: 'dark', name: '黑妖保險測', lv: 80, eq: { wpn: origWpn, shield: null }, inv: [lowDupWpn] };
+    const guardWh = { items: [{ uid: 88, id: 'shd_armguard', en: 5, cnt: 1 }], gold: 0 };
+    let injectedSaveCalls = 0;
+    const wdGuard = await LEGION_PREP.withdrawAndEquipFromWarehouse([{ slot: 'shield', itemUid: 88 }], {
+        player: guardPlayer,
+        currentMap: 'town_giran',
+        dbItems: mockDb,
+        loadWarehouse: () => guardWh,
+        whTxnSnapshot: () => ({}),
+        whTxnCommit: () => true,
+        saveGame: () => { injectedSaveCalls++; return true; },
+        equipPresetsApi: {
+            applySlotMapAtomic: async () => {
+                // 模擬異常卸下主手武器到背包末尾並裝上盾
+                guardPlayer.inv.push(guardPlayer.eq.wpn);
+                guardPlayer.eq.wpn = null;
+                guardPlayer.eq.shield = guardPlayer.inv.find((x) => x.id === 'shd_armguard');
+                return { ok: true, switchedCount: 1 };
+            }
+        }
+    });
+    assert.equal(wdGuard.ok, true);
+    assert.equal(wdGuard.equippedOk, false);
+    assert.equal(wdGuard.equipFailReason, 'two_handed_weapon_guard');
+    assert.equal(wdGuard.restoreSaved, true);
+    assert.equal(injectedSaveCalls, 1, '復原後必須透過注入的 saveGame 落盤');
+    assert.equal(guardPlayer.eq.wpn && guardPlayer.eq.wpn.uid, 777, '必須精準復原原武器 UID 777 而非同 ID 低強化件 222');
+
+    // 9. v5.9.2 GPT P2 強化：換穿 0 件（例如詛咒裝阻擋）不可回傳 equippedOk: true
+    const cursePlayer = { cls: 'royal', name: '王族測', lv: 80, eq: { wpn: null, shield: { uid: 9, id: 'shd_plain', en: 0, bless: 'cursed' } }, inv: [] };
+    const curseWh = { items: [{ uid: 91, id: 'shd_high_shield', en: 6, cnt: 1 }], gold: 0 };
+    const wdZero = await LEGION_PREP.withdrawAndEquipFromWarehouse([{ slot: 'shield', itemUid: 91 }], {
+        player: cursePlayer,
+        currentMap: 'town_giran',
+        dbItems: mockDb,
+        loadWarehouse: () => curseWh,
+        whTxnSnapshot: () => ({}),
+        whTxnCommit: () => true,
+        equipPresetsApi: { applySlotMapAtomic: async () => ({ ok: true, switchedCount: 0, summary: { skipped: [{ slot: 'shield', reason: 'cursed_slot' }] } }) }
+    });
+    assert.equal(wdZero.ok, true);
+    assert.equal(wdZero.equippedOk, false, '實際換穿 0 件不可回報 equippedOk: true');
+    assert.equal(wdZero.equipFailReason, 'cursed_slot');
+
+    // 10. v5.9.2 GPT P2 強化：選王頁改用 listPresets(player) 的 isActive 記錄每王方案，且守城例外還原 formalEntry
+    const hallSrc = fs.readFileSync('rpg/rpg-scene-hall-modal.js', 'utf8');
+    assert.equal(hallSrc.includes('getPresetsState'), false, '不可呼叫未匯出之 getPresetsState');
+    assert.match(hallSrc, /listPresets\(player\)[\s\S]{0,120}isActive/, '開戰須透過 listPresets(player) 找出 isActive 記憶給該王');
+    assert.match(hallSrc, /hallState\.formalEntry = prevFormalEntry/, '守城進場例外須還原 hallState.formalEntry');
 });

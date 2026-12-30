@@ -858,32 +858,63 @@
 
         var beforeInv = deepClone(p.inv || []);
         var beforeWh = deepClone(w.items || []);
-        var beforeWpnUid = (p.eq && p.eq.wpn) ? p.eq.wpn.uid : null;
-        var beforeWpnId = (p.eq && p.eq.wpn) ? p.eq.wpn.id : null;
-        var planHasWpn = planEntries.some(function (e) { return e && e.slot === 'wpn'; });
+        var beforeWpn = (p.eq && p.eq.wpn) ? p.eq.wpn : null;
+        var beforeWpnUid = beforeWpn ? beforeWpn.uid : null;
+        var beforeWpnId = beforeWpn ? beforeWpn.id : null;
         var curWpnDef = (beforeWpnId && dbItems[beforeWpnId]) ? dbItems[beforeWpnId] : null;
-        var curWpnIs2H = !!(curWpnDef && isTwoHandedDef(curWpnDef, beforeWpnId, p));
+        var beforeWpnSig = (beforeWpn && curWpnDef) ? canonicalSig(beforeWpn, curWpnDef, capFn) : '';
         var txn = snapFn();
         var withdrawn = [];
         var skippedEntries = [];
         var slotMap = {};
 
+        // 第一階段：先過濾出真正可從倉庫取出且目標可穿戴的候選項目（尚未動到倉庫）
+        var validated = [];
+        var seenWhUids = Object.create(null);
         for (var i = 0; i < planEntries.length; i++) {
             var entry = planEntries[i];
             if (!entry || !entry.slot || entry.itemUid == null) continue;
-            var wIdx = w.items.findIndex(function (x) { return x && x.uid === entry.itemUid; });
-            if (wIdx < 0) { skippedEntries.push({ slot: entry.slot, reason: 'not_in_warehouse' }); continue; }
-            var it = w.items[wIdx];
-            var def = dbItems[it.id];
-            if (!def || !canClassWearItem(it, def, p, deps)) { skippedEntries.push({ slot: entry.slot, reason: 'cannot_wear' }); continue; }
-            // P1-1 保險：未更換主手且目前持有雙手武器時，嚴禁換上非臂甲之盾牌導致主手被卸下變空手
-            if (entry.slot === 'shield' && !planHasWpn && curWpnIs2H && !def.armguard) {
-                skippedEntries.push({ slot: entry.slot, reason: 'two_handed_weapon_conflict' });
+            var wIdx0 = w.items.findIndex(function (x) { return x && x.uid === entry.itemUid; });
+            if (wIdx0 < 0) { skippedEntries.push({ slot: entry.slot, reason: 'not_in_warehouse' }); continue; }
+            var it0 = w.items[wIdx0];
+            var def0 = dbItems[it0.id];
+            if (!def0 || !canClassWearItem(it0, def0, p, deps)) { skippedEntries.push({ slot: entry.slot, reason: 'cannot_wear' }); continue; }
+            if (it0.lock || it0.bless === 'cursed') { skippedEntries.push({ slot: entry.slot, reason: 'protected' }); continue; }
+            if (!deps.includeRelics && isRelicItem(it0, def0)) { skippedEntries.push({ slot: entry.slot, reason: 'relic_protected' }); continue; }
+            if (!deps.includeOverCap && isOverEnhanceCap(it0, def0, capFn)) { skippedEntries.push({ slot: entry.slot, reason: 'over_cap' }); continue; }
+            if (seenWhUids[it0.uid] && itemQty(it0) <= seenWhUids[it0.uid]) { skippedEntries.push({ slot: entry.slot, reason: 'insufficient_qty' }); continue; }
+            seenWhUids[it0.uid] = (seenWhUids[it0.uid] || 0) + 1;
+            validated.push({ entry: entry, item: it0, def: def0 });
+        }
+
+        // 第二階段：以「實際有效會換穿的主手（或沿用原主手）」重新判定雙手武器與盾牌相容性（杜絕失效主手 UID 繞過保護）
+        var actualWpnCand = null;
+        for (var vi = 0; vi < validated.length; vi++) {
+            if (validated[vi].entry.slot === 'wpn') actualWpnCand = validated[vi];
+        }
+        var actualHasWpn = !!actualWpnCand;
+        var effWpnDef = actualWpnCand ? actualWpnCand.def : curWpnDef;
+        var effWpnId = actualWpnCand ? actualWpnCand.item.id : (beforeWpnId || '');
+        var effWpnIs2H = !!(effWpnDef && isTwoHandedDef(effWpnDef, effWpnId, p));
+
+        var readyEntries = [];
+        for (var rvi = 0; rvi < validated.length; rvi++) {
+            var vc = validated[rvi];
+            if (vc.entry.slot === 'shield' && effWpnIs2H && !vc.def.armguard) {
+                skippedEntries.push({ slot: vc.entry.slot, reason: 'two_handed_weapon_conflict' });
                 continue;
             }
-            if (it.lock || it.bless === 'cursed') { skippedEntries.push({ slot: entry.slot, reason: 'protected' }); continue; }
-            if (!deps.includeRelics && isRelicItem(it, def)) { skippedEntries.push({ slot: entry.slot, reason: 'relic_protected' }); continue; }
-            if (!deps.includeOverCap && isOverEnhanceCap(it, def, capFn)) { skippedEntries.push({ slot: entry.slot, reason: 'over_cap' }); continue; }
+            readyEntries.push(vc);
+        }
+
+        // 第三階段：真正執行倉庫取出並組裝 slotMap
+        for (var ri = 0; ri < readyEntries.length; ri++) {
+            var rc = readyEntries[ri];
+            var rEntry = rc.entry;
+            var wIdx = w.items.findIndex(function (x) { return x && x.uid === rEntry.itemUid; });
+            if (wIdx < 0) { skippedEntries.push({ slot: rEntry.slot, reason: 'not_in_warehouse' }); continue; }
+            var it = w.items[wIdx];
+            var def = rc.def;
 
             var qty = itemQty(it);
             var taken = null;
@@ -899,12 +930,12 @@
             }
             p.inv.push(taken);
             var tSig = canonicalSig(taken, def, capFn);
-            slotMap[entry.slot] = { id: String(taken.id), sig: tSig, name: formatItemLabel(taken, def) };
-            withdrawn.push({ slot: entry.slot, id: taken.id, name: formatItemLabel(taken, def), uid: taken.uid });
+            slotMap[rEntry.slot] = { id: String(taken.id), sig: tSig, name: formatItemLabel(taken, def) };
+            withdrawn.push({ slot: rEntry.slot, id: taken.id, name: formatItemLabel(taken, def), uid: taken.uid });
         }
 
         if (!withdrawn.length) {
-            return { ok: false, reason: 'nothing_withdrawn' };
+            return { ok: false, reason: 'nothing_withdrawn', skippedEntries: skippedEntries };
         }
 
         var cons = verifyConservation(beforeInv, beforeWh, p.inv, w.items, dbItems, capFn);
@@ -921,32 +952,64 @@
         // 取出成功落盤後，再以原版原子交易換穿；即使換穿階段因特殊條件未全部穿上，裝備也已安全在背包中零遺失
         var eqRes = await presetsApi.applySlotMapAtomic(slotMap, { presetId: '' }, deps);
         var wpnRestoredGuard = false;
-        // P1-1 最終保險：原本主手有武器且計畫沒有要換武器，絕不允許以空手收尾
-        if (beforeWpnId && !planHasWpn && p.eq && !p.eq.wpn) {
-            var restoreIdx = (p.inv || []).findIndex(function (x) { return x && ((beforeWpnUid != null && x.uid === beforeWpnUid) || x.id === beforeWpnId); });
+        var restoreSaved = true;
+        // P1-1 最終保險：原本主手有武器且本次未實際更換主手，絕不允許以空手收尾；優先精確比對 UID（再降級比對完整 sig），並透過注入之存檔介面落盤
+        if (beforeWpnId && !actualHasWpn && p.eq && !p.eq.wpn) {
+            var invArr = p.inv || [];
+            var restoreIdx = -1;
+            if (beforeWpnUid != null) {
+                restoreIdx = invArr.findIndex(function (x) { return x && x.uid === beforeWpnUid; });
+            }
+            if (restoreIdx < 0 && beforeWpnSig) {
+                restoreIdx = invArr.findIndex(function (x) {
+                    if (!x || x.id !== beforeWpnId) return false;
+                    var xd = dbItems[x.id];
+                    return xd ? (canonicalSig(x, xd, capFn) === beforeWpnSig) : false;
+                });
+            }
             if (restoreIdx >= 0) {
-                var wpnBack = p.inv.splice(restoreIdx, 1)[0];
+                var wpnBack = invArr.splice(restoreIdx, 1)[0];
                 if (p.eq.shield) {
-                    p.inv.push(p.eq.shield);
+                    invArr.push(p.eq.shield);
                     p.eq.shield = null;
                 }
                 p.eq.wpn = wpnBack;
                 wpnRestoredGuard = true;
-                try { if (typeof recomputeStats === 'function') recomputeStats(); } catch (eRc) {}
-                try { if (typeof saveGame === 'function') saveGame(); } catch (eSg) {}
+                var recompFn = deps.recomputeStats || (typeof recomputeStats === 'function' ? recomputeStats : (root && root.recomputeStats));
+                var saveFn = deps.saveGame || (typeof saveGame === 'function' ? saveGame : (root && root.saveGame));
+                try { if (typeof recompFn === 'function') recompFn(); } catch (eRc) {}
+                restoreSaved = false;
+                try {
+                    if (typeof saveFn === 'function') restoreSaved = saveFn() !== false;
+                } catch (eSg) {
+                    restoreSaved = false;
+                }
             }
         }
         invalidateCache();
         try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e1) {}
         try { if (typeof updateUI === 'function') updateUI(); } catch (e2) {}
+        var switchedCount = (eqRes && Number(eqRes.switchedCount)) || 0;
+        var eqSkippedList = (eqRes && eqRes.summary && Array.isArray(eqRes.summary.skipped)) ? eqRes.summary.skipped : [];
+        var equipSucceeded = !!(eqRes && eqRes.ok) && !wpnRestoredGuard && switchedCount > 0;
+        var failReason = null;
+        if (wpnRestoredGuard) {
+            failReason = restoreSaved ? 'two_handed_weapon_guard' : 'two_handed_weapon_guard_save_failed';
+        } else if (!eqRes || !eqRes.ok) {
+            failReason = (eqRes && eqRes.reason) || 'equip_failed';
+        } else if (switchedCount <= 0) {
+            var firstSkipReason = eqSkippedList.length > 0 && eqSkippedList[0] ? eqSkippedList[0].reason : '';
+            failReason = firstSkipReason || 'nothing_equipped';
+        }
         return {
             ok: true,
             withdrawnCount: withdrawn.length,
             withdrawn: withdrawn,
             skippedEntries: skippedEntries,
-            equippedOk: !!(eqRes && eqRes.ok) && !wpnRestoredGuard,
-            equippedCount: (eqRes && eqRes.switchedCount) || 0,
-            equipFailReason: wpnRestoredGuard ? 'two_handed_weapon_guard' : ((eqRes && !eqRes.ok) ? (eqRes.reason || 'equip_failed') : null),
+            equippedOk: equipSucceeded,
+            equippedCount: wpnRestoredGuard ? 0 : switchedCount,
+            restoreSaved: restoreSaved,
+            equipFailReason: failReason,
             equipResult: eqRes
         };
     }

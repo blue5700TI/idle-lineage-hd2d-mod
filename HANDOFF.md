@@ -4,16 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.9.1 Opus 紅隊複審 11 項全清，已本地驗證提交，待確認推送）
+## 目前狀態（2026-12-30 · v5.9.2 GPT 終審殘留 6 項全清，已本地驗證提交，待確認推送）
 
-- **最新已驗證版本 `v5.9.1`（`1230-1607` / `code-544c75790f53`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`），本地領先 `v5.8.0`、`v5.9.0`、`v5.9.1` 三筆提交。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1607` / `code-544c75790f53`）。
+- **最新已驗證版本 `v5.9.2`（`1230-1621` / `code-de156ad69cf7`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`），本地領先 `v5.8.0`、`v5.9.0`、`v5.9.1`、`v5.9.2` 四筆提交。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1621` / `code-de156ad69cf7`）。
 - **使用者拍板決策**：
-  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：已完成 **`v5.8.0`《分身軍團整備》**（`32ec8936f`）與 **`v5.9.0`《肯特守城戰》**（`f1b00d358`）＋ **8 小時龍之谷離線長掛效能基準**（`4.2s` 跑滿 8h），並經 **Claude Opus 5.6 紅隊複審**（`🟡 CONDITIONAL GO`：0 P0 / 1 P1 / 10 P2）於 **`v5.9.1` 全數 11 項清零**。
-- **下一步**：① 待使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v5.9.1`）；② 後續可依 `siege_defense` 可替換勝負引擎地基擴展破門奪城／風木／海音守城。
+  - 經與 **Claude Opus 5.6** 討論拍板後已完成 `v5.8.0`《分身軍團整備》＋`v5.9.0`《肯特守城戰》＋ 8 小時離線長掛效能基準，經 **Claude Opus 5.6** 紅隊複審（`v5.9.1` 清 11 項）與 **GPT-6.3-Astra** 終審複核（`v5.9.2` 清 2 P1＋4 P2），目前 8/8 發版關卡全綠（550/550）。
+- **下一步**：① 待使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v5.9.2`），或可先再請 GPT 跑一次 🟢 GO 最終確認；② 後續可依 `siege_defense` 可替換勝負引擎地基擴展破門奪城／風木／海音守城。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.9.2 GPT-6.3-Astra 終審殘留 2 P1＋4 P2 全清收口包（1230-1621 · Antigravity 依 GPT 故障注入修復，基準 4c0808051）**
+  - **2 項 P1 修復（`mod/mod-legion-prep.js`）**：
+    - **失效主手 UID 繞過雙手武保護根治**：`withdrawAndEquipFromWarehouse()` 拆為三階段——先驗證出真正可從倉庫取出之項目，再以「實際有效會換穿的主手（或沿用原主手）」重新判定雙手武與非臂甲盾牌衝突，徹底封死傳入不存在主手 UID 繞過檢查導致空手；
+    - **主手復原保險精準比對 UID＋透過注入介面存檔**：復原優先精確比對 `beforeWpnUid`（再降級比對完整 `canonicalSig`，杜絕誤裝背包內同 ID 低強化件），並優先呼叫 `deps.recomputeStats` 與 `deps.saveGame` 落盤同步回報 `restoreSaved`。
+  - **4 項 P2 修復（`rpg/rpg-scene-hall-modal.js`、`mod/mod-legion-prep.js`、`mod/mod-workbench.js`）**：
+    - 單王開戰記憶改用已匯出之 `MOD_EQUIP_PRESETS.listPresets(player)` 查找 `isActive`（修正誤呼叫未匯出 `getPresetsState`）；
+    - 實際換穿 0 件（如原部位為詛咒裝）時回報 `equippedOk: false` 並帶具體略過原因，絕不誤報成功換穿 0 件；
+    - 肯特守城進場例外除退還冷卻與互通外，同步還原 `hallState.formalEntry`；
+    - 工作台換穿失敗提示將內部錯誤代碼全面轉譯為繁體中文說明。
+  - **驗證**：擴充 `tests/unit/v580-legion-prep.test.mjs`（補齊失效主手 UID 繞過、同 ID 低強化 UID 復原保險、換穿 0 件詛咒阻擋、`listPresets` 與 `prevFormalEntry` 斷言）；雙簽章（`1230-1621` / `code-de156ad69cf7`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（79 支語法、65 支單元測試 550/550、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、離線 PWA 斷網實機切換觀測。
 
 - **v5.9.1 Claude Opus 5.6 紅隊複審 11 項全清收口包（1230-1607 · Antigravity 依 Opus 5.6 實測報告修復，基準 f1b00d358）**
   - **P1 阻塞級修復（`mod/mod-legion-prep.js`）**：
