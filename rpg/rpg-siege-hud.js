@@ -170,7 +170,7 @@
                 if (res && res.ok && ctx.hud && ctx.hud.showToast) {
                     ctx.hud.showToast(
                         ch === 'escalate'
-                            ? ('已啟動狂潮加碼（獎勵倍率 ×' + Number(res.escalateRewardMult || 1).toFixed(2) + '）')
+                            ? ('已啟動狂潮加碼：敵軍強度 +18%，通關本輪 5 波後獎勵升至 ×' + Number(res.projectedEscalateRewardMult || res.escalateRewardMult || 1).toFixed(2))
                             : ('已修復城防：守護塔耐久 +' + Math.floor(res.healed || 0)),
                         ch === 'escalate' ? '#fca5a5' : '#86efac'
                     );
@@ -261,7 +261,7 @@
                 if (mSig !== lastModalSig) {
                     lastModalSig = mSig;
                     var healPreview = Math.round(st.tower.maxHp * 0.20);
-                    var nextMult = Math.min(2.0, +(1 + ((st.escalateStacks || 0) + 1) * 0.25).toFixed(2));
+                    var nextMult = Math.min(2.0, +(1 + ((st.completedEscalateStacks || 0) + 1) * 0.25).toFixed(2));
                     var cappedNow = im.wavesCleared >= 20;
                     modalEl.innerHTML = '<div class="rpg-sgi-box">'
                         + '<div class="rpg-sgi-title">第 ' + im.cycleCompleted + ' 輪突破！（已擊退 ' + im.wavesCleared + ' 波）</div>'
@@ -274,8 +274,8 @@
                         + '  </button>'
                         + '  <button type="button" id="rpg-sgi-escalate" class="rpg-sgi-card is-risk" data-sgi-choice="escalate">'
                         + '    <span class="rpg-sgi-card-h">迎擊狂潮（高風險高報酬）</span>'
-                        + '    <span class="rpg-sgi-card-d">放棄修塔，直接挑釁敵盟派出更強攻城部隊；下輪敵軍強度 +18%，結算獎勵倍率提升至 ×' + nextMult.toFixed(2) + '（上限 ×2.00）。</span>'
-                        + '    <span class="rpg-sgi-card-k">✦ 敵軍 +18% ｜ 獎勵 ×' + nextMult.toFixed(2) + '</span>'
+                        + '    <span class="rpg-sgi-card-d">放棄修塔，直接挑釁敵盟派出更強攻城部隊；下輪敵軍強度 +18%，通關下 5 波後結算獎勵升至 ×' + nextMult.toFixed(2) + '（上限 ×2.00）。</span>'
+                        + '    <span class="rpg-sgi-card-k">✦ 敵軍 +18% ｜ 通關獎勵 ×' + nextMult.toFixed(2) + '</span>'
                         + '  </button>'
                         + '</div>'
                         + '<div style="margin-bottom:10px">'

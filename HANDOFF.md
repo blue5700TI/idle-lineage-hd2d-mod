@@ -4,16 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v6.0.1 Opus 5.6 紅隊複審 6 P1＋12 P2 全部 18 項清零，已本地驗證提交，待確認終審或推送）
+## 目前狀態（2026-12-30 · v6.0.2 GPT-6.3-Astra 終審殘留 3 P1＋3 P2 全清，已本地驗證提交，準備最終 GO 複核）
 
-- **最新已驗證版本 `v6.0.1`（`1230-1824` / `code-bcd45100b73c`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.9.2`（`de004ed05`），本地領先 `v5.9.3`、`v6.0.0`、`v6.0.1` 三筆提交。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1824` / `code-bcd45100b73c`）。
+- **最新已驗證版本 `v6.0.2`（`1230-1850` / `code-5dcc76f1dbe3`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.9.2`（`de004ed05`），本地領先 `v5.9.3`、`v6.0.0`、`v6.0.1`、`v6.0.2` 四筆提交。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1850` / `code-5dcc76f1dbe3`）。
 - **使用者與三模型拍板決策（Gemini × Claude Opus 5.6 × GPT-6.3-Astra）**：
-  - 路線定案：`v5.9.3`（已完成）→ `v6.0.0`（已完成）→ **`v6.0.1`（Opus 5.6 紅隊 18 項全清收口，本版已完成）** → **`v6.1.0`《風木破門攻城戰》**。
-- **下一步**：① 視使用者意願派 GPT-6.3-Astra 對 `v6.0.1` 做快速 🟢 GO 終審，或經使用者親口同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v6.0.1`）；② 下一大功能按定案推進 `v6.1.0`《風木破門攻城戰》。
+  - 路線定案：`v5.9.3`（已完成）→ `v6.0.0`（已完成）→ `v6.0.1`（Opus 18 項清零，已完成）→ **`v6.0.2`（GPT 終審 3 P1＋3 P2 全清，本版已完成）** → **`v6.1.0`《風木破門攻城戰》**。
+- **下一步**：① 派 GPT-6.3-Astra 快速複核 `v6.0.2` 取得正式 🟢 GO 判定後，經使用者親口同意推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v6.0.2`）；② 下一大功能按定案推進 `v6.1.0`《風木破門攻城戰》。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v6.0.2 GPT-6.3-Astra 終審殘留 3 P1＋3 P2 全數清零收口包（1230-1850 · Antigravity 依 GPT 故障注入修復，基準 712724d06）**
+  - **3 項 P1 修復（`rpg/rpg-scene-hud.js`、`rpg/rpg-siege-defense.js`、`rpg/rpg-siege-hud.js`、`scripts/verify-endless-split-defense.mjs`）**：
+    - **P1-A 重新守城仍進錯場根治**：於 `rpg/rpg-scene-hud.js` 從 `hall` 解構補入 `startKentSiegeDefense`，並於單測實例化 `MOD_RPG_SCENE_HUD.createHudController` 觸發 `btnRetry.click()` 實證呼叫 `startKentSiegeDefense` 且沿用原 `siegeVariant`；
+    - **P1-B 狂潮無風險加碼徹底封死**：`extractEndless()` 嚴格要求有效波間（`obj.intermission && obj.intermission.active`，否則回 `intermission_required`）；選狂潮（`escalate`）改為標記 `pendingEscalateStack`，唯有實際通關該輪 5 波風險波次抵達下一里程碑才將 +25% 鎖入 `completedEscalateStacks` 與 `escalateRewardMult`，選狂潮後立即撤離被拒、立刻中毒陣亡維持 1.0x；
+    - **P1-C 真實存檔校準改用正式 `MOD_RPG_DATA` 轉換＋納入退出碼**：`scripts/verify-endless-split-defense.mjs` 改以原版 `js/00-data.js`＋`rpg/rpg-scene-data.js` 之 `readSandboxPlayerPreset`／`readCompanionsFromPlayer` 轉換 `.testdata/` 7 份真實存檔（零推估、零手工 DR 下限），修正標準組藥水鍵名（`potions`/`potHealAmount`），並將真實組（槽 4 王族＋6 傭兵 `27.5 vs 14.5` `+89.7%` 勝率 90%、槽 7 黑妖＋3 傭兵 `16 vs 13.5` `+18.5%` 攻城塔傷 -100%、槽 3 騎士＋3 傭兵 `17 vs 7` `+142.9%` 勝率 100%）正式納入腳本退出碼檢核（7/7 全過）。
+  - **3 項 P2 修復（`rpg/rpg-combat.js`、`mod/mod-workbench.js`、`rpg/rpg-scene-hud.js`）**：
+    - **P2-A 主角進安全區駐守傭兵不離崗**：`stepCompanions` 之 `playerSafe && !objAutoDefend` 分支改採 `postAnchor || resolveCompanionSpot(i)`，7 秒實測 `HOLD` 與 `support` 均穩守西北門；
+    - **P2-B 希培利亞／貝希摩斯不誤開職業書商**：工作台「前往商店補給」改以原版 `getShopItemsForNpc(npc.id)` 檢查是否實際販售藥水（紅／橙／白／綠水），全 23 座城鎮 0 誤開；
+    - **P2-C 離場清除波間 30 秒計時器**：`cleanupHud()` 補掛 `ctx.siegeHudCtrl.destroy()`（`rpg-scene-hud.js` 嚴守 `2,193 / 2,200` 行）。
+  - **驗證**：擴充 `tests/unit/v600-endless-siege-and-supply.test.mjs` 新增 `v6.0.2` 整合回歸；雙簽章（`1230-1850` / `code-5dcc76f1dbe3`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（81 支語法、67 支測試檔 562/562、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.0.1 Claude Opus 5.6 紅隊複審 6 P1＋12 P2 全數 18 項清零收口包（1230-1824 · Antigravity 依 Opus 5.6 實測報告修復，基準 e2104e84a）**
   - **6 項 P1 全部清零（`rpg/rpg-siege-defense.js`、`rpg/rpg-combat.js`、`rpg/rpg-siege-hud.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-report.js`、`mod/mod-workbench.js`）**：

@@ -1506,7 +1506,7 @@
         var report = root.MOD_RPG_SCENE_REPORT.createReportController({
             ...shared, hall, battleReportTitleEl, battleReportBodyEl
         });
-        var { enterBossHall, startBossRush, openBossHallModal, applyPlayerStatsObj, applySandboxPowerTier } = hall;
+        var { enterBossHall, startBossRush, startKentSiegeDefense, openBossHallModal, applyPlayerStatsObj, applySandboxPowerTier } = hall;
         var { isDeadInBossHall, reshowDefeatReportIfDead, handleBossHallCleared, handleBossHallFailed, showBattleReportModal } = report;
         hall.bindEntryControls();
         bindButton(bossHallBtnEl, openBossHallModal);
@@ -2163,6 +2163,7 @@
 
         function cleanupHud() {
             if (ctx.dpsCtrl) { try { ctx.dpsCtrl.destroy(); } catch (eDps) {} }
+            if (ctx.siegeHudCtrl) { try { ctx.siegeHudCtrl.destroy(); } catch (eSgH) {} }
             if (typeof unsubAudio === 'function') { try { unsubAudio(); } catch (e) {} unsubAudio = null; }
             rpgBgm.stop();
         }

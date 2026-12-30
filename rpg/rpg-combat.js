@@ -3711,13 +3711,14 @@
 
                 if (playerSafe && !objAutoDefend) {
                     c.targetMobUid = null;
-                    var safeSpot = resolveCompanionSpot(i);
+                    // P2-A：無盡守城駐守傭兵即使主角進入安全區，仍須以所屬守點為待命錨點，不得步行離崗
+                    var safeSpot = postAnchor || resolveCompanionSpot(i);
                     if (dist2D(c.u, c.v, safeSpot.u, safeSpot.v) > 0.25) {
                         moveEntityToward(c, safeSpot.u, safeSpot.v, c.speed, dtSec);
                         c.moving = true;
                     } else {
                         c.moving = false;
-                        c.dir8 = player.dir8;
+                        if (!postAnchor) c.dir8 = player.dir8;
                     }
                     c.state = COMPANION_STATES.FOLLOW;
                     var movedSafe = Math.hypot(c.u - c.prevU, c.v - c.prevV);

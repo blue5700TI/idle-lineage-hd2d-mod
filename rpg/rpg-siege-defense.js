@@ -1118,6 +1118,8 @@
                 totalEnemies: endless ? 0 : getTotalEnemyCount(),
                 kills: 0,
                 escalateStacks: 0,
+                completedEscalateStacks: 0,
+                pendingEscalateStack: false,
                 escalateRewardMult: 1.0,
                 intermission: null,
                 deploymentPreset: hallConfig.siegeDeploymentPreset || 'balanced',
@@ -1215,6 +1217,10 @@
             }
             if ((obj.wavesCleared || 0) < 5) {
                 return { ok: false, reason: 'milestone_not_reached' };
+            }
+            // P1-B：僅允許於有效波間整補時結算撤離，杜絕選完狂潮開打新波次後立即撤離無風險多領 +25%
+            if (!obj.intermission || !obj.intermission.active) {
+                return { ok: false, reason: 'intermission_required' };
             }
             if (!c.claimHallSettlement(false)) {
                 return { ok: false, reason: 'already_settled' };
@@ -1366,26 +1372,39 @@
                 tw.hp = Math.min(tw.maxHp, tw.hp + gain);
                 healed = Math.max(0, Math.floor(tw.hp - prevHp));
             } else {
+                // P1-B：迎擊狂潮先拉高敵軍強度並標記 pendingEscalateStack，待實際通關該輪 5 波風險波次後才將 +25% 獎勵鎖入 escalateRewardMult
                 obj.escalateStacks += 1;
-                obj.escalateRewardMult = Math.min(
-                    ENDLESS_CONFIG.maxEscalateRewardMult,
-                    +(1 + obj.escalateStacks * ENDLESS_CONFIG.escalateRewardMultStep).toFixed(2)
-                );
+                obj.pendingEscalateStack = true;
             }
             var nextWave = obj.intermission.nextWave;
             obj.intermission = null;
             obj.waveCooldown = 1.2;
+            var projectedMult = Math.min(
+                ENDLESS_CONFIG.maxEscalateRewardMult,
+                +(1 + obj.escalateStacks * ENDLESS_CONFIG.escalateRewardMultStep).toFixed(2)
+            );
             c.emit({
                 type: 'siege_intermission_chosen',
                 choice: pick,
                 healed: healed,
                 escalateStacks: obj.escalateStacks,
+                completedEscalateStacks: obj.completedEscalateStacks,
+                pendingEscalateStack: !!obj.pendingEscalateStack,
                 escalateRewardMult: obj.escalateRewardMult,
+                projectedEscalateRewardMult: projectedMult,
                 nextWave: nextWave,
                 towerHp: Math.floor(obj.tower.hp),
                 towerMaxHp: Math.floor(obj.tower.maxHp)
             });
-            return { ok: true, choice: pick, healed: healed, escalateStacks: obj.escalateStacks, escalateRewardMult: obj.escalateRewardMult };
+            return {
+                ok: true,
+                choice: pick,
+                healed: healed,
+                escalateStacks: obj.escalateStacks,
+                completedEscalateStacks: obj.completedEscalateStacks,
+                escalateRewardMult: obj.escalateRewardMult,
+                projectedEscalateRewardMult: projectedMult
+            };
         }
 
         function damageTower(rawDmg, mob, sourceKind) {
@@ -1506,6 +1525,15 @@
                 obj.wavesCleared = clearedW;
                 obj.waveIndex = clearedW;
                 if (clearedW % ENDLESS_CONFIG.cycleLength === 0) {
+                    // P1-B：實際通關本輪狂潮風險波次後，才將本輪 +25% 獎勵倍率正式鎖入 escalateRewardMult
+                    if (obj.pendingEscalateStack) {
+                        obj.pendingEscalateStack = false;
+                        obj.completedEscalateStacks += 1;
+                        obj.escalateRewardMult = Math.min(
+                            ENDLESS_CONFIG.maxEscalateRewardMult,
+                            +(1 + obj.completedEscalateStacks * ENDLESS_CONFIG.escalateRewardMultStep).toFixed(2)
+                        );
+                    }
                     var cycDone = Math.floor(clearedW / ENDLESS_CONFIG.cycleLength);
                     obj.intermission = {
                         active: true,
@@ -1840,6 +1868,8 @@
             };
             if (endless) {
                 stOut.escalateStacks = obj.escalateStacks || 0;
+                stOut.completedEscalateStacks = obj.completedEscalateStacks || 0;
+                stOut.pendingEscalateStack = !!obj.pendingEscalateStack;
                 stOut.escalateRewardMult = obj.escalateRewardMult || 1;
                 stOut.intermission = obj.intermission ? Object.assign({}, obj.intermission) : null;
                 stOut.deployment = Object.assign({}, obj.deployment);

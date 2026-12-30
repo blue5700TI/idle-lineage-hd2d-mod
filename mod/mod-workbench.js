@@ -2322,14 +2322,23 @@
                         open('smartafk');
                         return;
                     }
-                    // P1-3：改接原版真實城鎮雜貨商 interactNPC(npcId, townId)，不在安全區時明確提示而不白關視窗
+                    // P1-3 + P2-B：改接原版真實藥水雜貨商 interactNPC(npcId, townId)，以 getShopItemsForNpc 驗證是否販售藥水，排除職業書商與記憶水晶商
                     var openedShop = false;
                     try {
                         var curMapId = (typeof mapState !== 'undefined' && mapState && mapState.current) ? mapState.current : '';
                         var townDef = (typeof DB !== 'undefined' && DB && DB.towns && curMapId) ? DB.towns[curMapId] : null;
+                        var isSupplyPotionNpc = function (npc) {
+                            if (!npc || npc.type !== 'shop') return false;
+                            if (typeof getShopItemsForNpc === 'function') {
+                                var list = getShopItemsForNpc(npc.id) || [];
+                                return list.some(function (id) {
+                                    return id === 'potion_heal' || id === 'potion_strong' || id === 'potion_ult' || id === 'potion_haste';
+                                });
+                            }
+                            return npc.id !== 'npc_gilen' && npc.id !== 'npc_sphere' && npc.id !== 'npc_sempal';
+                        };
                         var shopNpc = (townDef && Array.isArray(townDef.npcs))
-                            ? (townDef.npcs.find(function (n) { return n && n.type === 'shop' && n.id !== 'npc_gilen'; })
-                                || townDef.npcs.find(function (n) { return n && n.type === 'shop'; }))
+                            ? townDef.npcs.find(isSupplyPotionNpc)
                             : null;
                         if (shopNpc && typeof interactNPC === 'function') {
                             close();
@@ -2338,7 +2347,7 @@
                         }
                     } catch (eSh) {}
                     if (!openedShop) {
-                        legionState.msg = '目前所在位置沒有雜貨商，請先回到村莊安全區再開啟城鎮商店，或改用「前往智慧掛機設定」啟用自動補水。';
+                        legionState.msg = '目前所在位置沒有販售藥水的雜貨商，請先前往有雜貨商的村莊安全區再開啟城鎮商店，或改用「前往智慧掛機設定」啟用自動補水。';
                         legionState.msgColor = '#fbbf24';
                         doRerender();
                     }

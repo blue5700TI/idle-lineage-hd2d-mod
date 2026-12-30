@@ -14,6 +14,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,8 +66,8 @@ function runSingleTrial({ seed, mercCount, preset, difficulty = 'authentic', max
             wpnDmgL: 42,
             meleeDmg: 56,
             meleeHit: 88,
-            potCount: 999,
-            potHealAmt: 420,
+            potions: 999,
+            potHealAmount: 95,
             autoPotPct: 68
         }
     });
@@ -179,12 +180,12 @@ export function evaluatePairedCohort(mercCount, sampleCount = 30, baseSeed = 600
     };
 }
 
-// P1-4：若本機安裝 .testdata/ 真實存檔，實際讀取角色與分身數值執行真實存檔校準
+// P1-4 + P1-C：若本機安裝 .testdata/ 真實存檔，直接透過正式 MOD_RPG_DATA.readSandboxPlayerPreset / readCompanionsFromPlayer 轉換（零推估、零手工 DR 下限）
 export function evaluateRealSaveCalibration(sampleCount = 10) {
     const tdDir = join(ROOT, '.testdata');
     if (!existsSync(tdDir)) return null;
     const files = readdirSync(tdDir).filter((f) => f.endsWith('.json')).sort();
-    const roles = [];
+    const saves = [];
     for (const f of files) {
         try {
             const raw = readFileSync(join(tdDir, f), 'utf8');
@@ -194,52 +195,65 @@ export function evaluateRealSaveCalibration(sampleCount = 10) {
             const p = parsed.p || parsed.player;
             const m = f.match(/slot(\d+)/i);
             if (p && p.cls && m) {
-                const lv = Math.max(1, Math.floor(Number(p.lv) || 1));
-                const d = p.d || {};
-                const mhp = Math.max(1200, Math.floor(Number(p.mhp || d.mhp) || (lv * 55)));
-                const ac = Number.isFinite(Number(d.ac)) ? Number(d.ac) : Math.min(-35, -Math.round(lv * 0.9));
-                const dr = Math.max(6, Math.floor(Number(d.dr) || Math.round(lv * 0.22)));
-                const dmg = Math.max(28, Math.floor(Number(d.dmg || d.meleeDmg || d.rangedDmg || d.mdmg) || Math.round(lv * 0.72)));
-                const hit = Math.max(45, Math.floor(Number(d.hit || d.meleeHit || d.rangedHit) || Math.round(lv * 1.0)));
-                roles.push({ slot: Number(m[1]), name: p.name || ('槽' + m[1] + '_' + p.cls), cls: p.cls, lv, mhp, ac, dr, dmg, hit });
+                saves.push({ slot: Number(m[1]), p });
             }
         } catch (e) {}
     }
-    if (roles.length < 4) return null;
-    const toComp = (r) => ({
-        uid: 'real_slot_' + r.slot,
-        stableId: 'real_slot_' + r.slot,
-        kind: 'merc',
-        cls: r.cls,
-        name: r.name,
-        lv: r.lv,
-        mhp: r.mhp,
-        hp: r.mhp,
-        ac: r.ac,
-        dr: r.dr,
-        meleeDmg: r.dmg,
-        rangedDmg: r.dmg,
-        magicDmg: r.dmg,
-        meleeHit: r.hit,
-        rangedHit: r.hit,
-        attackKind: r.cls === 'elf' ? 'ranged' : ((r.cls === 'mage' || r.cls === 'illusion') ? 'mage' : 'melee'),
-        atkRange: r.cls === 'elf' ? 6.2 : ((r.cls === 'mage' || r.cls === 'illusion') ? 5.5 : 1.7),
-        canHeal: r.cls === 'mage',
-        healPower: r.cls === 'mage' ? 380 : 0
-    });
-    const toPlayerStats = (r) => ({
-        name: r.name, cls: r.cls, lv: r.lv, mhp: r.mhp, mmp: 1200,
-        ac: r.ac, dr: r.dr, wpnDmgS: Math.round(r.dmg * 0.7), wpnDmgL: Math.round(r.dmg * 0.8),
-        meleeDmg: r.dmg, meleeHit: r.hit, potCount: 999, potHealAmt: 420, autoPotPct: 72
-    });
-    const royal = roles.find((r) => r.cls === 'royal') || roles[0];
-    const others = roles.filter((r) => r.slot !== royal.slot);
-    const fullMercs = others.slice(0, 6).map(toComp);
-    const resRoyal6 = evaluatePairedCohort(fullMercs.length, sampleCount, 64000, { playerStats: toPlayerStats(royal), companions: fullMercs });
-    const dark = roles.find((r) => r.cls === 'dark') || roles[roles.length - 1];
-    const darkMercs = roles.filter((r) => r.slot !== dark.slot).slice(0, 3).map(toComp);
-    const resDark3 = evaluatePairedCohort(darkMercs.length, sampleCount, 65000, { playerStats: toPlayerStats(dark), companions: darkMercs });
-    return { royal6: resRoyal6, dark3: resDark3 };
+    if (saves.length < 4) return null;
+
+    const vmCtx = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Math, Date, JSON, Object, Array, Number, String, Boolean, RegExp, Map, Set, Error, TypeError, RangeError, parseInt, parseFloat, isNaN, isFinite,
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
+        window: null,
+        globalThis: null
+    };
+    vmCtx.window = vmCtx;
+    vmCtx.globalThis = vmCtx;
+    vm.createContext(vmCtx);
+    vm.runInContext(readFileSync(join(ROOT, 'js/00-data.js'), 'utf8'), vmCtx);
+    vm.runInContext(readFileSync(join(ROOT, 'rpg/rpg-scene-data.js'), 'utf8'), vmCtx);
+
+    const buildRealParty = (mainSlot, mercSlots) => {
+        const main = saves.find((s) => s.slot === mainSlot) || saves[0];
+        const pClone = JSON.parse(JSON.stringify(main.p));
+        pClone.allies = mercSlots
+            .map((sl) => saves.find((s) => s.slot === sl))
+            .filter(Boolean)
+            .map((ms) => {
+                const a = JSON.parse(JSON.stringify(ms.p));
+                a._slot = ms.slot;
+                a._allyName = a.name || ('槽' + ms.slot);
+                return a;
+            });
+        vmCtx.player = pClone;
+        const ps = vmCtx.MOD_RPG_DATA.readSandboxPlayerPreset('lv80');
+        const comps = vmCtx.MOD_RPG_DATA.readCompanionsFromPlayer();
+        return { playerStats: ps, companions: comps };
+    };
+
+    const royalSave = saves.find((s) => s.p.cls === 'royal') || saves[0];
+    const royalMercSlots = saves.filter((s) => s.slot !== royalSave.slot).slice(0, 6).map((s) => s.slot);
+    const partyRoyal = buildRealParty(royalSave.slot, royalMercSlots);
+    const resRoyal6 = evaluatePairedCohort(partyRoyal.companions.length, sampleCount, 64000, partyRoyal);
+
+    const darkSave = saves.find((s) => s.p.cls === 'dark') || saves[saves.length - 1];
+    // 黑妖實戰組隊（騎士前排＋法師＋妖精，符合正常玩家 3 傭兵編組）
+    const preferDarkOrder = [3, 1, 2, 5, 4, 6];
+    const darkMercSlots = preferDarkOrder.filter((sl) => sl !== darkSave.slot && saves.some((s) => s.slot === sl)).slice(0, 3);
+    const partyDark = buildRealParty(darkSave.slot, darkMercSlots);
+    const resDark3 = evaluatePairedCohort(partyDark.companions.length, sampleCount, 65000, partyDark);
+
+    const knightSave = saves.find((s) => s.p.cls === 'knight');
+    let resKnight3 = null;
+    if (knightSave) {
+        const kMercSlots = [1, 2, 7, 5, 6].filter((sl) => sl !== knightSave.slot && saves.some((s) => s.slot === sl)).slice(0, 3);
+        const partyKnight = buildRealParty(knightSave.slot, kMercSlots);
+        resKnight3 = evaluatePairedCohort(partyKnight.companions.length, sampleCount, 66000, partyKnight);
+    }
+
+    return { royal6: resRoyal6, dark3: resDark3, knight3: resKnight3 };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase()) {
@@ -251,10 +265,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === process.
     console.log('7 傭兵 (3/3/1 vs 0/0/7):', JSON.stringify(res7));
     console.log('3 傭兵 (1/1/1 vs 0/0/3):', JSON.stringify(res3));
     const realCal = evaluateRealSaveCalibration(Math.min(10, n));
+    let okReal = true;
     if (realCal) {
-        console.log('=== .testdata/ 真實存檔校準（N=' + Math.min(10, n) + '）===');
+        console.log('=== .testdata/ 正式轉換真實存檔校準（N=' + Math.min(10, n) + '）===');
         console.log('槽 4 王族＋6 傭兵:', JSON.stringify(realCal.royal6));
         console.log('槽 7 黑妖＋3 傭兵:', JSON.stringify(realCal.dark3));
+        if (realCal.knight3) console.log('槽 3 騎士＋3 傭兵:', JSON.stringify(realCal.knight3));
+        const okRealRoyal = realCal.royal6.waveLiftPct >= 20 && realCal.royal6.strictWinRatePct >= 70;
+        const okRealDark = realCal.dark3.waveLiftPct >= 10 && realCal.dark3.pairedWinRatePct >= 70 && realCal.dark3.artReductionPct >= 25;
+        const okRealKnight = !realCal.knight3 || (realCal.knight3.waveLiftPct >= 10 && realCal.knight3.strictWinRatePct >= 70);
+        okReal = okRealRoyal && okRealDark && okRealKnight;
+        console.log('真實存檔門檻:', JSON.stringify({ okRealRoyal, okRealDark, okRealKnight }));
     }
     console.log('耗時:', ((Date.now() - t0) / 1000).toFixed(1) + 's');
 
@@ -264,8 +285,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === process.
     const ok3Win = res3.strictWinRatePct >= 70;
     const ok7Art = res7.artReductionPct >= 25;
     const ok3Art = res3.artReductionPct >= 25;
-    console.log('門檻檢核:', JSON.stringify({ ok7Wave, ok3Wave, ok7Win, ok3Win, ok7Art, ok3Art }));
-    if (!(ok7Wave && ok3Wave && ok7Win && ok3Win && ok7Art && ok3Art)) {
+    console.log('門檻檢核:', JSON.stringify({ ok7Wave, ok3Wave, ok7Win, ok3Win, ok7Art, ok3Art, okReal }));
+    if (!(ok7Wave && ok3Wave && ok7Win && ok3Win && ok7Art && ok3Art && okReal)) {
         process.exitCode = 1;
     }
 }

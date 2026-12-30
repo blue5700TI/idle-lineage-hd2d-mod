@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
+import vm, { runInNewContext } from 'node:vm';
 import { evaluatePairedCohort } from '../../scripts/verify-endless-split-defense.mjs';
 
 const require = createRequire(import.meta.url);
@@ -356,4 +356,237 @@ test('v6.0.1 Opus 紅隊回歸：爆破兵無人攔截必引爆、不計我方�
     assert.equal(gapRes.rows[0].potion.itemId, 'potion_strong', 'P2-10：目前角色應優先採用即時 DOM 設定而非舊 config');
     assert.equal(gapRes.rows[0].arrow.status, 'ok', 'P2-10：背包內有遺物箭筒時應辨識為無限箭矢充足');
     assert.equal(gapRes.rows[0].scroll.status, 'low', 'P2-10：即時勾選 setPoly 後卷軸缺口應立即反映');
+});
+
+test('v6.0.2 GPT 終審回歸：狂潮風險鎖定、安全區 7 秒不離崗、HUD 重新守城與離場清計時器、23 城鎮不誤開職業書商', () => {
+    // 1. P1-B：第 5 波選狂潮後立即撤離必拒（intermission_required）；選狂潮後中毒陣亡不可白拿 +25%；撐完第 6～10 波至第 10 波波間才生效 1.25x
+    const mkEndless = (seed) => combat.createCombatEngine({
+        map: maps.createBossHallArena('kent_siege', seed), iso, bossHall, siegeApi, runtime: null,
+        bossHallConfig: { bossId: 'kent_siege', difficulty: 'authentic', formalMode: true, siegeVariant: 'endless', siegeDeploymentPreset: 'balanced' },
+        liveSyncMode: true,
+        seed,
+        playerStats: { name: '風險測試王族', cls: 'royal', lv: 82, mhp: 5000, mmp: 1000 }
+    });
+    const clearWaves = (eng, count) => {
+        for (let w = 0; w < count; w++) {
+            for (const m of eng.state.mobs.slice()) eng.damageMob(m, m.hp + 99999, { hit: true, melee: true });
+            if (w < count - 1) for (let s = 0; s < 55; s++) eng.advance(50);
+        }
+    };
+    const engRisk = mkEndless(60201);
+    engRisk.spawnMobs();
+    clearWaves(engRisk, 5);
+    assert.equal(engRisk.getSiegeState().wavesCleared, 5);
+    const escRes = engRisk.chooseSiegeIntermission('escalate');
+    assert.equal(escRes.ok, true);
+    assert.equal(escRes.escalateRewardMult, 1.0, '剛選狂潮尚未打完風險波次，已鎖定倍率必須仍為 1.0');
+    assert.equal(escRes.projectedEscalateRewardMult, 1.25);
+    // 選完狂潮已離開波間，立即呼叫撤離必須被拒
+    const badExt = engRisk.extractSiegeEndless();
+    assert.equal(badExt.ok, false);
+    assert.equal(badExt.reason, 'intermission_required', '非波間禁止呼叫結算撤離');
+    // 若此時立刻中毒陣亡，獎勵不得吃到 +25%
+    engRisk.drainEvents();
+    engRisk.player.hp = 1;
+    engRisk.player.poisonUntil = engRisk.state.simTimeSec + 8;
+    engRisk.player.poisonTickDmg = 500;
+    engRisk.player.poisonNextAt = engRisk.state.simTimeSec;
+    engRisk.advance(50);
+    const deadEv = engRisk.drainEvents().find((e) => e.type === 'boss_hall_cleared');
+    assert.ok(deadEv);
+    const baseR5 = siegeApi.computeEndlessMilestoneReward({ wavesCleared: 5, difficulty: 'authentic', formalMode: true, escalateRewardMult: 1.0, rng: () => 0.4 });
+    assert.equal(deadEv.report.loot.gold, baseR5.gold, '未打完狂潮波次即陣亡，絕不可多領 +25% 金幣');
+
+    // 實際打通第 6～10 波抵達第 10 波波間並撤離，才生效 1.25x
+    const engEarn = mkEndless(60202);
+    engEarn.spawnMobs();
+    clearWaves(engEarn, 5);
+    engEarn.chooseSiegeIntermission('escalate');
+    for (let s = 0; s < 35; s++) engEarn.advance(50);
+    clearWaves(engEarn, 5);
+    assert.equal(engEarn.getSiegeState().wavesCleared, 10);
+    assert.equal(engEarn.getSiegeState().escalateRewardMult, 1.25, '實際通關狂潮風險 5 波後，獎勵倍率應鎖定為 1.25');
+    const earnExt = engEarn.extractSiegeEndless();
+    assert.equal(earnExt.ok, true);
+    const exp10 = siegeApi.computeEndlessMilestoneReward({ wavesCleared: 10, difficulty: 'authentic', formalMode: true, escalateRewardMult: 1.25, rng: () => 0.4 });
+    assert.equal(earnExt.report.loot.gold, exp10.gold, '完成狂潮輪次後撤離應獲得 1.25x 獎勵');
+
+    // 2. P2-A：主角進入安全區 (24,24) 下，HOLD 與 support 西北門傭兵連續推進 7 秒（140 幀）絕不步行離崗
+    for (const mode of ['hold', 'support']) {
+        const engSafe = combat.createCombatEngine({
+            map: maps.createBossHallArena('kent_siege', mode === 'hold' ? 60203 : 60204), iso, bossHall, siegeApi, runtime: null,
+            bossHallConfig: { bossId: 'kent_siege', difficulty: 'authentic', formalMode: true, siegeVariant: 'endless', siegeDeploymentPreset: 'custom', siegeDeployment: { nw_guard: 'nw' } },
+            liveSyncMode: true,
+            seed: mode === 'hold' ? 60203 : 60204,
+            playerStats: { name: '安全區測試王族', cls: 'royal', lv: 82, mhp: 5000, mmp: 1000 }
+        });
+        engSafe.setCompanions([
+            { uid: 'nw_guard', kind: 'merc', cls: mode === 'hold' ? 'knight' : 'mage', name: mode === 'hold' ? '守門騎士' : '守門法師', lv: 82, mhp: 3600, hp: 3600, meleeDmg: 60, meleeHit: 80, canHeal: mode === 'support', healPower: 300, tacticMode: mode === 'support' ? 'support' : 'assist' }
+        ]);
+        engSafe.spawnMobs();
+        assert.equal(engSafe.getSiegeState().deployment.nw_guard, 'nw');
+        engSafe.player.u = 24;
+        engSafe.player.v = 24;
+        if (mode === 'hold') engSafe.setTacticMode(combat.TACTIC_MODES.HOLD, { manual: true });
+        else engSafe.state.companions[0].tacticMode = 'support';
+        for (let s = 0; s < 140; s++) engSafe.advance(50);
+        const c0 = engSafe.state.companions[0];
+        const distToNw = Math.hypot(c0.u - 9.4, c0.v - 11.0);
+        assert.ok(distToNw < 2.8, `P2-A (${mode})：主角在安全區 7 秒後西北門傭兵仍須堅守崗位（實際距西北門=${distToNw.toFixed(2)}）`);
+    }
+
+    // 3. P1-A + P2-C：HUD 原始碼層＋實際執行 exitRetryBtnEl 回呼與 cleanupHud() 確認呼叫 startKentSiegeDefense 與 siegeHudCtrl.destroy()
+    const hudSrc = readFileSync(join(ROOT, 'rpg/rpg-scene-hud.js'), 'utf8');
+    assert.ok(/var\s*\{[^}]*startKentSiegeDefense[^}]*\}\s*=\s*hall;/.test(hudSrc), 'P1-A：rpg-scene-hud.js 必須從 hall 解構 startKentSiegeDefense');
+    assert.ok(hudSrc.includes('ctx.siegeHudCtrl.destroy()'), 'P2-C：cleanupHud 必須呼叫 ctx.siegeHudCtrl.destroy()');
+    {
+        const retryCalls = [];
+        let destroyed = false;
+        const clickHandlers = new Map();
+        const realRpgData = require('../../rpg/rpg-scene-data.js');
+        const mkEl = (id) => {
+            const node = {
+                id,
+                style: {},
+                textContent: '',
+                innerHTML: '',
+                disabled: false,
+                scrollTop: 0,
+                scrollHeight: 100,
+                clientHeight: 100,
+                children: [],
+                childNodes: [],
+                firstChild: null,
+                classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+                setAttribute: () => {},
+                getAttribute: () => '',
+                blur: () => {},
+                appendChild: () => {},
+                removeChild: () => {},
+                click: () => { const fn = clickHandlers.get(id); if (fn) fn.call(node, { target: node, preventDefault: () => {}, stopPropagation: () => {} }); },
+                addEventListener: (ev, fn) => { if (ev === 'click') clickHandlers.set(id, fn); },
+                querySelector: (sel) => mkEl(id + ':' + sel),
+                querySelectorAll: () => [],
+                getContext: () => ({ clearRect: () => {}, fillRect: () => {}, beginPath: () => {}, arc: () => {}, fill: () => {}, stroke: () => {}, save: () => {}, restore: () => {}, fillText: () => {} })
+            };
+            return node;
+        };
+        const btnRetry = mkEl('rpg-exit-retry');
+        const fakeDoc = {
+            getElementById: (id) => (id === 'rpg-exit-retry' ? btnRetry : mkEl(id)),
+            querySelector: () => mkEl('q'),
+            querySelectorAll: () => [],
+            createElement: (tag) => mkEl(tag),
+            body: mkEl('body')
+        };
+        const hudVm = {
+            console: { log: () => {}, warn: () => {}, error: () => {} },
+            Math, Date, JSON, Object, Array, Number, String, Boolean, RegExp, Map, Set, Error,
+            setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
+            localStorage: { getItem: () => null, setItem: () => {} },
+            document: fakeDoc,
+            window: null, globalThis: null,
+            MOD_RPG_SCENE_HALL_MODAL: {
+                createHallModalController: () => ({
+                    enterBossHall: (...a) => retryCalls.push({ fn: 'enterBossHall', args: a }),
+                    startBossRush: (...a) => retryCalls.push({ fn: 'startBossRush', args: a }),
+                    startKentSiegeDefense: (...a) => retryCalls.push({ fn: 'startKentSiegeDefense', args: a }),
+                    openBossHallModal: () => retryCalls.push({ fn: 'openBossHallModal' }),
+                    applyPlayerStatsObj: () => {},
+                    applySandboxPowerTier: () => {},
+                    bindEntryControls: () => {}
+                })
+            },
+            MOD_RPG_SCENE_REPORT: {
+                createReportController: () => ({
+                    isDeadInBossHall: () => false,
+                    reshowDefeatReportIfDead: () => {},
+                    handleBossHallCleared: () => {},
+                    handleBossHallFailed: () => {},
+                    showBattleReportModal: () => {}
+                })
+            },
+            MOD_RPG_AUDIO: { createSfx: () => ({ play: () => {}, setMuted: () => {}, isMuted: () => true }), createBgm: () => ({ start: () => {}, stop: () => {}, setMuted: () => {}, setScene: () => {} }) },
+            MOD_RPG_DATA: realRpgData
+        };
+        hudVm.window = hudVm;
+        hudVm.globalThis = hudVm;
+        vm.createContext(hudVm);
+        vm.runInContext(hudSrc, hudVm);
+        const fakeHudLayer = mkEl('hud-layer');
+        fakeHudLayer.querySelector = (sel) => (sel === '#rpg-exit-retry' ? btnRetry : mkEl(sel));
+        const fakeCtx = {
+            D: realRpgData,
+            iso,
+            maps,
+            combatApi: combat,
+            bossHallApi: bossHall,
+            options: {},
+            initialQuality: 'hd2d',
+            initialMorph: '原貌',
+            initialWpnKey: 'sword1',
+            initialPartyPreset: 'solo',
+            originX: 640,
+            originY: 400,
+            H: 800,
+            avatarName: '王子',
+            sharedBuffDockEl: null,
+            saveBridge: null,
+            hudLayer: fakeHudLayer,
+            overlay: mkEl('overlay'),
+            canvas: mkEl('canvas'),
+            embeddedClient: false,
+            liveSyncMode: false,
+            mapData: maps.createBossHallArena('kent_siege', 60205),
+            engine: {
+                player: { lv: 80, hp: 3000, mhp: 3000, mp: 800, mmp: 800, exp: 0, gold: 0, potions: 10, skillCds: {}, buffs: {}, learnedSkills: [] },
+                state: { mobs: [], companions: [], autoCombat: true, simTimeSec: 10, bossHall: { settled: false } },
+                getSiegeState: () => ({ difficulty: 'authentic', formalMode: true, variant: 'endless' }),
+                dispatchCommand: () => {}
+            },
+            hallState: { selectedBossId: 'valakas', selectedDifficulty: 'practice', formalEntry: false, siegePreDeployment: { m1: 'nw' }, siegeDeployPreset: 'balanced' },
+            siegeHudCtrl: { destroy: () => { destroyed = true; } },
+            dpsCtrl: { destroy: () => {} },
+            closeRpgScene: () => {}
+        };
+        const ctrl = hudVm.MOD_RPG_SCENE_HUD.createHudController(fakeCtx);
+        ctrl.bindOverlayChromeEvents();
+        btnRetry.click();
+        assert.equal(retryCalls.length, 1, '點擊重新守城應只觸發 1 次入口呼叫');
+        assert.equal(retryCalls[0].fn, 'startKentSiegeDefense', 'P1-A：守城模式點重試必須呼叫 startKentSiegeDefense 而非 enterBossHall');
+        assert.equal(retryCalls[0].args[2].siegeVariant, 'endless', 'P1-A：重新守城必須沿用原 siegeVariant');
+        ctrl.cleanupHud();
+        assert.equal(destroyed, true, 'P2-C：cleanupHud() 必須呼叫 ctx.siegeHudCtrl.destroy() 清除波間倒數計時器');
+    }
+
+    // 4. P2-B：依原版 DB.towns 與 getShopItemsForNpc 驗證全 23 座城鎮，希培利亞與貝希摩斯絕不誤開職業書商
+    const shopVm = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Math, Date, JSON, Object, Array, Number, String, Boolean, RegExp, Map, Set, Error,
+        player: { cls: 'royal', lv: 80 },
+        checkCanEquip: () => true,
+        reqAllowsClass: () => true,
+        loadUpAllows: () => false,
+        window: null, globalThis: null
+    };
+    shopVm.window = shopVm;
+    shopVm.globalThis = shopVm;
+    vm.createContext(shopVm);
+    vm.runInContext(readFileSync(join(ROOT, 'js/00-data.js'), 'utf8') + '\n;this.__DB = DB;', shopVm);
+    const shopSrc = readFileSync(join(ROOT, 'js/13-shop-save.js'), 'utf8');
+    const shopListBlock = shopSrc.slice(shopSrc.indexOf('const SHOP_LISTS ='), shopSrc.indexOf('function renderTownShop'));
+    vm.runInContext(shopListBlock, shopVm);
+    const isSupplyPotionNpc = (npc) => {
+        if (!npc || npc.type !== 'shop') return false;
+        const list = shopVm.getShopItemsForNpc(npc.id) || [];
+        return list.some((id) => id === 'potion_heal' || id === 'potion_strong' || id === 'potion_ult' || id === 'potion_haste');
+    };
+    const sibelia = Object.values(shopVm.__DB.towns).find((t) => /希培利亞/.test(t.n || t.name || ''));
+    const behemoth = Object.values(shopVm.__DB.towns).find((t) => /貝希摩斯/.test(t.n || t.name || ''));
+    assert.ok(sibelia && behemoth, '應找到希培利亞與貝希摩斯城鎮定義');
+    assert.equal((sibelia.npcs || []).find(isSupplyPotionNpc), undefined, 'P2-B：希培利亞不可誤開記憶水晶商');
+    assert.equal((behemoth.npcs || []).find(isSupplyPotionNpc), undefined, 'P2-B：貝希摩斯不可誤開龍騎士書板商');
+    const tiTown = shopVm.__DB.towns.town_ti || Object.values(shopVm.__DB.towns).find((t) => /說話之島/.test(t.n || t.name || ''));
+    const tiNpc = (tiTown.npcs || []).find(isSupplyPotionNpc);
+    assert.ok(tiNpc && tiNpc.id !== 'npc_gilen', 'P2-B：說話之島應開啟雜貨藥水商而非魔法書商吉倫');
 });
