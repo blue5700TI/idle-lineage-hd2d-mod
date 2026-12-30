@@ -2213,6 +2213,7 @@
                 rc._coverPath = null;
                 rc._coverTarget = null;
                 rc._coverRepathAt = 0;
+                rc._coverSettled = false;
             }
             for (var mi = 0; mi < state.mobs.length; mi++) {
                 var rm = state.mobs[mi];
@@ -3666,10 +3667,21 @@
                         c._coverTarget = cSpot;
                         c._coverPath = null;
                         c._coverRepathAt = 0;
+                        c._coverSettled = false;
                     }
                     var dCov = dist2D(c.u, c.v, cSpot.u, cSpot.v);
-                    if (dCov > 0.32) {
+                    var needMoveCov = c._coverSettled ? (dCov > 0.72) : (dCov > 0.32);
+                    if (needMoveCov) {
+                        c._coverSettled = false;
                         var covSpeed = c.speed * 1.32;
+                        var isLavaPt = function (tu, tv) {
+                            return !!(map && typeof map.getGround === 'function' && map.getGround(Math.floor(tu), Math.floor(tv)) === 7);
+                        };
+                        var safeMapForCover = (map && typeof map.getGround === 'function' && !isLavaPt(c.u, c.v)) ? {
+                            width: map.width,
+                            height: map.height,
+                            isWalkable: function (gu, gv) { return map.isWalkable(gu, gv) && map.getGround(gu, gv) !== 7; }
+                        } : map;
                         if (c._coverPath && c._coverPath.length > 0) {
                             while (c._coverPath.length > 0 && dist2D(c.u, c.v, c._coverPath[0].u, c._coverPath[0].v) <= 0.28) {
                                 c._coverPath.shift();
@@ -3683,11 +3695,29 @@
                                 c._coverPath = null;
                             }
                         } else {
-                            var beforeCovU = c.u, beforeCovV = c.v;
-                            moveEntityToward(c, cSpot.u, cSpot.v, covSpeed, dtSec);
-                            var movedDirect = Math.hypot(c.u - beforeCovU, c.v - beforeCovV);
-                            if (movedDirect < 0.015 && map && iso && typeof iso.findPath === 'function' && state.simTimeSec >= (c._coverRepathAt || 0)) {
-                                var covRes = iso.findPath(map, c.u, c.v, Math.floor(cSpot.u), Math.floor(cSpot.v));
+                            // 檢查直走下一步是否會踩熔岩；會踩熔岩則直接走避熔岩 A*
+                            var directHitsLava = false;
+                            if (!isLavaPt(c.u, c.v)) {
+                                var dd = Math.max(0.001, dCov);
+                                var probeStep = Math.min(dCov, Math.max(0.35, covSpeed * dtSec * 1.5));
+                                var pu = c.u + ((cSpot.u - c.u) / dd) * probeStep;
+                                var pv = c.v + ((cSpot.v - c.v) / dd) * probeStep;
+                                if (isLavaPt(pu, pv)) directHitsLava = true;
+                            }
+                            var movedDirect = 0;
+                            if (!directHitsLava) {
+                                var beforeCovU = c.u, beforeCovV = c.v;
+                                moveEntityToward(c, cSpot.u, cSpot.v, covSpeed, dtSec);
+                                if (!isLavaPt(beforeCovU, beforeCovV) && isLavaPt(c.u, c.v)) {
+                                    c.u = beforeCovU;
+                                    c.v = beforeCovV;
+                                    directHitsLava = true;
+                                } else {
+                                    movedDirect = Math.hypot(c.u - beforeCovU, c.v - beforeCovV);
+                                }
+                            }
+                            if ((directHitsLava || movedDirect < 0.015) && map && iso && typeof iso.findPath === 'function' && state.simTimeSec >= (c._coverRepathAt || 0)) {
+                                var covRes = iso.findPath(safeMapForCover, c.u, c.v, Math.floor(cSpot.u), Math.floor(cSpot.v));
                                 c._coverRepathAt = state.simTimeSec + 0.65;
                                 if (covRes && covRes.path && covRes.path.length > 0) {
                                     var wps = [];
@@ -3704,6 +3734,7 @@
                         c.state = COMPANION_STATES.FOLLOW;
                     } else {
                         c._coverPath = null;
+                        c._coverSettled = true;
                         c.moving = false;
                         // 遠程／法師躲在掩體後若首領在射程內仍可安全續攻
                         var covTgt = bossForOrder || selectCompanionTarget(c);
@@ -3719,9 +3750,10 @@
                     var movedCov = Math.hypot(c.u - c.prevU, c.v - c.prevV);
                     if (movedCov > 1e-4) c.walkDistAccum += movedCov;
                     continue;
-                } else if (c._coverTarget || c._coverPath) {
+                } else if (c._coverTarget || c._coverPath || c._coverSettled) {
                     c._coverTarget = null;
                     c._coverPath = null;
+                    c._coverSettled = false;
                 }
 
                 var compIntent = !state.manualTacticOverride ? getCompanionIntent(c) : null;
@@ -3765,7 +3797,8 @@
                             c.state = COMPANION_STATES.ATTACK;
                             if (iso && iso.gridVecToDir8) c.dir8 = iso.gridVecToDir8(tgt.u - c.u, tgt.v - c.v);
                             var castDone = false;
-                            if (compAiHooks && c.classSkillCd <= 0 && c.attackCd <= 0.15) {
+                            var knightInterruptReady = !!(tgt && tgt.role === 'boss' && tgt.castState && (c.cls === '騎士' || c.cls === 'knight'));
+                            if (compAiHooks && c.classSkillCd <= 0 && (c.attackCd <= 0.15 || knightInterruptReady)) {
                                 castDone = !!compAiApi.tryCastClassTacticSkill(compAiHooks, c, tgt);
                             }
                             if (!castDone && c.attackCd <= 0 && !(c.attackKind === 'mage' && c.silenceUntil > state.simTimeSec)) {
@@ -3795,8 +3828,8 @@
                 var movedC = Math.hypot(c.u - c.prevU, c.v - c.prevV);
                 if (movedC > 1e-4) c.walkDistAccum += movedC;
             }
-            // 閃避扇形時停用隊形推擠，避免把側翼同伴推回扇內。
-            if (!scattering || !state.squadScatter.evadingCone) separateCompanions(dtSec);
+            // 閃避扇形或掩體保命期間停用隊形推擠，避免把隊員推出掩體或造成 8 人抵達後來回抖動。
+            if (!holdCoverOn && (!scattering || !state.squadScatter.evadingCone)) separateCompanions(dtSec);
         }
 
         /**

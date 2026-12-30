@@ -340,15 +340,17 @@
             : [];
         var best = null;
         var bestScore = Infinity;
-        var sideOff = ((comp.slotIdx || 0) % 3 - 1) * 0.36;
+        var slotN = comp.slotIdx || 0;
+        var sideOff = ((slotN % 5) - 2) * 0.16;
+        var radOff = Math.floor(slotN / 5) * 0.32;
         var candSpecs = [
-            { r: 1.55, a: sideOff },
-            { r: 1.75, a: 0 },
-            { r: 1.85, a: sideOff },
-            { r: 1.65, a: sideOff ? -sideOff : 0.32 },
+            { r: 1.55 + radOff, a: sideOff },
+            { r: 1.75 + radOff, a: 0 },
+            { r: 1.90, a: sideOff },
+            { r: 1.65, a: sideOff ? -sideOff : 0.25 },
             { r: 2.15, a: 0 },
-            { r: 1.45, a: 0.28 },
-            { r: 1.45, a: -0.28 }
+            { r: 1.45, a: 0.24 },
+            { r: 1.45, a: -0.24 }
         ];
         for (var i = 0; i < pillars.length; i++) {
             var pl = pillars[i];

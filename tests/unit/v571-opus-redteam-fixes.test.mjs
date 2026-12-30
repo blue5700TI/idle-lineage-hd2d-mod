@@ -21,7 +21,7 @@ function mkMerc(uid, cls, form, extra = {}) {
     }, extra);
 }
 
-function loadRealSaveEngineRestore(quotaChars) {
+function loadRealSaveEngineRestore(quotaChars, opts = {}) {
     const dataSrc = readFileSync('js/00-data.js', 'utf8');
     const lzStart = dataSrc.indexOf('var LZString = (function ()');
     const lzEnd = dataSrc.indexOf('})();', lzStart) + 5;
@@ -59,7 +59,14 @@ function loadRealSaveEngineRestore(quotaChars) {
         window: {},
         localStorage,
         console,
-        _lzSetStoredRaw: (k, v) => { localStorage.setItem(k, v); return true; }
+        _itemTransactionStorageBlocked: !!opts.storageBlocked,
+        _itemTransaction: !!opts.inTransaction,
+        _itemCanWriteStorage: () => !opts.storageBlocked,
+        _lzSetStoredRaw: (k, v) => {
+            if (opts.storageBlocked) return false;
+            localStorage.setItem(k, v);
+            return true;
+        }
     };
     vm.runInNewContext(lzBlock + '\n' + snippet + '\nthis.__API = { applyPack, _isRestoreLzWhitelisted, LZString };', ctx);
     return { store, api: ctx.__API };
@@ -129,10 +136,12 @@ test('v5.7.2 P0-NEW-1 & P2-NEW-4: 整包還原故障注入（失敗 100% 回滾�
         }
     }
 
-    // 3. 白名單精準排除 fb5_clan_state_v1_lock 與明文設定鍵，絕不誤壓
+    // 3. 白名單精準錨定槽位與合法後綴，排除 lineage_idle_save_1_lock 與 fb5_clan_state_v1_lock
     {
-        const { store, api } = loadRealSaveEngineRestore(10000);
+        const { store, api } = loadRealSaveEngineRestore(20000);
         assert.equal(api._isRestoreLzWhitelisted('lineage_idle_save_1'), true);
+        assert.equal(api._isRestoreLzWhitelisted('lineage_idle_save_12_classic_bak'), true);
+        assert.equal(api._isRestoreLzWhitelisted('lineage_idle_save_1_lock'), false);
         assert.equal(api._isRestoreLzWhitelisted('lineage_idle_warehouse_classic'), true);
         assert.equal(api._isRestoreLzWhitelisted('fb5_pet_roster_bak'), true);
         assert.equal(api._isRestoreLzWhitelisted('fb5_clan_state_v1'), true);
@@ -140,9 +149,40 @@ test('v5.7.2 P0-NEW-1 & P2-NEW-4: 整包還原故障注入（失敗 100% 回滾�
         assert.equal(api._isRestoreLzWhitelisted('afk_hist_1'), false);
         assert.equal(api._isRestoreLzWhitelisted('mod_squad_1'), false);
         const lockVal = 'L'.repeat(5000);
-        const res = api.applyPack({ keys: { fb5_clan_state_v1_lock: lockVal } });
+        const res = api.applyPack({ keys: { fb5_clan_state_v1_lock: lockVal, lineage_idle_save_1_lock: lockVal } });
         assert.equal(res.ok, true);
-        assert.equal(store.get('fb5_clan_state_v1_lock'), lockVal, '血盟鎖即使超長亦須維持明文');
+        assert.equal(store.get('fb5_clan_state_v1_lock'), lockVal, '血盟鎖須維持明文');
+        assert.equal(store.get('lineage_idle_save_1_lock'), lockVal, '角色存檔鎖鍵須維持明文');
+    }
+
+    // 4. 交易保護擋寫（_itemTransactionStorageBlocked=true）絕不清空既有資料
+    {
+        const { store, api } = loadRealSaveEngineRestore(10000, { storageBlocked: true });
+        store.set('lineage_idle_save_1', '{"keep":true}');
+        store.set('afk_hist_1', '{"h":1}');
+        const res = api.applyPack({ keys: { a: '1' } });
+        assert.equal(res.ok, false);
+        assert.equal(res.rolledBack, true);
+        assert.equal(store.size, 2);
+        assert.equal(store.get('lineage_idle_save_1'), '{"keep":true}');
+        assert.equal(store.get('afk_hist_1'), '{"h":1}');
+    }
+
+    // 5. 緊配額回滾共用反向壓縮重試：舊資料為 3000 字角色存檔 + 500 字設定，配額 3250 失敗回滾須兩鍵全數復原且解壓一致
+    {
+        const { store, api } = loadRealSaveEngineRestore(3250);
+        const oldSave = 'S'.repeat(3000);
+        const oldCfg = 'C'.repeat(500);
+        store.set('lineage_idle_save_1', oldSave);
+        store.set('afk_hist_1', oldCfg);
+        const res = api.applyPack({ keys: { afk_hist_1: 'X'.repeat(3500) } });
+        assert.equal(res.ok, false);
+        assert.equal(res.rolledBack, true);
+        assert.equal(store.size, 2);
+        const gotSave = store.get('lineage_idle_save_1');
+        const decodedSave = gotSave.startsWith('LZ1:') ? api.LZString.decompressFromUTF16(gotSave.slice(4)) : gotSave;
+        assert.equal(decodedSave, oldSave, '緊配額回滾後角色存檔內容應 100% 一致');
+        assert.equal(store.get('afk_hist_1'), oldCfg, '緊配額回滾後明文設定應 100% 復原');
     }
 });
 
@@ -286,15 +326,16 @@ test('v5.7.2 P1-NEW-1/3/4/5 & P2-NEW-2/3: 反傷停手清排隊與跨場恢復�
         for (let s = 0; s < 20; s++) { boss.castState = null; boss.castCd = 99; eng.advance(50); eng.drainEvents(); }
         assert.equal(eng.state.companions[0].classSkillCd, 0, '首領未蓄力且血量健康時騎士應保留衝擊之暈冷卻');
         assert.ok(boss.preciseUntil > 0, '王族應施放精準標記');
+        // 即使自然普攻冷卻 attackCd=0.8，王蓄力當下騎士也應即時啟動搶斷判定（無須延遲 12 幀）
         let intEv = null;
         for (let tries = 0; tries < 25 && !intEv; tries++) {
             eng.state.companions[0].classSkillCd = 0;
-            eng.state.companions[0].attackCd = 0;
+            eng.state.companions[0].attackCd = 0.8;
             boss.castState = { skn: '雷霆風暴', elapsed: 0.1, duration: 2.0, castU: 16.62, castV: 11.50, castKind: 'circle', radius: 3.5 };
             eng.advance(50);
             intEv = eng.drainEvents().find((e) => e.type === 'boss_cast_interrupted');
         }
-        assert.ok(intEv, '首領蓄力時騎士應立刻搶斷');
+        assert.ok(intEv, '首領蓄力時騎士即使在普攻冷卻中亦應即時搶斷');
         assert.equal(intEv.castU, 16.62);
         assert.equal(intEv.castV, 11.50);
         assert.ok(boss.stunUntil > eng.state.simTimeSec, '斷招應真正寫入 stunUntil');
@@ -335,12 +376,11 @@ test('v5.7.2 P1-NEW-1/3/4/5 & P2-NEW-2/3: 反傷停手清排隊與跨場恢復�
         assert.ok(dragSk && dragSk.hits === 1 && eng.state.companions[1].hp === 0, '龍騎首擊反傷倒地須立即停手不吸血且 hits=1');
     }
 
-    // 4. 黑長者／長老／吉爾塔斯 [C] 掩體實戰覆蓋率與零踩熔岩，及獨立可視掩體柱標記
-    for (const bId of ['blackelder', 'elder', 'giltas']) {
+    // 4. 黑長者／長老 1/4/8 人 [C] 掩體高覆蓋率且抵達後 0 抖動；吉爾塔斯多起點 [C] 0 幀踩熔岩且無幾何方塊柱
+    for (const bId of ['blackelder', 'elder']) {
         const m = MAPS.createBossHallArena(bId, 1);
-        const standaloneCount = m.coverPillars.filter((p) => p && p.standaloneVisual).length;
-        assert.ok(standaloneCount >= 2, `${bId} 內移掩體柱須具備 standaloneVisual 以確保 HD 底圖與碰撞視覺一致`);
-        for (const cnt of [1, 4]) {
+        assert.equal(m.coverPillars.filter((p) => p && p.standaloneVisual).length, 0, `${bId} 不可在 HD 大底圖上疊加幾何方塊柱`);
+        for (const cnt of [1, 4, 8]) {
             const eng = COMBAT.createCombatEngine({
                 map: m, iso: ISO, bossHallApi: BOSS_HALL, runtime: null, seed: 1,
                 bossHallConfig: { bossId: bId, difficulty: 'authentic', formalMode: false },
@@ -352,18 +392,17 @@ test('v5.7.2 P1-NEW-1/3/4/5 & P2-NEW-2/3: 反傷停手清排隊與跨場恢復�
             eng.spawnMobs();
             const boss = eng.state.mobs[0];
             boss.hp = boss.maxHp = 1e8;
-            const sx = bId === 'giltas' ? 10.5 : 15.5;
-            const sy = bId === 'giltas' ? 10.5 : 11.5;
-            eng.player.u = sx; eng.player.v = sy;
-            eng.state.companions.forEach((c) => { c.u = sx; c.v = sy; });
+            eng.player.u = 15.5; eng.player.v = 11.5;
+            eng.state.companions.forEach((c) => { c.u = 15.5; c.v = 11.5; });
             assert.equal(eng.dispatchCommand({ type: 'squad_order', orderId: 'hold_cover' }).ok, true);
-            let covered = 0, total = 0, lavaFrames = 0;
+            let covered = 0, total = 0, lateJitter = 0;
             for (let s = 0; s < 119; s++) {
+                const prevU = eng.state.companions[0].u;
                 eng.advance(50);
                 eng.drainEvents();
+                if (s >= 100 && Math.abs(eng.state.companions[0].u - prevU) > 0.01) lateJitter++;
                 for (const c of eng.state.companions) {
                     total++;
-                    if (m.getGround(Math.floor(c.u), Math.floor(c.v)) === 7) lavaFrames++;
                     const hitCover = m.coverPillars.some((p) => {
                         if (!p.terrainCover) return false;
                         const dB = Math.hypot(c.u - boss.u, c.v - boss.v);
@@ -377,8 +416,36 @@ test('v5.7.2 P1-NEW-1/3/4/5 & P2-NEW-2/3: 反傷停手清排隊與跨場恢復�
                     if (hitCover) covered++;
                 }
             }
-            if (bId === 'giltas') assert.equal(lavaFrames, 0, '吉爾塔斯 [C] 掩體絕不可把隊員送進熔岩');
-            assert.ok(covered / total >= 0.40, `${bId} (${cnt}人) [C] 掩護率應 >= 40%（實測 ${((covered / total) * 100).toFixed(1)}%）`);
+            assert.ok(covered / total >= 0.45, `${bId} (${cnt}人) [C] 掩護率應 >= 45%（實測 ${((covered / total) * 100).toFixed(1)}%）`);
+            assert.equal(lateJitter, 0, `${bId} (${cnt}人) [C] 抵達掩體後不應持續來回抖動（尾段抖動幀=${lateJitter}）`);
+        }
+    }
+
+    // 吉爾塔斯：6 碑歸位大底圖外緣、零方塊柱，且多組起點（含 (22.5,17.5)、(23.5,17.5)）按 [C] 皆 0 幀踩熔岩
+    {
+        const gm = MAPS.createBossHallArena('giltas', 1);
+        assert.equal(gm.coverPillars.length, 6);
+        assert.equal(gm.coverPillars.filter((p) => p && p.standaloneVisual).length, 0);
+        for (const [su, sv] of [[10.5, 10.5], [22.5, 17.5], [23.5, 17.5]]) {
+            const eng = COMBAT.createCombatEngine({
+                map: gm, iso: ISO, bossHallApi: BOSS_HALL, runtime: null, seed: 1,
+                bossHallConfig: { bossId: 'giltas', difficulty: 'authentic', formalMode: false },
+                playerStats: { name: '隊長', cls: 'knight', lv: 84, mhp: 5000, mmp: 800, meleeDmg: 60, ac: -90, mr: 100 }
+            });
+            eng.setCompanions([mkMerc('c0', '騎士', '男騎士', { speed: 4.0 })]);
+            eng.spawnMobs();
+            eng.state.mobs[0].hp = eng.state.mobs[0].maxHp = 1e8;
+            eng.player.u = su; eng.player.v = sv;
+            eng.state.companions[0].u = su; eng.state.companions[0].v = sv;
+            assert.equal(eng.dispatchCommand({ type: 'squad_order', orderId: 'hold_cover' }).ok, true);
+            let lavaFrames = 0;
+            for (let s = 0; s < 119; s++) {
+                eng.advance(50);
+                eng.drainEvents();
+                const c = eng.state.companions[0];
+                if (gm.getGround(Math.floor(c.u), Math.floor(c.v)) === 7) lavaFrames++;
+            }
+            assert.equal(lavaFrames, 0, `吉爾塔斯從 (${su},${sv}) 啟動 [C] 應 0 幀踩熔岩（實得 ${lavaFrames}）`);
         }
     }
 });

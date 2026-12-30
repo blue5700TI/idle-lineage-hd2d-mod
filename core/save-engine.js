@@ -1045,8 +1045,9 @@
   }
 
   // 實際寫入:整個清空再原樣寫回。僅允許對確定走 _lzGet()／_lzGetStrict() 解壓之四類主存檔鍵精準白名單壓縮為 LZ1:，
-  // 嚴格排除 _lock 等明文鍵與任何設定鍵，並於清空前建立完整快照，任一鍵最終寫入失敗立即完整回滾原裝置資料。
-  var RESTORE_LZ_WHITELIST = /^(?:lineage_idle_save_|lineage_idle_warehouse(?:_classic)?(?:_test)?$|fb5_pet_roster(?:_classic)?(?:_test)?(?:_bak|_rm)?$|fb5_clan_state_v1(?:_classic)?(?:_test)?$)/;
+  // 完整錨定槽位與合法後綴，嚴格排除 _lock 等明文鍵與任何設定鍵，並於清空前檢查交易鎖與建立完整快照，
+  // 任一鍵最終寫入失敗共用緊配額反壓重試引擎完整回滾原裝置資料。
+  var RESTORE_LZ_WHITELIST = /^(?:lineage_idle_save_\d+(?:_classic)?(?:_test)?(?:_bak)?$|lineage_idle_warehouse(?:_classic)?(?:_test)?$|fb5_pet_roster(?:_classic)?(?:_test)?(?:_bak|_rm)?$|fb5_clan_state_v1(?:_classic)?(?:_test)?$)/;
   function _isRestoreLzWhitelisted(k) {
     return typeof k === 'string' && RESTORE_LZ_WHITELIST.test(k);
   }
@@ -1060,6 +1061,22 @@
       if (packed.length < v.length) return packed;
     } catch (e) {}
     return null;
+  }
+  function _decodeStoredValueForVerify(stored) {
+    if (typeof stored !== 'string') return null;
+    if (stored.indexOf('LZ1:') === 0) {
+      if (typeof LZString === 'undefined' || !LZString || typeof LZString.decompressFromUTF16 !== 'function') return null;
+      try { return LZString.decompressFromUTF16(stored.slice(4)); } catch (e) { return null; }
+    }
+    return stored;
+  }
+  function _canWriteStorageNowForRestore() {
+    try {
+      if (typeof _itemTransaction !== 'undefined' && _itemTransaction) return { ok: false, err: '目前有道具或存檔交易進行中，請稍候再還原。' };
+      if (typeof _itemTransactionStorageBlocked !== 'undefined' && _itemTransactionStorageBlocked) return { ok: false, err: '儲存寫入保護已鎖定，請重新整理確認存檔狀態後再還原。' };
+      if (typeof _itemCanWriteStorage === 'function' && !_itemCanWriteStorage()) return { ok: false, err: '目前無法安全寫入儲存空間，已中止還原以保護既有資料。' };
+    } catch (e) {}
+    return { ok: true };
   }
   function _snapshotLocalStorage() {
     var prevKeys = [];
@@ -1077,41 +1094,13 @@
       return { ok: false, keys: prevKeys, map: prevMap, err: e && e.message || String(e) };
     }
   }
-  function _rollbackLocalStorage(snap) {
-    if (!snap || !snap.ok) return { ok: false, restored: 0, total: 0 };
-    try { localStorage.clear(); } catch (e) { return { ok: false, restored: 0, total: snap.keys.length }; }
-    var restored = 0;
-    for (var i = 0; i < snap.keys.length; i++) {
-      var pk = snap.keys[i], pv = snap.map[pk];
-      if (typeof pv !== 'string') continue;
-      var okr = false;
-      try { okr = _lzSetStoredRaw(pk, pv) !== false; } catch (e1) { okr = false; }
-      if (!okr && _isRestoreLzWhitelisted(pk)) {
-        var pPack = _compressIfNeededForRestore(pk, pv, 256);
-        if (pPack) {
-          try { okr = _lzSetStoredRaw(pk, pPack) !== false; } catch (e2) { okr = false; }
-        }
-      }
-      if (okr) {
-        try {
-          var got = localStorage.getItem(pk);
-          if (got != null && (_isRestoreLzWhitelisted(pk) || got === pv)) restored++;
-        } catch (e3) {}
-      }
-    }
-    return { ok: restored === snap.keys.length, restored: restored, total: snap.keys.length };
-  }
-  function applyPack(pack) {
-    var names = Object.keys(pack.keys);
-    var prevSnap = _snapshotLocalStorage();
-    if (!prevSnap.ok) {
-      return { ok: false, done: 0, rolledBack: true, err: '備份原資料快照失敗：' + prevSnap.err };
-    }
-    try { localStorage.clear(); }
-    catch (e) { return { ok: false, done: 0, rolledBack: true, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
+  // 正向還原與失敗回滾共用同一套抗緊配額寫入引擎（白名單壓縮＋已寫白名單大鍵反向壓縮重試＋逐鍵一致性驗證）
+  function _writeKeysWithQuotaRetry(names, valueMap, verifyContent) {
     var writtenPlainWhitelist = [];
+    var writtenCount = 0;
     for (var i = 0; i < names.length; i++) {
-      var k = names[i], val = pack.keys[k], okw = false;
+      var k = names[i], val = valueMap[k], okw = false;
+      if (typeof val !== 'string') continue;
       var packedVal = _compressIfNeededForRestore(k, val, 4096);
       var candVal = packedVal || val;
       try { okw = _lzSetStoredRaw(k, candVal) !== false; } catch (e) { okw = false; }
@@ -1124,11 +1113,10 @@
         }
       }
       if (!okw && writtenPlainWhitelist.length) {
-        // 撞配額時，明文鍵絕不壓縮；回頭壓縮已寫入的白名單大型存檔鍵騰空間後，保留本鍵最小候選值 candVal 重試
         var freed = false;
         for (var wi = writtenPlainWhitelist.length - 1; wi >= 0; wi--) {
           var wk = writtenPlainWhitelist[wi];
-          var wPack = _compressIfNeededForRestore(wk, pack.keys[wk], 256);
+          var wPack = _compressIfNeededForRestore(wk, valueMap[wk], 256);
           if (wPack) {
             try {
               if (_lzSetStoredRaw(wk, wPack) !== false) {
@@ -1143,14 +1131,61 @@
         }
       }
       if (!okw) {
-        var rb = _rollbackLocalStorage(prevSnap);
-        return { ok: false, done: i, err: '儲存空間不足', rolledBack: rb.ok, rollbackDetail: rb };
+        return { ok: false, done: writtenCount, failedKey: k };
       }
-      if (!packedVal && _isRestoreLzWhitelisted(k) && typeof val === 'string' && val.indexOf('LZ1:') !== 0 && val.length > 256) {
+      if (verifyContent) {
+        try {
+          var got = localStorage.getItem(k);
+          if (got == null) return { ok: false, done: writtenCount, failedKey: k };
+          if (_isRestoreLzWhitelisted(k)) {
+            if (_decodeStoredValueForVerify(got) !== _decodeStoredValueForVerify(val)) {
+              return { ok: false, done: writtenCount, failedKey: k };
+            }
+          } else if (got !== val) {
+            return { ok: false, done: writtenCount, failedKey: k };
+          }
+        } catch (e5) {
+          return { ok: false, done: writtenCount, failedKey: k };
+        }
+      }
+      writtenCount++;
+      if (!packedVal && _isRestoreLzWhitelisted(k) && val.indexOf('LZ1:') !== 0 && val.length > 256) {
         writtenPlainWhitelist.push(k);
       }
     }
-    return { ok: true, done: names.length };
+    return { ok: true, done: writtenCount };
+  }
+  function _rollbackLocalStorage(snap) {
+    if (!snap || !snap.ok) return { ok: false, restored: 0, total: 0 };
+    try { localStorage.clear(); } catch (e) { return { ok: false, restored: 0, total: snap.keys.length }; }
+    var res = _writeKeysWithQuotaRetry(snap.keys, snap.map, true);
+    return { ok: res.ok && res.done === snap.keys.length, restored: res.done, total: snap.keys.length };
+  }
+  function applyPack(pack) {
+    var canW = _canWriteStorageNowForRestore();
+    if (!canW.ok) {
+      return { ok: false, done: 0, rolledBack: true, err: canW.err };
+    }
+    var names = Object.keys(pack.keys);
+    var prevSnap = _snapshotLocalStorage();
+    if (!prevSnap.ok) {
+      return { ok: false, done: 0, rolledBack: true, err: '備份原資料快照失敗：' + prevSnap.err };
+    }
+    try { localStorage.clear(); }
+    catch (e) { return { ok: false, done: 0, rolledBack: true, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
+    var wr = _writeKeysWithQuotaRetry(names, pack.keys, false);
+    if (!wr.ok) {
+      var rb = _rollbackLocalStorage(prevSnap);
+      return {
+        ok: false,
+        done: wr.done,
+        err: '儲存空間不足或寫入被拒',
+        rolledBack: rb.ok,
+        rollbackDetail: rb,
+        rescueSnapshot: rb.ok ? null : prevSnap.map
+      };
+    }
+    return { ok: true, done: wr.done };
   }
 
   function checkFullRestoreWriterGate() {
@@ -1201,17 +1236,24 @@
     if (isSandboxNow()) { note('⚠ 魔改沙盒進行中，請先退出沙盒再還原備份。', true); return; }
     var wg = checkFullRestoreWriterGate();
     if (!wg.ok) { note('⚠ ' + wg.msg, true); return; }
+    var canW = _canWriteStorageNowForRestore();
+    if (!canW.ok) { note('⚠ ' + canW.err, true); return; }
     note('還原中…請不要關掉頁面。');
     try { if (typeof stopGameTimers === 'function') stopGameTimers(); } catch (e) {}
     if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = true;
     var r = applyPack(pack);
     if (!r.ok) {
-      if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
-      try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e) {}
       if (r.rolledBack) {
+        if (typeof window !== 'undefined') window.__l1SuppressCloseFlush = false;
+        try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e) {}
         note('❌ 還原沒有完成（' + r.err + '）。已自動復原這台裝置原本的資料，原紀錄未受損；建議改用空間較充裕的裝置再匯入。', true);
       } else {
-        note('❌ 還原沒有完成（' + r.err + '），且自動復原未完全成功。請重新匯入一次備份檔，或改用空間比較夠的裝置。', true);
+        // 回滾失敗時嚴禁重啟計時器或自動覆寫，保留記憶體救援快照供匯出搶救
+        if (typeof window !== 'undefined') {
+          window.__l1SuppressCloseFlush = true;
+          if (r.rescueSnapshot) window.__l1RestoreRescueSnapshot = r.rescueSnapshot;
+        }
+        note('❌ 還原沒有完成（' + r.err + '），且自動復原未完全成功。已暫停自動存檔避免覆寫，請重新匯入備份檔或切換空間較充裕的裝置。', true);
       }
       return;
     }

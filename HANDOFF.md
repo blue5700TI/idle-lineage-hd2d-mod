@@ -4,17 +4,29 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.7.2 已本地驗證通過，待使用者確認是否推送至遠端 mod）
+## 目前狀態（2026-12-30 · v5.7.3 已本地驗證與實機拍圖通過，待使用者親口同意推送至遠端 mod）
 
-- **最新已驗證版本 `v5.7.2`（`1230-1316` / `code-3570f5670a5f`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.5.1`（`ca5cfaa56`），本地領先 5 個版本（`v5.6.0`、`v5.6.1`、`v5.7.0`、`v5.7.1`、`v5.7.2`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1316` / `code-3570f5670a5f`）。
+- **最新已驗證版本 `v5.7.3`（`1230-1352` / `code-b87cb3cfc5a2`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.5.1`（`ca5cfaa56`），本地領先 6 個版本（`v5.6.0`、`v5.6.1`、`v5.7.0`、`v5.7.1`、`v5.7.2`、`v5.7.3`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1352` / `code-b87cb3cfc5a2`）。
 - **使用者拍板決策**：
   - ① 第一波（`v5.6.0` 經典六王非圓壇地貌＋互動地形、`v5.6.1` 滿等老手 7 存檔體檢全修包）與第二波（`v5.7.0` 八職分身傭兵 AI 深度特化＋一鍵戰術指令）均已落地；
-  - ② 經 **Claude Opus 5.6** 一審（`v5.7.1` 清 1 P0 + 7 P1 + 6 P2）後，再交由 **Codex GPT-6.3-Astra** 跨模型實跑終審，抓出 1 P0（整包還原失敗無回滾＋重試順序相依）+ 5 P1 + 4 P2，已於 **`v5.7.2`** 100% 全數清零並補齊真正故障注入回歸壓測。
-- **下一步**：① 待使用者確認是否再讓 GPT-6.3-Astra 做快速確認 GO，或直接親口同意推送 `v5.6.0～v5.7.2` 至遠端 `mod`（並可選擇打上 `v5.7.2` 標籤）；② 仍待實體手機觸控與整夜長掛實機觀測。
+  - ② 經 **Claude Opus 5.6** 一審（`v5.7.1`）與 **Codex GPT-6.3-Astra** 雙輪深度實跑故障注入複審（`v5.7.2`、`v5.7.3`），外加真 Chrome 實拍抓出並徹底清除方塊柱穿幫，全部 P0/P1/P2 均已清零。
+- **下一步**：① 待使用者親口同意後推送 `v5.6.0～v5.7.3` 至遠端 `mod`（並可選擇同步 `private-mod`／打 `v5.7.3` 標籤），或選擇讓 GPT 做最後快速 🟢 GO 複核；② 仍待實體手機觸控與整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.7.3 GPT 二輪終審殘留 6 項全清＋實景大底圖零方塊視覺收口（1230-1352 · Antigravity 實機拍圖＋故障注入修復，基準 bbddf7a4a）**
+  - **存檔還原交易保護＋緊配額回滾反壓＋精準白名單（`core/save-engine.js`）**：
+    - `applyPack()`／`runApply()` 於 `localStorage.clear()` 前新增 `_canWriteStorageNowForRestore()`（攔截 `_itemTransaction`、`_itemTransactionStorageBlocked`、`_itemCanWriteStorage()` 杜絕交易鎖定時誤清空原資料）；
+    - 抽出共用 `_writeKeysWithQuotaRetry()`，讓正向還原與失敗回滾 100% 共用緊配額反向壓縮重試與逐鍵解壓內容驗證（回滾失敗時嚴禁重啟計時器並保留 `window.__l1RestoreRescueSnapshot` 救援快照）；
+    - `RESTORE_LZ_WHITELIST` 完整錨定 `lineage_idle_save_\d+(?:_classic)?(?:_test)?(?:_bak)?$`，實測 `lineage_idle_save_1_lock` 與 `fb5_clan_state_v1_lock` 5,000 字皆 100% 維持明文。
+  - **8 人掩體零抖動＋任意起點零踩熔岩＋騎士蓄力即時搶斷（`rpg/rpg-combat.js`、`rpg/rpg-companion-ai.js`）**：
+    - `[C]` 掩體保命期間停用 `separateCompanions()` 並加抵達滯後（`<=0.32` 定錨、`>0.72` 重移）與 8 人分散站位，徹底消除 8 人抵達掩體後的尾段來回抖動；
+    - 掩體直走與 A* 均排除 `GROUND.LAVA_EDGE (7)`，實測吉爾塔斯 `(10.5,10.5)`／`(22.5,17.5)`／`(23.5,17.5)` 皆 **0 幀踩熔岩**；
+    - 騎士於首領開始蓄力時搶斷判定不再受普攻 `attackCd <= 0.15` 延遲（自然普攻冷卻 0.8s 下第 1 幀即可搶斷）。
+  - **實景大底圖徹底拔除幾何方塊柱（`rpg/map-prototype.js`、`rpg/rpg-scene-renderer.js`）**：真 Chrome 實拍抓出 `standaloneVisual` 在實景大底圖下退回單色方塊柱，立即移除；黑長者／長老 3 座 `terrainCover`（`(11,18)/(18,17)/(18,9)`）100% 對齊大底圖真實風化斷柱，吉爾塔斯 6 座外緣黑曜方尖碑歸位大底圖原座標並如實調整文案，重拍真 Chrome 兩張 `1280×800` 截圖（`.scratch/v572-verify/v573_{blackelder,giltas}.png`）親眼確認零方塊完美融景、`0 console.error`／`0 HTTP>=400`。
+  - **驗證**：擴充 `tests/unit/v571-opus-redteam-fixes.test.mjs` 與對齊 `tests/unit/v560-classic-arenas.test.mjs`；雙簽章（`1230-1352` / `code-b87cb3cfc5a2`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（77 支語法、63 支單元測試 539/539、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v5.7.2 Codex GPT-6.3-Astra 跨模型紅隊終審 10 項全清止血包（1230-1316 · Antigravity 依 GPT 故障注入報告修復，基準 f13c0b607）**
   - **P0 阻塞級修復（`core/save-engine.js`）**：
@@ -168,8 +180,8 @@
 
 ## 下一步候選（v5.7+ 路線圖）
 
-- **立即待決定**：① 是否請 Codex GPT-6.3-Astra 針對 `f13c0b607..HEAD` 做快速 🟢 GO 複核；或 ② 直接同意將本地累積的 **5 個版本**（`v5.6.0` ～ `v5.7.2`）推送上線（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v5.7.2` 標籤）？
-- **後續驗證**：吉爾塔斯／黑長者內側可視方尖碑／斷柱之真 Chrome 目視確認、實體手機觸控手感與整夜長掛實機觀測。
+- **立即待決定**：① 直接親口同意將本地累積的 **6 個版本**（`v5.6.0 ～ v5.7.3`）推送上線（同步 `mod/v4-unified`＋`mod/private-mod`＋打 `v5.7.3` 標籤）；或 ② 再派 GPT-6.3-Astra 做最終快速 🟢 GO 複核。
+- **後續驗證**：實體手機觸控手感與整夜長掛實機觀測。
 
 ### M2.8 共用戰術（已完成實作，待使用者實機確認後再進 M3）
 

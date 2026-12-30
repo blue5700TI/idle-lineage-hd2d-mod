@@ -49,10 +49,10 @@
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/map-prototype.js?v=609a7b155f', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/map-prototype.js?v=0aaaed657f', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-companion-ai.js?v=9088aef155', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=f0bb53772e', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-companion-ai.js?v=7ecfb425b4', globalKey: 'MOD_RPG_COMPANION_AI' },
+        { url: 'rpg/rpg-combat.js?v=f307817df5', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3b11eea1f5', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=bf462af6ea', globalKey: 'MOD_RPG_SCENE_HUD' },
@@ -62,7 +62,7 @@
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
-        { url: 'rpg/rpg-scene-renderer.js?v=ed1e4e1c5e', globalKey: 'MOD_RPG_SCENE_RENDERER' },
+        { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=4e0c24e523', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
