@@ -10,6 +10,7 @@
         var { engine, saveBridge, hallState, bossHallApi, bossHallLedger, hudLayer } = scene;
         var {
             enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
+            startKentSiegeDefense, getSiegeLedger,
             openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         } = deps.hall;
@@ -22,8 +23,56 @@
             } catch (e) {}
         }
 
+        function settleKentSiegeResult(won, report) {
+            var sgLedger = (typeof getSiegeLedger === 'function') ? getSiegeLedger() : null;
+            var sSum = report.siegeSummary || {};
+            var payout = report.siegePayout || null;
+            var settledAt = Date.now();
+            var commitOk = !won || !report.formalMode;
+            var recorded = false;
+            var scope = (typeof scene.resolveLedgerScopeKey === 'function') ? scene.resolveLedgerScopeKey() : 'default';
+
+            function attemptSiegeCommit() {
+                if (recorded || (typeof scene.resolveLedgerScopeKey === 'function' && scope !== scene.resolveLedgerScopeKey())) return false;
+                if (won && report.formalMode && !commitOk) {
+                    if (saveBridge && typeof saveBridge.commitSiegePayout === 'function' && payout && payout.runId) {
+                        var cp = saveBridge.commitSiegePayout(payout.runId, payout);
+                        commitOk = !!(cp && cp.ok);
+                        if (!commitOk) {
+                            report.writeSkipped = true;
+                            appendLog('警告：肯特守城獎勵寫入正式存檔失敗（' + translateSyncError(cp && cp.reason) + '），可於戰報點擊重試。', '#f87171');
+                        } else {
+                            report.writeSkipped = false;
+                        }
+                    } else {
+                        commitOk = false;
+                        report.writeSkipped = true;
+                    }
+                }
+                var rec = null;
+                if (!report.formalMode || commitOk) {
+                    rec = sgLedger ? sgLedger.recordDefenseResult({
+                        won: won,
+                        formalMode: !!report.formalMode,
+                        towerHpPct: sSum.towerHpPct || 0,
+                        elapsedSec: report.elapsedSec || 0
+                    }, settledAt) : { ok: true };
+                    recorded = !!(rec && rec.ok !== false);
+                }
+                report.retrySiege = (won && report.formalMode && !recorded) ? attemptSiegeCommit : null;
+                try { if (root.MOD_SQUAD_CMD) root.MOD_SQUAD_CMD.recordBattleReport(report); } catch (e) {}
+                showBattleReportModal(report, rec);
+                return commitOk;
+            }
+            return attemptSiegeCommit();
+        }
+
         function handleBossHallCleared(report) {
             attachDpsSummary(report);
+            if (report && report.isSiegeDefense) {
+                settleKentSiegeResult(true, report);
+                return;
+            }
             if (hallState.activeToi && typeof handleToiStageResult === 'function') {
                 if (handleToiStageResult(true, report, showBattleReportModal)) return;
             }
@@ -117,6 +166,10 @@
 
         function handleBossHallFailed(report) {
             attachDpsSummary(report);
+            if (report && report.isSiegeDefense) {
+                settleKentSiegeResult(false, report);
+                return;
+            }
             if (hallState.activeToi && typeof handleToiStageResult === 'function') {
                 if (handleToiStageResult(false, report, showBattleReportModal)) return;
             }
@@ -170,7 +223,11 @@
             if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
             var isWin = report.outcome === 'victory';
             if (battleReportTitleEl) {
-                battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                if (report.isSiegeDefense) {
+                    battleReportTitleEl.textContent = (isWin ? '肯特守城勝利｜' : '肯特守城敗退｜') + (report.difficultyLabel || (report.formalMode ? '正式守城' : '守城演練'));
+                } else {
+                    battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
+                }
                 battleReportTitleEl.style.color = isWin ? '#f8dc92' : '#f2a298';
             }
             var gradeObj = report.grade || null;
@@ -296,6 +353,19 @@
                     + bonusStr
                     + '</div>';
             }
+            var siegeSumHtml = '';
+            if (report.isSiegeDefense && report.siegeSummary) {
+                var sg = report.siegeSummary;
+                var sgHead = sg.won
+                    ? ('✦ 肯特守護塔防禦成功！擊退全部 ' + sg.totalWaves + ' 波敵軍（總擊殺 ' + sg.kills + ' 敵｜守護塔殘血 ' + sg.towerHpPct + '%）')
+                    : ((sg.failReason === 'tower_destroyed' ? '守護塔已遭摧毀' : '指揮官陣亡撤退') + '（已抵擋 ' + sg.wavesCleared + ' / ' + sg.totalWaves + ' 波｜肯特城主權不受影響、絕不丟城）');
+                siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
+                    + sgHead
+                    + '<br>守護塔耐久：' + Number(sg.towerHp || 0).toLocaleString() + ' / ' + Number(sg.towerMaxHp || 0).toLocaleString() + '（' + (sg.towerHpPct || 0) + '%）'
+                    + (sg.won && report.writeSkipped ? '<br>守城獎勵尚未入帳，請在離開戰報前重試。' : (sg.won && report.retrySiege ? '<br>獎勵已入帳，守城戰績尚未儲存。' : ''))
+                    + (report.retrySiege ? '<button id="rpg-rep-siege-claim" class="rpg-rep-btn is-primary" type="button" style="margin-left:8px">' + (report.writeSkipped ? '重新領獎' : '補登戰績') + '</button>' : '')
+                    + '</div>';
+            }
             var toiSumHtml = '';
             if (report.toiSummary) {
                 var ts = report.toiSummary;
@@ -336,7 +406,8 @@
                     + deltaTxt
                     + '</div>';
             }
-            battleReportBodyEl.innerHTML = toiSumHtml
+            battleReportBodyEl.innerHTML = siegeSumHtml
+                + toiSumHtml
                 + rushSumHtml
                 + jackpotHtml
                 + mvpHtml
@@ -345,12 +416,16 @@
                 + '<div class="rpg-rep-list">' + rows + '</div>'
                 + (report.toiSummary ? '' : lootHtml)
                 + '<div class="rpg-rep-actions">'
-                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')) + '</button>'
+                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.isSiegeDefense ? '再守肯特城' : (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場'))) + '</button>'
                 + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
                 + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
                 + '  <button id="rpg-rep-exit-idle" class="rpg-rep-btn" type="button" style="border-color:#9e3c34;color:#f7c5be">返回放置</button>'
                 + '</div>';
 
+            var claimSiege = battleReportBodyEl.querySelector('#rpg-rep-siege-claim');
+            if (claimSiege) claimSiege.onclick = function () {
+                if (report.retrySiege) report.retrySiege();
+            };
             var claimToi = battleReportBodyEl.querySelector('#rpg-rep-toi-claim');
             if (claimToi) claimToi.onclick = function () {
                 if (report.retryToi) report.retryToi();
@@ -386,7 +461,13 @@
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
-                if (report.toiSummary && typeof startToiExpedition === 'function') {
+                if (report.isSiegeDefense && typeof startKentSiegeDefense === 'function') {
+                    var sgRes = await startKentSiegeDefense(report.difficulty, report.formalMode);
+                    if (sgRes && !sgRes.ok && sgRes.reason === 'cooldown') {
+                        hallState.hallMode = 'siege';
+                        openBossHallModal();
+                    }
+                } else if (report.toiSummary && typeof startToiExpedition === 'function') {
                     var toiRes = await startToiExpedition(report.difficulty, report.formalMode, false);
                     if (toiRes && !toiRes.ok && toiRes.reason === 'cooldown') {
                         hallState.hallMode = 'toi';

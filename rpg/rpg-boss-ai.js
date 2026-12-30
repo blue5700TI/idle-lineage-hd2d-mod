@@ -828,6 +828,15 @@
             p.zones = [{ u: targetEnt.u, v: targetEnt.v, radius: radB, fxKey: fxB, colorKind: 'fire' }];
         }
         BOSS_CAST_HANDLERS.baphomet = defaultBaphometCast;
+        // v5.9.0 肯特守城戰第 3 波敵將【暗殺軍王史雷佛】：可斷招蓄力暗影絕命陣（2.1s）
+        BOSS_CAST_HANDLERS.siege_slayer_king = function (mob, targetEnt, p) {
+            p.skn = p.enraged ? '軍王暗影絕命陣' : '暗殺血刃風暴';
+            p.dur = p.enraged ? 1.9 : 2.2;
+            p.colorKind = 'fire';
+            p.castDmgMult = p.enraged ? 1.25 : 1.0;
+            mob.castCd = (p.enraged ? 5.2 : 7.0) * p.cdMult;
+            p.zones = buildStormZones(targetEnt, p.enraged ? 3 : 2, 2.3, 'fx_quake_burst', 'fire');
+        };
 
         function startBossCast(mob, targetEnt, forcedStormWave) {
             if (!mob || !targetEnt) return false;

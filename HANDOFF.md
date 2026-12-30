@@ -4,16 +4,28 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-30 · v5.8.0 已本地驗證通過，準備接續實作 v5.9.0 肯特守城戰）
+## 目前狀態（2026-12-30 · v5.8.0＋v5.9.0 雙棒全數本地驗證並提交，尚未推送遠端）
 
-- **最新已驗證版本 `v5.8.0`（`1230-1432` / `code-3164d8a5b814`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1432` / `code-3164d8a5b814`）。
+- **最新已驗證版本 `v5.9.0`（`1230-1459` / `code-1329bbe270e5`）已本地 commit（尚未推送遠端 `mod`）**；遠端 `mod/v4-unified` 目前停在 `v5.7.3`（`bcdc9f19f`），本地領先 `v5.8.0` 與 `v5.9.0` 兩筆提交。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1230-1459` / `code-1329bbe270e5`）。
 - **使用者拍板決策**：
-  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：依序推進 **`v5.8.0`《分身軍團整備》（已完成）** → **`v5.9.0`《肯特守城戰》（進行中）**。
-- **下一步**：① 立即推進第二棒 **`v5.9.0`《肯特守城戰》**（先抽離可替換勝負條件引擎、32×32 肯特城堡實景戰場、3 波敵盟騎士團與敵將來犯死守守護塔、落敗不丟城可重玩）；② 兩棒完成後安排跨模型審查與待使用者確認推送。
+  - 經與 **Claude Opus 5.6** 深度討論後，使用者拍板「**都做**」：依序落地 **`v5.8.0`《分身軍團整備》**（`32ec8936f`）與 **`v5.9.0`《肯特守城戰》**（已完成），並附帶完成 8 小時龍之谷離線長掛效能基準（存檔位 1 `mage Lv.85` 跑滿 8.00 小時結算耗時僅 `4.2s`、擊殺 `38,920`、零陣亡）。
+- **下一步**：① 詢問使用者是否將 `v5.8.0`＋`v5.9.0` 送跨模型紅隊複審（如 Opus 5.6 / GPT-6.3-Astra），或直接經使用者同意後推送遠端 `mod`（`v4-unified` + `private-mod` + tag `v5.9.0`）；② 後續可依 `siege_defense` 可替換勝負引擎地基擴展破門奪城／風木／海音守城。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（多一關真瀏覽器冒煙測試）。
 
 ## 最近完成
+
+- **v5.9.0 肯特守城戰：可替換勝負引擎 × 肯特內城實景廣場 × 原廠守護塔與 3 波敵盟軍王攻防（1230-1459 · Antigravity 實作，基準 32ec8936f）**
+  - **可替換勝負條件引擎（`rpg/rpg-combat.js`、`rpg/rpg-boss-ai.js`）**：
+    - 將既有單王結算抽離為 `state.objective`（`mode: 'boss_kill' | 'siege_defense'`），既有 10 王單王、3 路線連戰與傲慢之塔 100% 維持 `boss_kill` 零退化；
+    - `siege_defense` 模式引入中央守護塔（`18,000` 演練 / `32,000` 正式 HP、`dr: 10`）與 3 波敵軍波次推進（`waveDelaySec: 2.5s`）；敵軍自西北 `(7.5, 9.5)` 與東北 `(21.5, 8.5)` 雙鐵閘城門直撲中央守護塔 `(16.8, 16.8)`，響應我方騎士嘲諷（`<= 8` 格）與近身迎戰（`<= 4.2` 格）轉火保護塔體；
+    - 第 3 波敵將【暗殺軍王史雷佛】具可斷招蓄力招式（`暗殺血刃風暴` / `軍王暗影絕命陣`），單殺敵將不提前結算、須全滅全部 3 波敵軍且守護塔存活才觸發勝利；守護塔歸零或指揮官陣亡則敗退（`castleLost: false`，**落敗絕不丟城、絕不改動原版城主資料**）。
+  - **獨立按需子模組與 100% 原廠《天堂 1》美術（`rpg/rpg-siege-defense.js`、`rpg/map-prototype.js`、`rpg/rpg-scene-data.js`、`rpg/rpg-scene-assets.js`、`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene-hall-modal.js`、`rpg/rpg-scene-report.js`、`rpg/rpg-save-bridge.js`、`rpg/rpg-scene.js`、`sw.js`）**：
+    - 新增 `rpg/rpg-siege-defense.js`（`MOD_RPG_SIEGE_DEFENSE`，第 17 支按需子模組，登入頁 0 KB，`index.html` 維持 `75` 支 `<script>`，三支 2D 核心檔嚴格維持 `rpg-scene.js 1,386<=1,400`、`rpg-scene-hud.js 2,193<=2,200`、`rpg-scene-entities.js 1,426<=1,450`）；
+    - 新增 `1920×1080` 真 `2:1` 斜角實景大底圖 `rpg/arenas/arena_kent_siege.jpg`（56px 邊緣羽化、零幾何方塊柱）與 `640×360` 選頁舞台圖 `rpg/ui/l1_boss_kent_siege_hd.jpg`；全部 7 種守城單位（`肯特守護塔`、8 向 `暴風之刃` 與 `毒蛇之牙`、`暗黑黑騎士`、`受詛咒的黑暗妖精騎士`、`暗殺軍王史雷佛`、`墳墓守護者騎士`）均經 `ANIM_MANIFEST` 核對 0-404；
+    - 討伐殿堂新增第 5 分頁「肯特守城（3 波攻防）」，支援免費無限次守城演練與 30 分鐘冷卻正式防禦（通關依守護塔殘血百分比評級 `SSS`/`S`/`A`/`B`，透過 `saveBridge.commitSiegePayout` 單筆原子發放真實 `DB.items` 獎勵並具備 `runId` 去重與失敗完整回滾）。
+  - **8 小時離線長掛壓測基準（回應 Opus 5.6 建議）**：以真實存檔 `fable5_save_1_slot1.json`（`mage Lv.85`）於龍之谷實跑 **8.00 小時**離線結算，耗時僅 **`4.2s`**（`0.5s`/離線小時、`sliceMax 251ms`、`save 17ms`、`fastEvents 26,522`、擊殺 `38,920`、獲物 `21,880`、`died: false`）。
+  - **驗證**：新增 `tests/unit/v590-kent-siege-defense.test.mjs`（5 項全涵蓋 7 精靈 0-404、獎勵池 DB.items、連通性、3 波推進與軍王不提前結算、攻塔／嘲諷轉火／塔毀不丟城、獨立帳本與原子領獎回滾）；雙簽章（`1230-1459` / `code-1329bbe270e5`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（79 支語法、65 支單元測試 548/548、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**；真 Chrome 實戰打通完整 3 波肯特守城並親眼覆核 5 張截圖（`.scratch/v590-verify/01_siege_tab.png`、`02_wave1_battle.png`、`03_wave3_boss.png`、`04_siege_victory_report.png`、`07_tower_bulls_eye.png`：`0 console.error`／`0 pageerror`／`0 HTTP>=400`，守護塔精準置於八角高台正中、41.3s 通關 SSS 銅牆鐵壁）。**未覆蓋**：實體手機實機觸控、正式存檔線上連續多小時頁內實跑觀測。
 
 - **v5.8.0 分身軍團整備：軍團總覽 × 跨角色裝備升級建議 × 兩段式安全倉庫調度 × 每王裝備記憶（1230-1432 · Antigravity 實作，基準 bcdc9f19f）**
   - **獨立按需核心模組 `mod/mod-legion-prep.js`（`MOD_LEGION_PREP`，登入頁 0 KB，嚴格維持 `index.html <= 75` 支 `<script>`，0 DOM / 0 Emoji，預註冊 `AFK_TOGGLES` 逃生開關 `mod_legion_prep`）**：
@@ -112,12 +124,6 @@
     - 選角 `#load-art-stage` 改為 `display: flex; flex-direction: column` 純文流，`#load-page-tabs`／`#load-info-panel`／`#load-action-panel` 依序自然排版（`fitLoadStage()` 偵測為 Flex 時自動放手不再寫 `minHeight`）；
     - 創角 `#creation-panel` 改為全螢幕覆蓋層內純 Flex/Grid 文流，**隱藏手機直式人像（`#creation-avatar-stage`）**讓 `390×844`（總高 `751px`）整頁從簡介到「返回」一屏到底無需捲動；6 項能力配點改為 `2×3` Grid 格並**完整保留原版燙金發光 Georgia 英文全名**（`Strength / Dexterity / Constitution / Wisdom / Charisma / Intelligence`），徹底消除按鈕互撞。
   - **驗證**：擴充 `tests/unit/v550-newbie-ux.test.mjs`；雙簽章（`1229-0146` / `code-31cdd2928df0`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（524/524、`FORBIDDEN_HITS=0`）**；真 Chrome 實測 `360×740`、`390×844`、`430×932` 三尺寸手機（`.scratch/newbie-playtest/verify-v551-mobile-flow.mjs`）皆 `overflowX=0`、`statOverlap=0`、`clsOverlap=0`、`allBtnInside=true`、`avatarHidden=true`、`0 console.error`，`390×844`／`430×932` 全頁一屏直達（`backBtnBottom=751`），並高解析目視確認零互撞。**未覆蓋**：實體手機觸控手感。
-
-- **v5.5.0 新手首玩體驗大體檢修復包（1229-0103 · 獨立新手子代理實玩 22 截圖體檢 → Antigravity 全套修復，基準 275cb13c6）**
-  - **2D 討伐殿堂 P0 修復與新手防送死（`rpg/rpg-scene-report.js`、`rpg/rpg-scene-hud.js`、`rpg/rpg-scene.js`、`rpg/rpg-scene-entities.js`、`mod/mod-shell-integrate.js`、`ui/l1-dock.js`）**：
-    - 戰報底部動作列新增醒目 **`返回放置`** 鈕（`#rpg-rep-exit-idle`），敗退不再被暗幕困在離開迴圈；三處彈窗關閉鈕 `Close` 全面中文化為 **`關閉`**；
-    - 任何 2D 彈窗開啟期間自動暫停戰鬥步進（`!ctx.hud.isAnyModalOpen()`），且攔截底欄 `[data-sys]` 穿透誤觸；
-    - `Lv.<15` 低等新手隱藏頂部誤導性「連戰就緒／單王 N」紅標，進入討伐殿堂預設鎖定單王體驗版練習不送去真身／連戰。
   - **新手出村路線、進村引導、陣亡復活與 HUD 精修（`js/11-world-map.js`、`ui/l1-window-manager.js`、`ui/l1-dock.js`、`styles/client-shell.css`、`styles/windows.css`）**：
     - 保留 `silver_knight` 原版龍龜生態不動；將銀騎士村地圖下拉排序調整為 `銀騎士村莊 → 新兵修練場 → 銀騎士村周邊`，且首次按「出發」無歷史圖時預設導往 `training`（新兵修練場）並即時於 `changeMap()` 尾端同步 `updateUI()` 讓按鈕立即轉為 **`回村`**；
     - 單人新手首次進村不自動強開左上角「組隊（單人）」浮窗，改呈現輕量可關閉之「冒險啟程指引」卡（`sessionStorage` 記錄、0 存檔污染）；放置野外陣亡於舞台中央顯示古銅暗金「角色已陣亡 — 祈求復活回村」覆層；

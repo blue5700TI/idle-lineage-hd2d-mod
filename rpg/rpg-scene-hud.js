@@ -1,7 +1,4 @@
-/**
- * rpg/rpg-scene-hud.js — 2D 斜角 RPG 介面模板、雙龍 HUD、小地圖與快捷列。
- * 每個場景各自建立選王殿堂及戰報控制器，共用同一份場景狀態。
- */
+/** rpg/rpg-scene-hud.js — 2D 斜角 RPG 介面模板、雙龍 HUD、小地圖與快捷列。 */
 (function (root) {
     'use strict';
 
@@ -13,10 +10,8 @@
         var QUALITY_LABELS = (opts && opts.QUALITY_LABELS) || {};
         var options = (opts && opts.options) || {};
         var hallState = (opts && opts.hallState) || {};
-        // 高清 1536x176 忠實還原官方《天堂：經典版》雙龍角血魔橫樑（2x Retina，去背雙槽並保留垂墜金色龍鬚）
         var DRAGON_BAR_FRAME_HTML = '<img id="rpg-dragon-bar-img" src="rpg/ui/l1_dragon_bar_hd.png?v=l1hd1" alt="" draggable="false">';
         return [
-            /* 上方中央 BOSS 威壓血條（遇王才顯現，平時上方完全清淨開闊） */
             '<div id="rpg-embedded-topbar" style="display:' + (embeddedClient ? 'flex' : 'none') + '">',
             '  <span id="rpg-etb-title" class="rpg-etb-title">' + mapData.title + '</span>',
             '  <button type="button" id="rpg-etb-hall" title="開啟 BOSS 討伐殿堂選王大舞台">選王</button>',
@@ -36,10 +31,7 @@
             '  <div class="rpg-boss-hp-track"><div id="rpg-boss-hp"></div><span id="rpg-boss-hp-txt"></span></div>',
             '  <div id="rpg-boss-cast-wrap"><div id="rpg-boss-cast-label">正在蓄力詠唱！請立即跑出紅圈閃避</div><div class="rpg-boss-cast-track"><div id="rpg-boss-cast-bar"></div></div></div>',
             '  <div id="rpg-boss-stagger-wrap"><div id="rpg-boss-stagger-label">破綻爆發！全隊增傷 ×1.5</div><div class="rpg-boss-stagger-track"><div id="rpg-boss-stagger-bar"></div></div></div>',
-            '  <div id="rpg-part-break-wrap">',
-            '    <div id="rpg-part-break-label">破綻部位</div>',
-            '    <div id="rpg-part-break-track"><div id="rpg-part-break-bar"></div></div>',
-            '  </div>',
+            '  <div id="rpg-part-break-wrap"><div id="rpg-part-break-label">破綻部位</div><div id="rpg-part-break-track"><div id="rpg-part-break-bar"></div></div></div>',
             '  <div id="rpg-reflect-wall-banner"></div>',
             '  <div id="rpg-frost-banner">藥水霜化中：喝水恢復減半</div>',
             '  <div id="rpg-debuff-strip"></div>',
@@ -1864,11 +1856,12 @@
             }
 
             if (bossBarWrapEl) {
+                var siegeStH = (engine.getSiegeState ? engine.getSiegeState() : null);
                 var bossMob = null;
                 for (var bmi = 0; bmi < engine.state.mobs.length; bmi++) {
                     if (engine.state.mobs[bmi].role === 'boss') { bossMob = engine.state.mobs[bmi]; break; }
                 }
-                var showBoss = !!(bossMob && bossMob.state !== combatApi.MOB_STATES.DEAD && (bossMob.state !== combatApi.MOB_STATES.IDLE || bossMob.hp < bossMob.maxHp || Math.hypot(bossMob.u - p.u, bossMob.v - p.v) < 11));
+                var showBoss = !!(siegeStH || (bossMob && bossMob.state !== combatApi.MOB_STATES.DEAD && (bossMob.state !== combatApi.MOB_STATES.IDLE || bossMob.hp < bossMob.maxHp || Math.hypot(bossMob.u - p.u, bossMob.v - p.v) < 11)));
                 if (showBoss) {
                     bossBarWrapEl.style.display = 'block';
                     var snapTac = (engine.getTacticalState ? engine.getTacticalState() : (engine.getSnapshot ? engine.getSnapshot() : null));
@@ -1893,17 +1886,22 @@
                             rushStripEl.style.display = 'none';
                         }
                     }
-                    bossNameEl.textContent = bossMob.name + ' Lv.' + bossMob.lv;
-                    var activeOathCnt = (snapTac && Array.isArray(snapTac.oaths)) ? snapTac.oaths.length : 0;
-                    var tagTxt = bossMob.difficultyTag === 'heroic'
-                        ? (activeOathCnt > 0 ? ('英雄・誓約×' + activeOathCnt) : '英雄強化')
-                        : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
-                    bossTagEl.textContent = tagTxt;
-                    bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? (activeOathCnt > 0 ? '#991b1b' : '#b91c1c') : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
-                    var bPct = Math.max(0, Math.min(100, (bossMob.hp / Math.max(1, bossMob.maxHp)) * 100));
-                    bossHpEl.style.width = bPct.toFixed(1) + '%';
-                    bossHpTxtEl.textContent = 'HP ' + bossMob.hp + ' / ' + bossMob.maxHp;
-                    if (bossMob.castState) {
+                    if (siegeStH && siegeStH.tower) {
+                        var twH = siegeStH.tower;
+                        bossNameEl.textContent = '肯特守護塔・第 ' + siegeStH.waveNumber + '/' + siegeStH.totalWaves + ' 波（' + siegeStH.aliveEnemies + ' 敵）';
+                        bossTagEl.textContent = siegeStH.formalMode ? '正式守城' : '守城演練';
+                        bossTagEl.style.background = siegeStH.formalMode ? '#92400e' : '#0369a1';
+                        bossHpEl.style.width = Math.max(0, Math.min(100, (twH.hp / Math.max(1, twH.maxHp)) * 100)).toFixed(1) + '%';
+                        bossHpTxtEl.textContent = '守護塔 ' + twH.hp + ' / ' + twH.maxHp + '（' + twH.hpPct + '%）';
+                    } else {
+                        bossNameEl.textContent = bossMob.name + ' Lv.' + bossMob.lv;
+                        var activeOathCnt = (snapTac && Array.isArray(snapTac.oaths)) ? snapTac.oaths.length : 0;
+                        bossTagEl.textContent = bossMob.difficultyTag === 'heroic' ? (activeOathCnt > 0 ? ('英雄・誓約×' + activeOathCnt) : '英雄強化') : (bossMob.difficultyTag === 'authentic' ? '原版真身' : (bossMob.difficultyTag === 'practice' ? '體驗版' : '挑戰版'));
+                        bossTagEl.style.background = bossMob.difficultyTag === 'heroic' ? (activeOathCnt > 0 ? '#991b1b' : '#b91c1c') : (bossMob.difficultyTag === 'authentic' ? '#581c87' : '#0369a1');
+                        bossHpEl.style.width = Math.max(0, Math.min(100, (bossMob.hp / Math.max(1, bossMob.maxHp)) * 100)).toFixed(1) + '%';
+                        bossHpTxtEl.textContent = 'HP ' + bossMob.hp + ' / ' + bossMob.maxHp;
+                    }
+                    if (bossMob && bossMob.state !== combatApi.MOB_STATES.DEAD && bossMob.castState) {
                         bossCastWrapEl.style.display = 'block';
                         var cPct = Math.max(0, Math.min(100, (bossMob.castState.elapsed / Math.max(0.05, bossMob.castState.duration)) * 100));
                         bossCastBarEl.style.width = cPct.toFixed(1) + '%';
@@ -1922,7 +1920,7 @@
                     } else {
                         bossCastWrapEl.style.display = 'none';
                     }
-                    var stgLeft = Math.max(0, (bossMob.staggerUntil || 0) - (engine.state.simTimeSec || 0));
+                    var stgLeft = bossMob ? Math.max(0, (bossMob.staggerUntil || 0) - (engine.state.simTimeSec || 0)) : 0;
                     if (bossStaggerWrapEl) {
                         if (stgLeft > 0.05) {
                             bossStaggerWrapEl.style.display = 'block';

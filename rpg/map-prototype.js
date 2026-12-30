@@ -576,7 +576,8 @@
             toi_iris: { mobId: 'pride_iris_boss', name: '冷酷的艾莉絲', title: '傲慢之塔 71F：極寒女王石殿', shortTitle: '傲慢 71F：艾莉絲', toiArena: 'toi_hall' },
             toi_vander: { mobId: 'pride_vander_boss', name: '闇黑的騎士范德', title: '傲慢之塔 81F：闇黑王座迴廊', shortTitle: '傲慢 81F：騎士范德', toiArena: 'toi_hall' },
             toi_lich: { mobId: 'pride_lich_boss', name: '不滅的巫妖', title: '傲慢之塔 91F：不滅死靈禁域', shortTitle: '傲慢 91F：不滅巫妖', toiArena: 'toi_summit' },
-            toi_reaper: { mobId: 'pride_reaper_boss', name: '邪惡的鐮刀死神', title: '傲慢之塔 100F：死神暗影星月祭壇', shortTitle: '傲慢 100F：鐮刀死神', toiArena: 'toi_summit' }
+            toi_reaper: { mobId: 'pride_reaper_boss', name: '邪惡的鐮刀死神', title: '傲慢之塔 100F：死神暗影星月祭壇', shortTitle: '傲慢 100F：鐮刀死神', toiArena: 'toi_summit' },
+            kent_siege: { mobId: 'siege_slayer_king', name: '暗殺軍王史雷佛', title: '肯特守城戰：守護塔保衛戰', shortTitle: '肯特守城', isSiegeDefense: true }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -1212,6 +1213,60 @@
                     { u: 7.0, v: 8.0, color: 0xdc2626, radius: 150, intensity: 0.26, phase: 3.9 }
                 ]
             };
+        } else if (bId === 'kent_siege') {
+            arenaTheme = 'kent_courtyard';
+            backdrop = {
+                key: 'arena_bg_kent_siege',
+                urlKey: 'kent_siege',
+                anchorU: 15.0,
+                anchorV: 15.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 肯特城內城寬敞十字石板廣場（1:1 對位 arena_kent_siege.jpg：中央守護塔八角高台 + 西北／東北雙鐵閘通道 + 東南王族紋章防線）
+            carveRect(6, 7, 24, 23, GROUND.STONE);
+            // 中央守護塔八角石板高台
+            for (var ku = 12; ku <= 18; ku++) {
+                for (var kv = 12; kv <= 18; kv++) {
+                    if (Math.abs(ku - 15) + Math.abs(kv - 15) <= 5) {
+                        carveTile(ku, kv, GROUND.ALTAR);
+                    }
+                }
+            }
+            // 西北／東北雙城門敵軍通道
+            carveRect(6, 7, 10, 12, GROUND.ROAD);
+            carveRect(19, 6, 24, 11, GROUND.ROAD);
+            // 東南王族紅金紋章集結防線（可戰鬥、非安全免傷區，僅最後角格為撤離傳點）
+            carveRect(19, 19, 25, 25, GROUND.ROAD);
+            carveRect(24, 23, 26, 25, GROUND.SAFE);
+
+            spawnPoint = { u: 21.5, v: 21.5 };
+            portalPoint = { u: 25, v: 24 };
+            altarCenter = { u: 16.8, v: 16.8 };
+            bossSpawn = { u: 16.8, v: 16.8 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            // 大底圖已含四座石柱火盆，不額外壓放幾何方塊柱
+            coverPillars = [];
+            terrainLabel = '肯特守城機制：擊退西北與東北城門 3 波敵軍與暗殺軍王；守住中央守護塔即勝利，落敗絕不丟城';
+            decorProps = [];
+            atmosphere = {
+                theme: 'kent_courtyard',
+                hazardKind: 'none',
+                vignetteColor: 'rgba(14, 10, 8, 0.46)',
+                particleKind: 'ember',
+                bossAuraColor: 0xf59e0b,
+                lightPoints: [
+                    { u: 15.0, v: 15.0, color: 0xfde047, radius: 195, intensity: 0.24, phase: 0.2 },
+                    { u: 10.5, v: 11.5, color: 0xf97316, radius: 145, intensity: 0.34, phase: 0.9 },
+                    { u: 19.5, v: 11.5, color: 0xf97316, radius: 145, intensity: 0.34, phase: 1.8 },
+                    { u: 10.5, v: 19.5, color: 0xf97316, radius: 145, intensity: 0.34, phase: 2.7 },
+                    { u: 19.5, v: 19.5, color: 0xf97316, radius: 145, intensity: 0.34, phase: 3.6 }
+                ]
+            };
         } else {
             arenaTheme = 'thunder_spire';
             backdrop = {
@@ -1316,11 +1371,11 @@
             }
         }
 
-        // 單一主王刷點（採通關結算制，不自動重生）
-        var monsterSpawns = [
+        // 單一主王刷點（採通關結算制，不自動重生）；肯特守城戰改由波次管理器按 3 波動態刷出
+        var monsterSpawns = meta.isSiegeDefense ? [] : [
             { mobId: meta.mobId, name: meta.name, role: 'boss', u: bossSpawn.u, v: bossSpawn.v, respawnSec: 999999, bossId: bId }
         ];
-        if (meta.stationaryBoss) monsterSpawns[0].stationaryBoss = true;
+        if (!meta.isSiegeDefense && meta.stationaryBoss) monsterSpawns[0].stationaryBoss = true;
 
         var portals = [
             { u: portalPoint.u, v: portalPoint.v, targetMapId: 'talking_island_outskirts', spawnU: 5.5, spawnV: 5.5, label: '返回說話之島村外' }
@@ -1331,6 +1386,7 @@
             sceneId: 'rpg_boss_hall_' + bId,
             upstreamMapId: 'boss_hall_' + bId,
             isBossHall: true,
+            isSiegeDefense: !!meta.isSiegeDefense,
             bossId: bId,
             arenaTheme: arenaTheme,
             backdrop: backdrop,

@@ -1,21 +1,6 @@
 /**
  * rpg/rpg-scene.js — 2D 斜角 RPG／BOSS 討伐殿堂主入口與模組協調器
- *
- * v4.10.0 模組化按需載入架構（零行為變更）：
- * - styles/rpg-scene.css        ：雙龍 HUD、選王與戰報樣式表
- * - rpg/map-prototype.js        ：2D 斜角地圖與殿堂格網定義（MOD_MAPS，按需載入）
- * - rpg/rpg-boss-ai.js          ：10 王表驅動首領 AI、召喚與血壁策略（MOD_RPG_BOSS_AI，按需載入）
- * - rpg/rpg-combat.js           ：2D 斜角戰鬥、掉寶與小隊引擎（MOD_COMBAT，按需載入）
- * - rpg/dev-console.js          ：開發除錯面板（MOD_DEV_CONSOLE，選配按需載入）
- * - rpg/rpg-scene-data.js       ：純資料表、角色／同伴預設與精靈規格工具（MOD_RPG_DATA）
- * - rpg/rpg-scene-hud.js        ：DOM 模板、快捷列、小地圖與介面整合（MOD_RPG_SCENE_HUD）
- * - rpg/rpg-scene-hall-modal.js ：選王殿堂、連戰、進場與印記商店（MOD_RPG_SCENE_HALL_MODAL）
- * - rpg/rpg-scene-report.js     ：戰報結算與敗退復活守衛（MOD_RPG_SCENE_REPORT）
- * - rpg/rpg-scene-chronicle.js  ：亞丁英靈名冊純唯讀聚合核心（MOD_RPG_CHRONICLE）
- * - rpg/rpg-scene-assets.js     ：資產預載、圖集度量與精靈錨點混入（MOD_RPG_SCENE_ASSETS）
- * - rpg/rpg-scene-renderer.js   ：地表烘焙、物件、氛圍光影與三段畫質混入（MOD_RPG_SCENE_RENDERER）
- * - rpg/rpg-scene-entities.js   ：實體視覺同步與主迴圈更新混入（MOD_RPG_SCENE_ENTITIES）
- * - rpg/rpg-scene-vfx.js        ：戰鬥事件消費、浮字與疊層 VFX 渲染混入（MOD_RPG_SCENE_VFX）
+ * v4.10.0+ 按需子模組架構（map / boss-ai / companion-ai / combat / toi / siege-defense / hud / hall / report / dps / chronicle / assets / renderer / entities / vfx）。
  */
 (function (root) {
     'use strict';
@@ -42,29 +27,31 @@
             lindvior: 'rpg/arenas/arena_lindvior.jpg',
             valakas: 'rpg/arenas/arena_valakas.jpg',
             toi_hall: 'rpg/arenas/arena_toi_hall.jpg',
-            toi_summit: 'rpg/arenas/arena_toi_summit.jpg'
+            toi_summit: 'rpg/arenas/arena_toi_summit.jpg',
+            kent_siege: 'rpg/arenas/arena_kent_siege.jpg'
         },
         phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/map-prototype.js?v=0aaaed657f', globalKey: 'MOD_MAPS' },
-        { url: 'rpg/rpg-boss-ai.js?v=11b2bf3be9', globalKey: 'MOD_RPG_BOSS_AI' },
+        { url: 'rpg/map-prototype.js?v=ecd8738fbb', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-companion-ai.js?v=7ecfb425b4', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=f307817df5', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=d65ec3aafa', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=3b11eea1f5', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=bf462af6ea', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=8d639fc055', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=e9a5345f8a', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-data.js?v=143e621d8d', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-hud.js?v=36aab37567', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=f597e6958c', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=917b687be1', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=665ff41ced', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-siege-defense.js?v=c7caf31e06', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
+        { url: 'rpg/rpg-scene-assets.js?v=57cd150371', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=4133033f7d', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=4e0c24e523', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=81844d87cf', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

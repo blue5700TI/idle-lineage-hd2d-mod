@@ -881,6 +881,13 @@
             return { ok: true, runId: rid, gold: goldGain, exp: expGain, dropCount: snapDropsAdded };
         }
 
+        function commitSiegePayout(runId, payout) {
+            var rid = String(runId || '').trim();
+            if (!rid) return { ok: false, reason: 'invalid_run_id' };
+            // 複用與傲慢之塔同級之單筆原子發獎＋快照回滾管線（以獨立 siege_ 前綴隔離去重集合，絕不碰城主資料）
+            return commitToiPayout('siege_' + rid, payout);
+        }
+
         function getStats() {
             return {
                 liveSyncEnabled: bridgeState.liveSyncEnabled,
@@ -901,6 +908,7 @@
             disableLiveSync: disableLiveSync,
             commitKillEvent: commitKillEvent,
             commitToiPayout: commitToiPayout,
+            commitSiegePayout: commitSiegePayout,
             backfillLegacySigils: backfillLegacySigils,
             grantRushBonusSigils: grantRushBonusSigils,
             exchangeSigil: exchangeSigil,

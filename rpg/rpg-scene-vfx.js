@@ -1192,6 +1192,54 @@
                     } else if (ev.type === 'player_death') {
                         ctx.hud.deathMsgEl.textContent = '被 ' + (ev.killer || '怪物') + ' 擊敗，已停止所有戰鬥動作。';
                         ctx.hud.appendLog('角色陣亡（被 ' + (ev.killer || '怪物') + ' 擊敗）', '#f87171');
+                    } else if (ev.type === 'siege_wave_spawned') {
+                        // 清理上一波已移除之過期怪物精靈，並確保本波敵軍精靈即時建立
+                        if (this.mobVisuals && engine && engine.state && Array.isArray(engine.state.mobs)) {
+                            var liveIds = new Set();
+                            for (var lmi = 0; lmi < engine.state.mobs.length; lmi++) liveIds.add(engine.state.mobs[lmi].uid);
+                            this.mobVisuals.forEach(function (visObj, uidKey) {
+                                if (!liveIds.has(uidKey)) {
+                                    try { if (visObj.container) visObj.container.destroy(); else if (visObj.sprite) visObj.sprite.destroy(); } catch (eD) {}
+                                    this.mobVisuals.delete(uidKey);
+                                }
+                            }, this);
+                            if (typeof this.queueMapMonsters === 'function') {
+                                var qAdded = this.queueMapMonsters(ctx.mapData, { criticalOnly: false });
+                                if (qAdded > 0 && this._kickLoader) this._kickLoader();
+                            }
+                            if (typeof this.createMobVisual === 'function') {
+                                for (var nmi = 0; nmi < engine.state.mobs.length; nmi++) {
+                                    if (!this.mobVisuals.has(engine.state.mobs[nmi].uid)) {
+                                        this.createMobVisual(engine.state.mobs[nmi]);
+                                    }
+                                }
+                            }
+                        }
+                        var swPos = iso.gridToWorld(ev.u || 15, ev.v || 15, originX, originY);
+                        this.spawnFloatingText(swPos.x, swPos.y - 115, ev.waveName || ('第 ' + ev.wave + ' 波來襲'), '#fde047', 17, { style: 'ult' });
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: swPos.x, y: swPos.y, radiusPx: 110, color: 0xf59e0b, ttl: 0.55, maxTtl: 0.55 });
+                        }
+                        ctx.hud.showToast(ev.waveName + '（' + ev.count + ' 敵）', '#fde047');
+                        ctx.hud.appendLog(ev.banner || (ev.waveName + ' 來襲！'), '#fde047');
+                    } else if (ev.type === 'siege_wave_cleared') {
+                        var cwPos = iso.gridToWorld(ev.u || 15, ev.v || 15, originX, originY);
+                        this.spawnFloatingText(cwPos.x, cwPos.y - 110, '第 ' + ev.clearedWave + ' 波擊退！準備迎戰第 ' + ev.nextWave + ' 波', '#86efac', 16, { style: 'skill' });
+                        ctx.hud.showToast('第 ' + ev.clearedWave + ' 波已擊退！下一波 ' + Number(ev.cooldownSec || 2.5).toFixed(1) + 's 後抵達', '#86efac');
+                        ctx.hud.appendLog('第 ' + ev.clearedWave + ' 波敵軍全數擊退，準備迎戰第 ' + ev.nextWave + ' 波！', '#86efac');
+                    } else if (ev.type === 'siege_tower_hit') {
+                        var thPos = iso.gridToWorld(ev.u || 15, ev.v || 15, originX, originY);
+                        this.spawnFloatingText(thPos.x, thPos.y - 98, '-' + Math.floor(ev.dmg || 0), '#fca5a5', 14);
+                        if (allowVfx && ui.quality === 'hd2d' && this.cameras && this.cameras.main && ev.dmg >= 35) {
+                            this.cameras.main.shake(45, 0.0012);
+                        }
+                    } else if (ev.type === 'siege_tower_destroyed') {
+                        var tdPos = iso.gridToWorld(ev.u || 15, ev.v || 15, originX, originY);
+                        this.spawnFloatingText(tdPos.x, tdPos.y - 118, '肯特守護塔已遭摧毀！', '#f87171', 18, { style: 'ult' });
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: tdPos.x, y: tdPos.y, radiusPx: 140, color: 0xef4444, ttl: 0.72, maxTtl: 0.72 });
+                        }
+                        ctx.hud.appendLog('肯特守護塔遭 ' + (ev.killer || '敵軍') + ' 摧毀！（演練／守城敗退絕不丟城）', '#f87171');
                     }
                 }
                 ctx.hud.syncHud();
@@ -1345,6 +1393,67 @@
                             placeTelegraphFx(bcnSpec, bpw.x, bpw.y + 2, 1.0, 0.24 + 0.12 * tPulse, tbi * 2, iso.depthKey(bpw.y, 0, 3));
                         }
                     }
+                }
+
+                // v5.9.0 肯特守城戰：中央原廠肯特守護塔精靈＋頭頂耐久條渲染（不佔用 rpg-scene-entities.js 行數）
+                var siegeSt = (engine && typeof engine.getSiegeState === 'function') ? engine.getSiegeState() : null;
+                if (siegeSt && siegeSt.tower) {
+                    var tw = siegeSt.tower;
+                    var twPos = iso.gridToWorld(tw.u, tw.v, originX, originY);
+                    var twDepth = (iso && iso.depthKey) ? iso.depthKey(twPos.y, 0, 1) : 12000;
+                    // 腳下柔和石座陰影（與原廠守護塔塔基精準同心）
+                    og.fillStyle(0x000000, 0.36);
+                    og.fillEllipse(twPos.x, twPos.y + 4, 82, 38);
+                    if (tw.hurtFlash > 0) {
+                        og.lineStyle(2.5, 0xef4444, Math.min(0.85, tw.hurtFlash * 3.0));
+                        og.strokeEllipse(twPos.x, twPos.y + 4, 94, 44);
+                    }
+                    var twTexKey = tw.destroyed
+                        ? (this.hasTex('mob_肯特守護塔_death_9') ? 'mob_肯特守護塔_death_9' : 'mob_肯特守護塔_idle_0')
+                        : 'mob_肯特守護塔_idle_0';
+                    if (canUseSprites && this.hasTex(twTexKey)) {
+                        if (!this.siegeTowerSprite) {
+                            this.siegeTowerSprite = this.add.image(twPos.x, twPos.y, twTexKey).setOrigin(0.50, 0.92);
+                        } else if (this.siegeTowerSprite.texture && this.siegeTowerSprite.texture.key !== twTexKey) {
+                            this.siegeTowerSprite.setTexture(twTexKey);
+                        }
+                        var twScale = (ui.quality === 'hd2d') ? 1.02 : 0.90;
+                        this.siegeTowerSprite
+                            .setPosition(twPos.x + 8, twPos.y + 4)
+                            .setScale(twScale)
+                            .setDepth(twDepth)
+                            .setTint(tw.hurtFlash > 0 ? 0xff9a9a : 0xffffff)
+                            .setAlpha(tw.destroyed ? 0.72 : 1)
+                            .setVisible(true);
+                    } else if (this.siegeTowerSprite) {
+                        this.siegeTowerSprite.setVisible(false);
+                    }
+                    // 頭頂守護塔耐久條與名牌（置於塔尖之上不遮塔身）
+                    var barW = 112, barH = 8, barX = twPos.x - barW * 0.5, barY = twPos.y - 144;
+                    var hpRatioTw = Math.max(0, Math.min(1, tw.hp / Math.max(1, tw.maxHp)));
+                    var fillCol = hpRatioTw >= 0.55 ? 0xf59e0b : (hpRatioTw >= 0.30 ? 0xf97316 : 0xef4444);
+                    vg.fillStyle(0x0b0907, 0.86);
+                    vg.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+                    vg.lineStyle(1, 0xc8a45e, 0.92);
+                    vg.strokeRect(barX - 2, barY - 2, barW + 4, barH + 4);
+                    vg.fillStyle(fillCol, 0.95);
+                    vg.fillRect(barX, barY, Math.round(barW * hpRatioTw), barH);
+                    if (this.add && typeof this.add.text === 'function') {
+                        var twLabelTxt = tw.destroyed ? '肯特守護塔（已摧毀）' : ('肯特守護塔 ' + tw.hpPct + '%');
+                        if (!this.siegeTowerLabel) {
+                            this.siegeTowerLabel = this.add.text(twPos.x, barY - 14, twLabelTxt, {
+                                font: 'bold 12px ' + (L1_PIXEL_FONT_STACK || '"Microsoft JhengHei", serif'),
+                                color: '#fde68a',
+                                stroke: '#050403',
+                                strokeThickness: 3
+                            }).setOrigin(0.5, 0.5).setDepth(515000);
+                        }
+                        if (this.siegeTowerLabel.text !== twLabelTxt) this.siegeTowerLabel.setText(twLabelTxt);
+                        this.siegeTowerLabel.setPosition(twPos.x, barY - 12).setVisible(true);
+                    }
+                } else {
+                    if (this.siegeTowerSprite && this.siegeTowerSprite.visible) this.siegeTowerSprite.setVisible(false);
+                    if (this.siegeTowerLabel && this.siegeTowerLabel.visible) this.siegeTowerLabel.setVisible(false);
                 }
 
                 // v5.2.0 首領半血狂暴（<= 50% HP）地面威壓脈衝（保留於 vg 兼容單元測試守門，透明度 <= 0.34）

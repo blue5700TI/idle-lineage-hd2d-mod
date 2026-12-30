@@ -830,11 +830,12 @@
                 }
             } catch (eWh0) {}
 
-            var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle' || hallState.hallMode === 'toi') ? hallState.hallMode : 'single';
+            var hallMode = (hallState.hallMode === 'rush' || hallState.hallMode === 'chronicle' || hallState.hallMode === 'toi' || hallState.hallMode === 'siege') ? hallState.hallMode : 'single';
             var modeTabsHtml = '<div class="rpg-hall-mode-tabs">'
                 + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
                 + '<button type="button" id="rpg-hall-mode-toi" class="rpg-hall-mode-tab' + (hallMode === 'toi' ? ' is-on' : '') + '">傲慢之塔（7 層遠征）</button>'
+                + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">肯特守城（3 波攻防）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
 
@@ -862,6 +863,8 @@
                 if (modeRushBtn) modeRushBtn.addEventListener('click', function () { hallState.hallMode = 'rush'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var modeToiBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-toi');
                 if (modeToiBtn) modeToiBtn.addEventListener('click', function () { hallState.hallMode = 'toi'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
+                var modeSiegeBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-siege');
+                if (modeSiegeBtn) modeSiegeBtn.addEventListener('click', function () { hallState.hallMode = 'siege'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var modeChronicleBtn = bossHallBodyEl.querySelector('#rpg-hall-mode-chronicle');
                 if (modeChronicleBtn) modeChronicleBtn.addEventListener('click', function () { hallState.hallMode = 'chronicle'; rpgSfx.playCue('ui_click'); renderBossHallModal(); });
                 var freeRoamBtn = bossHallBodyEl.querySelector('#rpg-hall-free-roam');
@@ -876,6 +879,86 @@
                         }
                     });
                 }
+            }
+
+            // v5.9.0：肯特守城戰 3 波守護塔保衛戰（落敗絕不丟城、無每日次數限制）
+            if (hallMode === 'siege') {
+                var siegeApi = root.MOD_RPG_SIEGE_DEFENSE;
+                if (!siegeApi || !siegeApi.SIEGE_CONFIG) {
+                    bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">' + modeTabsHtml + '</div><div class="rpg-rush-bonus-box">肯特守城戰模組載入中，請稍候再開啟。</div>';
+                    bindPendingAndCommonHallEvents();
+                    return;
+                }
+                var sgLedger = getSiegeLedger();
+                var sgNow = Date.now();
+                var sgRec = sgLedger ? sgLedger.peekState() : { totalWins: 0, formalWins: 0, bestTowerPct: 0, bestSec: 0 };
+                var sgCdLeft = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
+                var dbItemsRefS = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : (root.DB && root.DB.items ? root.DB.items : {});
+                var waveCardsHtml = (siegeApi.WAVES || []).map(function (w) {
+                    var cntMap = Object.create(null);
+                    (w.spawns || []).forEach(function (sp) { cntMap[sp.name] = (cntMap[sp.name] || 0) + 1; });
+                    var rosterTxt = Object.keys(cntMap).map(function (n) { return n + ' ×' + cntMap[n]; }).join('、');
+                    return '<div class="rpg-hall-roster-item is-selected" style="cursor:default;--boss-accent:#f59e0b;align-items:flex-start">'
+                        + '<span class="rpg-hall-roster-info" style="display:flex;flex-direction:column;gap:4px">'
+                        + '  <span class="rpg-hall-roster-name" style="display:block;color:#fde68a">' + escapeHtml(w.name) + '</span>'
+                        + '  <span class="rpg-hall-roster-meta" style="display:block;white-space:normal;line-height:1.4">' + escapeHtml(rosterTxt) + '</span>'
+                        + '</span>'
+                        + '</div>';
+                }).join('');
+                var siegeDropChips = (siegeApi.FOCUS_DROP_IDS || []).map(function (itemId) {
+                    var itDef = dbItemsRefS[itemId];
+                    return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>';
+                }).join('');
+                var formalSiegeBtn = !localHasLiveRole
+                    ? '<button type="button" class="rpg-hall-act-primary" disabled>正式守城防禦（需先載入角色）</button>'
+                    : (sgCdLeft > 0
+                        ? '<button type="button" class="rpg-hall-act-primary" disabled>正式領獎冷卻中（餘 ' + Math.ceil(sgCdLeft / 60) + ' 分・可免費演練）</button>'
+                        : '<button type="button" id="rpg-siege-go-formal" class="rpg-hall-act-primary">正式守城防禦（通關原子入帳）</button>');
+                var sgTopNote = '肯特城守護戰績：勝場 <strong>' + (sgRec.totalWins || 0) + '</strong>（正式 ' + (sgRec.formalWins || 0) + '）'
+                    + '｜最高守護塔耐久 <strong>' + (sgRec.bestTowerPct || 0) + '%</strong>'
+                    + (sgRec.bestSec > 0 ? ('｜最快 ' + sgRec.bestSec.toFixed(1) + 's') : '')
+                    + '｜安全承諾：落敗絕不丟城、絕不改動城主資料，演練永久免費無限次';
+                bossHallBodyEl.innerHTML = '<div class="rpg-hall-topbar">'
+                    + modeTabsHtml
+                    + '  <span class="rpg-hall-gold-pill">' + (lpGold != null ? ('正式角色金幣：' + lpGold.toLocaleString()) : '未載入正式角色（僅可免費演練）') + '</span>'
+                    + '</div>'
+                    + '<div class="rpg-hall-power" style="justify-content:space-between;width:100%"><span class="rpg-hall-power-lbl" style="color:#fde68a">' + sgTopNote + '</span></div>'
+                    + '<div class="rpg-hall-stage" id="rpg-siege-stage">'
+                    + '  <div class="rpg-hall-roster" id="rpg-siege-waves">' + waveCardsHtml + '</div>'
+                    + '  <div class="rpg-hall-detail">'
+                    + '    <div class="rpg-hall-hero-art" style="background-image:url(\'' + escapeHtml(siegeApi.SIEGE_CONFIG.portraitPath) + '\')">'
+                    + '      <div class="rpg-hall-hero-head">'
+                    + '        <div class="rpg-hall-hero-sub">' + escapeHtml(siegeApi.SIEGE_CONFIG.arenaTitle) + '</div>'
+                    + '        <div class="rpg-hall-hero-name">' + escapeHtml(siegeApi.SIEGE_CONFIG.title) + '</div>'
+                    + '        <div class="rpg-hall-hero-badges">'
+                    + '          <span>3 波攻城戰</span>'
+                    + '          <span>守護塔 HP ' + siegeApi.TOWER_SPEC.authenticHp.toLocaleString() + '</span>'
+                    + '          <span>最終敵將：暗殺軍王史雷佛</span>'
+                    + '        </div>'
+                    + '      </div>'
+                    + '    </div>'
+                    + '    <div class="rpg-hall-mech-box"><div class="rpg-hall-sec-lbl">守城戰術重點</div><div class="rpg-hall-mech-list">'
+                    + '      <span class="rpg-hall-mech-tag">✦ 西北／東北雙城門同步湧出 3 波敵盟精銳</span>'
+                    + '      <span class="rpg-hall-mech-tag">✦ 騎士嘲諷與近身迎擊可拉開敵軍仇恨，保護中央守護塔</span>'
+                    + '      <span class="rpg-hall-mech-tag">✦ 第 3 波暗殺軍王蓄力可斷招開破綻；依塔血評級 SSS～B 發獎</span>'
+                    + '    </div></div>'
+                    + '    <div class="rpg-hall-drop-box"><div class="rpg-hall-sec-lbl">肯特守城精選戰利品（依守護塔殘血評級加碼）</div><div class="rpg-hall-drop-grid">' + siegeDropChips + '</div></div>'
+                    + '    <div class="rpg-hall-actions">'
+                    + '      <button type="button" id="rpg-siege-go-practice" class="rpg-hall-act-secondary">免費守城演練（無限次）</button>'
+                    + '      ' + formalSiegeBtn
+                    + '    </div>'
+                    + '  </div>'
+                    + '</div>'
+                    + '<div class="rpg-hall-footer">'
+                    + '  <span style="font-size:11px;color:#9c907b">想散步、測試變身外觀或技能特效？</span>'
+                    + '  <button type="button" id="rpg-hall-free-roam" style="background:#14532d;color:#dcfce7;border:1px solid #4ade80;border-radius:0;padding:6px 14px;cursor:pointer;font-size:12px;font-weight:700">自由試跑／變身展示（說話之島村外）</button>'
+                    + '</div>';
+                bindPendingAndCommonHallEvents();
+                var sgPracBtn = bossHallBodyEl.querySelector('#rpg-siege-go-practice');
+                if (sgPracBtn) sgPracBtn.addEventListener('click', function () { startKentSiegeDefense('practice', false); });
+                var sgFormBtn = bossHallBodyEl.querySelector('#rpg-siege-go-formal');
+                if (sgFormBtn) sgFormBtn.addEventListener('click', function () { startKentSiegeDefense('authentic', true); });
+                return;
             }
 
             // v5.0.0：傲慢之塔 7 層攀塔遠征專屬頁籤（獨立於既有單王與連戰）
@@ -1796,6 +1879,107 @@
             return scene._toiLedger;
         }
 
+        function getSiegeLedger() {
+            var sgApi = root.MOD_RPG_SIEGE_DEFENSE;
+            if (!sgApi || typeof sgApi.createSiegeLedger !== 'function') return null;
+            if (!scene._siegeLedger) scene._siegeLedger = sgApi.createSiegeLedger({ scopeKey: resolveLedgerScopeKey() });
+            if (typeof scene._siegeLedger.setScopeKey === 'function') scene._siegeLedger.setScopeKey(resolveLedgerScopeKey());
+            return scene._siegeLedger;
+        }
+
+        async function startKentSiegeDefense(difficulty, formalMode) {
+            if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
+            var sgApi = root.MOD_RPG_SIEGE_DEFENSE;
+            if (!sgApi) return { ok: false, reason: 'siege_unavailable' };
+            hallEntering = true;
+            var enabledLiveHere = false;
+            try {
+                var diff = difficulty === 'authentic' ? 'authentic' : 'practice';
+                var wantFormal = !!formalMode;
+                if (wantFormal && hallState.trialLabel) {
+                    showToast('試穿沙盒僅限隔離演練，不可正式領獎', '#fbbf24');
+                    reshowDefeatReportIfDead();
+                    return { ok: false, reason: 'trial_mode_isolated' };
+                }
+                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+                var sgLedger = getSiegeLedger();
+                if (wantFormal) {
+                    if (!localHasLiveRole || !saveBridge) {
+                        showToast('請先載入正式角色再啟動正式肯特守城防禦', '#fbbf24');
+                        reshowDefeatReportIfDead();
+                        return { ok: false, reason: 'no_live_role' };
+                    }
+                    if (typeof saveBridge.canEnterLive === 'function') {
+                        var cwS = saveBridge.canEnterLive();
+                        if (!cwS || !cwS.ok) { showToast(translateSyncError(cwS && cwS.reason), '#fbbf24'); reshowDefeatReportIfDead(); return cwS || { ok: false, reason: 'not_active_writer' }; }
+                    }
+                    var sgNow = Date.now();
+                    var sgCd = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
+                    if (sgCd > 0) {
+                        showToast('正式肯特守城領獎冷卻中（餘 ' + Math.ceil(sgCd / 60) + ' 分），可改點免費演練', '#fbbf24');
+                        return { ok: false, reason: 'cooldown', cdLeft: sgCd };
+                    }
+                    if (!saveBridge.getStats().liveSyncEnabled) {
+                        var enS = await saveBridge.enableLiveSync();
+                        if (!enS || !enS.ok) { showToast(translateSyncError(enS && enS.reason), '#fbbf24'); reshowDefeatReportIfDead(); return enS || { ok: false, reason: 'live_sync_failed' }; }
+                        enabledLiveHere = true;
+                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(true);
+                    }
+                    if (typeof saveBridge.canWriteLive === 'function') {
+                        var cwS2 = saveBridge.canWriteLive();
+                        if (!cwS2 || !cwS2.ok) {
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast(translateSyncError(cwS2 && cwS2.reason), '#fbbf24');
+                            reshowDefeatReportIfDead();
+                            return cwS2 || { ok: false, reason: 'not_active_writer' };
+                        }
+                    }
+                    if (sgLedger) {
+                        var mkS = sgLedger.markFormalEntry(sgNow);
+                        if (!mkS || mkS.ok === false) {
+                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                            showToast('守城帳本寫入失敗，無法啟動正式防禦', '#f87171');
+                            reshowDefeatReportIfDead();
+                            return { ok: false, reason: 'ledger_save_failed' };
+                        }
+                    }
+                } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
+                    saveBridge.disableLiveSync();
+                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+                }
+
+                if (localHasLiveRole) {
+                    var syncedS = readSandboxPlayerPreset();
+                    applyPlayerStatsObj(syncedS);
+                }
+                engine.player.dead = false;
+                engine.player.hp = engine.player.mhp;
+                engine.player.mp = engine.player.mmp;
+                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
+
+                hallState.activeRush = null;
+                hallState.activeToi = null;
+                hallState.formalEntry = wantFormal;
+                if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                syncModalOpenClass();
+
+                switchMap('boss_hall', 1, null, null, {
+                    bossId: 'kent_siege',
+                    difficulty: diff,
+                    formalMode: wantFormal,
+                    oaths: [],
+                    rush: null
+                });
+                if (engine.setAutoCombat) engine.setAutoCombat(true);
+                try { resetHallTactics(); syncBossHallTactics(true); } catch (eSgT) {}
+                appendLog('【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！', '#fde047');
+                syncHud();
+                return { ok: true, bossId: 'kent_siege', difficulty: diff, formalMode: wantFormal };
+            } finally {
+                hallEntering = false;
+            }
+        }
+
         function enterToiFloorStage(floorIdx, carryVitals) {
             var toiApi = root.MOD_RPG_TOI;
             var sess = hallState.activeToi;
@@ -2122,6 +2306,7 @@
         return {
             bindEntryControls, applyPlayerStatsObj, applySandboxPowerTier,
             enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
+            startKentSiegeDefense, getSiegeLedger,
             openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         };
