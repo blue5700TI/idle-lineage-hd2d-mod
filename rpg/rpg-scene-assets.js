@@ -332,7 +332,8 @@
                     fafurion: ['法利昂'],
                     lindvior: ['林德拜爾'],
                     valakas: ['巴拉卡斯'],
-                    kent_siege: ['肯特守護塔', '暴風之刃', '暗黑黑騎士', '毒蛇之牙', '受詛咒的黑暗妖精騎士', '暗殺軍王史雷佛', '墳墓守護者騎士']
+                    kent_siege: ['肯特守護塔', '暴風之刃', '暗黑黑騎士', '毒蛇之牙', '受詛咒的黑暗妖精騎士', '暗殺軍王史雷佛', '墳墓守護者騎士'],
+                    windwood_siege: ['風木城門', '風木守護塔', '火焰弓箭手', '暗黑火焰弓箭手', '拉斯塔巴德守門人', '拉斯塔巴德近衛隊', '拉斯塔巴德近衛隊隊長', '血騎士', '闇黑的騎士范德', '冥法軍王海露拜']
                 };
                 var defaults = (targetMap && targetMap.isBossHall)
                     ? ((bhSpec && Array.isArray(bhSpec.preloadMobs) && bhSpec.preloadMobs.length) ? bhSpec.preloadMobs : (bossDefaultMap[targetMap.bossId] || ['巴風特']))

@@ -577,7 +577,8 @@
             toi_vander: { mobId: 'pride_vander_boss', name: '闇黑的騎士范德', title: '傲慢之塔 81F：闇黑王座迴廊', shortTitle: '傲慢 81F：騎士范德', toiArena: 'toi_hall' },
             toi_lich: { mobId: 'pride_lich_boss', name: '不滅的巫妖', title: '傲慢之塔 91F：不滅死靈禁域', shortTitle: '傲慢 91F：不滅巫妖', toiArena: 'toi_summit' },
             toi_reaper: { mobId: 'pride_reaper_boss', name: '邪惡的鐮刀死神', title: '傲慢之塔 100F：死神暗影星月祭壇', shortTitle: '傲慢 100F：鐮刀死神', toiArena: 'toi_summit' },
-            kent_siege: { mobId: 'siege_slayer_king', name: '暗殺軍王史雷佛', title: '肯特守城戰：守護塔保衛戰', shortTitle: '肯特守城', isSiegeDefense: true }
+            kent_siege: { mobId: 'siege_slayer_king', name: '暗殺軍王史雷佛', title: '肯特守城戰：守護塔保衛戰', shortTitle: '肯特守城', isSiegeDefense: true },
+            windwood_siege: { mobId: 'windwood_tower', name: '風木守護塔', title: '風木破門攻城戰：破門奪塔演武', shortTitle: '風木破門攻城', isSiegeAssault: true }
         };
         var meta = bossMeta[bId] || bossMeta.blackelder;
         var width = 32;
@@ -1267,6 +1268,60 @@
                     { u: 19.5, v: 19.5, color: 0xf97316, radius: 145, intensity: 0.34, phase: 3.6 }
                 ]
             };
+        } else if (bId === 'windwood_siege') {
+            arenaTheme = 'windwood_fortress';
+            backdrop = {
+                key: 'arena_bg_windwood_siege',
+                urlKey: 'windwood_siege',
+                anchorU: 15.0,
+                anchorV: 15.0,
+                scale: 0.86
+            };
+            ground.fill(GROUND.WATER);
+            blocked.fill(1);
+            props.fill(PROP.NONE);
+
+            // 風木沙漠城堡（1:1 對位 arena_windwood_siege.jpg：右下外城攻城陣地 + 中央石砌城門通道 + 左上內城八角守護塔廣場）
+            carveRect(17, 9, 27, 21, GROUND.STONE);
+            carveRect(16, 13, 27, 17, GROUND.ROAD);
+            carveRect(26, 16, 28, 18, GROUND.SAFE);
+            // 中央風木城門通道（開局由攻城引擎動態封鎖 u=13..15, v=13..16，破門瞬間全面開通）
+            carveRect(12, 13, 16, 16, GROUND.ROAD);
+            // 內城廣場與左右箭樓內側可清剿區域
+            carveRect(2, 6, 12, 20, GROUND.STONE);
+            for (var wu = 2; wu <= 7; wu++) {
+                for (var wv = 11; wv <= 17; wv++) {
+                    if (Math.abs(wu - 4.5) + Math.abs(wv - 14.2) <= 3.6) {
+                        carveTile(wu, wv, GROUND.ALTAR);
+                    }
+                }
+            }
+
+            spawnPoint = { u: 23.5, v: 16.5 };
+            portalPoint = { u: 27, v: 17 };
+            altarCenter = { u: 14.0, v: 15.0 };
+            bossSpawn = { u: 4.5, v: 14.2 };
+            props[idx(portalPoint.u, portalPoint.v)] = PROP.DUNGEON_PORTAL;
+
+            coverPillars = [];
+            terrainLabel = '風木破門攻城機制：強攻風木城門、閃避並清剿城牆火焰弓手壓制、擊退內城援軍並摧毀風木守護塔（不動原版城堡歸屬）';
+            decorProps = [];
+            atmosphere = {
+                theme: 'windwood_fortress',
+                hazardKind: 'none',
+                vignetteColor: 'rgba(16, 11, 7, 0.44)',
+                particleKind: 'ember',
+                bossAuraColor: 0xf97316,
+                lightPoints: [
+                    { u: 4.5, v: 14.2, color: 0xfde047, radius: 190, intensity: 0.24, phase: 0.1 },
+                    { u: 1.5, v: 11.0, color: 0xf97316, radius: 140, intensity: 0.34, phase: 0.7 },
+                    { u: 1.5, v: 17.0, color: 0xf97316, radius: 140, intensity: 0.34, phase: 1.4 },
+                    { u: 6.5, v: 11.0, color: 0xf97316, radius: 140, intensity: 0.34, phase: 2.1 },
+                    { u: 6.5, v: 17.0, color: 0xf97316, radius: 140, intensity: 0.34, phase: 2.8 },
+                    { u: 20.5, v: 12.5, color: 0xf59e0b, radius: 150, intensity: 0.32, phase: 3.4 },
+                    { u: 20.5, v: 19.5, color: 0xf59e0b, radius: 150, intensity: 0.32, phase: 4.1 }
+                ]
+            };
         } else {
             arenaTheme = 'thunder_spire';
             backdrop = {
@@ -1387,6 +1442,21 @@
             upstreamMapId: 'boss_hall_' + bId,
             isBossHall: true,
             isSiegeDefense: !!meta.isSiegeDefense,
+            isSiegeAssault: !!meta.isSiegeAssault,
+            gateBlockCells: bId === 'windwood_siege' ? [
+                { u: 13, v: 13 }, { u: 13, v: 14 }, { u: 13, v: 15 }, { u: 13, v: 16 },
+                { u: 14, v: 13 }, { u: 14, v: 14 }, { u: 14, v: 15 }, { u: 14, v: 16 },
+                { u: 15, v: 13 }, { u: 15, v: 14 }, { u: 15, v: 15 }, { u: 15, v: 16 }
+            ] : [],
+            setGateBlocked: function (isBlocked) {
+                if (bId !== 'windwood_siege') return;
+                var val = isBlocked ? 1 : 0;
+                for (var gu = 13; gu <= 15; gu++) {
+                    for (var gv = 13; gv <= 16; gv++) {
+                        blocked[idx(gu, gv)] = val;
+                    }
+                }
+            },
             bossId: bId,
             arenaTheme: arenaTheme,
             backdrop: backdrop,

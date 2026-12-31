@@ -191,6 +191,36 @@
 
         function sync() {
             var st = (ctx.engine && typeof ctx.engine.getSiegeState === 'function') ? ctx.engine.getSiegeState() : null;
+            if (st && st.isAssault && !st.settled) {
+                clearInterAutoTimer();
+                if (modalEl.style.display !== 'none') modalEl.style.display = 'none';
+                lastModalSig = '';
+                var g = st.gate || { hpPct: 0, destroyed: true };
+                var t = st.assaultTower || { hpPct: 100, invulnerable: true, destroyed: false };
+                var aSig = ['assault', st.phase, st.gateBreached ? 1 : 0, g.hpPct, t.hpPct, st.aliveArchers, st.aliveDefenders, st.reinforce2Spawned ? 1 : 0].join('|');
+                if (panelEl.style.display !== 'block') panelEl.style.display = 'block';
+                if (aSig !== lastPanelSig) {
+                    lastPanelSig = aSig;
+                    var phaseTxt = st.phase === 1 ? '階段 1：破門強攻' : (st.phase === 2 ? '階段 2：內城突破' : '階段 3：奪塔總攻');
+                    var archerCls = st.aliveArchers > 0 ? 'is-danger' : 'is-safe';
+                    var archerTxt = st.aliveArchers > 0 ? ('壓制中 ' + st.aliveArchers + '/' + st.totalArchers) : '壓制已解除';
+                    var gateCls = st.gateBreached ? 'is-safe' : 'is-busy';
+                    var gateTxt = st.gateBreached ? ('已突破（' + st.gateBreachedAtSec + 's）') : ('耐久 ' + g.hpPct + '%');
+                    var twCls = t.invulnerable ? 'is-safe' : (t.hpPct <= 55 ? 'is-danger' : 'is-busy');
+                    var twTxt = t.invulnerable ? '城門保護中' : ('耐久 ' + t.hpPct + '%');
+                    panelEl.innerHTML = '<div class="rpg-sg-head">'
+                        + '<span class="rpg-sg-title">風木破門攻城</span>'
+                        + '<span class="rpg-sg-badge">' + phaseTxt + '</span>'
+                        + '</div>'
+                        + '<div class="rpg-sg-lanes">'
+                        + '<div class="rpg-sg-lane"><div class="rpg-sg-lane-l"><span class="rpg-sg-lane-name" style="color:#f59e0b">風木城門</span><span class="rpg-sg-lane-def">' + (st.gateBreached ? '內城通道已開啟' : '擊破以開放內城') + '</span></div><span class="rpg-sg-threat ' + gateCls + '">' + gateTxt + '</span></div>'
+                        + '<div class="rpg-sg-lane' + (st.aliveArchers > 0 ? ' is-alert' : '') + '"><div class="rpg-sg-lane-l"><span class="rpg-sg-lane-name" style="color:#fb7185">城牆火焰弓手</span><span class="rpg-sg-lane-def">' + (st.aliveArchers > 0 ? '週期性箭雨齊射' : '兩翼箭樓已肅清') + '</span></div><span class="rpg-sg-threat ' + archerCls + '">' + archerTxt + '</span></div>'
+                        + '<div class="rpg-sg-lane"><div class="rpg-sg-lane-l"><span class="rpg-sg-lane-name" style="color:#fde047">風木守護塔</span><span class="rpg-sg-lane-def">' + (st.reinforce2Spawned ? '總督衛隊死守中' : '摧毀即奪勝') + '</span></div><span class="rpg-sg-threat ' + twCls + '">' + twTxt + '</span></div>'
+                        + '</div>'
+                        + '<div style="font-size:10px;color:#bcae8f;display:flex;justify-content:space-between"><span>剩餘守軍：' + st.aliveDefenders + ' 敵</span><span>已擊殺：' + st.kills + '</span></div>';
+                }
+                return;
+            }
             if (!st || !st.isEndless || st.settled) {
                 clearInterAutoTimer();
                 if (panelEl.style.display !== 'none') panelEl.style.display = 'none';

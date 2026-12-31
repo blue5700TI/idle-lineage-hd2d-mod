@@ -881,6 +881,7 @@
             siegeVariant: (config.bossHallConfig && config.bossHallConfig.siegeVariant) || 'standard',
             siegeDeployment: (config.bossHallConfig && config.bossHallConfig.siegeDeployment) || null,
             siegeDeploymentPreset: (config.bossHallConfig && config.bossHallConfig.siegeDeploymentPreset) || 'balanced',
+            siegeEntryScope: (config.bossHallConfig && config.bossHallConfig.siegeEntryScope) || '',
             rush: null // 連戰資訊只由 setMap 帶入，每次換場都重設
         };
         var hallTracker = null;
@@ -1590,6 +1591,33 @@
                 objectiveController.cleanup();
             }
             objectiveController = null;
+            var assaultApi = root.MOD_RPG_SIEGE_ASSAULT;
+            if (map && map.isSiegeAssault && assaultApi && typeof assaultApi.createAssaultObjectiveController === 'function') {
+                objectiveController = assaultApi.createAssaultObjectiveController({
+                    state: state,
+                    player: player,
+                    map: map,
+                    hallConfig: hallConfig,
+                    isLiveSyncMode: function () { return liveSyncMode; },
+                    rng: rng,
+                    MOB_STATES: MOB_STATES,
+                    COMPANION_STATES: COMPANION_STATES,
+                    sessionTag: sessionTag,
+                    getMapRunSeq: function () { return mapRunSeq; },
+                    countMercs: countMercs,
+                    createMobInstance: createMobInstance,
+                    emit: emit,
+                    claimHallSettlement: claimHallSettlement,
+                    getHallTracker: function () { return hallTracker; },
+                    damagePlayer: damagePlayer,
+                    damageCompanion: damageCompanion,
+                    clearAilments: clearAilments,
+                    isInSafeZone: isInSafeZone,
+                    dist2D: dist2D
+                });
+                objectiveController.init();
+                return true;
+            }
             if (map && map.isSiegeDefense && siegeApi && typeof siegeApi.createSiegeObjectiveController === 'function') {
                 objectiveController = siegeApi.createSiegeObjectiveController({
                     state: state,
@@ -2209,6 +2237,10 @@
                     }
                     emit({ type: 'boss_stance_reflect', mobUid: mob.uid, mobName: mob.name, sourceUid: srcUidR, dmg: reflectDmg, u: mob.u, v: mob.v });
                 }
+            }
+            if (mob.invulnerable) {
+                emit({ type: 'damage_number', target: 'mob', sourceUid: meta.sourceUid || 'player', mobUid: mob.uid, u: mob.u, v: mob.v, dmg: 0, actualDmg: 0, hit: false, immune: true });
+                return false;
             }
             var actualDmg = Math.min(dmg, mob.hp);
             mob.hp = Math.max(0, mob.hp - dmg);
@@ -3290,19 +3322,19 @@
             }
             if (nearestOrb) return nearestOrb;
 
-            // 若隊長手動鎖定特定存活目標，協助模式優先集火隊長目標（不受 BOSS 專攻強覆蓋）
+            // 若隊長手動鎖定特定存活目標，協助模式優先集火隊長目標（不受 BOSS 專攻強覆蓋，但排除無敵建築）
             var playerTgt = findMob(state.targetMobUid);
-            if ((!intent || intent.order !== 'free') && playerTgt && playerTgt.state !== MOB_STATES.DEAD && playerTgt.state !== MOB_STATES.LEASH) {
+            if ((!intent || intent.order !== 'free') && playerTgt && !playerTgt.invulnerable && playerTgt.state !== MOB_STATES.DEAD && playerTgt.state !== MOB_STATES.LEASH) {
                 if (dist2D(player.u, player.v, playerTgt.u, playerTgt.v) <= maxFollow) {
                     if (effMode === TACTIC_MODES.ASSIST) return playerTgt;
                 }
             }
 
-            // BOSS 討伐專攻：在合法範圍內優先鎖定存活首領
+            // BOSS 討伐專攻：在合法範圍內優先鎖定存活首領（排除無敵目標）
             if (!state.manualTacticOverride && (!intent || intent.order === 'template') && state.tacticProfile && state.tacticProfile.active && state.tacticProfile.targetPriority === 'boss') {
                 for (var bi = 0; bi < state.mobs.length; bi++) {
                     var bm = state.mobs[bi];
-                    if (!bm || bm.state === MOB_STATES.DEAD || bm.state === MOB_STATES.LEASH) continue;
+                    if (!bm || bm.invulnerable || bm.state === MOB_STATES.DEAD || bm.state === MOB_STATES.LEASH) continue;
                     if (bm.role === 'boss' && dist2D(player.u, player.v, bm.u, bm.v) <= 12.0) {
                         return bm;
                     }
@@ -3346,7 +3378,7 @@
 
             // 保留目前仍合法且在有效追擊距離內的既有目標，避免每次刷新戰術設定無故切換目標
             var existingTgt = findMob(comp.targetMobUid);
-            if (existingTgt && existingTgt.state !== MOB_STATES.DEAD && existingTgt.state !== MOB_STATES.LEASH) {
+            if (existingTgt && !existingTgt.invulnerable && existingTgt.state !== MOB_STATES.DEAD && existingTgt.state !== MOB_STATES.LEASH) {
                 var keepMax = effMode === TACTIC_MODES.GUARD ? 5.5 : 8.5;
                 if (dist2D(player.u, player.v, existingTgt.u, existingTgt.v) <= keepMax) {
                     return existingTgt;
@@ -3916,7 +3948,10 @@
                             c.state = COMPANION_STATES.CHASE;
                             // 近戰貼身包圍、黑暗妖精繞背、遠程站外圈，避免全隊重疊於怪物同一像素點
                             var siege = getSiegeSpot(c, tgt);
-                            moveEntityToward(c, siege.u, siege.v, c.speed * focusSpeedMult, dtSec);
+                            var wpChase = (objectiveController && typeof objectiveController.getChaseWaypoint === 'function')
+                                ? objectiveController.getChaseWaypoint(c, tgt)
+                                : null;
+                            moveEntityToward(c, wpChase ? wpChase.u : siege.u, wpChase ? wpChase.v : siege.v, c.speed * focusSpeedMult, dtSec);
                             c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
                         }
                     }
@@ -4186,7 +4221,7 @@
                 var candidates = [];
                 for (var ci = 0; ci < state.mobs.length; ci++) {
                     var cm = state.mobs[ci];
-                    if (cm.state === MOB_STATES.DEAD) continue;
+                    if (cm.state === MOB_STATES.DEAD || cm.invulnerable) continue;
                     var cd = dist2D(player.u, player.v, cm.u, cm.v);
                     if (cd <= maxCycleDist) candidates.push({ mob: cm, dist: cd });
                 }
@@ -5130,6 +5165,8 @@
                     continue;
                 }
 
+                if (m.isSiegeStructure || m.isWallArcher) continue;
+
                 if (m.stunUntil > state.simTimeSec) {
                     m.castState = null;
                     m.waveQueue = 0;
@@ -5932,6 +5969,7 @@
                 hallConfig.siegeVariant = bossHallOpts.siegeVariant || 'standard';
                 hallConfig.siegeDeployment = bossHallOpts.siegeDeployment || null;
                 hallConfig.siegeDeploymentPreset = bossHallOpts.siegeDeploymentPreset || 'balanced';
+                hallConfig.siegeEntryScope = bossHallOpts.siegeEntryScope || '';
                 if (pickLootOpts(bossHallOpts) !== undefined) setBossLootOpts(pickLootOpts(bossHallOpts));
             } else if (!map.isBossHall) {
                 hallConfig.difficulty = null;
@@ -5941,6 +5979,7 @@
                 hallConfig.siegeVariant = 'standard';
                 hallConfig.siegeDeployment = null;
                 hallConfig.siegeDeploymentPreset = 'balanced';
+                hallConfig.siegeEntryScope = '';
                 setBossLootOpts(null);
             }
             hallConfig.rush = (bossHallOpts && bossHallOpts.rush) || null; // 沒帶就是一般場，祝福不沿用

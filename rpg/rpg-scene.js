@@ -5,32 +5,31 @@
 (function (root) {
     'use strict';
 
-    // v6.0.3 P2-4：統一以 rpg-bundle-manifest.js（帶內容雜湊 ?v=）為單一圖集來源，僅保留精簡結構後備
     var BUNDLES = root.MOD_RPG_BUNDLES || {
-        arenaBackdrops: {},
-        phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
+        arenaBackdrops: {}, phaserUrl: 'vendor/phaser.min.js?v=3.87.0',
         dkSpec: { idle: 6, walk: 4, atk: 6, sk: 7, hurt: 2, death: 5, deathBundle: 'zoneBoss' }
     };
     var PHASER_URL = BUNDLES.phaserUrl || 'vendor/phaser.min.js?v=3.87.0';
     var SUBMODULE_DEFS = [
-        { url: 'rpg/map-prototype.js?v=ecd8738fbb', globalKey: 'MOD_MAPS' },
+        { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-companion-ai.js?v=7ecfb425b4', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=62b7c1dea3', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=33c6bbe52a', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=143e621d8d', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=c7a1cc1973', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=ea74d75904', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=76a1ce2a57', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-hud.js?v=f8fdcfb918', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=3de4677267', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=6cb714bb12', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
-        { url: 'rpg/rpg-siege-hud.js?v=68d7bc4015', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=d82086131e', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-siege-assault.js?v=4888af5b62', globalKey: 'MOD_RPG_SIEGE_ASSAULT', optional: true },
+        { url: 'rpg/rpg-siege-hud.js?v=292ac68e43', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
+        { url: 'rpg/rpg-scene-assets.js?v=3b5db4ca49', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=533f20c91f', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=55c8714805', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-vfx.js?v=07efd4bc2f', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;

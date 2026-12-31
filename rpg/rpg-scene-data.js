@@ -672,7 +672,9 @@
         '魔熊': { folder: '魔熊', walk: 4, idle: 2, atk: 4, skill: 0, hurt: 1, death: 4 },
         // v5.9.0 肯特守城戰：原廠 8 向攻城精銳（經 ANIM_MANIFEST 驗證 0-404）
         '暴風之刃': { folder: '暴風之刃', walk: 4, idle: 6, atk: 5, skill: 0, hurt: 2, death: 2 },
-        '毒蛇之牙': { folder: '毒蛇之牙', walk: 6, idle: 7, atk: 6, skill: 6, hurt: 2, death: 6 }
+        '毒蛇之牙': { folder: '毒蛇之牙', walk: 6, idle: 7, atk: 6, skill: 6, hurt: 2, death: 6 },
+        // v6.1.0 風木破門攻城戰：原廠 8 向城牆弓手（經 ANIM_MANIFEST 驗證 0-404）
+        '火焰弓箭手': { folder: '火焰弓箭手', walk: 6, idle: 6, atk: 6, skill: 6, hurt: 2, death: 6 }
     };
     var COMPANIONS_BUNDLE_ANIM_OWNED = {
         '杜賓狗': true, '狼': true, '熊': true, '魔熊': true
@@ -705,7 +707,16 @@
         '暗黑黑騎士':           { idle: 4, atk: 5, sk: 0, hurt: 2, death: 6, stride: 1, deathStride: 1, scaleHd: 0.96, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.84 },
         '受詛咒的黑暗妖精騎士': { idle: 8, atk: 7, sk: 8, hurt: 2, death: 7, stride: 1, deathStride: 2, scaleHd: 0.96, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.84 },
         '暗殺軍王史雷佛':       { idle: 7, atk: 7, sk: 9, hurt: 2, death: 8, stride: 1, deathStride: 2, giantBoss: true, scaleHd: 1.18, scaleClassic: 1.04, anchorOx: 0.50, anchorOy: 0.84 },
-        '墳墓守護者騎士':       { idle: 6, atk: 6, sk: 6, hurt: 2, death: 7, stride: 1, deathStride: 2, scaleHd: 1.02, scaleClassic: 0.90, anchorOx: 0.50, anchorOy: 0.84 }
+        '墳墓守護者騎士':       { idle: 6, atk: 6, sk: 6, hurt: 2, death: 7, stride: 1, deathStride: 2, scaleHd: 1.02, scaleClassic: 0.90, anchorOx: 0.50, anchorOy: 0.84 },
+        // v6.1.0 風木破門攻城戰：風木城門、風木守護塔、城牆弓手與內城守軍（全數核對 ANIM_MANIFEST，零 404）
+        '風木城門':             { idle: 1, atk: 0, sk: 0, hurt: 0, death: 2, stride: 1, deathStride: 1, scaleHd: 1.15, scaleClassic: 1.00, anchorOx: 0.50, anchorOy: 0.85 },
+        '風木守護塔':           { idle: 1, atk: 0, sk: 0, hurt: 0, death: 10, stride: 1, deathStride: 2, scaleHd: 1.05, scaleClassic: 0.92, anchorOx: 0.50, anchorOy: 0.88 },
+        '暗黑火焰弓箭手':       { idle: 8, atk: 8, sk: 0, hurt: 2, death: 8, stride: 1, deathStride: 2, scaleHd: 0.96, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.84 },
+        '拉斯塔巴德守門人':     { idle: 8, atk: 7, sk: 0, hurt: 2, death: 8, stride: 1, deathStride: 1, scaleHd: 0.96, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.84 },
+        '拉斯塔巴德近衛隊':     { idle: 8, atk: 7, sk: 0, hurt: 2, death: 8, stride: 1, deathStride: 1, scaleHd: 0.96, scaleClassic: 0.86, anchorOx: 0.50, anchorOy: 0.84 },
+        '拉斯塔巴德近衛隊隊長': { idle: 8, atk: 6, sk: 8, hurt: 2, death: 8, stride: 1, deathStride: 2, scaleHd: 1.06, scaleClassic: 0.94, anchorOx: 0.50, anchorOy: 0.84 },
+        '血騎士':               { idle: 8, atk: 8, sk: 8, hurt: 2, death: 7, stride: 1, deathStride: 2, scaleHd: 1.02, scaleClassic: 0.90, anchorOx: 0.50, anchorOy: 0.84 },
+        '冥法軍王海露拜':       { idle: 8, atk: 8, sk: 8, hurt: 2, death: 8, stride: 1, deathStride: 2, scaleHd: 1.12, scaleClassic: 0.98, anchorOx: 0.50, anchorOy: 0.84 }
     };
     var MORPHS_WITH_WEAPON_LAYER = {
         '死亡騎士': true, '烈焰的死亡騎士': true, '真死亡騎士 冥皇丹特斯': true,

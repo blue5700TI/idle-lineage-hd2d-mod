@@ -1281,6 +1281,17 @@
                             ? ('已迎擊狂潮！下輪敵軍強化，獎勵倍率提升至 ×' + Number(ev.escalateRewardMult || 1).toFixed(2))
                             : ('城防修復完成：守護塔回復 +' + Math.floor(ev.healed || 0) + ' 耐久！'),
                         ev.choice === 'escalate' ? '#fca5a5' : '#86efac');
+                    } else if (ev.type === 'siege_assault_phase' || ev.type === 'siege_assault_reinforce' || ev.type === 'siege_archer_down') {
+                        if (ev.banner) ctx.hud.appendLog(ev.banner, ev.type === 'siege_archer_down' ? '#86efac' : '#fde047');
+                        if (ev.title && ctx.hud.showToast) ctx.hud.showToast(ev.title, '#fde68a');
+                    } else if (ev.type === 'siege_gate_breached') {
+                        var gbPos = iso.gridToWorld(15.6, 14.8, originX, originY);
+                        this.spawnFloatingText(gbPos.x, gbPos.y - 96, '風木城門已破！突入內城！', '#fde047', 18, { style: 'ult' });
+                        if (allowVfx) this.activeVfx.push({ kind: 'shock_ring', x: gbPos.x, y: gbPos.y, radiusPx: 145, color: 0xf59e0b, ttl: 0.65, maxTtl: 0.65 });
+                        ctx.hud.appendLog(ev.banner || '風木城門已轟然倒塌！', '#fde047');
+                    } else if (ev.type === 'siege_arrow_volley_fire') {
+                        var vfPos = iso.gridToWorld(ev.u || 17, ev.v || 15, originX, originY);
+                        if (allowVfx) this.activeVfx.push({ kind: 'shock_ring', x: vfPos.x, y: vfPos.y, radiusPx: Math.round((ev.radius || 2.4) * 44), color: 0xf97316, ttl: 0.42, maxTtl: 0.42 });
                     }
                 }
                 ctx.hud.syncHud();
@@ -1539,6 +1550,22 @@
                 } else {
                     if (this.siegeTowerSprite && this.siegeTowerSprite.visible) this.siegeTowerSprite.setVisible(false);
                     if (this.siegeTowerLabel && this.siegeTowerLabel.visible) this.siegeTowerLabel.setVisible(false);
+                }
+                // v6.1.0 風木破門攻城戰：城牆弓手箭雨預警紅圈
+                if (siegeSt && siegeSt.isAssault && Array.isArray(siegeSt.activeVolleys) && siegeSt.activeVolleys.length) {
+                    for (var avi = 0; avi < siegeSt.activeVolleys.length; avi++) {
+                        var av = siegeSt.activeVolleys[avi];
+                        var avPos = iso.gridToWorld(av.u, av.v, originX, originY);
+                        var avProg = Math.max(0.05, Math.min(1, (av.elapsed || 0) / Math.max(0.2, av.duration || 1.65)));
+                        var avRx = Math.round((av.radius || 2.45) * 46);
+                        var avRy = Math.round(avRx * 0.5);
+                        og.fillStyle(0xdc2626, 0.14 + avProg * 0.22);
+                        og.fillEllipse(avPos.x, avPos.y, avRx * 2, avRy * 2);
+                        og.lineStyle(2.4, avProg > 0.72 ? 0xef4444 : 0xf97316, 0.55 + avProg * 0.42);
+                        og.strokeEllipse(avPos.x, avPos.y, avRx * 2, avRy * 2);
+                        og.lineStyle(1.8, 0xfde047, 0.65);
+                        og.strokeEllipse(avPos.x, avPos.y, Math.max(12, Math.round(avRx * 2 * avProg)), Math.max(6, Math.round(avRy * 2 * avProg)));
+                    }
                 }
 
                 // v5.2.0 首領半血狂暴（<= 50% HP）地面威壓脈衝（保留於 vg 兼容單元測試守門，透明度 <= 0.34）

@@ -10,7 +10,7 @@
         var { engine, saveBridge, hallState, bossHallApi, bossHallLedger, hudLayer } = scene;
         var {
             enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
-            startKentSiegeDefense, getSiegeLedger,
+            startKentSiegeDefense, getSiegeLedger, getAssaultLedger,
             openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         } = deps.hall;
@@ -24,25 +24,41 @@
         }
 
         function settleKentSiegeResult(won, report) {
-            var sgLedger = (typeof getSiegeLedger === 'function') ? getSiegeLedger() : null;
+            var isAssault = !!(report && report.isSiegeAssault);
+            var sgLedger = isAssault
+                ? ((typeof getAssaultLedger === 'function') ? getAssaultLedger() : null)
+                : ((typeof getSiegeLedger === 'function') ? getSiegeLedger() : null);
             var sSum = report.siegeSummary || {};
-            var isEndless = !!(sSum.isEndless || report.isEndlessSiege);
+            var aSum = report.assaultSummary || {};
+            var isEndless = !isAssault && !!(sSum.isEndless || report.isEndlessSiege);
             var payout = report.siegePayout || null;
             var settledAt = Date.now();
-            var hasFormalPayout = !!(report.formalMode && payout && payout.runId && (won || (isEndless && (sSum.wavesCleared || 0) >= 5)));
+            var isFormalValid = !!(report.formalMode && (!isAssault || report.difficulty === 'authentic'));
+            var hasFormalPayout = !!(isFormalValid && payout && payout.runId && (won || (isEndless && (sSum.wavesCleared || 0) >= 5)));
             var commitOk = !hasFormalPayout;
             var recorded = false;
-            var scope = (typeof scene.resolveLedgerScopeKey === 'function') ? scene.resolveLedgerScopeKey() : 'default';
+            var curScopeNow = (typeof scene.resolveLedgerScopeKey === 'function') ? scene.resolveLedgerScopeKey() : 'default';
+            var rawEntryScope = (typeof report.entryScope === 'string') ? report.entryScope.trim() : '';
+            var missingFormalScope = !!(report.formalMode && isAssault && !rawEntryScope);
+            var scope = rawEntryScope || curScopeNow;
+            var isTrialSandbox = !!(hallState && hallState.trialLabel);
 
             function attemptSiegeCommit() {
-                if (recorded || (typeof scene.resolveLedgerScopeKey === 'function' && scope !== scene.resolveLedgerScopeKey())) return false;
+                if (recorded) return false;
+                if (missingFormalScope || (typeof scene.resolveLedgerScopeKey === 'function' && scope !== scene.resolveLedgerScopeKey())) {
+                    report.writeSkipped = true;
+                    report.retrySiege = null;
+                    appendLog('警告：' + (missingFormalScope ? '缺少開戰角色識別' : '偵測到已切換角色') + '，已中止' + (isAssault ? '風木破門攻城' : '肯特守城') + '獎勵與戰績寫入以防串帳。', '#f87171');
+                    showBattleReportModal(report, null);
+                    return false;
+                }
                 if (hasFormalPayout && !commitOk) {
                     if (saveBridge && typeof saveBridge.commitSiegePayout === 'function' && payout && payout.runId) {
                         var cp = saveBridge.commitSiegePayout(payout.runId, payout);
                         commitOk = !!(cp && cp.ok);
                         if (!commitOk) {
                             report.writeSkipped = true;
-                            appendLog('警告：肯特守城獎勵寫入正式存檔失敗（' + translateSyncError(cp && cp.reason) + '），可於戰報點擊重試。', '#f87171');
+                            appendLog('警告：' + (isAssault ? '風木破門攻城' : '肯特守城') + '獎勵寫入正式存檔失敗（' + translateSyncError(cp && cp.reason) + '），可於戰報點擊重試。', '#f87171');
                         } else {
                             report.writeSkipped = false;
                         }
@@ -53,15 +69,26 @@
                 }
                 var rec = null;
                 if (!hasFormalPayout || commitOk) {
-                    rec = sgLedger ? sgLedger.recordDefenseResult({
-                        won: won,
-                        isEndless: isEndless,
-                        wavesCleared: sSum.wavesCleared || 0,
-                        lineupLabel: sSum.lineupLabel || '',
-                        formalMode: !!report.formalMode,
-                        towerHpPct: sSum.towerHpPct || 0,
-                        elapsedSec: report.elapsedSec || 0
-                    }, settledAt) : { ok: true };
+                    if (isTrialSandbox) {
+                        rec = { ok: true, skippedTrial: true };
+                    } else if (isAssault) {
+                        rec = (sgLedger && sgLedger.recordAssaultResult) ? sgLedger.recordAssaultResult({
+                            won: won,
+                            formalMode: isFormalValid,
+                            elapsedSec: report.elapsedSec || 0,
+                            archersCleared: aSum.archersCleared || 0
+                        }, settledAt) : { ok: true };
+                    } else {
+                        rec = sgLedger ? sgLedger.recordDefenseResult({
+                            won: won,
+                            isEndless: isEndless,
+                            wavesCleared: sSum.wavesCleared || 0,
+                            lineupLabel: sSum.lineupLabel || '',
+                            formalMode: !!report.formalMode,
+                            towerHpPct: sSum.towerHpPct || 0,
+                            elapsedSec: report.elapsedSec || 0
+                        }, settledAt) : { ok: true };
+                    }
                     recorded = !!(rec && rec.ok !== false);
                     if (rec && rec.state && isEndless) {
                         sSum.bestEndlessWave = rec.state.endlessBestWave || sSum.wavesCleared || 0;
@@ -78,7 +105,7 @@
 
         function handleBossHallCleared(report) {
             attachDpsSummary(report);
-            if (report && report.isSiegeDefense) {
+            if (report && (report.isSiegeDefense || report.isSiegeAssault)) {
                 settleKentSiegeResult(true, report);
                 return;
             }
@@ -175,7 +202,7 @@
 
         function handleBossHallFailed(report) {
             attachDpsSummary(report);
-            if (report && report.isSiegeDefense) {
+            if (report && (report.isSiegeDefense || report.isSiegeAssault)) {
                 settleKentSiegeResult(false, report);
                 return;
             }
@@ -232,7 +259,9 @@
             if (repCloseEl) repCloseEl.style.visibility = isDeadInBossHall() ? 'hidden' : '';
             var isWin = report.outcome === 'victory';
             if (battleReportTitleEl) {
-                if (report.isSiegeDefense) {
+                if (report.isSiegeAssault) {
+                    battleReportTitleEl.textContent = (isWin ? '風木破門攻城勝利｜' : '風木破門攻城敗退｜') + (report.difficultyLabel || (report.formalMode ? '正式破門攻城' : '破門演練'));
+                } else if (report.isSiegeDefense) {
                     battleReportTitleEl.textContent = (isWin ? '肯特守城勝利｜' : '肯特守城敗退｜') + (report.difficultyLabel || (report.formalMode ? '正式守城' : '守城演練'));
                 } else {
                     battleReportTitleEl.textContent = (isWin ? '討伐勝利｜' : '討伐敗退｜') + report.bossName + '（' + (report.difficultyLabel || report.difficulty) + '）';
@@ -363,7 +392,17 @@
                     + '</div>';
             }
             var siegeSumHtml = '';
-            if (report.isSiegeDefense && report.siegeSummary) {
+            if (report.isSiegeAssault && report.assaultSummary) {
+                var asg = report.assaultSummary;
+                var asHead = isWin
+                    ? ('✦ 風木破門攻城勝利！成功擊破【風木守護塔】（破門耗時 ' + (asg.gateBreachedAtSec || 0) + 's｜清剿城牆弓手 ' + (asg.archersCleared || 0) + '/' + (asg.totalArchers || 4) + '｜總擊殺 ' + (asg.kills || 0) + ' 敵）')
+                    : ('風木破門攻城失利（止步階段 ' + (asg.phase || 1) + '｜城門' + (asg.gateBreached ? '已破' : ('餘 ' + (asg.gateHpPct || 0) + '%')) + '｜演武絕不更動原版城堡歸屬）');
+                siegeSumHtml = '<div id="rpg-rep-siege" class="rpg-rep-rush-banner">'
+                    + asHead
+                    + (isWin && report.writeSkipped ? '<br>攻城獎勵尚未入帳，請在離開戰報前重試。' : (isWin && report.retrySiege ? '<br>獎勵已入帳，攻城戰績尚未儲存。' : ''))
+                    + (report.retrySiege ? '<button id="rpg-rep-siege-claim" class="rpg-rep-btn is-primary" type="button" style="margin-left:8px">' + (report.writeSkipped ? '重新領獎' : '補登戰績') + '</button>' : '')
+                    + '</div>';
+            } else if (report.isSiegeDefense && report.siegeSummary) {
                 var sg = report.siegeSummary;
                 if (sg.isEndless) {
                     var ls = sg.laneStats || { nw: {}, ne: {}, tower: {} };
@@ -445,7 +484,7 @@
                 + '<div class="rpg-rep-list">' + rows + '</div>'
                 + (report.toiSummary ? '' : lootHtml)
                 + '<div class="rpg-rep-actions">'
-                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.isSiegeDefense ? '再守肯特城' : (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場'))) + '</button>'
+                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.isSiegeAssault ? '再攻風木城' : (report.isSiegeDefense ? '再守肯特城' : (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')))) + '</button>'
                 + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
                 + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
                 + '  <button id="rpg-rep-exit-idle" class="rpg-rep-btn" type="button" style="border-color:#9e3c34;color:#f7c5be">返回放置</button>'
@@ -490,8 +529,8 @@
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
-                if (report.isSiegeDefense && typeof startKentSiegeDefense === 'function') {
-                    var sgVariantR = (report.siegeSummary && report.siegeSummary.isEndless) ? 'endless' : 'standard';
+                if ((report.isSiegeDefense || report.isSiegeAssault) && typeof startKentSiegeDefense === 'function') {
+                    var sgVariantR = report.isSiegeAssault ? 'windwood_assault' : ((report.siegeSummary && report.siegeSummary.isEndless) ? 'endless' : 'standard');
                     var sgRes = await startKentSiegeDefense(report.difficulty, report.formalMode, {
                         siegeVariant: sgVariantR,
                         siegeDeployment: hallState.siegePreDeployment || null,
@@ -499,6 +538,7 @@
                     });
                     if (sgRes && !sgRes.ok && sgRes.reason === 'cooldown') {
                         hallState.hallMode = 'siege';
+                        if (report.isSiegeAssault) hallState.siegeSubMode = 'windwood_assault';
                         openBossHallModal();
                     }
                 } else if (report.toiSummary && typeof startToiExpedition === 'function') {

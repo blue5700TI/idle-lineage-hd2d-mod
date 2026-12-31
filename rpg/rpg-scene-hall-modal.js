@@ -675,6 +675,7 @@
             var enabledLiveHere = false;
             try {
                 var bId = bossId || hallState.selectedBossId || 'blackelder';
+                if (bId === 'windwood_siege' || bId === 'kent_siege') { showToast('攻守城戰請由攻守城戰入口開啟', '#fbbf24'); reshowDefeatReportIfDead(); return { ok: false, reason: 'use_siege_entry' }; }
                 var diff = difficulty || hallState.selectedDifficulty || 'practice';
                 // P2-4：無論正式或練習模式，一律拒收非法難度參數
                 if (diff !== 'practice' && diff !== 'authentic' && diff !== 'heroic') {
@@ -923,7 +924,7 @@
                 + '<button type="button" id="rpg-hall-mode-single" class="rpg-hall-mode-tab' + (hallMode === 'single' ? ' is-on' : '') + '">單王討伐（' + (bossHallApi.BOSS_ORDER ? bossHallApi.BOSS_ORDER.length : 10) + ' 王）</button>'
                 + '<button type="button" id="rpg-hall-mode-rush" class="rpg-hall-mode-tab' + (hallMode === 'rush' ? ' is-on' : '') + '">連戰試煉（3 選 1 祝福）</button>'
                 + '<button type="button" id="rpg-hall-mode-toi" class="rpg-hall-mode-tab' + (hallMode === 'toi' ? ' is-on' : '') + '">傲慢之塔（7 層遠征）</button>'
-                + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">肯特守城（無盡雙線／3 波）</button>'
+                + '<button type="button" id="rpg-hall-mode-siege" class="rpg-hall-mode-tab' + (hallMode === 'siege' ? ' is-on' : '') + '">攻守城戰（肯特／風木）</button>'
                 + '<button type="button" id="rpg-hall-mode-chronicle" class="rpg-hall-mode-tab' + (hallMode === 'chronicle' ? ' is-on' : '') + '">亞丁英靈名冊</button>'
                 + '</div>';
             var makeTopbarHtml = function (emptyLabel) {
@@ -996,21 +997,33 @@
                     bindPendingAndCommonHallEvents();
                     return;
                 }
-                var siegeSubMode = hallState.siegeSubMode === 'standard' ? 'standard' : 'endless';
+                var siegeSubMode = (hallState.siegeSubMode === 'standard' || hallState.siegeSubMode === 'windwood_assault') ? hallState.siegeSubMode : 'endless';
                 hallState.siegeSubMode = siegeSubMode;
-                var sgLedger = getSiegeLedger();
-                var sgNow = Date.now();
-                var sgRec = sgLedger ? sgLedger.peekState() : { totalWins: 0, formalWins: 0, bestTowerPct: 0, bestSec: 0, endlessBestWave: 0 };
-                var sgCdLeft = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
+                var sgLedger = getSiegeLedger(), sgNow = Date.now(), sgRec = sgLedger ? sgLedger.peekState() : { totalWins: 0, formalWins: 0, bestTowerPct: 0, bestSec: 0, endlessBestWave: 0 }, sgCdLeft = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
                 var dbItemsRefS = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items : (root.DB && root.DB.items ? root.DB.items : {});
-                var siegeDropChips = (siegeApi.FOCUS_DROP_IDS || []).map(function (itemId) {
-                    var itDef = dbItemsRefS[itemId];
-                    return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>';
-                }).join('');
-                var subModeSwitchHtml = '<div style="display:flex;gap:6px;margin-bottom:6px">'
+                var siegeDropChips = (siegeApi.FOCUS_DROP_IDS || []).map(function (itemId) { var itDef = dbItemsRefS[itemId]; return '<span class="rpg-hall-drop-chip is-legend">✦ ' + escapeHtml((itDef && itDef.n) || itemId) + '</span>'; }).join('');
+                var subModeSwitchHtml = '<div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">'
                     + '<button type="button" id="rpg-siege-mode-endless" class="rpg-hall-mode-tab' + (siegeSubMode === 'endless' ? ' is-on' : '') + '">無盡守城：雙線軍團</button>'
                     + '<button type="button" id="rpg-siege-mode-standard" class="rpg-hall-mode-tab' + (siegeSubMode === 'standard' ? ' is-on' : '') + '">經典 3 波守城戰</button>'
+                    + '<button type="button" id="rpg-siege-mode-windwood" class="rpg-hall-mode-tab' + (siegeSubMode === 'windwood_assault' ? ' is-on' : '') + '">風木破門攻城戰</button>'
                     + '</div>';
+                var bindSiegeSubTabs = function () {
+                    var bE = bossHallBodyEl.querySelector('#rpg-siege-mode-endless'), bS = bossHallBodyEl.querySelector('#rpg-siege-mode-standard'), bW = bossHallBodyEl.querySelector('#rpg-siege-mode-windwood');
+                    if (bE) bE.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
+                    if (bS) bS.addEventListener('click', function () { hallState.siegeSubMode = 'standard'; renderBossHallModal(); });
+                    if (bW) bW.addEventListener('click', function () { hallState.siegeSubMode = 'windwood_assault'; renderBossHallModal(); });
+                };
+                if (siegeSubMode === 'windwood_assault') {
+                    var asApi = root.MOD_RPG_SIEGE_ASSAULT, asLedger = getAssaultLedger();
+                    bossHallBodyEl.innerHTML = makeTopbarHtml('未載入正式角色（僅可免費演練）') + subModeSwitchHtml
+                        + (asApi && asApi.buildHallPanelHtml ? asApi.buildHallPanelHtml({ rec: asLedger ? asLedger.peekState() : {}, cdLeft: asLedger ? asLedger.getCooldownLeftSec(sgNow) : 0, hasLiveRole: localHasLiveRole, dbItems: dbItemsRefS }) : '<div class="rpg-rush-bonus-box">風木破門攻城戰模組載入中。</div>')
+                        + hallFooterHtml;
+                    bindPendingAndCommonHallEvents(); bindSiegeSubTabs();
+                    var wwP = bossHallBodyEl.querySelector('#rpg-assault-windwood-practice'), wwF = bossHallBodyEl.querySelector('#rpg-assault-windwood-formal');
+                    if (wwP) wwP.addEventListener('click', function () { startKentSiegeDefense('practice', false, { siegeVariant: 'windwood_assault' }); });
+                    if (wwF) wwF.addEventListener('click', function () { startKentSiegeDefense('authentic', true, { siegeVariant: 'windwood_assault' }); });
+                    return;
+                }
 
                 if (siegeSubMode === 'endless') {
                     var activeMercs = (engine && engine.state && Array.isArray(engine.state.companions))
@@ -1118,10 +1131,7 @@
                         + '</div>'
                         + hallFooterHtml;
                     bindPendingAndCommonHallEvents();
-                    var swStd = bossHallBodyEl.querySelector('#rpg-siege-mode-standard');
-                    if (swStd) swStd.addEventListener('click', function () { hallState.siegeSubMode = 'standard'; renderBossHallModal(); });
-                    var swEnd = bossHallBodyEl.querySelector('#rpg-siege-mode-endless');
-                    if (swEnd) swEnd.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
+                    bindSiegeSubTabs();
                     var preBal = bossHallBodyEl.querySelector('#rpg-siege-pre-balanced');
                     if (preBal) preBal.addEventListener('click', function () {
                         hallState.siegeDeployPreset = 'balanced';
@@ -1147,21 +1157,9 @@
                         });
                     }
                     var endPracBtn = bossHallBodyEl.querySelector('#rpg-siege-endless-practice');
-                    if (endPracBtn) endPracBtn.addEventListener('click', function () {
-                        startKentSiegeDefense('practice', false, {
-                            siegeVariant: 'endless',
-                            siegeDeployment: Object.assign({}, hallState.siegePreDeployment),
-                            siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced'
-                        });
-                    });
+                    if (endPracBtn) endPracBtn.addEventListener('click', function () { startKentSiegeDefense('practice', false, { siegeVariant: 'endless', siegeDeployment: Object.assign({}, hallState.siegePreDeployment), siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced' }); });
                     var endFormBtn = bossHallBodyEl.querySelector('#rpg-siege-endless-formal');
-                    if (endFormBtn) endFormBtn.addEventListener('click', function () {
-                        startKentSiegeDefense('authentic', true, {
-                            siegeVariant: 'endless',
-                            siegeDeployment: Object.assign({}, hallState.siegePreDeployment),
-                            siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced'
-                        });
-                    });
+                    if (endFormBtn) endFormBtn.addEventListener('click', function () { startKentSiegeDefense('authentic', true, { siegeVariant: 'endless', siegeDeployment: Object.assign({}, hallState.siegePreDeployment), siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced' }); });
                     return;
                 }
 
@@ -1217,8 +1215,7 @@
                     + '</div>'
                     + hallFooterHtml;
                 bindPendingAndCommonHallEvents();
-                var swEndS = bossHallBodyEl.querySelector('#rpg-siege-mode-endless');
-                if (swEndS) swEndS.addEventListener('click', function () { hallState.siegeSubMode = 'endless'; renderBossHallModal(); });
+                bindSiegeSubTabs();
                 var sgPracBtn = bossHallBodyEl.querySelector('#rpg-siege-go-practice');
                 if (sgPracBtn) sgPracBtn.addEventListener('click', function () { startKentSiegeDefense('practice', false, { siegeVariant: 'standard' }); });
                 var sgFormBtn = bossHallBodyEl.querySelector('#rpg-siege-go-formal');
@@ -2142,108 +2139,91 @@
             return scene._siegeLedger;
         }
 
+        function getAssaultLedger() {
+            var asApi = root.MOD_RPG_SIEGE_ASSAULT;
+            if (!asApi || typeof asApi.createAssaultLedger !== 'function') return null;
+            if (!scene._assaultLedger) scene._assaultLedger = asApi.createAssaultLedger({ scopeKey: resolveLedgerScopeKey() });
+            if (typeof scene._assaultLedger.setScopeKey === 'function') scene._assaultLedger.setScopeKey(resolveLedgerScopeKey());
+            return scene._assaultLedger;
+        }
+
         async function startKentSiegeDefense(difficulty, formalMode, extraOpts) {
             if (hallEntering) return { ok: false, reason: 'entering_in_progress' };
-            var sgApi = root.MOD_RPG_SIEGE_DEFENSE;
-            if (!sgApi) return { ok: false, reason: 'siege_unavailable' };
             var ext = extraOpts || {};
-            var siegeVariant = ext.siegeVariant === 'endless' ? 'endless' : 'standard';
-            var siegeDeployment = ext.siegeDeployment || null;
-            var siegeDeploymentPreset = ext.siegeDeploymentPreset || 'balanced';
+            var isWindwoodAssault = ext.siegeVariant === 'windwood_assault';
+            var modeLabel = isWindwoodAssault ? '風木破門攻城' : '肯特守城';
+            var sgApi = isWindwoodAssault ? root.MOD_RPG_SIEGE_ASSAULT : root.MOD_RPG_SIEGE_DEFENSE;
+            if (!sgApi) return { ok: false, reason: 'siege_unavailable' };
+            var siegeVariant = isWindwoodAssault ? 'windwood_assault' : (ext.siegeVariant === 'endless' ? 'endless' : 'standard');
+            var siegeDeployment = ext.siegeDeployment || null, siegeDeploymentPreset = ext.siegeDeploymentPreset || 'balanced';
             hallEntering = true;
-            var enabledLiveHere = false;
-            try {
-                var diff = difficulty === 'authentic' ? 'authentic' : 'practice';
-                var wantFormal = !!formalMode;
-                if (wantFormal && hallState.trialLabel) {
-                    showToast('試穿沙盒僅限隔離演練，不可正式領獎', '#fbbf24');
-                    reshowDefeatReportIfDead();
-                    return { ok: false, reason: 'trial_mode_isolated' };
+            var enabledLiveHere = false, prevLiveSync = !!(saveBridge && saveBridge.getStats().liveSyncEnabled), prevFormalEntry = hallState.formalEntry, siegeLedgerPrevSnap = null;
+            var entryScope = resolveLedgerScopeKey(), sgLedger = isWindwoodAssault ? getAssaultLedger() : getSiegeLedger();
+            var restoreOnFail = async function () {
+                hallState.formalEntry = prevFormalEntry;
+                if (siegeLedgerPrevSnap && sgLedger) {
+                    var rr = null;
+                    try { rr = sgLedger.restoreSnapshot(siegeLedgerPrevSnap); } catch (eRs) { rr = { ok: false }; }
+                    if (!rr || rr.ok === false) showToast(modeLabel + '冷卻退還失敗，請檢查瀏覽器儲存空間', '#f87171');
+                    siegeLedgerPrevSnap = null;
                 }
-                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
-                var sgLedger = getSiegeLedger();
-                if (wantFormal) {
-                    if (!localHasLiveRole || !saveBridge) {
-                        showToast('請先載入正式角色再啟動正式肯特守城防禦', '#fbbf24');
-                        reshowDefeatReportIfDead();
-                        return { ok: false, reason: 'no_live_role' };
+                if (saveBridge) {
+                    if (enabledLiveHere) { try { saveBridge.disableLiveSync(); } catch (eDs) {} if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
+                    else if (prevLiveSync && !saveBridge.getStats().liveSyncEnabled && typeof saveBridge.enableLiveSync === 'function') {
+                        try { var rRe = await saveBridge.enableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(!!(rRe && rRe.ok)); } catch (eRe) { if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
                     }
+                }
+            };
+            try {
+                var wantFormal = !!formalMode;
+                var diff = wantFormal ? 'authentic' : (difficulty === 'authentic' ? 'authentic' : 'practice');
+                if (wantFormal && hallState.trialLabel) { showToast('試穿沙盒僅限隔離演練，不可正式領獎', '#fbbf24'); reshowDefeatReportIfDead(); return { ok: false, reason: 'trial_mode_isolated' }; }
+                var localHasLiveRole = !!(typeof player !== 'undefined' && player && player.cls && !hallState.trialLabel);
+                if (wantFormal) {
+                    if (!localHasLiveRole || !saveBridge) { showToast('請先載入正式角色再啟動正式' + modeLabel, '#fbbf24'); reshowDefeatReportIfDead(); return { ok: false, reason: 'no_live_role' }; }
+                    if (!sgLedger) { showToast(modeLabel + '帳本模組異常，無法啟動正式模式', '#f87171'); reshowDefeatReportIfDead(); return { ok: false, reason: 'ledger_unavailable' }; }
                     if (typeof saveBridge.canEnterLive === 'function') {
                         var cwS = saveBridge.canEnterLive();
                         if (!cwS || !cwS.ok) { showToast(translateSyncError(cwS && cwS.reason), '#fbbf24'); reshowDefeatReportIfDead(); return cwS || { ok: false, reason: 'not_active_writer' }; }
                     }
-                    var sgNow = Date.now();
-                    var sgCd = sgLedger ? sgLedger.getCooldownLeftSec(sgNow) : 0;
-                    if (sgCd > 0) {
-                        showToast('正式肯特守城領獎冷卻中（餘 ' + Math.ceil(sgCd / 60) + ' 分），可改點免費演練', '#fbbf24');
-                        return { ok: false, reason: 'cooldown', cdLeft: sgCd };
-                    }
+                    var sgNow = Date.now(), sgCd = sgLedger.getCooldownLeftSec(sgNow);
+                    if (sgCd > 0) { showToast('正式' + modeLabel + '領獎冷卻中（餘 ' + Math.ceil(sgCd / 60) + ' 分），可改點免費演練', '#fbbf24'); return { ok: false, reason: 'cooldown', cdLeft: sgCd }; }
                     var syncS = await ensureFormalLiveSync();
                     if (!syncS.ok) return syncS.res;
                     enabledLiveHere = syncS.enabledHere;
-                    var siegeLedgerPrevSnap = null;
-                    if (sgLedger) {
-                        var mkS = sgLedger.markFormalEntry(sgNow);
-                        if (!mkS || mkS.ok === false) {
-                            if (enabledLiveHere) { saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false); }
-                            showToast('守城帳本寫入失敗，無法啟動正式防禦', '#f87171');
-                            reshowDefeatReportIfDead();
-                            return { ok: false, reason: 'ledger_save_failed' };
-                        }
-                        siegeLedgerPrevSnap = mkS.prevSnapshot || null;
-                    }
-                } else if (saveBridge && saveBridge.getStats().liveSyncEnabled && localHasLiveRole) {
-                    saveBridge.disableLiveSync();
-                    if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
+                    if (resolveLedgerScopeKey() !== entryScope) { await restoreOnFail(); showToast('偵測到角色已切換，已中止正式' + modeLabel + '進場', '#f87171'); reshowDefeatReportIfDead(); return { ok: false, reason: 'role_changed' }; }
+                    var mkS = sgLedger.markFormalEntry(sgNow);
+                    if (!mkS || mkS.ok === false) { await restoreOnFail(); showToast(modeLabel + '帳本讀取或寫入失敗，無法啟動正式模式', '#f87171'); reshowDefeatReportIfDead(); return { ok: false, reason: (mkS && mkS.reason) || 'ledger_save_failed' }; }
+                    siegeLedgerPrevSnap = mkS.prevSnapshot || null;
+                } else if (saveBridge && prevLiveSync && localHasLiveRole) {
+                    saveBridge.disableLiveSync(); if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
                 }
 
-                var prevFormalEntry = hallState.formalEntry;
-                try {
-                    if (localHasLiveRole) {
-                        var syncedS = readSandboxPlayerPreset();
-                        applyPlayerStatsObj(syncedS);
-                    }
-                    engine.player.dead = false;
-                    engine.player.hp = engine.player.mhp;
-                    engine.player.mp = engine.player.mmp;
-                    engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
-
-                    hallState.activeRush = null;
-                    hallState.activeToi = null;
-                    hallState.formalEntry = wantFormal;
-                    if (bossHallModalEl) bossHallModalEl.style.display = 'none';
-                    syncModalOpenClass();
-
-                    switchMap('boss_hall', 1, null, null, {
-                        bossId: 'kent_siege',
-                        difficulty: diff,
-                        formalMode: wantFormal,
-                        oaths: [],
-                        rush: null,
-                        siegeVariant: siegeVariant,
-                        siegeDeployment: siegeDeployment,
-                        siegeDeploymentPreset: siegeDeploymentPreset
-                    });
-                } catch (eEnterSiege) {
-                    // P2-5：進場例外時立即退還正式守城冷卻、互通狀態與 hallState.formalEntry，絕不白扣冷卻
-                    hallState.formalEntry = prevFormalEntry;
-                    if (wantFormal && sgLedger && siegeLedgerPrevSnap) {
-                        try { sgLedger.restoreSnapshot(siegeLedgerPrevSnap); } catch (eRs) {}
-                    }
-                    if (enabledLiveHere && saveBridge) {
-                        try { saveBridge.disableLiveSync(); } catch (eDs) {}
-                        if (engine.setLiveSyncMode) engine.setLiveSyncMode(false);
-                    }
-                    showToast('進入肯特守城戰場時發生例外，未扣除冷卻時間', '#f87171');
-                    return { ok: false, reason: 'siege_enter_error' };
-                }
+                if (localHasLiveRole) applyPlayerStatsObj(readSandboxPlayerPreset());
+                engine.player.dead = false; engine.player.hp = engine.player.mhp; engine.player.mp = engine.player.mmp;
+                engine.player.unlimitedPracticePot = !wantFormal && localHasLiveRole;
+                hallState.activeRush = null; hallState.activeToi = null; hallState.formalEntry = wantFormal;
+                if (bossHallModalEl) bossHallModalEl.style.display = 'none';
+                syncModalOpenClass();
+                var swOk = switchMap('boss_hall', 1, null, null, {
+                    bossId: isWindwoodAssault ? 'windwood_siege' : 'kent_siege',
+                    difficulty: diff, formalMode: wantFormal, oaths: [], rush: null,
+                    siegeVariant: siegeVariant, siegeDeployment: siegeDeployment, siegeDeploymentPreset: siegeDeploymentPreset,
+                    siegeEntryScope: entryScope
+                });
+                if (swOk === false) throw new Error('switch_map_failed');
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 try { resetHallTactics(); syncBossHallTactics(true); } catch (eSgT) {}
-                appendLog(siegeVariant === 'endless'
-                    ? '【無盡守城：雙線軍團】開戰！三守點雙線迎敵，每 5 波可選擇修復城防或迎擊狂潮！'
-                    : '【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！', '#fde047');
+                appendLog(isWindwoodAssault
+                    ? '【風木破門攻城戰】開戰！強攻風木城門、閃避並清剿城牆弓手，擊破內城守護塔奪勝（不動原版城堡歸屬）！'
+                    : (siegeVariant === 'endless' ? '【無盡守城：雙線軍團】開戰！三守點雙線迎敵，每 5 波可選擇修復城防或迎擊狂潮！' : '【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！'), '#fde047');
                 syncHud();
-                return { ok: true, bossId: 'kent_siege', siegeVariant: siegeVariant, difficulty: diff, formalMode: wantFormal };
+                return { ok: true, bossId: isWindwoodAssault ? 'windwood_siege' : 'kent_siege', siegeVariant: siegeVariant, difficulty: diff, formalMode: wantFormal };
+            } catch (eEnterSiege) {
+                await restoreOnFail();
+                showToast('進入' + modeLabel + '戰場時發生例外，已還原狀態', '#f87171');
+                reshowDefeatReportIfDead();
+                return { ok: false, reason: 'siege_enter_error' };
             } finally {
                 hallEntering = false;
             }
@@ -2563,7 +2543,7 @@
         return {
             bindEntryControls, applyPlayerStatsObj, applySandboxPowerTier,
             enterBossHall, startBossRush, startToiExpedition, handleToiStageResult,
-            startKentSiegeDefense, getSiegeLedger,
+            startKentSiegeDefense, getSiegeLedger, getAssaultLedger,
             openBossHallModal, openRushBlessingModal,
             savePendingRushBonus, clearPendingRushBonus, claimPendingRushBonusByRunId
         };

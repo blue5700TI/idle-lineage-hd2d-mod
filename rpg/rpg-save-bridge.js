@@ -823,8 +823,12 @@
             if (!gate.ok) return { ok: false, reason: gate.reason };
             var lp = gate.player;
             var eventKey = 'toi_payout_' + rid;
+            var isSiegeEvent = eventKey.indexOf('toi_payout_siege_') === 0;
+            var bucketField = isSiegeEvent ? 'committedSiegeRuns' : 'committedToiRuns';
+            var bucketLimit = isSiegeEvent ? 500 : 200;
             var rtToiSet = runtime ? toiCommittedSet(runtime) : null;
-            if (settledToiRuns.has(eventKey) || (rtToiSet && rtToiSet.has(eventKey)) || (runtime && typeof runtime.hasClaimedEvent === 'function' && runtime.hasClaimedEvent(eventKey))) {
+            var persistedRuns = (lp.modBossSigils && Array.isArray(lp.modBossSigils[bucketField])) ? lp.modBossSigils[bucketField] : null;
+            if (settledToiRuns.has(eventKey) || (rtToiSet && rtToiSet.has(eventKey)) || (persistedRuns && persistedRuns.indexOf(eventKey) >= 0) || (runtime && typeof runtime.hasClaimedEvent === 'function' && runtime.hasClaimedEvent(eventKey))) {
                 return { ok: false, reason: 'duplicate_run_id', runId: rid };
             }
 
@@ -860,6 +864,16 @@
                 snapDropsAdded += cntAdd;
             }
 
+            if (!grantFailed) {
+                if (!lp.modBossSigils || typeof lp.modBossSigils !== 'object') lp.modBossSigils = {};
+                if (!Array.isArray(lp.modBossSigils[bucketField])) lp.modBossSigils[bucketField] = [];
+                if (lp.modBossSigils[bucketField].indexOf(eventKey) < 0) {
+                    lp.modBossSigils[bucketField].push(eventKey);
+                    if (lp.modBossSigils[bucketField].length > bucketLimit) {
+                        lp.modBossSigils[bucketField] = lp.modBossSigils[bucketField].slice(-bucketLimit);
+                    }
+                }
+            }
             bridgeState.dirty = true;
             if (grantFailed || !flushToDisk(true)) {
                 if (snapFull && typeof snapFull === 'object') {

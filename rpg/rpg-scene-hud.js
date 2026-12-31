@@ -1448,7 +1448,7 @@
                 oaths: Array.isArray(mapOpts.oaths) ? mapOpts.oaths.slice() : [],
                 rush: mapOpts.rush || null,
                 lootOpts: mapOpts.lootOpts || null,
-                siegeVariant: mapOpts.siegeVariant, siegeDeployment: mapOpts.siegeDeployment, siegeDeploymentPreset: mapOpts.siegeDeploymentPreset
+                siegeVariant: mapOpts.siegeVariant, siegeDeployment: mapOpts.siegeDeployment, siegeDeploymentPreset: mapOpts.siegeDeploymentPreset, siegeEntryScope: mapOpts.siegeEntryScope || ''
             } : null;
             engine.setMap(ctx.mapData, mobCountOverride || 12, bhCfg);
             if (spawnU != null && spawnV != null) {
@@ -1888,11 +1888,16 @@
                             rushStripEl.style.display = 'none';
                         }
                     }
-                    if (siegeStH && siegeStH.tower) {
+                    if (siegeStH && siegeStH.isAssault) {
+                        var asObj = (!siegeStH.gateBreached && siegeStH.gate) ? siegeStH.gate : (siegeStH.assaultTower || siegeStH.gate);
+                        if (asObj) {
+                            bossNameEl.textContent = (!siegeStH.gateBreached ? '風木城門・階段 1 破門' : ('風木守護塔・階段 ' + siegeStH.phase)) + '（弓手 ' + siegeStH.aliveArchers + '/' + siegeStH.totalArchers + '）';
+                            bossTagEl.textContent = siegeStH.formalMode ? '正式攻城' : '攻城演練'; bossTagEl.style.background = siegeStH.formalMode ? '#92400e' : '#0369a1';
+                            bossHpEl.style.width = Math.max(0, Math.min(100, (asObj.hp / Math.max(1, asObj.maxHp)) * 100)).toFixed(1) + '%'; bossHpTxtEl.textContent = asObj.name + ' ' + asObj.hp + ' / ' + asObj.maxHp + '（' + asObj.hpPct + '%）';
+                        }
+                    } else if (siegeStH && siegeStH.tower) {
                         var twH = siegeStH.tower;
-                        bossNameEl.textContent = siegeStH.isEndless
-                            ? ('無盡守城・第 ' + siegeStH.waveNumber + ' 波（第 ' + siegeStH.cycleNumber + ' 輪・' + siegeStH.aliveEnemies + ' 敵）')
-                            : ('肯特守護塔・第 ' + siegeStH.waveNumber + '/' + siegeStH.totalWaves + ' 波（' + siegeStH.aliveEnemies + ' 敵）');
+                        bossNameEl.textContent = siegeStH.isEndless ? ('無盡守城・第 ' + siegeStH.waveNumber + ' 波（第 ' + siegeStH.cycleNumber + ' 輪・' + siegeStH.aliveEnemies + ' 敵）') : ('肯特守護塔・第 ' + siegeStH.waveNumber + '/' + siegeStH.totalWaves + ' 波（' + siegeStH.aliveEnemies + ' 敵）');
                         bossTagEl.textContent = siegeStH.isEndless ? (siegeStH.formalMode ? '無盡正式' : '無盡演練') : (siegeStH.formalMode ? '正式守城' : '守城演練');
                         bossTagEl.style.background = siegeStH.formalMode ? '#92400e' : '#0369a1';
                         bossHpEl.style.width = Math.max(0, Math.min(100, (twH.hp / Math.max(1, twH.maxHp)) * 100)).toFixed(1) + '%';
@@ -2092,7 +2097,7 @@
             if (exitRetryBtnEl) {
                 var retryLbl = exitRetryBtnEl.querySelector('span');
                 var isToiFloor = !!(ctx.mapData && ctx.mapData.bossId && String(ctx.mapData.bossId).indexOf('toi_') === 0);
-                var retryTxt = (ctx.mapData && ctx.mapData.isSiegeDefense) ? '重新守城' : ((ctx.mapData && ctx.mapData.isBossHall) ? (isToiFloor ? '重新挑戰本層' : '重新挑戰本王') : '前往 BOSS 討伐殿堂');
+                var retryTxt = (ctx.mapData && ctx.mapData.isSiegeAssault) ? '重新攻城' : ((ctx.mapData && ctx.mapData.isSiegeDefense) ? '重新守城' : ((ctx.mapData && ctx.mapData.isBossHall) ? (isToiFloor ? '重新挑戰本層' : '重新挑戰本王') : '前往 BOSS 討伐殿堂'));
                 if (retryLbl) retryLbl.textContent = retryTxt; else exitRetryBtnEl.textContent = retryTxt;
             }
             if (sgNowE && sgNowE.isEndless && sgNowE.formalMode && !sgNowE.settled && (sgNowE.wavesCleared || 0) >= 5) showToast('注意：直接離場將放棄本場里程碑獎勵，請於每 5 波波間點擊「結算撤離」領獎！', '#fca5a5');
@@ -2131,9 +2136,9 @@
             });
             bindButton(exitRetryBtnEl, function () {
                 closeExitModal();
-                if (ctx.mapData && ctx.mapData.isSiegeDefense && typeof startKentSiegeDefense === 'function') {
+                if (ctx.mapData && (ctx.mapData.isSiegeDefense || ctx.mapData.isSiegeAssault) && typeof startKentSiegeDefense === 'function') {
                     var curSg = (engine && engine.getSiegeState) ? engine.getSiegeState() : null;
-                    startKentSiegeDefense((curSg && curSg.difficulty) || hallState.selectedDifficulty || 'practice', !!(curSg ? curSg.formalMode : hallState.formalEntry), { siegeVariant: (curSg && curSg.variant) || 'standard', siegeDeployment: hallState.siegePreDeployment || null, siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced' });
+                    startKentSiegeDefense((curSg && curSg.difficulty) || hallState.selectedDifficulty || 'practice', !!(curSg ? curSg.formalMode : hallState.formalEntry), { siegeVariant: ctx.mapData.isSiegeAssault ? 'windwood_assault' : ((curSg && curSg.variant) || 'standard'), siegeDeployment: hallState.siegePreDeployment || null, siegeDeploymentPreset: hallState.siegeDeployPreset || 'balanced' });
                 } else if (ctx.mapData && ctx.mapData.isBossHall) {
                     enterBossHall(hallState.selectedBossId, hallState.selectedDifficulty, hallState.formalEntry, false);
                 } else { openBossHallModal(); }

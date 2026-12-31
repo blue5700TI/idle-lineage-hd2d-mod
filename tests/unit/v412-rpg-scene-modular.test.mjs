@@ -33,6 +33,7 @@ test('v4.10.0 模組化版本與快取守門：14 支按需子模組皆帶 10 �
         ...RPG_SCENE_JS_FILES.slice(1, 7),
         'rpg/rpg-toi.js',
         'rpg/rpg-siege-defense.js',
+        'rpg/rpg-siege-assault.js',
         'rpg/rpg-siege-hud.js',
         ...RPG_SCENE_JS_FILES.slice(7)
     ];
@@ -51,7 +52,7 @@ test('v4.10.0 模組化版本與快取守門：14 支按需子模組皆帶 10 �
     require('../../rpg/rpg-scene.js');
     const keepUrls = globalThis.MOD_RPG.getKeepUrls();
     const subUrls = globalThis.MOD_RPG.getSubmoduleUrls();
-    assert.equal(subUrls.length, 18);
+    assert.equal(subUrls.length, 19);
     assert.deepEqual(subUrls.map(url => url.split('?')[0]), expectedSubs);
     for (const u of subUrls) {
         assert.ok(keepUrls.includes(u), `getKeepUrls 缺少子模組 ${u}`);

@@ -29,8 +29,8 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-97ac9c743a68';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1231-0100'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-f432cec07782';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1231-2029'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
@@ -129,7 +129,7 @@ async function reconcileCode(keep) {
     if (isRpgUi && !hasRpgUiInKeep) continue;
     if (isFont && !hasFontInKeep) continue;
     if (/\/vendor\/phaser\.min\.js$/.test(u.pathname) && !hasPhaserInKeep) continue;
-    if (/\/rpg\/(?:rpg-scene-[a-z0-9-]+|rpg-boss-ai|rpg-companion-ai|rpg-combat|rpg-toi|rpg-siege-defense|rpg-siege-hud|map-prototype|dev-console)\.js$/.test(u.pathname) && !hasRpgSubmodulesInKeep) continue;
+    if (/\/rpg\/(?:rpg-scene-[a-z0-9-]+|rpg-boss-ai|rpg-companion-ai|rpg-combat|rpg-toi|rpg-siege-defense|rpg-siege-assault|rpg-siege-hud|map-prototype|dev-console)\.js$/.test(u.pathname) && !hasRpgSubmodulesInKeep) continue;
     if (!keepSet.has(u.pathname + u.search)) await cache.delete(req);
   }
   // 舊制 code-<hash> 桶收尾:此訊息由頁面「載入完成後」送來,頁面需要的檔早已在載入期間
