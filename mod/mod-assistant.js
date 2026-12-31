@@ -385,6 +385,195 @@
         });
     }
 
+    var RARITY_RANK = Object.freeze({ mythic: 0, ancient: 1, legendary: 2, relic: 2, epic: 3, rare: 4, uncommon: 5, common: 6 });
+    var COLOR_CLASS_RARITY = Object.freeze({
+        'c-mythic': 'mythic', 'c-ancient': 'ancient', 'c-legend': 'legendary', 'c-legendary': 'legendary',
+        'c-relic': 'relic', 'c-epic': 'epic', 'c-rare': 'rare', 'c-uncommon': 'uncommon', 'c-common': 'common'
+    });
+    var POTION_IDS = Object.freeze({ potion_heal: 1, potion_strong: 1, potion_ult: 1 });
+
+    function formatDurationZh(ms) {
+        var totalMin = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+        if (totalMin < 1) return '未滿 1 分';
+        var hrs = Math.floor(totalMin / 60);
+        var mins = totalMin % 60;
+        if (hrs <= 0) return mins + ' 分';
+        return mins > 0 ? (hrs + ' 時 ' + mins + ' 分') : (hrs + ' 小時');
+    }
+
+    function safeGetStorage(explicit) {
+        if (explicit !== undefined) return explicit;
+        try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
+    }
+
+    function resolveLiveSlot(o) {
+        if (o && o.currentSlot != null) return Number(o.currentSlot) || 0;
+        try { if (typeof currentSlot !== 'undefined' && currentSlot != null) return Number(currentSlot) || 0; } catch (e) {}
+        return (root && root.currentSlot != null) ? (Number(root.currentSlot) || 0) : 0;
+    }
+
+    function resolveDbItems(o) {
+        if (o && o.dbItems) return o.dbItems;
+        try { if (typeof DB !== 'undefined' && DB && DB.items) return DB.items; } catch (e) {}
+        return (root && root.DB && root.DB.items) ? root.DB.items : {};
+    }
+
+    function inferDropRarity(di, def) {
+        if (def && (def.r || def.rarity)) return String(def.r || def.rarity);
+        if (di && di.rarity && RARITY_RANK[di.rarity] != null) return String(di.rarity);
+        var clsStr = String((di && di.c) || '').trim();
+        if (clsStr) {
+            var parts = clsStr.split(/\s+/);
+            for (var i = 0; i < parts.length; i++) {
+                if (COLOR_CLASS_RARITY[parts[i]]) return COLOR_CLASS_RARITY[parts[i]];
+            }
+        }
+        return 'common';
+    }
+
+    /**
+     * v6.2.0《晨間收菜精華戰報》— 純唯讀歸來三件事摘要（零寫入、零每日打卡、無紀錄不硬湊）
+     */
+    function buildMorningHarvestSummary(opts) {
+        var o = opts || {};
+        var p = o.player || null;
+        if (!p) { try { if (typeof player !== 'undefined') p = player; } catch (eP) {} }
+        if (!p && root && root.player) p = root.player;
+        if (!p || !p.cls) return { hasReport: false, reason: 'no_player' };
+
+        var slot = resolveLiveSlot(o);
+        var storage = safeGetStorage(o.storage);
+        var dbItems = resolveDbItems(o);
+        var nowMs = finiteOr(o.nowMs, Date.now());
+        var rec = o.record || null;
+
+        if (!rec && slot >= 1 && storage && typeof storage.getItem === 'function') {
+            try {
+                var raw = storage.getItem('afk_hist_' + slot);
+                if (raw) {
+                    var arr = JSON.parse(raw);
+                    if (Array.isArray(arr) && arr.length > 0) {
+                        // P1-8：近 24h 內優先挑最新一筆「具代表性（>= 5 分鐘）」紀錄，防短重整蓋掉整晚收菜；無則退回最新一筆
+                        var bestRep = null, bestRepTs = -1;
+                        var bestAny = null, bestAnyTs = -1;
+                        var recentCutoff = nowMs - 86400000;
+                        for (var i = 0; i < arr.length; i++) {
+                            var it = arr[i];
+                            if (!it || typeof it !== 'object') continue;
+                            var ts = Math.max(finiteOr(it.loginTs, 0), finiteOr(it.closeTs, 0));
+                            var sMs = Math.max(finiteOr(it.settledMs, 0), finiteOr(it.realMs, 0));
+                            if (ts >= bestAnyTs) { bestAnyTs = ts; bestAny = it; }
+                            if (sMs >= 300000 && ts >= recentCutoff && ts >= bestRepTs) {
+                                bestRepTs = ts; bestRep = it;
+                            }
+                        }
+                        rec = bestRep || bestAny;
+                    }
+                }
+            } catch (eHist) { rec = null; }
+        }
+        if (!rec || typeof rec !== 'object') return { hasReport: false, reason: 'no_history' };
+
+        var settledMs = Math.max(0, finiteOr(rec.settledMs, 0));
+        var realMs = Math.max(settledMs, finiteOr(rec.realMs, settledMs));
+        var expGain = Math.max(0, Math.floor(finiteOr(rec.exp, 0)));
+        var goldGain = Math.floor(finiteOr(rec.gold, 0));
+        var lvGain = Math.max(0, Math.floor(finiteOr(rec.lv, 0)));
+        var totalKills = 0;
+        if (Array.isArray(rec.kills)) {
+            for (var ki = 0; ki < rec.kills.length; ki++) totalKills += Math.max(0, Math.floor(finiteOr(rec.kills[ki] && rec.kills[ki].cnt, 0)));
+        }
+
+        // 依真實 {n, cnt, c} 品階 class 與 DB.items 嚴選最多 5 件高光掉落物
+        var rawItems = Array.isArray(rec.items) ? rec.items : [];
+        var highlights = [];
+        for (var ii = 0; ii < rawItems.length; ii++) {
+            var di = rawItems[ii];
+            if (!di || typeof di !== 'object') continue;
+            var id = di.id || '';
+            var def = (id && dbItems[id]) ? dbItems[id] : null;
+            var rarity = inferDropRarity(di, def);
+            var rank = RARITY_RANK[rarity] != null ? RARITY_RANK[rarity] : 6;
+            var nm = (def && def.n) || di.n || di.name || id;
+            var cnt = Math.max(1, Math.floor(finiteOr(di.cnt != null ? di.cnt : di.count, 1)));
+            if (!nm) continue;
+            highlights.push({ id: id, name: String(nm), count: cnt, rarity: rarity, rank: rank });
+        }
+        highlights.sort(function (a, b) { return a.rank !== b.rank ? (a.rank - b.rank) : (b.count - a.count); });
+        highlights = highlights.slice(0, 5);
+
+        // 僅在有真實異常時產出警示（移除虛構 200 格上限恐嚇，藥水改讀原版 potion_heal/strong/ult）
+        var alerts = [];
+        if (rec.died) {
+            alerts.push({ id: 'died', level: 'high', text: '離線途中陣亡，後段掛機已中止；建議改用「穩健長掛」模式。' });
+        }
+        if (rec.capped) {
+            alerts.push({ id: 'capped', level: 'medium', text: '離線已逾 24 小時上限（僅結算前 24 小時），建議定時收菜。' });
+        }
+        var invLen = Array.isArray(p.inv) ? p.inv.length : 0;
+        if (invLen >= 500) {
+            alerts.push({ id: 'bag_crowded', level: 'medium', text: '背包已累積 ' + invLen + ' 格物品，建議順手清倉保持清爽。' });
+        }
+        var potCount = o.potCount != null ? finiteOr(o.potCount, 999) : null;
+        if (potCount == null && Array.isArray(p.inv)) {
+            var pc = 0;
+            for (var pi = 0; pi < p.inv.length; pi++) {
+                var pv = p.inv[pi];
+                if (pv && POTION_IDS[pv.id]) pc += Math.max(1, Math.floor(finiteOr(pv.cnt, 1)));
+            }
+            potCount = pc;
+        }
+        if (potCount != null && potCount < DEFAULT_ASSIST_CFG.minPotions) {
+            alerts.push({ id: 'low_pot', level: 'high', text: '治癒藥水僅剩 ' + Math.floor(potCount) + ' 瓶，出門前請先補給。' });
+        }
+
+        // 順手下一步（最多 3 顆直達按鈕）
+        var quickActions = [];
+        if (rec.died) {
+            quickActions.push({ id: 'apply_safe', label: '套用穩健長掛', target: 'lazy:safe', primary: true });
+        }
+        if (invLen >= 300 || highlights.length >= 3) {
+            quickActions.push({ id: 'clean_bag', label: '整理背包倉庫', target: 'workbench:bag', primary: quickActions.length === 0 });
+        }
+        var intelTotal = 0;
+        if (p.modBossIntel && typeof p.modBossIntel === 'object') {
+            Object.keys(p.modBossIntel).forEach(function (bk) { intelTotal += Math.max(0, Math.floor(finiteOr(p.modBossIntel[bk], 0))); });
+        }
+        if (quickActions.length < 3) {
+            quickActions.push({
+                id: 'open_bosshall',
+                label: intelTotal > 0 ? ('出擊打王（情報 ' + intelTotal + '）') : '帶隊打一場王',
+                target: 'rpg:bosshall',
+                primary: quickActions.length === 0
+            });
+        }
+        if (quickActions.length < 3) {
+            quickActions.push({ id: 'open_analytics', label: '掛機效率報表', target: 'workbench:analytics', primary: false });
+        }
+
+        return {
+            hasReport: true,
+            slot: slot,
+            loginTs: finiteOr(rec.loginTs, 0),
+            closeTs: finiteOr(rec.closeTs, 0),
+            mapName: String(rec.map || '野外獵場'),
+            kind: String(rec.kind || 'normal'),
+            source: String(rec.source || 'offline'),
+            durationMs: realMs,
+            settledMs: settledMs,
+            durationText: formatDurationZh(realMs),
+            capped: !!rec.capped,
+            died: !!rec.died,
+            exp: expGain,
+            gold: goldGain,
+            lv: lvGain,
+            totalKills: totalKills,
+            highlightDrops: highlights,
+            alerts: alerts,
+            quickActions: quickActions.slice(0, 3)
+        };
+    }
+
     return {
         ACTION_TARGETS: ACTION_TARGETS,
         DEFAULT_ASSIST_CFG: DEFAULT_ASSIST_CFG,
@@ -394,6 +583,7 @@
         estimateLocalStoragePct: estimateLocalStoragePct,
         buildLiveContext: buildLiveContext,
         getLiveAdvice: getLiveAdvice,
+        buildMorningHarvestSummary: buildMorningHarvestSummary,
         runAction: runAction
     };
 });

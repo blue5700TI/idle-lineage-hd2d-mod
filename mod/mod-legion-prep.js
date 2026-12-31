@@ -430,12 +430,8 @@
             }
             var plusZeroCount = countPlusZeroNonRelics(rp.eq, dbItems);
 
-            // 查詢是否正受僱為他角傭兵
-            var hiredBy = '';
-            var regEnt = mercReg[String(s)] || mercReg[s] || null;
-            if (regEnt && regEnt.ownerSlot != null && Number(regEnt.ownerSlot) !== s) {
-                hiredBy = regEnt.ownerName ? ('槽 ' + regEnt.ownerSlot + ' ' + regEnt.ownerName) : ('槽 ' + regEnt.ownerSlot);
-            }
+            // 查詢是否正受僱為他角傭兵（與離線雷達共用 findEmployerForSlot，完整支援原版陣列與分桶）
+            var hiredBy = findEmployerForSlot(mercReg, s);
 
             // 唯讀查詢 2D 殿堂可打王數與王蹤情報（絕不觸發寫入）
             var bossReady = 0;
@@ -1017,12 +1013,76 @@
     /**
      * 安全切換至指定存檔槽（僅透過原版 returnToCharacterSelect / loadSelectSlot / loadEnterSelected 走正常存檔讀槽流程）
      */
+    function findEmployerForSlot(mercReg, slotNum) {
+        if (!mercReg || typeof mercReg !== 'object') return '';
+        var sNum = Number(slotNum);
+        // 1. 原版陣列結構：[{ sourceSlot, employerSlot, employerName }]
+        if (Array.isArray(mercReg)) {
+            for (var i = 0; i < mercReg.length; i++) {
+                var e = mercReg[i];
+                if (e && Number(e.sourceSlot) === sNum && e.employerSlot != null && Number(e.employerSlot) !== sNum) {
+                    return e.employerName ? ('槽 ' + e.employerSlot + ' ' + e.employerName) : ('槽 ' + e.employerSlot);
+                }
+            }
+            return '';
+        }
+        // 2. 原版僱主分桶結構：{ [employerSlot]: [{ sourceSlot, employerSlot, employerName }] } 或舊鍵名 { [slot]: { ownerSlot, ownerName } }
+        var direct = mercReg[String(sNum)] || mercReg[sNum] || null;
+        if (direct && !Array.isArray(direct) && direct.ownerSlot != null && Number(direct.ownerSlot) !== sNum) {
+            return direct.ownerName ? ('槽 ' + direct.ownerSlot + ' ' + direct.ownerName) : ('槽 ' + direct.ownerSlot);
+        }
+        var keys = Object.keys(mercReg);
+        for (var k = 0; k < keys.length; k++) {
+            var val = mercReg[keys[k]];
+            if (Array.isArray(val)) {
+                for (var j = 0; j < val.length; j++) {
+                    var rec = val[j];
+                    if (rec && Number(rec.sourceSlot) === sNum) {
+                        var empSlot = rec.employerSlot != null ? Number(rec.employerSlot) : Number(keys[k]);
+                        if (Number.isFinite(empSlot) && empSlot !== sNum) {
+                            return rec.employerName ? ('槽 ' + empSlot + ' ' + rec.employerName) : ('槽 ' + empSlot);
+                        }
+                    }
+                }
+            }
+        }
+        return '';
+    }
+
     function switchToSlotSafely(targetSlot, deps) {
         deps = deps || {};
         if (!isEnabled(deps)) return { ok: false, reason: 'disabled' };
         var slotNum = Number(targetSlot);
         if (!Number.isFinite(slotNum) || slotNum < 1 || slotNum > MAX_SLOTS) return { ok: false, reason: 'invalid_slot' };
         if (slotNum === getCurrentSlot(deps)) return { ok: false, reason: 'already_active_slot' };
+
+        // P0 安全閘門：2D RPG 進行中、離線結算進行中、魔改沙盒啟用、跨分頁失鎖一律拒切
+        var modeCtrl = deps.modeCtrl || (root && root.L1_MODE_CTRL) || null;
+        if (modeCtrl && typeof modeCtrl.isRpgActive === 'function' && modeCtrl.isRpgActive()) {
+            return { ok: false, reason: 'rpg_active' };
+        }
+        var afkObj = deps.afk || (root && root.__afk) || null;
+        var catchupFn = deps.catchupActive || (typeof catchupActive === 'function' ? catchupActive : (root && typeof root.catchupActive === 'function' ? root.catchupActive : null));
+        if ((afkObj && typeof afkObj.busy === 'function' && afkObj.busy()) || (catchupFn && catchupFn())) {
+            return { ok: false, reason: 'offline_settling' };
+        }
+        var sb = deps.sandboxRules || (root && root.MOD_SANDBOX_RULES) || null;
+        if (sb && typeof sb.isActive === 'function' && sb.isActive()) {
+            return { ok: false, reason: 'sandbox_active' };
+        }
+        var gate = checkWriterGate(deps);
+        if (gate && !gate.ok) {
+            return { ok: false, reason: gate.reason || 'not_active_writer' };
+        }
+
+        // 切角前先讀取目標槽預期角色特徵，不可讀直接拒切，並記錄舊 player 參考杜絕同名同職舊物件殘留
+        var prevPlayerRef = getLivePlayer(deps);
+        var expPayload = readRawSlotPayload(slotNum, deps);
+        if (!deps.skipVerifyAfterSwitch && (!expPayload || !expPayload.p || !expPayload.p.cls)) {
+            return { ok: false, reason: 'target_slot_unreadable', targetSlot: slotNum };
+        }
+        var expCls = (expPayload && expPayload.p && expPayload.p.cls) ? String(expPayload.p.cls) : '';
+        var expName = (expPayload && expPayload.p && expPayload.p.name) ? String(expPayload.p.name) : '';
 
         var retFn = deps.returnToCharacterSelect || (typeof returnToCharacterSelect === 'function' ? returnToCharacterSelect : (root && root.returnToCharacterSelect));
         var selFn = deps.loadSelectSlot || (typeof loadSelectSlot === 'function' ? loadSelectSlot : (root && root.loadSelectSlot));
@@ -1037,11 +1097,21 @@
             var enterOk = enterFn();
             if (enterOk === false) return { ok: false, reason: 'enter_slot_failed' };
             invalidateCache();
-            // P2-6：核對最終是否真正載入目標槽位與有效角色，避免切換失敗卻誤報成功
             var nowSlot = getCurrentSlot(deps);
             var lp = getLivePlayer(deps);
-            if (!deps.skipVerifyAfterSwitch && (nowSlot !== slotNum || !lp || !lp.cls)) {
-                return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+            if (!deps.skipVerifyAfterSwitch) {
+                if (nowSlot !== slotNum || !lp || !lp.cls) {
+                    return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+                }
+                if (prevPlayerRef && lp === prevPlayerRef) {
+                    return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+                }
+                if (expCls && String(lp.cls) !== expCls) {
+                    return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+                }
+                if (expName && String(lp.name || '') !== expName) {
+                    return { ok: false, reason: 'switch_verify_failed', currentSlot: nowSlot, targetSlot: slotNum };
+                }
             }
             return { ok: true, slot: slotNum };
         } catch (e) {
@@ -1279,6 +1349,128 @@
         };
     }
 
+    /**
+     * v6.2.0《全軍團離線雷達》— 純唯讀掃描同模式各槽位離線時長、斷水、滿包與停村狀態
+     */
+    function computeLegionOfflineRadar(opts) {
+        opts = opts || {};
+        if (!isEnabled(opts)) return { ok: false, reason: 'disabled', rows: [], totalRoles: 0, needAttentionCount: 0, readyHarvestCount: 0 };
+        var liveP = getLivePlayer(opts);
+        var curSlot = getCurrentSlot(opts);
+        var curClassic = opts.classicMode != null ? !!opts.classicMode : !!(liveP && liveP.classicMode);
+        var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        var storage = opts.storage;
+        if (storage === undefined) {
+            try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch (eS) { storage = null; }
+        }
+        var offlineEnabled = !root.AFK_TOGGLES || typeof root.AFK_TOGGLES.enabled !== 'function' || root.AFK_TOGGLES.enabled('offline');
+        var mercReg = readMercRegistry(curClassic, opts);
+        var rows = [];
+        var needAttentionCount = 0;
+        var readyHarvestCount = 0;
+        var RADAR_POT_IDS = { potion_heal: 1, potion_strong: 1, potion_ult: 1 };
+
+        function readSlotKey(prefix, slotNum) {
+            if (!storage || typeof storage.getItem !== 'function') return '';
+            try { return String(storage.getItem(prefix + slotNum) || ''); } catch (e) { return ''; }
+        }
+        function readSlotAfkTs(slotNum) {
+            var v = Number(readSlotKey('afk_ts_', slotNum));
+            return (Number.isFinite(v) && v > 0) ? v : 0;
+        }
+        function fmtHours(ms) {
+            var h = ms / 3600000;
+            if (h < 1) return Math.max(1, Math.floor(ms / 60000)) + ' 分';
+            return (h >= 24 ? '24+ 小時' : (h.toFixed(1) + ' 小時'));
+        }
+
+        for (var s = 1; s <= MAX_SLOTS; s++) {
+            var isCur = (curSlot === s && liveP && liveP.cls);
+            var payload = isCur ? { p: liveP, ms: { current: getCurrentMapId(opts) } } : readRawSlotPayload(s, opts);
+            if (!payload || !payload.p || !payload.p.cls) continue;
+            var rp = payload.p;
+            if (!!rp.classicMode !== curClassic) continue;
+
+            var afkMap = isCur ? '' : readSlotKey('afk_map_', s);
+            var mapId = afkMap || ((payload.ms && payload.ms.current) ? String(payload.ms.current) : '');
+            var inTown = !mapId || mapId.indexOf('town_') === 0;
+            var invArr = Array.isArray(rp.inv) ? rp.inv : [];
+            var invSlots = invArr.length;
+            var potCnt = 0;
+            for (var pi = 0; pi < invArr.length; pi++) {
+                var iv = invArr[pi];
+                if (iv && RADAR_POT_IDS[iv.id]) {
+                    potCnt += Math.max(1, Math.floor(Number(iv.cnt) || 1));
+                }
+            }
+            var hiredBy = findEmployerForSlot(mercReg, s);
+            var afkTs = (isCur || !offlineEnabled) ? nowMs : readSlotAfkTs(s);
+            var offlineMs = (!isCur && offlineEnabled && afkTs > 0 && nowMs > afkTs) ? (nowMs - afkTs) : 0;
+            var capped24h = offlineMs >= 86400000;
+
+            var severity = 'ok';
+            var statusText = isCur ? '目前登入中' : '穩定掛機中';
+            if (hiredBy) {
+                severity = 'ok';
+                statusText = '擔任 ' + hiredBy + ' 傭兵';
+            } else if (potCnt < 30 && !inTown) {
+                severity = 'danger';
+                statusText = '藥水僅剩 ' + potCnt + ' 瓶・快斷補';
+            } else if (inTown && !isCur) {
+                severity = 'danger';
+                statusText = '停在村莊・無離線收益';
+            } else if (!isCur && offlineEnabled && capped24h) {
+                severity = 'ready';
+                statusText = '已掛滿 24 小時上限・待收菜';
+            } else if (!isCur && offlineEnabled && offlineMs >= 14400000) {
+                severity = 'ready';
+                statusText = '已掛 ' + fmtHours(offlineMs) + '・可收菜';
+            } else if (invSlots >= 500) {
+                severity = 'ready';
+                statusText = '背包累積 ' + invSlots + ' 格・建議整理';
+            } else if (!isCur && offlineEnabled && offlineMs >= 600000) {
+                severity = 'ok';
+                statusText = '已掛 ' + fmtHours(offlineMs);
+            }
+
+            if (severity === 'danger') needAttentionCount++;
+            if (severity === 'ready') readyHarvestCount++;
+
+            rows.push({
+                slot: s,
+                name: String(rp.name || CLASS_LABELS[rp.cls] || ('角色 ' + s)),
+                cls: String(rp.cls),
+                clsLabel: CLASS_LABELS[rp.cls] || String(rp.cls),
+                lv: Math.max(1, Math.floor(Number(rp.lv) || 1)),
+                isCurrent: !!isCur,
+                inTown: inTown,
+                hiredBy: hiredBy,
+                potCount: potCnt,
+                invSlots: invSlots,
+                offlineMs: offlineMs,
+                capped24h: capped24h,
+                severity: severity,
+                statusText: statusText,
+                canSwitch: !isCur
+            });
+        }
+
+        var sevRank = { danger: 0, ready: 1, ok: 2 };
+        rows.sort(function (a, b) {
+            if (sevRank[a.severity] !== sevRank[b.severity]) return sevRank[a.severity] - sevRank[b.severity];
+            if (a.isCurrent !== b.isCurrent) return a.isCurrent ? 1 : -1;
+            return b.offlineMs - a.offlineMs;
+        });
+
+        return {
+            ok: true,
+            rows: rows,
+            totalRoles: rows.length,
+            needAttentionCount: needAttentionCount,
+            readyHarvestCount: readyHarvestCount
+        };
+    }
+
     return {
         TOGGLE_ID: TOGGLE_ID,
         CLASS_LABELS: CLASS_LABELS,
@@ -1288,6 +1480,7 @@
         invalidateCache: invalidateCache,
         scanLegionOverview: scanLegionOverview,
         computeLegionSupplyGaps: computeLegionSupplyGaps,
+        computeLegionOfflineRadar: computeLegionOfflineRadar,
         computeCrossRoleUpgrades: computeCrossRoleUpgrades,
         depositItemsToWarehouse: depositItemsToWarehouse,
         withdrawAndEquipFromWarehouse: withdrawAndEquipFromWarehouse,

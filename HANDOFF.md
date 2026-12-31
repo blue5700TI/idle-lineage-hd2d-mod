@@ -4,15 +4,25 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2026-12-31 · v6.1.0《風木破門攻城戰》已完成並經 Opus 5.6＋GPT-6.3-Astra 雙模型紅隊全清零收口，待本地提交）
+## 目前狀態（2027-01-01 · v6.2.0《晨間收菜精華戰報 × 全軍團離線雷達》已完成並經雙紅隊全清零，待提交後接棒 v6.3.0）
 
-- **最新開發完成版本為 `v6.1.0`（`1231-2029` / `code-f432cec07782`，未推送遠端）**：前版已推送基準為 `v6.0.7`（`0c3a5a49c` · `1231-0100` / `code-97ac9c743a68`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `1231-2029` / `code-f432cec07782`）。
-- **品質把關進度**：經 **Claude Opus 5.6**（玩法／狀態機／UI）與 **GPT-6.3-Astra**（存檔安全／防雙領／故障注入）跨模型紅隊審查並全數清零 P0/P1/P2；`verify-all --release` **8/8 全綠**（82 支語法、70 支單元測試 **582/582**、`FORBIDDEN_HITS=0`、真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏冒煙通過），既有單檔守門全數合規。
-- **下一步**：① 視需要進行 `v6.1.0` 本地 commit 與跨模型審查／實機試玩；② 持續待驗證：實體手機觸控手感、整夜長掛實機觀測。
+- **最新開發完成版本為 `v6.2.0`（`0101-0120` / `code-02f2cf3b2a8d`，未推送遠端）**：前版已本地提交 `v6.1.0`（`038a3ca42`），遠端已同步至 `v6.0.7`（`0c3a5a49c`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0120` / `code-02f2cf3b2a8d`）。
+- **品質把關進度**：經 **Claude Opus 5.6** 與 **GPT-6.3-Astra** 跨模型紅隊審查並全數清零 P0/P1/P2；`verify-all --release` **8/8 全綠**（82 支語法、71 支單元測試 **585/585**、`FORBIDDEN_HITS=0`、真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏冒煙通過），既有單檔守門與 `index.html 75/75` 全數合規。
+- **下一步**：① 完成 `v6.2.0` 本地 commit 後，依拍板三部曲推進 **`v6.3.0`《追裝目標 × 戰利品一眼辨升級》** → **`v6.4.0`《小隊戰術陣型 × 戰報敗因白話診斷》**；② 持續待驗證：實體手機觸控手感、整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.2.0《晨間收菜精華戰報 × 全軍團離線雷達》＋雙紅隊全清零（0101-0120 · Antigravity 實作，基準 038a3ca42）**
+  - **晨間收菜精華戰報（`mod/mod-assistant.js` `buildMorningHarvestSummary`）**：
+    - 嚴格唯讀讀取頂層 `let currentSlot` 對應之 `afk_hist_<slot>`（支援真實 `{ n, cnt, c }` 品階 class 嚴選前 5 件高光掉落、原版藥水 `potion_heal`/`potion_strong`/`potion_ult`、近 24h 優先代表性 `>= 5` 分鐘紀錄防短重整覆蓋、移除虛構 200 格爆滿警示），僅在有真實異常時出現警示並提供最多 3 顆直達行動鈕（套用穩健長掛／整理背包倉庫／帶隊打王）。
+  - **全軍團離線雷達＋切角四道安全閘門（`mod/mod-legion-prep.js` `computeLegionOfflineRadar`、`switchToSlotSafely`、`mod/mod-workbench.js`）**：
+    - 唯讀掃描全帳號同模式 8 槽位（優先讀 `afk_map_<slot>` 與 `afk_ts_<slot>`、相容原版傭兵陣列／分桶結構 `findEmployerForSlot`、關閉 `offline` 開關自動退化、`try/catch` 防 `SecurityError`），按急迫度排序並提供一鍵安全切角；
+    - `switchToSlotSafely()` 新增四道強制安全閘門（2D RPG 進行中、離線結算 `busy()`／全域 `catchupActive()`、魔改沙盒啟用、跨分頁寫入鎖），切角前預讀目標槽不可讀即拒切，切角後核對槽號＋`cls`＋`name`＋`player` 物件參考已替換。
+  - **唯一【掛機助手】中樞雙端共用整合（`ui/l1-window-manager.js`、`styles/windows.css`）**：
+    - 零新增 `<script>`、零新視窗；冷啟動自動補載 `mod-legion-prep.js` 並輪詢就緒後重繪 `refreshAssistantBadgeAndBody(true)`、`headerSig` 納收菜＋雷達狀態即時更新、換角重置 `foldRadar` 並改綁 `summary` 點擊、手機後備視窗 `onClose` 呼叫 `fbModal.remove()`。
+  - **驗證**：新增 `tests/unit/v620-morning-harvest-and-radar.test.mjs`（3 大組含 VM 頂層 `let currentSlot`/`const DB`、真實 `{n,cnt,c}`、原版傭兵陣列、6 天前舊紀錄不覆蓋、4 道切角閘門與同名同職舊物件攔截）；雙簽章（`0101-0120` / `code-02f2cf3b2a8d`）與 **`node scripts/verify-all.mjs --release` 8/8 全綠（82 支語法、71 支測試檔 585/585、`FORBIDDEN_HITS=0`、真瀏覽器冒煙通過）**。**未覆蓋**：實體手機實機觸控、整夜長掛實機觀測。
 
 - **v6.1.0《風木破門攻城戰》＋紅隊全清零收口：可替換攻城勝負引擎 × 城牆弓手箭雨壓制 × 兩批內城援軍 × 實景大底圖與持久化防雙領（1231-2029 · Antigravity 實作並依 Opus 5.6＋GPT-6.3-Astra 紅隊全清，基準 0c3a5a49c）**
   - **獨立按需攻城勝負引擎（`rpg/rpg-siege-assault.js`，登入頁 0 KB，掛載於 `rpg/rpg-scene.js` 第 19 支子模組與 `sw.js` 保護）**：

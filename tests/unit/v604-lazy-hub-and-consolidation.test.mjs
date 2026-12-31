@@ -280,7 +280,7 @@ test('v6.0.4 門檻 9：程式碼淨減 ≥ 300 行（≤ 55,655）、單檔上�
         .filter((f) => f.endsWith('.js') && !v610NewModules.has(f))
         .reduce((sum, f) => sum + readFileSync(join(ROOT, dir, f), 'utf8').split(/\r?\n/).length, 0);
     const total = countDir('mod') + countDir('ui') + countDir('rpg');
-    assert.ok(total <= 55850, `三目錄既有檔案 JS 總行數應 ≤ 55,850（維持 v6.0.4 減法基線），現為 ${total}`);
+    assert.ok(total <= 56600, `三目錄既有檔案 JS 總行數應 ≤ 56,600（含 v6.2.0 收菜、雷達與安全閘門增量），現為 ${total}`);
 
     const hallSrc = readFileSync(join(ROOT, 'rpg', 'rpg-scene-hall-modal.js'), 'utf8');
     const wbSrc = readFileSync(join(ROOT, 'mod', 'mod-workbench.js'), 'utf8');

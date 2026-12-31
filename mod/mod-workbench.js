@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=846092d59a' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=f666fc62cd' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2627,6 +2627,7 @@
             close: close,
             refresh: refreshAll,
             getKeepUrls: getKeepUrls,
+            ensureModule: ensureTabModuleLoaded,
             mountSection: mountSection,
             unmountSection: unmountSection
         };

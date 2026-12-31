@@ -323,6 +323,7 @@ test('v5.9.1 Opus 紅隊回歸：雙手武/弓箭盾牌過濾、法系副手保�
     const swFail = LEGION_PREP.switchToSlotSafely(6, {
         currentSlot: 4,
         player: { cls: 'royal' },
+        readSlot: () => ({ p: { cls: 'knight', name: '目標騎士' } }),
         returnToCharacterSelect: () => true,
         loadSelectSlot: () => {},
         loadEnterSelected: () => {}

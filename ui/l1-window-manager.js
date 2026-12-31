@@ -1434,7 +1434,7 @@
   }
 
   // v6.0.5 P1-3：保留掛機助手選卡、提示與折疊展開狀態，避免 15 秒輪詢重繪蓋掉玩家未按套用的選擇
-  var assistUiState = { pickedPreset: null, flashMsg: '', flashIsErr: false, foldAdv: false, foldDiag: false, lastRoleScope: '' };
+  var assistUiState = { pickedPreset: null, flashMsg: '', flashIsErr: false, foldAdv: false, foldDiag: false, foldHarvest: true, foldRadar: null, lastRoleScope: '' };
 
   function buildAdviceCardsHtml(adviceList) {
     var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
@@ -1475,8 +1475,9 @@
       var body = winEl.querySelector('.l1-win-body');
       if (body) renderAssistantBody(body, list, undefined, undefined, undefined, { isTimerRefresh: !forceRenderBody });
     }
-    var fbBody = typeof document !== 'undefined' ? document.querySelector('#mod-assist-fallback-modal .l1-assist-fb-body') : null;
-    if (fbBody) renderAssistantBody(fbBody, list, undefined, undefined, undefined, { isTimerRefresh: !forceRenderBody, fallbackModal: true });
+    var fbModal = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('mod-assist-fallback-modal') : null;
+    var fbBody = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#mod-assist-fallback-modal .l1-assist-fb-body') : null;
+    if (fbBody) renderAssistantBody(fbBody, list, undefined, undefined, undefined, { isTimerRefresh: !forceRenderBody, fallbackModal: true, onClose: function () { if (fbModal && typeof fbModal.remove === 'function') fbModal.remove(); else if (fbModal && fbModal.style) fbModal.style.display = 'none'; } });
     emitChange();
     return { level: assistLevel, count: assistCount };
   }
@@ -1496,6 +1497,8 @@
       assistUiState.pickedPreset = null;
       assistUiState.flashMsg = '';
       assistUiState.flashIsErr = false;
+      assistUiState.foldHarvest = true;
+      assistUiState.foldRadar = null;
     }
     if (pickedPreset !== undefined) assistUiState.pickedPreset = presets[pickedPreset] ? pickedPreset : null;
     if (flashMsg !== undefined) {
@@ -1509,7 +1512,42 @@
     var curPlayer = getLivePlayer();
     var hasRole = !!(curPlayer && curPlayer.cls);
     var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
-    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId].join('|');
+
+    // 冷啟動若尚未載入軍團模組，自動背景補載 mod-legion-prep.js 並於就緒時立即重繪（正確呼叫 refreshAssistantBadgeAndBody）
+    if (hasRole && !window.MOD_LEGION_PREP && window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.ensureModule === 'function' && !assistUiState._legionLoading) {
+      assistUiState._legionLoading = true;
+      try {
+        window.MOD_WORKBENCH.ensureModule('legion');
+        var pollTries = 0;
+        var pollLegionReady = function () {
+          pollTries++;
+          if (window.MOD_LEGION_PREP) {
+            assistUiState._legionLoading = false;
+            refreshAssistantBadgeAndBody(true);
+          } else if (pollTries < 20) {
+            setTimeout(pollLegionReady, 250);
+          } else {
+            assistUiState._legionLoading = false;
+          }
+        };
+        setTimeout(pollLegionReady, 200);
+      } catch (eLg) { assistUiState._legionLoading = false; }
+    }
+
+    // 預先計算收菜與雷達摘要並納入 headerSig，確保 15 秒刷新時結算剛完成或雷達變動能立即重繪
+    var harvest = (hasRole && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.buildMorningHarvestSummary === 'function')
+      ? window.MOD_ASSISTANT.buildMorningHarvestSummary({ player: curPlayer })
+      : null;
+    var radar = (hasRole && window.MOD_LEGION_PREP && typeof window.MOD_LEGION_PREP.computeLegionOfflineRadar === 'function')
+      ? window.MOD_LEGION_PREP.computeLegionOfflineRadar()
+      : null;
+    var harvestSig = (harvest && harvest.hasReport)
+      ? [harvest.closeTs, harvest.loginTs, harvest.settledMs, harvest.died ? '1' : '0', harvest.alerts.map(function (a) { return a.id; }).join(',')].join(':')
+      : 'none';
+    var radarSig = (radar && radar.ok && radar.totalRoles >= 2)
+      ? radar.rows.map(function (r) { return r.slot + ':' + r.severity + ':' + r.statusText; }).join(',')
+      : 'none';
+    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId, harvestSig, radarSig].join('|');
 
     // 定時器背景刷新且核心狀態未變時，只局部更新「現在建議」區，不動選卡、提示與折疊
     if (o.isTimerRefresh && bodyEl.getAttribute && bodyEl.getAttribute('data-assist-sig') === headerSig) {
@@ -1562,17 +1600,104 @@
       + '<div class="l1-assist-fold-body"><div class="l1-assist-status"><span class="l1-assist-mode ' + (sbActive ? 'is-sb' : 'is-formal') + '">' + (sbActive ? '獨立沙盒模式' : (isRpg ? '2D 討伐殿堂' : '正式放置模式')) + '</span><span>寫入：' + (rt && rt.isWriter ? '主控寫入中' : '唯讀保護中') + ' ｜ 空間：' + lsPct + '%</span></div>'
       + '<div class="l1-lazy-actions"><button type="button" class="l1-win-tool-btn" data-ast-sys="saveNow">立即存檔</button><button type="button" class="l1-win-tool-btn" data-ast-sys="openVault">存檔保險箱</button><button type="button" class="l1-win-tool-btn" data-ast-sys="openConsole">魔改總控台</button></div></div></details>';
 
+    var harvestHtml = '';
+    if (harvest && harvest.hasReport) {
+      var dropChips = harvest.highlightDrops.length
+        ? ('<div class="l1-harv-drops">' + harvest.highlightDrops.map(function (d) {
+            return '<span class="l1-harv-chip is-' + esc(d.rarity || 'common') + '">' + esc(d.name) + (d.count > 1 ? (' ×' + d.count) : '') + '</span>';
+          }).join('') + '</div>')
+        : '';
+      var alertHtml = harvest.alerts.length
+        ? ('<div class="l1-harv-alerts">' + harvest.alerts.map(function (al) {
+            return '<div class="l1-harv-alert is-' + esc(al.level) + '">' + esc(al.text) + '</div>';
+          }).join('') + '</div>')
+        : '';
+      var actHtml = harvest.quickActions.length
+        ? ('<div class="l1-lazy-actions">' + harvest.quickActions.map(function (qa) {
+            return '<button type="button" class="l1-win-tool-btn' + (qa.primary ? ' is-accent' : '') + '" data-harvest-act="' + esc(qa.target) + '">' + esc(qa.label) + '</button>';
+          }).join('') + '</div>')
+        : '';
+      harvestHtml = '<details class="l1-assist-fold l1-harv-box" data-ast-fold="harvest"' + (assistUiState.foldHarvest ? ' open' : '') + '>'
+        + '<summary>晨間收菜精華（' + esc(harvest.mapName) + ' · ' + esc(harvest.durationText) + (harvest.died ? ' · 途中陣亡' : '') + '）</summary>'
+        + '<div class="l1-assist-fold-body">'
+        + '<div class="l1-harv-stats"><span>經驗 <strong>+' + Number(harvest.exp || 0).toLocaleString() + '</strong></span><span>金幣 <strong>' + (harvest.gold >= 0 ? '+' : '') + Number(harvest.gold || 0).toLocaleString() + '</strong></span>' + (harvest.lv > 0 ? ('<span>升級 <strong>+' + harvest.lv + '</strong></span>') : '') + (harvest.totalKills > 0 ? ('<span>擊殺 <strong>' + Number(harvest.totalKills).toLocaleString() + '</strong></span>') : '') + '</div>'
+        + dropChips + alertHtml + actHtml
+        + '</div></details>';
+    }
+
+    var radarHtml = '';
+    if (radar && radar.ok && radar.totalRoles >= 2) {
+      var radarOpen = assistUiState.foldRadar !== null ? !!assistUiState.foldRadar : (radar.needAttentionCount > 0 || radar.readyHarvestCount > 0);
+      var rTag = radar.needAttentionCount > 0
+        ? (radar.needAttentionCount + ' 警示')
+        : (radar.readyHarvestCount > 0 ? (radar.readyHarvestCount + ' 待收菜') : '全線穩定');
+      var rRows = radar.rows.map(function (rw) {
+        return '<div class="l1-radar-row is-' + esc(rw.severity) + '">'
+          + '<div class="l1-radar-info"><strong>' + esc(rw.name) + '</strong> <span class="l1-radar-lv">Lv.' + rw.lv + ' ' + esc(rw.clsLabel) + '</span><div class="l1-radar-st">' + esc(rw.statusText) + '</div></div>'
+          + (rw.canSwitch ? ('<button type="button" class="l1-win-tool-btn" data-radar-switch="' + rw.slot + '">切角</button>') : '<span class="l1-radar-cur">目前</span>')
+          + '</div>';
+      }).join('');
+      radarHtml = '<details class="l1-assist-fold l1-radar-box" data-ast-fold="radar"' + (radarOpen ? ' open' : '') + '>'
+        + '<summary>全軍團離線雷達（' + radar.totalRoles + ' 名角色 · ' + rTag + '）</summary>'
+        + '<div class="l1-assist-fold-body"><div class="l1-radar-list">' + rRows + '</div></div></details>';
+    }
+
     if (bodyEl.setAttribute) bodyEl.setAttribute('data-assist-sig', headerSig);
-    bodyEl.innerHTML = lazyBoxHtml
+    bodyEl.innerHTML = harvestHtml
+      + lazyBoxHtml
       + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
       + '<div class="l1-assist-list">' + buildAdviceCardsHtml(adviceList) + '</div>'
+      + radarHtml
       + foldsHtml;
 
     bodyEl.querySelectorAll('[data-ast-fold]').forEach(function (det) {
-      det.addEventListener('toggle', function () {
+      var sum = det.querySelector('summary');
+      if (!sum) return;
+      sum.addEventListener('click', function () {
         var k = det.getAttribute('data-ast-fold');
-        if (k === 'adv') assistUiState.foldAdv = !!det.open;
-        else if (k === 'diag') assistUiState.foldDiag = !!det.open;
+        var nextOpen = !det.open;
+        if (k === 'adv') assistUiState.foldAdv = nextOpen;
+        else if (k === 'diag') assistUiState.foldDiag = nextOpen;
+        else if (k === 'harvest') assistUiState.foldHarvest = nextOpen;
+        else if (k === 'radar') assistUiState.foldRadar = nextOpen;
+      });
+    });
+    bodyEl.querySelectorAll('[data-harvest-act]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tgt = btn.getAttribute('data-harvest-act') || '';
+        if (tgt === 'lazy:safe' && smart && typeof smart.applyLazyPreset === 'function') {
+          var sr = smart.applyLazyPreset('safe');
+          renderAssistantBody(bodyEl, adviceList, sr && sr.message, !(sr && sr.ok), 'safe', o);
+          return;
+        }
+        if (typeof o.onClose === 'function') o.onClose();
+        if (tgt.indexOf('workbench:') === 0) {
+          var tab = tgt.slice(10);
+          if (activeDesktop) openWindow('workbench', tab);
+          else if (window.MOD_SHELL_INTEGRATE && typeof window.MOD_SHELL_INTEGRATE.navigate === 'function') window.MOD_SHELL_INTEGRATE.navigate(tgt);
+          else if (window.MOD_WORKBENCH && typeof window.MOD_WORKBENCH.open === 'function') window.MOD_WORKBENCH.open(tab);
+        } else if (window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.runAction === 'function') {
+          window.MOD_ASSISTANT.runAction(tgt);
+        }
+      });
+    });
+    bodyEl.querySelectorAll('[data-radar-switch]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var targetSlot = Number(btn.getAttribute('data-radar-switch'));
+        if (!window.MOD_LEGION_PREP || typeof window.MOD_LEGION_PREP.switchToSlotSafely !== 'function') return;
+        var swRes = window.MOD_LEGION_PREP.switchToSlotSafely(targetSlot);
+        if (swRes && swRes.ok) {
+          if (typeof o.onClose === 'function') o.onClose();
+        } else {
+          var reasonMap = {
+            rpg_active: '2D 戰鬥進行中，請先返回放置模式再切角。',
+            offline_settling: '離線結算進行中，請待結算完成後再切換角色。',
+            sandbox_active: '獨立魔改沙盒啟用期間停用跨槽切角。',
+            not_active_writer: '目前分頁為唯讀保護狀態，請切回主控分頁操作。'
+          };
+          var errMsg = (swRes && reasonMap[swRes.reason]) || ('切換至槽 ' + targetSlot + ' 失敗，請稍後再試。');
+          renderAssistantBody(bodyEl, adviceList, errMsg, true, selectedId, o);
+        }
       });
     });
     bodyEl.querySelectorAll('[data-lazy-pick]').forEach(function (btn) {
