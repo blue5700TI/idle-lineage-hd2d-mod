@@ -4,15 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.2.0《晨間收菜精華戰報 × 全軍團離線雷達》已完成並經雙紅隊全清零，待提交後接棒 v6.3.0）
+## 目前狀態（2027-01-01 · v6.3.0《追裝目標 × 戰利品一眼辨升級》已完成並經雙跨模型終審 🟢 GO，準備接棒 v6.4.0）
 
-- **最新開發完成版本為 `v6.2.0`（`0101-0120` / `code-02f2cf3b2a8d`，未推送遠端）**：前版已本地提交 `v6.1.0`（`038a3ca42`），遠端已同步至 `v6.0.7`（`0c3a5a49c`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0120` / `code-02f2cf3b2a8d`）。
-- **品質把關進度**：經 **Claude Opus 5.6** 與 **GPT-6.3-Astra** 跨模型紅隊審查並全數清零 P0/P1/P2；`verify-all --release` **8/8 全綠**（82 支語法、71 支單元測試 **585/585**、`FORBIDDEN_HITS=0`、真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏冒煙通過），既有單檔守門與 `index.html 75/75` 全數合規。
-- **下一步**：① 完成 `v6.2.0` 本地 commit 後，依拍板三部曲推進 **`v6.3.0`《追裝目標 × 戰利品一眼辨升級》** → **`v6.4.0`《小隊戰術陣型 × 戰報敗因白話診斷》**；② 持續待驗證：實體手機觸控手感、整夜長掛實機觀測。
+- **最新開發完成版本為 `v6.3.0`（`0101-0148` / `code-2766eaf605cc`，未推送遠端）**：前版已本地提交 `v6.1.0`（`038a3ca42`）、`v6.2.0`（`de88a1bc6`），遠端已同步至 `v6.0.7`（`0c3a5a49c`）。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0148` / `code-2766eaf605cc`）。
+- **品質把關進度**：經 **Claude Opus 5.6**（7 份 `.testdata` 真實存檔＋5,000 組隨機戒指／耳環 0 違規）與 **GPT-6.3-Astra**（故障注入＋唯讀性驗證）雙跨模型終審 **🟢 GO**；`verify-all.mjs` 全過（82 支語法、72 支單元測試 **588/588**、`FORBIDDEN_HITS=0`、雙簽章一致、`index.html 75/75` 合規）。
+- **下一步**：① 完成 `v6.3.0` 本地 commit 後，依拍板三部曲推進最後一棒 **`v6.4.0`《小隊戰術陣型 × 戰報敗因白話診斷》（路線 C）**；② 持續待驗證：瀏覽器互動實機驗收（`v6.3.0` 下拉搜尋與背包徽章視覺）、實體手機觸控手感、整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.3.0《追裝目標 × 戰利品一眼辨升級》＋雙跨模型終審 🟢 GO（0101-0148 · Antigravity 實作，基準 de88a1bc6）**
+  - **追裝目標（`mod/mod-assistant.js` `setWishlistGoal`/`clearWishlistGoal`/`listWishlistCandidates`/`getWishlistGoalStatus`）**：
+    - 每角色獨立保存 1 件心願裝備（鍵名 `mod_wishlist_goal_v1__<scope>`，納入 `enSeed` 空字串回退 `createdAt` 防同槽刪角重創串角，並自動受 `MOD_SANDBOX_RULES` 沙盒隔離；嚴格檢查字串與自有屬性防原型污染）；
+    - 對齊原版真實資料源：`inferItemDefRarity` 讀取 `def.legend`/`def.relic`（無關鍵字預設純列傳說／神話裝、搜尋框開放全裝備、排除 `doll`/`rem_*`/`cursed`）、`formatDropRatePct` 直接輸出百分比不 ×100、`DB.maps[mapId]` 陣列經 `DB.mobs[id].n` 與 `mapDisplayName` 跳過隱藏地圖 `null` 反查真實地圖名、精準比對 `SIGIL_EXCHANGE_COSTS[bossId][itemId]` 與陣列格式 `exchanged[bossId]`，已入手判定涵蓋身上／背包／共用倉庫。
+  - **戰利品一眼辨升級（`mod/mod-legion-prep.js` `evaluateBagItemUpgrades`、`mod/mod-workbench.js`）**：
+    - 100% 唯讀單一評分來源（沿用 `scoreGearItem`／`canClassWearItem`／`isTwoHandedDef`／`isClassCasterOffhand`），補齊 `slot === 'ear'`、`def.armguard`、逗號分隔多職業 `req` 字串、`enhanceCap` 真實上限（飾品 +5）、`scoreGearForBadge` 基線與候選雙側對稱計分、雙手武換裝扣盾牌損失；
+    - 嚴守原版規則：`bless === 'cursed'` 詛咒裝雙向防護（背包不推薦、已穿戴詛咒欄位不可替換）、分身推薦排除 `lock`/`relic`/`WH_NO_STORE` 並標註槽號（`適合 槽X ...`）、原版多欄飾品防重複並戴（同款戒指限 2 顆、同名耳環不可並戴、唯一裝限 1 件，同時允許高強化替換同款低強化）；
+    - 分身基線採「16 槽存檔原文輕量簽章＋30s 快取」（命中 1–2ms），背包分頁渲染自動補載 `ensureTabModuleLoaded('legion', false)` 確保冷啟動即顯示升級徽章。
+  - **唯一【掛機助手】中樞整合（`ui/l1-window-manager.js`、`styles/windows.css`）**：
+    - 零新增 `<script>`、零新視窗；掛機助手新增心願目標卡與 `#l1-wish-search` 搜尋框＋`#l1-wish-select` 下拉選單，記憶 `wishPickId`/`wishKeyword`（換角重設）並於 `interactingWish` 聚焦時暫緩背景刷新重寫，`wishSig` 納入 `exchanged` 即時重繪。
+  - **驗證**：新增真實資料源單元測試 `tests/unit/v630-wishlist-and-upgrade-badges.test.mjs`（載入真實 `js/00-data.js`、`js/01-drops-config.js`、`rpg/rpg-boss-hall.js`，3/3 全過）；雙簽章（`0101-0148` / `code-2766eaf605cc`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、72 支測試檔 588/588、`FORBIDDEN_HITS=0`）**；Opus 5.6 實測 7 份 `.testdata` 真實存檔（本尊 6,296 筆／分身 3,202 筆）與 5,000 組隨機飾品組合 **違規 0、合法替換漏報 0**。**未覆蓋**：瀏覽器互動實機驗收、實體手機觸控、整夜長掛實機觀測。
 
 - **v6.2.0《晨間收菜精華戰報 × 全軍團離線雷達》＋雙紅隊全清零（0101-0120 · Antigravity 實作，基準 038a3ca42）**
   - **晨間收菜精華戰報（`mod/mod-assistant.js` `buildMorningHarvestSummary`）**：

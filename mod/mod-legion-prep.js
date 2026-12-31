@@ -71,10 +71,14 @@
         return !root.AFK_TOGGLES || root.AFK_TOGGLES.enabled(TOGGLE_ID);
     }
 
+    var altBaselineCache = { key: '', at: 0, list: null };
     function invalidateCache() {
         scanCache.key = '';
         scanCache.at = 0;
         scanCache.data = null;
+        altBaselineCache.key = '';
+        altBaselineCache.at = 0;
+        altBaselineCache.list = null;
     }
 
     function getDbItems(deps) {
@@ -283,7 +287,14 @@
         var req = def.req;
         if (!req || req === 'all' || req === '全職業') return true;
         if (Array.isArray(req)) return req.indexOf(cls) >= 0 || req.indexOf('all') >= 0;
-        if (typeof req === 'string') return req === cls;
+        if (typeof req === 'string') {
+            var parts = req.split(',');
+            for (var i = 0; i < parts.length; i++) {
+                var tok = parts[i].trim();
+                if (tok === cls || tok === 'all') return true;
+            }
+            return false;
+        }
         return true;
     }
 
@@ -1471,6 +1482,221 @@
         };
     }
 
+    /**
+     * v6.3.0《戰利品一眼辨升級》— 純唯讀掃描目前角色背包裝備，標記「本尊升級」或「適合［分身名］」
+     * 單一評分來源（沿用 scoreGearItem / canClassWearItem / isTwoHandedDef / isClassCasterOffhand），絕不改動全域 player.eq
+     */
+    function evaluateBagItemUpgrades(opts) {
+        opts = opts || {};
+        var outMap = Object.create(null);
+        if (!isEnabled(opts)) return { ok: false, reason: 'disabled', byUid: outMap, selfCount: 0, altCount: 0 };
+        var liveP = getLivePlayer(opts);
+        if (!liveP || !liveP.cls || !Array.isArray(liveP.inv)) return { ok: false, reason: 'no_player', byUid: outMap, selfCount: 0, altCount: 0 };
+        var curSlot = getCurrentSlot(opts);
+        var curClassic = opts.classicMode != null ? !!opts.classicMode : !!liveP.classicMode;
+        var dbItems = getDbItems(opts);
+        var capFn = getEnhanceCapFn(opts);
+        var whNoStore = getWhNoStore(opts);
+        var nowMs = Number(opts.nowMs != null ? opts.nowMs : Date.now()) || Date.now();
+        var sbOn = !!(root && root.MOD_SANDBOX_RULES && typeof root.MOD_SANDBOX_RULES.isActive === 'function' && root.MOD_SANDBOX_RULES.isActive());
+
+        function isItemCursed(item, def) {
+            return !!((item && (item.bless === 'cursed' || item.cursed)) || (def && (def.bless === 'cursed' || def.cursed)));
+        }
+
+        function scoreGearForBadge(item, def, targetCls) {
+            var sc = scoreGearItem(item, def, capFn, targetCls);
+            // 飾品補計六維與血魔（基線與候選雙側對稱計分，絕不對同款同強化飾品誤報升級）
+            if (def && def.type === 'acc') {
+                sc += ((Number(def.str) || 0) + (Number(def.dex) || 0) + (Number(def.con) || 0) + (Number(def.int) || 0) + (Number(def.wis) || 0)) * 8
+                    + (Number(def.mhp) || 0) * 0.15 + (Number(def.mmp) || 0) * 0.15;
+            }
+            return sc;
+        }
+
+        function buildBaseline(rp) {
+            var eq = (rp && rp.eq && typeof rp.eq === 'object') ? rp.eq : {};
+            var wpnItem = eq.wpn || null;
+            var wpnDef = wpnItem ? dbItems[wpnItem.id] : null;
+            var wearing2H = !!(wpnItem && wpnDef && isTwoHandedDef(wpnDef, wpnItem.id, rp));
+            var unlocked = getUnlockedSlots(rp);
+            var slots = Object.create(null);
+            for (var i = 0; i < unlocked.length; i++) {
+                var sl = unlocked[i];
+                var curIt = eq[sl] || null;
+                var curDef = curIt ? dbItems[curIt.id] : null;
+                slots[sl] = {
+                    item: curIt,
+                    def: curDef,
+                    cursed: isItemCursed(curIt, curDef),
+                    score: (curIt && curDef) ? scoreGearForBadge(curIt, curDef, rp.cls) : 0,
+                    isCasterOffhand: !!(curDef && isClassCasterOffhand(curDef))
+                };
+            }
+            return { player: rp, wearing2H: wearing2H, unlocked: unlocked, slots: slots };
+        }
+
+        function resolveCandidateSlots(def, unlocked) {
+            if (!def) return [];
+            if (def.type === 'wpn') return ['wpn'];
+            if (def.slot === 'ring') {
+                return unlocked.filter(function (s) { return s.indexOf('ring') === 0; });
+            }
+            if (def.slot === 'ear' || def.slot === 'earring') {
+                return unlocked.filter(function (s) { return s.indexOf('ear') === 0; });
+            }
+            return (def.slot && unlocked.indexOf(def.slot) >= 0) ? [def.slot] : [];
+        }
+
+        function bestGainForRole(item, def, base) {
+            var rp = base.player;
+            if (!canClassWearItem(item, def, rp, opts)) return null;
+            if (isOverEnhanceCap(item, def, capFn)) return null;
+            var candSlots = resolveCandidateSlots(def, base.unlocked);
+            if (!candSlots.length) return null;
+            // 雙手武保護：手持雙手武／弓箭時僅允許臂甲（真實欄位 def.armguard），不推普通盾牌
+            var isArmg = !!(def.armguard || def.isArmguard);
+            if (def.slot === 'shield' && base.wearing2H && !isArmg) return null;
+            var itemScore = scoreGearForBadge(item, def, rp.cls);
+            // 若準備換上雙手武而目前持有非臂甲盾牌，扣除卸下盾牌損失（若身上盾牌已詛咒無法卸下亦不推薦雙手武）
+            var twoHandPenalty = 0;
+            if (def.type === 'wpn' && isTwoHandedDef(def, item.id, rp) && base.slots.shield && base.slots.shield.item && base.slots.shield.def && !(base.slots.shield.def.armguard || base.slots.shield.def.isArmguard)) {
+                if (base.slots.shield.cursed) return null;
+                twoHandPenalty = base.slots.shield.score;
+            }
+            var best = null;
+            for (var ci = 0; ci < candSlots.length; ci++) {
+                var sl = candSlots[ci];
+                var cur = base.slots[sl];
+                if (!cur) continue;
+                // 原版已穿戴詛咒裝無法卸下，絕不推薦替換該欄
+                if (cur.cursed) continue;
+                if (sl === 'shield' && cur.isCasterOffhand && !isClassCasterOffhand(def)) continue;
+                // 原版多欄飾品與唯一裝並戴規則（對齊 js/08-items-equip.js）：
+                // 1) def.unique：其他欄已有同 id 不可再穿
+                // 2) ring：其他戒指欄已有 >= 2 顆同 id 不可再穿（但允許替換其中較低強化同款）
+                // 3) ear：另一個耳環欄已有同名（def.n）或同 id 不可並戴（但允許替換同款較低強化）
+                var duplicateBlocked = false;
+                if (def.unique) {
+                    for (var uIdx = 0; uIdx < base.unlocked.length; uIdx++) {
+                        var uSl = base.unlocked[uIdx];
+                        if (uSl === sl) continue;
+                        var uCur = base.slots[uSl];
+                        if (uCur && uCur.item && uCur.item.id === item.id) { duplicateBlocked = true; break; }
+                    }
+                }
+                if (!duplicateBlocked && def.slot === 'ring') {
+                    var otherSameRing = 0;
+                    for (var rIdx = 0; rIdx < candSlots.length; rIdx++) {
+                        var rSl = candSlots[rIdx];
+                        if (rSl === sl) continue;
+                        var rCur = base.slots[rSl];
+                        if (rCur && rCur.item && rCur.item.id === item.id) otherSameRing++;
+                    }
+                    if (otherSameRing >= 2) duplicateBlocked = true;
+                }
+                if (!duplicateBlocked && (def.slot === 'ear' || def.slot === 'earring')) {
+                    for (var eIdx = 0; eIdx < candSlots.length; eIdx++) {
+                        var eSl = candSlots[eIdx];
+                        if (eSl === sl) continue;
+                        var eCur = base.slots[eSl];
+                        if (eCur && eCur.item && (eCur.item.id === item.id || (eCur.def && def.n && eCur.def.n === def.n))) {
+                            duplicateBlocked = true;
+                            break;
+                        }
+                    }
+                }
+                if (duplicateBlocked) continue;
+                var delta = itemScore - cur.score - twoHandPenalty;
+                var minThreshold = cur.item ? 6 : 1;
+                if (delta >= minThreshold && (!best || delta > best.delta)) {
+                    best = { slot: sl, delta: Math.round(delta) };
+                }
+            }
+            return best;
+        }
+
+        var selfBase = buildBaseline(liveP);
+        // 輕量存檔原文簽章（不解壓、不驗章），只要 16 槽原文與切角/模式/沙盒狀態未變即直接重用分身基線
+        var rawSigParts = [String(curSlot), curClassic ? 'C' : 'N', sbOn ? 'S' : 'F'];
+        if (!opts.readSlot && typeof localStorage !== 'undefined') {
+            try {
+                for (var rs = 1; rs <= MAX_SLOTS; rs++) {
+                    if (rs === curSlot) continue;
+                    var rawV = localStorage.getItem('lineage_idle_save_' + rs);
+                    if (rawV && typeof rawV === 'string') {
+                        rawSigParts.push(rs + ':' + rawV.length + ':' + rawV.slice(0, 16) + ':' + rawV.slice(-16));
+                    }
+                }
+            } catch (eSig) { rawSigParts.push('nosig'); }
+        }
+        var altKey = rawSigParts.join('|');
+        var altBases = null;
+        if (!opts.force && !opts.readSlot && altBaselineCache.list && altBaselineCache.key === altKey && (nowMs - altBaselineCache.at) < 30000) {
+            altBases = altBaselineCache.list;
+        } else {
+            altBases = [];
+            for (var s = 1; s <= MAX_SLOTS; s++) {
+                if (s === curSlot) continue;
+                var payload = readRawSlotPayload(s, opts);
+                if (!payload || !payload.p || !payload.p.cls) continue;
+                if (!!payload.p.classicMode !== curClassic) continue;
+                var altName = payload.p.name ? String(payload.p.name) : (CLASS_LABELS[payload.p.cls] || String(payload.p.cls));
+                altBases.push({ slot: s, name: altName, base: buildBaseline(payload.p) });
+            }
+            if (!opts.readSlot) {
+                altBaselineCache.key = altKey;
+                altBaselineCache.at = nowMs;
+                altBaselineCache.list = altBases;
+            }
+        }
+
+        var selfCount = 0;
+        var altCount = 0;
+        for (var i = 0; i < liveP.inv.length; i++) {
+            var it = liveP.inv[i];
+            if (!it || !it.uid || !it.id) continue;
+            var def = dbItems[it.id];
+            if (!isPlayerGearDef(def)) continue;
+            // 絕不推薦詛咒裝（真實欄位 it.bless === 'cursed'，無法卸下會卡死裝備欄）
+            if (isItemCursed(it, def)) continue;
+
+            var selfGain = bestGainForRole(it, def, selfBase);
+            if (selfGain) {
+                outMap[it.uid] = {
+                    tag: 'self',
+                    label: '本尊升級',
+                    slot: selfGain.slot,
+                    delta: selfGain.delta
+                };
+                selfCount++;
+                continue;
+            }
+            // 分身推薦嚴格排除已鎖定、遺物與不可存倉清單（WH_NO_STORE）
+            if (it.lock || isRelicItem(it, def) || whNoStore.indexOf(it.id) >= 0) continue;
+            var bestAlt = null;
+            for (var ai = 0; ai < altBases.length; ai++) {
+                var ab = altBases[ai];
+                var g = bestGainForRole(it, def, ab.base);
+                if (g && (!bestAlt || g.delta > bestAlt.delta)) {
+                    bestAlt = { slot: ab.slot, name: ab.name, gearSlot: g.slot, delta: g.delta };
+                }
+            }
+            if (bestAlt) {
+                outMap[it.uid] = {
+                    tag: 'alt',
+                    label: '適合 槽' + bestAlt.slot + ' ' + bestAlt.name,
+                    targetSlot: bestAlt.slot,
+                    targetName: bestAlt.name,
+                    gearSlot: bestAlt.gearSlot,
+                    delta: bestAlt.delta
+                };
+                altCount++;
+            }
+        }
+        return { ok: true, byUid: outMap, selfCount: selfCount, altCount: altCount };
+    }
+
     return {
         TOGGLE_ID: TOGGLE_ID,
         CLASS_LABELS: CLASS_LABELS,
@@ -1481,6 +1707,7 @@
         scanLegionOverview: scanLegionOverview,
         computeLegionSupplyGaps: computeLegionSupplyGaps,
         computeLegionOfflineRadar: computeLegionOfflineRadar,
+        evaluateBagItemUpgrades: evaluateBagItemUpgrades,
         computeCrossRoleUpgrades: computeCrossRoleUpgrades,
         depositItemsToWarehouse: depositItemsToWarehouse,
         withdrawAndEquipFromWarehouse: withdrawAndEquipFromWarehouse,

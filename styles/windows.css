@@ -705,6 +705,17 @@
   :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-radar-st { font-size: 11px; color: #d6c6a8; margin-top: 2px; }
   :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-radar-row .l1-win-tool-btn { flex-shrink: 0; white-space: nowrap; }
   :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-radar-cur { font-size: 10px; color: #fde68a; padding: 2px 6px; border: 1px solid rgba(253, 230, 138, 0.35); flex-shrink: 0; white-space: nowrap; }
+  /* v6.3.0 追裝目標卡片（暗金石板風格） */
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-box { padding: 8px 10px; margin-bottom: 8px; border: 1px solid #8a6c3a; background: linear-gradient(180deg, rgba(30, 22, 13, 0.94), rgba(18, 13, 8, 0.96)); display: flex; flex-direction: column; gap: 6px; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-box.is-done { border-color: #eab308; background: linear-gradient(180deg, rgba(58, 38, 10, 0.92), rgba(26, 18, 8, 0.96)); }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #efe2c4; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-name { color: #fde047; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-badge { font-size: 10px; padding: 1px 6px; border: 1px solid #9a7b42; color: #fde68a; background: rgba(70, 46, 14, 0.6); flex-shrink: 0; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-badge.is-done { border-color: #22c55e; color: #86efac; background: rgba(20, 83, 45, 0.72); }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-note { font-size: 11px; color: #cbbba0; line-height: 1.45; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-pick-row { display: flex; gap: 6px; align-items: center; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-wish-sel { flex: 1; min-width: 0; background: #140f0a; color: #efe2c4; border: 1px solid #785d32; padding: 4px 6px; font-size: 11.5px; }
+  :is(html.l1-v4-client, #mod-assist-fallback-modal) .l1-harv-chip.is-wish-hit { border-color: #22c55e; color: #bbf7d0; background: rgba(20, 83, 45, 0.8); font-weight: 700; }
   #mod-assist-fallback-modal .l1-assist-list { display: flex; flex-direction: column; gap: 6px; }
   #mod-assist-fallback-modal .l1-assist-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px; background: rgba(16, 14, 12, 0.94); border: 1px solid #584a36; border-left: 3px solid #967746; }
   #mod-assist-fallback-modal .l1-assist-item[data-level="high"] { border-left-color: #dc2626; }

@@ -574,6 +574,316 @@
         };
     }
 
+    var WISHLIST_KEY_PREFIX = 'mod_wishlist_goal_v1__';
+
+    function resolveMobDrops(o) {
+        if (o && o.mobDrops) return o.mobDrops;
+        try { if (typeof MOB_DROPS !== 'undefined' && MOB_DROPS) return MOB_DROPS; } catch (e) {}
+        return (root && root.MOB_DROPS) ? root.MOB_DROPS : {};
+    }
+
+    function resolveDbMaps(o) {
+        if (o && o.dbMaps) return o.dbMaps;
+        try { if (typeof DB !== 'undefined' && DB && DB.maps) return DB.maps; } catch (e) {}
+        return (root && root.DB && root.DB.maps) ? root.DB.maps : {};
+    }
+
+    function resolveDbMobs(o) {
+        if (o && o.dbMobs) return o.dbMobs;
+        try { if (typeof DB !== 'undefined' && DB && DB.mobs) return DB.mobs; } catch (e) {}
+        return (root && root.DB && root.DB.mobs) ? root.DB.mobs : {};
+    }
+
+    function resolveMapDisplayName(mapId, o) {
+        if (o && typeof o.mapDisplayName === 'function') {
+            var r0 = o.mapDisplayName(mapId);
+            return (r0 == null || r0 === '') ? '' : String(r0);
+        }
+        try {
+            if (typeof mapDisplayName === 'function') {
+                var r1 = mapDisplayName(mapId);
+                return (r1 == null || r1 === '') ? '' : String(r1);
+            }
+        } catch (e1) {}
+        if (root && typeof root.mapDisplayName === 'function') {
+            var r2 = root.mapDisplayName(mapId);
+            return (r2 == null || r2 === '') ? '' : String(r2);
+        }
+        try { if (typeof DB !== 'undefined' && DB && DB.mapNames && DB.mapNames[mapId]) return DB.mapNames[mapId]; } catch (e2) {}
+        return String(mapId || '');
+    }
+
+    function inferItemDefRarity(def) {
+        if (!def || typeof def !== 'object') return 'common';
+        if (def.mythic) return 'mythic';
+        if (def.anc || def.ancient) return 'ancient';
+        if (def.legend) return 'legendary';
+        if (def.relic) return 'relic';
+        if (def.r && RARITY_RANK[def.r] != null) return String(def.r);
+        if (def.rarity && RARITY_RANK[def.rarity] != null) return String(def.rarity);
+        return 'common';
+    }
+
+    function formatDropRatePct(rateVal) {
+        var r = Number(rateVal) || 0;
+        if (r <= 0) return '';
+        if (r >= 1) return r.toFixed(1).replace(/\.0$/, '') + '%';
+        if (r >= 0.01) return r.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') + '%';
+        return r.toFixed(4).replace(/0+$/, '').replace(/\.$/, '') + '%';
+    }
+
+    function resolveWishlistScope(p, slot) {
+        var s = Number(slot) || 0;
+        var nm = (p && p.name) ? String(p.name) : '';
+        var cls = (p && p.cls) ? String(p.cls) : '';
+        // 加入角色生命週期識別（enSeed / createdAt），空字串 enSeed 回退至 createdAt，杜絕同槽刪角重創繼承舊目標
+        var enS = (p && p.enSeed != null && String(p.enSeed).trim() !== '') ? String(p.enSeed).trim() : '';
+        var crS = (p && p.createdAt != null && String(p.createdAt).trim() !== '') ? String(p.createdAt).trim() : '';
+        var life = enS || crS;
+        return (s >= 1 ? ('slot_' + s) : 'default') + '_' + cls + '_' + nm + (life ? ('_' + life) : '');
+    }
+
+    /**
+     * v6.3.0《追裝目標》— 每角色最多 1 件心願裝（mod_wishlist_goal_v1__<scope>，自動受沙盒隔離）
+     */
+    function setWishlistGoal(itemId, opts) {
+        var o = opts || {};
+        var p = o.player || null;
+        if (!p) { try { if (typeof player !== 'undefined') p = player; } catch (eP) {} }
+        if (!p && root && root.player) p = root.player;
+        if (!p || !p.cls) return { ok: false, reason: 'no_player' };
+        if (typeof itemId !== 'string') return { ok: false, reason: 'invalid_item' };
+        var id = itemId.trim();
+        var dbItems = resolveDbItems(o);
+        if (!id || !Object.prototype.hasOwnProperty.call(dbItems, id)) return { ok: false, reason: 'invalid_item' };
+        var storage = safeGetStorage(o.storage);
+        if (!storage || typeof storage.setItem !== 'function') return { ok: false, reason: 'storage_unavailable' };
+        var slot = resolveLiveSlot(o);
+        var key = WISHLIST_KEY_PREFIX + resolveWishlistScope(p, slot);
+        var payload = { itemId: id, setAt: finiteOr(o.nowMs, Date.now()) };
+        try {
+            storage.setItem(key, JSON.stringify(payload));
+            return { ok: true, itemId: id, name: dbItems[id].n || id };
+        } catch (eW) {
+            return { ok: false, reason: 'storage_write_failed' };
+        }
+    }
+
+    function clearWishlistGoal(opts) {
+        var o = opts || {};
+        var p = o.player || null;
+        if (!p) { try { if (typeof player !== 'undefined') p = player; } catch (eP) {} }
+        if (!p && root && root.player) p = root.player;
+        if (!p || !p.cls) return { ok: false, reason: 'no_player' };
+        var storage = safeGetStorage(o.storage);
+        if (!storage || typeof storage.removeItem !== 'function') return { ok: false, reason: 'storage_unavailable' };
+        var slot = resolveLiveSlot(o);
+        var key = WISHLIST_KEY_PREFIX + resolveWishlistScope(p, slot);
+        try { storage.removeItem(key); return { ok: true }; } catch (eR) { return { ok: false, reason: 'storage_remove_failed' }; }
+    }
+
+    function listWishlistCandidates(opts) {
+        var o = opts || {};
+        var dbItems = resolveDbItems(o);
+        var kw = String(o.keyword || '').trim().toLowerCase();
+        var limit = Math.max(1, Math.min(80, finiteOr(o.limit, 40)));
+        var out = [];
+        var ids = Object.keys(dbItems);
+        for (var i = 0; i < ids.length; i++) {
+            var id = ids[i];
+            var def = dbItems[id];
+            if (!def || (def.type !== 'wpn' && def.type !== 'arm' && def.type !== 'acc')) continue;
+            if (def.isArrow || def.slot === 'petwpn' || def.slot === 'petarm' || def.slot === 'doll' || def.cursed) continue;
+            if (id.indexOf('rem_') === 0) continue;
+            var r = inferItemDefRarity(def);
+            var rank = RARITY_RANK[r] != null ? RARITY_RANK[r] : 6;
+            // 無關鍵字時預設精選傳說／神話裝，有關鍵字時開放搜尋全裝備（含遺物與稀世）
+            if (!kw && !def.legend && !def.mythic && !def.anc && !def.ancient) continue;
+            var nm = String(def.n || id);
+            if (kw && nm.toLowerCase().indexOf(kw) < 0 && id.toLowerCase().indexOf(kw) < 0) continue;
+            out.push({ id: id, name: nm, rarity: r, rank: rank, type: def.type });
+        }
+        out.sort(function (a, b) { return a.rank !== b.rank ? (a.rank - b.rank) : a.name.localeCompare(b.name); });
+        return out.slice(0, limit);
+    }
+
+    function getWishlistGoalStatus(opts) {
+        var o = opts || {};
+        var p = o.player || null;
+        if (!p) { try { if (typeof player !== 'undefined') p = player; } catch (eP) {} }
+        if (!p && root && root.player) p = root.player;
+        if (!p || !p.cls) return { hasGoal: false, reason: 'no_player' };
+
+        var slot = resolveLiveSlot(o);
+        var storage = safeGetStorage(o.storage);
+        var dbItems = resolveDbItems(o);
+        var saved = null;
+        if (typeof o.goalItemId === 'string' && o.goalItemId.trim()) {
+            saved = { itemId: o.goalItemId.trim(), setAt: 0 };
+        } else if (storage && typeof storage.getItem === 'function') {
+            try {
+                var raw = storage.getItem(WISHLIST_KEY_PREFIX + resolveWishlistScope(p, slot));
+                if (raw) saved = JSON.parse(raw);
+            } catch (eG) { saved = null; }
+        }
+        if (!saved || typeof saved !== 'object' || typeof saved.itemId !== 'string') return { hasGoal: false, reason: 'no_goal' };
+        var itemId = saved.itemId.trim();
+        if (!itemId || !Object.prototype.hasOwnProperty.call(dbItems, itemId)) return { hasGoal: false, reason: 'no_goal' };
+
+        var def = dbItems[itemId];
+        var itemName = String(def.n || itemId);
+        var rarity = inferItemDefRarity(def);
+
+        // 1. 檢查目前角色是否已入手（身上裝備 → 背包 → 共用倉庫）
+        var acquiredIn = '';
+        if (p.eq && typeof p.eq === 'object') {
+            var eqKeys = Object.keys(p.eq);
+            for (var ei = 0; ei < eqKeys.length; ei++) {
+                if (p.eq[eqKeys[ei]] && p.eq[eqKeys[ei]].id === itemId) { acquiredIn = 'equipped'; break; }
+            }
+        }
+        if (!acquiredIn && Array.isArray(p.inv)) {
+            for (var ii = 0; ii < p.inv.length; ii++) {
+                if (p.inv[ii] && p.inv[ii].id === itemId) { acquiredIn = 'bag'; break; }
+            }
+        }
+        if (!acquiredIn) {
+            var whArr = Array.isArray(o.warehouseItems) ? o.warehouseItems : null;
+            if (!whArr) {
+                try {
+                    if (typeof loadWarehouse === 'function') {
+                        var whObj = loadWarehouse();
+                        if (whObj && Array.isArray(whObj.items)) whArr = whObj.items;
+                    }
+                } catch (eWh) {}
+            }
+            if (Array.isArray(whArr)) {
+                for (var wi = 0; wi < whArr.length; wi++) {
+                    if (whArr[wi] && whArr[wi].id === itemId) { acquiredIn = 'warehouse'; break; }
+                }
+            }
+        }
+
+        // 2. 反查真實掉落來源（DB.maps[mapId] 為怪物 ID 陣列 → DB.mobs[mid].n → MOB_DROPS；rate 本身即百分比不可再 ×100）
+        var mobDrops = resolveMobDrops(o);
+        var dbMaps = resolveDbMaps(o);
+        var dbMobs = resolveDbMobs(o);
+        var bossHall = o.bossHall || (root && root.MOD_BOSS_HALL) || null;
+        var mobToMaps = Object.create(null);
+        var mapKeys = Object.keys(dbMaps);
+        for (var mi = 0; mi < mapKeys.length; mi++) {
+            var mKey = mapKeys[mi];
+            var rawMapVal = dbMaps[mKey];
+            var mobList = Array.isArray(rawMapVal) ? rawMapVal : (rawMapVal && Array.isArray(rawMapVal.mobs) ? rawMapVal.mobs : null);
+            if (!mobList) continue;
+            var mpName = (rawMapVal && !Array.isArray(rawMapVal) && (rawMapVal.n || rawMapVal.name))
+                ? String(rawMapVal.n || rawMapVal.name)
+                : resolveMapDisplayName(mKey, o);
+            if (!mpName) continue;
+            for (var mm = 0; mm < mobList.length; mm++) {
+                var mEntry = mobList[mm];
+                var mName = '';
+                if (typeof mEntry === 'string') {
+                    mName = (dbMobs[mEntry] && dbMobs[mEntry].n) ? dbMobs[mEntry].n : mEntry;
+                } else if (mEntry && mEntry.n) {
+                    mName = mEntry.n;
+                }
+                if (!mName) continue;
+                if (!mobToMaps[mName]) mobToMaps[mName] = [];
+                if (mobToMaps[mName].indexOf(mpName) < 0) mobToMaps[mName].push(mpName);
+            }
+        }
+
+        var sources = [];
+        var mdKeys = Object.keys(mobDrops);
+        for (var di = 0; di < mdKeys.length; di++) {
+            var mobName = mdKeys[di];
+            var arr = mobDrops[mobName];
+            if (!Array.isArray(arr)) continue;
+            for (var dj = 0; dj < arr.length; dj++) {
+                var ent = arr[dj];
+                if (Array.isArray(ent) && ent[0] === itemId) {
+                    var ratePct = Number(ent[1]) || 0;
+                    var mapList = mobToMaps[mobName] || [];
+                    var pctStr = formatDropRatePct(ratePct);
+                    sources.push({
+                        kind: 'mob',
+                        mobName: mobName,
+                        rate: ratePct,
+                        mapName: mapList[0] || '',
+                        label: (mapList[0] ? (mapList[0] + ' · ') : '') + mobName + (pctStr ? ('（' + pctStr + '）') : '')
+                    });
+                }
+            }
+        }
+        sources.sort(function (a, b) { return b.rate - a.rate; });
+
+        // 3. 精準核對討伐殿堂印記表 SIGIL_EXCHANGE_COSTS[bossId][itemId]（非印記表道具絕不誤報可兌換）
+        var bossSource = null;
+        if (bossHall && bossHall.BOSS_CATALOG && Array.isArray(bossHall.BOSS_ORDER) && bossHall.SIGIL_EXCHANGE_COSTS) {
+            var sigCounts = (p.modBossSigils && p.modBossSigils.counts) || {};
+            var sigExchanged = (p.modBossSigils && p.modBossSigils.exchanged) || {};
+            for (var bi = 0; bi < bossHall.BOSS_ORDER.length; bi++) {
+                var bId = bossHall.BOSS_ORDER[bi];
+                var bCosts = bossHall.SIGIL_EXCHANGE_COSTS[bId];
+                if (!bCosts || !Object.prototype.hasOwnProperty.call(bCosts, itemId)) continue;
+                var bSpec = bossHall.BOSS_CATALOG[bId];
+                var cost = Math.max(1, Math.floor(Number(bCosts[itemId]) || 0));
+                var haveSig = Math.max(0, Math.floor(Number(sigCounts[bId]) || 0));
+                var exKey = bId + ':' + itemId;
+                var exBucket = sigExchanged[bId];
+                var alreadyEx = !!(
+                    (Array.isArray(exBucket) && exBucket.indexOf(itemId) >= 0)
+                    || (exBucket && typeof exBucket === 'object' && !Array.isArray(exBucket) && exBucket[itemId])
+                    || sigExchanged[exKey]
+                );
+                var cand = {
+                    bossId: bId,
+                    bossName: (bSpec && bSpec.name) || bId,
+                    sigilHave: haveSig,
+                    sigilCost: cost,
+                    exchanged: alreadyEx,
+                    canExchange: !alreadyEx && haveSig >= cost
+                };
+                if (!bossSource || (cand.canExchange && !bossSource.canExchange) || (cand.sigilHave > bossSource.sigilHave)) {
+                    bossSource = cand;
+                }
+            }
+        }
+
+        var primaryAction = bossSource
+            ? { label: '前往討伐殿堂（' + bossSource.bossName + '）', target: 'rpg:bosshall' }
+            : { label: '檢查掛機效率', target: 'workbench:analytics' };
+
+        var progressNote = '';
+        if (acquiredIn) {
+            progressNote = acquiredIn === 'equipped'
+                ? '已穿戴於身上，恭喜達成心願！'
+                : (acquiredIn === 'warehouse' ? '已存於共用倉庫中，恭喜達成心願！' : '已入手於背包中，快去檢視強化吧！');
+        } else if (bossSource) {
+            progressNote = '討伐殿堂【' + bossSource.bossName + '】印記 ' + bossSource.sigilHave + ' / ' + bossSource.sigilCost
+                + (bossSource.exchanged ? '（已兌換）' : (bossSource.canExchange ? '（已達兌換門檻）' : ''))
+                + (sources.length > 0 ? ('｜掉率參考：' + sources[0].label) : '');
+        } else if (sources.length > 0) {
+            progressNote = '最佳掉落來源：' + sources[0].label + '（實際出寶視運氣而定）';
+        } else {
+            progressNote = '未於常規怪物掉落表查得（可能出自特殊活動、製作或商店）。';
+        }
+
+        return {
+            hasGoal: true,
+            itemId: itemId,
+            itemName: itemName,
+            rarity: rarity,
+            acquired: !!acquiredIn,
+            acquiredIn: acquiredIn,
+            sources: sources.slice(0, 3),
+            bossSource: bossSource,
+            progressNote: progressNote,
+            primaryAction: primaryAction
+        };
+    }
+
     return {
         ACTION_TARGETS: ACTION_TARGETS,
         DEFAULT_ASSIST_CFG: DEFAULT_ASSIST_CFG,
@@ -584,6 +894,10 @@
         buildLiveContext: buildLiveContext,
         getLiveAdvice: getLiveAdvice,
         buildMorningHarvestSummary: buildMorningHarvestSummary,
+        setWishlistGoal: setWishlistGoal,
+        clearWishlistGoal: clearWishlistGoal,
+        listWishlistCandidates: listWishlistCandidates,
+        getWishlistGoalStatus: getWishlistGoalStatus,
         runAction: runAction
     };
 });

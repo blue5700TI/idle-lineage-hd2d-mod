@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=f666fc62cd' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=52245b7725' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -290,11 +290,31 @@
         });
         var canBatchDep = loaded && town && depositable.length > 0;
 
+        // v6.3.0 戰利品一眼辨升級（純唯讀標記本尊升級／適合分身，冷啟動自動補載 mod-legion-prep.js）
+        var upgMap = {};
+        if (loaded && !root.MOD_LEGION_PREP) {
+            ensureTabModuleLoaded('legion', false);
+        }
+        if (loaded && root.MOD_LEGION_PREP && typeof root.MOD_LEGION_PREP.evaluateBagItemUpgrades === 'function') {
+            try {
+                var upgRes = root.MOD_LEGION_PREP.evaluateBagItemUpgrades({ player: player, dbItems: deps.dbItems });
+                if (upgRes && upgRes.ok && upgRes.byUid) upgMap = upgRes.byUid;
+            } catch (eUpg) {}
+        }
+
         var invRows = invList.slice(0, 140).map(function (it) {
             var cantStore = !loaded || !town || !!it.lock || noStoreList.indexOf(it.id) >= 0;
             var cntTxt = (it.cnt || 1) > 1 ? (' ×' + it.cnt) : '';
+            var uInfo = it && it.uid ? upgMap[it.uid] : null;
+            var uBadge = uInfo
+                ? (' <span style="display:inline-block;padding:1px 5px;margin-left:4px;font-size:10px;font-weight:700;border-radius:3px;'
+                    + (uInfo.tag === 'self'
+                        ? 'background:rgba(20,83,45,0.85);color:#86efac;border:1px solid #22c55e'
+                        : 'background:rgba(120,53,15,0.8);color:#fde68a;border:1px solid #f59e0b')
+                    + '">' + esc(uInfo.label) + '</span>')
+                : '';
             return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border-bottom:1px solid #1e293b;font-size:12px">'
-                + '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + (it.lock ? '#fde68a' : '#e2e8f0') + '">' + (it.lock ? '🔒 ' : '') + esc(safeFullName(it)) + esc(cntTxt) + '</span>'
+                + '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + (it.lock ? '#fde68a' : '#e2e8f0') + '">' + (it.lock ? '🔒 ' : '') + esc(safeFullName(it)) + esc(cntTxt) + uBadge + '</span>'
                 + '<div style="display:flex;gap:4px;flex-shrink:0">'
                 + '  <button data-wb-lock="' + esc(it.uid) + '" ' + (!loaded ? 'disabled ' : '') + 'title="鎖定/解鎖" style="background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:5px;padding:2px 6px;cursor:pointer;font-size:11px">' + (it.lock ? '解鎖' : '鎖定') + '</button>'
                 + '  <button data-wb-dep="' + esc(it.uid) + '" ' + (cantStore ? 'disabled ' : '') + 'style="background:' + (cantStore ? '#1e293b' : '#0369a1') + ';color:' + (cantStore ? '#64748b' : '#fff') + ';border:1px solid ' + (cantStore ? '#334155' : '#38bdf8') + ';border-radius:5px;padding:2px 7px;cursor:' + (cantStore ? 'not-allowed' : 'pointer') + ';font-size:11px">存倉 →</button>'

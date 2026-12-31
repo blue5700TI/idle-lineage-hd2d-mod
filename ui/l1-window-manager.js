@@ -1434,7 +1434,7 @@
   }
 
   // v6.0.5 P1-3：保留掛機助手選卡、提示與折疊展開狀態，避免 15 秒輪詢重繪蓋掉玩家未按套用的選擇
-  var assistUiState = { pickedPreset: null, flashMsg: '', flashIsErr: false, foldAdv: false, foldDiag: false, foldHarvest: true, foldRadar: null, lastRoleScope: '' };
+  var assistUiState = { pickedPreset: null, flashMsg: '', flashIsErr: false, foldAdv: false, foldDiag: false, foldHarvest: true, foldRadar: null, wishPickId: '', wishKeyword: '', lastRoleScope: '' };
 
   function buildAdviceCardsHtml(adviceList) {
     var topAdvice = Array.isArray(adviceList) ? adviceList.slice(0, 3) : [];
@@ -1499,6 +1499,8 @@
       assistUiState.flashIsErr = false;
       assistUiState.foldHarvest = true;
       assistUiState.foldRadar = null;
+      assistUiState.wishPickId = '';
+      assistUiState.wishKeyword = '';
     }
     if (pickedPreset !== undefined) assistUiState.pickedPreset = presets[pickedPreset] ? pickedPreset : null;
     if (flashMsg !== undefined) {
@@ -1538,19 +1540,27 @@
     var harvest = (hasRole && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.buildMorningHarvestSummary === 'function')
       ? window.MOD_ASSISTANT.buildMorningHarvestSummary({ player: curPlayer })
       : null;
+    var wishlist = (hasRole && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.getWishlistGoalStatus === 'function')
+      ? window.MOD_ASSISTANT.getWishlistGoalStatus({ player: curPlayer })
+      : null;
     var radar = (hasRole && window.MOD_LEGION_PREP && typeof window.MOD_LEGION_PREP.computeLegionOfflineRadar === 'function')
       ? window.MOD_LEGION_PREP.computeLegionOfflineRadar()
       : null;
     var harvestSig = (harvest && harvest.hasReport)
       ? [harvest.closeTs, harvest.loginTs, harvest.settledMs, harvest.died ? '1' : '0', harvest.alerts.map(function (a) { return a.id; }).join(',')].join(':')
       : 'none';
+    var wishSig = (wishlist && wishlist.hasGoal)
+      ? [wishlist.itemId, wishlist.acquired ? '1' : '0', wishlist.bossSource ? (wishlist.bossSource.sigilHave + ':' + (wishlist.bossSource.exchanged ? '1' : '0')) : '0'].join(':')
+      : 'none';
     var radarSig = (radar && radar.ok && radar.totalRoles >= 2)
       ? radar.rows.map(function (r) { return r.slot + ':' + r.severity + ':' + r.statusText; }).join(',')
       : 'none';
-    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId, harvestSig, radarSig].join('|');
+    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId, harvestSig, wishSig, radarSig].join('|');
 
-    // 定時器背景刷新且核心狀態未變時，只局部更新「現在建議」區，不動選卡、提示與折疊
-    if (o.isTimerRefresh && bodyEl.getAttribute && bodyEl.getAttribute('data-assist-sig') === headerSig) {
+    // 若玩家正在操作心願下拉選單或搜尋框，15 秒背景定時刷新延後整段重繪（不打斷挑選）
+    var activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    var interactingWish = !!(activeEl && (activeEl.id === 'l1-wish-select' || activeEl.id === 'l1-wish-search'));
+    if (o.isTimerRefresh && (interactingWish || (bodyEl.getAttribute && bodyEl.getAttribute('data-assist-sig') === headerSig))) {
       var listEl = bodyEl.querySelector('.l1-assist-list');
       var hdEl = bodyEl.querySelector('.l1-assist-sec-hd');
       if (listEl) {
@@ -1602,9 +1612,11 @@
 
     var harvestHtml = '';
     if (harvest && harvest.hasReport) {
+      var wishNameMatch = (wishlist && wishlist.hasGoal) ? wishlist.itemName : '';
       var dropChips = harvest.highlightDrops.length
         ? ('<div class="l1-harv-drops">' + harvest.highlightDrops.map(function (d) {
-            return '<span class="l1-harv-chip is-' + esc(d.rarity || 'common') + '">' + esc(d.name) + (d.count > 1 ? (' ×' + d.count) : '') + '</span>';
+            var isWishHit = !!(wishNameMatch && d.name === wishNameMatch);
+            return '<span class="l1-harv-chip is-' + esc(d.rarity || 'common') + (isWishHit ? ' is-wish-hit' : '') + '">' + (isWishHit ? '★ ' : '') + esc(d.name) + (d.count > 1 ? (' ×' + d.count) : '') + '</span>';
           }).join('') + '</div>')
         : '';
       var alertHtml = harvest.alerts.length
@@ -1642,8 +1654,38 @@
         + '<div class="l1-assist-fold-body"><div class="l1-radar-list">' + rRows + '</div></div></details>';
     }
 
+    // v6.3.0 追裝目標卡片（每角 1 件心願裝，貫穿放置與討伐殿堂）
+    var wishHtml = '';
+    if (hasRole && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.getWishlistGoalStatus === 'function') {
+      if (wishlist && wishlist.hasGoal) {
+        wishHtml = '<div class="l1-wish-box' + (wishlist.acquired ? ' is-done' : '') + '">'
+          + '<div class="l1-wish-top"><span>追裝目標：<strong class="l1-wish-name">' + esc(wishlist.itemName) + '</strong></span>'
+          + (wishlist.acquired ? '<span class="l1-wish-badge is-done">心願已達成</span>' : '<span class="l1-wish-badge">追蹤中</span>') + '</div>'
+          + '<div class="l1-wish-note">' + esc(wishlist.progressNote) + '</div>'
+          + '<div class="l1-lazy-actions">'
+          + (!wishlist.acquired && wishlist.primaryAction ? ('<button type="button" class="l1-win-tool-btn is-accent" data-harvest-act="' + esc(wishlist.primaryAction.target) + '">' + esc(wishlist.primaryAction.label) + '</button>') : '')
+          + '<button type="button" class="l1-win-tool-btn" data-wish-clear="1">' + (wishlist.acquired ? '更換下一個目標' : '清除目標') + '</button>'
+          + '</div></div>';
+      } else {
+        var cands = (typeof window.MOD_ASSISTANT.listWishlistCandidates === 'function')
+          ? window.MOD_ASSISTANT.listWishlistCandidates({ keyword: assistUiState.wishKeyword, limit: 40 })
+          : [];
+        var optsHtml = cands.map(function (c) {
+          return '<option value="' + esc(c.id) + '"' + (assistUiState.wishPickId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+        }).join('');
+        wishHtml = '<div class="l1-wish-box is-empty">'
+          + '<div class="l1-wish-top"><span>追裝目標：<strong>尚未設定（每角 1 件心願裝）</strong></span></div>'
+          + '<div class="l1-wish-pick-row">'
+          + '<input type="text" class="l1-wish-sel" id="l1-wish-search" value="' + esc(assistUiState.wishKeyword || '') + '" placeholder="搜尋裝備名稱（預設列傳說）" style="max-width:130px" />'
+          + '<select class="l1-wish-sel" id="l1-wish-select"><option value="">選擇心願裝備（' + cands.length + ' 件）…</option>' + optsHtml + '</select>'
+          + '<button type="button" class="l1-win-tool-btn is-accent" data-wish-set="1">設為目標</button>'
+          + '</div></div>';
+      }
+    }
+
     if (bodyEl.setAttribute) bodyEl.setAttribute('data-assist-sig', headerSig);
     bodyEl.innerHTML = harvestHtml
+      + wishHtml
       + lazyBoxHtml
       + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
       + '<div class="l1-assist-list">' + buildAdviceCardsHtml(adviceList) + '</div>'
@@ -1681,6 +1723,34 @@
         }
       });
     });
+    var wishSelEl = bodyEl.querySelector('#l1-wish-select');
+    if (wishSelEl) {
+      wishSelEl.addEventListener('change', function () { assistUiState.wishPickId = wishSelEl.value || ''; });
+    }
+    var wishSearchEl = bodyEl.querySelector('#l1-wish-search');
+    if (wishSearchEl) {
+      wishSearchEl.addEventListener('change', function () {
+        assistUiState.wishKeyword = wishSearchEl.value || '';
+        renderAssistantBody(bodyEl, adviceList, '', false, selectedId, o);
+      });
+    }
+    var wishSetBtn = bodyEl.querySelector('[data-wish-set]');
+    if (wishSetBtn && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.setWishlistGoal === 'function') {
+      wishSetBtn.addEventListener('click', function () {
+        var pickId = (wishSelEl ? wishSelEl.value : '') || assistUiState.wishPickId || '';
+        if (!pickId) { renderAssistantBody(bodyEl, adviceList, '請先選擇一件心願裝備。', true, selectedId, o); return; }
+        var rSet = window.MOD_ASSISTANT.setWishlistGoal(pickId, { player: curPlayer });
+        if (rSet && rSet.ok) { assistUiState.wishPickId = ''; assistUiState.wishKeyword = ''; }
+        renderAssistantBody(bodyEl, adviceList, rSet && rSet.ok ? ('已設為追裝目標：' + rSet.name) : '設定追裝目標失敗。', !(rSet && rSet.ok), selectedId, o);
+      });
+    }
+    var wishClearBtn = bodyEl.querySelector('[data-wish-clear]');
+    if (wishClearBtn && window.MOD_ASSISTANT && typeof window.MOD_ASSISTANT.clearWishlistGoal === 'function') {
+      wishClearBtn.addEventListener('click', function () {
+        window.MOD_ASSISTANT.clearWishlistGoal({ player: curPlayer });
+        renderAssistantBody(bodyEl, adviceList, '已清除追裝目標，可重新選擇下一件心願裝。', false, selectedId, o);
+      });
+    }
     bodyEl.querySelectorAll('[data-radar-switch]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var targetSlot = Number(btn.getAttribute('data-radar-switch'));
