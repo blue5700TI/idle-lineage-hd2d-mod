@@ -711,11 +711,11 @@
                             this.activeVfx.push({ kind: 'lens_flare', x: biPos.x, y: biPos.y - 34, color: 0xfef08a, size: 40, ttl: 0.32, maxTtl: 0.32 });
                             this.spawnPhysicsSparks(biPos.x, biPos.y - 30, 0xfef08a, 18, { speed: 175, upVel: 120, ttl: 0.48 });
                             this.spawnDynamicLight(biPos.x, biPos.y - 16, 0xfacc15, 220, 0.65, { intensity: 0.72 });
-                            if (this.cameras && this.cameras.main) {
-                                this.cameras.main.shake(110, 0.0032);
-                                this.cameras.main.flash(90, 255, 240, 180, false);
-                            }
                         }
+                        this.triggerKeyHighlight('interrupt', {
+                            x: biPos.x, y: biPos.y,
+                            sub: ev.staggerSec > 0 ? ('破綻 ' + ev.staggerSec + 's・全隊增傷' + stgMultTxt) : ('成功打斷 ' + (ev.skn || '致命蓄力'))
+                        });
                         ctx.hud.appendLog('以【' + ev.skillName + '】成功打斷 ' + ev.mobName + ' 的 ' + ev.skn + '（暈眩 ' + ev.stunSec + 's）！' + (ev.staggerSec > 0 ? ' ' + ev.mobName + ' 露出破綻 ' + ev.staggerSec + 's，全隊傷害提高' + stgMultTxt + '！' : ''), '#fde047');
                     } else if (ev.type === 'boss_part_broken') {
                         ctx.hud.rpgSfx.playCue('boss_break');
@@ -729,11 +729,8 @@
                             this.activeVfx.push({ kind: 'lens_flare', x: pbPos.x, y: pbPos.y - 42, color: 0xfef08a, size: 54, ttl: 0.42, maxTtl: 0.42 });
                             this.spawnPhysicsSparks(pbPos.x, pbPos.y - 34, 0xfde047, 28, { speed: 210, upVel: 165, ttl: 0.62 });
                             this.spawnDynamicLight(pbPos.x, pbPos.y - 18, 0xfacc15, 260, 0.85, { intensity: 0.82 });
-                            if (this.cameras && this.cameras.main) {
-                                this.cameras.main.shake(180, 0.0052);
-                                this.cameras.main.flash(140, 255, 244, 180, false);
-                            }
                         }
+                        this.triggerKeyHighlight('part_break', { x: pbPos.x, y: pbPos.y, sub: pbTitle });
                         ctx.hud.showToast('✦ 部位破壞！' + pbTitle + '（' + (ev.effectDesc || '') + '）', '#fde047');
                         ctx.hud.appendLog('✦ 部位破壞！【' + pbTitle + '】生效：' + (ev.effectDesc || '') + (ev.bonusSigil > 0 ? '（擊殺時額外獲得討伐印記 +' + ev.bonusSigil + '）' : ''), '#fef08a');
                     } else if (ev.type === 'player_status_applied') {
@@ -1156,10 +1153,22 @@
                     } else if (ev.type === 'boss_hall_cleared') {
                         ctx.hud.rpgSfx.playCue('victory_fanfare');
                         ctx.hud.rpgSfx.playLevelUp();
+                        var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                         if (allowVfx) {
-                            var pWClear = iso.gridToWorld(engine.player.u, engine.player.v, originX, originY);
                             this.activeVfx.push({ kind: 'pillar', x: pWClear.x, y: pWClear.y, color: 0xfde047, ttl: 2.0, maxTtl: 2.0 });
                         }
+                        var killSub = '討伐制霸！';
+                        if (ev.report && (ev.report.isSiegeDefense || ev.report.isEndlessSiege)) {
+                            killSub = '肯特城防固若金湯！';
+                        } else if (ev.report && ev.report.isSiegeAssault) {
+                            killSub = '風木守護塔已攻克！';
+                        } else if (ev.report && ev.report.bossName) {
+                            killSub = '【' + ev.report.bossName + '】擊破！';
+                        }
+                        this.triggerKeyHighlight('boss_kill', {
+                            x: pWClear.x, y: pWClear.y,
+                            sub: killSub
+                        });
                         var clearLogMsg = (ev.report && ev.report.isEndlessSiege && ev.report.siegeSummary)
                             ? ('無盡守城結算！突破第 ' + ev.report.siegeSummary.wavesCleared + ' 波（耗時 ' + ev.report.elapsedSec.toFixed(1) + 's）')
                             : ('討伐成功！【' + ev.report.bossName + '】耗時 ' + ev.report.elapsedSec.toFixed(1) + 's｜MVP：' + (ev.report.mvp ? ev.report.mvp.name : '主角'));
@@ -1285,9 +1294,14 @@
                         if (ev.banner) ctx.hud.appendLog(ev.banner, ev.type === 'siege_archer_down' ? '#86efac' : '#fde047');
                         if (ev.title && ctx.hud.showToast) ctx.hud.showToast(ev.title, '#fde68a');
                     } else if (ev.type === 'siege_gate_breached') {
+                        ctx.hud.rpgSfx.playCue('boss_break');
                         var gbPos = iso.gridToWorld(15.6, 14.8, originX, originY);
                         this.spawnFloatingText(gbPos.x, gbPos.y - 96, '風木城門已破！突入內城！', '#fde047', 18, { style: 'ult' });
-                        if (allowVfx) this.activeVfx.push({ kind: 'shock_ring', x: gbPos.x, y: gbPos.y, radiusPx: 145, color: 0xf59e0b, ttl: 0.65, maxTtl: 0.65 });
+                        if (allowVfx) {
+                            this.activeVfx.push({ kind: 'shock_ring', x: gbPos.x, y: gbPos.y, radiusPx: 145, color: 0xf59e0b, ttl: 0.65, maxTtl: 0.65 });
+                            this.spawnPhysicsSparks(gbPos.x, gbPos.y - 28, 0xfb923c, 26, { speed: 195, upVel: 150, ttl: 0.58 });
+                        }
+                        this.triggerKeyHighlight('gate_breach', { x: gbPos.x, y: gbPos.y });
                         ctx.hud.appendLog(ev.banner || '風木城門已轟然倒塌！', '#fde047');
                     } else if (ev.type === 'siege_arrow_volley_fire') {
                         var vfPos = iso.gridToWorld(ev.u || 17, ev.v || 15, originX, originY);
@@ -1295,6 +1309,22 @@
                     }
                 }
                 ctx.hud.syncHud();
+            },
+
+            triggerKeyHighlight: function (kind, opts) {
+                var o = opts || {};
+                var plan = computeHighlightPlan(kind, ui.quality, o.sub);
+                if (!plan.active) return plan;
+                // 純渲染層極短頓幀（<= 95ms），絕不影響 engine.advance 固定步長模擬
+                ui.renderHitstopMs = Math.min(95, Math.max(ui.renderHitstopMs || 0, plan.hitstopMs));
+                if (this.cameras && this.cameras.main) {
+                    if (plan.shakeMs > 0) this.cameras.main.shake(plan.shakeMs, plan.shakeIntensity);
+                    if (plan.flashMs > 0) this.cameras.main.flash(plan.flashMs, 255, 242, 185, false);
+                }
+                if (ctx.hud && typeof ctx.hud.showHighlightBanner === 'function') {
+                    ctx.hud.showHighlightBanner(plan.title, plan.sub, plan.color);
+                }
+                return plan;
             },
 
             // v5.3.3 原廠《天堂》Sprite.pak 法術精靈遮覆式預警（取最飽滿中段影格區間、邊緣連貫清晰、100% 統一 1998 點陣×HD-2D 美術風格）
@@ -2000,7 +2030,78 @@
         };
     }
 
-    var exported = { createMethods: createMethods };
+    // v6.5.0《2D 四大關鍵高光》純渲染層規格表（絕不影響 engine.advance 固定步長模擬；省電模式自動關閉）
+    var HIGHLIGHT_SPECS = Object.freeze({
+        interrupt: Object.freeze({
+            id: 'interrupt',
+            title: '斷招破綻！',
+            sub: '全隊爆發增傷展開',
+            color: '#fde047',
+            ringColor: 0xfef08a,
+            hitstopMs: 55,
+            shakeMs: 130,
+            shakeIntensity: 0.0040,
+            flashMs: 95
+        }),
+        part_break: Object.freeze({
+            id: 'part_break',
+            title: '部位破壞！',
+            sub: '弱點徹底瓦解',
+            color: '#fef08a',
+            ringColor: 0xfacc15,
+            hitstopMs: 75,
+            shakeMs: 190,
+            shakeIntensity: 0.0056,
+            flashMs: 135
+        }),
+        gate_breach: Object.freeze({
+            id: 'gate_breach',
+            title: '風木城門轟碎！',
+            sub: '全軍突入內城直取守護塔',
+            color: '#fb923c',
+            ringColor: 0xf59e0b,
+            hitstopMs: 80,
+            shakeMs: 210,
+            shakeIntensity: 0.0062,
+            flashMs: 140
+        }),
+        boss_kill: Object.freeze({
+            id: 'boss_kill',
+            title: '討伐制霸！',
+            sub: '首領已擊破',
+            color: '#fde68a',
+            ringColor: 0xfde047,
+            hitstopMs: 90,
+            shakeMs: 220,
+            shakeIntensity: 0.0055,
+            flashMs: 150
+        })
+    });
+
+    function computeHighlightPlan(kind, quality, subOverride) {
+        var spec = Object.prototype.hasOwnProperty.call(HIGHLIGHT_SPECS, kind) ? HIGHLIGHT_SPECS[kind] : null;
+        if (!spec || quality === 'powersave' || quality === 'eco') {
+            return { active: false, id: kind || '', hitstopMs: 0, shakeMs: 0, shakeIntensity: 0, flashMs: 0, title: '', sub: '', color: '' };
+        }
+        return {
+            active: true,
+            id: spec.id,
+            hitstopMs: Math.min(95, spec.hitstopMs),
+            shakeMs: spec.shakeMs,
+            shakeIntensity: spec.shakeIntensity,
+            flashMs: spec.flashMs,
+            title: spec.title,
+            sub: (typeof subOverride === 'string' && subOverride.trim()) ? subOverride.trim() : spec.sub,
+            color: spec.color,
+            ringColor: spec.ringColor
+        };
+    }
+
+    var exported = {
+        HIGHLIGHT_SPECS: HIGHLIGHT_SPECS,
+        computeHighlightPlan: computeHighlightPlan,
+        createMethods: createMethods
+    };
     root.MOD_RPG_SCENE_VFX = exported;
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = exported;

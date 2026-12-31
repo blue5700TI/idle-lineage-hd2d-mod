@@ -613,6 +613,21 @@ html.l1-mode-rpg.l1-rpg-live-buffs.l1-buff-bar-visible #mod-rpg-overlay.is-embed
 .rpg-dps-hname{color:#f3e5c2;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rpg-dps-hdps{color:#fde68a;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .rpg-dps-hsub{font-size:9.5px;color:#b8ad96;font-variant-numeric:tabular-nums;}
+
+/* v6.5.0 2D 四大關鍵高光橫幅（純表現層不擋操作，z-index 20 低於戰報 24）與手機單手精簡操作列（置於排版流不遮擋技能欄） */
+#rpg-highlight-banner{position:absolute;left:50%;top:116px;transform:translate(-50%,-10px) scale(0.96);opacity:0;pointer-events:none;z-index:20;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 20px;background:linear-gradient(180deg,rgba(32,22,12,0.94) 0%,rgba(14,10,7,0.96) 100%);border:1px solid #fde047;border-top-width:2px;box-shadow:0 6px 22px rgba(0,0,0,0.9),0 0 18px rgba(250,204,21,0.35);font-family:"L1Pixel","Microsoft JhengHei",serif;transition:opacity 0.18s ease,transform 0.18s ease;white-space:nowrap;text-shadow:0 2px 4px #000;}
+#rpg-highlight-banner.is-show{opacity:1;transform:translate(-50%,0) scale(1);}
+#rpg-highlight-banner .rpg-hl-t{font-size:16px;letter-spacing:1.2px;}
+#rpg-highlight-banner .rpg-hl-s{font-size:11.5px;color:#f3e5c2;}
+#rpg-mobile-touch-bar{display:none;pointer-events:auto;touch-action:manipulation;}
+@media (max-width:768px){
+  #rpg-highlight-banner{top:56px;padding:4px 12px;max-width:calc(100vw - 24px);white-space:normal;text-align:center;}
+  #rpg-highlight-banner .rpg-hl-t{font-size:13.5px;}
+  #rpg-mobile-touch-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;box-sizing:border-box;padding:3px 4px;margin-bottom:3px;background:rgba(16,13,10,0.92);border:1px solid #755b35;border-top-color:#b89252;}
+  #rpg-mobile-touch-bar .rpg-mt-btn{min-height:36px;padding:3px 4px;font:700 11.5px "L1Pixel","Microsoft JhengHei",serif;color:#f3e5c2;background:linear-gradient(180deg,#3d2f1d 0%,#1f170d 100%);border:1px solid #8a6c3a;border-top-color:#c6a05e;cursor:pointer;touch-action:manipulation;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}
+  #rpg-mobile-touch-bar .rpg-mt-btn.is-active,#rpg-mobile-touch-bar .rpg-mt-btn.is-ready{border-color:#fde047;background:linear-gradient(180deg,#7c5519 0%,#452c0b 100%);color:#fffbeb;box-shadow:0 0 10px rgba(250,204,21,0.45);}
+  #rpg-mobile-touch-bar .rpg-mt-btn:disabled{opacity:0.46;cursor:default;}
+}
 .rpg-dps-tag{display:inline-block;padding:0 4px;font-size:9.5px;border:1px solid #6e5a3a;color:#e6dac2;background:#262018;}
 .rpg-dps-tag.is-win{border-color:#ca8a04;color:#fef08a;background:#3a2b0d;}
 .rpg-dps-tag.is-loss{border-color:#991b1b;color:#fecaca;background:#3a1212;}

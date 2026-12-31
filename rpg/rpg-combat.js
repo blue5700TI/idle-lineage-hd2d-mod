@@ -4624,7 +4624,7 @@
                 if (player.mp < sk.mp) return { ok: false, reason: 'insufficient_mp' };
 
                 if (sk.type === 'potion') {
-                    if (!player.unlimitedPracticePot && player.potions <= 0) return { ok: false, reason: 'no_potions' };
+                    if (!player.unlimitedPracticePot && (!Number.isFinite(player.potions) || player.potions <= 0)) return { ok: false, reason: 'no_potions' };
                     if (!player.unlimitedPracticePot) player.potions -= 1;
                     if (state.bossHall.potionLimit > 0) state.bossHall.potionsUsed += 1;
                     var frosted = state.bossHall.permaFrost || player.potFrostUntil > state.simTimeSec;

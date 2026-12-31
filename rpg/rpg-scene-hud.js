@@ -141,7 +141,7 @@
             '    </div>',
             '  </div>',
 
-            '  <div id="rpg-dock-right">',
+            '  <div id="rpg-dock-right"><div id="rpg-mobile-touch-bar"><button type="button" class="rpg-mt-btn" data-m-act="pot">補水</button><button type="button" class="rpg-mt-btn" data-m-act="focus">集火</button><button type="button" class="rpg-mt-btn" data-m-act="scatter">散開</button><button type="button" class="rpg-mt-btn is-ult" data-m-act="ult">奧義 0%</button></div>',
             '    <div class="rpg-right-top-row">',
             '      <div class="rpg-l1-ftabs">',
             '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 F1（主力戰鬥）">F1</button>',
@@ -170,7 +170,7 @@
             '</div>',
 
             '<div id="rpg-l1-tooltip" role="tooltip"></div>',
-            '<button id="rpg-mobile-drawer-btn" title="展開／收合隊伍與戰鬥日誌">隊伍／日誌</button>',
+            '<button id="rpg-mobile-drawer-btn" title="展開／收合隊伍與戰鬥日誌">隊伍／日誌</button><div id="rpg-highlight-banner" aria-live="polite"><strong class="rpg-hl-t"></strong><span class="rpg-hl-s"></span></div>',
             '<div id="rpg-toast"></div>',
             '<div id="rpg-exit-modal">',
             '  <div id="rpg-exit-card">',
@@ -621,6 +621,7 @@
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
         bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
         if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleOrderBarClick) root.MOD_RPG_COMPANION_AI.handleOrderBarClick(ev, engine, showToast, syncHud, triggerSquadOrderAction, isAnyModalOpen); });
+        var mobileTouchBarEl = el('mobile-touch-bar'); if (mobileTouchBarEl) mobileTouchBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick) root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick(ev, { pot: function () { engine.dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' }); syncHud(); }, focus: function () { triggerSquadOrderAction('focus_burst'); }, scatter: triggerSquadScatterAction, ult: triggerSynergyUltimateAction }, isAnyModalOpen); });
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -1438,7 +1439,7 @@
             ui.rushModalOpen = false;
             if (!mapOpts || !mapOpts.rush) { hallState.activeRush = null; }
             if (!mapOpts || !mapOpts.rush || mapOpts.rush.rushId !== 'toi_expedition') { hallState.activeToi = null; }
-            syncModalOpenClass();
+            syncModalOpenClass(); ui.renderHitstopMs = 0; if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.clearHighlightBannerTimer) root.MOD_RPG_COMPANION_AI.clearHighlightBannerTimer(hudLayer);
             ctx.mapData = maps.createMapById(targetId, options.seed || 20261128, mapOpts);
             resetHallTactics();
             var bhCfg = (targetId === 'boss_hall' && mapOpts) ? {
@@ -2049,7 +2050,7 @@
                             tacUltBtnEl.title = '【' + (sy.ultName || '終極奧義') + '】連攜能量 ' + syPct + '%／100% [R]';
                             tacUltBtnEl.textContent = syReady ? ('[R] ' + (sy.shortLabel || '奧義') + ' 就緒') : (syCd > 0.05 ? ('[R] 冷卻 ' + Math.ceil(syCd) + 's') : ('[R] 奧義 ' + syPct + '%'));
                         }
-                        if (orderBarEl && snapTac.squadOrder && root.MOD_RPG_COMPANION_AI) root.MOD_RPG_COMPANION_AI.syncOrderButtonsDom(orderBarEl, snapTac.squadOrder, p.dead, (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }), snapTac.squadFormation);
+                        var hasAliveCompNow = (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }); if (orderBarEl && snapTac.squadOrder && root.MOD_RPG_COMPANION_AI) root.MOD_RPG_COMPANION_AI.syncOrderButtonsDom(orderBarEl, snapTac.squadOrder, p.dead, hasAliveCompNow, snapTac.squadFormation);
                     }
                 } else {
                     bossBarWrapEl.style.display = 'none';
@@ -2062,6 +2063,7 @@
                 }
             }
 
+            if (mobileTouchBarEl && root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom) { var tacMob = engine.getTacticalState ? engine.getTacticalState() : null; var aliveMob = (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }); root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom(mobileTouchBarEl, tacMob, p, aliveMob); }
             Object.keys(hotbarBtns).forEach(function (slotKey) {
                 var item = hotbarBtns[slotKey];
                 var sk = item.skill;
@@ -2166,18 +2168,14 @@
             }
         }
 
-        function cleanupHud() {
-            if (ctx.dpsCtrl) { try { ctx.dpsCtrl.destroy(); } catch (eDps) {} }
-            if (ctx.siegeHudCtrl) { try { ctx.siegeHudCtrl.destroy(); } catch (eSgH) {} }
-            if (typeof unsubAudio === 'function') { try { unsubAudio(); } catch (e) {} unsubAudio = null; }
-            rpgBgm.stop();
-        }
+        function showHighlightBanner(title, sub, color) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.showHighlightBannerDom) root.MOD_RPG_COMPANION_AI.showHighlightBannerDom(hudLayer, title, sub, color); }
+        function cleanupHud() { ui.renderHitstopMs = 0; if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.clearHighlightBannerTimer) root.MOD_RPG_COMPANION_AI.clearHighlightBannerTimer(hudLayer); if (ctx.dpsCtrl) { try { ctx.dpsCtrl.destroy(); } catch (eDps) {} } if (ctx.siegeHudCtrl) { try { ctx.siegeHudCtrl.destroy(); } catch (eSgH) {} } if (typeof unsubAudio === 'function') { try { unsubAudio(); } catch (e) {} unsubAudio = null; } rpgBgm.stop(); }
 
         ctx.ui = ui;
 
         return {
             ui, rpgSfx, rpgBgm, bossHallModalEl, battleReportModalEl, deathMsgEl, exitModalEl,
-            showToast, appendLog, translateSyncError, triggerHotbarFKey, switchHotbarPage,
+            showToast, showHighlightBanner, appendLog, translateSyncError, triggerHotbarFKey, switchHotbarPage,
             triggerRecallHome, triggerTeleportScrollAction, triggerTacticalShieldAction, triggerSquadScatterAction, triggerSynergyUltimateAction, triggerSquadOrderAction,
             triggerHotbarSlot, rebuildHotbarButtons, applyPlayerStatsObj, applySandboxPowerTier,
             renderMinimap, resolveOpeningZoom, computeOpeningCamFocus, applyQuality, setAppearance, applyCompanionPreset,

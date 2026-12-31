@@ -1355,10 +1355,18 @@
                     }
                 }
 
+                // v6.5.0 純渲染層極短視覺頓幀（僅凍結該幀動畫表現 visDtSec，engine.advance 模擬步長完全不受影響；powersave 省電停用）
+                var visDtSec = dtSec;
+                if (ui.renderHitstopMs > 0 && ui.quality !== 'powersave' && ui.quality !== 'eco') {
+                    ui.renderHitstopMs = Math.max(0, ui.renderHitstopMs - realDtMs);
+                    visDtSec = 0;
+                } else if (ui.renderHitstopMs > 0) {
+                    ui.renderHitstopMs = 0;
+                }
                 var interpAlpha = engine.getInterpAlpha ? engine.getInterpAlpha() : 1;
-                this.syncPlayerVisual(dtSec, interpAlpha);
-                if (this.syncCompanionVisuals) this.syncCompanionVisuals(time, dtSec, interpAlpha);
-                this.syncMobVisuals(time, dtSec, interpAlpha);
+                this.syncPlayerVisual(visDtSec, interpAlpha);
+                if (this.syncCompanionVisuals) this.syncCompanionVisuals(time, visDtSec, interpAlpha);
+                this.syncMobVisuals(time, visDtSec, interpAlpha);
 
                 var pgp = this.getRenderGridPos(engine.player, interpAlpha);
                 if (ui.lockOpeningFocus) {

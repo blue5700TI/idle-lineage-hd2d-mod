@@ -883,6 +883,101 @@
         return false;
     }
 
+    /**
+     * v6.5.0 手機／觸控 2D 單手精簡操作列（補水／集火／散開／奧義）同步與點擊委派（含 diff 守衛與彈窗攔截）
+     */
+    function syncMobileTouchBarDom(barEl, snapTac, player, hasAliveComp) {
+        if (!barEl || !player) return;
+        var isDead = !!player.dead;
+        var potBtn = barEl.querySelector('[data-m-act="pot"]');
+        if (potBtn) {
+            var isUnlim = !!player.unlimitedPracticePot;
+            var rawPot = Number(player.potions);
+            var potN = (Number.isFinite(rawPot) && rawPot > 0) ? Math.floor(rawPot) : 0;
+            var potDis = isDead || (!isUnlim && potN <= 0);
+            if (potBtn.disabled !== potDis) potBtn.disabled = potDis;
+            var potTxt = isUnlim ? '補水 ∞' : ('補水 ' + (potN > 99 ? '99+' : potN));
+            if (potBtn.textContent !== potTxt) potBtn.textContent = potTxt;
+        }
+        var focBtn = barEl.querySelector('[data-m-act="focus"]');
+        if (focBtn && snapTac && snapTac.squadOrder) {
+            var ord = snapTac.squadOrder;
+            var fAct = ord.activeId === 'focus_burst' && (ord.remainingSec || 0) > 0.05;
+            var fCd = (ord.cds && ord.cds.focus_burst) ? Number(ord.cds.focus_burst) : 0;
+            var fDis = isDead || !hasAliveComp;
+            if (focBtn.disabled !== fDis) focBtn.disabled = fDis;
+            focBtn.classList.toggle('is-active', fAct);
+            var fTxt = fAct ? ('集火 ' + Number(ord.remainingSec).toFixed(0) + 's') : (fCd > 0.05 ? ('集火 ' + Math.ceil(fCd) + 's') : '集火');
+            if (focBtn.textContent !== fTxt) focBtn.textContent = fTxt;
+        }
+        var scBtn = barEl.querySelector('[data-m-act="scatter"]');
+        if (scBtn && snapTac && snapTac.squadScatter) {
+            var sc = snapTac.squadScatter;
+            var sAct = !!sc.active;
+            var sCd = Number(sc.cdSec) || 0;
+            var sDis = isDead || !hasAliveComp;
+            if (scBtn.disabled !== sDis) scBtn.disabled = sDis;
+            scBtn.classList.toggle('is-active', sAct);
+            var sTxt = sAct ? '歸位' : (sCd > 0.05 ? ('散開 ' + Math.ceil(sCd) + 's') : '散開');
+            if (scBtn.textContent !== sTxt) scBtn.textContent = sTxt;
+        }
+        var ultBtn = barEl.querySelector('[data-m-act="ult"]');
+        if (ultBtn && snapTac && snapTac.synergy) {
+            var sy = snapTac.synergy;
+            var pct = Math.max(0, Math.min(100, Math.floor(Number(sy.pct) || 0)));
+            var uReady = !!(sy.ready && !isDead);
+            if (ultBtn.disabled !== !uReady) ultBtn.disabled = !uReady;
+            ultBtn.classList.toggle('is-ready', uReady);
+            var uTxt = uReady ? '奧義就緒' : ('奧義 ' + pct + '%');
+            if (ultBtn.textContent !== uTxt) ultBtn.textContent = uTxt;
+        }
+    }
+
+    function handleMobileTouchBarClick(ev, actions, isModalOpenFn) {
+        if (typeof isModalOpenFn === 'function' && isModalOpenFn()) return false;
+        var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-m-act]') : null;
+        if (!btn || btn.disabled || !actions) return false;
+        if (typeof btn.blur === 'function') btn.blur();
+        var act = btn.getAttribute('data-m-act');
+        if (act === 'pot' && typeof actions.pot === 'function') { actions.pot(); return true; }
+        if (act === 'focus' && typeof actions.focus === 'function') { actions.focus(); return true; }
+        if (act === 'scatter' && typeof actions.scatter === 'function') { actions.scatter(); return true; }
+        if (act === 'ult' && typeof actions.ult === 'function') { actions.ult(); return true; }
+        return false;
+    }
+
+    var _hlTimer = null;
+    function showHighlightBannerDom(hudLayer, title, sub, color) {
+        if (!hudLayer) return;
+        var el = hudLayer.querySelector('#rpg-highlight-banner');
+        if (!el) return;
+        var c = (typeof color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(color.trim())) ? color.trim() : '#fde047';
+        var tEl = el.querySelector ? el.querySelector('.rpg-hl-t') : null;
+        var sEl = el.querySelector ? el.querySelector('.rpg-hl-s') : null;
+        if (tEl) {
+            tEl.textContent = String(title || '');
+            tEl.style.color = c;
+        }
+        if (sEl) {
+            sEl.textContent = String(sub || '');
+        }
+        el.style.borderColor = c;
+        el.classList.add('is-show');
+        if (_hlTimer) clearTimeout(_hlTimer);
+        _hlTimer = setTimeout(function () {
+            _hlTimer = null;
+            if (el) el.classList.remove('is-show');
+        }, 1350);
+    }
+
+    function clearHighlightBannerTimer(hudLayer) {
+        if (_hlTimer) { clearTimeout(_hlTimer); _hlTimer = null; }
+        if (hudLayer && typeof hudLayer.querySelector === 'function') {
+            var el = hudLayer.querySelector('#rpg-highlight-banner');
+            if (el && el.classList) el.classList.remove('is-show');
+        }
+    }
+
     return {
         CLASS_KEYS: CLASS_KEYS,
         CLASS_AI_SPECS: CLASS_AI_SPECS,
@@ -906,6 +1001,10 @@
         tryCastClassTacticSkill: tryCastClassTacticSkill,
         diagnoseBattleReport: diagnoseBattleReport,
         syncOrderButtonsDom: syncOrderButtonsDom,
-        handleOrderBarClick: handleOrderBarClick
+        handleOrderBarClick: handleOrderBarClick,
+        syncMobileTouchBarDom: syncMobileTouchBarDom,
+        handleMobileTouchBarClick: handleMobileTouchBarClick,
+        showHighlightBannerDom: showHighlightBannerDom,
+        clearHighlightBannerTimer: clearHighlightBannerTimer
     };
 });

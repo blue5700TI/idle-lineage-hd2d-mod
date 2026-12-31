@@ -4,16 +4,25 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.4.0《小隊戰術陣型 × 戰報敗因白話診斷》已完成並經雙跨模型終審 🟢 GO，三部曲全線收官）
+## 目前狀態（2027-01-01 · v6.5.0《2D 關鍵高光 × 手機單手打王》已完成並經雙跨模型終審 🟢 GO，待同意推送）
 
-- **最新開發完成版本為 `v6.4.1`（`0101-0241` / `code-9b862a965c2a`，未推送遠端）**：本輪三部曲皆已逐版獨立雙跨模型審查並本地提交：`v6.1.0`（`038a3ca42`）→ `v6.2.0`（`de88a1bc6`）→ `v6.3.0`（`01c21c615`）→ `v6.4.0`（`6c8f5fb29`）→ `v6.4.1`（本次實機視覺修補），遠端仍同步於 `v6.0.7`（`0c3a5a49c`），**待使用者親口同意後才可 `git push`**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0241` / `code-9b862a965c2a`）。
-- **實機 E2E 驗證完成（真 Chrome 載入 `.testdata/` 7 槽真實存檔，桌機 `1280×800`＋手機 `390×844`）**：`0 console.error`、`0 pageerror`、`0 HTTP>=400`、`overflowX=0`；並現場抓出修復 2 項實機排版 Bug（① 2D HUD 4 欄指令列 `陣型：…` 截斷改為 `陣:鐵壁`/`陣:破綻`/`陣:風箏` 零溢出；② `styles/windows.css` 手機 `#mod-assist-fallback-modal` 樣式移出 `@media (min-width: 769px)` 恢復暗金石板卡片）。**未實機驗證**：帶傭兵 2D 實機點擊切換陣型與殘血敗退復盤卡點擊（上述路徑已有 `v640` 真引擎單測 4/4 與 Opus/GPT 終審覆蓋）、實體手機觸控與整夜長掛觀測。
-- **品質把關進度**：經 **Claude Opus 5.6** 與 **GPT-6.3-Astra** 跨模型紅隊審查並全數清零 P0/P1/P2，雙方最終裁定 **🟢 GO**；`verify-all.mjs` 全過（82 支語法、73 支單元測試 **592/592**、`FORBIDDEN_HITS=0`、雙簽章一致、`index.html 75/75`、`rpg-scene-hud.js <= 2200` 全數合規）。
-- **下一步**：① 視使用者需要安排 `v6.1.0`～`v6.4.0` 統一執行 `node scripts/verify-all.mjs --release` 後推送遠端；② 持續待驗證：瀏覽器互動實機驗收（`v6.3.0` 追裝與升級徽章、`v6.4.0` 陣型鈕與戰報復盤卡）、實體手機觸控手感、整夜長掛實機觀測。
+- **最新開發完成版本為 `v6.5.0`（`0101-0257` / `code-ec003f25ecef`，未推送遠端）**：`v6.1.0`～`v6.4.1`（`cc6ca9d5b`）已同步推送至 `mod/v4-unified`，本次 `v6.5.0` 為本地 commit，**待使用者親口同意後才可 `git push`**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0257` / `code-ec003f25ecef`）。
+- **品質把關進度**：經 **Claude Opus 5.6**（無頭 Chrome 實測 `360×640`/`390×844`/`768×1024` 三視口操作列與血條／技能欄 0 重疊、補水即時同步）與 **GPT-6.3-Astra**（XSS／非有限藥水／切圖清理故障注入）雙跨模型終審 **🟢 GO**；`verify-all.mjs` 7/7 全過（82 支語法、74 支單元測試 **595/595**、`FORBIDDEN_HITS=0`、雙簽章一致、`rpg-scene-hud.js 2196/2200` 合規）。
+- **下一步**：① 視使用者需要跑一次 `node scripts/verify-all.mjs --release` 後將 `v6.5.0` 推送至 `mod/v4-unified`；② 後續可選方向：`v6.6.0`《王者變奏》（3 隻熟王純機制變奏誓約）或依實玩回饋調優；③ 持續待驗證：實體手機觸控手感、實戰自然觸發四高光觀感、整夜長掛觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.5.0《2D 關鍵高光 × 手機單手打王》＋雙跨模型終審 🟢 GO（0101-0257 · Antigravity 實作，基準 cc6ca9d5b）**
+  - **2D 四大關鍵打擊高光（`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-scene-hud.js`）**：
+    - 為「斷招成功（`interrupt`）、部位破壞（`part_break`）、風木破門擊碎（`gate_breach`，補播 `boss_break` 音效）、頭目斬殺（`boss_kill`，分流單王／肯特守城／風木攻城文案）」建立純表現層規格表 `HIGHLIGHT_SPECS` 與 `computeHighlightPlan()`；
+    - 純渲染層極短視覺頓幀（`55–90ms`，上限 `<= 95ms`）僅凍結 `visDtSec`，位於 `engine.advance(realDtMs)` 之後對固定步長模擬與攻速 0 影響；對齊真實三段畫質鍵 **`powersave`**（省電模式 100% 關閉頓幀／震鏡／閃光／橫幅）；
+    - 新增非阻擋式古典暗金高光橫幅 `#rpg-highlight-banner`（`pointer-events: none`、`z-index: 20` 低於戰報 `24`，全程純 `textContent`＋hex 白名單防 XSS），切圖 `switchMap()` 與離場 `cleanupHud()` 自動歸零頓幀並清除橫幅計時器。
+  - **手機／觸控 2D 單手精簡操作列（`rpg/rpg-scene-hud.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-combat.js`、`styles/rpg-scene.css`）**：
+    - 於 `#rpg-dock-right` 自然排版流內置入 `#rpg-mobile-touch-bar`（桌機 `display: none`、`<= 768px` 顯示 4 欄大鈕：`補水`/`集火`/`散開`/`奧義`，`touch-action: manipulation` 防雙擊縮放），經 `360×640`/`390×844`/`768×1024` 實測與血條及 F5–F12 技能欄 0 重疊；
+    - `syncMobileTouchBarDom` 置於 `syncHud()` 共用路徑（殿堂與野外自由試跑皆即時同步），支援練習無限藥水（`補水 ∞`）並於 `rpg-combat.js` 補齊 `Number.isFinite(player.potions)` 防非有限藥水無限補血。
+  - **驗證**：新增 `tests/unit/v650-highlights-and-mobile-touch.test.mjs`（3/3 全過，驗證真實 `QUALITY_ORDER` `powersave`、XSS 防護、`Infinity/NaN` 藥水拒補血、排版流不覆蓋）；雙簽章（`0101-0257` / `code-ec003f25ecef`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、74 支測試檔 595/595、`FORBIDDEN_HITS=0`）**；真 Chrome `390×844` 實機截圖驗收（`.scratch/v650-e2e/01_mobile_2d_touch_bar_and_highlight.png`：`0 errors`、0 重疊）。**未覆蓋**：實體手機觸控手感、實戰自然觸發四高光觀感、整夜長掛觀測。
 
 - **v6.4.0《小隊戰術陣型 × 戰報敗因白話診斷》＋雙跨模型終審 🟢 GO（0101-0211 · Antigravity 實作，基準 01c21c615）**
   - **三套一鍵小隊戰術陣型（`rpg/rpg-companion-ai.js`、`rpg/rpg-combat.js`、`rpg/rpg-scene-hud.js`、`styles/rpg-scene.css`）**：
