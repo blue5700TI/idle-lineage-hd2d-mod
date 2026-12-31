@@ -154,6 +154,84 @@
 
     var SQUAD_ORDER_ORDER = Object.freeze(['focus_burst', 'guard_leader', 'hold_cover']);
 
+    // v6.4.0《小隊戰術陣型》：零隱藏數值加成（嚴守 RULE_PARITY），純靠站位、選敵與閃避時機產生策略差異
+    var FORMATION_STORAGE_KEY = 'mod_rpg_squad_formation_v1';
+    var SQUAD_FORMATION_ORDER = Object.freeze(['iron_guard', 'break_burst', 'agile_kite']);
+    var SQUAD_FORMATIONS = Object.freeze({
+        iron_guard: Object.freeze({
+            id: 'iron_guard',
+            shortLabel: '鐵壁護衛',
+            name: '鐵壁護衛',
+            color: '#67e8f9',
+            kiteDistBonus: 0,
+            dodgeRadiusBonus: 0,
+            tip: '鐵壁護衛（預設）：坦職正面拉穩仇恨、遠程標準扇形站位，穩健推進'
+        }),
+        break_burst: Object.freeze({
+            id: 'break_burst',
+            shortLabel: '破綻總攻',
+            name: '破綻總攻',
+            color: '#fbbf24',
+            kiteDistBonus: 0,
+            dodgeRadiusBonus: 0,
+            tip: '破綻總攻：未指定手動目標時，首領蓄力／斷招破綻或殘血 35% 以下優先轉火首領，破綻期全員傾瀉技能'
+        }),
+        agile_kite: Object.freeze({
+            id: 'agile_kite',
+            shortLabel: '靈活風箏',
+            name: '靈活風箏',
+            color: '#86efac',
+            kiteDistBonus: 1.1,
+            dodgeRadiusBonus: 0.75,
+            tip: '靈活風箏：遠程與法系維持較遠安全射程風箏，按下 [V] 散開躲圈時額外拉大 0.75 格安全半徑'
+        })
+    });
+
+    function normalizeFormationId(id) {
+        if (typeof id !== 'string') return 'iron_guard';
+        var s = id.trim();
+        return Object.prototype.hasOwnProperty.call(SQUAD_FORMATIONS, s) ? s : 'iron_guard';
+    }
+
+    function getFormationSpec(id) {
+        return SQUAD_FORMATIONS[normalizeFormationId(id)];
+    }
+
+    function getNextFormationId(id) {
+        var cur = normalizeFormationId(id);
+        var idx = SQUAD_FORMATION_ORDER.indexOf(cur);
+        return SQUAD_FORMATION_ORDER[(idx + 1) % SQUAD_FORMATION_ORDER.length];
+    }
+
+    function loadSavedFormation(storage) {
+        try {
+            var st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+            if (!st || typeof st.getItem !== 'function') return 'iron_guard';
+            var raw = st.getItem(FORMATION_STORAGE_KEY);
+            return normalizeFormationId(raw);
+        } catch (e) {
+            return 'iron_guard';
+        }
+    }
+
+    function trySaveFormation(id, storage) {
+        var fid = normalizeFormationId(id);
+        try {
+            var st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+            if (!st || typeof st.setItem !== 'function') return false;
+            st.setItem(FORMATION_STORAGE_KEY, fid);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function saveFormation(id, storage) {
+        var fid = normalizeFormationId(id);
+        trySaveFormation(fid, storage);
+        return fid;
+    }
+
     var SQUAD_ORDER_DEFS = Object.freeze({
         focus_burst: Object.freeze({
             id: 'focus_burst',
@@ -219,12 +297,13 @@
     }
 
     /**
-     * 依八大職業角色定位計算專屬圍攻站位（黑暗妖精繞背、騎士正面扛線、妖精拉距風箏）
+     * 依八大職業角色定位與小隊陣型計算專屬圍攻站位（黑暗妖精繞背、騎士正面扛線、妖精與遠程依陣型拉距風箏）
      */
-    function resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, defaultSpot) {
+    function resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, defaultSpot, formationId) {
         if (!comp || !tgt || comp.kind !== 'merc') return defaultSpot;
         var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
         if (!spec) return defaultSpot;
+        var fSpec = getFormationSpec(formationId);
         var baseAng = Math.atan2(player.v - tgt.v, player.u - tgt.u);
         // P0-1 修正：對齊 GILTAS_SIEGE_RADIUS (2.5)，確保巨型王 (hitboxRadius=3.6) 站位半徑明顯小於 holdDist (3.0) 不卡 CHASE
         var reachBase = tgt.hitboxRadius > 0 ? Math.max(2.4, tgt.hitboxRadius - 1.1) : 1.35;
@@ -250,9 +329,11 @@
             return defaultSpot;
         }
 
-        if (spec.role === 'back_kite') {
-            // 妖精維持 5.0 格遠程風箏圈（避免貼近首領吃近戰順劈）
-            var kiteR = Math.min(spec.kiteIdealDist || 5.0, (comp.atkRange || 5.5) * 0.9);
+        if (spec.role === 'back_kite' || (fSpec.id === 'agile_kite' && spec.role === 'back_support')) {
+            // 妖精（與靈活風箏陣型下的法師／幻術）維持安全外圈，避免貼王吃正面順劈
+            var maxRange = Math.max(comp.atkRange || 5.5, 4.5);
+            var desiredR = (spec.kiteIdealDist || 4.8) + (fSpec.kiteDistBonus || 0);
+            var kiteR = Math.min(desiredR, maxRange * 0.94);
             var ka = baseAng + ((comp.slotIdx % 2 ? 1 : -1) * (0.38 + (comp.slotIdx % 3) * 0.22));
             var ku = tgt.u + Math.cos(ka) * kiteR;
             var kv = tgt.v + Math.sin(ka) * kiteR;
@@ -296,19 +377,25 @@
     }
 
     /**
-     * 妖精貼王過近時（< kiteMinDist）自動向安全外圈微退一步風箏
+     * 妖精（以及靈活風箏陣型下的法師／幻術）貼王過近時自動向安全外圈微退一步風箏
+     * 嚴格夾緊 minD < targetDist - 0.65，確保對巨型王（吉爾塔斯／巴拉卡斯）絕不卡在 CHASE 狀態
      */
-    function computeElfKiteStep(comp, tgt, map, canWalkPoint) {
+    function computeElfKiteStep(comp, tgt, map, canWalkPoint, formationId) {
         if (!comp || !tgt || comp.kind !== 'merc') return null;
         var spec = getClassSpec(comp.cls, comp.form, comp.attackKind);
-        if (!spec || spec.role !== 'back_kite') return null;
+        if (!spec) return null;
+        var fSpec = getFormationSpec(formationId);
+        var isKiter = spec.role === 'back_kite' || (fSpec.id === 'agile_kite' && spec.role === 'back_support');
+        if (!isKiter) return null;
         var dx = comp.u - tgt.u;
         var dy = comp.v - tgt.v;
         var dist = Math.hypot(dx, dy);
-        var minD = (tgt.hitboxRadius > 0 ? tgt.hitboxRadius + 0.4 : (spec.kiteMinDist || 2.6));
-        if (dist >= minD) return null;
+        var maxReach = Math.max(tgt.hitboxRadius || 0, comp.atkRange || 5.5);
+        var targetDist = Math.min((spec.kiteIdealDist || 4.8) + (fSpec.kiteDistBonus || 0), maxReach * 0.94);
+        var rawMin = (tgt.hitboxRadius > 0 ? tgt.hitboxRadius + 0.4 : (spec.kiteMinDist || 2.6)) + (fSpec.id === 'agile_kite' ? 0.55 : 0);
+        var minD = Math.min(rawMin, targetDist - 0.65);
+        if (minD <= 0.8 || dist >= minD) return null;
         var ang = dist > 0.05 ? Math.atan2(dy, dx) : (comp.slotIdx || 1) * 1.1;
-        var targetDist = Math.min(spec.kiteIdealDist || 5.0, (comp.atkRange || 5.5) * 0.88);
         var candAngles = [ang, ang + 0.5, ang - 0.5, ang + 1.0, ang - 1.0];
         for (var i = 0; i < candAngles.length; i++) {
             var gu = tgt.u + Math.cos(candAngles[i]) * targetDist;
@@ -412,7 +499,9 @@
             var kHpPct = comp.mhp > 0 ? (comp.hp / comp.mhp) : 1;
             var pHpPctK = (hooks.player && hooks.player.mhp > 0) ? (hooks.player.hp / hooks.player.mhp) : 1;
             var bossNoCast = tgt.role === 'boss' && !tgt.castState;
-            if (bossNoCast && kHpPct > 0.55 && pHpPctK > 0.70 && orderActive !== 'focus_burst' && orderActive !== 'guard_leader') {
+            // 破綻總攻下騎士僅在真實斷招破綻期（staggerUntil > nowSec）主動出手，平時仍保留暈技抓蓄力斷招
+            var isBurstWindow = hooks.formationId === 'break_burst' && !!(tgt.staggerUntil && tgt.staggerUntil > nowSec);
+            if (bossNoCast && !isBurstWindow && kHpPct > 0.55 && pHpPctK > 0.70 && orderActive !== 'focus_burst' && orderActive !== 'guard_leader') {
                 return false;
             }
             comp.tauntUntil = nowSec + spec.tauntDurSec;
@@ -577,27 +666,218 @@
         return false;
     }
 
+    function safeNonNegFinite(v) {
+        if (typeof v !== 'number' && typeof v !== 'string') return 0;
+        var n = Number(v);
+        return (isFinite(n) && n > 0) ? Math.min(n, 1e12) : 0;
+    }
+
     /**
-     * 供 HUD 一行同步 [Z][X][C] 三顆一鍵戰術指令按鈕文字、啟動發光與冷卻狀態
+     * v6.4.0《戰報敗因與亮點白話診斷》— 純函式，對齊 rpg-boss-hall.js 真實欄位，無明顯訊號回 null 不硬湊
      */
-    function syncOrderButtonsDom(barEl, orderSnap, isDead, hasAliveComp) {
-        if (!barEl || !orderSnap) return;
-        for (var i = 0; i < SQUAD_ORDER_ORDER.length; i++) {
-            var oid = SQUAD_ORDER_ORDER[i];
-            var def = SQUAD_ORDER_DEFS[oid];
-            var btn = barEl.querySelector('[data-squad-order="' + oid + '"]');
-            if (!btn || !def) continue;
-            var isAct = orderSnap.activeId === oid && (orderSnap.remainingSec || 0) > 0.05;
-            var cdLeft = (orderSnap.cds && orderSnap.cds[oid]) ? Number(orderSnap.cds[oid]) : 0;
-            var disabled = !!(isDead || !hasAliveComp);
-            btn.disabled = disabled;
-            btn.classList.toggle('is-active', isAct);
-            btn.classList.toggle('is-cd', !isAct && (cdLeft > 0.05 || disabled));
-            var txt = isAct
-                ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Number(orderSnap.remainingSec).toFixed(1) + 's')
-                : (cdLeft > 0.05 ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Math.ceil(cdLeft) + 's') : ('[' + def.key + '] ' + def.shortLabel));
-            if (btn.textContent !== txt) btn.textContent = txt;
+    function diagnoseBattleReport(report, currentFormationId) {
+        if (!report || typeof report !== 'object') return null;
+        var curF = normalizeFormationId(currentFormationId || report.squadFormation);
+        var members = Array.isArray(report.members) ? report.members : [];
+        var mech = (report.mechanics && typeof report.mechanics === 'object') ? report.mechanics : {};
+        var isWin = report.outcome === 'victory';
+
+        var totalInterrupts = 0;
+        var totalDodges = 0;
+        var totalDowned = 0;
+        var partnerDowned = 0;
+        var partnerCount = 0;
+        var totalTaken = 0;
+        var playerTaken = 0;
+        for (var i = 0; i < members.length; i++) {
+            var m = members[i];
+            if (!m || typeof m !== 'object') continue;
+            var isPl = !!(m.uid === 'player' || m.isPlayer);
+            totalInterrupts += safeNonNegFinite(m.interrupts);
+            totalDodges += safeNonNegFinite(m.dodges);
+            var dn = safeNonNegFinite(m.downedCount);
+            totalDowned += dn;
+            if (!isPl) {
+                partnerCount++;
+                partnerDowned += dn;
+            }
+            var tk = safeNonNegFinite(m.damageTaken);
+            totalTaken += tk;
+            if (isPl) playerTaken += tk;
         }
+        var hasPartners = partnerCount > 0;
+        var rawHpPct = report.bossHpPct;
+        var bossHpPct = (typeof rawHpPct === 'number' && isFinite(rawHpPct) && rawHpPct > 0)
+            ? Math.max(1, Math.min(100, Math.round(rawHpPct)))
+            : null;
+
+        if (!isWin) {
+            // 1. 範圍／紅圈重擊吃太多（通用全 10 王之 playerCastHitsTaken ＋ 克特 shieldBashHits / judgmentVictims）
+            var castHits = safeNonNegFinite(mech.playerCastHitsTaken);
+            var kurtBash = safeNonNegFinite(mech.shieldBashHits);
+            var kurtJudg = safeNonNegFinite(mech.judgmentVictims);
+            var aoeHits = Math.max(castHits, kurtBash + kurtJudg);
+            if (aoeHits >= 2) {
+                var fKite = SQUAD_FORMATIONS.agile_kite;
+                var hitText = (castHits >= 2)
+                    ? ('主角吃下 ' + Math.round(castHits) + ' 次首領蓄力範圍技')
+                    : ('隊伍累計承受 ' + Math.round(aoeHits) + ' 人次首領範圍重擊');
+                return {
+                    outcome: 'defeat',
+                    code: 'aoe_heavy',
+                    headline: '範圍重擊承傷過多',
+                    detail: hitText + '，建議善用 [Q] 瞬移／[V] 散開躲圈' + (hasPartners ? ('，並切換【' + fKite.name + '】拉大散開半徑。') : '。'),
+                    suggestedFormation: hasPartners ? fKite.id : null,
+                    suggestedFormationName: hasPartners ? fKite.name : '',
+                    canSwitchFormation: hasPartners && curF !== fKite.id
+                };
+            }
+            // 2. 蓄力未被中斷導致滅團（涵蓋全部 10 王與傲塔：取 channelInterrupts 與全隊真實 interrupts 較大值）
+            var chRel = safeNonNegFinite(mech.channelReleased);
+            var realInts = Math.max(safeNonNegFinite(mech.channelInterrupts), totalInterrupts);
+            if (chRel >= 1 && realInts === 0) {
+                var fBurstC = SQUAD_FORMATIONS.break_burst;
+                return {
+                    outcome: 'defeat',
+                    code: 'missed_interrupt',
+                    headline: '致命蓄力未成功斷招',
+                    detail: '首領完整釋放 ' + Math.round(chRel) + ' 次蓄力技（斷招 0 次），建議留暈技抓紅圈斷招' + (hasPartners ? ('，並搭配【' + fBurstC.name + '】於破綻期集中火力。') : '。'),
+                    suggestedFormation: hasPartners ? fBurstC.id : null,
+                    suggestedFormationName: hasPartners ? fBurstC.name : '',
+                    canSwitchFormation: hasPartners && curF !== fBurstC.id
+                };
+            }
+            // 3. 首領（或風木破門後守護塔）殘血 <= 25%，僅差臨門一腳
+            if (bossHpPct != null && bossHpPct <= 25) {
+                var fBurstR = SQUAD_FORMATIONS.break_burst;
+                return {
+                    outcome: 'defeat',
+                    code: 'close_call',
+                    headline: '僅差臨門一腳（剩餘 ' + bossHpPct + '% 血量）',
+                    detail: '距離擊破只剩最後 ' + bossHpPct + '%！' + (hasPartners ? ('建議切換【' + fBurstR.name + '】把握破綻期集中火力一舉拿下。') : '建議備妥爆發技能與藥水再戰一次。'),
+                    suggestedFormation: hasPartners ? fBurstR.id : null,
+                    suggestedFormationName: hasPartners ? fBurstR.name : '',
+                    canSwitchFormation: hasPartners && curF !== fBurstR.id
+                };
+            }
+            // 4. 夥伴重傷多次（排除主角自身）或主角承傷占比過高
+            if (hasPartners && (partnerDowned >= 2 || (totalTaken > 0 && (playerTaken / totalTaken) >= 0.65))) {
+                var fGuard = SQUAD_FORMATIONS.iron_guard;
+                var pctShare = totalTaken > 0 ? Math.min(100, Math.round((playerTaken / totalTaken) * 100)) : 0;
+                return {
+                    outcome: 'defeat',
+                    code: 'frontline_pressure',
+                    headline: '正面承傷壓力過重',
+                    detail: partnerDowned >= 2
+                        ? ('夥伴累計重傷 ' + Math.round(partnerDowned) + ' 次，建議切換【' + fGuard.name + '】並適時按 [X] 護主套上聖結界穩住血線。')
+                        : ('主角承受全隊 ' + pctShare + '% 傷害，建議切換【' + fGuard.name + '】讓坦職分攤正面仇恨。'),
+                    suggestedFormation: fGuard.id,
+                    suggestedFormationName: fGuard.name,
+                    canSwitchFormation: curF !== fGuard.id
+                };
+            }
+            return null;
+        }
+
+        // 勝利亮點復盤（僅在有明確戰術亮點時顯示，絕不硬湊）
+        if (totalInterrupts >= 2) {
+            return {
+                outcome: 'victory',
+                code: 'great_interrupts',
+                headline: '關鍵斷招精準控場',
+                detail: '全隊累計成功斷招 ' + Math.round(totalInterrupts) + ' 次，有效瓦解首領致命蓄力節奏！',
+                suggestedFormation: null,
+                suggestedFormationName: '',
+                canSwitchFormation: false
+            };
+        }
+        var dodgeBar = Math.max(4, members.length * 2);
+        if (totalDodges >= dodgeBar && totalDowned === 0) {
+            return {
+                outcome: 'victory',
+                code: 'clean_dodges',
+                headline: '零倒地精準閃招',
+                detail: '全場零倒地且累計閃避 ' + Math.round(totalDodges) + ' 人次危險範圍技，走位流暢！',
+                suggestedFormation: null,
+                suggestedFormationName: '',
+                canSwitchFormation: false
+            };
+        }
+        if (totalDowned === 0 && hasPartners) {
+            return {
+                outcome: 'victory',
+                code: 'zero_downed',
+                headline: '全員零倒地完勝',
+                detail: '小隊全員零重傷通關，陣型【' + getFormationSpec(curF).name + '】配合穩定！',
+                suggestedFormation: null,
+                suggestedFormationName: '',
+                canSwitchFormation: false
+            };
+        }
+        return null;
+    }
+
+    /**
+     * 供 HUD 一行同步 [Z][X][C] 三顆一鍵戰術指令按鈕與小隊陣型鈕文字、啟動發光與冷卻狀態
+     */
+    function syncOrderButtonsDom(barEl, orderSnap, isDead, hasAliveComp, formationId) {
+        if (!barEl) return;
+        if (orderSnap) {
+            for (var i = 0; i < SQUAD_ORDER_ORDER.length; i++) {
+                var oid = SQUAD_ORDER_ORDER[i];
+                var def = SQUAD_ORDER_DEFS[oid];
+                var btn = barEl.querySelector('[data-squad-order="' + oid + '"]');
+                if (!btn || !def) continue;
+                var isAct = orderSnap.activeId === oid && (orderSnap.remainingSec || 0) > 0.05;
+                var cdLeft = (orderSnap.cds && orderSnap.cds[oid]) ? Number(orderSnap.cds[oid]) : 0;
+                var disabled = !!(isDead || !hasAliveComp);
+                btn.disabled = disabled;
+                btn.classList.toggle('is-active', isAct);
+                btn.classList.toggle('is-cd', !isAct && (cdLeft > 0.05 || disabled));
+                var txt = isAct
+                    ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Number(orderSnap.remainingSec).toFixed(1) + 's')
+                    : (cdLeft > 0.05 ? ('[' + def.key + '] ' + def.shortLabel + ' ' + Math.ceil(cdLeft) + 's') : ('[' + def.key + '] ' + def.shortLabel));
+                if (btn.textContent !== txt) btn.textContent = txt;
+            }
+        }
+        var fBtn = barEl.querySelector('[data-squad-formation]');
+        if (fBtn) {
+            var fSpec = getFormationSpec(formationId);
+            var fDis = !hasAliveComp;
+            if (fBtn.disabled !== fDis) fBtn.disabled = fDis;
+            var fTxt = '陣型：' + fSpec.shortLabel;
+            if (fBtn.textContent !== fTxt) fBtn.textContent = fTxt;
+            var fTip = fDis ? '目前沒有存活同行夥伴可套用小隊陣型' : fSpec.tip;
+            if (fBtn.title !== fTip) fBtn.title = fTip;
+            if (fBtn.getAttribute('data-formation-id') !== fSpec.id) {
+                fBtn.setAttribute('data-formation-id', fSpec.id);
+                fBtn.style.borderColor = fSpec.color;
+            }
+        }
+    }
+
+    function handleOrderBarClick(ev, engine, showToast, syncHud, triggerOrder, isModalOpenFn) {
+        if (typeof isModalOpenFn === 'function' && isModalOpenFn()) return false;
+        var fb = ev && ev.target && ev.target.closest ? ev.target.closest('[data-squad-formation]') : null;
+        if (fb && !fb.disabled && engine && typeof engine.dispatchCommand === 'function') {
+            if (typeof fb.blur === 'function') fb.blur();
+            var curF = (engine.state && engine.state.squadFormation) || loadSavedFormation();
+            var nextF = getNextFormationId(curF);
+            var rF = engine.dispatchCommand({ type: 'set_squad_formation', formationId: nextF });
+            if (rF && rF.ok) {
+                var specF = getFormationSpec(nextF);
+                if (typeof showToast === 'function') showToast('已切換小隊陣型：【' + specF.name + '】', specF.color || '#fde047');
+                if (typeof syncHud === 'function') syncHud();
+            }
+            return true;
+        }
+        var b = ev && ev.target && ev.target.closest ? ev.target.closest('[data-squad-order]') : null;
+        if (b && !b.disabled && typeof triggerOrder === 'function') {
+            if (typeof b.blur === 'function') b.blur();
+            triggerOrder(b.getAttribute('data-squad-order'));
+            return true;
+        }
+        return false;
     }
 
     return {
@@ -605,13 +885,24 @@
         CLASS_AI_SPECS: CLASS_AI_SPECS,
         SQUAD_ORDER_ORDER: SQUAD_ORDER_ORDER,
         SQUAD_ORDER_DEFS: SQUAD_ORDER_DEFS,
+        FORMATION_STORAGE_KEY: FORMATION_STORAGE_KEY,
+        SQUAD_FORMATION_ORDER: SQUAD_FORMATION_ORDER,
+        SQUAD_FORMATIONS: SQUAD_FORMATIONS,
         normalizeClassKey: normalizeClassKey,
         getClassSpec: getClassSpec,
+        normalizeFormationId: normalizeFormationId,
+        getFormationSpec: getFormationSpec,
+        getNextFormationId: getNextFormationId,
+        loadSavedFormation: loadSavedFormation,
+        saveFormation: saveFormation,
+        trySaveFormation: trySaveFormation,
         resolveClassSiegeSpot: resolveClassSiegeSpot,
         computeDarkFlankStep: computeDarkFlankStep,
         computeElfKiteStep: computeElfKiteStep,
         resolveCoverHoldSpot: resolveCoverHoldSpot,
         tryCastClassTacticSkill: tryCastClassTacticSkill,
-        syncOrderButtonsDom: syncOrderButtonsDom
+        diagnoseBattleReport: diagnoseBattleReport,
+        syncOrderButtonsDom: syncOrderButtonsDom,
+        handleOrderBarClick: handleOrderBarClick
     };
 });

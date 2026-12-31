@@ -4,15 +4,25 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.3.0《追裝目標 × 戰利品一眼辨升級》已完成並經雙跨模型終審 🟢 GO，準備接棒 v6.4.0）
+## 目前狀態（2027-01-01 · v6.4.0《小隊戰術陣型 × 戰報敗因白話診斷》已完成並經雙跨模型終審 🟢 GO，三部曲全線收官）
 
-- **最新開發完成版本為 `v6.3.0`（`0101-0148` / `code-2766eaf605cc`，未推送遠端）**：前版已本地提交 `v6.1.0`（`038a3ca42`）、`v6.2.0`（`de88a1bc6`），遠端已同步至 `v6.0.7`（`0c3a5a49c`）。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0148` / `code-2766eaf605cc`）。
-- **品質把關進度**：經 **Claude Opus 5.6**（7 份 `.testdata` 真實存檔＋5,000 組隨機戒指／耳環 0 違規）與 **GPT-6.3-Astra**（故障注入＋唯讀性驗證）雙跨模型終審 **🟢 GO**；`verify-all.mjs` 全過（82 支語法、72 支單元測試 **588/588**、`FORBIDDEN_HITS=0`、雙簽章一致、`index.html 75/75` 合規）。
-- **下一步**：① 完成 `v6.3.0` 本地 commit 後，依拍板三部曲推進最後一棒 **`v6.4.0`《小隊戰術陣型 × 戰報敗因白話診斷》（路線 C）**；② 持續待驗證：瀏覽器互動實機驗收（`v6.3.0` 下拉搜尋與背包徽章視覺）、實體手機觸控手感、整夜長掛實機觀測。
+- **最新開發完成版本為 `v6.4.0`（`0101-0211` / `code-2ee6029a1d4c`，未推送遠端）**：本輪三部曲皆已逐版獨立雙跨模型審查並本地提交：`v6.1.0`（`038a3ca42`）→ `v6.2.0`（`de88a1bc6`）→ `v6.3.0`（`01c21c615`）→ `v6.4.0`（本次提交），遠端仍同步於 `v6.0.7`（`0c3a5a49c`），**待使用者親口同意後才可 `git push`**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0211` / `code-2ee6029a1d4c`）。
+- **品質把關進度**：經 **Claude Opus 5.6** 與 **GPT-6.3-Astra** 跨模型紅隊審查並全數清零 P0/P1/P2，雙方最終裁定 **🟢 GO**；`verify-all.mjs` 全過（82 支語法、73 支單元測試 **592/592**、`FORBIDDEN_HITS=0`、雙簽章一致、`index.html 75/75`、`rpg-scene-hud.js <= 2200` 全數合規）。
+- **下一步**：① 視使用者需要安排 `v6.1.0`～`v6.4.0` 統一執行 `node scripts/verify-all.mjs --release` 後推送遠端；② 持續待驗證：瀏覽器互動實機驗收（`v6.3.0` 追裝與升級徽章、`v6.4.0` 陣型鈕與戰報復盤卡）、實體手機觸控手感、整夜長掛實機觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.4.0《小隊戰術陣型 × 戰報敗因白話診斷》＋雙跨模型終審 🟢 GO（0101-0211 · Antigravity 實作，基準 01c21c615）**
+  - **三套一鍵小隊戰術陣型（`rpg/rpg-companion-ai.js`、`rpg/rpg-combat.js`、`rpg/rpg-scene-hud.js`、`styles/rpg-scene.css`）**：
+    - 新增 `iron_guard`（鐵壁護衛，預設）、`break_burst`（破綻總攻：未指定手動目標時首領蓄力／斷招破綻或殘血 `<= 35%` 優先轉火首領，騎士僅於真實 `staggerUntil` 破綻期主動出手不降低斷招率）、`agile_kite`（靈活風箏：遠程／法系拉開安全射程微退且依 `Math.max(hitboxRadius, atkRange)` 夾緊不卡巨型王 `CHASE`，按下 `[V]` 散開躲圈額外拉大 `0.75` 格安全半徑）；
+    - 嚴守 `RULE_PARITY`（零隱藏攻防血／移速加成，法系微退嚴守 `1.0x` 移速；手動指令 `[Z]/[X]/[C]` 永遠優先）；偏好鍵 `mod_rpg_squad_formation_v1` 自動受沙盒隔離，提供 `trySaveFormation()` 明確回報寫入結果；`set_squad_formation` 置於 `player.dead` 檢查前支援敗退戰報切陣並嚴格拒收非法型別；
+    - HUD `#rpg-order-bar` 改為 4 欄對齊並新增 `#rpg-btn-formation` 一鍵循環切換鈕，補齊 `isAnyModalOpen` 守衛、無存活夥伴停用與 `data-formation-id` 樣式 diff 守衛（維持 `rpg-scene-hud.js <= 2200`）。
+  - **戰報敗因與亮點白話診斷（`rpg/rpg-companion-ai.js` `diagnoseBattleReport`、`rpg/rpg-scene-report.js`、`rpg/rpg-siege-assault.js`）**：
+    - 100% 對齊 `rpg/rpg-boss-hall.js` 與引擎真實欄位：全 10 王通用 `playerCastHitsTaken`＋克特 `shieldBashHits`/`judgmentVictims`（單位人次）、全王斷招取 `Math.max(channelInterrupts, totalInterrupts)`、殘血改讀真實 `maxHp`（`hp > 0` 下限 1%，風木破門僅階段 >= 2 讀守護塔 `towerHpPct`）、夥伴重傷排除主角且單人無傭兵不推切陣、所有數值經 `safeNonNegFinite` 防負數／`NaN`／`Infinity`／畸形物件；
+    - 敗退戰報渲染古典暗金復盤卡 `#rpg-rep-diag` 與「切【建議陣型】再戰」按鈕 `#rpg-rep-switch-retry`，嚴格核對切陣或 `trySaveFormation` 成功並具 `retryBusy` 防連點，100% 沿用 `#rpg-rep-retry` 既有冷卻與安全分流。
+  - **驗證**：新增真引擎回歸測試 `tests/unit/v640-squad-formation-and-diagnosis.test.mjs`（4 大組含真引擎巴風特殘血 10% `bossHpPct`、陣亡切陣、巨型王法系不卡 `CHASE`、`RULE_PARITY`、`trySaveFormation` 雙重失敗與畸形數值防護，4/4 全過）；雙簽章（`0101-0211` / `code-2ee6029a1d4c`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、73 支測試檔 592/592、`FORBIDDEN_HITS=0`）**；Opus 5.6 實跑 3 巨型王 × 2 陣型 × 3 職業 × 3 步長確認全程穩定攻擊 0% 超射程。**未覆蓋**：瀏覽器實機點擊截圖、實體手機觸控、整夜長掛實機觀測。
 
 - **v6.3.0《追裝目標 × 戰利品一眼辨升級》＋雙跨模型終審 🟢 GO（0101-0148 · Antigravity 實作，基準 de88a1bc6）**
   - **追裝目標（`mod/mod-assistant.js` `setWishlistGoal`/`clearWishlistGoal`/`listWishlistCandidates`/`getWishlistGoalStatus`）**：

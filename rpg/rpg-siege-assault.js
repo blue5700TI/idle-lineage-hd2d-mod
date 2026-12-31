@@ -612,7 +612,7 @@
             }) : null;
             var gateMob = findUnitByUid(obj.gateMobUid);
             var twMob = findUnitByUid(obj.towerMobUid);
-            var twPct = twMob ? Math.max(0, Math.min(100, Math.round((twMob.hp / Math.max(1, twMob.maxHp)) * 100))) : 0;
+            var twPct = twMob ? (twMob.hp > 0 ? Math.max(1, Math.min(100, Math.round((twMob.hp / Math.max(1, twMob.maxHp)) * 100))) : 0) : 0;
             var tracker = (typeof c.getHallTracker === 'function' ? c.getHallTracker() : null) || {};
             var summary = {
                 isAssault: true,

@@ -1032,6 +1032,7 @@
             companions: [],
             squadScatter: { until: 0, cdUntil: 0, threatKey: null, evadingCone: false, goals: {} },
             squadOrder: { activeId: null, until: 0, cds: { focus_burst: 0, guard_leader: 0, hold_cover: 0 } },
+            squadFormation: (compAiApi && typeof compAiApi.loadSavedFormation === 'function') ? compAiApi.loadSavedFormation() : 'iron_guard',
             royalBanner: { until: 0, extraDmg: 0, hitBonus: 0 },
             tacticalShield: null, // { id, until }
             synergy: { energy: 0, cdUntil: 0, auraUntil: 0, auraDmgBonus: 0, auraDrBonus: 0 },
@@ -2093,6 +2094,7 @@
                 }
                 hallReport.oaths = state.bossHall.oaths.slice();
                 hallReport.rush = getRushReport();
+                hallReport.squadFormation = state.squadFormation || 'iron_guard';
                 if (!toiWinSpec && bossHallApi && typeof bossHallApi.computeSigilReward === 'function') {
                     hallReport.sigilReward = bossHallApi.computeSigilReward({
                         bossId: mob.bossId || mob.mobId,
@@ -2507,10 +2509,29 @@
                     }
                     failReport.oaths = state.bossHall.oaths.slice();
                     failReport.rush = getRushReport();
+                    failReport.squadFormation = state.squadFormation || 'iron_guard';
                     var deathEventType = 'boss_hall_failed';
                     if (objectiveController && typeof objectiveController.onPlayerDeath === 'function') {
                         if (objectiveController.onPlayerDeath(failReport) === 'cleared') {
                             deathEventType = 'boss_hall_cleared';
+                        }
+                    }
+                    // 真實欄位為 maxHp（非 mhp）；風木攻城破門後取守護塔剩餘血量，肯特守城不以城門／小兵充數
+                    if (failReport.isSiegeAssault && failReport.assaultSummary) {
+                        if (failReport.assaultSummary.phase >= 2 && typeof failReport.assaultSummary.towerHpPct === 'number' && failReport.assaultSummary.towerHpPct > 0) {
+                            failReport.bossHpPct = Math.max(1, Math.min(100, Math.round(failReport.assaultSummary.towerHpPct)));
+                        }
+                    } else if (!failReport.isSiegeDefense) {
+                        var aliveBossForFail = null;
+                        for (var fbIdx = 0; fbIdx < state.mobs.length; fbIdx++) {
+                            var fbMob = state.mobs[fbIdx];
+                            if (fbMob && fbMob.role === 'boss' && fbMob.state !== MOB_STATES.DEAD && fbMob.maxHp > 0 && fbMob.hp > 0) {
+                                aliveBossForFail = fbMob;
+                                break;
+                            }
+                        }
+                        if (aliveBossForFail) {
+                            failReport.bossHpPct = Math.max(1, Math.min(100, Math.round((aliveBossForFail.hp / aliveBossForFail.maxHp) * 100)));
                         }
                     }
                     emit({ type: deathEventType, report: failReport });
@@ -2553,13 +2574,16 @@
                     var zone = zones[z];
                     var avoid = zone;
                     if (forScatter) {
+                        var formMargin = (compAiApi && typeof compAiApi.getFormationSpec === 'function')
+                            ? (Number(compAiApi.getFormationSpec(state.squadFormation).dodgeRadiusBonus) || 0)
+                            : 0;
                         avoid = zone.shape === 'cone' ? Object.assign({}, zone, {
-                            radius: zone.radius + 0.8,
+                            radius: zone.radius + 0.8 + formMargin,
                             coneHalfAngleRad: (zone.coneHalfAngleRad || VALAKAS_BREATH_HALF_ANGLE_RAD) + 0.18
                         }) : (zone.shape === 'ring' ? Object.assign({}, zone, {
                             innerRadius: Math.max(0.4, (Number(zone.innerRadius) || ANTARAS_RING_INNER_RADIUS) - 0.35),
-                            radius: zone.radius + 0.8
-                        }) : Object.assign({}, zone, { radius: zone.radius + SCATTER_CAST_MARGIN }));
+                            radius: zone.radius + 0.8 + formMargin
+                        }) : Object.assign({}, zone, { radius: zone.radius + SCATTER_CAST_MARGIN + formMargin }));
                     }
                     list.push({ zone: zone, avoid: avoid, mob: state.mobs[i] });
                 }
@@ -2891,7 +2915,7 @@
             var sv = tgt.v + Math.sin(ang) * radius;
             var baseSpot = (!map || canWalkPoint(su, sv)) ? { u: su, v: sv } : { u: tgt.u, v: tgt.v };
             if (compAiApi && typeof compAiApi.resolveClassSiegeSpot === 'function') {
-                return compAiApi.resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, baseSpot);
+                return compAiApi.resolveClassSiegeSpot(comp, tgt, player, map, canWalkPoint, baseSpot, state.squadFormation);
             }
             return baseSpot;
         }
@@ -3330,13 +3354,17 @@
                 }
             }
 
-            // BOSS 討伐專攻：在合法範圍內優先鎖定存活首領（排除無敵目標）
-            if (!state.manualTacticOverride && (!intent || intent.order === 'template') && state.tacticProfile && state.tacticProfile.active && state.tacticProfile.targetPriority === 'boss') {
+            // BOSS 討伐專攻，或【破綻總攻】陣型下首領處於蓄力／破綻／殘血 <= 35% 時，在合法範圍內優先鎖定存活首領（排除無敵目標）
+            var activeOrdForTgt = (state.squadOrder && state.squadOrder.until > state.simTimeSec) ? state.squadOrder.activeId : '';
+            var burstFocusBoss = !state.manualTacticOverride && !activeOrdForTgt && state.squadFormation === 'break_burst';
+            var profileFocusBoss = !state.manualTacticOverride && (!intent || intent.order === 'template') && state.tacticProfile && state.tacticProfile.active && state.tacticProfile.targetPriority === 'boss';
+            if (profileFocusBoss || burstFocusBoss) {
                 for (var bi = 0; bi < state.mobs.length; bi++) {
                     var bm = state.mobs[bi];
                     if (!bm || bm.invulnerable || bm.state === MOB_STATES.DEAD || bm.state === MOB_STATES.LEASH) continue;
                     if (bm.role === 'boss' && dist2D(player.u, player.v, bm.u, bm.v) <= 12.0) {
-                        return bm;
+                        var inBurstWin = !!(bm.castState || (bm.staggerUntil && bm.staggerUntil > state.simTimeSec) || (bm.maxHp > 0 && (bm.hp / bm.maxHp) <= 0.35));
+                        if (profileFocusBoss || inBurstWin) return bm;
                     }
                 }
             }
@@ -3521,6 +3549,7 @@
                 nowSec: state.simTimeSec,
                 player: player,
                 activeOrderId: activeOrdId,
+                formationId: state.squadFormation || 'iron_guard',
                 dist2D: dist2D,
                 reachTo: reachTo,
                 setTeamRoyalBanner: function (untilSec, extraDmg, hitBonus) {
@@ -3905,12 +3934,14 @@
                 c.targetMobUid = tgt ? tgt.uid : null;
 
                 if (tgt) {
-                    // 妖精貼王過近時主動往安全外圈拉開風箏，不硬吃近戰順劈
+                    // 妖精（與靈活風箏陣型下的遠程／法系）貼王過近時主動往安全外圈拉開風箏
                     var kiteGoal = (compAiApi && typeof compAiApi.computeElfKiteStep === 'function')
-                        ? compAiApi.computeElfKiteStep(c, tgt, map, canWalkPoint)
+                        ? compAiApi.computeElfKiteStep(c, tgt, map, canWalkPoint, state.squadFormation)
                         : null;
                     if (kiteGoal) {
-                        moveEntityToward(c, kiteGoal.u, kiteGoal.v, c.speed * 1.08 * focusSpeedMult, dtSec);
+                        // 僅既有妖精維持原 1.08 風箏步幅；靈活風箏陣型下法系嚴守 1.0x 移速（RULE_PARITY）
+                        var isElfKiter = (c.cls === 'elf' || c.cls === '妖精');
+                        moveEntityToward(c, kiteGoal.u, kiteGoal.v, c.speed * (isElfKiter ? 1.08 : 1.0) * focusSpeedMult, dtSec);
                         c.moving = Math.hypot(c.u - c.prevU, c.v - c.prevV) > 1e-4;
                         c.state = COMPANION_STATES.CHASE;
                         if (c.attackCd <= 0 && dist2D(c.u, c.v, tgt.u, tgt.v) <= reachTo(tgt, c.atkRange)) {
@@ -4171,6 +4202,21 @@
                 if (!player.dead) return { ok: false, reason: 'not_dead' };
                 revivePlayer();
                 return { ok: true };
+            }
+            if (cmd.type === 'set_squad_formation') {
+                if (typeof cmd.formationId !== 'string') return { ok: false, reason: 'invalid_formation' };
+                var rawFid = cmd.formationId.trim();
+                var validFormations = (compAiApi && compAiApi.SQUAD_FORMATIONS) ? compAiApi.SQUAD_FORMATIONS : { iron_guard: 1, break_burst: 1, agile_kite: 1 };
+                if (!Object.prototype.hasOwnProperty.call(validFormations, rawFid)) {
+                    return { ok: false, reason: 'invalid_formation' };
+                }
+                state.squadFormation = rawFid;
+                if (compAiApi && typeof compAiApi.saveFormation === 'function' && !cmd.transient) {
+                    compAiApi.saveFormation(rawFid);
+                }
+                var fSpecCmd = (compAiApi && typeof compAiApi.getFormationSpec === 'function') ? compAiApi.getFormationSpec(rawFid) : { id: rawFid, name: rawFid };
+                emit({ type: 'squad_formation_changed', formationId: rawFid, name: fSpecCmd.name });
+                return { ok: true, formationId: rawFid, name: fSpecCmd.name };
             }
             if (player.dead) return { ok: false, reason: 'player_dead' };
 
@@ -5870,6 +5916,7 @@
                     remainingSec: Math.max(0, state.squadScatter.until - state.simTimeSec),
                     cdSec: Math.max(0, state.squadScatter.cdUntil - state.simTimeSec)
                 },
+                squadFormation: state.squadFormation || 'iron_guard',
                 squadOrder: {
                     activeId: (state.squadOrder && state.squadOrder.until > state.simTimeSec) ? state.squadOrder.activeId : null,
                     remainingSec: state.squadOrder ? Math.max(0, state.squadOrder.until - state.simTimeSec) : 0,

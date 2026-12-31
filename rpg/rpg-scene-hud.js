@@ -41,7 +41,7 @@
             '    <button type="button" id="rpg-tac-scatter" class="rpg-tac-btn" title="命令同行夥伴立即散開躲避紅圈（再次按下歸位）[V]">[V] 散開</button>',
             '    <button type="button" id="rpg-tac-ult" class="rpg-tac-btn rpg-tac-ult" title="累積小隊連攜能量達 100% 時釋放職業終極奧義與全員合擊破部位 [R]">[R] 奧義 0%</button>',
             '  </div>',
-            '  <div id="rpg-order-bar"><button type="button" class="rpg-ord-btn" data-squad-order="focus_burst" title="全體分身傭兵傷害 +15%、移速 +15%、縮減職業技能冷卻 50% [Z]">[Z] 集火</button><button type="button" class="rpg-ord-btn" data-squad-order="guard_leader" title="騎士／戰士強制嘲諷扛正面、法師立即替主角套聖結界並優先補血 [X]">[X] 護主</button><button type="button" class="rpg-ord-btn" data-squad-order="hold_cover" title="全隊自動躲向最近掩體柱後方並回復 8% 生命 [C]">[C] 掩體</button></div>',
+            '  <div id="rpg-order-bar"><button type="button" class="rpg-ord-btn" data-squad-order="focus_burst" title="全體分身傭兵傷害 +15%、移速 +15%、縮減職業技能冷卻 50% [Z]">[Z] 集火</button><button type="button" class="rpg-ord-btn" data-squad-order="guard_leader" title="騎士／戰士強制嘲諷扛正面、法師立即替主角套聖結界並優先補血 [X]">[X] 護主</button><button type="button" class="rpg-ord-btn" data-squad-order="hold_cover" title="全隊自動躲向最近掩體柱後方並回復 8% 生命 [C]">[C] 掩體</button><button type="button" id="rpg-btn-formation" class="rpg-ord-btn" data-squad-formation="cycle" title="切換小隊戰術陣型（鐵壁護衛／破綻總攻／靈活風箏），零隱藏數值加成">陣型：鐵壁護衛</button></div>',
             '</div>',
 
             /* ⑧ 原廠右上角直排方形魔法狀態圖示列 + 精緻收合小耳翼 */
@@ -620,7 +620,7 @@
         }
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
         bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
-        if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { var b = ev.target && ev.target.closest('[data-squad-order]'); if (b && !b.disabled) { b.blur(); triggerSquadOrderAction(b.getAttribute('data-squad-order')); } });
+        if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleOrderBarClick) root.MOD_RPG_COMPANION_AI.handleOrderBarClick(ev, engine, showToast, syncHud, triggerSquadOrderAction, isAnyModalOpen); });
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -2049,7 +2049,7 @@
                             tacUltBtnEl.title = '【' + (sy.ultName || '終極奧義') + '】連攜能量 ' + syPct + '%／100% [R]';
                             tacUltBtnEl.textContent = syReady ? ('[R] ' + (sy.shortLabel || '奧義') + ' 就緒') : (syCd > 0.05 ? ('[R] 冷卻 ' + Math.ceil(syCd) + 's') : ('[R] 奧義 ' + syPct + '%'));
                         }
-                        if (orderBarEl && snapTac.squadOrder && root.MOD_RPG_COMPANION_AI) root.MOD_RPG_COMPANION_AI.syncOrderButtonsDom(orderBarEl, snapTac.squadOrder, p.dead, (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }));
+                        if (orderBarEl && snapTac.squadOrder && root.MOD_RPG_COMPANION_AI) root.MOD_RPG_COMPANION_AI.syncOrderButtonsDom(orderBarEl, snapTac.squadOrder, p.dead, (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }), snapTac.squadFormation);
                     }
                 } else {
                     bossBarWrapEl.style.display = 'none';

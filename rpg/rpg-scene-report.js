@@ -474,11 +474,32 @@
                     + deltaTxt
                     + '</div>';
             }
+            var compAiApi = root && root.MOD_RPG_COMPANION_AI;
+            var curFormation = (engine && engine.state && engine.state.squadFormation)
+                || (compAiApi && typeof compAiApi.loadSavedFormation === 'function' ? compAiApi.loadSavedFormation() : 'iron_guard');
+            var diagObj = (compAiApi && typeof compAiApi.diagnoseBattleReport === 'function')
+                ? compAiApi.diagnoseBattleReport(report, curFormation)
+                : null;
+            var diagHtml = '';
+            if (diagObj) {
+                var diagColor = diagObj.outcome === 'victory' ? '#86efac' : '#fbbf24';
+                var diagBg = diagObj.outcome === 'victory' ? 'rgba(22,68,42,0.52)' : 'rgba(68,44,18,0.58)';
+                var switchBtnHtml = (!isWin && diagObj.canSwitchFormation && diagObj.suggestedFormation)
+                    ? (' <button id="rpg-rep-switch-retry" class="rpg-rep-btn" type="button" style="margin-left:8px;padding:3px 10px;border-color:#d4b36a;color:#fde68a">切【' + diagObj.suggestedFormationName + '】再戰</button>')
+                    : '';
+                diagHtml = '<div id="rpg-rep-diag" class="rpg-rep-diag" style="margin:6px 0 8px;padding:8px 10px;border:1px solid ' + diagColor + ';background:' + diagBg + ';border-radius:4px;font-size:12px;line-height:1.5;color:#f3ead2">'
+                    + '<strong style="color:' + diagColor + '">戰局復盤・' + diagObj.headline + '：</strong>'
+                    + '<span>' + diagObj.detail + '</span>'
+                    + switchBtnHtml
+                    + '</div>';
+            }
+
             battleReportBodyEl.innerHTML = siegeSumHtml
                 + toiSumHtml
                 + rushSumHtml
                 + jackpotHtml
                 + mvpHtml
+                + diagHtml
                 + dpsStripHtml
                 + mechHtml
                 + '<div class="rpg-rep-list">' + rows + '</div>'
@@ -525,7 +546,30 @@
                     }
                 });
             }
+            var retryBusy = false;
+            var switchRetryBtn = battleReportBodyEl.querySelector('#rpg-rep-switch-retry');
+            if (switchRetryBtn && diagObj && diagObj.suggestedFormation) {
+                switchRetryBtn.addEventListener('click', function () {
+                    if (retryBusy) return;
+                    var swOk = false;
+                    if (engine && typeof engine.dispatchCommand === 'function') {
+                        var rSw = engine.dispatchCommand({ type: 'set_squad_formation', formationId: diagObj.suggestedFormation });
+                        swOk = !!(rSw && rSw.ok);
+                    }
+                    if (!swOk && compAiApi && typeof compAiApi.trySaveFormation === 'function') {
+                        swOk = !!compAiApi.trySaveFormation(diagObj.suggestedFormation);
+                    }
+                    if (!swOk) {
+                        showToast('陣型切換未成功，請確認瀏覽器儲存空間後再試', '#f87171');
+                        return;
+                    }
+                    var retryEl = battleReportBodyEl.querySelector('#rpg-rep-retry');
+                    if (retryEl) retryEl.click();
+                });
+            }
             battleReportBodyEl.querySelector('#rpg-rep-retry').addEventListener('click', async function () {
+                if (retryBusy) return;
+                retryBusy = true;
                 rpgSfx.playCue('ui_click');
                 battleReportModalEl.style.display = 'none';
                 syncModalOpenClass();
