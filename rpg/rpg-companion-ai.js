@@ -161,6 +161,7 @@
         iron_guard: Object.freeze({
             id: 'iron_guard',
             shortLabel: '鐵壁護衛',
+            hudLabel: '陣:鐵壁',
             name: '鐵壁護衛',
             color: '#67e8f9',
             kiteDistBonus: 0,
@@ -170,6 +171,7 @@
         break_burst: Object.freeze({
             id: 'break_burst',
             shortLabel: '破綻總攻',
+            hudLabel: '陣:破綻',
             name: '破綻總攻',
             color: '#fbbf24',
             kiteDistBonus: 0,
@@ -179,6 +181,7 @@
         agile_kite: Object.freeze({
             id: 'agile_kite',
             shortLabel: '靈活風箏',
+            hudLabel: '陣:風箏',
             name: '靈活風箏',
             color: '#86efac',
             kiteDistBonus: 1.1,
@@ -845,7 +848,7 @@
             var fSpec = getFormationSpec(formationId);
             var fDis = !hasAliveComp;
             if (fBtn.disabled !== fDis) fBtn.disabled = fDis;
-            var fTxt = '陣型：' + fSpec.shortLabel;
+            var fTxt = fSpec.hudLabel || ('陣:' + fSpec.shortLabel.slice(0, 2));
             if (fBtn.textContent !== fTxt) fBtn.textContent = fTxt;
             var fTip = fDis ? '目前沒有存活同行夥伴可套用小隊陣型' : fSpec.tip;
             if (fBtn.title !== fTip) fBtn.title = fTip;
