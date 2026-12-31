@@ -141,7 +141,7 @@
             '    </div>',
             '  </div>',
 
-            '  <div id="rpg-dock-right"><div id="rpg-mobile-touch-bar"><button type="button" class="rpg-mt-btn" data-m-act="pot">補水</button><button type="button" class="rpg-mt-btn" data-m-act="focus">集火</button><button type="button" class="rpg-mt-btn" data-m-act="scatter">散開</button><button type="button" class="rpg-mt-btn is-ult" data-m-act="ult">奧義 0%</button></div>',
+            '  <div id="rpg-dock-right"><div id="rpg-mobile-touch-bar"><button type="button" class="rpg-mt-btn" data-m-act="pot">補水</button><button type="button" class="rpg-mt-btn" data-m-act="focus">集火</button><button type="button" class="rpg-mt-btn" data-m-act="scatter">散開</button><button type="button" class="rpg-mt-btn is-ult" data-m-act="ult">奧義 0%</button><button type="button" class="rpg-mt-btn" data-m-act="skill">主技</button><button type="button" class="rpg-mt-btn" data-m-act="heal">治癒</button><button type="button" class="rpg-mt-btn" data-m-act="haste">加速</button><button type="button" class="rpg-mt-btn" data-m-act="auto">自動：關</button></div>',
             '    <div class="rpg-right-top-row">',
             '      <div class="rpg-l1-ftabs">',
             '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 F1（主力戰鬥）">F1</button>',
@@ -621,7 +621,7 @@
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
         bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
         if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleOrderBarClick) root.MOD_RPG_COMPANION_AI.handleOrderBarClick(ev, engine, showToast, syncHud, triggerSquadOrderAction, isAnyModalOpen); });
-        var mobileTouchBarEl = el('mobile-touch-bar'); if (mobileTouchBarEl) mobileTouchBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick) root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick(ev, { pot: function () { engine.dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' }); syncHud(); }, focus: function () { triggerSquadOrderAction('focus_burst'); }, scatter: triggerSquadScatterAction, ult: triggerSynergyUltimateAction }, isAnyModalOpen); });
+        var mobileTouchBarEl = el('mobile-touch-bar'); if (mobileTouchBarEl) mobileTouchBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick) root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick(ev, { pot: function () { engine.dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' }); syncHud(); }, focus: function () { triggerSquadOrderAction('focus_burst'); }, scatter: triggerSquadScatterAction, ult: triggerSynergyUltimateAction, skill: function () { triggerHotbarSlot(2); }, heal: function () { triggerHotbarSlot(4); }, haste: function () { triggerHotbarSlot(9); }, auto: function () { triggerHotbarSlot(10); } }, isAnyModalOpen); });
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -693,10 +693,11 @@
                 }
 
                 if (ent.kind === 'action') {
+                    var actNumKey = (ent.keyHint && ent.keyHint !== ent.fKey) ? ent.keyHint : String((FKEY_LABELS.indexOf(ent.fKey) + 1) || '');
                     btn.setAttribute('data-action', ent.actionId);
-                    btn.title = ent.fKey + ' ' + ent.name + (ent.keyHint && ent.keyHint !== ent.fKey ? ' [' + ent.keyHint + ']' : '');
-                    btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>'
-                        + '<span class="rpg-slot-key">' + ent.fKey + '</span>'
+                    btn.title = '[' + actNumKey + '] ' + ent.name;
+                    btn.innerHTML = '<span class="rpg-slot-fmark">' + actNumKey + '</span>'
+                        + '<span class="rpg-slot-key">' + actNumKey + '</span>'
                         + '<div class="rpg-slot-icon-box" style="width:46px;height:46px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
                         + '  <img class="rpg-hd-icon" src="' + resolveActionIconSrc(ent.actionId) + '" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:auto;display:' + (showImg ? 'block' : 'none') + '">'
                         + '  <span class="rpg-emoji-icon" style="font-size:12px;color:#f3e5c2;line-height:1.1;display:' + (showImg ? 'none' : 'block') + '">' + ent.name.charAt(0) + '</span>'
@@ -715,10 +716,10 @@
                 var sk = ent.skill;
                 var keyLbl = sk.keyLabel || (sk.slot === 10 ? '0' : String(sk.slot));
                 btn.setAttribute('data-slot', String(sk.slot));
-                btn.title = ent.fKey + ' / [' + keyLbl + '] ' + sk.name + (sk.mp ? '（MP ' + sk.mp + '）' : '');
+                btn.title = '[' + keyLbl + '] ' + sk.name + (sk.mp ? '（MP ' + sk.mp + '）' : '');
                 var extraImgFilter = sk.id === 'act_attack' ? 'filter:brightness(1.22) contrast(1.08);' : '';
-                btn.innerHTML = '<span class="rpg-slot-fmark">' + ent.fKey + '</span>'
-                    + '<span class="rpg-slot-key">' + ent.fKey + '</span>'
+                btn.innerHTML = '<span class="rpg-slot-fmark">' + keyLbl + '</span>'
+                    + '<span class="rpg-slot-key">' + keyLbl + '</span>'
                     + (sk.mp ? '<span class="rpg-slot-mp">' + sk.mp + '</span>' : '')
                     + '<div class="rpg-slot-icon-box" style="width:46px;height:46px;padding:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">'
                     + '  <img class="rpg-hd-icon" src="' + resolveHotbarIconSrc(sk.id) + '" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:auto;' + extraImgFilter + 'display:' + (showImg ? 'block' : 'none') + '">'
@@ -2063,7 +2064,7 @@
                 }
             }
 
-            if (mobileTouchBarEl && root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom) { var tacMob = engine.getTacticalState ? engine.getTacticalState() : null; var aliveMob = (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }); root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom(mobileTouchBarEl, tacMob, p, aliveMob); }
+            if (mobileTouchBarEl && root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom) { var tacMob = engine.getTacticalState ? engine.getTacticalState() : null; var aliveMob = (engine.state.companions || []).some(function (c) { return c && c.state !== combatApi.COMPANION_STATES.DOWNED; }); root.MOD_RPG_COMPANION_AI.syncMobileTouchBarDom(mobileTouchBarEl, tacMob, p, aliveMob, engine.state); }
             Object.keys(hotbarBtns).forEach(function (slotKey) {
                 var item = hotbarBtns[slotKey];
                 var sk = item.skill;

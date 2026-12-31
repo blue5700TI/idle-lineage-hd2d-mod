@@ -884,9 +884,9 @@
     }
 
     /**
-     * v6.5.0 手機／觸控 2D 單手精簡操作列（補水／集火／散開／奧義）同步與點擊委派（含 diff 守衛與彈窗攔截）
+     * v6.5.3 手機／觸控 2D 單手精簡操作列（2×4 共 8 顆中文觸控大鈕：補水／集火／散開／奧義＋主技／治癒／加速／自動）
      */
-    function syncMobileTouchBarDom(barEl, snapTac, player, hasAliveComp) {
+    function syncMobileTouchBarDom(barEl, snapTac, player, hasAliveComp, engineState) {
         if (!barEl || !player) return;
         var isDead = !!player.dead;
         var potBtn = barEl.querySelector('[data-m-act="pot"]');
@@ -931,6 +931,37 @@
             var uTxt = uReady ? '奧義就緒' : ('奧義 ' + pct + '%');
             if (ultBtn.textContent !== uTxt) ultBtn.textContent = uTxt;
         }
+        var cds = (player && player.skillCds) ? player.skillCds : {};
+        var skBtn = barEl.querySelector('[data-m-act="skill"]');
+        if (skBtn) {
+            if (skBtn.disabled !== isDead) skBtn.disabled = isDead;
+            var skTxt = '主技';
+            if (skBtn.textContent !== skTxt) skBtn.textContent = skTxt;
+        }
+        var healBtn = barEl.querySelector('[data-m-act="heal"]');
+        if (healBtn) {
+            var hCd = Number(cds.sk_heal1) || 0;
+            var hDis = isDead || hCd > 0.05;
+            if (healBtn.disabled !== hDis) healBtn.disabled = hDis;
+            var hTxt = hCd > 0.05 ? ('治癒 ' + Math.ceil(hCd) + 's') : '治癒';
+            if (healBtn.textContent !== hTxt) healBtn.textContent = hTxt;
+        }
+        var hasteBtn = barEl.querySelector('[data-m-act="haste"]');
+        if (hasteBtn) {
+            var hsCd = Number(cds.item_speed_pot) || 0;
+            var hsDis = isDead || hsCd > 0.05;
+            if (hasteBtn.disabled !== hsDis) hasteBtn.disabled = hsDis;
+            var hsTxt = hsCd > 0.05 ? ('加速 ' + Math.ceil(hsCd) + 's') : '加速';
+            if (hasteBtn.textContent !== hsTxt) hasteBtn.textContent = hsTxt;
+        }
+        var autoBtn = barEl.querySelector('[data-m-act="auto"]');
+        if (autoBtn) {
+            var autoOn = !!(engineState && engineState.autoCombat);
+            if (autoBtn.disabled !== isDead) autoBtn.disabled = isDead;
+            autoBtn.classList.toggle('is-active', autoOn && !isDead);
+            var aTxt = autoOn ? '自動：開' : '自動：關';
+            if (autoBtn.textContent !== aTxt) autoBtn.textContent = aTxt;
+        }
     }
 
     function handleMobileTouchBarClick(ev, actions, isModalOpenFn) {
@@ -939,10 +970,7 @@
         if (!btn || btn.disabled || !actions) return false;
         if (typeof btn.blur === 'function') btn.blur();
         var act = btn.getAttribute('data-m-act');
-        if (act === 'pot' && typeof actions.pot === 'function') { actions.pot(); return true; }
-        if (act === 'focus' && typeof actions.focus === 'function') { actions.focus(); return true; }
-        if (act === 'scatter' && typeof actions.scatter === 'function') { actions.scatter(); return true; }
-        if (act === 'ult' && typeof actions.ult === 'function') { actions.ult(); return true; }
+        if (act && typeof actions[act] === 'function') { actions[act](); return true; }
         return false;
     }
 

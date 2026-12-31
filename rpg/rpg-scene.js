@@ -13,11 +13,11 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-companion-ai.js?v=739e99b20d', globalKey: 'MOD_RPG_COMPANION_AI' },
+        { url: 'rpg/rpg-companion-ai.js?v=15ceadc40d', globalKey: 'MOD_RPG_COMPANION_AI' },
         { url: 'rpg/rpg-combat.js?v=f3a53f353e', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=9f041ca903', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=10f5a887c2', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=3de4677267', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=c00e19fbb2', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
