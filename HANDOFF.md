@@ -4,18 +4,31 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.5.3《手機單一 2×4 中文觸控列 × 桌機左手數字熱鍵 1–9》已完成並實機截圖驗收，待同意推送）
+## 目前狀態（2027-01-01 · v6.6.0《同一趟冒險》雙模式無縫整合已完成並經雙跨模型終審 🟢 GO，待同意推送）
 
-- **最新開發完成版本為 `v6.5.3`（`0101-0329` / `code-a0e7000da95a`，連同 `v6.5.2` 共 2 筆本地 commit 待推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次 `v6.5.2`＋`v6.5.3` 為本地 commit，**待使用者親口同意後才可 `git push`**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0329` / `code-a0e7000da95a`）。
-- **手機／桌機雙端 2D 快捷列與視野優化（`v6.5.2`＋`v6.5.3`）**：
-  - **手機端（`<= 768px`）**：`v6.5.2` 隱藏首領面板重複過小按鈕（`#rpg-tactical-bar`/`#rpg-order-bar`）與底部角色資訊卡（`#rpg-dock-left`）；`v6.5.3` 更進一步徹底隱藏鍵盤 2 排格 `#rpg-hotbar`，改由單一組 `2×4` 共 8 顆古典暗金「帶中文短字」觸控大鈕 `#rpg-mobile-touch-bar`（上排：`補水`/`集火`/`散開`/`奧義`；下排：`主技`/`治癒`/`加速`/`自動：開/關`）統一包辦。真 Chrome `390×844` 實測純戰場可視率進化為 **`33.2% → 54.4% → 60.8%`**（`clearPlayfieldH: 513px`、0 重疊、0 誤觸）。
-  - **桌機端（`> 768px`）**：保留經典天堂右下雙排 8 格視覺框架，但將與現代筆電預設功能鍵衝突的 `F5–F12` 標籤改印為真實左手數字熱鍵（`1`～`9`/`0`，對應各格 `sk.slot`，底層仍保留 `FKEY_LABELS` 相容既有測試與鍵盤操作），戰場可視率維持 `67.0%`。
-- **品質把關進度**：雙簽章（`0101-0329` / `code-a0e7000da95a`）、真 Chrome 雙視口實機截圖目視驗收通過（`.scratch/v650-e2e/01_mobile_2d_touch_bar_and_highlight.png` 與 `02_desktop_2d_numkeys_1_8.png`，`0 errors`）、`verify-all.mjs` **7/7 全綠（82 支語法、74 支單元測試 595/595、`FORBIDDEN_HITS=0`、`rpg-scene-hud.js <= 2200` 合規）**。
-- **下一步**：① 待使用者確認後跑一次 `node scripts/verify-all.mjs --release` 將 `v6.5.2`＋`v6.5.3` 推送至 `mod/v4-unified`；② 後續可選方向：`v6.6.0`《王者變奏》（3 隻熟王純機制變奏誓約）或依實玩回饋調優；③ 持續待驗證：實體手機觸控手感、實戰自然觸發四高光觀感、整夜長掛觀測。
+- **最新開發完成版本為 `v6.6.0`（`0101-0406` / `code-0c33bec43e4c`，連同 `v6.5.2`、`v6.5.3` 共 3 筆本地 commit 待推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次本地 commit **待使用者親口同意後才可 `git push`**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0406` / `code-0c33bec43e4c`）。
+- **品質把關進度**：經 **GPT-6.3-Astra**（唯讀遷移防護、損毀帳本拒進、情報第 6 參數防誤扣、日誌防 XSS、Lv.15 後端守衛故障注入）與 **Claude Opus 5.6**（真實 `00-data`＋`mod-legion-prep` 戰報升級、桌機／手機瀏覽器實測、傲慢之塔日誌與手機開背包）雙跨模型終審 **🟢 GO**；`verify-all.mjs` **7/7 全綠（82 支語法、75 支測試檔 598/598、`FORBIDDEN_HITS=0`、雙簽章一致、全部單檔上限合規）**。
+- **下一步**：① 待使用者同意後跑一次 `node scripts/verify-all.mjs --release` 將 `v6.5.2`～`v6.6.0` 一併推送至 `mod/v4-unified`；② 持續待驗證：實體手機觸控手感、實戰自然觸發四高光觀感、整夜長掛觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.6.0《同一趟冒險》雙模式無縫整合＋雙跨模型終審 🟢 GO（0101-0406 · Antigravity 實作，基準 f8cac61c1）**
+  - **原地輕量討伐佈告欄 × 直進王房（`ui/l1-dock.js`、`mod/mod-shell-integrate.js`、`ui/l1-window-manager.js`、`rpg/rpg-scene.js`、`rpg/rpg-boss-hall.js`、`styles/windows.css`）**：
+    - 標題列「討伐殿堂」（桌機＋手機共用）、Dock 魔龍頭／殿堂頁籤單王鈕、`Alt+R` 在放置有活體角色時優先原地彈出「亞丁討伐佈告欄」（選王期間維持原掛機不中斷，支援 ESC／點背景／進 2D／切角與回選角自動關閉防殘留）；
+    - 100% 唯讀讀取 `createBossHallLedger(..., { readOnly: true })`（不觸發舊帳本遷移寫入），準確顯示真實 `cooldownLeftSec`、`modBossIntel` 與 `fallbackDb.lv`；強化單王／連戰 `canEnterFormal`／`canEnterRushFormal` 遇損毀／拋錯帳本一律回 `ledger_unreadable` 拒進（佈告欄同步顯示「帳本異常」）；
+    - 選定目標按「前往討伐」直接傳入 `directBossEntry`（`useIntel` 正確落於 `enterBossHall` 第 6 參數防誤扣門票金幣、附 8 秒逾時防卡黑屏），載入遮罩顯示沉浸式「正在前往【○○】…」，完全跳過「說話之島村外」與二次選王，並於 `enterBossHall`／`startBossRush` 補齊 Lv.15 後端守衛。
+  - **戰報升級標籤 × 一鍵回原圖續掛（`rpg/rpg-scene-report.js`、`rpg/rpg-scene.js`）**：
+    - 正式勝利且未 `writeSkipped` 時唯讀串接 `MOD_LEGION_PREP.evaluateBagItemUpgrades({ player: shadowPlayer })`（對齊真實 `outcome`、`d.id`、`byUid`、`tag`），於戰利品與傳說出貨橫幅顯示升級標籤，有本尊升級裝時顯示「返回並開背包穿裝」（桌機開浮動背包窗、手機先切 `#m-nav [data-view="right"]` 再切武器／裝備頁籤）；
+    - 勝利主按鈕收斂為「返回【〈原地圖名〉】繼續掛機」（城鎮進場顯示「返回【〈原城鎮名〉】」不誤承諾補算），敗退維持主推「再戰一場」且嚴禁離場自動滿血復活。
+  - **雙模式共用關鍵冒險日誌 × 2D 組隊鈕修補（`core/mode-controller.js`、`rpg/rpg-scene-hall-modal.js`、`rpg/rpg-scene-report.js`、`rpg/rpg-scene.js`、`ui/l1-dock.js`）**：
+    - `emitAdventureLog()` 跳脫 HTML（防 `logSys` XSS）並自動標記 `[沙盒]`，每場僅寫入 3–5 則關鍵里程碑（單王／連戰／傲塔／肯特／風木出發、勝利評級 `grade.label`／傲塔 `outcome`/`clearedFloors`/總額／`writeSkipped` 分流、返回原圖與 `settleRes.ms` 補算結果）；
+    - 2D 模式下底部「組隊」系統鈕明確套用 `.is-disabled-in-rpg` 灰階提示。
+  - **驗證**：新增真實資料源單元測試 `tests/unit/v660-seamless-adventure.test.mjs`（3/3 全過）；雙簽章（`0101-0406` / `code-0c33bec43e4c`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、75 支測試檔 598/598、`FORBIDDEN_HITS=0`）**。
+
+- **v6.5.2＋v6.5.3《手機 2D 視野大解放 × 單一 2×4 中文觸控列 × 桌機左手數字熱鍵 1–9》（0101-0329 · Antigravity 實作，基準 d10a4e696）**
+  - 手機端（`<= 768px`）隱藏首領面板重複過小鈕、底部角色資訊卡與鍵盤 2 排格 `#rpg-hotbar`，由單一組 `2×4` 8 顆中文觸控大鈕包辦（`390×844` 純戰場可視率 **`33.2% → 54.4% → 60.8%`**，真 Chrome 實機截圖目視通過）；桌機端保留經典雙排 8 格框架但將 `F5–F12` 改印為真實左手數字鍵 `1–9`。
 
 - **v6.5.0《2D 關鍵高光 × 手機單手打王》＋雙跨模型終審 🟢 GO（0101-0257 · Antigravity 實作，基準 cc6ca9d5b）**
   - **2D 四大關鍵打擊高光（`rpg/rpg-scene-vfx.js`、`rpg/rpg-scene-entities.js`、`rpg/rpg-companion-ai.js`、`rpg/rpg-scene-hud.js`）**：

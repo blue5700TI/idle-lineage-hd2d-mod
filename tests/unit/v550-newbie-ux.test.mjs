@@ -27,7 +27,7 @@ test('v5.5.0: 銀騎士村下拉排序將新兵修練場排於村莊之後，且
 
 test('v5.5.0: 2D 討伐殿堂戰報提供一鍵返回放置鈕、彈窗開啟自動暫停戰鬥步進、三處 Close 全中文化', () => {
     const reportSrc = fs.readFileSync('rpg/rpg-scene-report.js', 'utf8');
-    assert.match(reportSrc, /id="rpg-rep-exit-idle"[^>]*>返回放置<\/button>/, '戰報動作列應含「返回放置」按鈕');
+    assert.match(reportSrc, /id="rpg-rep-exit-idle"[^>]*>(?:返回放置|' \+ retBtnTxt \+ ')<\/button>/, '戰報動作列應含一鍵返回放置／原地圖按鈕');
     assert.match(reportSrc, /exitIdleBtn\.addEventListener\('click'/, '點擊返回放置鈕應綁定事件直接離開 2D 殿堂');
 
     const hudSrc = fs.readFileSync('rpg/rpg-scene-hud.js', 'utf8');

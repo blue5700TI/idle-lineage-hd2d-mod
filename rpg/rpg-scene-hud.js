@@ -810,6 +810,7 @@
                 not_exchangeable: '此品項不在印記兌換目錄中',
                 gain_item_failed: '背包空間不足或無法寫入物品，印記已自動退還',
                 save_failed: '存檔寫入失敗，印記與物品已自動回滾',
+                ledger_unreadable: '冷卻帳本讀取異常，為保護存檔已暫停正式入場',
                 invalid_difficulty: '難度參數無效，正式挑戰僅支援原版真身或英雄強化',
                 ledger_save_failed: '討伐帳本寫入失敗，請檢查瀏覽器儲存空間',
                 rush_modal_open: '請先選擇天堂祝福再進行戰鬥操作',

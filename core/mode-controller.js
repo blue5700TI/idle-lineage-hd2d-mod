@@ -397,6 +397,32 @@
       emit('rpg_updated', getSnapshot());
     }
 
+    function getRpgSession() {
+      return ctrlState.rpgSession ? Object.assign({}, ctrlState.rpgSession) : null;
+    }
+
+    function emitAdventureLog(text, opts) {
+      var raw = (typeof text === 'string') ? text.trim() : '';
+      if (!raw) return false;
+      opts = opts || {};
+      var inSandbox = !!(opts.isSandbox || isSandboxActiveFn());
+      var msg = (inSandbox && raw.indexOf('[沙盒]') !== 0) ? ('[沙盒] ' + raw) : raw;
+      var finalMsg = msg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      try {
+        if (typeof logSys === 'function') {
+          logSys(finalMsg);
+          return true;
+        }
+      } catch (e1) {}
+      try {
+        if (win && typeof win.logSys === 'function') {
+          win.logSys(finalMsg);
+          return true;
+        }
+      } catch (e2) {}
+      return false;
+    }
+
     return {
       MODES: MODES,
       isEmbeddedClientReady: isEmbeddedClientReady,
@@ -405,8 +431,10 @@
       updateRpgContext: updateRpgContext,
       recordFormalCombatMs: recordFormalCombatMs,
       getRpgPendingMs: getRpgPendingMs,
+      getRpgSession: getRpgSession,
       freezeRpgReturn: freezeRpgReturn,
       clearRpgPending: clearRpgPending,
+      emitAdventureLog: emitAdventureLog,
       getMode: function () { return ctrlState.mode; },
       isRpgActive: function () { return ctrlState.mode === MODES.RPG; },
       isEmbeddedActive: function () { return ctrlState.mode === MODES.RPG && ctrlState.embedded; },

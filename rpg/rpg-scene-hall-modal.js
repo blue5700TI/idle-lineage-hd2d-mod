@@ -468,6 +468,7 @@
                     : [];
 
                 if (wantFormal) {
+                    if (localHasLiveRole && Number((typeof player !== 'undefined' && player && player.lv) || 1) < 15) { showToast('角色達 Lv.15 開放正式討伐，請先以無傷練習體驗', '#fbbf24'); reshowDefeatReportIfDead(); return { ok: false, reason: 'level_too_low' }; }
                     if (diff === 'practice') {
                         showToast('體驗版限免費練習，正式連戰請選原版真身或英雄強化', '#fbbf24');
                         reshowDefeatReportIfDead();
@@ -595,6 +596,7 @@
                     hadCommitFailure: false,
                     hadLedgerFailure: false
                 };
+                if (scene.modeCtrl && typeof scene.modeCtrl.emitAdventureLog === 'function') scene.modeCtrl.emitAdventureLog('【討伐出發】開啟連戰試煉・' + spec.name + '（' + (diff === 'heroic' ? '英雄高難' : (wantFormal ? '正式原味' : '練習')) + '）', { isSandbox: !wantFormal });
                 enterRushStage(0, null);
                 return { ok: true, rushId: spec.id, difficulty: diff, formalMode: wantFormal };
             } finally {
@@ -706,6 +708,7 @@
 
                 // P0 守衛：先驗權限、冷卻與門票扣款，未通過前絕不提前開啟正式互通或覆寫角色血量，防止免費原地復活與異常啟用互通！
                 if (wantFormal) {
+                    if (localHasLiveRole && Number((typeof player !== 'undefined' && player && player.lv) || 1) < 15) { showToast('角色達 Lv.15 開放正式討伐，請先以無傷練習體驗', '#fbbf24'); reshowDefeatReportIfDead(); return { ok: false, reason: 'level_too_low' }; }
                     if (diff === 'practice') {
                         showToast('體驗版限免費練習，正式討伐請選原版真身或英雄強化', '#fbbf24');
                         reshowDefeatReportIfDead();
@@ -872,6 +875,7 @@
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 var bossSpawned = (engine.state && engine.state.mobs || []).find(function (mm) { return mm && mm.role === 'boss' && mm.state !== combatApi.MOB_STATES.DEAD; });
                 if (bossSpawned) engine.dispatchCommand({ type: 'select_mob', mobUid: bossSpawned.uid });
+                if (scene.modeCtrl && typeof scene.modeCtrl.emitAdventureLog === 'function') scene.modeCtrl.emitAdventureLog('【討伐出發】帶隊前往' + ((bossHallApi && bossHallApi.getBossSpec && bossHallApi.getBossSpec(bId) && bossHallApi.getBossSpec(bId).name) || bId) + '（' + (diff === 'heroic' ? '英雄高難' : (wantFormal ? '正式原味' : '練習')) + '）', { isSandbox: !wantFormal });
                 try {
                     resetHallTactics();
                     syncBossHallTactics(true);
@@ -979,6 +983,7 @@
                             syncModalOpenClass();
                             showToast('已進入自由試跑／變身展示（說話之島村外）', '#86efac');
                         } else {
+                            if (engine.player.dead) engine.dispatchCommand({ type: 'revive' });
                             switchMap('talking_island_outskirts');
                         }
                     });
@@ -2217,6 +2222,7 @@
                 appendLog(isWindwoodAssault
                     ? '【風木破門攻城戰】開戰！強攻風木城門、閃避並清剿城牆弓手，擊破內城守護塔奪勝（不動原版城堡歸屬）！'
                     : (siegeVariant === 'endless' ? '【無盡守城：雙線軍團】開戰！三守點雙線迎敵，每 5 波可選擇修復城防或迎擊狂潮！' : '【肯特守城戰】開戰！守住中央守護塔並擊退 3 波敵盟攻勢（落敗絕不丟城）！'), '#fde047');
+                if (scene.modeCtrl && typeof scene.modeCtrl.emitAdventureLog === 'function') scene.modeCtrl.emitAdventureLog('【討伐出發】投入' + (isWindwoodAssault ? '風木破門攻城戰' : (siegeVariant === 'endless' ? '肯特無盡守城戰' : '肯特守城戰')) + '（' + (wantFormal ? '正式' : '演練') + '）', { isSandbox: !wantFormal });
                 syncHud();
                 return { ok: true, bossId: isWindwoodAssault ? 'windwood_siege' : 'kent_siege', siegeVariant: siegeVariant, difficulty: diff, formalMode: wantFormal };
             } catch (eEnterSiege) {
@@ -2380,6 +2386,7 @@
                 hallState.formalEntry = wantFormal;
                 if (bossHallModalEl) bossHallModalEl.style.display = 'none';
                 syncModalOpenClass();
+                if (scene.modeCtrl && typeof scene.modeCtrl.emitAdventureLog === 'function') scene.modeCtrl.emitAdventureLog('【討伐出發】遠征傲慢之塔（' + (wantFormal ? '正式' : '演練') + '）', { isSandbox: !wantFormal });
                 return enterToiFloorStage(0, null);
             } finally {
                 hallEntering = false;

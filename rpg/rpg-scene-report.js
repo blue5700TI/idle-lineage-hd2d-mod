@@ -315,19 +315,22 @@
                     ? bossHallApi.isMajorLootDrop(d)
                     : !!(d && (d.rarity === 'epic' || d.rarity === 'legendary' || d.blessed || d.isPity || d.isPanacea));
             });
-            var formatDropLabel = function (d) {
+            var dropUpgrades = evaluateReportDropUpgrades(dropsArr, report);
+            var formatDropLabel = function (d, idx) {
                 if (!d) return '';
                 var tags = [];
                 if (d.blessed) tags.push('祝福');
                 if (d.isPanacea) tags.push('萬能藥');
                 if (d.isPity) tags.push('保底');
                 if (d.isHeroicBonus) tags.push('英雄加碼');
-                return (d.blessed ? '祝福的 ' : '') + d.name + (tags.length ? ' [' + tags.join('·') + ']' : '');
+                var upg = dropUpgrades.badgesByIndex[idx];
+                if (upg && upg.label) tags.push(upg.label);
+                return escReportHtml((d.blessed ? '祝福的 ' : '') + d.name + (tags.length ? ' [' + tags.join('·') + ']' : ''));
             };
             var jackpotHtml = (isWin && majorDrops.length > 0)
-                ? '<div class="rpg-rep-jackpot">✦ 傳說出貨！' + majorDrops.map(formatDropLabel).join('、') + '</div>'
+                ? '<div class="rpg-rep-jackpot">✦ 傳說出貨！' + majorDrops.map(function (d) { return formatDropLabel(d, dropsArr.indexOf(d)); }).join('、') + '</div>'
                 : '';
-            var dropsStr = dropsArr.length ? dropsArr.map(formatDropLabel).join('、') : '無';
+            var dropsStr = dropsArr.length ? dropsArr.map(function (d, idx) { return formatDropLabel(d, idx); }).join('、') : '無';
             var pityNote = (isWin && report.formalMode && report.difficulty === 'heroic' && recInfo && recInfo.pityThreshold)
                 ? (' ｜ ' + (recInfo.pityReset ? '英雄保底已重置' : ('英雄保底 ' + recInfo.pityCount + '/' + recInfo.pityThreshold)))
                 : '';
@@ -342,8 +345,13 @@
                     + (sigilParts.length > 1 ? ('（' + sigilParts.join('＋') + '）') : '')
                     + '</span>')
                 : '';
+            var lootStatusTxt = !isWin
+                ? '敗退無獎勵'
+                : (report.writeSkipped
+                    ? '寫入權已轉移・未寫入存檔'
+                    : (report.formalMode ? '已收入背包' : '測試練習模擬'));
             var lootHtml = '<div class="rpg-rep-loot">'
-                + '<strong>戰利品（' + (!isWin ? '敗退無獎勵' : (report.writeSkipped ? '寫入權已轉移・未寫入存檔' : (report.formalMode ? '已寫入正式存檔' : '測試練習模擬'))) + '）：</strong>'
+                + '<strong>戰利品（' + lootStatusTxt + '）：</strong>'
                 + 'EXP +' + (loot.exp || 0).toLocaleString() + '｜金幣 +' + (loot.gold || 0).toLocaleString() + pityNote + sigilRepHtml
                 + '<br>掉落：<span class="rpg-rep-loot-drops">' + dropsStr + '</span>'
                 + '</div>';
@@ -494,6 +502,21 @@
                     + '</div>';
             }
 
+            var retCtx = resolveReturnContext(scene.modeCtrl);
+            var retryLbl = report.isSiegeAssault ? '再攻風木城' : (report.isSiegeDefense ? '再守肯特城' : (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')));
+            var exitBagBtnHtml = (isWin && report.formalMode && !report.writeSkipped && dropUpgrades.hasSelfUpgrade)
+                ? '  <button id="rpg-rep-exit-bag" class="rpg-rep-btn" type="button" style="border-color:#d4a654;color:#fde68a">返回並開背包穿裝</button>'
+                : '';
+            var retBtnTxt = escReportHtml(retCtx.btnLabel);
+            var actionsInnerHtml = isWin
+                ? ('  <button id="rpg-rep-exit-idle" class="rpg-rep-btn is-primary" type="button">' + retBtnTxt + '</button>'
+                    + exitBagBtnHtml
+                    + '  <button id="rpg-rep-retry" class="rpg-rep-btn" type="button">' + retryLbl + '</button>'
+                    + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標</button>')
+                : ('  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + retryLbl + '</button>'
+                    + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標</button>'
+                    + '  <button id="rpg-rep-exit-idle" class="rpg-rep-btn" type="button" style="border-color:#9e3c34;color:#f7c5be">' + retBtnTxt + '</button>');
+
             battleReportBodyEl.innerHTML = siegeSumHtml
                 + toiSumHtml
                 + rushSumHtml
@@ -504,12 +527,40 @@
                 + mechHtml
                 + '<div class="rpg-rep-list">' + rows + '</div>'
                 + (report.toiSummary ? '' : lootHtml)
-                + '<div class="rpg-rep-actions">'
-                + '  <button id="rpg-rep-retry" class="rpg-rep-btn is-primary" type="button">' + (report.isSiegeAssault ? '再攻風木城' : (report.isSiegeDefense ? '再守肯特城' : (report.toiSummary ? '再爬傲慢之塔' : (report.rushSummary ? '重啟連戰' : '再戰一場')))) + '</button>'
-                + '  <button id="rpg-rep-hall" class="rpg-rep-btn" type="button">切換目標王</button>'
-                + '  <button id="rpg-rep-home" class="rpg-rep-btn" type="button">自由試跑（村外）</button>'
-                + '  <button id="rpg-rep-exit-idle" class="rpg-rep-btn" type="button" style="border-color:#9e3c34;color:#f7c5be">返回放置</button>'
-                + '</div>';
+                + '<div class="rpg-rep-actions">' + actionsInnerHtml + '</div>';
+
+            var logStateKey = isWin ? (report.writeSkipped ? 'win_pending' : 'win_done') : 'defeat';
+            if (report._adventureLoggedState !== logStateKey && scene.modeCtrl && typeof scene.modeCtrl.emitAdventureLog === 'function') {
+                report._adventureLoggedState = logStateKey;
+                var targetNameLog = report.isSiegeAssault ? '風木破門攻城戰'
+                    : (report.isSiegeDefense ? '肯特攻城守衛戰'
+                        : (report.toiSummary ? '傲慢之塔'
+                            : (report.rushSummary ? (report.rushSummary.name || '連戰試煉')
+                                : ((bossHallApi && bossHallApi.getBossSpec && bossHallApi.getBossSpec(report.bossId) && bossHallApi.getBossSpec(report.bossId).name) || report.bossName || report.bossId || '討伐目標'))));
+                var totalSecLog = report.toiSummary ? Number(report.toiSummary.totalElapsedSec || report.elapsedSec || 0) : (report.rushSummary ? Number(report.rushSummary.totalElapsedSec || report.elapsedSec || 0) : Number(report.elapsedSec || 0));
+                var elapsedTxt = totalSecLog.toFixed(1) + 's';
+                var gradeTxt = (report.grade && typeof report.grade === 'object') ? (report.grade.label || report.grade.id || '通關') : (report.grade || '通關');
+                if (isWin) {
+                    var tsLog = report.toiSummary || null;
+                    var isToiExtract = !!(tsLog && tsLog.outcome === 'extracted');
+                    var headVerb = tsLog
+                        ? (isToiExtract ? ('傲慢之塔撤離（通過 ' + (tsLog.clearedFloors || 0) + ' 層・' + elapsedTxt + '）') : ('制霸傲慢之塔（全 ' + (tsLog.clearedFloors || 7) + ' 層・' + elapsedTxt + '）'))
+                        : ('擊破' + targetNameLog + '（' + gradeTxt + '・' + elapsedTxt + '）');
+                    if (report.writeSkipped) {
+                        var canRetryClaim = !!(report.retrySiege || report.retryToi);
+                        scene.modeCtrl.emitAdventureLog('【討伐凱旋】' + headVerb + (canRetryClaim ? '（獎勵待補領，可於戰報重試）' : '（寫入權受限，本次獎勵未入帳）'), { isSandbox: !report.formalMode });
+                    } else {
+                        var logExp = tsLog ? Number(tsLog.exp || 0) : Number(loot.exp || 0);
+                        var logGold = tsLog ? Number(tsLog.gold || 0) : Number(loot.gold || 0);
+                        var hiNames = majorDrops.slice(0, 3).map(function (d) { return (d.blessed ? '祝福的 ' : '') + d.name; });
+                        var logLine = '【討伐凱旋】' + headVerb + '｜EXP +' + logExp.toLocaleString() + '、金幣 +' + logGold.toLocaleString()
+                            + (hiNames.length ? ('｜焦點掉落：' + hiNames.join('、')) : '');
+                        scene.modeCtrl.emitAdventureLog(logLine, { isSandbox: !report.formalMode });
+                    }
+                } else {
+                    scene.modeCtrl.emitAdventureLog('【討伐撤退】' + targetNameLog + '作戰失利（' + elapsedTxt + '）', { isSandbox: !report.formalMode });
+                }
+            }
 
             var claimSiege = battleReportBodyEl.querySelector('#rpg-rep-siege-claim');
             if (claimSiege) claimSiege.onclick = function () {
@@ -617,13 +668,6 @@
                 syncModalOpenClass();
                 openBossHallModal();
             });
-            battleReportBodyEl.querySelector('#rpg-rep-home').addEventListener('click', function () {
-                rpgSfx.playCue('ui_click');
-                battleReportModalEl.style.display = 'none';
-                syncModalOpenClass();
-                if (engine.player.dead) engine.dispatchCommand({ type: 'revive' }); // switchMap 本身不復活
-                switchMap('talking_island_outskirts');
-            });
             var exitIdleBtn = battleReportBodyEl.querySelector('#rpg-rep-exit-idle');
             if (exitIdleBtn) {
                 exitIdleBtn.addEventListener('click', function () {
@@ -631,6 +675,15 @@
                     battleReportModalEl.style.display = 'none';
                     syncModalOpenClass();
                     if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene();
+                });
+            }
+            var exitBagBtn = battleReportBodyEl.querySelector('#rpg-rep-exit-bag');
+            if (exitBagBtn) {
+                exitBagBtn.addEventListener('click', function () {
+                    rpgSfx.playCue('ui_click');
+                    battleReportModalEl.style.display = 'none';
+                    syncModalOpenClass();
+                    if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene({ openBagAfter: true });
                 });
             }
 
@@ -644,7 +697,61 @@
         };
     }
 
-    var exported = { createReportController: createReportController };
+    function escReportHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    function resolveReturnContext(modeCtrl, opts) {
+        opts = opts || {};
+        var sess = (modeCtrl && typeof modeCtrl.getRpgSession === 'function') ? modeCtrl.getRpgSession() : null;
+        var mapId = opts.entryMap || (sess && sess.entryMap) || '';
+        if (!mapId) { try { mapId = (typeof mapState !== 'undefined' && mapState && mapState.current) ? String(mapState.current) : ((root && root.mapState && root.mapState.current) ? String(root.mapState.current) : ''); } catch (e) {} }
+        var mapName = opts.mapName || '';
+        if (!mapName && mapId) { try { mapName = (typeof mapDisplayName === 'function' ? mapDisplayName(mapId) : (root && typeof root.mapDisplayName === 'function' ? root.mapDisplayName(mapId) : '')) || ''; } catch (e2) {} }
+        if (!mapName) mapName = mapId || '原掛機點';
+        var isTown = false;
+        try { isTown = typeof isTownMap === 'function' ? !!isTownMap(mapId) : (root && typeof root.isTownMap === 'function' ? !!root.isTownMap(mapId) : /^town_/i.test(mapId)); } catch (e3) { isTown = /^town_/i.test(mapId); }
+        var eligible = opts.eligible !== undefined ? !!opts.eligible : !!(sess && sess.eligible);
+        return { mapId: mapId, mapName: mapName, isTown: isTown, willSettle: !isTown && eligible, btnLabel: isTown ? ('返回【' + mapName + '】') : ('返回【' + mapName + '】繼續掛機') };
+    }
+
+    function evaluateReportDropUpgrades(dropsArr, report, deps) {
+        var out = { badgesByIndex: {}, hasSelfUpgrade: false };
+        var repOutcome = report && (report.outcome || report.result);
+        if (!Array.isArray(dropsArr) || !dropsArr.length || repOutcome !== 'victory' || !report.formalMode || report.writeSkipped) return out;
+        deps = deps || {};
+        var lpApi = deps.legionPrep || (root && root.MOD_LEGION_PREP) || null;
+        if (!lpApi || typeof lpApi.evaluateBagItemUpgrades !== 'function') return out;
+        var liveP = deps.player || null;
+        if (!liveP) { try { if (typeof player !== 'undefined' && player && player.cls) liveP = player; } catch (e) {} if (!liveP && root && root.player && root.player.cls) liveP = root.player; }
+        if (!liveP || !liveP.cls) return out;
+        var pseudoItems = [], idxMap = [];
+        for (var i = 0; i < dropsArr.length; i++) {
+            var d = dropsArr[i];
+            var realId = d && (d.id || d.itemId);
+            if (!realId) continue;
+            pseudoItems.push({ uid: '__rep_drop_' + i, id: realId, en: Number(d.en) || 0, bless: d.blessed ? 'blessed' : undefined });
+            idxMap.push(i);
+        }
+        if (!pseudoItems.length) return out;
+        try {
+            var shadowPlayer = Object.assign({}, liveP, { inv: pseudoItems });
+            var res = lpApi.evaluateBagItemUpgrades({ player: shadowPlayer });
+            var byUid = (res && res.byUid && typeof res.byUid === 'object') ? res.byUid : res;
+            if (!byUid || typeof byUid !== 'object') return out;
+            for (var k = 0; k < pseudoItems.length; k++) {
+                var badge = byUid[pseudoItems[k].uid];
+                if (!badge) continue;
+                out.badgesByIndex[idxMap[k]] = badge;
+                if (badge.tag === 'self' || badge.kind === 'self') out.hasSelfUpgrade = true;
+            }
+        } catch (eEval) {}
+        return out;
+    }
+
+    var exported = {
+        createReportController: createReportController,
+        resolveReturnContext: resolveReturnContext,
+        evaluateReportDropUpgrades: evaluateReportDropUpgrades
+    };
     root.MOD_RPG_SCENE_REPORT = exported;
     if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -996,11 +996,19 @@
         return sum;
     }
 
-    // v6.0.4：移除重複戰況小彈窗與按鈕，保留主標題列「討伐殿堂」與徽章及底部殿堂分頁
+    // v6.6.0：放置端有活體角色時優先開原地輕量討伐佈告欄（含手機標題列），否則進原殿堂
     function openRpgQuickPopover() {
         triggerRpgWarmup();
+        var sum = computeBossHallBridgeSummary();
+        var lp = null;
+        try { if (typeof player !== 'undefined' && player && player.cls) lp = player; } catch (e) {}
+        if (!lp && root.player && root.player.cls) lp = root.player;
+        var inRpg = !!(root.L1_MODE_CTRL && typeof root.L1_MODE_CTRL.isRpgActive === 'function' && root.L1_MODE_CTRL.isRpgActive());
+        if (!inRpg && lp && root.L1_DOCK && typeof root.L1_DOCK.openBossBoard === 'function') {
+            root.L1_DOCK.openBossBoard({ bossId: sum && sum.badge ? sum.badge.focusBossId : '' });
+            return;
+        }
         if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') {
-            var sum = computeBossHallBridgeSummary();
             root.MOD_RPG.open({ autoOpenBossHall: true, initialHallMode: sum.badge.focusHallMode || 'single', selectedBossId: sum.badge.focusBossId || 'blackelder' });
         }
     }

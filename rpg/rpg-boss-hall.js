@@ -1076,8 +1076,9 @@
      * 經濟冷卻、非酋保底與個人通關紀錄帳本（寫入 localStorage，極輕量且異常安全）
      * 支援選填 scopeKey（依角色／存檔位分帳；未傳時維持原 LEDGER_STORAGE_KEY 相容既有呼叫與測試）
      */
-    function createBossHallLedger(storageArg, scopeKeyArg) {
+    function createBossHallLedger(storageArg, scopeKeyArg, opts) {
         var storage = storageArg !== undefined ? storageArg : (typeof localStorage !== 'undefined' ? localStorage : null);
+        var defaultReadOnly = !!(opts && opts.readOnly);
         var scopeKey = scopeKeyArg ? String(scopeKeyArg).replace(/[^a-zA-Z0-9_\-\u4e00-\u9fff]/g, '_').slice(0, 48) : '';
 
         function resolveStorageKey() {
@@ -1114,8 +1115,9 @@
         }
 
         function loadState(readOnly) {
+            var isRo = readOnly !== undefined ? !!readOnly : defaultReadOnly;
             var base = createEmptyState();
-            if (!storage || typeof storage.getItem !== 'function') return applyCompensationsToState(base, readOnly);
+            if (!storage || typeof storage.getItem !== 'function') return applyCompensationsToState(base, isRo);
             try {
                 var key = resolveStorageKey();
                 var raw = storage.getItem(key);
@@ -1125,7 +1127,7 @@
                     var legacyRaw = !migratedFlag ? storage.getItem(LEDGER_STORAGE_KEY) : null;
                     if (legacyRaw) {
                         raw = legacyRaw;
-                        if (!readOnly) {
+                        if (!isRo) {
                             try {
                                 storage.setItem(key, legacyRaw);
                                 storage.setItem('mod_boss_hall_ledger_migrated_v2', scopeKey);
@@ -1133,9 +1135,12 @@
                         }
                     }
                 }
-                if (!raw) return applyCompensationsToState(base, readOnly);
+                if (!raw) return applyCompensationsToState(base, isRo);
                 var parsed = JSON.parse(raw);
-                if (!parsed || typeof parsed !== 'object') return applyCompensationsToState(base, readOnly);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    base._corrupted = true;
+                    return applyCompensationsToState(base, isRo);
+                }
                 if (parsed.bosses && typeof parsed.bosses === 'object') {
                     for (var i = 0; i < BOSS_ORDER.length; i++) {
                         var bid = BOSS_ORDER[i];
@@ -1170,8 +1175,10 @@
                 if (Array.isArray(parsed.history)) {
                     base.history = parsed.history.slice(0, 10);
                 }
-            } catch (e) {}
-            return applyCompensationsToState(base, readOnly);
+            } catch (e) {
+                base._corrupted = true;
+            }
+            return applyCompensationsToState(base, isRo);
         }
 
         function peekState() {
@@ -1297,7 +1304,11 @@
         function canEnterFormal(bossId, difficulty, nowMs, playerGold) {
             var spec = getBossSpec(bossId);
             var tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS.practice;
-            var rec = getBossRecord(spec.id);
+            var stAll = loadState();
+            if (stAll && stAll._corrupted) {
+                return { ok: false, reason: 'ledger_unreadable', cooldownLeftSec: 0, ticketGold: spec.ticketGold, rushTicketGold: spec.ticketGold, dailyRushCount: 0, pityCount: 0, pityThreshold: PITY_THRESHOLD, pityReady: false, canPayTicket: false };
+            }
+            var rec = (stAll && stAll.bosses && stAll.bosses[spec.id]) || createEmptyState().bosses[spec.id];
             var today = taipeiDateKey(nowMs);
             var dailyRushCount = (rec.dailyRushDate === today) ? (rec.dailyRushCount || 0) : 0;
             var rushTicketGold = Math.round(spec.ticketGold * Math.pow(2, Math.min(8, dailyRushCount)));
@@ -1317,7 +1328,11 @@
                     canPayTicket: false
                 };
             }
-            var cdLeft = getCooldownLeftSec(spec.id, nowMs);
+            var cdLeft = 0;
+            if (rec.lastFormalClearAt) {
+                var nowT = nowMs != null ? Number(nowMs) : Date.now();
+                if (rec.lastFormalClearAt <= nowT + 5000) cdLeft = Math.max(0, Math.ceil(spec.cooldownSec - Math.max(0, (nowT - rec.lastFormalClearAt) / 1000)));
+            }
             var gold = Number(playerGold) || 0;
             if (cdLeft > 0) {
                 return {
@@ -1447,12 +1462,20 @@
         function canEnterRushFormal(rushId, difficulty, nowMs, playerGold) {
             var spec = getRushSpec(rushId);
             var tier = hasOwn(DIFFICULTY_TIERS, difficulty) ? DIFFICULTY_TIERS[difficulty] : null; // 不認得的難度不退回體驗版
-            var rec = getRushRecord(rushId);
+            var stAll = loadState();
+            if (stAll && stAll._corrupted) {
+                return { ok: false, reason: 'ledger_unreadable', cooldownLeftSec: 0, ticketGold: spec ? spec.ticketGold : 0, rushTicketGold: spec ? spec.ticketGold : 0, dailyRushCount: 0, canPayTicket: false };
+            }
+            var rec = (spec && stAll && stAll.rush && stAll.rush[spec.id]) || createEmptyRushRecord();
             var cnt = rec.dailyRushDate === taipeiDateKey(nowMs) ? rec.dailyRushCount : 0;
             var ticketGold = spec ? spec.ticketGold : 0;
             var rushTicketGold = Math.round(ticketGold * Math.pow(2, Math.min(8, cnt)));
             var formalOk = !!spec && !!tier && tier.allowFormalLoot;
-            var cdLeft = formalOk ? getRushCooldownLeftSec(rushId, nowMs) : 0;
+            var cdLeft = 0;
+            if (formalOk && rec.lastFormalClearAt) {
+                var nowR = nowMs != null ? Number(nowMs) : Date.now();
+                if (rec.lastFormalClearAt <= nowR + 5000) cdLeft = Math.max(0, Math.ceil(spec.cooldownSec - Math.max(0, (nowR - rec.lastFormalClearAt) / 1000)));
+            }
             var reason = 'ready';
             if (!spec) reason = 'unknown_rush';
             else if (!tier) reason = 'invalid_difficulty';

@@ -1917,9 +1917,22 @@
         return;
       }
       if (action === 'openBossHall' && window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
+        var reqMode = payload && payload.hallMode ? String(payload.hallMode) : '';
+        var reqBoss = payload && payload.bossId ? String(payload.bossId) : '';
+        var skipBoard = !!(payload && payload.skipBoard);
+        var liveP = getLivePlayer();
+        var canUseBoard = !skipBoard
+          && dockMode === 'idle'
+          && !!(liveP && liveP.cls)
+          && (!reqMode || reqMode === 'single')
+          && !!(window.MOD_BOSS_HALL && window.MOD_BOSS_HALL.BOSS_CATALOG);
+        if (canUseBoard) {
+          openIdleBossNoticeBoard({ bossId: reqBoss });
+          return;
+        }
         var openOpts = { autoOpenBossHall: true };
-        if (payload && payload.bossId) openOpts.selectedBossId = payload.bossId;
-        if (payload && payload.hallMode) openOpts.initialHallMode = payload.hallMode;
+        if (reqBoss) openOpts.selectedBossId = reqBoss;
+        if (reqMode) openOpts.initialHallMode = reqMode;
         window.MOD_RPG.open(openOpts);
         return;
       }
@@ -2486,9 +2499,14 @@
       var el = document.getElementById(def.domId);
       if (!el) continue;
       if (def.winId) {
-        el.classList.toggle('is-open', window.L1_WIN_MGR.isOpen(def.winId));
+        el.classList.toggle('is-open', !inRpg || def.id !== 'community' ? window.L1_WIN_MGR.isOpen(def.winId) : false);
       } else if (def.id === 'bosshall') {
         el.classList.toggle('is-open', inRpg);
+      }
+      if (def.id === 'community') {
+        el.classList.toggle('is-disabled-in-rpg', inRpg);
+        el.setAttribute('aria-disabled', inRpg ? 'true' : 'false');
+        el.setAttribute('data-tip', inRpg ? '組隊與傭兵請於返回放置後調整（戰中不更動陣容）' : def.label);
       }
       if (def.id === 'assistant') {
         el.setAttribute('data-assist-lvl', ast.level || 'none');
@@ -2656,6 +2674,14 @@
 
   function syncHudValues() {
     if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof document !== 'undefined' && document.getElementById('l1-boss-board-modal')) {
+      var lpChk = getLivePlayer();
+      var slChk = 0;
+      try { if (typeof currentSlot !== 'undefined' && currentSlot != null) slChk = Number(currentSlot) || 0; } catch (eSl) {}
+      if (dockMode === 'rpg' || !lpChk || !lpChk.cls || (bossBoardOpenedScope && bossBoardOpenedScope !== ('s' + slChk + '_' + (lpChk.name || lpChk.cls)))) {
+        closeIdleBossNoticeBoard();
+      }
+    }
     syncDragonStatusPill();
     if (!dockEl || !window.L1_WIN_MGR || !window.L1_WIN_MGR.isDesktopActive()) return;
     if (dockMode === 'rpg' && rpgAdapter && typeof rpgAdapter.getSnapshot === 'function') {
@@ -3004,6 +3030,12 @@
           return;
         }
         var sid = sbtn.getAttribute('data-sys');
+        if (dockMode === 'rpg' && sid === 'community') {
+          if (window.L1_MODE_CTRL && typeof window.L1_MODE_CTRL.emitAdventureLog === 'function') {
+            window.L1_MODE_CTRL.emitAdventureLog('組隊與傭兵請於返回放置後調整（戰中不更動陣容）。');
+          }
+          return;
+        }
         for (var k = 0; k < SYS_BUTTONS.length; k++) {
           if (SYS_BUTTONS[k].id === sid) {
             if (SYS_BUTTONS[k].action) executeQuickAction(SYS_BUTTONS[k].action);
@@ -3126,6 +3158,105 @@
     }
   }
 
+  function buildBossBoardSnapshot(opts) {
+    opts = opts || {};
+    var bh = opts.bossHallApi || (typeof window !== 'undefined' ? window.MOD_BOSS_HALL : null);
+    var lp = opts.player || getLivePlayer();
+    var nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now();
+    var playerLv = Math.max(1, safeFloor(lp && lp.lv, 1));
+    var isNewbie = !!(lp && lp.cls && playerLv < 15);
+    var order = (bh && Array.isArray(bh.BOSS_ORDER) && bh.BOSS_ORDER.length) ? bh.BOSS_ORDER : ['blackelder', 'baphomet', 'dk', 'elder', 'kurt', 'giltas', 'antaras', 'fafurion', 'lindvior', 'valakas'];
+    var sl = 0;
+    try { if (typeof currentSlot !== 'undefined' && currentSlot != null) sl = Number(currentSlot) || 0; } catch (e) {}
+    var scope = (lp && lp.cls) ? ('s' + sl + '_' + (lp.name || lp.cls || 'hero')) : '';
+    var ledger = null;
+    try { if (bh && typeof bh.createBossHallLedger === 'function') ledger = bh.createBossHallLedger(opts.storage, scope, { readOnly: true }); } catch (eLed) {}
+    var intelMap = (lp && lp.modBossIntel && typeof lp.modBossIntel === 'object') ? lp.modBossIntel : {};
+    var items = order.map(function (bid) {
+      var spec = bh && typeof bh.getBossSpec === 'function' ? bh.getBossSpec(bid) : null;
+      var gate = null;
+      try { gate = (ledger && typeof ledger.canEnterFormal === 'function') ? ledger.canEnterFormal(bid, 'authentic', nowMs, 0) : null; } catch (eGate) {}
+      var intelCnt = Math.max(0, safeFloor(intelMap[bid], 0));
+      var unreadable = !!(gate && !gate.ok && gate.reason === 'ledger_unreadable');
+      var cdSec = (gate && !gate.ok && Number(gate.cooldownLeftSec) > 0) ? Math.ceil(Number(gate.cooldownLeftSec)) : 0;
+      var ready = !unreadable && cdSec <= 0;
+      var recLv = (spec && spec.fallbackDb && spec.fallbackDb.lv) ? Number(spec.fallbackDb.lv) : ((spec && (spec.recLv || spec.lv)) || 50);
+      return { id: bid, name: (spec && spec.name) || bid, recLv: recLv, ready: ready, cdSec: cdSec, intelCount: intelCnt, statusText: unreadable ? '帳本異常' : (ready ? '可討伐' : (intelCnt > 0 ? ('情報×' + intelCnt) : ('冷卻 ' + Math.max(1, Math.ceil(cdSec / 60)) + '分'))) };
+    });
+    var defaultBossId = (opts.bossId && items.some(function (x) { return x.id === opts.bossId; })) ? opts.bossId : (items[0] ? items[0].id : 'blackelder');
+    return { mapName: opts.mapName || resolveCurrentMapName(), playerLv: playerLv, isNewbie: isNewbie, defaultBossId: defaultBossId, defaultDifficulty: isNewbie ? 'practice' : 'authentic', items: items };
+  }
+
+  var bossBoardEscHandler = null, bossBoardOpenedScope = '';
+  function closeIdleBossNoticeBoard() {
+    bossBoardOpenedScope = '';
+    if (bossBoardEscHandler && typeof window !== 'undefined') {
+      window.removeEventListener('keydown', bossBoardEscHandler, true);
+      bossBoardEscHandler = null;
+    }
+    var old = (typeof document !== 'undefined') ? document.getElementById('l1-boss-board-modal') : null;
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function openIdleBossNoticeBoard(opts) {
+    if (typeof document === 'undefined') return false;
+    closeIdleBossNoticeBoard();
+    var lpOpen = getLivePlayer();
+    var slOpen = 0;
+    try { if (typeof currentSlot !== 'undefined' && currentSlot != null) slOpen = Number(currentSlot) || 0; } catch (eOp) {}
+    bossBoardOpenedScope = (lpOpen && lpOpen.cls) ? ('s' + slOpen + '_' + (lpOpen.name || lpOpen.cls)) : '';
+    var snap = buildBossBoardSnapshot(opts || {});
+    var selectedBossId = snap.defaultBossId, selectedDiff = snap.defaultDifficulty;
+    var overlay = document.createElement('div');
+    overlay.id = 'l1-boss-board-modal';
+    overlay.className = 'l1-boss-board-backdrop';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', '亞丁討伐佈告欄');
+    function getPicked() { return snap.items.find(function (x) { return x.id === selectedBossId; }) || snap.items[0] || { id: 'blackelder', name: '黑長者', recLv: 26, ready: true, intelCount: 0, statusText: '可討伐' }; }
+    function renderBoard() {
+      var picked = getPicked();
+      var diffLabel = selectedDiff === 'heroic' ? '英雄高難' : (selectedDiff === 'practice' ? '無傷練習' : '正式原味');
+      var gridHtml = snap.items.map(function (b) {
+        return '<button type="button" class="l1-bb-item' + (b.id === selectedBossId ? ' is-selected' : '') + (b.ready ? ' is-ready' : (b.intelCount > 0 ? ' is-intel' : ' is-cd')) + '" data-bb-boss="' + escHtml(b.id) + '"><span class="l1-bb-nm">' + escHtml(b.name) + '</span><span class="l1-bb-meta">Lv.' + b.recLv + ' · ' + escHtml(b.statusText) + '</span></button>';
+      }).join('');
+      overlay.innerHTML = '<div class="l1-bb-card"><div class="l1-bb-head"><div><div class="l1-bb-title">亞丁討伐佈告欄</div><div class="l1-bb-sub">目前所在地：' + escHtml(snap.mapName) + '（選王期間維持原掛機不中斷）</div></div><button type="button" class="l1-bb-close" data-bb-close="1" aria-label="關閉">✕</button></div><div class="l1-bb-grid">' + gridHtml + '</div><div class="l1-bb-footer"><div class="l1-bb-diffs"><button type="button" class="l1-bb-diff' + (selectedDiff === 'authentic' ? ' is-active' : '') + '" data-bb-diff="authentic"' + (snap.isNewbie ? ' disabled title="角色達 Lv.15 開放正式討伐"' : '') + '>正式原味</button><button type="button" class="l1-bb-diff' + (selectedDiff === 'heroic' ? ' is-active' : '') + '" data-bb-diff="heroic"' + (snap.isNewbie ? ' disabled title="角色達 Lv.15 開放英雄難度"' : '') + '>英雄高難</button><button type="button" class="l1-bb-diff' + (selectedDiff === 'practice' ? ' is-active' : '') + '" data-bb-diff="practice">無傷練習</button></div><div class="l1-bb-go-row"><span class="l1-bb-picked">目標：<strong>' + escHtml(picked.name) + '</strong>（' + escHtml(diffLabel) + '・' + escHtml(picked.statusText) + '）</span><button type="button" class="l1-bb-go" data-bb-go="1">前往討伐 ' + escHtml(picked.name) + '</button></div><div class="l1-bb-shortcuts"><button type="button" class="l1-bb-sc" data-bb-hall="rush">連戰試煉</button><button type="button" class="l1-bb-sc" data-bb-hall="toi">傲慢之塔</button><button type="button" class="l1-bb-sc" data-bb-hall="siege">肯特／風木攻守城</button><button type="button" class="l1-bb-sc" data-bb-hall="chronicle">英靈名冊・完整殿堂</button></div></div></div>';
+    }
+    overlay.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t) return;
+      if (t === overlay || t.closest('[data-bb-close]')) { closeIdleBossNoticeBoard(); return; }
+      var bBtn = t.closest('[data-bb-boss]');
+      if (bBtn) { selectedBossId = bBtn.getAttribute('data-bb-boss') || selectedBossId; renderBoard(); return; }
+      var dBtn = t.closest('[data-bb-diff]');
+      if (dBtn && !dBtn.disabled) { selectedDiff = dBtn.getAttribute('data-bb-diff') || 'authentic'; renderBoard(); return; }
+      if (t.closest('[data-bb-go]')) {
+        var pickedNow = getPicked(), goBoss = selectedBossId, goDiff = selectedDiff, goFormal = goDiff !== 'practice';
+        var autoUseIntel = !!(goFormal && !pickedNow.ready && pickedNow.intelCount > 0);
+        closeIdleBossNoticeBoard();
+        if (window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
+          Promise.resolve(window.MOD_RPG.open({ autoOpenBossHall: false, selectedBossId: goBoss, difficulty: goDiff, directBossEntry: { bossId: goBoss, difficulty: goDiff, formalMode: goFormal, useIntel: autoUseIntel } })).then(function (r) {
+            if (r && r.ok === false && window.L1_MODE_CTRL && typeof window.L1_MODE_CTRL.emitAdventureLog === 'function') {
+              window.L1_MODE_CTRL.emitAdventureLog('目前無法進入討伐殿堂（' + (r.message || r.reason || '請稍後再試') + '）。');
+            }
+          });
+        }
+        return;
+      }
+      var scBtn = t.closest('[data-bb-hall]');
+      if (scBtn) {
+        var hm = scBtn.getAttribute('data-bb-hall') || 'single';
+        closeIdleBossNoticeBoard();
+        if (window.MOD_RPG && typeof window.MOD_RPG.open === 'function') window.MOD_RPG.open({ autoOpenBossHall: true, selectedBossId: selectedBossId, initialHallMode: hm });
+      }
+    });
+    bossBoardEscHandler = function (ev) { if (ev && ev.key === 'Escape') { ev.preventDefault(); closeIdleBossNoticeBoard(); } };
+    if (typeof window !== 'undefined') window.addEventListener('keydown', bossBoardEscHandler, true);
+    renderBoard();
+    document.body.appendChild(overlay);
+    return true;
+  }
+
   return {
     SYS_BUTTONS: SYS_BUTTONS,
     BUFF_ICON_SIZES: BUFF_ICON_SIZES,
@@ -3143,6 +3274,9 @@
     syncStageAmbientBackdrop: syncStageAmbientBackdrop,
     buildPartyHudSnapshot: buildPartyHudSnapshot,
     formatIdleDashboardSnapshot: formatIdleDashboardSnapshot,
+    buildBossBoardSnapshot: buildBossBoardSnapshot,
+    openBossBoard: openIdleBossNoticeBoard,
+    closeBossBoard: closeIdleBossNoticeBoard,
     resolveQuickSlotView: resolveQuickSlotView,
     mergeIdleHotbarSlots: mergeIdleHotbarSlots,
     formatDockSnapshot: formatDockSnapshot,

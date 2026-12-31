@@ -2810,7 +2810,12 @@
         toggleWindow(altMap[k]);
       } else if (k === 'r') {
         ev.preventDefault();
-        if (window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
+        var inRpgR = !!(window.L1_MODE_CTRL && typeof window.L1_MODE_CTRL.isRpgActive === 'function' && window.L1_MODE_CTRL.isRpgActive());
+        var hasRoleR = false;
+        try { hasRoleR = !!(typeof player !== 'undefined' && player && player.cls); } catch (eR) {}
+        if (!inRpgR && hasRoleR && window.L1_DOCK && typeof window.L1_DOCK.openBossBoard === 'function') {
+          window.L1_DOCK.openBossBoard();
+        } else if (window.MOD_RPG && typeof window.MOD_RPG.open === 'function') {
           window.MOD_RPG.open({ autoOpenBossHall: true });
         }
       }

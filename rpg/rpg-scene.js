@@ -17,9 +17,9 @@
         { url: 'rpg/rpg-combat.js?v=f3a53f353e', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=10f5a887c2', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=3de4677267', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=c00e19fbb2', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-hud.js?v=5ed00a8e4b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=005a947e1b', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-report.js?v=4071ca8f99', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
@@ -169,86 +169,26 @@
             urls.push('rpg/ui/l1_boss_toi_' + tk + '_hd.jpg');
         });
         var hdAssets = [
-            'rpg/ui/l1_dragon_bar_frame.png?v=l1pak1998b',
-            'rpg/ui/l1_dragon_bar_hd.png?v=l1hd1',
-            'rpg/ui/l1_hp_bar.png?v=l1pak1998',
-            'rpg/ui/l1_mp_bar.png?v=l1pak1998',
-            'rpg/ui/l1_exp_bar.png?v=l1pak1998',
-            'rpg/ui/l1_dock_left.png?v=l1pak1998',
-            'rpg/ui/l1_dock_right_grid.png?v=l1pak1998',
-            'rpg/ui/l1_slate_tile.png?v=l1pak1998',
-            'rpg/ui/l1_chat_slate_tile.png?v=l1pak1998',
-            'rpg/ui/l1_window_frame_9slice.png?v=l1pak1998',
-            'rpg/ui/l1_window_frame_thin_9slice.png?v=l1pak1998',
-            'rpg/ui/l1_close_ear.png?v=l1pak1998',
-            'rpg/ui/l1_scroll_spear.png?v=l1pak1998',
-            'rpg/ui/l1_scroll_spear_gold.png?v=l1pak1998',
-            'rpg/ui/l1_stat_medallions.png?v=l1pak1998',
-            'rpg/ui/l1_menu_icons.png?v=l1pak1998',
-            'rpg/ui/l1_buff_icons.png?v=l1pak1998',
-            'rpg/ui/l1_ime_zh.png?v=l1pak1998',
-            'rpg/ui/l1_day_night.png?v=l1pak1998',
-            'rpg/ui/l1_lawful_badge.png?v=l1pak1998',
-            'rpg/ui/l1_parchment_bg.png?v=l1pak1998',
-            'rpg/ui/l1_btn_restart.png?v=l1pak1998',
-            'rpg/ui/l1_btn_quit.png?v=l1pak1998',
-            'rpg/ui/l1_btn_cancel.png?v=l1pak1998',
-            'rpg/ui/l1_chat_up.png?v=l1pak1998',
-            'rpg/ui/l1_zone_safety.png?v=l1pak1998',
-            'rpg/ui/l1_zone_combat.png?v=l1pak1998',
-            'rpg/hd/tiles/grass_hd.webp',
-            'rpg/hd/tiles/cobble_hd.webp',
-            'rpg/hd/tiles/water_hd.webp',
-            'rpg/hd/tiles/oak_tree_hd.webp',
-            'rpg/hd/tiles/ruin_pillar_hd.webp',
-            'rpg/hd/tiles/stone_wall_hd.webp',
-            'rpg/hd/tiles/dungeon_floor_hd.webp',
-            'rpg/hd/tiles/dungeon_pillar_hd.webp',
-            'rpg/ui/l1_icon_autocombat.png?v=l1pak1998',
-            'rpg/ui/l1_btn_9slice.png?v=l1pak1998',
-            'rpg/ui/l1_btn_active_9slice.png?v=l1pak1998',
-            'rpg/ui/l1_bag_cell.png?v=l1pak1998',
-            'rpg/ui/l1_bag_shell.png?v=l1pak1998',
-            'rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2',
-            'rpg/ui/l1_stat_medallions_hd.png?v=l1hd2',
-            'rpg/ui/l1_menu_icons_hd.png?v=l1hd2',
-            'rpg/ui/l1_buff_icons_hd.png?v=l1hd2',
-            'rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2',
-            'rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2',
-            'rpg/ui/l1_close_ear_hd.png?v=l1hd2',
-            'rpg/ui/l1_scroll_spear_hd.png?v=l1hd2',
-            'rpg/ui/l1_scroll_spear_gold_hd.png?v=l1hd2',
-            'rpg/ui/l1_day_night_hd.png?v=l1hd2',
-            'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2',
-            'rpg/ui/l1_bag_cell_hd.png?v=l1hd2',
-            'rpg/ui/l1_bag_shell_hd.png?v=l1hd2',
-            'rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3',
-            'rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3',
-            'rpg/ui/l1_btn_9slice_hd.png?v=l1hd3',
-            'rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3',
-            'rpg/ui/l1_slate_tile_hd.png?v=l1hd3',
-            'rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3',
-            'rpg/ui/l1_hp_bar_hd.png?v=l1hd3',
-            'rpg/ui/l1_mp_bar_hd.png?v=l1hd3',
-            'rpg/ui/l1_exp_bar_hd.png?v=l1hd3',
-            'rpg/ui/l1_zone_safety_hd.png?v=l1hd3',
-            'rpg/ui/l1_zone_combat_hd.png?v=l1hd3',
-            'rpg/ui/l1_lawful_badge_hd.png?v=l1hd3',
-            'rpg/ui/l1_ime_zh_hd.png?v=l1hd3',
-            'rpg/ui/l1_btn_restart_hd.png?v=l1hd3',
-            'rpg/ui/l1_btn_quit_hd.png?v=l1hd3',
-            'rpg/ui/l1_btn_cancel_hd.png?v=l1hd3',
-            'rpg/ui/l1_boss_blackelder_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_baphomet_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_dk_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_elder_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_giltas_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_antaras_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_fafurion_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_lindvior_hd.jpg?v=l1boss8',
-            'rpg/ui/l1_boss_valakas_hd.jpg?v=l1boss8',
-            'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
+            'rpg/ui/l1_dragon_bar_frame.png?v=l1pak1998b', 'rpg/ui/l1_dragon_bar_hd.png?v=l1hd1', 'rpg/ui/l1_hp_bar.png?v=l1pak1998', 'rpg/ui/l1_mp_bar.png?v=l1pak1998',
+            'rpg/ui/l1_exp_bar.png?v=l1pak1998', 'rpg/ui/l1_dock_left.png?v=l1pak1998', 'rpg/ui/l1_dock_right_grid.png?v=l1pak1998', 'rpg/ui/l1_slate_tile.png?v=l1pak1998',
+            'rpg/ui/l1_chat_slate_tile.png?v=l1pak1998', 'rpg/ui/l1_window_frame_9slice.png?v=l1pak1998', 'rpg/ui/l1_window_frame_thin_9slice.png?v=l1pak1998', 'rpg/ui/l1_close_ear.png?v=l1pak1998',
+            'rpg/ui/l1_scroll_spear.png?v=l1pak1998', 'rpg/ui/l1_scroll_spear_gold.png?v=l1pak1998', 'rpg/ui/l1_stat_medallions.png?v=l1pak1998', 'rpg/ui/l1_menu_icons.png?v=l1pak1998',
+            'rpg/ui/l1_buff_icons.png?v=l1pak1998', 'rpg/ui/l1_ime_zh.png?v=l1pak1998', 'rpg/ui/l1_day_night.png?v=l1pak1998', 'rpg/ui/l1_lawful_badge.png?v=l1pak1998',
+            'rpg/ui/l1_parchment_bg.png?v=l1pak1998', 'rpg/ui/l1_btn_restart.png?v=l1pak1998', 'rpg/ui/l1_btn_quit.png?v=l1pak1998', 'rpg/ui/l1_btn_cancel.png?v=l1pak1998',
+            'rpg/ui/l1_chat_up.png?v=l1pak1998', 'rpg/ui/l1_zone_safety.png?v=l1pak1998', 'rpg/ui/l1_zone_combat.png?v=l1pak1998', 'rpg/hd/tiles/grass_hd.webp',
+            'rpg/hd/tiles/cobble_hd.webp', 'rpg/hd/tiles/water_hd.webp', 'rpg/hd/tiles/oak_tree_hd.webp', 'rpg/hd/tiles/ruin_pillar_hd.webp',
+            'rpg/hd/tiles/stone_wall_hd.webp', 'rpg/hd/tiles/dungeon_floor_hd.webp', 'rpg/hd/tiles/dungeon_pillar_hd.webp', 'rpg/ui/l1_icon_autocombat.png?v=l1pak1998',
+            'rpg/ui/l1_btn_9slice.png?v=l1pak1998', 'rpg/ui/l1_btn_active_9slice.png?v=l1pak1998', 'rpg/ui/l1_bag_cell.png?v=l1pak1998', 'rpg/ui/l1_bag_shell.png?v=l1pak1998',
+            'rpg/ui/l1_dock_right_grid_hd.png?v=l1hd2', 'rpg/ui/l1_stat_medallions_hd.png?v=l1hd2', 'rpg/ui/l1_menu_icons_hd.png?v=l1hd2', 'rpg/ui/l1_buff_icons_hd.png?v=l1hd2',
+            'rpg/ui/l1_window_frame_9slice_hd.png?v=l1hd2', 'rpg/ui/l1_window_frame_thin_9slice_hd.png?v=l1hd2', 'rpg/ui/l1_close_ear_hd.png?v=l1hd2', 'rpg/ui/l1_scroll_spear_hd.png?v=l1hd2',
+            'rpg/ui/l1_scroll_spear_gold_hd.png?v=l1hd2', 'rpg/ui/l1_day_night_hd.png?v=l1hd2', 'rpg/ui/l1_parchment_bg_hd.png?v=l1hd2', 'rpg/ui/l1_bag_cell_hd.png?v=l1hd2',
+            'rpg/ui/l1_bag_shell_hd.png?v=l1hd2', 'rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3', 'rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3', 'rpg/ui/l1_btn_9slice_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3', 'rpg/ui/l1_slate_tile_hd.png?v=l1hd3', 'rpg/ui/l1_chat_slate_tile_hd.png?v=l1hd3', 'rpg/ui/l1_hp_bar_hd.png?v=l1hd3',
+            'rpg/ui/l1_mp_bar_hd.png?v=l1hd3', 'rpg/ui/l1_exp_bar_hd.png?v=l1hd3', 'rpg/ui/l1_zone_safety_hd.png?v=l1hd3', 'rpg/ui/l1_zone_combat_hd.png?v=l1hd3',
+            'rpg/ui/l1_lawful_badge_hd.png?v=l1hd3', 'rpg/ui/l1_ime_zh_hd.png?v=l1hd3', 'rpg/ui/l1_btn_restart_hd.png?v=l1hd3', 'rpg/ui/l1_btn_quit_hd.png?v=l1hd3',
+            'rpg/ui/l1_btn_cancel_hd.png?v=l1hd3', 'rpg/ui/l1_boss_blackelder_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_baphomet_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_dk_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_elder_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_kurt_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_giltas_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_antaras_hd.jpg?v=l1boss8',
+            'rpg/ui/l1_boss_fafurion_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_lindvior_hd.jpg?v=l1boss8', 'rpg/ui/l1_boss_valakas_hd.jpg?v=l1boss8', 'rpg/ui/fonts/Cubic_11.woff2?v=cubic11v1500'
         ];
         var seen = new Set();
         var merged = [];
@@ -301,6 +241,9 @@
     }
 
     async function openRpgSceneInternal(options) {
+        if (root.L1_DOCK && typeof root.L1_DOCK.closeBossBoard === 'function') {
+            try { root.L1_DOCK.closeBossBoard(); } catch (eCb) {}
+        }
 
         var runtime = root.MOD_RUNTIME;
         var modeCtrl = root.L1_MODE_CTRL || null;
@@ -324,12 +267,15 @@
                 });
             }
         }
-        var shouldAutoOpenBossHall = options.autoOpenBossHall !== undefined
-            ? !!options.autoOpenBossHall
-            : (!trialSpec && !options.mapId);
-        var initBgmBossId = (options.mapId === 'boss_hall')
-            ? ((options.mapOpts && options.mapOpts.bossId) || options.selectedBossId || 'blackelder')
-            : 'town_talking';
+        var directEntry = (options && options.directBossEntry && options.directBossEntry.bossId) ? options.directBossEntry : null;
+        var shouldAutoOpenBossHall = directEntry ? false : (options.autoOpenBossHall !== undefined ? !!options.autoOpenBossHall : (!trialSpec && !options.mapId));
+        var initBgmBossId = (directEntry && directEntry.bossId) || ((options.mapId === 'boss_hall') ? ((options.mapOpts && options.mapOpts.bossId) || options.selectedBossId || 'blackelder') : 'town_talking');
+        var hallDestMap = { rush: '連戰試煉', toi: '傲慢之塔', siege: '肯特／風木攻守城', chronicle: '英靈名冊' };
+        var loaderDestName = hallDestMap[options.initialHallMode] || '討伐殿堂';
+        if (directEntry && directEntry.bossId && root.MOD_BOSS_HALL && typeof root.MOD_BOSS_HALL.getBossSpec === 'function') {
+            var dSpec = root.MOD_BOSS_HALL.getBossSpec(directEntry.bossId);
+            if (dSpec && dSpec.name) loaderDestName = dSpec.name;
+        }
 
         var stageMountEl = null;
         if (embeddedClient) {
@@ -369,12 +315,14 @@
         bootLoaderEl.id = 'rpg-boot-loader';
         bootLoaderEl.style.cssText = 'position:absolute;inset:0;z-index:25;background:rgba(10,8,6,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f5ebd4;transition:opacity .18s;pointer-events:auto;';
         bootLoaderEl.innerHTML = [
-            '<div style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#f5d57a">正在準備 2D 討伐殿堂…</div>',
+            '<div id="rpg-boot-title" style="font-size:16px;font-weight:700;letter-spacing:0.5px;color:#f5d57a"></div>',
             '<div style="width:240px;height:10px;background:#1c1610;border:1px solid #785c32;border-radius:2px;overflow:hidden">',
             '  <div id="rpg-boot-bar" style="width:8%;height:100%;background:linear-gradient(90deg,#8b5a1e,#d9a441,#fde68a);transition:width .08s linear"></div>',
             '</div>',
             '<div id="rpg-boot-pct" style="font-size:12px;color:#e2c383;font-family:ui-monospace,Consolas,monospace">0%</div>'
         ].join('');
+        var bootTitleEl = bootLoaderEl.querySelector('#rpg-boot-title');
+        if (bootTitleEl) bootTitleEl.textContent = '正在前往【' + loaderDestName + '】…';
         host.appendChild(bootLoaderEl);
         var bootBarEl = bootLoaderEl.querySelector('#rpg-boot-bar');
         var bootPctEl = bootLoaderEl.querySelector('#rpg-boot-pct');
@@ -522,7 +470,7 @@
             ? bossHallApi.createBossHallLedger(undefined, resolveLedgerScopeKey())
             : null;
         var isLowLvNewbie = !!(hasLiveRole && !trialSpec && Number(preset.lv || 1) < 15);
-        var initHallMode = (!isLowLvNewbie && (options.initialHallMode === 'rush' || options.initialHallMode === 'chronicle' || options.initialHallMode === 'single'))
+        var initHallMode = (!isLowLvNewbie && (options.initialHallMode === 'rush' || options.initialHallMode === 'chronicle' || options.initialHallMode === 'single' || options.initialHallMode === 'toi' || options.initialHallMode === 'siege'))
             ? options.initialHallMode
             : 'single';
         var hallState = {
@@ -1019,22 +967,38 @@
                     }
                 }
                 ui.ready = true;
-                if (bootLoaderEl && bootLoaderEl.parentNode) {
+                function fadeOutBootLoader() {
+                    if (!bootLoaderEl || !bootLoaderEl.parentNode) return;
                     if (bootBarEl) bootBarEl.style.width = '100%';
                     if (bootPctEl) bootPctEl.textContent = '100%';
-                    if (shouldAutoOpenBossHall) {
-                        bootLoaderEl.style.display = 'none';
-                        bootLoaderEl.parentNode.removeChild(bootLoaderEl);
-                    } else {
-                        bootLoaderEl.style.opacity = '0';
-                        bootLoaderEl.style.pointerEvents = 'none';
-                        setTimeout(function () {
-                            if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl);
-                        }, 180);
-                    }
+                    bootLoaderEl.style.opacity = '0';
+                    bootLoaderEl.style.pointerEvents = 'none';
+                    setTimeout(function () { if (bootLoaderEl && bootLoaderEl.parentNode) bootLoaderEl.parentNode.removeChild(bootLoaderEl); }, 180);
                 }
-                if (shouldAutoOpenBossHall) {
-                    hud.openBossHallModal();
+                if (directEntry && hud && typeof hud.enterBossHall === 'function') {
+                    var directDone = false;
+                    var finishDirect = function (enterRes) {
+                        if (directDone) return;
+                        directDone = true;
+                        fadeOutBootLoader();
+                        if (!enterRes || enterRes.ok === false) { hallState.hallMode = 'single'; hallState.selectedBossId = directEntry.bossId; hud.openBossHallModal(); }
+                    };
+                    var directTimer = setTimeout(function () { finishDirect({ ok: false, reason: 'timeout' }); }, 8000);
+                    Promise.resolve(hud.enterBossHall(directEntry.bossId, directEntry.difficulty || 'authentic', !!directEntry.formalMode, false, null, !!directEntry.useIntel)).then(function (r) { clearTimeout(directTimer); finishDirect(r); }).catch(function () { clearTimeout(directTimer); finishDirect({ ok: false }); });
+                } else {
+                    if (bootLoaderEl && bootLoaderEl.parentNode) {
+                        if (bootBarEl) bootBarEl.style.width = '100%';
+                        if (bootPctEl) bootPctEl.textContent = '100%';
+                        if (shouldAutoOpenBossHall) {
+                            bootLoaderEl.style.display = 'none';
+                            bootLoaderEl.parentNode.removeChild(bootLoaderEl);
+                        } else {
+                            fadeOutBootLoader();
+                        }
+                    }
+                    if (shouldAutoOpenBossHall) {
+                        hud.openBossHallModal();
+                    }
                 }
                 this._postCreateTimer = setTimeout(function () {
                     self._postCreateTimer = null;
@@ -1215,16 +1179,25 @@
     }
 
     var closingRpgScene = false;
-    async function closeRpgScene() {
+    async function closeRpgScene(closeOpts) {
         if (closingRpgScene) return { ok: true, alreadyClosing: true };
         if (!activeSession) return { ok: true, alreadyClosed: true };
         closingRpgScene = true;
+        closeOpts = closeOpts || {};
         var sess = activeSession;
         activeSession = null;
         try {
             var modeCtrl = root.L1_MODE_CTRL || null;
             // v6.0.3 P0-1：1) 凍結本次 2D 停留計時；2) 同步血魔與存檔；3) 清理 2D 實例；4) 切回 IDLE；5) 移交離線引擎統一結算
             var frozen = (modeCtrl && typeof modeCtrl.freezeRpgReturn === 'function') ? modeCtrl.freezeRpgReturn() : null;
+            var returnMapId = (frozen && frozen.entryMap) || '';
+            var returnMapName = '原掛機點';
+            try {
+                if (returnMapId && typeof mapDisplayName === 'function') returnMapName = mapDisplayName(returnMapId) || returnMapId;
+                else if (typeof mapState !== 'undefined' && mapState && mapState.current && typeof mapDisplayName === 'function') {
+                    returnMapName = mapDisplayName(mapState.current) || mapState.current;
+                }
+            } catch (eMapNm) {}
             var syncRes = { ok: true, synced: false, saved: true };
             try {
                 if (sess.saveBridge) syncRes = sess.saveBridge.syncBeforeExit(sess.engine.player) || syncRes;
@@ -1269,6 +1242,28 @@
                 try { settleRes = await afkApi.settleRpgReturn(frozen); } catch (eSet) { settleRes = { ok: false, error: String(eSet) }; }
             } else if (syncOk && modeCtrl && typeof modeCtrl.clearRpgPending === 'function') {
                 modeCtrl.clearRpgPending(frozen ? frozen.sessionId : undefined);
+            }
+            if (modeCtrl && typeof modeCtrl.emitAdventureLog === 'function') {
+                var settledDurMs = settleRes && settleRes.ok ? Number(settleRes.ms || settleRes.settledMs || 0) : 0;
+                if (settledDurMs >= 1000) {
+                    var minsRet = Math.max(1, Math.round(settledDurMs / 60000));
+                    modeCtrl.emitAdventureLog('【返回' + returnMapName + '】已接續掛機並補算停留期間（約 ' + minsRet + ' 分鐘）收益。');
+                } else {
+                    modeCtrl.emitAdventureLog('【返回' + returnMapName + '】已回到' + returnMapName + '。');
+                }
+            }
+            if (closeOpts.openBagAfter && typeof window !== 'undefined') {
+                setTimeout(function () {
+                    try {
+                        var isDesk = !!(window.L1_WIN_MGR && typeof window.L1_WIN_MGR.isDesktopActive === 'function' && window.L1_WIN_MGR.isDesktopActive());
+                        if (isDesk && typeof window.L1_WIN_MGR.open === 'function') { window.L1_WIN_MGR.open('bag'); return; }
+                        if (typeof document !== 'undefined') {
+                            var navR = document.querySelector('#m-nav .m-nav-btn[data-view="right"]'); if (navR && navR.click) navR.click();
+                            var tabB = document.querySelector('[onclick*="switchTab(\'weapons\'"]') || document.querySelector('[onclick*="switchTab(\'equip\'"]');
+                            if (tabB && tabB.click) tabB.click(); else if (typeof window.switchTab === 'function') window.switchTab('weapons', tabB || null);
+                        }
+                    } catch (eBag) {}
+                }, 60);
             }
             return { ok: syncOk, sync: syncRes, rpgReturn: settleRes };
         } finally {
