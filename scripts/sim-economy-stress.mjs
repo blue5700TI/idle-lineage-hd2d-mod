@@ -187,8 +187,9 @@ function itemInstanceSellPrice(DB, inst) {
   let mult = 1;
   if (inst.bless === true) mult *= 10;
   if (inst.anc) mult *= 10;
-  if (inst.attr) mult *= (mult > 1 ? 1.5 : 10);
-  return Math.floor(price * mult);
+  price *= mult;
+  if (inst.attr) price = Math.min(Math.floor(price * (mult > 1 ? 1.5 : 10)), price + 1000000);
+  return price;
 }
 
 // 裝備掉落期望賣價（含祝福機率：一般怪 1% / 頭目 10%，席琳一般 ×3/×5，席琳頭目 20%/30%）
@@ -1091,7 +1092,8 @@ function runModuleD(env, moduleA) {
     .map(([id, d]) => {
       const sellBless = Math.floor(d.p * 0.3) * 10;
       const sellBlessAttr = itemInstanceSellPrice(DB, { id, bless: true, attr: 'fr1' });
-      const delta = sellBlessAttr - sellBless;
+      // 白裝與祝福兩種底都要檢查，取獲利較高者
+      const delta = Math.max(sellBlessAttr - sellBless, itemInstanceSellPrice(DB, { id, attr: 'fr1' }) - baseSellPrice(DB, id));
       return {
         id, name: d.n, p: d.p, sellBless, sellBlessAttr,
         netGainVsSellBasis: delta - attrCostSellBasis,
@@ -1261,7 +1263,7 @@ function printReport(res) {
   console.log(`  2. 商店全買原料→製作賣店（含 10% 祝福）：${res.moduleD.craftShopArb.length} 件`);
   console.log(`  3. 安全區「金幣收購 NPC」與商店常駐池重疊套利：${res.moduleD.goldWandererShopArbCount} 件（最高單筆 ${res.moduleD.goldWandererShopArbTop10[0]?.name} 店價 ${fmt(res.moduleD.goldWandererShopArbTop10[0]?.shopPrice)} → 最高收購 ${fmt(res.moduleD.goldWandererShopArbTop10[0]?.maxOffer)} 金）`);
   console.log(`  4. 潘朵拉黑市「祝福裝備」倒掛（lo*p < 3.0*p）：${res.moduleD.pandoraBlessArbCount} 件（最高單件差價 ${fmt(res.moduleD.pandoraBlessArbTop8[0]?.maxProfit)} 金）`);
-  console.log(`  5. 碧恩 1 階屬性疊祝福武器賣店正利潤：${res.moduleD.attrBlessFlipCount} 把（最高 ${res.moduleD.attrBlessFlipTop8[0]?.name} 賣價 ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBless)} → ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBlessAttr)} 金）`);
+  console.log(`  5. 碧恩 1 階屬性做在白裝／祝福武器上賣店正利潤：${res.moduleD.attrBlessFlipCount} 把（最高 ${res.moduleD.attrBlessFlipTop8[0]?.name} 賣價 ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBless)} → ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBlessAttr)} 金）`);
   console.log('  6. 連續 30 天 / 365 天 24h 掛機累積模擬：');
   for (const lr of res.moduleD.longRunProjections) {
     console.log(

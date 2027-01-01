@@ -82,8 +82,8 @@ test('v6.6.5 離線雷達：試算會死的角色列為警示，不再顯示穩�
 });
 
 test('v6.6.5 賣價：單一詞綴 ×10 不變，屬性疊祝福／遠古只算 ×1.5', () => {
-    const src = read('js/10-ui-tabs.js').match(/function getSellPrice\(item\) \{[\s\S]*?\n\}/)[0];
-    const ctx = { DB: { items: { w: { p: 1000 } } }, getAttrAffix: (a) => (a ? { tier: 1 } : null), Math };
+    const src = read('js/10-ui-tabs.js').match(/const ATTR_SELL_BONUS_CAP[\s\S]*?function getSellPrice\(item\) \{[\s\S]*?\n\}/)[0];
+    const ctx = { DB: { items: { w: { p: 1000 }, top: { p: 990000 } } }, getAttrAffix: (a) => (a ? { tier: 1 } : null), Math };
     vm.createContext(ctx);
     vm.runInContext(src, ctx);
     const price = (o) => ctx.getSellPrice({ id: 'w', ...o });
@@ -94,4 +94,8 @@ test('v6.6.5 賣價：單一詞綴 ×10 不變，屬性疊祝福／遠古只算 
     assert.equal(price({ bless: true, attr: 'fr1' }), 4500);
     assert.equal(price({ anc: true, attr: 'fr1' }), 4500);
     assert.equal(price({ bless: true, anc: true }), 30000);
+    // 高價武器：屬性加價封頂 100 萬，低於平均製作成本 143 萬
+    const top = (o) => ctx.getSellPrice({ id: 'top', ...o });
+    assert.equal(top({ attr: 'fr1' }) - top({}), 1000000);
+    assert.equal(top({ bless: true, attr: 'fr1' }) - top({ bless: true }), 1000000);
 });
