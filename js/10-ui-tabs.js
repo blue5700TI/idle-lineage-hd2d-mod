@@ -431,8 +431,12 @@ function decorateClassicInventoryTab(div){
     sortMenu.querySelectorAll('[data-sort]').forEach(b=>b.onclick=(ev)=>{ev.stopPropagation();_invSortMenuOpen=false;setInventorySortMode(b.dataset.sort);});
     let auto=sortMenu.querySelector('input');if(auto)auto.onchange=()=>toggleInventoryAutoSort(auto.checked);
     sortWrap.appendChild(sortBtn);sortWrap.appendChild(sortMenu);
-    shell.appendChild(viewport); shell.appendChild(up); shell.appendChild(down); shell.appendChild(sortWrap);
+    shell.appendChild(viewport); shell.appendChild(up); shell.appendChild(down);
     let quick=Array.from(div.children).find(x=>x.classList.contains('sticky'));
+    // 條列模式沒有皮膚邊框可放，排序鈕改併入工具列，才不會壓住道具圖示；已穿裝備不需排序
+    let listMode=document.body.classList.contains('afk-invlist');
+    if(!listMode)shell.appendChild(sortWrap);
+    else if(quick&&quick.firstElementChild)quick.firstElementChild.appendChild(sortWrap);
     if(quick)quick.classList.add('classic-list-toolbar');
     div.appendChild(shell);
 }

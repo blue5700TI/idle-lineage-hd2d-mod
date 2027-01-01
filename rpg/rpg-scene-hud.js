@@ -21,7 +21,7 @@
             '  <button type="button" id="rpg-etb-dps" title="顯示／隱藏即時 DPS 統計面板 [Y]">輸出</button>',
             '  <button type="button" id="rpg-etb-mm" title="切換雷達與古羊皮紙戰術圖">雷達</button>',
             '  <button type="button" id="rpg-etb-quality" title="切換畫質模式">HD-2D</button>',
-            '  <button type="button" id="rpg-etb-zoom" title="切換鏡頭倍率">1.25x</button>',
+            '  <button type="button" id="rpg-etb-zoom" title="切換鏡頭倍率">1.25x</button><button type="button" id="rpg-etb-cast" title="自動戰鬥時自動施放技能">自動技：關</button>',
             '  <button type="button" id="rpg-etb-sync" title="切換正式存檔雙模式互通">副本</button>',
             '  <button type="button" id="rpg-etb-exit" class="is-exit" title="結算並切回經典放置模式">返回放置</button>',
             '</div>',
@@ -141,7 +141,7 @@
             '    </div>',
             '  </div>',
 
-            '  <div id="rpg-dock-right"><div id="rpg-mobile-touch-bar"><button type="button" class="rpg-mt-btn" data-m-act="pot">補水</button><button type="button" class="rpg-mt-btn" data-m-act="focus">集火</button><button type="button" class="rpg-mt-btn" data-m-act="scatter">散開</button><button type="button" class="rpg-mt-btn is-ult" data-m-act="ult">奧義 0%</button><button type="button" class="rpg-mt-btn" data-m-act="skill">主技</button><button type="button" class="rpg-mt-btn" data-m-act="heal">治癒</button><button type="button" class="rpg-mt-btn" data-m-act="haste">加速</button><button type="button" class="rpg-mt-btn" data-m-act="auto">自動：關</button></div>',
+            '  <div id="rpg-dock-right"><div id="rpg-mobile-touch-bar"><button type="button" class="rpg-mt-btn" data-m-act="pot">補水</button><button type="button" class="rpg-mt-btn" data-m-act="focus">集火</button><button type="button" class="rpg-mt-btn" data-m-act="scatter">散開</button><button type="button" class="rpg-mt-btn is-ult" data-m-act="ult">奧義 0%</button><button type="button" class="rpg-mt-btn" data-m-act="skill">主技</button><button type="button" class="rpg-mt-btn" data-m-act="heal">治癒</button><button type="button" class="rpg-mt-btn" data-m-act="haste">加速</button><button type="button" class="rpg-mt-btn" data-m-act="auto">自動：關</button><button type="button" class="rpg-mt-btn" data-m-act="cast">自動技：關</button></div>',
             '    <div class="rpg-right-top-row">',
             '      <div class="rpg-l1-ftabs">',
             '        <button type="button" class="rpg-l1-ftab is-on" data-ftab="1" title="快捷列 F1（主力戰鬥）">F1</button>',
@@ -621,7 +621,7 @@
         bindButton(tacScatterBtnEl, triggerSquadScatterAction);
         bindButton(tacUltBtnEl, triggerSynergyUltimateAction);
         if (orderBarEl) orderBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleOrderBarClick) root.MOD_RPG_COMPANION_AI.handleOrderBarClick(ev, engine, showToast, syncHud, triggerSquadOrderAction, isAnyModalOpen); });
-        var mobileTouchBarEl = el('mobile-touch-bar'); if (mobileTouchBarEl) mobileTouchBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick) root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick(ev, { pot: function () { engine.dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' }); syncHud(); }, focus: function () { triggerSquadOrderAction('focus_burst'); }, scatter: triggerSquadScatterAction, ult: triggerSynergyUltimateAction, skill: function () { triggerHotbarSlot(2); }, heal: function () { triggerHotbarSlot(4); }, haste: function () { triggerHotbarSlot(9); }, auto: function () { triggerHotbarSlot(10); } }, isAnyModalOpen); });
+        function toggleAutoCast() { root.MOD_RPG_COMPANION_AI.toggleAutoCast(engine, showToast); syncHud(); } bindButton(el('etb-cast'), toggleAutoCast); var mobileTouchBarEl = el('mobile-touch-bar'); if (mobileTouchBarEl) mobileTouchBarEl.addEventListener('click', function (ev) { if (root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick) root.MOD_RPG_COMPANION_AI.handleMobileTouchBarClick(ev, { pot: function () { engine.dispatchCommand({ type: 'use_hotbar', skillId: 'item_red_pot' }); syncHud(); }, focus: function () { triggerSquadOrderAction('focus_burst'); }, scatter: triggerSquadScatterAction, ult: triggerSynergyUltimateAction, skill: function () { triggerHotbarSlot(root.MOD_RPG_COMPANION_AI.getMobileMainSlot(engine, combatApi)); }, heal: function () { triggerHotbarSlot(4); }, haste: function () { triggerHotbarSlot(9); }, auto: function () { triggerHotbarSlot(10); }, cast: toggleAutoCast }, isAnyModalOpen); });
         bindButton(recallBtnEl, triggerRecallHome);
 
         function triggerHotbarSlot(slot) {
@@ -1919,14 +1919,14 @@
                         bossCastBarEl.style.width = cPct.toFixed(1) + '%';
                         var intrSlot = (combatApi && typeof combatApi.getInterruptSlotForClass === 'function')
                             ? combatApi.getInterruptSlotForClass(engine.getHotbarSkills ? engine.getHotbarSkills() : combatApi.HOTBAR_SKILLS)
-                            : null;
+                            : null, intrKey = intrSlot && (mobileTouchBarEl && mobileTouchBarEl.offsetParent ? '「主技」' : ' [' + intrSlot.keyLabel + '] ');
                         if (bossMob.castState.castKind === 'reflect_wall' || bossMob.castState.harmless) {
                             bossCastLabelEl.textContent = intrSlot
-                                ? ('蓄力【血壁空間】快按 [' + intrSlot.keyLabel + '] 斷招阻止反傷並開破綻！')
+                                ? ('蓄力【血壁空間】快按' + intrKey + '斷招阻止反傷並開破綻！')
                                 : '蓄力【血壁空間】即將展開三系反傷結界！';
                         } else {
                             bossCastLabelEl.textContent = intrSlot
-                                ? ('蓄力【' + bossMob.castState.skn + '】跑出紅圈或按 [' + intrSlot.keyLabel + '] 斷招！')
+                                ? ('蓄力【' + bossMob.castState.skn + '】跑出紅圈或按' + intrKey + '斷招！')
                                 : ('蓄力【' + bossMob.castState.skn + '】請立即跑出紅圈閃避！');
                         }
                     } else {

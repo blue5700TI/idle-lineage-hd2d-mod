@@ -156,6 +156,7 @@
 
     // v6.4.0《小隊戰術陣型》：零隱藏數值加成（嚴守 RULE_PARITY），純靠站位、選敵與閃避時機產生策略差異
     var FORMATION_STORAGE_KEY = 'mod_rpg_squad_formation_v1';
+    var AUTOCAST_STORAGE_KEY = 'l1_rpg_auto_cast';
     var SQUAD_FORMATION_ORDER = Object.freeze(['iron_guard', 'break_burst', 'agile_kite']);
     var SQUAD_FORMATIONS = Object.freeze({
         iron_guard: Object.freeze({
@@ -204,6 +205,34 @@
         var cur = normalizeFormationId(id);
         var idx = SQUAD_FORMATION_ORDER.indexOf(cur);
         return SQUAD_FORMATION_ORDER[(idx + 1) % SQUAD_FORMATION_ORDER.length];
+    }
+
+    // 自動放技能開關：記在瀏覽器，預設關閉
+    function loadAutoCast(storage) {
+        try {
+            var st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+            return !!st && st.getItem(AUTOCAST_STORAGE_KEY) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function toggleAutoCast(engine, showToast, storage) {
+        var on = engine.setAutoCast(!engine.state.autoCast);
+        if (on && !engine.state.autoCombat) engine.setAutoCombat(true);
+        try {
+            var st = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+            if (st) st.setItem(AUTOCAST_STORAGE_KEY, on ? '1' : '0');
+        } catch (e) {}
+        if (typeof showToast === 'function') showToast(on ? '已開啟自動放技能' : '已關閉自動放技能', on ? '#4ade80' : '#fbbf24');
+        return on;
+    }
+
+    /** 手機「主技」：目標蓄力中改放斷招技，其餘時候放第 2 格 */
+    function getMobileMainSlot(engine, combatApi) {
+        var t = engine.state.mobs.find(function (m) { return m.uid === engine.state.targetMobUid; });
+        var intr = t && t.castState ? combatApi.getInterruptSlotForClass(engine.getHotbarSkills()) : null;
+        return intr ? intr.slot : 2;
     }
 
     function loadSavedFormation(storage) {
@@ -884,7 +913,7 @@
     }
 
     /**
-     * v6.5.3 手機／觸控 2D 單手精簡操作列（2×4 共 8 顆中文觸控大鈕：補水／集火／散開／奧義＋主技／治癒／加速／自動）
+     * v6.5.3 手機／觸控 2D 單手精簡操作列（共 9 顆中文觸控大鈕：補水／集火／散開／奧義／主技／治癒／加速／自動／自動技）
      */
     function syncMobileTouchBarDom(barEl, snapTac, player, hasAliveComp, engineState) {
         if (!barEl || !player) return;
@@ -954,6 +983,14 @@
             var hsTxt = hsCd > 0.05 ? ('加速 ' + Math.ceil(hsCd) + 's') : '加速';
             if (hasteBtn.textContent !== hsTxt) hasteBtn.textContent = hsTxt;
         }
+        var castOn = !!(engineState && engineState.autoCast);
+        var castTxt = castOn ? '自動技：開' : '自動技：關';
+        [barEl.querySelector('[data-m-act="cast"]'), typeof document !== 'undefined' ? document.getElementById('rpg-etb-cast') : null].forEach(function (cb) {
+            if (!cb) return;
+            cb.classList.toggle('is-active', castOn);
+            cb.classList.toggle('is-on', castOn);
+            if (cb.textContent !== castTxt) cb.textContent = castTxt;
+        });
         var autoBtn = barEl.querySelector('[data-m-act="auto"]');
         if (autoBtn) {
             var autoOn = !!(engineState && engineState.autoCombat);
@@ -1026,6 +1063,9 @@
         getFormationSpec: getFormationSpec,
         getNextFormationId: getNextFormationId,
         loadSavedFormation: loadSavedFormation,
+        loadAutoCast: loadAutoCast,
+        toggleAutoCast: toggleAutoCast,
+        getMobileMainSlot: getMobileMainSlot,
         saveFormation: saveFormation,
         trySaveFormation: trySaveFormation,
         resolveClassSiegeSpot: resolveClassSiegeSpot,

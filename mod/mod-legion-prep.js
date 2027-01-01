@@ -1752,6 +1752,8 @@
         var res = evaluateBagItemUpgrades(Object.assign({}, opts, { selfOnly: true }));
         var curWpn = p.eq && p.eq.wpn ? dbItems[p.eq.wpn.id] : null;
         var bySlot = Object.create(null);
+        var fullName = opts.fullName || (typeof getItemFullName === 'function' ? getItemFullName : null);
+        function nameOf(it, d) { return fullName ? fullName(Object.assign({}, it, { cnt: 1 })) : d.n; }
         p.inv.forEach(function (it) {
             var hit = it && res.byUid[it.uid];
             if (!hit || hit.tag !== 'self' || it.lock) return;
@@ -1760,7 +1762,7 @@
             if (d.type === 'wpn' && (!!d.isBow) !== !!(curWpn && curWpn.isBow)) return;
             var best = bySlot[hit.slot];
             if (!best || hit.delta > best.delta) {
-                bySlot[hit.slot] = { key: 'eq:' + hit.slot + ':' + it.id + ':' + (Number(it.en) || 0), name: d.n, slot: hit.slot, delta: hit.delta };
+                bySlot[hit.slot] = { key: 'eq:' + hit.slot + ':' + it.id + ':' + [Number(it.en) || 0, it.bless || '', it.anc || '', it.attr || ''].join(':'), name: nameOf(it, d), slot: hit.slot, delta: hit.delta };
             }
         });
         GEAR_SLOTS.forEach(function (s) { if (bySlot[s]) out.gear.push(bySlot[s]); });

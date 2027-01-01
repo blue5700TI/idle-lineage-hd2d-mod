@@ -1011,6 +1011,8 @@
             targetMobUid: null,
             autoAttack: true,
             autoCombat: !!config.autoCombat,
+            autoCast: !!config.autoCast, // 自動放技能：只在自動戰鬥開啟時生效，預設關閉
+            autoCastAt: 0,
             manualMoveVec: null,
             manualPath: false, // 目前 path 是玩家點地走位（走完前不被鎖定目標拉回）
             holdChase: false, // 自動戰鬥關閉時手動走位：鎖定保留、射程內照打，但不自己跑回去追
@@ -1063,6 +1065,41 @@
         }
 
         // 恢復「主動接敵」：清掉手動走位留下的暫停與不追擊狀態
+        /**
+         * 自動放技能：每 0.25 秒最多一招，一律走 dispatchCommand（冷卻／魔力／沉默／射程由同一套規則把關）。
+         * 順序：斷招 → 補血 → 增益 → 精準目標 → 奧義 → 攻擊技；反傷架勢與血壁期間不放攻擊技。
+         */
+        function stepAutoCast() {
+            if (!state.autoCast || state.pendingSkillSlot || state.simTimeSec < state.autoCastAt) return;
+            var tgt = findMob(state.targetMobUid);
+            if (!tgt || tgt.state === MOB_STATES.DEAD || dist2D(player.u, player.v, tgt.u, tgt.v) > 12) return;
+            state.autoCastAt = state.simTimeSec + 0.25;
+            var seen = {};
+            var skills = hotbarSkills.filter(function (s) { return s && !seen[s.id] && (seen[s.id] = true); });
+            function cast(sk) { return dispatchCommand({ type: 'use_hotbar', slot: sk.slot }).ok; }
+            function castFirst(list) { return list.some(cast); }
+
+            var breaker = skills.find(function (s) { return s.interruptBoss; });
+            var ultReady = tgt.role === 'boss' && state.synergy.energy >= SYNERGY_MAX && state.simTimeSec >= (state.synergy.cdUntil || 0);
+            if (tgt.castState && tgt.castState.duration > 0) {
+                if (castFirst(skills.filter(function (s) { return s.interruptBoss; }))) return;
+                if (ultReady && dispatchCommand({ type: 'cast_synergy_ultimate' }).ok) return;
+            }
+            if (player.hp < player.mhp * 0.6 && castFirst(skills.filter(function (s) { return s.type === 'heal'; }))) return;
+            if (castFirst(skills.filter(function (s) {
+                var b = player.buffs[s.id];
+                return (s.type === 'self_buff' || s.type === 'speed_potion') && !(b && b.remainingSec > 1);
+            }))) return;
+            if (tgt.guardUntil > state.simTimeSec || tgt.reflectWall) return;
+            if (!(tgt.preciseUntil > state.simTimeSec) && castFirst(skills.filter(function (s) { return s.type === 'debuff'; }))) return;
+            if (ultReady && dispatchCommand({ type: 'cast_synergy_ultimate' }).ok) return;
+            // 攻擊技從高階往低階試；留一次斷招的魔力
+            castFirst(skills.filter(function (s) {
+                return (s.type === 'magic_single' || s.type === 'magic_aoe' || s.type === 'class_atk' || s.type === 'multi_ranged')
+                    && (s.interruptBoss || !breaker || player.mp >= s.mp + breaker.mp);
+            }).sort(function (a, b) { return b.slot - a.slot; }));
+        }
+
         function resumeEngage() {
             state.manualPath = false;
             state.holdChase = false;
@@ -5793,6 +5830,7 @@
                     var near = findNearestAliveMob(18);
                     if (near) dispatchCommand({ type: 'select_mob', mobUid: near.uid });
                 }
+                stepAutoCast();
             }
 
             // 鍵盤／滑鼠長按手動連續移動（2:1 螢幕等速 + 貼牆滑動，僅在真實位移時才播放走路步態）
@@ -6076,6 +6114,7 @@
             getHotbarSkills: function () { return hotbarSkills; },
             setLiveSyncMode: setLiveSyncMode,
             setAutoCombat: function (on) { state.autoCombat = !!on; resumeEngage(); return state.autoCombat; },
+            setAutoCast: function (on) { state.autoCast = !!on; return state.autoCast; },
             configureBossHall: configureBossHall,
             setBossLootOpts: setBossLootOpts,
             getEncounterReport: getEncounterReport,

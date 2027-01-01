@@ -13,11 +13,11 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-companion-ai.js?v=a66f6cca96', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=6ec4e6c91f', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-companion-ai.js?v=b425b01a9a', globalKey: 'MOD_RPG_COMPANION_AI' },
+        { url: 'rpg/rpg-combat.js?v=073de70eb0', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=ff3ce8ca4f', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=8a361e44cc', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=005a947e1b', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=188705c945', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
@@ -532,6 +532,7 @@
             runtime: runtime,
             seed: initialSeed,
             playerStats: preset,
+            autoCast: !!(root.MOD_RPG_COMPANION_AI && root.MOD_RPG_COMPANION_AI.loadAutoCast()),
             bossHallConfig: mapData.isBossHall ? {
                 bossId: hallState.selectedBossId,
                 difficulty: hallState.selectedDifficulty,

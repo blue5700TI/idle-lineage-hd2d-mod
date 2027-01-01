@@ -625,8 +625,8 @@ html.l1-mode-rpg.l1-rpg-live-buffs.l1-buff-bar-visible #mod-rpg-overlay.is-embed
   #rpg-tactical-bar,#rpg-order-bar,#rpg-dock-left,#rpg-hotbar{display:none !important;}
   #rpg-highlight-banner{top:56px;padding:4px 12px;max-width:calc(100vw - 24px);white-space:normal;text-align:center;}
   #rpg-highlight-banner .rpg-hl-t{font-size:13.5px;}
-  #rpg-mobile-touch-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;box-sizing:border-box;padding:4px;margin-bottom:3px;background:rgba(16,13,10,0.92);border:1px solid #755b35;border-top-color:#b89252;}
-  #rpg-mobile-touch-bar .rpg-mt-btn{min-height:40px;padding:4px 4px;font:700 12px "L1Pixel","Microsoft JhengHei",serif;color:#f3e5c2;background:linear-gradient(180deg,#3d2f1d 0%,#1f170d 100%);border:1px solid #8a6c3a;border-top-color:#c6a05e;cursor:pointer;touch-action:manipulation;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}
+  #rpg-mobile-touch-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%;box-sizing:border-box;padding:4px;margin-bottom:3px;background:rgba(16,13,10,0.92);border:1px solid #755b35;border-top-color:#b89252;}
+  #rpg-mobile-touch-bar .rpg-mt-btn{min-height:40px;padding:4px 1px;font:700 12px "L1Pixel","Microsoft JhengHei",serif;color:#f3e5c2;background:linear-gradient(180deg,#3d2f1d 0%,#1f170d 100%);border:1px solid #8a6c3a;border-top-color:#c6a05e;cursor:pointer;touch-action:manipulation;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000;}
   #rpg-mobile-touch-bar .rpg-mt-btn.is-active,#rpg-mobile-touch-bar .rpg-mt-btn.is-ready{border-color:#fde047;background:linear-gradient(180deg,#7c5519 0%,#452c0b 100%);color:#fffbeb;box-shadow:0 0 10px rgba(250,204,21,0.45);}
   #rpg-mobile-touch-bar .rpg-mt-btn:disabled{opacity:0.46;cursor:default;}
 }

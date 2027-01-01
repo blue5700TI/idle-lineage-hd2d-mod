@@ -946,7 +946,7 @@
     if (!shown) { try { logSys('（本次攀登無明顯收益）'); } catch (e) {} }
     if (died) { try { logSys('<span class="text-red-500 font-bold">離線攀登中陣亡，已結算至死亡前並送回村莊。</span>'); } catch (e) {} }
   }
-  function summarize(before, after, doneTicks, died, huntMap, kingInfo) {
+  function summarize(before, after, doneTicks, died, huntMap, kingInfo, isRpgReturn) {
     var mins = Math.round(doneTicks * TICK_MS / 60000);
     var dGold = (after.gold || 0) - (before.gold || 0);
     var dExp  = expTotal(after.lv, after.exp) - expTotal(before.lv, before.exp);
@@ -968,9 +968,10 @@
 
     window.__afk.last = { mins: mins, gold: dGold, exp: dExp, lv: dLv, died: !!died, ticks: doneTicks, items: items.length };
 
-    var timeStr = mins < 60 ? (mins + ' 分鐘')
+    var timeStr = mins < 1 ? (Math.max(1, Math.round(doneTicks * TICK_MS / 1000)) + ' 秒')
+                : mins < 60 ? (mins + ' 分鐘')
                 : (Math.floor(mins / 60) + ' 小時' + (mins % 60 ? ' ' + (mins % 60) + ' 分鐘' : ''));   // ≥60 分進位成「X 小時 Y 分鐘」
-    var line = `<span class="text-sky-300 font-bold">🌙 離線掛機 ${timeStr}</span>（在 <b>${mapName(huntMap)}</b>），獲得：`;
+    var line = `<span class="text-sky-300 font-bold">${isRpgReturn ? '⚔ 打王期間掛機' : '🌙 離線掛機'} ${timeStr}</span>（在 <b>${mapName(huntMap)}</b>），獲得：`;
     var parts = [];
     if (dGold > 0) parts.push(`<span class="text-yellow-400 font-bold">${fmt(dGold)} 金幣</span>`);
     if (dLv   > 0) parts.push(`<span class="text-green-400 font-bold">升 ${dLv} 級</span>`);
@@ -1003,7 +1004,7 @@
     }
     // 平均效率(對齊遊戲「本圖效率統計」的 經驗/10分、金幣/10分):用實際補跑時間換算
     var preciseMin = doneTicks * TICK_MS / 60000;
-    if (preciseMin > 0 && (dExp > 0 || dGold > 0)) {
+    if (preciseMin >= 1 && (dExp > 0 || dGold > 0)) {   // 不到 1 分鐘推估不準
       var exp10 = Math.floor(dExp / preciseMin * 10);
       var gold10 = Math.floor(dGold / preciseMin * 10);
       try { logSys(`<span class="text-amber-300">📊 平均效率：經驗 ${fmt(exp10)} / 10分、金幣 ${fmt(gold10)} / 10分</span>`); }
@@ -1919,7 +1920,7 @@
     if (_giDefer) { window.gainItem = _giDefer; _giDefer = null; }   // ⚡ 還原 gainItem(解除強制 deferUi);之後的獲得恢復即時排序/重繪
     try { if (typeof autoSortInventory === 'function') autoSortInventory(); } catch (e) {}   // 結算期間跳過的背包排序,在此統一補一次(內含玩家開關與節流判斷)
     if (climbSegs && climbSegs.length) summarizeClimb(climbSegs, done, died);   // 攀登:逐層摘要
-    else summarize(before, after, done, died, (isObl && oblEndMap) ? oblEndMap : huntMap, kingInfo);   // 遺忘之島:用實際結束地圖顯示地圖名;軍王之室:附帶擊敗輪數/鑰匙消耗摘要
+    else summarize(before, after, done, died, (isObl && oblEndMap) ? oblEndMap : huntMap, kingInfo, isRpgReturn);   // 遺忘之島:用實際結束地圖顯示地圖名;軍王之室:附帶擊敗輪數/鑰匙消耗摘要
     // ⏱ 結算耗時（＋真模擬/快速事件組成）不再印進遊戲日誌／console，改存進離線掛機紀錄（見 buildHistRec 的 settleMs/simTicks/fastEvents），平常不顯示。
     if (_runErr) {   // 結算中途拋例外 → 把死因印出來(見上方 catch);沒這行的話玩家只看得到「離線掛機 0 分鐘」,完全不知道發生什麼事
       var _eEsc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
@@ -1965,8 +1966,9 @@
     try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
     try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e) {}
     // 手機:離線結算摘要寫在系統日誌,自動打開日誌浮動面板(切到系統)讓玩家一進來就看到
+    //   打王回來只補幾秒到幾分鐘,順利的話不打斷畫面;陣亡或中斷仍要打開
     try {
-      if (window.__afkm && window.__afkm.isMobile && window.__afkm.isMobile()) {
+      if ((!isRpgReturn || died || _runErr) && window.__afkm && window.__afkm.isMobile && window.__afkm.isMobile()) {
         if (window.__afkm.setLog) window.__afkm.setLog('sys');
         if (window.__afkm.openLog) window.__afkm.openLog();
       }
@@ -1986,6 +1988,7 @@
       if (prevFf0 !== undefined && state.ff !== prevFf0) { state.ff = prevFf0; state.inTick = prevInTick0; }   // 例外時的保險還原(正常路徑已還原 → 此處不動作)
       try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e3) {}   // 內含去重,正常路徑已重啟 → 無事
       removeOverlay();
+      window.__afk.settledSec = (window.__afk.settledSec || 0) + Math.max(1, (done || 0) * TICK_MS / 1000);   // 供效率統計把離線收益與線上分開
       catchingUp = false;   // 先解旗標再 stamp(stamp 在 catchingUp 期間一律跳過)
       stamp();
       // 解旗標後補一次:上面結算尾那次 updateUI 會被 catchingUp 擋掉,少了這次等級／金幣會停在離線前,直到下一次擊殺

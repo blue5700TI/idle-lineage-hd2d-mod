@@ -272,6 +272,7 @@
             var spanMs = WINDOW_MS[windowKey];
             var nowMs = toNum(q.nowMs, nowFn());
             var minMinuteTs = Number.isFinite(spanMs) ? (Math.floor((nowMs - spanMs) / 60000) * 60000) : -Infinity;
+            // 'field'＝放置＋離線（不含 2D），給「累計戰利」這類總量用
             var filterMode = q.sourceMode && q.sourceMode !== 'all' ? q.sourceMode : null;
             var filterRole = q.roleName ? String(q.roleName) : null;
 
@@ -282,7 +283,7 @@
                 var gKeys = Object.keys(b.groups);
                 for (var j = 0; j < gKeys.length; j++) {
                     var g = b.groups[gKeys[j]];
-                    if (filterMode && g.sourceMode !== filterMode) continue;
+                    if (filterMode === 'field' ? g.sourceMode === 'rpg' : (filterMode && g.sourceMode !== filterMode)) continue;
                     if (filterRole && g.roleName !== filterRole) continue;
                     if (!merged[g.key]) merged[g.key] = createEmptyStats(g);
                     addDeltaInto(merged[g.key], g);
@@ -409,6 +410,12 @@
         });
     }
 
+    // 離線結算幾秒內補完幾小時收益，不可算進線上掛機的每小時效率
+    function liveSource() {
+        var afk = root.__afk;
+        return afk && typeof afk.busy === 'function' && afk.busy() ? 'offline' : 'idle';
+    }
+
     function buildLiveCtx() {
         try {
             if (typeof player === 'undefined' || !player || !player.cls) return null;
@@ -480,7 +487,7 @@
                             var expGain = Math.max(0, Math.floor(toNum(mob.exp, 0)));
                             var goldMid = Math.floor((toNum(mob.goldMin, 0) + toNum(mob.goldMax, 0)) / 2);
                             sharedTracker.recordEvent(Object.assign({}, ctx, {
-                                sourceMode: 'idle',
+                                sourceMode: liveSource(),
                                 kills: 1,
                                 exp: expGain,
                                 goldDrop: Math.max(0, goldMid)
@@ -506,7 +513,7 @@
                         if (ctx && def) {
                             var rare = !!(def.rare || def.relic || def.legend || (def.c && /yellow|purple|amber|legend|relic/.test(def.c)));
                             sharedTracker.recordEvent(Object.assign({}, ctx, {
-                                sourceMode: 'idle',
+                                sourceMode: liveSource(),
                                 drops: [{ id: itemRes.id, name: def.n || itemRes.id, count: Number(itemRes.cnt) || 1, rare: rare }]
                             }));
                             saveDirty = true;
@@ -529,7 +536,7 @@
                     if (isOn() && ctx && typeof player !== 'undefined' && player) {
                         var delta = Math.max(0, toNum(player.gold, 0) - goldBefore);
                         if (delta > 0) {
-                            sharedTracker.recordEvent(Object.assign({}, ctx, { sourceMode: 'idle', goldSold: delta }));
+                            sharedTracker.recordEvent(Object.assign({}, ctx, { sourceMode: liveSource(), goldSold: delta }));
                             saveDirty = true;
                         }
                     }
@@ -549,7 +556,7 @@
                     if (isOn() && ctx && typeof player !== 'undefined' && player) {
                         var spent = Math.max(0, goldBefore - toNum(player.gold, 0));
                         if (spent > 0) {
-                            sharedTracker.recordEvent(Object.assign({}, ctx, { sourceMode: 'idle', supplyCost: spent }));
+                            sharedTracker.recordEvent(Object.assign({}, ctx, { sourceMode: liveSource(), supplyCost: spent }));
                             saveDirty = true;
                         }
                     }
@@ -562,14 +569,20 @@
         // 4. 輕量 1 秒線上掛機節拍（RPG 開啟期間改由 RPG 場景各自回報，絕不雙重累加）
         var prevDead = false;
         var tickSeq = 0;
+        var settledSeen = 0;
         setInterval(function () {
             if (!isOn()) return;
             var rpgOpen = !!(root.MOD_RPG && (typeof root.MOD_RPG.isOpen === 'function'
                 ? root.MOD_RPG.isOpen()
                 : (typeof root.MOD_RPG.getState === 'function' && root.MOD_RPG.getState().open)));
-            if (rpgOpen) return;
+            if (rpgOpen || liveSource() === 'offline') return;
             var ctx = buildLiveCtx();
             if (!ctx) { prevDead = false; return; }
+            var settled = Number(root.__afk && root.__afk.settledSec) || 0;
+            if (settled > settledSeen) {
+                sharedTracker.recordTick(Object.assign({}, ctx, { sourceMode: 'offline', totalSec: settled - settledSeen, combatSec: settled - settledSeen }));
+                settledSeen = settled;
+            }
             var inTown = ctx.mapId.indexOf('town_') === 0;
             var isDeadNow = !!(typeof player !== 'undefined' && player && player.dead);
             var deathEdge = isDeadNow && !prevDead ? 1 : 0;

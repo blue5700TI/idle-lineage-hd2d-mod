@@ -2142,7 +2142,13 @@
       lastRateRoleKey = '';
       return null;
     }
-    var rKey = String(p.cls) + '|' + String(p.name || '');
+    // 離線結算會一次補進大量收益；結算中不取樣，結算過就從頭取樣
+    var afk = typeof window !== 'undefined' ? window.__afk : null;
+    if (afk && typeof afk.busy === 'function' && afk.busy()) {
+      idleRateSamples = [];
+      return null;
+    }
+    var rKey = String(p.cls) + '|' + String(p.name || '') + '|' + (afk && afk.settledSec || 0);
     var now = Date.now();
     var lv = safeFloor(p.lv, 1);
     var exp = safeFloor(p.exp, 0);
@@ -2291,7 +2297,7 @@
     try {
       if ((curIdleTab === 'eff' || curIdleTab === 'loot') && typeof window !== 'undefined' && window.MOD_ANALYTICS && typeof window.MOD_ANALYTICS.summarize === 'function') {
         if (curIdleTab === 'eff') a15 = window.MOD_ANALYTICS.summarize({ windowKey: '15m', sourceMode: 'idle' });
-        aSes = window.MOD_ANALYTICS.summarize({ windowKey: 'session', sourceMode: 'idle' });
+        aSes = window.MOD_ANALYTICS.summarize({ windowKey: 'session', sourceMode: 'field' });
       }
     } catch (eAn) {}
 

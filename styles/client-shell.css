@@ -72,6 +72,8 @@
     display: block;
   }
 
+  /* 放置端還沒播完的飄字與特效不可蓋在 2D 載入畫面上（不用 display:none，否則動畫結束事件不觸發、元素清不掉） */
+  html.l1-v4-client.l1-mode-rpg #vfx-layer,
   html.l1-v4-client.l1-mode-rpg #map-view-panel {
     visibility: hidden;
     pointer-events: none;
