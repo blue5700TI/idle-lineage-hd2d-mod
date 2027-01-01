@@ -905,7 +905,13 @@
         if (!ta) return;
         let res = pvpCardDecode(ta.value);
         if (!res) { alert('名片格式無法辨識。請確認完整複製了 FB5PVP1: 開頭的字串。'); return; }
-        if (!res.ok && !confirm('這張名片的簽章不符（可能被編輯過）。仍要挑戰嗎？')) return;
+        if (!res.ok) {
+            if (window.AFK_UI && AFK_UI.confirm) {
+                AFK_UI.confirm({ title: '名片簽章不符', message: '這張名片的簽章不符（可能被編輯過）。仍要挑戰嗎？', okText: '仍要挑戰', danger: true, onOk: function () { pvpArenaStart(res.card); } });
+                return;
+            }
+            if (!confirm('這張名片的簽章不符（可能被編輯過）。仍要挑戰嗎？')) return;
+        }
         pvpArenaStart(res.card);   // 🙈 v3.7.13 同上：面板收合統一由 pvpArenaStart 負責
     }
 

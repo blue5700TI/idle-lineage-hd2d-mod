@@ -183,7 +183,9 @@
                         statusEl.style.color = '#fbbf24';
                         return;
                     }
-                    var ok = typeof confirm === 'function' ? confirm('還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？') : true;
+                    var ok = (root.AFK_UI && root.AFK_UI.confirmAsync)
+                        ? await root.AFK_UI.confirmAsync({ title: '還原進度快照', message: '還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？', okText: '確定還原', danger: true })
+                        : (typeof confirm === 'function' ? confirm('還原此備份前會自動備份目前進度，並重新整理頁面。確定還原？') : true);
                     if (!ok) return;
                     var res;
                     try { res = await root.MOD_SNAPSHOTS.restoreSnapshot(id); }

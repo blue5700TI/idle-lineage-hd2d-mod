@@ -970,17 +970,24 @@ function startSiege(faction, city) {
     let held = rememberCastleOwnerCity(clan.castle);
     // ⚔️ v3.6.05 等級限制取消（用戶拍板·原 Lv40 門檻）：與 v3.6.01 的冷卻取消一致，攻城不再有任何前置條件
     if (held === city) { alert(`你的血盟目前已持有${cfg.name}。`); return; }
+    const _runSiegeDeclare = () => {
+        if (typeof castleGuardsOnSiegeDeclared === 'function') castleGuardsOnSiegeDeclared();   // 🏰 v3.7.96 宣戰其他城堡 → 現有城堡護衛名冊立即失效（held===city 已於上方擋掉「宣戰自己的城」）
+        let accCdUntil = Number(s.accCdUntil) || 0;
+        let _defender = typeof npcClanCastleDefender === 'function' ? npcClanCastleDefender(city, player) : null;
+        player.siege = { active:true, city:city, gateKilled:false, towerKilled:false, endTime: Date.now() + 30*60*1000, kills:0, result:null, cooldownUntil:0, accCdUntil:accCdUntil, npcDefenderClanId:_defender ? _defender.id : null };
+        let _defenderMsg = _defender ? `守城方為 NPC 血盟【${typeof clanEsc === 'function' ? clanEsc(_defender.name) : _defender.name}】，敵軍重生速度加倍。` : '';
+        logSys(`⚔ <span class="text-red-300 font-bold">攻城戰開始！</span>限時 30 分鐘。${_defenderMsg}攻破【${cfg.gate}】後進攻【${cfg.innerName}】，於時限內擊殺【${cfg.tower}】即可獲勝！`);
+        if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false);
+        setMapSelectors(cfg.outer);
+        changeMap(true);
+        updateUI();
+    };
+    if (window.AFK_UI && AFK_UI.confirm) {
+        AFK_UI.confirm({ title: '攻城宣戰確認', message: `確定要對【${cfg.name}】宣戰嗎？限時 30 分鐘。`, okText: '宣戰', danger: true, onOk: _runSiegeDeclare });
+        return;
+    }
     if (!confirm(`確定要對【${cfg.name}】宣戰嗎？限時 30 分鐘。`)) return;
-    if (typeof castleGuardsOnSiegeDeclared === 'function') castleGuardsOnSiegeDeclared();   // 🏰 v3.7.96 宣戰其他城堡 → 現有城堡護衛名冊立即失效（held===city 已於上方擋掉「宣戰自己的城」）
-    let accCdUntil = Number(s.accCdUntil) || 0;
-    let _defender = typeof npcClanCastleDefender === 'function' ? npcClanCastleDefender(city, player) : null;
-    player.siege = { active:true, city:city, gateKilled:false, towerKilled:false, endTime: Date.now() + 30*60*1000, kills:0, result:null, cooldownUntil:0, accCdUntil:accCdUntil, npcDefenderClanId:_defender ? _defender.id : null };
-    let _defenderMsg = _defender ? `守城方為 NPC 血盟【${typeof clanEsc === 'function' ? clanEsc(_defender.name) : _defender.name}】，敵軍重生速度加倍。` : '';
-    logSys(`⚔ <span class="text-red-300 font-bold">攻城戰開始！</span>限時 30 分鐘。${_defenderMsg}攻破【${cfg.gate}】後進攻【${cfg.innerName}】，於時限內擊殺【${cfg.tower}】即可獲勝！`);
-    if (typeof clanSiegeEndSession === 'function') clanSiegeEndSession(false);
-    setMapSelectors(cfg.outer);
-    changeMap(true);
-    updateUI();
+    _runSiegeDeclare();
 }
 function endSiege(result) {
     let s = player.siege; if (!s || !s.active) return;
@@ -1167,11 +1174,18 @@ function obelStartTracking() {
     updateUI();
 }
 function obelCancelTracking() {
+    const _doCancel = () => {
+        player.tracking = null;
+        saveGame();
+        logSys('已取消追蹤。');
+        let el = document.getElementById('interaction-content'); if(el) renderObelNPC(el);
+    };
+    if (window.AFK_UI && AFK_UI.confirm) {
+        AFK_UI.confirm({ title: '取消追蹤', message: '確定要取消追蹤嗎？（已支付的金幣不會退還）', danger: true, onOk: _doCancel });
+        return;
+    }
     if(!confirm('確定要取消追蹤嗎？（已支付的金幣不會退還）')) return;
-    player.tracking = null;
-    saveGame();
-    logSys('已取消追蹤。');
-    let el = document.getElementById('interaction-content'); if(el) renderObelNPC(el);
+    _doCancel();
 }
 function renderIsmaelExchange(el) {
     let sw = invCountId('scroll_weapon'), sa = invCountId('scroll_armor');   // 🔧 含倉庫存量
@@ -1618,7 +1632,7 @@ function hanSubmitProof() {
     updateUI();   // 職業名旁顯示精通標誌
     let el = document.getElementById('interaction-content'); if (el) renderHanNPC(el);
 }
-function chooseMastery(id) {
+async function chooseMastery(id) {
     if (player.masteryQuest !== 'done') return;
     let md = MASTERY_DATA[player.cls];
     if (!md || !md.list[id] || player.mastery === id) return;
@@ -1637,7 +1651,12 @@ function chooseMastery(id) {
             return;
         }
         // 更換前確認
-        if (!confirm(`確定要將精通由「${md.list[player.mastery].n}」更換為「${md.list[id].n}」嗎？\n將消耗 ${cost.gold.toLocaleString()} 金幣。`)) return;
+        const mMsg = `確定要將精通由「${md.list[player.mastery].n}」更換為「${md.list[id].n}」嗎？\n將消耗 ${cost.gold.toLocaleString()} 金幣。`;
+        if (window.AFK_UI && AFK_UI.confirmAsync) {
+            let okM = await AFK_UI.confirmAsync({ title: '更換職業精通', message: mMsg, okText: '確定更換' });
+            if (!okM) return;
+            if (player.gold < cost.gold) { logSys(`<span class="text-red-400 font-bold">更換精通需要 ${cost.gold.toLocaleString()} 金幣。</span>`); return; }
+        } else if (!confirm(mMsg)) return;
         player.gold -= cost.gold;
         player.masteryChangeCnt = (player.masteryChangeCnt || 0) + 1;
     }

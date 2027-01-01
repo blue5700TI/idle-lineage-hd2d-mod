@@ -403,10 +403,15 @@
         saveGame();
     }
 
-    function beginKent() {
+    async function beginKent() {
         let rule = eligibility('kent');
         if (!rule.ok) { alert(rule.reason); return; }
-        if (!confirm('確定提交 1,000,000 金幣並開始肯特城戰嗎？')) return;
+        let okK = await (window.AFK_UI && AFK_UI.confirmAsync
+            ? AFK_UI.confirmAsync({ title: '肯特城戰開戰確認', message: '確定提交 1,000,000 金幣並開始肯特城戰嗎？', okText: '開始城戰', danger: true })
+            : Promise.resolve(confirm('確定提交 1,000,000 金幣並開始肯特城戰嗎？')));
+        if (!okK) return;
+        rule = eligibility('kent');
+        if (!rule.ok) { alert(rule.reason); return; }
         player.gold -= ENTRY_GOLD;
         let old = player.siege || {};
         let defender = typeof npcClanCastleDefender === 'function' ? npcClanCastleDefender('kent', player) : null;
@@ -761,7 +766,14 @@
     };
 
     global.siegeV2BeginKent = beginKent;
-    global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次肯特城戰嗎？')) finish('lose', '你已放棄本次攻城。'); };
+    global.siegeV2Forfeit = function () {
+        if (!isV2(player.siege)) return;
+        if (window.AFK_UI && AFK_UI.confirm) {
+            AFK_UI.confirm({ title: '放棄肯特城戰', message: '確定放棄本次肯特城戰嗎？', okText: '確定放棄', danger: true, onOk: function () { if (isV2(player.siege)) finish('lose', '你已放棄本次攻城。'); } });
+            return;
+        }
+        if (confirm('確定放棄本次肯特城戰嗎？')) finish('lose', '你已放棄本次攻城。');
+    };
     global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, eligibility, buildUnit, buildBuilding, beginKent, finish });
 
     try {

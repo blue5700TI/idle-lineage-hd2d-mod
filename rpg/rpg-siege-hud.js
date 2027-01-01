@@ -45,6 +45,7 @@
             + 'background:linear-gradient(180deg,rgba(22,17,12,0.94),rgba(12,9,7,0.96));'
             + 'border:1px solid #9a7b42;box-shadow:0 4px 16px rgba(0,0,0,0.68),inset 0 0 0 1px rgba(246,210,126,0.16);'
             + 'color:#efe2c4;font-family:"Microsoft JhengHei","PMingLiU",serif;font-size:11px;padding:7px 8px;display:none;}'
+            + '@media (max-width:768px){#rpg-siege-lane-hud{top:56px;right:6px;width:168px;padding:5px 6px;font-size:10px;}}'
             + '.rpg-sg-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(154,123,66,0.45);padding-bottom:4px;margin-bottom:5px;}'
             + '.rpg-sg-title{font-weight:700;color:#fde68a;font-size:12px;letter-spacing:0.4px;}'
             + '.rpg-sg-badge{font-size:10px;padding:1px 5px;border:1px solid #b45309;background:rgba(120,53,15,0.55);color:#fde68a;}'

@@ -486,36 +486,56 @@ function batchUseItem(u) {
         if (remainQuota <= 0) { logSys(`萬能藥最多只能使用 60 瓶，使用回憶蠟燭後可重新使用。`); return; }
         if (remainStat <= 0) { logSys(`${STAT_CN[st]}已達上限（${cap}），無法再使用 ${d.n}。`); return; }
         let maxN = Math.min(item.cnt, remainQuota, remainStat);
-        let rawP = prompt(`要使用幾瓶 ${d.n}？（持有 ${item.cnt} 瓶·${STAT_CN[st]}距上限 ${remainStat}·萬能藥剩餘額度 ${remainQuota} 瓶·本次最多 ${maxN} 瓶）`, maxN);
-        if (rawP === null) return;
-        let nP = Math.floor(Number(rawP));
-        if (!nP || nP <= 0) { logSys('已取消批量使用。'); return; }
-        nP = Math.min(nP, maxN);
-        if (!player.panacea) player.panacea = { str:0, dex:0, con:0, int:0, wis:0, cha:0 };
-        player.panacea[st] = (player.panacea[st] || 0) + nP;
-        player.panaceaUsed = (player.panaceaUsed || 0) + nP;
-        item.cnt -= nP;
-        if (item.cnt <= 0) player.inv = player.inv.filter(i => i.uid !== item.uid);
-        calcStats();
-        logSys(`使用了 <span class="${d.c || 'text-pink-300'} font-bold">${d.n}</span> ×${nP}，${STAT_CN[st]} 永久 +${nP}！（萬能藥已使用 ${player.panaceaUsed}/60）`);
-        renderTabs(); updateUI(); saveGame();
-        if (!document.getElementById('item-modal').classList.contains('hidden')) closeModal();
+        const _applyPanacea = (rawP) => {
+            if (rawP === null) return;
+            let nP = Math.floor(Number(rawP));
+            if (!nP || nP <= 0) { logSys('已取消批量使用。'); return; }
+            let curItem = player.inv.find(i => i.uid === item.uid);
+            if (!curItem) return;
+            let curMax = Math.min(curItem.cnt, 60 - (player.panaceaUsed || 0), cap - naturalStat(st));
+            if (curMax <= 0) return;
+            nP = Math.min(nP, curMax);
+            if (!player.panacea) player.panacea = { str:0, dex:0, con:0, int:0, wis:0, cha:0 };
+            player.panacea[st] = (player.panacea[st] || 0) + nP;
+            player.panaceaUsed = (player.panaceaUsed || 0) + nP;
+            curItem.cnt -= nP;
+            if (curItem.cnt <= 0) player.inv = player.inv.filter(i => i.uid !== curItem.uid);
+            calcStats();
+            logSys(`使用了 <span class="${d.c || 'text-pink-300'} font-bold">${d.n}</span> ×${nP}，${STAT_CN[st]} 永久 +${nP}！（萬能藥已使用 ${player.panaceaUsed}/60）`);
+            renderTabs(); updateUI(); saveGame();
+            if (!document.getElementById('item-modal').classList.contains('hidden')) closeModal();
+        };
+        const pMsg = `持有 ${item.cnt} 瓶・${STAT_CN[st]}距上限 ${remainStat}・萬能藥剩餘額度 ${remainQuota} 瓶・本次最多 ${maxN} 瓶`;
+        if (window.AFK_UI && AFK_UI.promptAsync) {
+            AFK_UI.promptAsync({ title: `批量使用 ${d.n}`, message: pMsg, inputLabel: '請輸入使用瓶數：', inputType: 'number', defaultValue: maxN, okText: '使用' }).then(_applyPanacea);
+        } else {
+            _applyPanacea(prompt(`要使用幾瓶 ${d.n}？（${pMsg}）`, maxN));
+        }
         return;
     }
     if (d.eff !== 'expsoul') return;
-    let raw = prompt(`要使用幾個 ${d.n}？（持有 ${item.cnt} 個·每個 +${(d.expGain || 1000000).toLocaleString()} 經驗）`, item.cnt);
-    if (raw === null) return;
-    let n = Math.floor(Number(raw));
-    if (!n || n <= 0) { logSys('已取消批量使用。'); return; }
-    n = Math.min(n, item.cnt);
-    let _xp = (d.expGain || 1000000) * n;
-    player.exp += _xp;
-    checkLvUp();
-    item.cnt -= n;
-    if (item.cnt <= 0) player.inv = player.inv.filter(i => i.uid !== item.uid);
-    logSys(`使用了 <span class="${d.c || 'text-sky-300'} font-bold">${d.n}</span> ×${n}，獲得 <span class="text-yellow-300 font-bold">${_xp.toLocaleString()}</span> 點經驗值！`);
-    renderTabs(); updateUI(); saveGame();
-    if (!document.getElementById('item-modal').classList.contains('hidden')) closeModal();
+    const _applyExpSoul = (raw) => {
+        if (raw === null) return;
+        let n = Math.floor(Number(raw));
+        if (!n || n <= 0) { logSys('已取消批量使用。'); return; }
+        let curItem = player.inv.find(i => i.uid === item.uid);
+        if (!curItem) return;
+        n = Math.min(n, curItem.cnt);
+        let _xp = (d.expGain || 1000000) * n;
+        player.exp += _xp;
+        checkLvUp();
+        curItem.cnt -= n;
+        if (curItem.cnt <= 0) player.inv = player.inv.filter(i => i.uid !== curItem.uid);
+        logSys(`使用了 <span class="${d.c || 'text-sky-300'} font-bold">${d.n}</span> ×${n}，獲得 <span class="text-yellow-300 font-bold">${_xp.toLocaleString()}</span> 點經驗值！`);
+        renderTabs(); updateUI(); saveGame();
+        if (!document.getElementById('item-modal').classList.contains('hidden')) closeModal();
+    };
+    const eMsg = `持有 ${item.cnt} 個・每個 +${(d.expGain || 1000000).toLocaleString()} 經驗`;
+    if (window.AFK_UI && AFK_UI.promptAsync) {
+        AFK_UI.promptAsync({ title: `批量使用 ${d.n}`, message: eMsg, inputLabel: '請輸入使用數量：', inputType: 'number', defaultValue: item.cnt, okText: '使用' }).then(_applyExpSoul);
+    } else {
+        _applyExpSoul(prompt(`要使用幾個 ${d.n}？（${eMsg}）`, item.cnt));
+    }
 }
 function useItem(u, silent = false, keepModal = false) {   // 🔌 加掛版補丁 keepModal:自動觸發(如外掛自動瞬移)非 silent 使用時,不關玩家開著的物品視窗
     let item = player.inv.find(i => i.uid === u);
@@ -604,6 +624,18 @@ function useItem(u, silent = false, keepModal = false) {   // 🔌 加掛版補�
         let hasBaph = player.inv.some(i => i.id === 'wpn_powerless_baphomet' && i.cnt > 0);
         if (!hasBaless && !hasBaph) { logSys('<span class="text-slate-300">靈魂之球發出微弱的光芒，什麼事都沒發生。</span>'); return; }
         if (hasBaless && hasBaph) {
+            if (window.AFK_UI && AFK_UI.confirm) {
+                AFK_UI.confirm({
+                    title: '靈魂之球抉擇',
+                    message: '靈魂之球同時感應到兩把失去魔力的魔杖，只能喚回一把。\n請選擇要喚回的魔杖（點背景取消）：',
+                    okText: '巴列斯魔杖',
+                    cancelText: '巴風特魔杖',
+                    onOk: function () { _restore('wpn_powerless_baless', 'wpn_baless', '巴列斯魔杖', '失去魔力的巴列斯魔杖'); },
+                    onCancel: function () { _restore('wpn_powerless_baphomet', 'wpn_baphomet_wand', '巴風特魔杖', '失去魔力的巴風特魔杖'); },
+                    onDismiss: function () {}
+                });
+                return;
+            }
             let pickBaless = confirm('靈魂之球同時感應到兩把失去魔力的魔杖，只能喚回一把。\n\n【確定】＝巴列斯魔杖\n【取消】＝巴風特魔杖');
             if (pickBaless) _restore('wpn_powerless_baless', 'wpn_baless', '巴列斯魔杖', '失去魔力的巴列斯魔杖');
             else _restore('wpn_powerless_baphomet', 'wpn_baphomet_wand', '巴風特魔杖', '失去魔力的巴風特魔杖');

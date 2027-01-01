@@ -194,12 +194,16 @@ function renderElionUI(div) {
     div.innerHTML = `<div class="p-4">${header}<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${btns}</div></div>`;
 }
 
-function chooseElfElement(ele) {
+async function chooseElfElement(ele) {
     if(player.cls !== 'elf' || player.lv < 30 || !ELF_ELE[ele]) return;
     if(player.elfEle === ele) return;
     if(player.elfEle) {
         if(player.gold < ELF_SWITCH_COST) { logSys('金幣不足，無法轉換屬性。'); return; }
-        if(!confirm(`確定花費 ${ELF_SWITCH_COST.toLocaleString()} 金幣將屬性轉換為「${ELF_ELE[ele].name}」？`)) return;
+        let ok = await (window.AFK_UI && AFK_UI.confirmAsync
+            ? AFK_UI.confirmAsync({ title: '轉換妖精屬性', message: `確定花費 ${ELF_SWITCH_COST.toLocaleString()} 金幣將屬性轉換為「${ELF_ELE[ele].name}」？` })
+            : Promise.resolve(confirm(`確定花費 ${ELF_SWITCH_COST.toLocaleString()} 金幣將屬性轉換為「${ELF_ELE[ele].name}」？`)));
+        if(!ok) return;
+        if(player.gold < ELF_SWITCH_COST) { logSys('金幣不足，無法轉換屬性。'); return; }
         player.gold -= ELF_SWITCH_COST;
         logSys(`你花費 ${ELF_SWITCH_COST.toLocaleString()} 金幣，屬性轉換為 <span class="${ELF_ELE[ele].cls}">${ELF_ELE[ele].name}屬性</span>。`);
     } else {
@@ -734,7 +738,7 @@ function importSave(n){
         input.value = '';
         if(!file) return;
         let reader = new FileReader();
-        reader.onload = function(){
+        reader.onload = async function(){
             try {
             let _raw = String(reader.result || '');
             const desktopImport = !!_FS;
@@ -744,7 +748,12 @@ function importSave(n){
             }
             let _u = _saveUnwrap(_raw);
             if(_u.signed && !_u.ok){ alert('匯入失敗：檔案完整性校驗未通過，可能已被竄改。'); return; }
-            if(!desktopImport && !_u.signed && !confirm('此存檔檔案沒有完整性簽章（可能來自舊版本，或被外部修改/移除簽章）。\n仍要匯入嗎？')) return;
+            if(!desktopImport && !_u.signed){
+                let okUnsigned = await (window.AFK_UI && AFK_UI.confirmAsync
+                    ? AFK_UI.confirmAsync({ title: '無完整性簽章存檔', message: '此存檔檔案沒有完整性簽章（可能來自舊版本，或被外部修改/移除簽章）。\n仍要匯入嗎？', danger: true })
+                    : Promise.resolve(confirm('此存檔檔案沒有完整性簽章（可能來自舊版本，或被外部修改/移除簽章）。\n仍要匯入嗎？')));
+                if(!okUnsigned) return;
+            }
             let text = _u.payload;
             let d;
             try { d = JSON.parse(text); }
@@ -800,47 +809,69 @@ function importSave(n){
             }
             let saveText = JSON.stringify(d);
             if(whData !== undefined || petData !== undefined || pandoraDiamonds !== undefined || clanState !== undefined){ let _c = {}; for(let k in d){ if(k !== 'wh' && k !== 'pets' && k !== 'pandoraDiamonds' && k !== 'clanState') _c[k] = d[k]; } saveText = JSON.stringify(_c); }
-            // 🔧 詢問是否一併還原共用倉庫（會覆蓋現有倉庫，四個存檔位共用）
-            let whMsg = '', restoreWh = false;
+            // 🗂️ 單一古典暗金網頁勾選彈窗：一次選擇要一併還原的共用資料（取代連續 4 個瀏覽器原生 confirm）
+            let modeLbl = (d.p && d.p.classicMode) ? '經典' : '非經典';
+            let sharedOpts = [];
             if(whData !== undefined){
                 let _cnt = (whData.items && whData.items.length) || 0;
                 let _gold = whData.gold || 0;
-                if(confirm(`此匯入檔包含倉庫資料（物品 ${_cnt} 項、金幣 ${_gold.toLocaleString()}）。\n是否一併還原倉庫？\n⚠ 會覆蓋該角色所屬模式（${(d.p && d.p.classicMode) ? '經典' : '非經典'}）的共用倉庫。`)){
-                    restoreWh = true;
-                    whMsg = '\n倉庫已一併還原。';
-                } else {
-                    whMsg = '\n（倉庫維持原狀，未還原）';
-                }
+                sharedOpts.push({ key: 'wh', label: `共用倉庫（物品 ${_cnt} 項、金幣 ${_gold.toLocaleString()}）`, warn: `覆蓋「${modeLbl}」模式的共用倉庫` });
             }
-            // 🐾 v3.2.75 詢問是否一併還原共用寵物名冊（會覆蓋該模式現有名冊·同模式角色共用·比照倉庫）。桶存 _saveWrap 簽章格式。
-            let petMsg = '', restorePets = false;
             if(petData !== undefined){
-                if(confirm(`此匯入檔包含寵物名冊（${petData.length} 隻，匯入後全部為未出戰）。\n是否一併還原寵物？\n⚠ 會覆蓋該角色所屬模式（${(d.p && d.p.classicMode) ? '經典' : '非經典'}）的共用寵物名冊。`)){
-                    restorePets = true;
-                    petMsg = '\n寵物名冊已一併還原，所有寵物均為未出戰。';
-                } else {
-                    petMsg = '\n（寵物名冊維持原狀，未還原）';
-                }
+                sharedOpts.push({ key: 'pets', label: `寵物名冊（${petData.length} 隻，匯入後皆為未出戰）`, warn: `覆蓋「${modeLbl}」模式的共用寵物名冊` });
             }
-            // 💎 龍之鑽石為全角色共用；只還原數量，不覆蓋目前的叫賣 NPC、遺物布告欄與冷卻資料。
-            let pandoraMsg = '', restorePandoraDiamonds = false;
             if(pandoraDiamonds !== undefined){
-                if(confirm(`此匯入檔包含龍之鑽石 ${pandoraDiamonds.toLocaleString()} 顆。\n是否一併還原龍之鑽石？\n⚠ 會覆蓋目前所有角色共用的龍之鑽石數量。`)){
-                    restorePandoraDiamonds = true;
-                    pandoraMsg = '\n龍之鑽石已一併還原。';
-                } else {
-                    pandoraMsg = '\n（龍之鑽石維持原狀，未還原）';
-                }
+                sharedOpts.push({ key: 'diamonds', label: `龍之鑽石（${pandoraDiamonds.toLocaleString()} 顆）`, warn: '覆蓋全角色共用的龍之鑽石數量' });
             }
-            let clanMsg = '', restoreClan = false;
             if(clanState !== undefined){
-                if(confirm('此匯入檔包含血盟資料。\n是否一併還原血盟？\n⚠ 會覆蓋一般與經典模式的血盟、全模式共用經驗、角色貢獻與城堡狀態。')){
-                    restoreClan = true;
-                    clanMsg = '\n血盟資料已一併還原。';
-                } else {
-                    clanMsg = '\n（血盟資料維持原狀，未還原）';
-                }
+                sharedOpts.push({ key: 'clan', label: '血盟資料（含血盟經驗、貢獻與城堡狀態）', warn: '覆蓋一般與經典模式的血盟資料' });
             }
+            let pickedShared = { wh: false, pets: false, diamonds: false, clan: false };
+            if(sharedOpts.length && typeof document !== 'undefined' && document.body){
+                let modalRes = await new Promise((resolve) => {
+                    let oldM = document.getElementById('l1-import-shared-modal');
+                    if(oldM) oldM.remove();
+                    let ov = document.createElement('div');
+                    ov.id = 'l1-import-shared-modal';
+                    ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(6,5,4,0.78);display:flex;align-items:center;justify-content:center;padding:16px;';
+                    let rowsHtml = sharedOpts.map(o =>
+                        `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;background:rgba(28,22,16,0.92);border:1px solid #6b5432;cursor:pointer;">`
+                        + `<input type="checkbox" data-imp-k="${o.key}" checked style="margin-top:3px;accent-color:#d4a654;" />`
+                        + `<span><strong style="color:#f5e6c4;display:block;font-size:13px;">${o.label}</strong>`
+                        + `<span style="color:#d6b27a;font-size:11.5px;">⚠ ${o.warn}</span></span></label>`
+                    ).join('');
+                    ov.innerHTML = `<div style="width:min(440px,94vw);background:linear-gradient(180deg,#1d1711,#120e0a);border:1px solid #a6854c;box-shadow:0 12px 36px rgba(0,0,0,0.85);color:#efe2c4;font-family:'Microsoft JhengHei',sans-serif;padding:16px;">`
+                        + `<div style="font-size:15px;font-weight:700;color:#f6d992;border-bottom:1px solid #59462a;padding-bottom:8px;margin-bottom:10px;">匯入存檔：選擇要一併還原的共用資料</div>`
+                        + `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">${rowsHtml}</div>`
+                        + `<div style="display:flex;justify-content:flex-end;gap:8px;">`
+                        + `<button type="button" data-imp-act="cancel" style="padding:6px 12px;background:#261f18;border:1px solid #6b5432;color:#d6c7a8;cursor:pointer;">取消匯入</button>`
+                        + `<button type="button" data-imp-act="roleonly" style="padding:6px 12px;background:#2c2419;border:1px solid #8a6c3b;color:#f0dfb8;cursor:pointer;">僅匯入角色</button>`
+                        + `<button type="button" data-imp-act="ok" style="padding:6px 14px;background:linear-gradient(180deg,#8b6528,#5e4116);border:1px solid #d4a654;color:#fff6dc;font-weight:700;cursor:pointer;">確認匯入</button>`
+                        + `</div></div>`;
+                    ov.addEventListener('click', (ev) => {
+                        let act = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-imp-act');
+                        if(!act && ev.target !== ov) return;
+                        if(!act || act === 'cancel'){ ov.remove(); resolve({ cancelled: true }); return; }
+                        let sel = { wh: false, pets: false, diamonds: false, clan: false };
+                        if(act === 'ok'){
+                            ov.querySelectorAll('input[data-imp-k]').forEach(cb => { sel[cb.getAttribute('data-imp-k')] = !!cb.checked; });
+                        }
+                        ov.remove();
+                        resolve({ cancelled: false, sel });
+                    });
+                    document.body.appendChild(ov);
+                });
+                if(!modalRes || modalRes.cancelled) return;
+                pickedShared = modalRes.sel || pickedShared;
+            }
+            let restoreWh = !!(whData !== undefined && pickedShared.wh);
+            let whMsg = whData !== undefined ? (restoreWh ? '\n倉庫已一併還原。' : '\n（倉庫維持原狀，未還原）') : '';
+            let restorePets = !!(petData !== undefined && pickedShared.pets);
+            let petMsg = petData !== undefined ? (restorePets ? '\n寵物名冊已一併還原，所有寵物均為未出戰。' : '\n（寵物名冊維持原狀，未還原）') : '';
+            let restorePandoraDiamonds = !!(pandoraDiamonds !== undefined && pickedShared.diamonds);
+            let pandoraMsg = pandoraDiamonds !== undefined ? (restorePandoraDiamonds ? '\n龍之鑽石已一併還原。' : '\n（龍之鑽石維持原狀，未還原）') : '';
+            let restoreClan = !!(clanState !== undefined && pickedShared.clan);
+            let clanMsg = clanState !== undefined ? (restoreClan ? '\n血盟資料已一併還原。' : '\n（血盟資料維持原狀，未還原）') : '';
             let gate = saveWriteGate();
             if(!gate.ok){ alert('匯入已取消：' + gate.message + '。'); return; }
             // 💾 角色／倉庫／寵物／龍之鑽石／血盟視為同一批匯入；失敗時回復匯入前資料。
@@ -1112,7 +1143,7 @@ function loadEnterSelected(){
 }
 function loadImportSelected(){ importSave(_loadSelectedSlot); }
 function loadExportSelected(){ exportSave(_loadSelectedSlot); }
-function loadDeleteSelected(){
+async function loadDeleteSelected(){
     const slot = _loadSelectedSlot, sum = slotSummary(slot);
     if(!sum){ renderLoadSelect(); return; }
     const active = _roleOtherActiveSessions();
@@ -1122,15 +1153,28 @@ function loadDeleteSelected(){
         return;
     }
     const expected = sum.name || '未命名';
-    const typed = prompt(`即將刪除存檔 ${slot}：${sum.cls} Lv.${sum.lv} ${expected}\n\n刪除後才能在此欄位創建新角色或匯入進度。\n請輸入角色名稱「${expected}」確認刪除：`, '');
-    if(typed === null) return;
-    if(typed.trim() !== expected){ alert('角色名稱不正確，已取消刪除。'); return; }
-    if(_roleOtherActiveSessions().length){ alert('刪除期間偵測到其他遊戲分頁，已取消刪除。請先關閉其他角色後再試。'); return; }
     const oldPlayer = _roleReadSavePlayer(slot), fp = _roleFingerprint(oldPlayer);
     // 👑 v3.6.01 血盟盟主刪角警告（用戶拍板）：盟主刪除＝clanOnRoleDeleted 會解散該模式血盟並清空同模式所有角色的貢獻，刪前必須講明
     let _clanWarn = '';
     try { if(typeof clanIsLeaderRole === 'function' && clanIsLeaderRole(oldPlayer)) _clanWarn = '\n\n⚠ 此角色是血盟盟主：刪除後將解散該模式的血盟，並清空同模式所有角色的血盟貢獻（血盟等級經驗保留）！'; } catch(e){}
-    if(!confirm(`確定永久刪除「${expected}」嗎？\n角色存檔與角色專屬傭兵資料將刪除；共享倉庫、圖鑑與寵物名冊會保留。${_clanWarn}`)) return;
+    if (window.AFK_UI && AFK_UI.confirmAsync) {
+        const okDel = await AFK_UI.confirmAsync({
+            title: `刪除存檔 ${slot}：${sum.cls} Lv.${sum.lv}`,
+            message: `即將永久刪除「${expected}」。\n角色存檔與角色專屬傭兵資料將刪除；共享倉庫、圖鑑與寵物名冊會保留。${_clanWarn}`,
+            requireText: expected,
+            okText: '永久刪除',
+            cancelText: '取消',
+            danger: true,
+            align: 'left'
+        });
+        if (!okDel) return;
+    } else {
+        const typed = prompt(`即將刪除存檔 ${slot}：${sum.cls} Lv.${sum.lv} ${expected}\n\n刪除後才能在此欄位創建新角色或匯入進度。\n請輸入角色名稱「${expected}」確認刪除：`, '');
+        if(typed === null) return;
+        if(typed.trim() !== expected){ alert('角色名稱不正確，已取消刪除。'); return; }
+        if(!confirm(`確定永久刪除「${expected}」嗎？\n角色存檔與角色專屬傭兵資料將刪除；共享倉庫、圖鑑與寵物名冊會保留。${_clanWarn}`)) return;
+    }
+    if(_roleOtherActiveSessions().length){ alert('刪除期間偵測到其他遊戲分頁，已取消刪除。請先關閉其他角色後再試。'); return; }
     // 🛡️ 簽章不符／內容毀損的存檔位讀不出 player（fp 為空）→ 無法建立刪除保護。
     //    但這種存檔任何分頁都載入不了，也就不可能被舊分頁寫回，故直接放行刪除；
     //    否則玩家會落入「載不了也刪不掉、該欄位永久報廢」的死局。
@@ -1393,8 +1437,13 @@ function updateCreateUI(hitCap) {
 
 function onToggleClassic(el) {
     if (!el.checked) return;   // 取消勾選不需確認
-    let ok = confirm('⚔ 經典模式（硬核挑戰）\n\n開啟後，此角色將「永久」套用下列規則，建立後無法關閉：\n\n‧ 死亡 → 損失該等級 5% 最大經驗（不會降等）\n‧ 無法進行職業精通\n‧ 無法進入「席琳的世界」\n\n確定要以「經典模式」創建此角色嗎？');   // 🎮 v3.2.9 文案精簡：移除「無法賦予裝備祝福」與「掉落率/經驗值/金幣相同」說明（用戶要求）
-    if (!ok) { el.checked = false; return; }
+    const msg = '開啟後，此角色將「永久」套用下列規則，建立後無法關閉：\n\n‧ 死亡 → 損失該等級 5% 最大經驗（不會降等）\n‧ 無法進行職業精通\n‧ 無法進入「席琳的世界」\n\n確定要以「經典模式」創建此角色嗎？';
+    if (window.AFK_UI && AFK_UI.confirm) {
+        el.checked = false;
+        AFK_UI.confirm({ title: '經典模式（硬核挑戰）', message: msg, align: 'left', okText: '確定開啟', cancelText: '取消', danger: true, onOk: function () { el.checked = true; } });
+        return;
+    }
+    if (!confirm('⚔ 經典模式（硬核挑戰）\n\n' + msg)) { el.checked = false; return; }
 }
 function startGame() {
     if(!curCreate.cls || !curCreate.rawCls) return;

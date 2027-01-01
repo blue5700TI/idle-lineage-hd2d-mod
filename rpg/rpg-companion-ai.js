@@ -1003,6 +1003,12 @@
         if (hudLayer && typeof hudLayer.querySelector === 'function') {
             var el = hudLayer.querySelector('#rpg-highlight-banner');
             if (el && el.classList) el.classList.remove('is-show');
+            if (el && typeof el.querySelector === 'function') {
+                var tEl = el.querySelector('.rpg-hl-t');
+                var sEl = el.querySelector('.rpg-hl-s');
+                if (tEl) tEl.textContent = '';
+                if (sEl) sEl.textContent = '';
+            }
         }
     }
 

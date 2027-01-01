@@ -233,22 +233,22 @@
       //   底部按鈕永遠留在畫面上。`max-height:100%` 是相對 modal 的內容區,而 modal 已經
       //   讓開橫幅(top:--orig-bar-h)並留了 24px padding → 不必自己重算橫幅高度。
       //   (320x568 這種小螢幕實測會超出畫面、按不到「確定」;同 afk-toggles 面板的作法。)
-      '#afk-confirm-card{width:min(380px,92vw);max-height:100%;display:flex;flex-direction:column;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);}',
-      '#afk-confirm-title{flex:none;color:#f8fafc;font-size:16px;font-weight:bold;text-align:center;margin-bottom:10px;}',
-      '#afk-confirm-msg{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;color:#cbd5e1;font-size:14px;line-height:1.7;text-align:center;margin-bottom:18px;word-break:break-word;}',
-      '#afk-confirm-req{flex:none;margin:0 0 16px;color:#cbd5e1;font-size:13px;text-align:left;line-height:1.6;}',
+      '#afk-confirm-card{width:min(380px,92vw);max-height:100%;display:flex;flex-direction:column;background:linear-gradient(180deg,#1d1711,#120e0a);border:1px solid #a6854c;border-radius:6px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.78);}',
+      '#afk-confirm-title{flex:none;color:#f6d992;font-size:16px;font-weight:bold;text-align:center;margin-bottom:10px;}',
+      '#afk-confirm-msg{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;color:#efe2c4;font-size:14px;line-height:1.7;text-align:center;margin-bottom:18px;word-break:break-word;}',
+      '#afk-confirm-req{flex:none;margin:0 0 16px;color:#e5d4b1;font-size:13px;text-align:left;line-height:1.6;}',
       '#afk-confirm-req b{color:#fbbf24;}',
       // ⚠ font-size 一定要 ≥16px:iOS Safari 對小於 16px 的輸入框會在 focus 時自動放大整頁,之後縮不回去。
-      '#afk-confirm-input{width:100%;margin-top:7px;box-sizing:border-box;background:#0b1222;border:1px solid #334155;color:#e2e8f0;border-radius:8px;padding:9px 11px;font-size:16px;font-family:inherit;}',
+      '#afk-confirm-input{width:100%;margin-top:7px;box-sizing:border-box;background:#100c08;border:1px solid #7d6238;color:#f5e6c4;border-radius:4px;padding:9px 11px;font-size:16px;font-family:inherit;}',
       '#afk-confirm-btns{flex:none;display:flex;gap:10px;}',
-      '.afk-confirm-btn{flex:1;padding:11px;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit;border:1px solid;}',
+      '.afk-confirm-btn{flex:1;padding:11px;border-radius:4px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit;border:1px solid;}',
       '.afk-confirm-btn:disabled{opacity:.4;cursor:not-allowed;}',
-      '#afk-confirm-cancel{border-color:#475569;background:#334155;color:#e2e8f0;}',
-      '#afk-confirm-cancel:active{background:#1e293b;}',
-      '#afk-confirm-ok{border-color:#d97706;background:#b45309;color:#fff;}',
-      '#afk-confirm-ok:active{background:#92400e;}',
-      '#afk-confirm-ok.danger{border-color:#dc2626;background:#b91c1c;}',
-      '#afk-confirm-ok.danger:active{background:#991b1b;}'
+      '#afk-confirm-cancel{border-color:#6b5432;background:#261f18;color:#e5d4b1;}',
+      '#afk-confirm-cancel:active{background:#1b1510;}',
+      '#afk-confirm-ok{border-color:#d4a654;background:linear-gradient(180deg,#8b6528,#5e4116);color:#fff6dc;}',
+      '#afk-confirm-ok:active{background:#523812;}',
+      '#afk-confirm-ok.danger{border-color:#dc2626;background:#991b1b;color:#fff;}',
+      '#afk-confirm-ok.danger:active{background:#7f1d1d;}'
     ].join('');
     (document.head || document.documentElement).appendChild(s);
   }
@@ -297,9 +297,10 @@
     if (!showing) return;
     showing = false;
     modal.classList.remove('open');
+    var val = inputEl ? inputEl.value : '';
     var fn = decided ? (pendingOk ? cb.onOk : cb.onCancel) : (cb.onDismiss || cb.onCancel);
     layer = null; cb = {}; pendingOk = false; decided = false;
-    if (typeof fn === 'function') { try { fn(); } catch (e) {} }
+    if (typeof fn === 'function') { try { fn(val); } catch (e) {} }
   }
   U.confirm = function (opts) {
     opts = opts || {};
@@ -322,16 +323,38 @@
     msgEl.style.textAlign = opts.align === 'left' ? 'left' : '';   // 預設維持置中;條列式訊息傳 align:'left'(置中的條列折行後會歪掉)
     // 每次開啟都重設:視窗是建一次重複用的,不清會把上一次打過的字留著＝下次一開就已解鎖
     reqText = opts.requireText || '';
-    reqEl.style.display = reqText ? '' : 'none';
-    inputEl.value = '';
+    var freeInput = !!opts.freeInput;
+    reqEl.style.display = (reqText || freeInput) ? '' : 'none';
+    inputEl.type = opts.inputType || 'text';
+    inputEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
     if (reqText) { reqLabel.innerHTML = '請輸入 <b>' + esc(reqText) + '</b> 才能繼續：'; inputEl.placeholder = reqText; }
+    else if (freeInput) { reqLabel.innerHTML = esc(opts.inputLabel || '請輸入內容：'); inputEl.placeholder = opts.placeholder || ''; }
     syncOk();
     okBtn.textContent = opts.okText || '確定';
     cancelBtn.textContent = opts.cancelText || '取消';
     okBtn.classList.toggle('danger', !!opts.danger);
     modal.classList.add('open');
     layer = U.openLayer ? U.openLayer(doClose) : null;   // ESC/返回鍵/背景=取消
-    try { okBtn.focus(); } catch (e) {}
+    try { (reqText || freeInput ? inputEl : okBtn).focus(); if (freeInput && inputEl.select) inputEl.select(); } catch (e) {}
+  };
+  U.confirmAsync = function (opts) {
+    return new Promise(function (resolve) {
+      var o = Object.assign({}, opts || {});
+      var three = !!o.threeWay;
+      o.onOk = function () { resolve(three ? 'ok' : true); };
+      o.onCancel = function () { resolve(three ? 'cancel' : false); };
+      o.onDismiss = function () { resolve(three ? 'dismiss' : false); };
+      U.confirm(o);
+    });
+  };
+  U.promptAsync = function (opts) {
+    return new Promise(function (resolve) {
+      var o = Object.assign({}, opts || {}, { freeInput: true });
+      o.onOk = function (val) { resolve(val != null ? String(val) : ''); };
+      o.onCancel = function () { resolve(null); };
+      o.onDismiss = function () { resolve(null); };
+      U.confirm(o);
+    });
   };
 })();
     } catch (e) {

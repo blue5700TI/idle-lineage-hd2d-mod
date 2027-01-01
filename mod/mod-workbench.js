@@ -80,7 +80,7 @@
         sim: { globalName: 'MOD_SIMULATOR', src: 'mod/mod-simulator.js' },
         smartafk: { globalName: 'MOD_SMART_AFK', src: 'mod/mod-smart-afk.js' },
         squad: { globalName: 'MOD_SQUAD_CMD', src: 'mod/mod-squad-cmd.js' },
-        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=afe848054e' },
+        legion: { globalName: 'MOD_LEGION_PREP', src: 'mod/mod-legion-prep.js?v=a0ec399e7f' },
         sandbox: { globalName: 'MOD_SANDBOX_RULES', src: 'mod/mod-sandbox-rules.js' }
     };
     var modLazyState = {};
@@ -2113,9 +2113,13 @@
             if (!sq) return;
             onAll('[data-sq-tpl]', 'click', function (btn) { sq.setActiveTemplateId(btn.getAttribute('data-sq-tpl')); doRerender(); });
             onEl('#mod-sq-reset', 'click', function () {
+                var doReset = function () { sq.resetLedger(); doRerender(); };
+                if (root.AFK_UI && root.AFK_UI.confirm) {
+                    root.AFK_UI.confirm({ title: '清空討伐戰績', message: '確定要清空所有討伐戰績累計紀錄？', okText: '清空', danger: true, onOk: doReset });
+                    return;
+                }
                 if (typeof confirm === 'function' && !confirm('確定要清空所有討伐戰績累計紀錄？')) return;
-                sq.resetLedger();
-                doRerender();
+                doReset();
             });
             onEl('#mod-sq-ally', 'change', function (e) { squadState.allyIdx = Math.max(0, parseInt(e.value, 10) || 0); });
             onEl('#mod-sq-item', 'change', function (e) { squadState.itemUid = e.value || ''; });
@@ -2152,7 +2156,10 @@
             var enterBtn = bodyEl.querySelector('#mod-sb-enter');
             if (enterBtn) {
                 enterBtn.addEventListener('click', async function () {
-                    if (typeof confirm === 'function' && !confirm('會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。')) return;
+                    var okSb = (root.AFK_UI && root.AFK_UI.confirmAsync)
+                        ? await root.AFK_UI.confirmAsync({ title: '進入魔改沙盒', message: '會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。', okText: '進入沙盒' })
+                        : (typeof confirm === 'function' ? confirm('會先自動備份並複製目前進度，之後重新整理進入沙盒。正式存檔不會被修改。') : true);
+                    if (!okSb) return;
                     sb.setRules(collectRulesFromUi());
                     var res = await sb.enterSandboxInBrowser();
                     if (res && !res.ok && msgEl) {

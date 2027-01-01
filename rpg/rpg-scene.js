@@ -13,7 +13,7 @@
     var SUBMODULE_DEFS = [
         { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
-        { url: 'rpg/rpg-companion-ai.js?v=15ceadc40d', globalKey: 'MOD_RPG_COMPANION_AI' },
+        { url: 'rpg/rpg-companion-ai.js?v=a66f6cca96', globalKey: 'MOD_RPG_COMPANION_AI' },
         { url: 'rpg/rpg-combat.js?v=6ec4e6c91f', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
@@ -25,7 +25,7 @@
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-assault.js?v=fcbf18db2f', globalKey: 'MOD_RPG_SIEGE_ASSAULT', optional: true },
-        { url: 'rpg/rpg-siege-hud.js?v=292ac68e43', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
+        { url: 'rpg/rpg-siege-hud.js?v=9543082668', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=3b5db4ca49', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
         { url: 'rpg/rpg-scene-entities.js?v=881e423c23', globalKey: 'MOD_RPG_SCENE_ENTITIES' },

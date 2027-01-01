@@ -3773,7 +3773,12 @@ function dismissAlly(slotN) {
         return;
     }
     let name = ally._allyName || `存檔 ${slotN}`;
-    if (!confirm(`確定要解散協力傭兵「${name}」嗎？\n（累積經驗會記入待領帳本，該角色下次載入或回村時領取）`)) return;
+    let msg = `確定要解散協力傭兵「${name}」嗎？\n（累積經驗會記入待領帳本，該角色下次載入或回村時領取）`;
+    if (window.AFK_UI && AFK_UI.confirm) {
+        AFK_UI.confirm({ title: '解散協力傭兵', message: msg, danger: true, onOk: function () { toggleAlly(slotN); } });
+        return;
+    }
+    if (!confirm(msg)) return;
     toggleAlly(slotN);
 }
 const ALLY_EQUIP_SLOT_NAME = {
@@ -4221,12 +4226,20 @@ function renderAllyNPC(div) {
 function dismissAllAllies() {
     let n = (player.allies || []).length;
     if (!n) { logSys('<span class="text-slate-400">目前沒有上場的協力傭兵。</span>'); return; }
-    if (!confirm(`確定要解除全部 ${n} 名協力傭兵嗎？\n（累積經驗會記入待領帳本，各角色下次載入或回村時領取）`)) return;
-    (player.allies || []).forEach(a => { snapshotMercPrefs(a); let m = _settleAllyExp(a, 'dismiss'); if (m) logSys(m); });   // 🤝 v3.4.23 先記住各傭兵設定 + v2.6.68 各自記一筆待領經驗（帳本制·不直接改寫來源存檔）
-    player.allies = [];
-    logSys(`<span class="text-amber-300">已解除全部協力傭兵（共 ${n} 名）。</span>`);
-    saveGame(); syncMercenaryEmploymentRegistry(true); updateUI();
-    let _c = document.getElementById('interaction-content'); if (_c) renderAllyNPC(_c);
+    let msg = `確定要解除全部 ${n} 名協力傭兵嗎？\n（累積經驗會記入待領帳本，各角色下次載入或回村時領取）`;
+    const runDismissAll = () => {
+        (player.allies || []).forEach(a => { snapshotMercPrefs(a); let m = _settleAllyExp(a, 'dismiss'); if (m) logSys(m); });   // 🤝 v3.4.23 先記住各傭兵設定 + v2.6.68 各自記一筆待領經驗（帳本制·不直接改寫來源存檔）
+        player.allies = [];
+        logSys(`<span class="text-amber-300">已解除全部協力傭兵（共 ${n} 名）。</span>`);
+        saveGame(); syncMercenaryEmploymentRegistry(true); updateUI();
+        let _c = document.getElementById('interaction-content'); if (_c) renderAllyNPC(_c);
+    };
+    if (window.AFK_UI && AFK_UI.confirm) {
+        AFK_UI.confirm({ title: '解除全部協力傭兵', message: msg, danger: true, onOk: runDismissAll });
+        return;
+    }
+    if (!confirm(msg)) return;
+    runDismissAll();
 }
 // 🔧 召喚控制戒指（acc_summon_ctrl）：裝備於任一戒指欄即生效——v3.2.19 起改為開啟召喚術選怪選單＋部分階級數量上限提高（骰19命中加成已移除·v3.2.42 修正過期註解）
 function hasSummonCtrlRing(owner) {

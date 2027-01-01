@@ -4,15 +4,26 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.6.2 Opus 實玩挖出之傲慢之塔 P0/P1 與 P2/P3 全數清零並實機覆核，待同意推送）
+## 目前狀態（2027-01-01 · v6.6.4 全遊戲 0 原生 confirm/prompt 系統彈窗＋分身整備 P1 與手機防區面板完成，待同意推送）
 
-- **最新開發完成版本為 `v6.6.2`（`0101-1330` / `code-d2e1fa1c4e45`，尚待本地 commit 與使用者親口同意後推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次改動 **待使用者親口同意後才可 `git push`**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-1330` / `code-d2e1fa1c4e45`）。
-- **品質把關進度**：經 Gemini 60 分鐘＋Claude Opus 5.6 30 分鐘雙模型互補實機試玩並全數收口 P0～P3；`verify-all.mjs` **7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`、雙簽章一致）**；已實機驗證傲慢之塔 41F 擊破彈出抉擇窗並撤離實領 `+31,717` 金幣／`+36,000` EXP（`0 errors`）。
-- **下一步**：① 待使用者同意後跑一次 `node scripts/verify-all.mjs --release` 並將本地改動一併推送至 `mod/v4-unified`；② 持續待驗證：實體手機觸控手感、整夜長掛觀測。
+- **最新開發完成版本為 `v6.6.4`（`0101-1512` / `code-feeeed95c1f3`，尚待本地 commit 與使用者親口同意後推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次改動 **待使用者親口同意後才可 `git push`**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-1512` / `code-feeeed95c1f3`）。
+- **品質把關進度**：雙簽章一致，`verify-all.mjs` **7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`）**；全專案所有 23 處（匯入 4 合 1＋其餘 19 處）瀏覽器原生 `confirm()`/`prompt()` 已全面改接古典暗金遊戲內彈窗。
+- **下一步**：① 待使用者同意後提交本地 commit，並跑一次 `node scripts/verify-all.mjs --release` 推送至 `mod/v4-unified`；② 持續待驗證：實體手機觸控手感、整夜長掛觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.6.4 全遊戲零瀏覽器原生 confirm/prompt 系統彈窗化（0101-1512 · Antigravity 實作）**
+  - **統一升級古典暗金網頁彈窗基礎設施（`core/offline-engine.js`）**：將 `AFK_UI.confirm` 去藍灰升級為全站統一的古典暗金風格，支援自由輸入框（`freeInput`／`inputType`／`defaultValue`），新增 `AFK_UI.confirmAsync()` 與 `AFK_UI.promptAsync()`。
+  - **全專案 19 處原生 `confirm()`/`prompt()` 全面接管（`js/13-shop-save.js`、`js/08-items-equip.js`、`js/06-status-allies.js`、`js/11-world-map.js`、`js/30-siege-v2.js`、`js/28-pvp-arena.js`、`core/items-economy.js`、`mod/mod-workbench.js`、`mod/mod-bootstrap.js`）**：涵蓋刪角輸入確認（合併為單一 `requireText` 危險窗）、經典硬核模式、妖精轉屬性、無簽章匯入、萬能藥／經驗道具批量數量輸入、靈魂之球二選一（點背景不誤選）、解散單名／全部傭兵、攻城宣戰、取消追蹤、更換精通、肯特城戰開戰／放棄、PVP 名片簽章、賣裝確認、清空戰績、進入沙盒與還原快照，僅保留無 `AFK_UI` 早期降級路徑。
+  - **驗證**：雙簽章（`0101-1512` / `code-feeeed95c1f3`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`）**。
+
+- **v6.6.3 匯入存檔 4 合 1 網頁彈窗＋分身整備 P1 修復＋手機防區面板與高光清理（0101-1436 · Antigravity 實作）**
+  - **匯入存檔 4 合 1 古典暗金網頁勾選彈窗（`js/13-shop-save.js`）**：徹底移除匯入存檔時連續彈出的 4 個瀏覽器原生 `window.confirm()`（共用倉庫、寵物名冊、龍之鑽石、血盟資料），改為單一個遊戲內 `#l1-import-shared-modal` 勾選彈窗（含「取消匯入／僅匯入角色／確認匯入」），杜絕在 T3 Code Beta 或瀏覽器桌面連跳系統彈窗。
+  - **P1 分身整備載入失敗根治（`mod/mod-legion-prep.js`）**：修正 `findEmployerForSlot` 誤呼叫不存在的 `readSlotRole`（改為真實存在的 `readRawSlotPayload` 並加 `try/catch` 防呆），徹底修復「連衝強化 → 組隊分身整備」載入失敗並正確將無自訂名雇主顯示為職業名（如 `槽 1 王族`）。
+  - **P2/P3 收口（`rpg/rpg-siege-hud.js`、`rpg/rpg-companion-ai.js`）**：於 `@media (max-width:768px)` 將攻守城右上 `#rpg-siege-lane-hud` 由 `248px` 收斂至 `168px` 不再遮擋手機大半戰場；`clearHighlightBannerTimer()` 切圖／離場時同步清空 `.rpg-hl-t` 與 `.rpg-hl-s` 殘留文字。
+  - **驗證**：雙簽章（`0101-1436` / `code-52695121dc52`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`）**；瀏覽器實機確認匯入單一網頁彈窗（0 原生 `confirm`）。
 
 - **v6.6.2 修復 Opus 實機試玩挖出之傲慢之塔 P0 中斷＋P1 巴風特污染＋P2/P3 體驗收口（0101-1330 · Antigravity 實作）**
   - **P0 傲慢之塔 41F 中斷與獎勵未入帳根治（`rpg/rpg-combat.js`）**：`normalizeRush()` 放行 `rushId === 'toi_expedition'`（預設 `stageTotal: 7`），不再將傲慢之塔遠征狀態清空，徹底修復打完 41F 跳單王戰報、2～7 層進不去與金幣／EXP／道具未入帳問題。
