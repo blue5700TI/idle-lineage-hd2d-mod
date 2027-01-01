@@ -29,6 +29,7 @@
   box-shadow: 0 2px 5px rgba(0,0,0,0.85) !important;
 }
 #main-menu > #btn-start-menu {
+  grid-column: 1 / -1; justify-self: center; width: 50% !important;
   background: url("../rpg/ui/l1_login_plaque_primary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;
   border: 0 !important; border-image: none !important; box-shadow: none !important;
   filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));
@@ -36,16 +37,7 @@
   color: #fff2cf !important; font-size: clamp(12px, 1.18vw, 17px) !important; letter-spacing: 1px;
   image-rendering: auto;
 }
-#main-menu > #mod-login-rpg-btn {
-  margin-top: 0 !important;
-  background: url("../rpg/ui/l1_login_plaque_secondary_hd.png?v=l1hd3") center / 100% 100% no-repeat transparent !important;
-  border: 0 !important; border-image: none !important; box-shadow: none !important;
-  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.9));
-  min-height: clamp(36px, 3.9vw, 48px) !important; padding: 0 12px !important;
-  color: #efe4cc !important; font-size: clamp(12px, 1.15vw, 16px) !important; letter-spacing: 0.8px;
-  image-rendering: auto;
-}
-#main-menu > #btn-start-menu:hover, #main-menu > #mod-login-rpg-btn:hover {
+#main-menu > #btn-start-menu:hover {
   filter: brightness(1.14) drop-shadow(0 0 8px rgba(242,202,110,0.45)); color: #fff9e6 !important;
 }
 #main-menu > #btn-vfx-toggle, #main-menu > #btn-vfxnum-toggle {
@@ -85,7 +77,8 @@
     left: 8% !important; top: 31% !important; width: 84% !important;
     gap: 8px !important;
   }
-  #main-menu > #btn-start-menu, #main-menu > #mod-login-rpg-btn {
+  #main-menu > #btn-start-menu {
+    width: 70% !important;
     min-height: 44px !important; font-size: 14px !important;
   }
 }

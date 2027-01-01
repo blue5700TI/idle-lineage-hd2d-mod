@@ -154,7 +154,6 @@
             '  html.l1-integrated #map-view-panel > .panel-header > div > button{padding:3px 7px !important;font-size:12px !important;min-width:0 !important;}',
             '  html.l1-integrated #map-view-panel > .panel-header select{font-size:12px !important;padding:3px 6px !important;max-width:136px;}',
             '}',
-            'html.l1-integrated #mod-login-rpg-btn{margin-top:6px;width:100%;padding:8px 12px;font-weight:700;cursor:pointer;}',
             'html.l1-integrated #mod-assist-badge{margin-left:auto;margin-right:4px;background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:3px;line-height:1.3;}',
             'html.l1-integrated #mod-assist-badge-m{background:#1e293b;color:#fde68a;border:1px solid #475569;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:2px;margin-left:4px;}',
             'html.l1-integrated #mod-assist-badge[data-level="high"],html.l1-integrated #mod-assist-badge-m[data-level="high"]{border-color:#ef4444;color:#fecaca;}',
@@ -1028,26 +1027,6 @@
             var pandoraBtn = document.getElementById('btn-pandora-shortcut');
             if (pandoraBtn && pandoraBtn.parentNode === hdrRight) hdrRight.insertBefore(btn, pandoraBtn);
             else hdrRight.insertBefore(btn, hdrRight.firstChild);
-        }
-
-        var menu = document.getElementById('main-menu');
-        if (menu && !document.getElementById('mod-login-rpg-btn')) {
-            var lBtn = document.createElement('button');
-            lBtn.type = 'button';
-            lBtn.id = 'mod-login-rpg-btn';
-            lBtn.className = 'btn';
-            lBtn.textContent = '2D 討伐殿堂';
-            lBtn.addEventListener('pointerenter', triggerRpgWarmup, { once: true });
-            lBtn.addEventListener('focus', triggerRpgWarmup, { once: true });
-            lBtn.addEventListener('click', function () {
-                triggerRpgWarmup();
-                if (root.MOD_RPG && typeof root.MOD_RPG.open === 'function') root.MOD_RPG.open();
-            });
-            var startBtn = document.getElementById('btn-start-menu');
-            var stgWrap = document.getElementById('afk-stg-wrap');
-            if (startBtn && startBtn.parentNode === menu) menu.insertBefore(lBtn, startBtn.nextSibling);
-            else if (stgWrap && stgWrap.parentNode === menu) menu.insertBefore(lBtn, stgWrap);
-            else menu.appendChild(lBtn);
         }
     }
 

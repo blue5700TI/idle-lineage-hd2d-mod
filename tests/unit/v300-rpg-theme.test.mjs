@@ -421,7 +421,7 @@ test('v3.0-Tier2-Login-HD: all 16 Tier-2 HD UI PNGs match dimensions, login plaq
     }
 
     const shellSrc = readFileSync(join(ROOT, 'mod/mod-shell-integrate.js'), 'utf8');
-    assert.ok(shellSrc.includes("menu.insertBefore(lBtn, startBtn.nextSibling)"), 'Login RPG plaque button must be placed right after #btn-start-menu');
+    assert.equal(shellSrc.includes('mod-login-rpg-btn'), false, '首頁只留「開始遊戲」，討伐殿堂一律從遊戲內進入');
     assert.equal(shellSrc.includes('📖 怪物/掉落查詢'), false, 'extraTools dex label must not contain emoji');
     assert.equal(shellSrc.includes('📚 遊戲小百科'), false, 'extraTools wiki label must not contain emoji');
 

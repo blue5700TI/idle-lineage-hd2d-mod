@@ -768,13 +768,13 @@ body.afk-invlist .classic-inventory-viewport > .list-item:has(.classic-item-flag
 .mod-wb-host button:not([disabled]) {
   border-radius: 1px;
 }
-#mod-inline-rpg-btn, #mod-login-rpg-btn {
+#mod-inline-rpg-btn {
   border: 5px solid #b5945c; border-image: url("../rpg/ui/l1_btn_active_9slice_hd.png?v=l1hd3") 16 fill / 5px stretch; background-color: #46331b; border-radius: 0; image-rendering: auto;
   background-image: none;
   color: #fff4d6; text-shadow: 1px 1px 0 #000;
   box-shadow: 0 2px 6px rgba(0,0,0,0.88), 0 0 8px rgba(212,164,74,0.2);
 }
-#mod-inline-rpg-btn:hover, #mod-login-rpg-btn:hover {
+#mod-inline-rpg-btn:hover {
   filter: brightness(1.18); color: #fff6db;
 }
 #mod-assist-badge, #mod-assist-badge-m, #mod-wh-sidebyside-btn {
