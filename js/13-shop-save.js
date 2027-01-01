@@ -284,10 +284,15 @@ function renderShopItems() {
         return;
     }
     
+    let goldEl = document.createElement('div');
+    goldEl.className = 'shop-gold-bar';
+    goldEl.innerHTML = '<span>持有金幣 <b id="shop-gold"></b></span><span id="shop-msg" role="status"></span>';
+    listDiv.appendChild(goldEl);
+
     ids.forEach(id => {
         let d = DB.items[id];
         let el = document.createElement('div');
-        el.className = 'list-item bg-slate-800 rounded mb-2 border border-slate-700 p-3 hover:bg-slate-750 transition-colors';
+        el.className = 'shop-row list-item bg-slate-800 rounded mb-2 border border-slate-700 p-3 hover:bg-slate-750 transition-colors';
         el.style.cssText = 'display:flex !important; justify-content:space-between !important; align-items:center !important; width:100% !important; box-sizing:border-box !important;';
         let imgUrl = getIconUrl(d);
         let glowClass = getGlowClass(null, d);
@@ -304,12 +309,13 @@ function renderShopItems() {
                 <div class="w-12 h-12 bg-slate-900 rounded border border-slate-600 flex items-center justify-center shrink-0 tip-host">
                     <img src="${imgUrl}" onerror="this.style.display='none';" class="w-10 h-10 object-contain pointer-events-none ${glowClass}">
                 </div>
-                <div class="flex flex-col items-start gap-1.5">
-                    <span class="${getItemColor({ id })} font-bold text-lg leading-none truncate">
+                <div class="shop-row-text flex flex-col items-start gap-1.5">
+                    <span class="shop-row-name ${getItemColor({ id })} font-bold text-lg leading-none truncate">
                         ${nameDisp}${learned ? ' <span class="text-slate-500 text-xs font-normal">已習得</span>' : (cantLearn ? ' <span class="text-red-500 text-xs font-normal">無法學習</span>' : '')}
                     </span>
                     <div class="flex items-center gap-2">
                         <span class="text-yellow-400 font-bold text-base leading-none">${priceDisp} 金幣</span>
+                        <span class="shop-own text-slate-400 text-xs leading-none" data-shop-own="${id}"></span>
                         <span class="text-slate-400 text-xs hidden md:block leading-none">${d.d || ''}</span>
                     </div>
                 </div>
@@ -324,6 +330,20 @@ function renderShopItems() {
                    </div>` }
         `;
         listDiv.appendChild(el);
+    });
+    refreshShopHoldings();
+}
+
+// 只更新金幣與持有數，不重建清單（保留玩家填好的數量）
+function refreshShopHoldings(msg) {
+    let goldEl = document.getElementById('shop-gold');
+    if (!goldEl) return;
+    goldEl.textContent = Math.floor(player.gold || 0).toLocaleString();
+    let msgEl = document.getElementById('shop-msg');
+    if (msgEl) msgEl.textContent = msg || '';
+    document.querySelectorAll('#shop-items-list [data-shop-own]').forEach(el => {
+        let n = player.inv.reduce((sum, i) => sum + (i.id === el.dataset.shopOwn ? (i.cnt || 1) : 0), 0);
+        el.textContent = n ? `持有 ${n.toLocaleString()}` : '';
     });
 }
 

@@ -435,6 +435,7 @@
                         var fDef = AUTHENTIC_DK_8DIR_MORPHS[app.morph];
                         var fDir = p.dir8 != null ? p.dir8 : 4;
                         var fAngle = 0;
+                        var fWalkIdx = -1;
                         if (ui.playerHurtTtl > 0 && !p.moving && (fDef.hurt || 0) > 0) {
                             var fhIdx = Math.min(fDef.hurt - 1, Math.floor((1 - ui.playerHurtTtl / 0.24) * fDef.hurt));
                             var fhKey = fDef.prefix + '_d' + fDir + '_hurt_' + fhIdx;
@@ -453,7 +454,7 @@
                             var fWalkRate = fDef.prefix === 'shelob8' ? (MORPH_WALK_FRAMES_PER_TILE * 1.35) : MORPH_WALK_FRAMES_PER_TILE;
                             var fwIdx = Math.floor(ui.gridWalkDist * fWalkRate) % fDef.walk;
                             var fwKey = fDef.prefix + '_d' + fDir + '_walk_' + fwIdx;
-                            if (this.hasTex(fwKey)) activeTexKey = fwKey;
+                            if (this.hasTex(fwKey)) { activeTexKey = fwKey; fWalkIdx = fwIdx; }
                         } else {
                             var fiIdx = ui.quality === 'powersave' ? 0 : (Math.floor(performance.now() * 0.0055) % fDef.idle);
                             var fiKey = fDef.prefix + '_d' + fDir + '_idle_' + fiIdx;
@@ -474,7 +475,8 @@
                         this.playerSprite.setFlipX(false).setAngle(fAngle);
                         if (activeTexKey) this.setSpriteTex(this.playerSprite, activeTexKey);
                         var fMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
-                        this.applySpriteOrigin(this.playerSprite, fMet ? fMet.originX : 0.5, fMet ? fMet.originY : 0.85, false);
+                        var fOrig = this.getSpr8Origin(fDef, fDir, activeTexKey, fWalkIdx);
+                        this.applySpriteOrigin(this.playerSprite, fOrig.ox, fOrig.oy, false);
                         var fScale = ui.quality === 'hd2d' ? 1.12 : 0.98;
                         this.playerSprite.setScale(fScale);
                         var fIdleMet = this.getTextureMetrics(fDef.prefix + '_d' + fDir + '_idle_0') || fMet;
@@ -959,6 +961,7 @@
                             var sDef8 = AUTHENTIC_SPR_8DIR_DEFS[m.name];
                             var s8Dir = isMobMoving ? (m.dir8 != null ? m.dir8 : faceDir8) : faceDir8;
                             var s8TexKey = null;
+                            var s8WalkIdx = -1;
                             if (vis.atkAnimTtl > 0.06) {
                                 var s8aCnt = sDef8.atk || 4;
                                 var s8aIdx = Math.min(s8aCnt - 1, Math.floor((1 - vis.atkAnimTtl / mobAtkDur) * s8aCnt));
@@ -974,7 +977,7 @@
                                 var s8Cad = (m.name === '夏洛伯') ? (MOB_WALK_FRAMES_PER_TILE * 1.35) : MOB_WALK_FRAMES_PER_TILE;
                                 var s8wIdx = Math.floor(vis.gridWalkDist * s8Cad) % s8wCnt;
                                 var s8wKey = sDef8.prefix + '_d' + s8Dir + '_walk_' + s8wIdx;
-                                if (this.hasTex(s8wKey)) s8TexKey = s8wKey;
+                                if (this.hasTex(s8wKey)) { s8TexKey = s8wKey; s8WalkIdx = s8wIdx; }
                             } else {
                                 var s8iCnt = sDef8.idle || 2;
                                 var s8iIdx = isPowerSave ? 0 : (Math.floor((time * 0.0048) + m.phase) % s8iCnt);
@@ -988,7 +991,8 @@
                             vis.sprite.setFlipX(false);
                             if (s8TexKey) this.setSpriteTex(vis.sprite, s8TexKey);
                             var s8Met = s8TexKey ? this.getTextureMetrics(s8TexKey) : null;
-                            this.applySpriteOrigin(vis.sprite, s8Met ? s8Met.originX : 0.5, s8Met ? s8Met.originY : 0.85, false);
+                            var s8Orig = this.getSpr8Origin(sDef8, s8Dir, s8TexKey, s8WalkIdx);
+                            this.applySpriteOrigin(vis.sprite, s8Orig.ox, s8Orig.oy, false);
                             var s8Scale = ui.quality === 'hd2d' ? (m.role === 'boss' ? 1.22 : (m.role === 'elite' ? 1.12 : 1.04)) : (m.role === 'boss' ? 1.06 : (m.role === 'elite' ? 0.96 : 0.88));
                             vis.sprite.setScale(s8Scale);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);

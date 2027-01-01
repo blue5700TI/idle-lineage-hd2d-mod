@@ -1033,6 +1033,23 @@
                 return origins[fClamped];
             },
 
+            // 真 8 向精靈每格都是貼邊裁切：走路時以頭頂高度定垂直位置，避免逐格以腳底貼地造成上下彈跳；
+            // 死亡騎士系的光劍會把質心拉偏，水平改對齊頭部（其餘變身含雙翼／坐騎，質心較穩）。
+            getSpr8Origin: function (def, dir8, texKey, walkIdx) {
+                var met = texKey ? this.getTextureMetrics(texKey) : null;
+                if (!met) return { ox: 0.5, oy: 0.85 };
+                if (walkIdx < 0) return { ox: met.originX, oy: met.originY };
+                var cnt = def.walk || 4;
+                var base = def.prefix + '_d' + dir8 + '_walk_';
+                var seq = this.getWalkSeqOriginFast('spr8:' + base, walkIdx, function () {
+                    var ks = [];
+                    for (var i = 0; i < cnt; i++) ks.push(base + i);
+                    return ks;
+                });
+                var isDk = def.prefix === 'dk8' || def.prefix === 'fdk8';
+                return { ox: isDk && met.headCenterX != null ? Math.max(0.05, Math.min(0.95, met.headCenterX / met.width)) : met.originX, oy: seq.oy };
+            },
+
             // 取得職業待機真實靴底錨點（自動扣除 d2/d3 單手垂劍向下超出靴底之高度）
             getClassIdleAnchor: function (avName, wkName, dir8) {
                 var wKey = 'cls_' + avName + '_' + wkName + '_idle_' + dir8;

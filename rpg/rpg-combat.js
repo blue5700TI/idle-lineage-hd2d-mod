@@ -1080,7 +1080,7 @@
             function castFirst(list) { return list.some(cast); }
 
             var breaker = skills.find(function (s) { return s.interruptBoss; });
-            var ultReady = tgt.role === 'boss' && state.synergy.energy >= SYNERGY_MAX && state.simTimeSec >= (state.synergy.cdUntil || 0);
+            var ultReady = (tgt.role === 'boss' || tgt.siegeRole || tgt.siegeGroup) && state.synergy.energy >= SYNERGY_MAX && state.simTimeSec >= (state.synergy.cdUntil || 0);
             if (tgt.castState && tgt.castState.duration > 0) {
                 if (castFirst(skills.filter(function (s) { return s.interruptBoss; }))) return;
                 if (ultReady && dispatchCommand({ type: 'cast_synergy_ultimate' }).ok) return;
@@ -4941,6 +4941,22 @@
             return best;
         }
 
+        // 守城：攻城砲每發約打掉守護塔 800 血，優先處理；正在蓄力的最優先
+        function findSiegeThreat(chargingOnly) {
+            var best = null;
+            var bestS = Infinity;
+            for (var i = 0; i < state.mobs.length; i++) {
+                var m = state.mobs[i];
+                if (m.siegeRole !== 'artillery' || m.state === MOB_STATES.DEAD || m.invulnerable) continue;
+                if (chargingOnly && !m.artilleryCast) continue;
+                var d = dist2D(player.u, player.v, m.u, m.v);
+                if (d > 18) continue;
+                var s = d - (m.artilleryCast ? 100 : 0);
+                if (s < bestS) { bestS = s; best = m; }
+            }
+            return best;
+        }
+
         function isPlayerStunned() {
             return !player.dead && player.stunUntil > state.simTimeSec;
         }
@@ -5738,6 +5754,38 @@
             return out;
         }
 
+        // 手動走位卡在階梯狀牆角時，往輸入方向兩側找最近的繞行點；正面頂牆找不到就照常停住
+        function planCornerSlide(du, dv) {
+            state.cornerSlide = null;
+            if (!map || !iso || state.simTimeSec < (state.cornerSlideRetryAt || 0)) return false;
+            var best = null;
+            [40, -40, 70, -70].forEach(function (deg) {
+                var r = deg * Math.PI / 180;
+                var tu = player.u + (du * Math.cos(r) - dv * Math.sin(r)) * 1.5;
+                var tv = player.v + (du * Math.sin(r) + dv * Math.cos(r)) * 1.5;
+                if (!canWalkPoint(tu, tv)) return;
+                var res = iso.findPath(map, player.u, player.v, Math.floor(tu), Math.floor(tv));
+                if (!res || !res.found || !res.path || !res.path.length || res.path.length > 4) return;
+                var cost = res.path.length + Math.abs(deg) / 100;
+                if (!best || cost < best.cost) best = { cost: cost, path: res.path };
+            });
+            if (!best) { state.cornerSlideRetryAt = state.simTimeSec + 0.2; return false; }
+            state.cornerSlide = { du: du, dv: dv, pts: best.path.map(function (p) { return { u: p.u + 0.5, v: p.v + 0.5 }; }) };
+            return true;
+        }
+
+        function followCornerSlide(du, dv, step) {
+            var sl = state.cornerSlide;
+            if (!sl) return false;
+            if (!sl.pts.length || sl.du * du + sl.dv * dv < 0.97) { state.cornerSlide = null; return false; }
+            var pt = sl.pts[0];
+            var bu = player.u, bv = player.v;
+            if (moveEntityToward(player, pt.u, pt.v, step, 1) || dist2D(player.u, player.v, pt.u, pt.v) < 0.08) sl.pts.shift();
+            if (Math.hypot(player.u - bu, player.v - bv) > 1e-4) return true;
+            state.cornerSlide = null;
+            return false;
+        }
+
         function stepOnce(dtSec) {
             // 先快照上一邏輯步位置供渲染幀間插值（不影響任何邏輯計算）
             player.prevU = player.u;
@@ -5826,8 +5874,10 @@
                 }
                 if (activeOrb && (!curTgt || !curTgt.isHealOrb)) {
                     dispatchCommand({ type: 'select_mob', mobUid: activeOrb.uid });
+                } else if (curTgt && curTgt.state !== MOB_STATES.DEAD && !curTgt.artilleryCast && findSiegeThreat(true)) {
+                    dispatchCommand({ type: 'select_mob', mobUid: findSiegeThreat(true).uid });
                 } else if (!curTgt || curTgt.state === MOB_STATES.DEAD) {
-                    var near = findNearestAliveMob(18);
+                    var near = findSiegeThreat() || findNearestAliveMob(18);
                     if (near) dispatchCommand({ type: 'select_mob', mobUid: near.uid });
                 }
                 stepAutoCast();
@@ -5835,6 +5885,7 @@
 
             // 鍵盤／滑鼠長按手動連續移動（2:1 螢幕等速 + 貼牆滑動，僅在真實位移時才播放走路步態）
             var isManualMoving = false;
+            if (!state.manualMoveVec) state.cornerSlide = null;
             var pStunned = isPlayerStunned();
             if (pStunned) player.moving = false;
             if (!player.dead && !pStunned && state.manualMoveVec) {
@@ -5855,8 +5906,22 @@
                     var nv = player.v + dv * step;
                     if (iso && iso.screenVecToDir8) player.dir8 = iso.screenVecToDir8(nx, ny);
                     var movedAny = false;
-                    if (canWalkPoint(nu, player.v)) { player.u = nu; movedAny = true; }
-                    if (canWalkPoint(player.u, nv)) { player.v = nv; movedAny = true; }
+                    // 尋路與擊退可能把人停在貼牆的緩衝區內，此時只看目標格能不能走，避免整個人黏住
+                    var canStep = canWalkPoint(player.u, player.v) ? canWalkPoint : function (u, v) {
+                        return !map || map.isWalkable(Math.floor(u), Math.floor(v));
+                    };
+                    if (!followCornerSlide(du, dv, step)) {
+                        var okU = canStep(nu, player.v);
+                        var okV = canStep(okU ? nu : player.u, nv);
+                        // 只剩單軸能動、但畫面上會往輸入的反方向滑時不採用，改找繞行點
+                        if (okU && !okV && du * (nx + ny * 0.5) < 0) okU = false;
+                        if (okV && !okU && dv * (ny * 0.5 - nx) < 0) okV = false;
+                        if (okU) { player.u = nu; movedAny = true; }
+                        if (okV) { player.v = nv; movedAny = true; }
+                        if (!movedAny && planCornerSlide(du, dv)) movedAny = followCornerSlide(du, dv, step);
+                    } else {
+                        movedAny = true;
+                    }
                     player.moving = movedAny;
                     isManualMoving = true;
                 }

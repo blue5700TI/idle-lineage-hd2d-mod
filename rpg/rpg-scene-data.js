@@ -578,8 +578,8 @@
 
     var BASE_WALK_SPEED = 4.0;
     var MORPH_WALK_SPEED = 4.6;
-    var PLAYER_WALK_FRAMES_PER_TILE = 3.2;
-    var MORPH_WALK_FRAMES_PER_TILE = 3.2;
+    var PLAYER_WALK_FRAMES_PER_TILE = 2.2; // 每秒約 9～10 張；再高腿會快轉、再低會滑步
+    var MORPH_WALK_FRAMES_PER_TILE = 2.1;
     var MOB_WALK_FRAMES_PER_TILE = 3.4;
     var MORPH_PRESETS = [null, '死亡騎士', '烈焰的死亡騎士', '黑長者', '巴風特', '思克巴', '黑騎士', '石頭高崙', '骷髏弓箭手', '夏洛伯', '真夏納男騎士', '骷髏', '妖魔巡守', '食人妖精'];
     var ANIM_DIR_SFX3 = ['2', 'F', '', '', '', '', '2', '2'];

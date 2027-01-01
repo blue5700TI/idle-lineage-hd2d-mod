@@ -3524,3 +3524,16 @@ button.classic-skill-cell { cursor:pointer; }
 #tab-clan .clan-dip-war,    .clan-dip-war    { color: #fca5a5; }                                  /* 我方宣戰：淺紅 */
 #tab-clan .clan-dip-enemy,  .clan-dip-enemy  { color: #fca5a5; }                                  /* 對方宣戰：淺紅 */
 #tab-clan .clan-dip-mutual, .clan-dip-mutual { color: #dc2626; text-shadow: 0 0 6px rgba(220,38,38,.55); }   /* 互相宣戰：深紅＋微光 */
+
+/* 商店：金幣列固定在頂端；手機窄欄讓名稱換行，不被數量欄蓋住 */
+.shop-gold-bar { position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; gap:8px; padding:6px 10px; margin-bottom:8px; background:#1a140d; border:1px solid #6b5234; color:#d8c8a2; font-size:13px; }
+.shop-gold-bar b { color:#facc15; }
+#shop-msg { color:#fde68a; text-align:right; }
+.shop-row-text { min-width:0; }
+@media (max-width:768px) {
+  .shop-row .shop-row-name { white-space:normal; overflow:visible; font-size:16px; line-height:1.2; }
+  .shop-row .shop-row-text > div { flex-wrap:wrap; gap:3px 8px; }
+  .shop-row > div:first-child { gap:10px; }
+  .shop-row input[type=number] { width:48px; }
+  .shop-row .btn { padding-left:12px; padding-right:12px; }
+}

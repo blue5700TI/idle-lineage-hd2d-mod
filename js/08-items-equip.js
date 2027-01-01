@@ -1142,8 +1142,15 @@ function consume(item) {
     renderTabs();
 }
 
+// 商店視窗蓋住日誌，結果同時寫在商店的金幣列
+function shopNotice(msg) {
+    logSys(msg);
+    if (typeof refreshShopHoldings === 'function') refreshShopHoldings(msg);
+}
+
 function buyItem(id, qty) {
-    qty = Math.max(1, Math.floor(Number(qty) || 1));   // 數量正規化，至少 1
+    qty = qty === undefined ? 1 : Math.floor(Number(qty));   // 技能書等單件購買不帶數量
+    if (!(qty >= 1)) { shopNotice('數量請填 1 以上。'); return; }
 
     // 箭 / 銀箭：一「份」= 1000，單價固定，qty 代表份數（🚫 v3.2.17 肉已隨舊項圈系統移除）
     let bundle = (id === 'wpn_5')        ? { unit: 100, amount: 1000, n: '箭',   suffix: '根' }
@@ -1151,10 +1158,10 @@ function buyItem(id, qty) {
                : null;
     if (bundle) {
         let cost = shopPrice(bundle.unit) * qty;
-        if (player.gold < cost) { logSys(`金幣不足。`); return; }
+        if (player.gold < cost) { shopNotice(`金幣不足。`); return; }
         player.gold -= cost;
         gainItem(id, bundle.amount * qty, true, true);
-        logSys(`購買了 ${bundle.n} (${(bundle.amount * qty).toLocaleString()}${bundle.suffix})。`);
+        shopNotice(`購買了 ${bundle.n} (${(bundle.amount * qty).toLocaleString()}${bundle.suffix})。`);
         updateUI();
         return;
     }
@@ -1162,10 +1169,10 @@ function buyItem(id, qty) {
     // 一般物品：單價 p × 數量
     let p = shopPrice(DB.items[id].p || 0);
     let cost = p * qty;
-    if (player.gold < cost) { logSys(`金幣不足。`); return; }
+    if (player.gold < cost) { shopNotice(`金幣不足。`); return; }
     player.gold -= cost;
     gainItem(id, qty, true, true);
-    logSys(`購買了 ${DB.items[id].n}${qty > 1 ? ` ×${qty}` : ''}。`);
+    shopNotice(`購買了 ${DB.items[id].n}${qty > 1 ? ` ×${qty}` : ''}。`);
     updateUI();
 }
 

@@ -2217,6 +2217,7 @@
                     siegeEntryScope: entryScope
                 });
                 if (swOk === false) throw new Error('switch_map_failed');
+                if (scene.siegeHudCtrl && scene.siegeHudCtrl.coverEntry) await scene.siegeHudCtrl.coverEntry(modeLabel);
                 if (engine.setAutoCombat) engine.setAutoCombat(true);
                 try { resetHallTactics(); syncBossHallTactics(true); } catch (eSgT) {}
                 appendLog(isWindwoodAssault

@@ -14,21 +14,21 @@
         { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-companion-ai.js?v=b425b01a9a', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=073de70eb0', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=730e0aa4f1', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
-        { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
+        { url: 'rpg/rpg-scene-data.js?v=68630c0960', globalKey: 'MOD_RPG_DATA' },
         { url: 'rpg/rpg-scene-hud.js?v=8a361e44cc', globalKey: 'MOD_RPG_SCENE_HUD' },
-        { url: 'rpg/rpg-scene-hall-modal.js?v=005a947e1b', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
+        { url: 'rpg/rpg-scene-hall-modal.js?v=1f9a701893', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=188705c945', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-assault.js?v=fcbf18db2f', globalKey: 'MOD_RPG_SIEGE_ASSAULT', optional: true },
-        { url: 'rpg/rpg-siege-hud.js?v=9543082668', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=3b5db4ca49', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-siege-hud.js?v=7f7c0cfce6', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
+        { url: 'rpg/rpg-scene-assets.js?v=b5585c9c26', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=881e423c23', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-entities.js?v=89cfa93ad0', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=eebf4ace5f', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
@@ -621,7 +621,7 @@
             {
             create: function () {
                 ctx.sceneRef = this;
-                this._boundsCache = new Map();
+                this._boundsCache = new Map(); this._ingestedBundles = new Set(); // 兩者必須同時清空，否則預載階段讀入的定位資料會遺失
                 this._baseAnchorCache = new Map();
                 this._walkSeqCache = new Map();
                 this._mobWalkCache = new Map();

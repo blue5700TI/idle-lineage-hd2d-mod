@@ -41,11 +41,13 @@
         var st = document.createElement('style');
         st.id = 'rpg-siege-hud-style';
         st.textContent = ''
-            + '#rpg-siege-lane-hud{position:absolute;top:64px;right:12px;width:248px;z-index:26;pointer-events:auto;'
+            + '#rpg-siege-lane-hud{position:absolute;top:64px;right:160px;width:248px;z-index:26;pointer-events:auto;'
             + 'background:linear-gradient(180deg,rgba(22,17,12,0.94),rgba(12,9,7,0.96));'
             + 'border:1px solid #9a7b42;box-shadow:0 4px 16px rgba(0,0,0,0.68),inset 0 0 0 1px rgba(246,210,126,0.16);'
             + 'color:#efe2c4;font-family:"Microsoft JhengHei","PMingLiU",serif;font-size:11px;padding:7px 8px;display:none;}'
-            + '@media (max-width:768px){#rpg-siege-lane-hud{top:56px;right:6px;width:168px;padding:5px 6px;font-size:10px;}}'
+            + '@media (max-width:768px){#rpg-siege-lane-hud{top:146px;right:6px;width:150px;padding:4px 5px;font-size:10px;}#rpg-siege-lane-hud .rpg-sg-head{flex-wrap:wrap;gap:2px;}#rpg-siege-lane-hud .rpg-sg-lane{padding:2px 5px;}#rpg-siege-lane-hud .rpg-sg-lane-def{display:none;}}'
+            + '#rpg-siege-entry-cover{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;'
+            + 'background:#0c0907;color:#fde68a;font-size:16px;letter-spacing:1px;pointer-events:auto;}'
             + '.rpg-sg-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(154,123,66,0.45);padding-bottom:4px;margin-bottom:5px;}'
             + '.rpg-sg-title{font-weight:700;color:#fde68a;font-size:12px;letter-spacing:0.4px;}'
             + '.rpg-sg-badge{font-size:10px;padding:1px 5px;border:1px solid #b45309;background:rgba(120,53,15,0.55);color:#fde68a;}'
@@ -350,7 +352,36 @@
             if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
         }
 
-        return { sync: sync, destroy: destroy };
+        // 圖還沒到的怪物會先畫成色點（沒有 setTexture）
+        function mobsDrawn(sc) {
+            var ok = true;
+            if (sc.mobVisuals) sc.mobVisuals.forEach(function (v) { if (v && v.sprite && !v.sprite.setTexture) ok = false; });
+            return ok;
+        }
+
+        // 進場遮幕：戰場底圖與守軍圖還在載入時先遮住場景並暫停戰鬥，最多等 4 秒
+        function coverEntry(title) {
+            var sc = ctx.sceneRef;
+            var bd = ctx.mapData && ctx.mapData.backdrop;
+            if (!sc || !sc.textures || !sc.load || !ctx.hud || !ctx.hud.ui || !bd) return Promise.resolve(false);
+            var el = document.createElement('div');
+            el.id = 'rpg-siege-entry-cover';
+            el.textContent = title + '　載入中…';
+            ctx.hudLayer.insertBefore(el, ctx.hudLayer.firstChild);
+            ctx.hud.ui.rushModalOpen = true;
+            var startAt = Date.now();
+            return new Promise(function (resolve) {
+                (function poll() {
+                    var ready = !sc.textures || !sc.load || (sc.textures.exists(bd.key) && mobsDrawn(sc));
+                    if (!ready && Date.now() - startAt < 4000 && el.parentNode) { setTimeout(poll, 60); return; }
+                    ctx.hud.ui.rushModalOpen = false;
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                    resolve(true);
+                })();
+            });
+        }
+
+        return { sync: sync, destroy: destroy, coverEntry: coverEntry };
     }
 
     return {
