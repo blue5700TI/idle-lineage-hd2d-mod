@@ -1428,6 +1428,16 @@
             var offlineMs = (!isCur && offlineEnabled && afkTs > 0 && nowMs > afkTs) ? (nowMs - afkTs) : 0;
             var capped24h = offlineMs >= 86400000;
 
+            // 試算過或上次離線就死在這張圖 → 先警示，免得整晚白掛
+            var trialApi = opts.survivalTrial !== undefined ? opts.survivalTrial : root.L1_SURVIVAL_TRIAL;
+            var knownDeath = null;
+            if (trialApi && !inTown && !hiredBy && offlineEnabled) {
+                knownDeath = trialApi.knownDeath(storage, {
+                    slot: s, cls: rp.cls, lv: rp.lv, mapId: mapId, nowMs: nowMs,
+                    mapLabel: root.__afk && typeof root.__afk.mapName === 'function' ? root.__afk.mapName(mapId) : ''
+                });
+            }
+
             var severity = 'ok';
             var statusText = isCur ? '目前登入中' : '穩定掛機中';
             if (hiredBy) {
@@ -1439,6 +1449,9 @@
             } else if (inTown && !isCur) {
                 severity = 'danger';
                 statusText = '停在村莊・無離線收益';
+            } else if (knownDeath) {
+                severity = 'danger';
+                statusText = (knownDeath.source === 'trial' ? '試算離線約 ' : '上次離線約 ') + trialApi.fmtSurvive(knownDeath.ms) + (knownDeath.source === 'trial' ? '就會陣亡' : '就陣亡');
             } else if (!isCur && offlineEnabled && capped24h) {
                 severity = 'ready';
                 statusText = '已掛滿 24 小時上限・待收菜';

@@ -13,7 +13,7 @@
 | 玩家回報「離線結算跑很久」 | 跑 `node scripts/profile-offline.mjs --file <.testdata 檔> --slot N [--hot]`(拿真實存檔實測,別用新角色猜) |
 | 想加速離線結算 | `docs/offline-batch-settle.md`(**草稿·尚未實作**;開頭補註說明為什麼優先順序被降低) |
 | 查「手機耗電/發熱」熱點、做省電優化 | `docs/perf-battery.md`(熱點清單＋方案排序;第一批與「關閉光暈與濾鏡」已實作,其餘待議) |
-| 做「存檔搬家 / 跨裝置轉移」 | `docs/save-transfer.md`(**評估·尚未實作**;整包 localStorage 的打包/還原做法、五種方案的優缺點) |
+| 改「存檔搬家 / 跨裝置轉移」 | `docs/save-transfer.md`(檔案備份與六碼轉移碼**都已上線**,程式在 `core/save-engine.js`;含拍板過的設計與備援方案比較) |
 | 改 sw.js / 快取 / PWA | `docs/sw-pwa.md` |
 | 改手機或平板版面、覆寫上游手機樣式 | `docs/mobile.md` |
 | 同步上游 | **v4 起不再使用**（已脫鉤上游鏡像；原 `/sync-upstream` 與 `docs/sync-upstream.md` 僅作歷史參考） |

@@ -16,6 +16,8 @@
 
 ## 實作要點
 
+- **「試算離線能撐多久」跑的就是這套引擎**(`core/survival-trial.js`,隔離 iframe＋存檔副本,讀 `afk_hist_<slot>` 第一筆的 `died`/`settledMs`)。改離線紀錄欄位、`__afk.busy`、或 `loadGame` 的啟動條件時要一起驗它。
+
 - 掛點:外掛自己 monkey-patch `loadGame`(開頭擷取錨點/結尾結算)、`saveGame`/`changeMap`(結尾 stamp)、`killMob`/`gainItem`(結算期間計數);出怪走核心補丁抽出的 `maybeSpawnMobs()`(與線上同一份排程)。
 - 💾 分段檢查點:結算每 ~5 秒 saveGame+錨點推進到「已結算時點」;**任何新程式碼想在結算(`catchingUp`)期間蓋 afk_ts 都是 bug**。
 - ⚡ 快速結算:取樣→事件驅動逐殺(批次擊殺保 AOE、BOSS 懶驗證+抽驗、維持自動續 buff);危險/特殊圖退回全模擬。**快速段不跑 tick()/autoActions**——「只寫在 autoActions 的自動行為」要各自補,補法=**直接呼叫原作那支函式**(如瞬移 `useItem(uid,true)`),不要自己刻守衛清單(必漏、必分歧)。

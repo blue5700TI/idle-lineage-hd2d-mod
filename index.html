@@ -591,6 +591,8 @@
     })();
     </script>
 
+    <!-- 離線存活試算：必須是第一支外部腳本（隔離試算頁要在遊戲讀取 localStorage 前換成記憶體版） -->
+    <script src="core/survival-trial.js?v=f6a9b212b9"></script>
     <script src="js/anim-manifest.js?v=8168f3d2c7.8.12-necro-relics"></script>
     <script src="js/00-data.js?v=9d15a5fa90.9-update-notes"></script>
 <script src="js/01-drops-config.js?v=80651812fd.8.38-relic-completion"></script>
@@ -602,7 +604,7 @@
     <script src="js/07-skills-cast.js?v=4fd4b0a386.8.26-flywing-relics"></script>
 <script src="js/08-items-equip.js?v=8f6d9a6074.8.38-relic-completion"></script>
 <script src="js/09-vfx-render.js?v=b4cf0d9563.8.35-runtime-cleanup"></script>
-    <script src="js/10-ui-tabs.js?v=475b699387.8.38-relic-completion"></script>
+    <script src="js/10-ui-tabs.js?v=2ee299d340.8.38-relic-completion"></script>
 <script src="js/11-world-map.js?v=565d261fc5.8.17-item-stack-source"></script>
 <script src="js/12-npc-quests.js?v=37eda02e75.8.36-save-integrity"></script>
 <script src="js/13-shop-save.js?v=6a15823c43.8.37-item-transactions"></script>
@@ -636,7 +638,7 @@
     <!-- v4.0 M3.3 原生核心整併層（57 支原 afk-* 精華收斂為 6 支核心模組＋單一手機相容層） -->
     <script src="core/save-engine.js?v=8873cf8a23"></script>
     <script src="core/offline-engine.js?v=7c1b366df5"></script>
-    <script src="core/world-systems.js?v=278f05ed68"></script>
+    <script src="core/world-systems.js?v=3c91c1209e"></script>
     <script src="core/items-economy.js?v=b995c9059e"></script>
     <script src="ui/mobile-compact.js?v=410f44c0ed"></script>
     <script src="core/codex-service.js?v=621f14db10"></script>
@@ -704,7 +706,7 @@
     <script src="mod/mod-simulator.js?v=7e31eb162e"></script>
     <script src="mod/mod-smart-afk.js?v=2082799bd3"></script>
     <script src="mod/mod-squad-cmd.js?v=873ce41d6a"></script>
-    <script src="mod/mod-workbench.js?v=282f519258"></script>
+    <script src="mod/mod-workbench.js?v=df50c5a5a7"></script>
     <script src="mod/mod-assistant.js?v=4f7f8eede6"></script>
     <script src="data/db-town-scenes.js?v=80dd10bbc6"></script>
     <script src="data/db-field-scenes.js?v=ee503e822a"></script>
@@ -719,7 +721,7 @@
     <!-- ═══════════ v4.0 全螢幕經典客戶端原生介面層 ═══════════ -->
     <script src="audio/audio-engine.js?v=6a47961ac8"></script>
     <script src="core/mode-controller.js?v=525dbf351c"></script>
-    <script src="ui/l1-window-manager.js?v=c7318799ed"></script>
+    <script src="ui/l1-window-manager.js?v=173a0163d0"></script>
     <script src="ui/l1-dock.js?v=943dfcff36"></script>
     <!-- ═══════════ v4.0 原生介面層 END ═══════════ -->
 </body>

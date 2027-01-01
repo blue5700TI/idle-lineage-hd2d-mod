@@ -185,10 +185,10 @@ function itemInstanceSellPrice(DB, inst) {
   if (!d) return 0;
   let price = Math.floor((d.p || 0) * 0.3);
   let mult = 1;
-  if (inst.attr) mult *= 10;
   if (inst.bless === true) mult *= 10;
   if (inst.anc) mult *= 10;
-  return price * mult;
+  if (inst.attr) mult *= (mult > 1 ? 1.5 : 10);
+  return Math.floor(price * mult);
 }
 
 // 裝備掉落期望賣價（含祝福機率：一般怪 1% / 頭目 10%，席琳一般 ×3/×5，席琳頭目 20%/30%）
@@ -1034,8 +1034,11 @@ function runModuleD(env, moduleA) {
   craftValueJumps.sort((a, b) => b.evGain - a.evGain);
 
   // 3. 安全區「金幣收購 NPC」（js/24-pandora-relic-market.js）商店套利與高價印鈔掃描
+  // v5.0.4 起正式收購池排除常駐商店商品；仍從原始碼確認守門還在，被拿掉就會重新亮燈
+  const src24 = fs.readFileSync(path.join(ROOT, 'js/24-pandora-relic-market.js'), 'utf8');
+  const shopExcluded = /if \(shopIds && shopIds\.has\(id\)\) return false;/.test(src24);
   const goldWandererShopArb = [];
-  for (const id of shopSet) {
+  for (const id of (shopExcluded ? [] : shopSet)) {
     const d = DB.items[id];
     if (!d || d.relic) continue;
     const w = Math.floor(Number(d.gachaWeight) || 0);
@@ -1079,7 +1082,7 @@ function runModuleD(env, moduleA) {
   }
   pandoraBlessArb.sort((a, b) => b.maxProfit - a.maxProfit);
 
-  // 5. 碧恩屬性賦予 × 祝福高價武器賣店 ×100 放大檢查
+  // 5. 碧恩屬性賦予 × 祝福高價武器賣店套利檢查
   // 期望耗費 1/0.07 = 14.286 張屬性卷（賣店價值 30,000 × 14.286 = 428,571；商店定價 100,000 × 14.286 = 1,428,571）
   const attrCostSellBasis = Math.round((1 / 0.07) * 30000);
   const attrCostBaseBasis = Math.round((1 / 0.07) * 100000);
@@ -1087,7 +1090,7 @@ function runModuleD(env, moduleA) {
     .filter(([, d]) => d && d.type === 'wpn' && !d.relic && !d.isArrow && (d.p || 0) >= 50000)
     .map(([id, d]) => {
       const sellBless = Math.floor(d.p * 0.3) * 10;
-      const sellBlessAttr = sellBless * 10;
+      const sellBlessAttr = itemInstanceSellPrice(DB, { id, bless: true, attr: 'fr1' });
       const delta = sellBlessAttr - sellBless;
       return {
         id, name: d.n, p: d.p, sellBless, sellBlessAttr,
@@ -1258,7 +1261,7 @@ function printReport(res) {
   console.log(`  2. 商店全買原料→製作賣店（含 10% 祝福）：${res.moduleD.craftShopArb.length} 件`);
   console.log(`  3. 安全區「金幣收購 NPC」與商店常駐池重疊套利：${res.moduleD.goldWandererShopArbCount} 件（最高單筆 ${res.moduleD.goldWandererShopArbTop10[0]?.name} 店價 ${fmt(res.moduleD.goldWandererShopArbTop10[0]?.shopPrice)} → 最高收購 ${fmt(res.moduleD.goldWandererShopArbTop10[0]?.maxOffer)} 金）`);
   console.log(`  4. 潘朵拉黑市「祝福裝備」倒掛（lo*p < 3.0*p）：${res.moduleD.pandoraBlessArbCount} 件（最高單件差價 ${fmt(res.moduleD.pandoraBlessArbTop8[0]?.maxProfit)} 金）`);
-  console.log(`  5. 碧恩 1 階屬性 × 祝福高價武器賣店 ×100 放大正利潤：${res.moduleD.attrBlessFlipCount} 把（最高 ${res.moduleD.attrBlessFlipTop8[0]?.name} 賣價 ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBless)} → ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBlessAttr)} 金）`);
+  console.log(`  5. 碧恩 1 階屬性疊祝福武器賣店正利潤：${res.moduleD.attrBlessFlipCount} 把（最高 ${res.moduleD.attrBlessFlipTop8[0]?.name} 賣價 ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBless)} → ${fmt(res.moduleD.attrBlessFlipTop8[0]?.sellBlessAttr)} 金）`);
   console.log('  6. 連續 30 天 / 365 天 24h 掛機累積模擬：');
   for (const lr of res.moduleD.longRunProjections) {
     console.log(

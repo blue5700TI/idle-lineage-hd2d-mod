@@ -1826,16 +1826,18 @@ function runQuickJunk(type) {
     saveGame();
 }
 
-// 計算物品賣價（含詞綴疊乘）：與物品面板顯示價一致
+// 計算物品賣價（含詞綴加成）：與物品面板顯示價一致
+// 祝福、遠古、屬性單獨存在時各 ×10。屬性只能用卷軸做出來（不會自然掉落），疊在祝福／遠古上再 ×10
+//   就成了「花 143 萬做屬性、賣價多 2,600 萬」的洗金幣管道 → 疊加時屬性只算 ×1.5。
 function getSellPrice(item) {
     let d = DB.items[item.id];
     if (!d) return 0;
     let price = Math.floor((d.p || 0) * 0.3);   // 賣價為定價的 30%（經典模式與一般模式相同）
     let mult = 1;
-    if (getAttrAffix(item.attr)) mult *= 10;
     if (item.bless === true) mult *= 10;   // 🔧 僅「祝福的」享 10 倍賣價；'cursed'（詛咒的）為負面詞綴不加價
     if (item.anc)   mult *= 10;
-    return price * mult;
+    if (getAttrAffix(item.attr)) mult *= (mult > 1 ? 1.5 : 10);
+    return Math.floor(price * mult);
 }
 
 // 🗑️ 玩家手動標示廢品 → 把自動賣出倒數重置為 10 秒（掃描節奏；真正的寬限期是 autoSellRules.delaySec，預設 60 秒）（標完 10 秒（掃描節奏；真正的寬限期是 autoSellRules.delaySec，預設 60 秒）沒有新動作才會賣，避免剛標就被賣掉）。

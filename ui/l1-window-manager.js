@@ -1555,7 +1555,8 @@
     var radarSig = (radar && radar.ok && radar.totalRoles >= 2)
       ? radar.rows.map(function (r) { return r.slot + ':' + r.severity + ':' + r.statusText; }).join(',')
       : 'none';
-    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId, harvestSig, wishSig, radarSig].join('|');
+    var trial = (hasRole && window.L1_SURVIVAL_TRIAL) ? window.L1_SURVIVAL_TRIAL.getView() : null;
+    var headerSig = [curScope, lazy.mode, lazy.enabled ? '1' : '0', lazy.hasBackup ? '1' : '0', hasRole ? '1' : '0', selectedId, harvestSig, wishSig, radarSig, trial ? (trial.running ? 'run' : trial.text) : ''].join('|');
 
     // 若玩家正在操作心願下拉選單或搜尋框，15 秒背景定時刷新延後整段重繪（不打斷挑選）
     var activeEl = typeof document !== 'undefined' ? document.activeElement : null;
@@ -1600,6 +1601,13 @@
       + (disableReason ? ('<div class="l1-lazy-flash is-err">' + esc(disableReason) + '</div>') : '')
       + (assistUiState.flashMsg ? ('<div class="l1-lazy-flash' + (assistUiState.flashIsErr ? ' is-err' : '') + '">' + esc(assistUiState.flashMsg) + '</div>') : '')
       + '</div>';
+
+    var trialHtml = trial
+      ? ('<div class="l1-lazy-box"><div class="l1-lazy-actions">'
+        + '<button type="button" id="l1-survival-btn" class="l1-win-tool-btn is-accent"' + (trial.running ? ' disabled' : '') + '>' + (trial.running ? '試算中…' : '試算離線能撐多久') + '</button></div>'
+        + (trial.text ? ('<div class="l1-lazy-flash' + (trial.isErr ? ' is-err' : '') + '">' + esc(trial.text) + '</div>') : '')
+        + '</div>')
+      : '';
 
     var foldsHtml = '<details class="l1-assist-fold" data-ast-fold="adv"' + (assistUiState.foldAdv ? ' open' : '') + '>'
       + '<summary>進階掛機設定（自動施法、節流門檻與推圖排行）</summary>'
@@ -1688,6 +1696,7 @@
     bodyEl.innerHTML = harvestHtml
       + (newbieWishLater ? '' : wishHtml)
       + lazyBoxHtml
+      + trialHtml
       + (newbieWishLater ? wishHtml : '')
       + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
       + '<div class="l1-assist-list">' + buildAdviceCardsHtml(adviceList) + '</div>'
@@ -1782,6 +1791,13 @@
       applyBtn.addEventListener('click', function () {
         var r = smart.applyLazyPreset(selectedId);
         renderAssistantBody(bodyEl, adviceList, r && r.message, !(r && r.ok), selectedId, o);
+      });
+    }
+    var trialBtn = bodyEl.querySelector('#l1-survival-btn');
+    if (trialBtn) {
+      trialBtn.addEventListener('click', function () {
+        window.L1_SURVIVAL_TRIAL.run().then(function () { refreshAssistantBadgeAndBody(true); });
+        refreshAssistantBadgeAndBody(true);
       });
     }
     var restoreBtn = bodyEl.querySelector('#l1-lazy-restore-btn');
