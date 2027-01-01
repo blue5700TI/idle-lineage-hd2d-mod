@@ -2105,6 +2105,7 @@
                 if (retryLbl) retryLbl.textContent = retryTxt; else exitRetryBtnEl.textContent = retryTxt;
             }
             if (sgNowE && sgNowE.isEndless && sgNowE.formalMode && !sgNowE.settled && (sgNowE.wavesCleared || 0) >= 5) showToast('注意：直接離場將放棄本場里程碑獎勵，請於每 5 波波間點擊「結算撤離」領獎！', '#fca5a5');
+            else if (ctx.mapData && ctx.mapData.bossId && String(ctx.mapData.bossId).indexOf('toi_') === 0 && hallState && hallState.activeToi) showToast('注意：直接離場將放棄傲慢之塔尚未撤離的遠征戰利品，請於過層抉擇窗點「立即撤離」！', '#fca5a5');
             exitModalEl.style.display = 'flex';
             syncModalOpenClass();
         }

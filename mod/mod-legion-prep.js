@@ -1032,7 +1032,13 @@
             for (var i = 0; i < mercReg.length; i++) {
                 var e = mercReg[i];
                 if (e && Number(e.sourceSlot) === sNum && e.employerSlot != null && Number(e.employerSlot) !== sNum) {
-                    return e.employerName ? ('槽 ' + e.employerSlot + ' ' + e.employerName) : ('槽 ' + e.employerSlot);
+                    var rawEmp = String(e.employerName || '').trim();
+                    if (!rawEmp || rawEmp === '未命名') {
+                        var empRole = readSlotRole(Number(e.employerSlot));
+                        if (empRole && empRole.cls) rawEmp = CLASS_LABELS[empRole.cls] || empRole.cls;
+                        else rawEmp = '';
+                    }
+                    return rawEmp ? ('槽 ' + e.employerSlot + ' ' + rawEmp) : ('槽 ' + e.employerSlot);
                 }
             }
             return '';

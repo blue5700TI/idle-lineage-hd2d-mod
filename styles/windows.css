@@ -1117,7 +1117,8 @@
     border-color: #d8be86 !important;
   }
 
-  html.l1-v4-client.l1-mode-rpg #l1-win-community {
+  html.l1-v4-client.l1-mode-rpg #l1-win-community,
+  html.l1-v4-client.l1-mode-rpg .l1-win {
     display: none !important;
   }
 

@@ -242,10 +242,10 @@ test('M5.5-B 高攻速續接不降速、engage 主動接敵與微補跑不清場
   stage.sync();
   const actor = { d: { aspd: 0.15 } };
 
-  // 1) 同目標高攻速續接：沿用剩餘抵達時間，絕不拖慢成阿基里斯效應
+  // 1) 同目標高攻速續接：沿用剩餘抵達時間，絕不拖慢成阿基里斯效應，且步行速度維持自然不瞬閃（220–480ms）
   stage.attack(actor, sprite, 1, 0);
   const m1 = motions.at(-1);
-  assert.ok(m1.contact.approach >= 150 && m1.contact.approach <= 280, '長距離 approach 應介於 150–280ms');
+  assert.ok(m1.contact.approach >= 220 && m1.contact.approach <= 480, '長距離 approach 應介於 220–480ms（自然步行防閃現）');
   m1.currentTime = 140;
   curFrom = '120px -20px';
   stage.attack(actor, sprite, 1, 0);
@@ -254,6 +254,12 @@ test('M5.5-B 高攻速續接不降速、engage 主動接敵與微補跑不清場
     Math.abs(m2.contact.approach - (m1.contact.approach - 140)) <= 2,
     `續接 approach(${m2.contact.approach}) 應等於剩餘抵達時間(${m1.contact.approach - 140})`
   );
+  // 1b) 若 getComputedStyle 瞬間回傳 none，仍以數學插值接續當前座標不閃回原點
+  m2.currentTime = 50;
+  curFrom = 'none';
+  stage.attack(actor, sprite, 1, 0);
+  const m3 = motions.at(-1);
+  assert.notEqual(m3.frames[0].translate, 'none', '進行中動畫即使 getComputedStyle 回傳 none 亦不可閃回原點');
 
   // 2) engage()：未追蹤或換目標時主動接敵；已在追蹤同目標時不重複重置
   const beforeEngage = motions.length;

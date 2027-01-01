@@ -1153,15 +1153,17 @@
             return true;
         }
 
-        // 只有殿堂場地、且是認得的連戰才成立，其餘一律當一般場
+        // 只有殿堂場地、且是認得的連戰或傲慢之塔遠征才成立，其餘一律當一般場
         function normalizeRush(r) {
             if (!r || !map || !map.isBossHall || !bossHallApi || typeof bossHallApi.aggregateRushBlessings !== 'function') return null;
-            if (bossHallApi.BOSS_RUSH_ORDER.indexOf(r.rushId) < 0) return null;
+            var isToiExped = r.rushId === 'toi_expedition';
+            if (!isToiExped && bossHallApi.BOSS_RUSH_ORDER.indexOf(r.rushId) < 0) return null;
+            var defStages = isToiExped ? 7 : bossHallApi.BOSS_RUSH_CATALOG[r.rushId].bosses.length;
             return {
                 runId: String(r.runId || ''),
                 rushId: r.rushId,
                 stageIndex: Math.max(0, Math.floor(Number(r.stageIndex)) || 0),
-                stageTotal: Math.max(1, Math.floor(Number(r.stageTotal)) || bossHallApi.BOSS_RUSH_CATALOG[r.rushId].bosses.length),
+                stageTotal: Math.max(1, Math.floor(Number(r.stageTotal)) || defStages),
                 blessings: Array.isArray(r.blessings) ? r.blessings.filter(function (id) { return bossHallApi.RUSH_BLESSING_ORDER.indexOf(id) >= 0; }) : []
             };
         }

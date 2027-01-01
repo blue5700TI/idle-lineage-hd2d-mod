@@ -341,7 +341,7 @@
                 if (report.sigilReward.partBreakBonus > 0) sigilParts.push('破壞 ' + report.sigilReward.partBreakBonus);
             }
             var sigilRepHtml = (isWin && report.formalMode && !report.writeSkipped && report.sigilReward && report.sigilReward.count > 0)
-                ? ('<span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
+                ? (' ｜ <span id="rpg-rep-sigil" class="rpg-rep-sigil">討伐印記 +' + report.sigilReward.count + ' 枚'
                     + (sigilParts.length > 1 ? ('（' + sigilParts.join('＋') + '）') : '')
                     + '</span>')
                 : '';
@@ -683,7 +683,7 @@
                     rpgSfx.playCue('ui_click');
                     battleReportModalEl.style.display = 'none';
                     syncModalOpenClass();
-                    if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene({ openBagAfter: true });
+                    if (typeof scene.closeRpgScene === 'function') scene.closeRpgScene({ openBagAfter: true, openBagTab: dropUpgrades.firstSelfTab || 'weapons' });
                 });
             }
 
@@ -714,7 +714,7 @@
     }
 
     function evaluateReportDropUpgrades(dropsArr, report, deps) {
-        var out = { badgesByIndex: {}, hasSelfUpgrade: false };
+        var out = { badgesByIndex: {}, hasSelfUpgrade: false, firstSelfTab: null };
         var repOutcome = report && (report.outcome || report.result);
         if (!Array.isArray(dropsArr) || !dropsArr.length || repOutcome !== 'victory' || !report.formalMode || report.writeSkipped) return out;
         deps = deps || {};
@@ -741,7 +741,14 @@
                 var badge = byUid[pseudoItems[k].uid];
                 if (!badge) continue;
                 out.badgesByIndex[idxMap[k]] = badge;
-                if (badge.tag === 'self' || badge.kind === 'self') out.hasSelfUpgrade = true;
+                if (badge.tag === 'self' || badge.kind === 'self') {
+                    out.hasSelfUpgrade = true;
+                    if (!out.firstSelfTab) {
+                        var itemDef = null;
+                        try { itemDef = (typeof DB !== 'undefined' && DB && DB.items) ? DB.items[pseudoItems[k].id] : (root && root.DB && root.DB.items ? root.DB.items[pseudoItems[k].id] : null); } catch (eDef) {}
+                        out.firstSelfTab = (itemDef && itemDef.type === 'wpn') ? 'weapons' : 'armors';
+                    }
+                }
             }
         } catch (eEval) {}
         return out;

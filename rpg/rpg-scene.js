@@ -14,12 +14,12 @@
         { url: 'rpg/map-prototype.js?v=1292d87d48', globalKey: 'MOD_MAPS' },
         { url: 'rpg/rpg-boss-ai.js?v=e03023b39e', globalKey: 'MOD_RPG_BOSS_AI' },
         { url: 'rpg/rpg-companion-ai.js?v=15ceadc40d', globalKey: 'MOD_RPG_COMPANION_AI' },
-        { url: 'rpg/rpg-combat.js?v=f3a53f353e', globalKey: 'MOD_COMBAT' },
+        { url: 'rpg/rpg-combat.js?v=6ec4e6c91f', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=3687ac219b', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=5ed00a8e4b', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=ff3ce8ca4f', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=005a947e1b', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
-        { url: 'rpg/rpg-scene-report.js?v=4071ca8f99', globalKey: 'MOD_RPG_SCENE_REPORT' },
+        { url: 'rpg/rpg-scene-report.js?v=188705c945', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
         { url: 'rpg/rpg-scene-chronicle.js?v=a8b4fd7eec', globalKey: 'MOD_RPG_CHRONICLE', optional: true },
         { url: 'rpg/rpg-toi.js?v=efb0fd32fd', globalKey: 'MOD_RPG_TOI', optional: true },
@@ -1246,8 +1246,8 @@
             if (modeCtrl && typeof modeCtrl.emitAdventureLog === 'function') {
                 var settledDurMs = settleRes && settleRes.ok ? Number(settleRes.ms || settleRes.settledMs || 0) : 0;
                 if (settledDurMs >= 1000) {
-                    var minsRet = Math.max(1, Math.round(settledDurMs / 60000));
-                    modeCtrl.emitAdventureLog('【返回' + returnMapName + '】已接續掛機並補算停留期間（約 ' + minsRet + ' 分鐘）收益。');
+                    var durTxt = settledDurMs >= 60000 ? ('約 ' + Math.round(settledDurMs / 60000) + ' 分鐘') : ('約 ' + Math.max(1, Math.round(settledDurMs / 1000)) + ' 秒');
+                    modeCtrl.emitAdventureLog('【返回' + returnMapName + '】已接續掛機並補算停留期間（' + durTxt + '）收益。');
                 } else {
                     modeCtrl.emitAdventureLog('【返回' + returnMapName + '】已回到' + returnMapName + '。');
                 }
@@ -1255,12 +1255,13 @@
             if (closeOpts.openBagAfter && typeof window !== 'undefined') {
                 setTimeout(function () {
                     try {
+                        var bagTab = (closeOpts.openBagTab === 'armors') ? 'armors' : 'weapons';
                         var isDesk = !!(window.L1_WIN_MGR && typeof window.L1_WIN_MGR.isDesktopActive === 'function' && window.L1_WIN_MGR.isDesktopActive());
-                        if (isDesk && typeof window.L1_WIN_MGR.open === 'function') { window.L1_WIN_MGR.open('bag'); return; }
+                        if (isDesk && typeof window.L1_WIN_MGR.open === 'function') { window.L1_WIN_MGR.open('bag', bagTab); return; }
                         if (typeof document !== 'undefined') {
                             var navR = document.querySelector('#m-nav .m-nav-btn[data-view="right"]'); if (navR && navR.click) navR.click();
-                            var tabB = document.querySelector('[onclick*="switchTab(\'weapons\'"]') || document.querySelector('[onclick*="switchTab(\'equip\'"]');
-                            if (tabB && tabB.click) tabB.click(); else if (typeof window.switchTab === 'function') window.switchTab('weapons', tabB || null);
+                            var tabB = document.querySelector('[onclick*="switchTab(\'' + bagTab + '\'"]') || document.querySelector('[onclick*="switchTab(\'weapons\'"]') || document.querySelector('[onclick*="switchTab(\'equip\'"]');
+                            if (tabB && tabB.click) tabB.click(); else if (typeof window.switchTab === 'function') window.switchTab(bagTab, tabB || null);
                         }
                     } catch (eBag) {}
                 }, 60);

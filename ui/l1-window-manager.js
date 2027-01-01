@@ -1684,9 +1684,11 @@
     }
 
     if (bodyEl.setAttribute) bodyEl.setAttribute('data-assist-sig', headerSig);
+    var newbieWishLater = !!(hasRole && (!wishlist || !wishlist.hasGoal) && typeof player !== 'undefined' && player && Number(player.lv || 1) < 30);
     bodyEl.innerHTML = harvestHtml
-      + wishHtml
+      + (newbieWishLater ? '' : wishHtml)
       + lazyBoxHtml
+      + (newbieWishLater ? wishHtml : '')
       + '<div class="l1-assist-sec-hd">現在建議' + (topAdvice.length ? ('（' + topAdvice.length + '）') : '') + '</div>'
       + '<div class="l1-assist-list">' + buildAdviceCardsHtml(adviceList) + '</div>'
       + radarHtml
@@ -2895,6 +2897,10 @@
     el.id = 'l1-newbie-guide-card';
     el.className = 'l1-newbie-guide-card hidden';
     el.setAttribute('aria-label', '新手冒險指引');
+    var clsNow = (typeof player !== 'undefined' && player && player.cls) ? String(player.cls) : '';
+    var clsHint = clsNow === 'mage'
+      ? '；法師達 <b>Lv.4</b> 可於背包學 <b>光箭</b> 並至技能頁設為自動攻擊技能'
+      : (clsNow === 'elf' ? '；妖精請留意箭矢存量，可於 <b>掛機助手</b> 開啟自動補箭避免停攻' : '');
     el.innerHTML =
       '<div class="l1-ng-head">' +
         '<span>冒險啟程指引</span>' +
@@ -2902,7 +2908,7 @@
       '</div>' +
       '<ol class="l1-ng-steps">' +
         '<li>點上方 <b>出發</b> 前往 <b>新兵修練場</b> 安心練功（銀騎士村周邊有高等龍龜，建議 Lv.15 後再前往）。</li>' +
-        '<li>村內可找雜貨商 <b>格林</b> 買紅水；點右下角圖示開啟 <b>能力／裝備／背包</b>。</li>' +
+        '<li>村內可找雜貨商 <b>格林</b> 買紅水；點右下角圖示開啟 <b>能力／裝備／背包</b>' + clsHint + '。</li>' +
         '<li>角色 <b>Lv.15</b> 裝備成形後，再點上方 <b>討伐殿堂</b> 挑戰 2D 實戰頭目。</li>' +
       '</ol>' +
       '<div class="l1-ng-actions">' +

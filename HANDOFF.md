@@ -4,15 +4,27 @@
 > 只寫「下一位接手的人非知道不可」的事：做到哪、使用者做過的決定、下一步。
 > 細節放 commit 訊息與 docs/，這裡只留指標。舊的「最近完成」超過 10 條就刪最舊的（git log 查得到）。
 
-## 目前狀態（2027-01-01 · v6.6.0《同一趟冒險》雙模式無縫整合已完成並經雙跨模型終審 🟢 GO，待同意推送）
+## 目前狀態（2027-01-01 · v6.6.2 Opus 實玩挖出之傲慢之塔 P0/P1 與 P2/P3 全數清零並實機覆核，待同意推送）
 
-- **最新開發完成版本為 `v6.6.0`（`0101-0406` / `code-0c33bec43e4c`，連同 `v6.5.2`、`v6.5.3` 共 3 筆本地 commit 待推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次本地 commit **待使用者親口同意後才可 `git push`**。
-- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-0406` / `code-0c33bec43e4c`）。
-- **品質把關進度**：經 **GPT-6.3-Astra**（唯讀遷移防護、損毀帳本拒進、情報第 6 參數防誤扣、日誌防 XSS、Lv.15 後端守衛故障注入）與 **Claude Opus 5.6**（真實 `00-data`＋`mod-legion-prep` 戰報升級、桌機／手機瀏覽器實測、傲慢之塔日誌與手機開背包）雙跨模型終審 **🟢 GO**；`verify-all.mjs` **7/7 全綠（82 支語法、75 支測試檔 598/598、`FORBIDDEN_HITS=0`、雙簽章一致、全部單檔上限合規）**。
-- **下一步**：① 待使用者同意後跑一次 `node scripts/verify-all.mjs --release` 將 `v6.5.2`～`v6.6.0` 一併推送至 `mod/v4-unified`；② 持續待驗證：實體手機觸控手感、實戰自然觸發四高光觀感、整夜長掛觀測。
+- **最新開發完成版本為 `v6.6.2`（`0101-1330` / `code-d2e1fa1c4e45`，尚待本地 commit 與使用者親口同意後推送遠端）**：`v6.1.0`～`v6.5.0`（`d10a4e696`）已同步推送至 `mod/v4-unified`，本次改動 **待使用者親口同意後才可 `git push`**。
+- SW 不使用 `skipWaiting`，試玩前先關閉所有舊的 `127.0.0.1:8766` 分頁，再開新分頁按 `Ctrl+F5`（`version.json` 應為 `0101-1330` / `code-d2e1fa1c4e45`）。
+- **品質把關進度**：經 Gemini 60 分鐘＋Claude Opus 5.6 30 分鐘雙模型互補實機試玩並全數收口 P0～P3；`verify-all.mjs` **7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`、雙簽章一致）**；已實機驗證傲慢之塔 41F 擊破彈出抉擇窗並撤離實領 `+31,717` 金幣／`+36,000` EXP（`0 errors`）。
+- **下一步**：① 待使用者同意後跑一次 `node scripts/verify-all.mjs --release` 並將本地改動一併推送至 `mod/v4-unified`；② 持續待驗證：實體手機觸控手感、整夜長掛觀測。
 - **push／發版前跑 `node scripts/verify-all.mjs --release`**（現已納入真瀏覽器 2D 停留補算與 10 輪無 Phaser 洩漏檢查）。
 
 ## 最近完成
+
+- **v6.6.2 修復 Opus 實機試玩挖出之傲慢之塔 P0 中斷＋P1 巴風特污染＋P2/P3 體驗收口（0101-1330 · Antigravity 實作）**
+  - **P0 傲慢之塔 41F 中斷與獎勵未入帳根治（`rpg/rpg-combat.js`）**：`normalizeRush()` 放行 `rushId === 'toi_expedition'`（預設 `stageTotal: 7`），不再將傲慢之塔遠征狀態清空，徹底修復打完 41F 跳單王戰報、2～7 層進不去與金幣／EXP／道具未入帳問題。
+  - **P1 巴風特冷卻與假最佳紀錄污染防堵（`rpg/rpg-boss-hall.js`）**：`recordVictory()` 改以精確查表（嚴禁退回 `getBossSpec` 預設巴風特），遇未知 `bossId`（如 `toi_phantom`）回傳 `{ skipped: true, reason: 'unknown_boss' }` 拒絕寫入單王帳本。
+  - **P2/P3 收口（`rpg/rpg-scene-hud.js`、`ui/l1-window-manager.js`、`rpg/rpg-scene.js`）**：傲慢之塔進行中開啟離場視窗時顯示紅字棄獎警示；「冒險啟程指引」依職業自動補上法師（Lv.4 背包學光箭並設自動攻擊技能）與妖精（掛機助手開自動補箭）提醒；返回原圖停留未滿 60 秒改誠實顯示「約 X 秒」不再進位成「約 1 分鐘」。
+  - **驗證**：擴充 `tests/unit/v500-toi-expedition.test.mjs` 補齊 P0/P1 真引擎回歸測試；雙簽章（`0101-1330` / `code-d2e1fa1c4e45`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、75 支測試檔 599/599、`FORBIDDEN_HITS=0`）**；瀏覽器實機打通 41F 彈出抉擇窗並點擊撤離，實領金幣 `+31,717`、EXP `+36,000`、`0 console.error`／`0 pageerror`。
+
+- **v6.6.1 雙輪 60 分鐘實機試玩優化收口＋放置打怪防閃現（0101-1206 · Antigravity 實作）**
+  - **根除放置端打怪到處閃現（`ui/l1-field-stage.js`、`tests/unit/v400-m55-audit-fixes.test.mjs`）**：當 `getComputedStyle(el).translate` 瞬間回傳 `none` 時改以數學插值接續當前座標防閃回隊伍原點；`classic_hd2d` 近戰步行速度由 `150–280ms` 瞬閃調整為自然邁步 `220–480ms`、收斂過度誇張的全場縱向飛撲（`x: [-48, 260]`、`y: [-72, 64]`）、短距 `<= 32px` 原地微步揮刀、延長連殺駐留 `back`（`+3600ms`）防換怪折返閃跳。
+  - **P1 實機 Bug 修復（`styles/windows.css`）**：`html.l1-v4-client.l1-mode-rpg .l1-win { display: none !important; }`，進入 2D 模式自動隱藏所有開啟中的放置端浮動視窗（如 `#l1-win-bag`），杜絕遮擋 2D 右側 `#rpg-siege-lane-hud` 即時調派鈕；已於瀏覽器實機驗證帶開啟背包進無盡守城 `bagDisplay: "none"` 且真實點擊秒切 `騎士 [西北]`。
+  - **P2/P3 實玩體驗收口（`rpg/rpg-scene-report.js`、`rpg/rpg-scene.js`、`mod/mod-legion-prep.js`、`ui/l1-dock.js`、`ui/l1-window-manager.js`）**：戰報「返回並開背包穿裝」依首件本尊升級裝類型自動切至武器（`weapons`）或防具（`armors`）頁籤；戰利品「金幣」與「討伐印記」補齊 `｜` 分隔符；全軍團離線雷達雇主無自訂名時統一回退該槽職業名（不再出現「未命名」）；未滿 Lv.15 於討伐佈告欄副標明示解鎖條件；未滿 Lv.30 且未設心願時將「追裝目標」移至掛機助手 3 選 1 模式卡下方。
+  - **驗證**：雙簽章（`0101-1206` / `code-d58e3e3eb324`）與 **`node scripts/verify-all.mjs` 7/7 全綠（82 支語法、75 支測試檔 598/598、`FORBIDDEN_HITS=0`）**。
 
 - **v6.6.0《同一趟冒險》雙模式無縫整合＋雙跨模型終審 🟢 GO（0101-0406 · Antigravity 實作，基準 f8cac61c1）**
   - **原地輕量討伐佈告欄 × 直進王房（`ui/l1-dock.js`、`mod/mod-shell-integrate.js`、`ui/l1-window-manager.js`、`rpg/rpg-scene.js`、`rpg/rpg-boss-hall.js`、`styles/windows.css`）**：

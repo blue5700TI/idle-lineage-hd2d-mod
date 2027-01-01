@@ -170,10 +170,25 @@
         if (!target) return;
         const zoom = scene.getBoundingClientRect().width / 800;
         if (!zoom) return;
-        // 以佈局原點算終點。連擊從目前插值續接，不先跳回隊伍。
+        // 以佈局原點算終點。連擊從目前插值續接，不先跳回隊伍；若 getComputedStyle 瞬間回傳 none 則改由數學插值防閃回原點。
         const last = motions.get(el);
         if (last && last.playState === 'finished') motions.delete(el);
-        const from = motions.has(el) ? getComputedStyle(el).translate : 'none';
+        const rawFrom = motions.has(el) ? getComputedStyle(el).translate : 'none';
+        let from = rawFrom;
+        if ((!from || from === 'none') && last && last.playState !== 'finished' && last.contact) {
+            const c = last.contact, lt = last.currentTime || 0;
+            let sx = c.x, sy = c.y;
+            if (lt < c.approach && c.approach > 0) {
+                const ratio = Math.max(0, Math.min(1, lt / c.approach));
+                sx = c.x - c.dx * (1 - ratio);
+                sy = c.y - c.dy * (1 - ratio);
+            } else if (lt >= c.back && c.end > c.back) {
+                const rem = Math.max(0, 1 - (lt - c.back) / (c.end - c.back));
+                sx = c.x * rem;
+                sy = c.y * rem;
+            }
+            from = Math.round(sx) + 'px ' + Math.round(sy) + 'px';
+        }
         last?.cancel();
         const r = el.getBoundingClientRect();
         const [reach, shift] = arc[lane] || arc[0];
@@ -182,35 +197,37 @@
         const dx = ((p?.cx ?? (target.left + target.width / 2)) - r.left - r.width / 2) / zoom - reach - radius;
         const dy = ((p?.foot ?? (target.top + target.height * .76)) - r.bottom) / zoom + 49 + shift;
         const classic = mode === 'classic';
-        const x = classic ? Math.max(0, Math.min(24, dx)) : Math.max(-115, dx);
-        const y = classic ? 0 : Math.max(-165, Math.min(128, dy));
+        const x = classic ? Math.max(0, Math.min(24, dx)) : Math.max(-48, Math.min(260, dx));
+        const y = classic ? 0 : Math.max(-72, Math.min(64, dy));
         const at = extra => (x + extra) + 'px ' + y + 'px';
-        const [fx, fy] = from.split(' ').map(parseFloat);
+        const [fxRaw, fyRaw] = String(from || 'none').split(' ').map(parseFloat);
+        const fx = Number.isFinite(fxRaw) ? fxRaw : 0;
+        const fy = Number.isFinite(fyRaw) ? fyRaw : 0;
         const distance = Math.hypot(x, y);
-        const moveDist = Math.hypot(x - (fx || 0), y - (fy || 0));
+        const moveDist = Math.hypot(x - fx, y - fy);
         const sameLive = !classic && last && last.playState !== 'finished' && last.contact?.uid === uid
             && Math.hypot(x - last.contact.x, y - last.contact.y) <= 18;
         const lastT = sameLive ? (last.currentTime || 0) : 0;
         const stillWalking = sameLive && lastT < last.contact.approach;
-        const inPlace = !classic && moveDist <= 18;
+        const inPlace = !classic && moveDist <= 32;
         let approach;
         if (classic) {
             approach = 55;
         } else if (inPlace) {
-            approach = 12;
+            approach = 18;
         } else if (stillWalking) {
             // 高攻速連砍續接同目標：嚴格沿用原定剩餘抵達時間，絕不重算拖慢成阿基里斯效應
-            approach = Math.max(16, Math.round(last.contact.approach - lastT));
-        } else if (moveDist <= 26) {
-            approach = Math.max(45, Math.round(moveDist * 2.2));
+            approach = Math.max(18, Math.round(last.contact.approach - lastT));
+        } else if (moveDist <= 42) {
+            approach = Math.max(90, Math.round(moveDist * 2.4));
         } else {
-            // 俐落跑向目標（150–280ms 抵達，跟得上滿編高傷與高攻速節奏）
-            approach = Math.min(280, Math.max(150, Math.round(moveDist * 0.85)));
+            // 自然步行速度（220–480ms 邁步接近目標，杜絕 150ms 瞬閃感）
+            approach = Math.min(480, Math.max(220, Math.round(moveDist * 1.85)));
         }
         const lunge = classic ? 10 : (inPlace ? 0 : 2);
-        const back = classic ? 180 : approach + 2800;
-        const duration = classic ? 260 : back + Math.min(680, Math.max(240, Math.round(distance * 1.9)));
-        const stepWalk = stillWalking ? !!(last.contact.stepWalk && approach > 45) : (!classic && moveDist > 26);
+        const back = classic ? 180 : approach + 3600;
+        const duration = classic ? 260 : back + Math.min(720, Math.max(280, Math.round(distance * 2.1)));
+        const stepWalk = stillWalking ? !!(last.contact.stepWalk && approach > 45) : (!classic && moveDist > 32);
         const a = el.animate([
             { translate: from, offset: 0, easing: classic ? 'ease-out' : 'linear' },
             { translate: at(0), offset: approach / duration },
@@ -219,7 +236,7 @@
             { translate: at(0), offset: back / duration, easing: classic ? 'cubic-bezier(.32,.15,.68,.85)' : 'linear' },
             { translate: 'none', offset: 1 }
         ], { duration });
-        a.contact = { uid, approach, back, end: duration, x, y, dx: x - (fx || 0), dy: y - (fy || 0), moveDist, stepWalk, long: distance > 165 };
+        a.contact = { uid, approach, back, end: duration, x, y, dx: x - fx, dy: y - fy, moveDist, stepWalk, long: distance > 165 };
         if (!classic) root.L1_FIELD_WALK?.move(el, a);
         motions.set(el, a);
         a.onfinish = () => { if (motions.get(el) === a) motions.delete(el); };

@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const iso = require('../../rpg/iso-math.js');
 const mapProto = require('../../rpg/map-prototype.js');
 const combat = require('../../rpg/rpg-combat.js');
+const bossHall = require('../../rpg/rpg-boss-hall.js');
 const toi = require('../../rpg/rpg-toi.js');
 const manifest = require('../../rpg/rpg-bundle-manifest.js');
 const sceneData = require('../../rpg/rpg-scene-data.js');
@@ -234,6 +235,54 @@ test('v5.0.0: 7 位傲慢首領 MOB_SINGLE_DIR_DEFS 抽幀 0-404 守門與擊殺
     assert.equal(clearedReport.bossName, '41F 不幸的幻象眼魔');
     assert.equal(clearedReport.isToi, true);
     assert.equal(clearedReport.sigilReward, null);
+});
+
+test('v6.6.2 回歸（Opus P0/P1）：傲慢之塔 toi_expedition 必須保留 rush 資訊供過層撤離結算，且 recordVictory 嚴禁將未知王寫入巴風特', () => {
+    const map41 = mapProto.createBossHallArena('toi_phantom');
+    const eng = combat.createCombatEngine({
+        iso,
+        map: map41,
+        playerStats: { cls: 'royal', lv: 84, hp: 3000, mhp: 3000, mp: 600, mmp: 600, ac: -95, mr: 110, dmg: 99999 },
+        seed: 20260662
+    });
+    eng.setMap(map41, null, {
+        bossId: 'toi_phantom',
+        difficulty: 'authentic',
+        formalMode: true,
+        rush: { runId: 'toi_run_p0', rushId: 'toi_expedition', stageIndex: 0, stageTotal: 7, blessings: [] }
+    });
+    const boss = eng.state.mobs.find((m) => m.role === 'boss');
+    assert.ok(boss);
+    boss.hp = 1;
+    let clearedReport = null;
+    eng.drainEvents();
+    eng.player.u = boss.u + 1.0;
+    eng.player.v = boss.v;
+    eng.damageMob(boss, 10, { sourceUid: 'player', hit: true, crit: false });
+    for (const ev of eng.drainEvents()) {
+        if (ev.type === 'boss_hall_cleared') clearedReport = ev.report;
+    }
+    assert.ok(clearedReport && clearedReport.rush, 'P0 回歸：傲慢之塔戰報必須保留 rush 物件');
+    assert.equal(clearedReport.rush.rushId, 'toi_expedition');
+    assert.equal(clearedReport.rush.runId, 'toi_run_p0');
+    assert.equal(clearedReport.rush.stageIndex, 0);
+    assert.equal(clearedReport.rush.stageTotal, 7);
+    assert.equal(clearedReport.rush.isFinalStage, false);
+
+    // P1 回歸：未知 bossId（如 toi_phantom）呼叫 recordVictory 不得污染巴風特冷卻與紀錄
+    const mem = {};
+    const store = {
+        getItem: (k) => (k in mem ? mem[k] : null),
+        setItem: (k, v) => { mem[k] = String(v); }
+    };
+    const ledger = bossHall.createBossHallLedger(store, 'test_p1_guard');
+    const res = ledger.recordVictory('toi_phantom', 'authentic', { elapsedSec: 9.55 }, 1700000000000, true);
+    assert.equal(res.skipped, true);
+    assert.equal(res.reason, 'unknown_boss');
+    const baphRec = ledger.getBossRecord('baphomet');
+    assert.equal(baphRec.formalClears, 0, '巴風特正式通關數不得被傲塔污染');
+    assert.equal(baphRec.lastFormalClearAt, 0, '巴風特冷卻時間不得被傲塔污染');
+    assert.equal(baphRec.bestClearSec.authentic, undefined, '巴風特最佳通關秒數不得被傲塔污染');
 });
 
 test('v5.0.0: 零 Emoji 結構守門', () => {

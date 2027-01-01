@@ -1363,7 +1363,17 @@
         }
 
         function recordVictory(bossId, difficulty, report, nowMs, isFormal) {
-            var spec = getBossSpec(bossId);
+            // 嚴禁查不到王時退回巴風特污染冷卻與最佳紀錄（如傲慢之塔／未知 bossId）
+            var spec = BOSS_CATALOG[bossId] || null;
+            if (!spec && bossId) {
+                for (var bi = 0; bi < BOSS_ORDER.length; bi++) {
+                    var cand = BOSS_CATALOG[BOSS_ORDER[bi]];
+                    if (cand && (cand.mobId === bossId || cand.name === bossId)) { spec = cand; break; }
+                }
+            }
+            if (!spec) {
+                return { skipped: true, reason: 'unknown_boss', isNewRecord: false, prevBestSec: null, bestSec: null, bestGrade: 'A', pityCount: 0, pityThreshold: PITY_THRESHOLD, pityReset: false, cooldownLeftSec: 0 };
+            }
             var tier = DIFFICULTY_TIERS[difficulty] || DIFFICULTY_TIERS.practice;
             var st = loadState();
             var rec = st.bosses[spec.id];
