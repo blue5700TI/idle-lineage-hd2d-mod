@@ -1988,6 +1988,8 @@
       removeOverlay();
       catchingUp = false;   // 先解旗標再 stamp(stamp 在 catchingUp 期間一律跳過)
       stamp();
+      // 解旗標後補一次:上面結算尾那次 updateUI 會被 catchingUp 擋掉,少了這次等級／金幣會停在離線前,直到下一次擊殺
+      try { if (typeof updateUI === 'function') updateUI(); } catch (e5) {}
     }
   }
 

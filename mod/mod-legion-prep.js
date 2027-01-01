@@ -1641,7 +1641,7 @@
         var selfBase = buildBaseline(liveP);
         // 輕量存檔原文簽章（不解壓、不驗章），只要 16 槽原文與切角/模式/沙盒狀態未變即直接重用分身基線
         var rawSigParts = [String(curSlot), curClassic ? 'C' : 'N', sbOn ? 'S' : 'F'];
-        if (!opts.readSlot && typeof localStorage !== 'undefined') {
+        if (!opts.readSlot && !opts.selfOnly && typeof localStorage !== 'undefined') {
             try {
                 for (var rs = 1; rs <= MAX_SLOTS; rs++) {
                     if (rs === curSlot) continue;
@@ -1654,11 +1654,11 @@
         }
         var altKey = rawSigParts.join('|');
         var altBases = null;
-        if (!opts.force && !opts.readSlot && altBaselineCache.list && altBaselineCache.key === altKey && (nowMs - altBaselineCache.at) < 30000) {
+        if (!opts.force && !opts.readSlot && !opts.selfOnly && altBaselineCache.list && altBaselineCache.key === altKey && (nowMs - altBaselineCache.at) < 30000) {
             altBases = altBaselineCache.list;
         } else {
             altBases = [];
-            for (var s = 1; s <= MAX_SLOTS; s++) {
+            for (var s = 1; s <= MAX_SLOTS && !opts.selfOnly; s++) {
                 if (s === curSlot) continue;
                 var payload = readRawSlotPayload(s, opts);
                 if (!payload || !payload.p || !payload.p.cls) continue;
@@ -1666,7 +1666,7 @@
                 var altName = payload.p.name ? String(payload.p.name) : (CLASS_LABELS[payload.p.cls] || String(payload.p.cls));
                 altBases.push({ slot: s, name: altName, base: buildBaseline(payload.p) });
             }
-            if (!opts.readSlot) {
+            if (!opts.readSlot && !opts.selfOnly) {
                 altBaselineCache.key = altKey;
                 altBaselineCache.at = nowMs;
                 altBaselineCache.list = altBases;
@@ -1719,6 +1719,79 @@
         return { ok: true, byUid: outMap, selfCount: selfCount, altCount: altCount };
     }
 
+    // ── 背包提醒：只在系統日誌提一句，不彈窗、不自動換裝或學習 ──
+    var GEAR_HINT_MAX_LV = 30;      // 評分不含套裝效果，高等配裝會誤報 → 只提醒新手期
+    var HINT_INTERVAL_MS = 5000;
+    var hintState = { owner: '', seen: Object.create(null), at: 0 };
+
+    /** 純唯讀：列出目前角色「現在就能學」的魔法書與各欄最佳的可換裝備 */
+    function collectBagHints(opts) {
+        opts = opts || {};
+        var p = getLivePlayer(opts);
+        var out = { books: [], gear: [] };
+        if (!p || !p.cls || !Array.isArray(p.inv)) return out;
+        var dbItems = getDbItems(opts) || {};
+        var dbSkills = opts.dbSkills || ((typeof DB !== 'undefined' && DB && DB.skills) ? DB.skills : {});
+        var reqLvFn = opts.skillReqLv || (typeof skillReqLv === 'function' ? skillReqLv : null);
+        var learned = Array.isArray(p.skills) ? p.skills : [];
+        var lv = Number(p.lv) || 1;
+        var seenSk = Object.create(null);
+        p.inv.forEach(function (it) {
+            var d = it && dbItems[it.id];
+            if (!d || d.type !== 'skillbk' || it.lock || !reqLvFn) return;
+            var sk = dbSkills[d.sk];
+            if (!sk || seenSk[d.sk] || learned.indexOf(d.sk) >= 0) return;
+            var need = reqLvFn(sk, d.sk);
+            if (need === undefined || lv < need) return;
+            if (sk.reqEle && p.elfEle !== sk.reqEle) return;
+            if (sk.reqEleAny && !p.elfEle) return;
+            seenSk[d.sk] = true;
+            out.books.push({ key: 'sk:' + d.sk, name: sk.n });
+        });
+        if (lv > GEAR_HINT_MAX_LV) return out;
+        var res = evaluateBagItemUpgrades(Object.assign({}, opts, { selfOnly: true }));
+        var curWpn = p.eq && p.eq.wpn ? dbItems[p.eq.wpn.id] : null;
+        var bySlot = Object.create(null);
+        p.inv.forEach(function (it) {
+            var hit = it && res.byUid[it.uid];
+            if (!hit || hit.tag !== 'self' || it.lock) return;
+            var d = dbItems[it.id];
+            // 弓與近戰不互推：換過去可能沒有箭矢而停止攻擊
+            if (d.type === 'wpn' && (!!d.isBow) !== !!(curWpn && curWpn.isBow)) return;
+            var best = bySlot[hit.slot];
+            if (!best || hit.delta > best.delta) {
+                bySlot[hit.slot] = { key: 'eq:' + hit.slot + ':' + it.id + ':' + (Number(it.en) || 0), name: d.n, slot: hit.slot, delta: hit.delta };
+            }
+        });
+        GEAR_SLOTS.forEach(function (s) { if (bySlot[s]) out.gear.push(bySlot[s]); });
+        return out;
+    }
+
+    /** 每秒由殼層呼叫，自行節流；同一件事每次登入只提一次 */
+    function tickBagHints() {
+        var now = Date.now();
+        if (now - hintState.at < HINT_INTERVAL_MS) return;
+        hintState.at = now;
+        if (!isEnabled() || typeof logSys !== 'function' || typeof state === 'undefined' || !state || !state.running || state.ff) return;
+        if (root.__afk && typeof root.__afk.busy === 'function' && root.__afk.busy()) return;
+        if (document.documentElement.classList.contains('l1-mode-rpg')) return;
+        var p = getLivePlayer({});
+        if (!p || !p.cls || p.dead) return;
+        var owner = getCurrentSlot({}) + ':' + p.cls + ':' + (p.name || '');
+        if (hintState.owner !== owner) { hintState.owner = owner; hintState.seen = Object.create(null); }
+        var hints = collectBagHints({});
+        function fresh(list) {
+            return list.filter(function (h) {
+                if (hintState.seen[h.key]) return false;
+                hintState.seen[h.key] = true;
+                return true;
+            }).map(function (h) { return '<span class="text-cyan-300">' + h.name + '</span>'; }).join('、');
+        }
+        var books = fresh(hints.books), gear = fresh(hints.gear);
+        if (books) logSys('背包裡有可以學習的魔法：' + books + '。');
+        if (gear) logSys('背包裡有更好的裝備：' + gear + '。');
+    }
+
     return {
         TOGGLE_ID: TOGGLE_ID,
         CLASS_LABELS: CLASS_LABELS,
@@ -1730,6 +1803,8 @@
         computeLegionSupplyGaps: computeLegionSupplyGaps,
         computeLegionOfflineRadar: computeLegionOfflineRadar,
         evaluateBagItemUpgrades: evaluateBagItemUpgrades,
+        collectBagHints: collectBagHints,
+        tickBagHints: tickBagHints,
         computeCrossRoleUpgrades: computeCrossRoleUpgrades,
         depositItemsToWarehouse: depositItemsToWarehouse,
         withdrawAndEquipFromWarehouse: withdrawAndEquipFromWarehouse,

@@ -2924,8 +2924,8 @@
       '</div>' +
       '<ol class="l1-ng-steps">' +
         '<li>點上方 <b>出發</b> 前往 <b>新兵修練場</b> 安心練功（銀騎士村周邊有高等龍龜，建議 Lv.15 後再前往）。</li>' +
-        '<li>村內可找雜貨商 <b>格林</b> 買紅水；點右下角圖示開啟 <b>能力／裝備／背包</b>' + clsHint + '。</li>' +
-        '<li>角色 <b>Lv.15</b> 裝備成形後，再點上方 <b>討伐殿堂</b> 挑戰 2D 實戰頭目。</li>' +
+        '<li>村內商人可買 <b>紅水</b>；點<span class="l1-ng-wide">右下角圖示開啟 <b>能力／裝備／背包</b></span><span class="l1-ng-compact">下方 <b>背包</b> 查看裝備與道具</span>' + clsHint + '。</li>' +
+        '<li>角色 <b>Lv.15</b> 裝備成形後，再點上方 <b>討伐<span class="l1-ng-wide">殿堂</span></b> 挑戰 2D 實戰頭目。</li>' +
       '</ol>' +
       '<div class="l1-ng-actions">' +
         '<button type="button" id="l1-ng-go-train" class="l1-ng-btn is-primary">前往新兵修練場</button>' +
@@ -2981,6 +2981,18 @@
     return el;
   }
 
+  // 背包提醒（規則在 mod-legion-prep.js；該模組是按需載入，進遊戲後補載一次）
+  var bagHintLoadTried = false;
+  function tickBagHints() {
+    try {
+      if (!isGameScreenVisible() || !getLivePlayer()) return;
+      if (window.MOD_LEGION_PREP) { window.MOD_LEGION_PREP.tickBagHints(); return; }
+      if (bagHintLoadTried || !window.MOD_WORKBENCH || typeof window.MOD_WORKBENCH.ensureModule !== 'function') return;
+      bagHintLoadTried = true;
+      window.MOD_WORKBENCH.ensureModule('legion', false);
+    } catch (e) { console.warn('[l1-window-manager] 背包提醒略過:', e); }
+  }
+
   function syncNewbieAndDeathOverlays() {
     if (typeof document === 'undefined') return;
     var isRpg = document.documentElement.classList.contains('l1-mode-rpg');
@@ -2990,7 +3002,8 @@
     var selEl = document.getElementById('map-select');
     var curMap = (ms && ms.current) ? String(ms.current) : (selEl && selEl.value ? String(selEl.value) : '');
     var inTown = curMap.indexOf('town_') === 0;
-    var wantGuide = !!(ready && activeDesktop && inTown && !p.dead && Number(p.lv || 1) <= 5 && !isNewbieGuideDismissed());
+    var wantGuide = !!(ready && inTown && !p.dead && Number(p.lv || 1) <= 5 && !isNewbieGuideDismissed());
+    if (wantGuide) ensureNewbieGuideEl().classList.toggle('is-compact', !activeDesktop);
     if (wantGuide !== lastGuideVisible) {
       lastGuideVisible = wantGuide;
       if (wantGuide) {
@@ -3049,6 +3062,7 @@
         if (typeof document !== 'undefined' && document.hidden) return;
         refreshVisibleTacticContainers();
         syncNewbieAndDeathOverlays();
+        tickBagHints();
         var curRecOn = isShellRecruitEnabled();
         if (curRecOn !== lastShellRecruitOn) {
           lastShellRecruitOn = curRecOn;
