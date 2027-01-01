@@ -1073,7 +1073,7 @@
 #login-anim-image { position:absolute; left:0; top:63.75%; width:78.28125%; height:36.25%; object-fit:fill; pointer-events:none; user-select:none; }
 #login-title-layer { position:absolute; z-index:3; left:3.1%; top:14%; width:30.8%; color:#f7df91; text-shadow:0 2px 4px #000,0 0 6px #000; container-type:inline-size; }
 /* 🔤 v3.4.22 標題字級改用 cqw（跟隨標題框寬度）而非 vw：修正「寬而矮視窗下框縮小但字仍撐到 vw 上限→標題超框」；並整體略縮 */
-#login-title-layer h1 { margin:0 0 2.5%; font-size:clamp(13px,8cqw,30px); line-height:1.15; color:#f5d46c; }
+#login-title-layer h1 { margin:0 0 2.5%; font-size:clamp(12px,6.8cqw,30px); line-height:1.15; color:#f5d46c; }
 /* 更新說明比標題窄，讓編號與長句都留在底圖金框內。 */
 #login-update-notes { box-sizing:border-box; width:82%; margin:0 auto; padding:0 .25em 0 1.5em; list-style:decimal outside; text-align:left; overflow-wrap:anywhere; font-size:clamp(8px,3.4cqw,15px); line-height:1.55; color:#f2e6cc; }
 #login-update-notes li + li { margin-top:.6em; }
