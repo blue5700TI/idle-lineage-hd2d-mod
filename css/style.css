@@ -392,6 +392,8 @@
             0%, 100% { text-shadow: 0 0 4px rgba(74,222,128,0.45), 0 0 10px rgba(74,222,128,0.25); }
             50%      { text-shadow: 0 0 7px rgba(74,222,128,0.95), 0 0 16px rgba(74,222,128,0.7), 0 0 28px rgba(34,197,94,0.45); }
         }
+        /* 🔋 觸控裝置：狀態列常駐這行字，呼吸光每一幀都要重畫，改為固定亮度 */
+        @media (pointer: coarse) { .c-sherine { animation: none; text-shadow: 0 0 6px rgba(74,222,128,0.7), 0 0 13px rgba(74,222,128,0.45); } }
         /* 🔮 席琳的恩賜：紅綠交替光特效＋頭上標註 */
         .grace-glow { animation: graceGlow 1.6s ease-in-out infinite; }
         @keyframes graceGlow {
@@ -474,23 +476,25 @@
            v2.4.85~v2.6.38 曾用 2 排 grid(上下排各半高)——但狩獵區改 1920/580 條狀(v2.6.37)後每格僅 ~87px，被名稱/徽章/血條等固定列擠到怪圖只剩 ~13px(極小)。
            改回「單排站立帶(flex)」＝每隻怪吃滿條狀帶全高→怪圖 ~4-5× 大(13px→~69px)。DOM 順序 [front0,back3,front1,back4,front2](js/09 _order)於 flex 由左至右＝前,後,前,後,前 交錯；
            ⚠️v2.6.44 用戶要求「前後排統一大小＝取原前排1.55與後排1.02的平均1.285×」：前後排 scale 皆 1.285×，僅保留 translateY 位置差(後排 -30px 較高·前排 +2px)＝景深只靠位置不靠大小。頭目 boss-zoom＝1.78(不變·恆最大·仍 >1.285)。3 格地圖(單體純BOSS房/雙BOSS祭壇)無 .mob-back→走下方單排規則。 */
-        #battle-view.area-fit #mob-list:has(.mob-back) { display: flex; align-items: flex-end; height: 242px; }   /* 🎯 v3.2.80 五怪前後排怪物站立帶固定 242px(同一般·釘 16:9 框底)；原 100% 會隨 16:9 框長成 ~418 使怪放大 1.7×＋景深位移相對變小→維持 242 保尺寸/景深一致 */
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-back .mob-img-inner { transform: translateY(-30px) scale(1.285); transform-origin: bottom center; }   /* 後排：上移 30px＋統一大小 1.285×→較高較遠(僅位置差·大小同前排) */
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-front:not(.boss-zoom) .mob-img-inner { transform: translateY(2px) scale(1.285); transform-origin: bottom center; }   /* 前排：統一大小 1.285×＝原前1.55與後1.02平均(<頭目 1.78) */
+        #battle-view.area-fit #mob-list.has-back { display: flex; align-items: flex-end; height: 242px; }   /* 🎯 v3.2.80 五怪前後排怪物站立帶固定 242px(同一般·釘 16:9 框底)；原 100% 會隨 16:9 框長成 ~418 使怪放大 1.7×＋景深位移相對變小→維持 242 保尺寸/景深一致 */
+        #battle-view.area-fit #mob-list.has-back .mob-back .mob-img-inner { transform: translateY(-30px) scale(1.285); transform-origin: bottom center; }   /* 後排：上移 30px＋統一大小 1.285×→較高較遠(僅位置差·大小同前排) */
+        #battle-view.area-fit #mob-list.has-back .mob-front:not(.boss-zoom) .mob-img-inner { transform: translateY(2px) scale(1.285); transform-origin: bottom center; }   /* 前排：統一大小 1.285×＝原前1.55與後1.02平均(<頭目 1.78) */
         /* 🆕 v2.7.47 動畫怪(.mob-anim)也套前後排「位置高低差」(translateY)但維持原生大小(不 scale)：覆蓋上方 .mob-anim{transform:none} → 動畫怪不再全部同一基線·後排較高前排較低·大小皆原始(含後排頭目) */
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-back .mob-img-inner.mob-anim { transform: translateY(-30px) !important; transform-origin: bottom center; }
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-front .mob-img-inner.mob-anim { transform: translateY(2px) !important; transform-origin: bottom center; }
+        #battle-view.area-fit #mob-list.has-back .mob-back .mob-img-inner.mob-anim { transform: translateY(-30px) !important; transform-origin: bottom center; }
+        #battle-view.area-fit #mob-list.has-back .mob-front .mob-img-inner.mob-anim { transform: translateY(2px) !important; transform-origin: bottom center; }
         /* ⚠️v2.6.44：怪名列固定單行→前後排「保留名稱高度」一致，怪圖區(.mob-img-wrap flex:1)吸收的剩餘高度才會等高＝前後排怪圖 base 尺寸相同，配合上方統一 1.285× 即渲染同大小。
            不加此列時：後排欄較窄(flex0.8)使長名折成兩行、多吃 ~20px→怪圖區被壓縮→後排怪偏小(即使 scale 相同)。單行溢出由 .mob-target overflow:hidden 收邊、span 補 ellipsis。僅套 5 怪前後排版面。 */
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-name { white-space: nowrap; overflow: hidden; }
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-name > span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        #battle-view.area-fit #mob-list.has-back .mob-name { white-space: nowrap; overflow: hidden; }
+        #battle-view.area-fit #mob-list.has-back .mob-name > span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
         /* 🖱️ v3.3.2 被 hover(或鎖定 name-show)的那一隻怪：取消名稱截斷→完整顯示(單行不折·同時僅一隻顯示故不互相重疊·z-index 提高蓋過鄰格)。名字 span 另帶 title 原生提示→即使溢出框緣被 overflow:hidden 裁掉仍可讀全名(右側怪解法)。 */
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-target:has(.mob-img-wrap:hover) .mob-name,
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-target.name-show .mob-name { overflow: visible; position: relative; z-index: 30; }
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-target:has(.mob-img-wrap:hover) .mob-name > span,
-        #battle-view.area-fit #mob-list:has(.mob-back) .mob-target.name-show .mob-name > span { overflow: visible; text-overflow: clip; max-width: none; }
+        #battle-view.area-fit #mob-list.has-back .mob-target.name-show .mob-name { overflow: visible; position: relative; z-index: 30; }
+        #battle-view.area-fit #mob-list.has-back .mob-target.name-show .mob-name > span { overflow: visible; text-overflow: clip; max-width: none; }
+        @media (hover: hover) {   /* 觸控裝置沒有滑鼠懸停；這兩條留著會讓每次畫面變動都整欄重比對樣式 */
+            #battle-view.area-fit #mob-list.has-back .mob-target:has(.mob-img-wrap:hover) .mob-name { overflow: visible; position: relative; z-index: 30; }
+            #battle-view.area-fit #mob-list.has-back .mob-target:has(.mob-img-wrap:hover) .mob-name > span { overflow: visible; text-overflow: clip; max-width: none; }
+        }
         /* 單排站立帶(3 格地圖·無 .mob-back)非頭目怪：套隨機大小變化(位置散佈由 .mob-target 的 inline transform 負責) */
-        #battle-view.area-fit #mob-list:not(:has(.mob-back)) .mob-target:not(.boss-slot):not(.boss-zoom) .mob-img-inner { transform: scale(var(--jit-scale, 1)); transform-origin: bottom center; }
+        #battle-view.area-fit #mob-list:not(.has-back) .mob-target:not(.boss-slot):not(.boss-zoom) .mob-img-inner { transform: scale(var(--jit-scale, 1)); transform-origin: bottom center; }
         #battle-view.area-fit .mob-target { height: 100%; min-height: 0; }
         #battle-view.area-fit .mob-target > div:not(.mob-img-wrap) { flex-shrink: 0; }   /* 🔧 固定列(名稱/徽章/狀態/血條)不可壓縮：大型怪圖的 intrinsic 高度會撐大 band 的 flex-basis→整欄溢出→所有列等比縮小致徽章/狀態字被切半；改由 mob-img-wrap 獨自吸收伸縮 */
         #battle-view.area-fit .mob-img-wrap { flex: 1 1 auto; min-height: 0; align-items: flex-end; }   /* 🦶 怪物圖貼齊框底(腳齊底)，供腳下接觸陰影對齊 */
@@ -986,11 +990,11 @@
 #log-row { flex: 0 0 340px; min-height: 0; }   /* 日誌列固定高度(並排)；其餘高度全給地圖/戰鬥面板 */
 /* ⚠️v2.6.37 狩獵區域改 1920/580 條狀後，戰鬥框變矮→地圖面板縮到內容(標題列+條狀框)、省下的高度由日誌列吸收長高。
    :has 掛在共同祖先 #col-center(其下 #map-view-panel 與 #log-row 為兄弟)；僅「狩獵中(battle-view 顯示且 area-fit)」套用→安全區(town-view·battle-view 隱藏)/攻城/裂痕(非 area-fit·仍 16:9 吃滿)維持原樣。 */
-#col-center:has(#battle-view.area-fit:not(.hidden)) #map-view-panel { flex: 0 0 auto; }
-#col-center:has(#battle-view.area-fit:not(.hidden)) #log-row { flex: 1 1 0; }
+#col-center #map-view-panel:has(#battle-view.area-fit:not(.hidden)) { flex: 0 0 auto; }
+#col-center #map-view-panel:has(#battle-view.area-fit:not(.hidden)) ~ #log-row { flex: 1 1 0; }
 /* 🏘️ v3.2.87 安全區(town-view 顯示·battle-view 隱藏)比照狩獵：地圖面板依內容(標題列+800×450地圖)自適、其餘高度全給日誌列→地圖下方不再被 flex:1 撐出深色空隙、日誌緊接地圖下方（修「安全區背景把日誌撐開」） */
-#col-center:has(#town-view:not(.hidden)) #map-view-panel { flex: 0 0 auto; }
-#col-center:has(#town-view:not(.hidden)) #log-row { flex: 1 1 0; }
+#col-center #map-view-panel:has(#town-view:not(.hidden)) { flex: 0 0 auto; }
+#col-center #map-view-panel:has(#town-view:not(.hidden)) ~ #log-row { flex: 1 1 0; }
 #combat-log-panel { flex: 1 1 0; min-width: 0; min-height: 0; }   /* 左半·覆寫原 .flex-1(原垂直堆疊) */
 #syslog-panel { flex: 1 1 0; height: auto; min-width: 0; min-height: 0; }   /* 右半·覆寫原 h-1/3 */
 /* 戰鬥框填滿地圖面板（村莊 town-view 已 flex-1 自動吃滿）；area-fit 怪物 height:100% 隨之等比放大 */
@@ -2002,7 +2006,7 @@ button.classic-skill-cell { cursor:pointer; }
     #battle-view.area-fit:has(.boss-slot) { padding: 0 !important; }
     #battle-view.area-fit #mob-list,
     #battle-view.area-fit #mob-list:has(.boss-slot),
-    #battle-view.area-fit #mob-list:has(.mob-back) { height: clamp(118px, 42vw, 185px); gap: 4px !important; }
+    #battle-view.area-fit #mob-list.has-back { height: clamp(118px, 42vw, 185px); gap: 4px !important; }
     #battle-view.area-fit .mob-target { padding: 3px; min-width: 0; }
     #battle-view .mob-name { font-size: 11px; line-height: 1.1; }
     #town-npc-map { width: 100%; height: 100%; }

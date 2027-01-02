@@ -51,6 +51,7 @@
             clear();
             scene?.removeEventListener?.('load', onImageLoad, true);
             scene?.removeAttribute('data-m5');
+            root.document?.documentElement?.removeAttribute?.('data-m5');
             scene?.removeAttribute('data-tall');
             scene?.removeAttribute('data-m5-solo');
             scene = view;
@@ -58,6 +59,7 @@
             map = id;
             if (scene && quality) {
                 scene.dataset.m5 = quality;
+                root.document?.documentElement?.setAttribute?.('data-m5', quality);   // 給戰場外的特效層用；勿改回 html:has(...)，那會讓每個飄字都整頁重比對樣式
                 scene.addEventListener?.('load', onImageLoad, true);
             }
         }

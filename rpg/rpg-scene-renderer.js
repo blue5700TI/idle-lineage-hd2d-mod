@@ -35,7 +35,7 @@
                 var targetCy = ty + dockShiftY;
                 var cx = tx;
                 var cy = targetCy;
-                if (ctx.mapData && ctx.mapData.isBossHall && ctx.mapData.backdrop && ui.quality === 'hd2d') {
+                if (ctx.mapData && ctx.mapData.isBossHall && ctx.mapData.backdrop && ui.quality !== 'classic') {
                     // 直接以確定幾何（anchorU/V 與 1920x1080 * scale）計算邊界，不等待大底圖非同步載入完成，
                     // 徹底消除「黑長者／死亡騎士大底圖載入完成當下畫面突襲跳動／位移」
                     var bd = ctx.mapData.backdrop;
@@ -562,7 +562,7 @@
             bakeGroundLayers: function () {
                 if (this.groundImgClassic) { this.groundImgClassic.destroy(); this.groundImgClassic = null; }
                 if (this.groundImgHd) { this.groundImgHd.destroy(); this.groundImgHd = null; }
-                var useHd = (ui.quality === 'hd2d');
+                var useHd = (ui.quality !== 'classic');
                 var hasBossBackdrop = !!(ctx.mapData.isBossHall && ctx.mapData.backdrop && this.textures.exists(ctx.mapData.backdrop.key));
                 if (useHd && (hasBossBackdrop || (!ctx.mapData.isBossHall && (this.textures.exists('hd_tile_grass') || this.textures.exists('hd_tile_cobble') || this.textures.exists('hd_tile_dungeon_floor'))))) {
                     this.bakeHdGroundLayer();
@@ -1425,9 +1425,25 @@
                 if (this.rebuildArenaCinemaAtmos) this.rebuildArenaCinemaAtmos();
             },
 
+            // 省電：高更新率手機（120／144Hz）只畫約 60～72 張，省電畫質約 30 張。
+            // 上限刻意略高於目標值：剛好設 60／30 時，計時誤差會讓一般螢幕週期性掉格。
+            applyFrameCap: function (isPowerSave) {
+                var loop = this.game && this.game.loop;
+                if (!loop) return;
+                var coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+                var limit = isPowerSave ? 36 : (coarse ? 92 : 0);
+                if ((loop.fpsLimit || 0) === limit) return;
+                loop.fpsLimit = limit;
+                loop.hasFpsLimit = limit > 0;
+                loop._limitRate = limit > 0 ? 1000 / limit : 0;
+                loop.delta = 0;
+                if (loop.raf) loop.raf.callback = (limit > 0 ? loop.stepLimitFPS : loop.step).bind(loop);
+            },
+
             applyQualityVisuals: function (quality) {
-                var useHdEnv = (quality === 'hd2d');
+                var useHdEnv = quality !== 'classic';   // 省電檔保留材質地面（靜態圖，不耗電），只關光影、動畫並降張數
                 var isPowerSave = quality === 'powersave';
+                this.applyFrameCap(isPowerSave);
                 var isDungeon = ctx.mapData.theme === 'dungeon';
                 var hasBackdrop = useHdEnv && !!(ctx.mapData.isBossHall && ctx.mapData.backdrop && this.textures.exists(ctx.mapData.backdrop.key));
                 if (this.cameras && this.cameras.main) {
@@ -1436,7 +1452,7 @@
                 if (useHdEnv && !this.groundImgHd) this.bakeHdGroundLayer();
                 if (!useHdEnv && !this.groundImgClassic) this.bakeClassicGroundLayer();
 
-                // 1. 靜態地表無縫切換（HD-2D 討伐殿堂採用 1920x1080 寫實大底圖，純經典／省電回退幾何格網）
+                // 1. 靜態地表無縫切換（HD-2D 討伐殿堂採用 1920x1080 寫實大底圖，純經典回退幾何格網）
                 if (this.groundImgHd) {
                     this.groundImgHd.setVisible(useHdEnv);
                     if (this.groundImgClassic) this.groundImgClassic.setVisible(!useHdEnv);
@@ -1444,7 +1460,7 @@
                     this.groundImgClassic.setVisible(true);
                 }
 
-                // 2. 環境物件切換（實景大底圖啟用時隱藏方塊牆柱，保留純經典／省電模式之障礙物指示）
+                // 2. 環境物件切換（實景大底圖啟用時隱藏方塊牆柱，保留純經典模式之障礙物指示）
                 var hasHdTree = useHdEnv && this.hasTex('hd_prop_tree');
                 var wallHdKey = this.hasTex('hd_prop_wall') ? 'hd_prop_wall' : null;
                 var hasHdWall = useHdEnv && !ctx.mapData.isBossHall && !!wallHdKey;

@@ -17,7 +17,7 @@
         { url: 'rpg/rpg-combat.js?v=730e0aa4f1', globalKey: 'MOD_COMBAT' },
         { url: 'rpg/dev-console.js?v=0993e83571', globalKey: 'MOD_DEV_CONSOLE', optional: true },
         { url: 'rpg/rpg-scene-data.js?v=68630c0960', globalKey: 'MOD_RPG_DATA' },
-        { url: 'rpg/rpg-scene-hud.js?v=8a361e44cc', globalKey: 'MOD_RPG_SCENE_HUD' },
+        { url: 'rpg/rpg-scene-hud.js?v=8474db99f0', globalKey: 'MOD_RPG_SCENE_HUD' },
         { url: 'rpg/rpg-scene-hall-modal.js?v=1f9a701893', globalKey: 'MOD_RPG_SCENE_HALL_MODAL' },
         { url: 'rpg/rpg-scene-report.js?v=188705c945', globalKey: 'MOD_RPG_SCENE_REPORT' },
         { url: 'rpg/rpg-scene-dps.js?v=64e470daba', globalKey: 'MOD_RPG_DPS', optional: true },
@@ -27,9 +27,9 @@
         { url: 'rpg/rpg-siege-assault.js?v=fcbf18db2f', globalKey: 'MOD_RPG_SIEGE_ASSAULT', optional: true },
         { url: 'rpg/rpg-siege-hud.js?v=7f7c0cfce6', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
         { url: 'rpg/rpg-scene-assets.js?v=58aaf2bab0', globalKey: 'MOD_RPG_SCENE_ASSETS' },
-        { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=7026fb662a', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
-        { url: 'rpg/rpg-scene-vfx.js?v=eebf4ace5f', globalKey: 'MOD_RPG_SCENE_VFX' }
+        { url: 'rpg/rpg-scene-renderer.js?v=00ced49eb8', globalKey: 'MOD_RPG_SCENE_RENDERER' },
+        { url: 'rpg/rpg-scene-entities.js?v=6ebf7bc4b7', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-vfx.js?v=ea20b867ac', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;
     var submodulesPromise = null;
@@ -482,7 +482,7 @@
             sandboxPowerTier: preset.powerTier || 'lv55',
             lastReport: null
         };
-        var rawInitialQuality = options.quality || 'hd2d';
+        var gs = root.L1_GAME_SETTINGS, rawInitialQuality = options.quality || (gs && gs.getQualityMode && { eco: 'powersave', classic: 'classic' }[gs.getQualityMode()]) || 'hd2d';
         var initialQuality = D.QUALITY_LABELS[rawInitialQuality] ? rawInitialQuality : 'hd2d';
         var initialMorph = options.morph !== undefined ? options.morph : (preset.morph || null);
         var initialWpnKey = options.wpnKey || preset.wpnKey || 'sword1';

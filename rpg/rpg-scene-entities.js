@@ -220,7 +220,7 @@
                         if (c.formType === 'class') {
                             var av = c.form || '男騎士';
                             var wk = c.wpnKey || 'sword1';
-                            var cScale = ui.quality === 'hd2d' ? 1.06 : 0.92;
+                            var cScale = ui.quality !== 'classic' ? 1.06 : 0.92;
                             var isWalkFrame = false;
                             var cwf = 0;
                             if (cvis.hurtAnimTtl > 0 && !isDowned && !isMoving) {
@@ -477,13 +477,13 @@
                         var fMet = activeTexKey ? this.getTextureMetrics(activeTexKey) : null;
                         var fOrig = this.getSpr8Origin(fDef, fDir, activeTexKey, fWalkIdx);
                         this.applySpriteOrigin(this.playerSprite, fOrig.ox, fOrig.oy, false);
-                        var fScale = ui.quality === 'hd2d' ? 1.12 : 0.98;
+                        var fScale = ui.quality !== 'classic' ? 1.12 : 0.98;
                         this.playerSprite.setScale(fScale);
                         var fIdleMet = this.getTextureMetrics(fDef.prefix + '_d' + fDir + '_idle_0') || fMet;
                         labelOffset = Math.round((fIdleMet ? fIdleMet.visH : 62) * fScale) + 10;
                     } else if (app.morph && isClassAnimMorph(app.morph)) {
                         // 原版 8 方向高階變身（如真夏納男騎士／真夏納男妖精，直接使用官方 hand-drawn 8 向 walk_0..3.png 與 skill_0..N.png）
-                        var cmScale = ui.quality === 'hd2d' ? 1.04 : 0.92;
+                        var cmScale = ui.quality !== 'classic' ? 1.04 : 0.92;
                         var cmHurtAngle = 0;
                         var cmWalking = false;
                         var cmAv = app.morph;
@@ -708,7 +708,7 @@
                         labelOffset = Math.round((mBaseH ? mBaseH.visH : 62) * mScale) + 10;
                     } else {
                         // 原版 16 職業 × 全武器 8 方向逐幀精靈（受擊 > 舉手施法 skill_0..N > 普攻 > 移動邁步 > 待機）
-                        var pScale = ui.quality === 'hd2d' ? 1.12 : 0.96;
+                        var pScale = ui.quality !== 'classic' ? 1.12 : 0.96;
                         var clsHurtAngle = 0;
                         var av = app.avatar || '王子';
                         var wk = app.wpnKey || 'sword1';
@@ -993,7 +993,7 @@
                             var s8Met = s8TexKey ? this.getTextureMetrics(s8TexKey) : null;
                             var s8Orig = this.getSpr8Origin(sDef8, s8Dir, s8TexKey, s8WalkIdx);
                             this.applySpriteOrigin(vis.sprite, s8Orig.ox, s8Orig.oy, false);
-                            var s8Scale = ui.quality === 'hd2d' ? (m.role === 'boss' ? 1.22 : (m.role === 'elite' ? 1.12 : 1.04)) : (m.role === 'boss' ? 1.06 : (m.role === 'elite' ? 0.96 : 0.88));
+                            var s8Scale = ui.quality !== 'classic' ? (m.role === 'boss' ? 1.22 : (m.role === 'elite' ? 1.12 : 1.04)) : (m.role === 'boss' ? 1.06 : (m.role === 'elite' ? 0.96 : 0.88));
                             vis.sprite.setScale(s8Scale);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
                             var s8IdleMet = this.getTextureMetrics(sDef8.prefix + '_d' + s8Dir + '_idle_0') || s8Met;
@@ -1053,7 +1053,7 @@
                                     false
                                 );
                             }
-                            var m8Scale = ui.quality === 'hd2d' ? 1.02 : 0.86;
+                            var m8Scale = ui.quality !== 'classic' ? 1.02 : 0.86;
                             vis.sprite.setScale(m8Scale);
                             vis.sprite.setAngle(mHurtBounce > 0 ? ((vis.recoilX >= 0 ? 1 : -1) * mHurtBounce * 6) : 0);
                             headOffset = Math.round((m8BaseMet ? m8BaseMet.visH : 54) * m8Scale) + 10;
@@ -1100,8 +1100,8 @@
                             }
                             if (mobTexKey) this.setSpriteTex(vis.sprite, mobTexKey);
                             var baseScale = isGiantM
-                                ? (ui.quality === 'hd2d' ? (sDef.scaleHd || 0.62) : (sDef.scaleClassic || 0.54))
-                                : (ui.quality === 'hd2d' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84));
+                                ? (ui.quality !== 'classic' ? (sDef.scaleHd || 0.62) : (sDef.scaleClassic || 0.54))
+                                : (ui.quality !== 'classic' ? (m.role === 'elite' ? 1.12 : 1.02) : (m.role === 'elite' ? 0.94 : 0.84));
                             if (isGiantM) {
                                 this.applySpriteOrigin(vis.sprite, sDef.anchorOx != null ? sDef.anchorOx : 0.54, sDef.anchorOy != null ? sDef.anchorOy : 0.78, false);
                                 vis.sprite.setScale(baseScale);

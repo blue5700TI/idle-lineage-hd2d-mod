@@ -1316,7 +1316,7 @@
         if (ui.sfxEnabled) rpgSfx.warmup();
 
         function applyQuality(nextQuality) {
-            if (nextQuality === 'hd') nextQuality = 'hd2d';
+            nextQuality = { hd: 'hd2d', classic_hd2d: 'hd2d', eco: 'powersave' }[nextQuality] || nextQuality;
             if (!QUALITY_LABELS[nextQuality]) return false;
             ui.quality = nextQuality;
             qualityBtnEl.title = QUALITY_LABELS[nextQuality];

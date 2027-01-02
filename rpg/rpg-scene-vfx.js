@@ -1102,7 +1102,7 @@
                             } else {
                                 var sDefKill = MOB_SINGLE_DIR_DEFS[ev.mobName];
                                 var dCntS = (sDefKill && sDefKill.death) || 4;
-                                var dScale = (sDefKill && sDefKill.giantBoss) ? (ui.quality === 'hd2d' ? (sDefKill.scaleHd || 0.62) : (sDefKill.scaleClassic || 0.54)) : 1.08;
+                                var dScale = (sDefKill && sDefKill.giantBoss) ? (ui.quality !== 'classic' ? (sDefKill.scaleHd || 0.62) : (sDefKill.scaleClassic || 0.54)) : 1.08;
                                 var dOx = (sDefKill && sDefKill.anchorOx != null) ? sDefKill.anchorOx : 0.5;
                                 var dOy = (sDefKill && sDefKill.anchorOy != null) ? sDefKill.anchorOy : 0.84;
                                 this.spawnSpriteFx('mob_' + ev.mobName + '_death', dCntS, kp.x, kp.y, { ox: dOx, oy: dOy, scale: dScale, fps: 8, duration: dCntS / 8, addBlend: false, depth: iso.depthKey(kp.y, 2, 50) });
@@ -1503,7 +1503,7 @@
                         } else if (this.siegeTowerSprite.texture && this.siegeTowerSprite.texture.key !== twTexKey) {
                             this.siegeTowerSprite.setTexture(twTexKey);
                         }
-                        var twScale = (ui.quality === 'hd2d') ? 1.02 : 0.90;
+                        var twScale = (ui.quality !== 'classic') ? 1.02 : 0.90;
                         this.siegeTowerSprite
                             .setPosition(twPos.x + 8, twPos.y + 4)
                             .setScale(twScale)

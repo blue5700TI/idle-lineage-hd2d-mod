@@ -1417,12 +1417,26 @@ function _petLayerEl() {
     } else if (layer.parentNode !== host) { try { host.appendChild(layer); } catch (e) {} }
     return layer;
 }
+const _PET_MOVE_TRANSITION = 'left .14s linear,top .14s linear';
+// 🔋 走動補間：位置一次寫定，格間平滑改用 translate 動畫（不觸發重排）；瀏覽器不支援時沿用 left/top 補間
+function _petGlide(el, px, py, hostRect) {
+    const from = el._glide;
+    if (from && from.x === px && from.y === py) return;
+    el._glide = { x: px, y: py };
+    const smooth = typeof el.animate === 'function' && window.CSS && CSS.supports && CSS.supports('translate', '1px');
+    if (smooth && !from) el.style.transition = 'none';
+    el.style.left = (px * 100) + '%';
+    el.style.top = (py * 100) + '%';
+    if (!smooth || !from) return;
+    const dx = (from.x - px) * hostRect.width, dy = (from.y - py) * hostRect.height;
+    if (Math.abs(dx) < 120 && Math.abs(dy) < 120) el.animate([{ translate: dx.toFixed(2) + 'px ' + dy.toFixed(2) + 'px' }, { translate: '0px 0px' }], { duration: 1000 / PET_ANIM_FPS });
+}
 function _petSpriteEl(layer, p) {
     let el = layer.querySelector('[data-pet="' + p.uid + '"]');
     if (!el) {
         el = document.createElement('div');
         el.setAttribute('data-pet', p.uid);
-        el.style.cssText = 'position:absolute;transform:translate(-50%,-100%);will-change:left,top;transition:left .14s linear,top .14s linear;';   // 🐾 v3.2.31 位置補間：位置每 125ms 更新一格，交給 CSS 在格間平滑內插（移動不再一頓一頓）
+        el.style.cssText = 'position:absolute;transform:translate(-50%,-100%);will-change:transform;transition:' + _PET_MOVE_TRANSITION + ';';   // 🐾 v3.2.31 位置補間：位置每 125ms 更新一格，交給 CSS 在格間平滑內插（移動不再一頓一頓）
         let sh = document.createElement('img'); sh.className = 'pet-shadow'; sh.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated;';
         let im = document.createElement('img'); im.className = 'pet-body'; im.style.cssText = 'position:relative;image-rendering:pixelated;';
         el.appendChild(sh); el.appendChild(im);
@@ -1501,10 +1515,8 @@ function _petAnimApply() {
                 if (!a || a === 'probing') continue;
             } else p._dirLoaded = dir;
             let el = _petSpriteEl(layer, p);
-            if (!placed) {
-                el.style.left = (p._px * 100) + '%';
-                el.style.top = (p._py * 100) + '%';
-            }
+            if (!placed) _petGlide(el, p._px, p._py, hostRect);
+            else if (el._glide) { el._glide = null; el.style.transition = _PET_MOVE_TRANSITION; }
             // 動作選擇：倒地=death 末幀 hold；單次動作(attack/skill/hurt/death)播完回 walk/idle
             let act = null, f = 0;
             if (p._downed) {

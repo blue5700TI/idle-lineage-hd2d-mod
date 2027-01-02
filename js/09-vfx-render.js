@@ -334,20 +334,25 @@ function playSpellFx(skn, mob, caster) {
             const { ox, oy, dur } = projectile;
             let axf = (cfg.ax != null ? cfg.ax : 0.5), ayf = (cfg.ay != null ? cfg.ay : 0.5);
             let el = mkImg(first.src, null, cfg.blend);
+            let _flipTf = _flipX ? ' scaleX(-1)' : '';
             if (_flipX) el.style.transform = 'scaleX(-1)';   // 🎯 4向左側：水平鏡射（NW←NE鏡射·W←E鏡射）
             el.style.left = (ox - fxW * axf) + 'px'; el.style.top = (oy - fxH * ayf) + 'px';   // 立即置於起點(避免首幀閃在終點)
             let frameDur = 1000 / (cfg.fps || 12);
             let _now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-            let t0 = _now();
+            let t0 = _now(), _shown = -1, _gw = 0, _gh = 0;
             let raf = () => {
                 if (!_vfxCleanups.has(cleanup)) return;
                 try {
                     let elapsed = _now() - t0, t = Math.min(1, elapsed / dur);
                     if (_arFallback && first.naturalWidth && first.naturalHeight) { _arFallback = false; _computeGeom(); }   // 🩹 解碼後校正尺寸(採真原生像素)
                     let px = ox + (ax - ox) * t, py = oy + (ay - oy) * t;
-                    el.style.width = fxW + 'px'; el.style.height = fxH + 'px';
-                    el.style.left = (px - fxW * axf) + 'px'; el.style.top = (py - fxH * ayf) + 'px';
-                    let fi = Math.floor(elapsed / frameDur) % cfg.n; if (frames[fi]) el.src = frames[fi].src;   // 途中循環幀
+                    if (_gw !== fxW || _gh !== fxH) {   // 起點只在尺寸變動時寫；途中用 transform 位移，不觸發重排
+                        _gw = fxW; _gh = fxH;
+                        el.style.width = fxW + 'px'; el.style.height = fxH + 'px';
+                        el.style.left = (ox - fxW * axf) + 'px'; el.style.top = (oy - fxH * ayf) + 'px';
+                    }
+                    el.style.transform = 'translate(' + (px - ox) + 'px,' + (py - oy) + 'px)' + _flipTf;
+                    let fi = Math.floor(elapsed / frameDur) % cfg.n; if (fi !== _shown && frames[fi]) { _shown = fi; el.src = frames[fi].src; }   // 途中循環幀
                     if (t < 1) frame = requestAnimationFrame(raf);
                     else cleanup();
                 } catch (e) { cleanup(); }
@@ -1510,6 +1515,7 @@ function _renderMobsImpl() {
     if (_ml) {
         let _structKey = _order.join(',') + '|' + mapState.current + '|' + (BOSS_BIG_MAPS.includes(mapState.current) ? 'B' : '');
         let _c = _mobRenderCache;
+        _ml.classList.toggle('has-back', !!_back);   // 前後排版面的樣式開關；勿改回 :has(.mob-back)，那會讓每次畫面變動都整欄重比對樣式
         let _wrote = false;
         if (!_c || _c.ml !== _ml || _c.structKey !== _structKey || _c.slots.length !== _slotHtmls.length || _ml.children.length !== _slotHtmls.length) {
             _ml.innerHTML = _slotHtmls.join('');   // 首次/結構改變/節點被換→整列重建

@@ -1795,6 +1795,7 @@ function initCombatLogLock() {
     if (!el || el._lockInit) return;
     el._lockInit = true;
     let onScroll = () => {
+        if (_logScrollPending.has(el)) return;   // 新訊息還沒捲到底，此刻離底是暫時的，不算玩家往上捲
         let btn = document.getElementById('combat-log-unlock');
         if (_combatLogIsAtBottom(el)) {            // 回到底部：自動解除鎖定
             if (_combatLogLocked) { _combatLogLocked = false; if (btn) btn.classList.add('hidden'); }
@@ -1835,6 +1836,13 @@ let _showMobHp = false;
 (function(){ try { let s = localStorage.getItem('lineage_idle_mob_hp'); if (s !== null) _showMobHp = (s === '1'); } catch(e){} })();
 function toggleMobHp(){ _showMobHp = !_showMobHp; try { localStorage.setItem('lineage_idle_mob_hp', _showMobHp ? '1' : '0'); } catch(e){} let b = document.getElementById('cf-btn-hp'); if (b) b.classList.toggle('cf-off', !_showMobHp); renderMobs(); }
 
+// 🔋 捲到底合併成每幀一次：同一瞬間常連進好幾則，逐則捲會各強制重排一次
+const _logScrollPending = new Set();
+function _logScrollBottom(el, locked) {
+    if (_logScrollPending.has(el)) return;
+    _logScrollPending.add(el);
+    requestAnimationFrame(() => { _logScrollPending.delete(el); if (!locked()) el.scrollTop = el.scrollHeight; });
+}
 function logCombat(msg, type="player", src=null) {
     if(state.ff) return; // 補跑期間不洗版
     const el = document.getElementById('combat-log');
@@ -1860,7 +1868,7 @@ function logCombat(msg, type="player", src=null) {
     // 🔒 鎖定捲動時保留更多歷史；未鎖定時維持一般上限
     let _max = _combatLogLocked ? COMBAT_LOG_MAX_LOCKED : COMBAT_LOG_MAX;
     while(el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
-    if(!_combatLogLocked) el.scrollTop = el.scrollHeight;   // 鎖定時不自動捲到底，保留玩家檢視位置
+    if(!_combatLogLocked) _logScrollBottom(el, () => _combatLogLocked);   // 鎖定時不自動捲到底，保留玩家檢視位置
 }
 
 // 🔒 系統與物品日誌捲動鎖定：與戰鬥日誌相同（向上捲動鎖定刷新、保留 150 行、捲回底部自動解除）
@@ -1879,6 +1887,7 @@ function initSysLogLock() {
     if (!el || el._lockInit) return;
     el._lockInit = true;
     let onScroll = () => {
+        if (_logScrollPending.has(el)) return;   // 新訊息還沒捲到底，此刻離底是暫時的，不算玩家往上捲
         let btn = document.getElementById('sys-log-unlock');
         if ((el.scrollHeight - el.scrollTop - el.clientHeight) < 24) {   // 回到底部：自動解除鎖定
             if (_sysLogLocked) { _sysLogLocked = false; if (btn) btn.classList.add('hidden'); }
@@ -1902,7 +1911,7 @@ function logSys(msg, rare) {
     // 🔒 鎖定捲動時保留更多歷史（150 行）；未鎖定時維持一般上限（50 行）
     let _max = _sysLogLocked ? SYS_LOG_MAX_LOCKED : SYS_LOG_MAX;
     while(el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
-    if(!_sysLogLocked) el.scrollTop = el.scrollHeight;   // 鎖定時不自動捲到底，保留玩家檢視位置
+    if(!_sysLogLocked) _logScrollBottom(el, () => _sysLogLocked);   // 鎖定時不自動捲到底，保留玩家檢視位置
     if (_logTab !== 'sys' && (rare === 'legend' || rare === 'relic')) {   // 🗂️ v3.6.73 只有稀有掉落才亮未讀點（不在系統分頁時）
         let d = document.getElementById('logtab-dot-sys');
         if (d) { d.classList.remove('hidden', 'logtab-dot-legend', 'logtab-dot-relic'); d.classList.add('logtab-dot-' + rare); }   // 後到的稀有度覆蓋前一顆（點只有一顆）
@@ -1947,6 +1956,7 @@ function initWorldLogLock() {
     if (!el || el._lockInit) return;
     el._lockInit = true;
     let onScroll = () => {
+        if (_logScrollPending.has(el)) return;   // 新訊息還沒捲到底，此刻離底是暫時的，不算玩家往上捲
         let btn = document.getElementById('world-log-unlock');
         if ((el.scrollHeight - el.scrollTop - el.clientHeight) < 24) {
             if (_worldLogLocked) { _worldLogLocked = false; if (btn) btn.classList.add('hidden'); }

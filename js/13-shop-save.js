@@ -1209,6 +1209,11 @@ async function loadDeleteSelected(){
     renderLoadSelect();
     alert(`角色「${expected}」已刪除。現在可以在此欄位創建新角色或匯入進度。`);
 }
+// 🔋 選角／創角預覽：畫面沒開著就改成每 0.4 秒看一次，不佔著每一幀（否則進遊戲後瀏覽器永遠無法閒下來）
+function _previewAnimNext(tick, panel){
+    if(panel && !panel.closest('.hidden')) requestAnimationFrame(tick);
+    else setTimeout(() => tick(performance.now()), 400);
+}
 (function animateLoadSelectPreview(){
     function tick(now){
         const panel = document.getElementById('load-select-panel');
@@ -1230,7 +1235,7 @@ async function loadDeleteSelected(){
             }
             _loadAnimState.lastAt = now;
         }
-        requestAnimationFrame(tick);
+        _previewAnimNext(tick, panel);
     }
     requestAnimationFrame(tick);
 })();
@@ -1329,7 +1334,7 @@ function setCreationClassAnimation(c){
             if(creationClassAnim.frame === creationClassAnim.first && typeof playCreationFrameSfx === 'function') playCreationFrameSfx(creationClassAnim.key, creationClassAnim.frame);
             creationClassAnim.lastAt = now;
         }
-        requestAnimationFrame(tick);
+        _previewAnimNext(tick, panel);
     }
     requestAnimationFrame(tick);
 })();

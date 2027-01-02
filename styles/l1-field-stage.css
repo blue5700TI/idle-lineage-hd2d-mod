@@ -16,8 +16,8 @@ html.l1-v4-client #battle-view[data-m5] #mob-list .mob-target { min-width: 0; }
     overflow: hidden;
     z-index: 35;
 }
-html:has(#battle-view[data-m5="eco"]) #vfx-layer :is(.vfx-spell, .vfx-arrow, .vfx-blood) { display: none; }
-html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display: none; }
+html[data-m5="eco"]:not(#_) #vfx-layer :is(.vfx-spell, .vfx-arrow, .vfx-blood) { display: none; }
+html[data-m5="classic"]:not(#_) #vfx-layer .vfx-spell-shadow { display: none; }
 #battle-view[data-m5-solo] #player-morph-sprite {
     scale: 1.08;
     transform-origin: 50% calc(100% - 49px);
@@ -50,10 +50,10 @@ html:has(#battle-view[data-m5="classic"]) #vfx-layer .vfx-spell-shadow { display
     background: radial-gradient(#fff, #ffe38a 36%, #ff9336);
     clip-path: polygon(50% 0, 57% 42%, 100% 50%, 57% 58%, 50% 100%, 43% 58%, 0 50%, 43% 42%);
 }
-html:has(#battle-view[data-m5="classic_hd2d"]) .vfx-arrow {
+html[data-m5="classic_hd2d"]:not(#_) .vfx-arrow {
     filter: drop-shadow(-5px 0 1px #ffe5a3b0) drop-shadow(0 1px 2px #291505);
 }
-html:has(#battle-view[data-m5]) #vfx-layer :is(.vfx-selffx, .vfx-mobskill) { opacity: .53; }
+html[data-m5]:not(#_) #vfx-layer :is(.vfx-selffx, .vfx-mobskill) { opacity: .53; }
 .m5-loot {
     position: absolute;
     z-index: 35;

@@ -999,14 +999,14 @@
       '#m-stat-body #status-panel{display:flex !important;width:100% !important;margin:0 !important;}',
       '#m-status .ms-row2{gap:8px;}',
       '#m-status .ms-bar{position:relative;flex:1 1 0;min-width:0;height:20px;overflow:hidden;border:1px solid #5f5148;border-radius:2px;background:#15151b;}',
-      '#m-status .ms-bar-fill{position:absolute;left:0;top:0;bottom:0;width:0%;transition:width .25s;}',
+      '#m-status .ms-bar-fill{position:absolute;left:0;top:0;bottom:0;width:0%;}',
       '#m-status .ms-hp .ms-bar-fill{background:#dc2626;}',
       '#m-status .ms-mp .ms-bar-fill{background:#2563eb;}',
       '#m-status .ms-bar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);}',
       '#m-status .ms-hp .ms-bar-txt b{color:#fecaca;}',
       '#m-status .ms-mp .ms-bar-txt b{color:#bfdbfe;}',
       /* 經驗值:貼在整條最下緣的細線,不佔高度(絕對定位) */
-      '#m-status #ms-exp{position:absolute;left:0;bottom:0;height:3px;width:0%;background:#eab308;transition:width .25s;}'
+      '#m-status #ms-exp{position:absolute;left:0;bottom:0;height:3px;width:0%;background:#eab308;}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
   }

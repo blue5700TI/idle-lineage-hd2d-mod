@@ -629,7 +629,7 @@
   }
 
   html.l1-v4-client #battle-view.area-fit #mob-list,
-  html.l1-v4-client #battle-view.area-fit #mob-list:has(.mob-back),
+  html.l1-v4-client #battle-view.area-fit #mob-list.has-back,
   html.l1-v4-client #battle-view.area-fit #mob-list:has(.boss-slot) {
     width: 100% !important;
     height: 242px !important;
