@@ -26,9 +26,9 @@
         { url: 'rpg/rpg-siege-defense.js?v=9792bff080', globalKey: 'MOD_RPG_SIEGE_DEFENSE', optional: true },
         { url: 'rpg/rpg-siege-assault.js?v=fcbf18db2f', globalKey: 'MOD_RPG_SIEGE_ASSAULT', optional: true },
         { url: 'rpg/rpg-siege-hud.js?v=7f7c0cfce6', globalKey: 'MOD_RPG_SIEGE_HUD', optional: true },
-        { url: 'rpg/rpg-scene-assets.js?v=b5585c9c26', globalKey: 'MOD_RPG_SCENE_ASSETS' },
+        { url: 'rpg/rpg-scene-assets.js?v=58aaf2bab0', globalKey: 'MOD_RPG_SCENE_ASSETS' },
         { url: 'rpg/rpg-scene-renderer.js?v=fee54e1ea4', globalKey: 'MOD_RPG_SCENE_RENDERER' },
-        { url: 'rpg/rpg-scene-entities.js?v=89cfa93ad0', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
+        { url: 'rpg/rpg-scene-entities.js?v=7026fb662a', globalKey: 'MOD_RPG_SCENE_ENTITIES' },
         { url: 'rpg/rpg-scene-vfx.js?v=eebf4ace5f', globalKey: 'MOD_RPG_SCENE_VFX' }
     ];
     var phaserPromise = null;

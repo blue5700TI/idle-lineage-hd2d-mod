@@ -223,7 +223,7 @@
                             var cScale = ui.quality === 'hd2d' ? 1.06 : 0.92;
                             var isWalkFrame = false;
                             var cwf = 0;
-                            if (cvis.hurtAnimTtl > 0 && !isDowned) {
+                            if (cvis.hurtAnimTtl > 0 && !isDowned && !isMoving) {
                                 var hk = 'cls_' + av + '_' + wk + '_hurt_' + cDir8;
                                 if (this.hasTex(hk)) activeTexKey = hk;
                             } else if (cvis.skillAnimTtl > 0 && !isDowned) {
@@ -277,7 +277,7 @@
                             var a8Def = ANIM_8DIR_DEFS[c.form] || ANIM_8DIR_DEFS['杜賓狗'];
                             var isA8Walk = false;
                             var a8wf = 0;
-                            if (cvis.hurtAnimTtl > 0 && !isDowned) {
+                            if (cvis.hurtAnimTtl > 0 && !isDowned && !isMoving) {
                                 var a8hk = 'a8_' + a8Def.folder + '_d' + cDir8 + '_hurt_0';
                                 if (this.hasTex(a8hk)) activeTexKey = a8hk;
                             } else if (cvis.atkAnimTtl > 0 && !isDowned) {
@@ -488,7 +488,7 @@
                         var cmWalking = false;
                         var cmAv = app.morph;
                         var cmWk = 'sword1';
-                        if (ui.playerHurtTtl > 0) {
+                        if (ui.playerHurtTtl > 0 && !p.moving) {
                             var cmhk = 'cls_' + cmAv + '_' + cmWk + '_hurt_' + p.dir8;
                             if (this.hasTex(cmhk)) activeTexKey = cmhk;
                             cmHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
@@ -551,7 +551,7 @@
                         var m8Dir = p.dir8 != null ? p.dir8 : 5;
                         var m8Walking = false;
                         var m8Angle = 0;
-                        if (ui.playerHurtTtl > 0) {
+                        if (ui.playerHurtTtl > 0 && !p.moving) {
                             var m8hk = 'a8_' + m8Def.folder + '_d' + m8Dir + '_hurt_0';
                             if (this.hasTex(m8hk)) activeTexKey = m8hk;
                             m8Angle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;
@@ -713,7 +713,7 @@
                         var av = app.avatar || '王子';
                         var wk = app.wpnKey || 'sword1';
                         var isClsWalking = false;
-                        if (ui.playerHurtTtl > 0) {
+                        if (ui.playerHurtTtl > 0 && !p.moving) {
                             var chk = 'cls_' + av + '_' + wk + '_hurt_' + p.dir8;
                             if (this.hasTex(chk)) activeTexKey = chk;
                             clsHurtAngle = (ui.playerRecoilX >= 0 ? 1 : -1) * pHurtBounce * 5;

@@ -1046,8 +1046,23 @@
                     for (var i = 0; i < cnt; i++) ks.push(base + i);
                     return ks;
                 });
+                // 長槍、巨劍尖端可能垂得比腳低：預存錨點只算身體，取各格最高的身體高度當上限，避免以武器尖端貼地而整個人飄起
+                if (!this._spr8LiftCache) this._spr8LiftCache = new Map();
+                var lift = this._spr8LiftCache.get(base);
+                if (lift == null) {
+                    var sumH = 0, bodyH = 0, got = 0;
+                    for (var li = 0; li < cnt; li++) {
+                        var lm = this.getTextureMetrics(base + li);
+                        if (!lm) continue;
+                        got++;
+                        sumH += lm.visH;
+                        bodyH = Math.max(bodyH, lm.originY * lm.height - lm.minY);
+                    }
+                    lift = got ? Math.max(0, sumH / got - bodyH) : 0;
+                    if (got === cnt) this._spr8LiftCache.set(base, lift);
+                }
                 var isDk = def.prefix === 'dk8' || def.prefix === 'fdk8';
-                return { ox: isDk && met.headCenterX != null ? Math.max(0.05, Math.min(0.95, met.headCenterX / met.width)) : met.originX, oy: seq.oy };
+                return { ox: isDk && met.headCenterX != null ? Math.max(0.05, Math.min(0.95, met.headCenterX / met.width)) : met.originX, oy: seq.oy - lift / met.height };
             },
 
             // 取得職業待機真實靴底錨點（自動扣除 d2/d3 單手垂劍向下超出靴底之高度）

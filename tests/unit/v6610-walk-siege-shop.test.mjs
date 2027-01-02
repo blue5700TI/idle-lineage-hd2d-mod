@@ -138,3 +138,23 @@ test('v6.6.10 快速強化：超過安定值要先確認，取消不動裝備、
         assert.equal(used, runs * 2);
     }
 });
+
+test('v6.6.10 走路：長武器垂地的變身腳要踩地，走路中被打照樣邁步', () => {
+    const src = read('rpg/rpg-scene-assets.js');
+    const at = (name) => { const i = src.indexOf(`            ${name}: function (`); return src.slice(src.indexOf('function', i), src.indexOf('\n            }', i) + 14); };
+    const atlas = (b) => JSON.parse(read(`rpg/${b}.json`)).meta.metrics;
+    const M = Object.assign({}, atlas('rpg-extra-bundle'), atlas('rpg-zone-boss-bundle'));
+    const ctx = { getTextureMetrics: (k) => M[k] || null };
+    for (const n of ['getWalkSeqOriginFast', 'getWalkSeqOrigin', 'getSpr8Origin']) ctx[n] = new Function(`return ${at(n)}`)();
+    for (const [prefix, dir] of [['darkk8', 4], ['kurt8', 4]]) {
+        const keys = [0, 1, 2, 3].map((i) => `${prefix}_d${dir}_walk_${i}`);
+        const top = Math.max(...keys.map((k) => M[k].originY * M[k].height - M[k].minY));
+        keys.forEach((k, i) => {
+            const o = ctx.getSpr8Origin({ prefix, walk: 4 }, dir, k, i);
+            assert.ok(o.oy * M[k].height - M[k].minY <= top + 4, `${k} 不可用武器尖端貼地`);
+        });
+    }
+    const ent = read('rpg/rpg-scene-entities.js');
+    assert.equal((ent.match(/if \(ui\.playerHurtTtl > 0\) \{\n\s+var \w*hk /g) || []).length, 0);
+    assert.equal((ent.match(/cvis\.hurtAnimTtl > 0 && !isDowned && !isMoving/g) || []).length, 2);
+});
